@@ -846,14 +846,10 @@ describe("the columns a read keeps (« Champs gardés »)", () => {
     });
   });
 
-  it("refuses a read that keeps nothing, a column that is no name, and a step that is no read", () => {
+  it("refuses a read that keeps nothing, and a column that is no name", () => {
     expect(apply("order", kept([]))).toEqual({ refused: "A read keeps at least one field." });
     expect(apply("order", kept(["total cents"]))).toEqual({
       refused: "“total cents” is not the name of a column.",
-    });
-    expect(apply("mark", kept(["id"]))).toEqual({
-      refused:
-        "The fields kept are those of a read, or of a write that returns its rows (returning).",
     });
   });
 });
@@ -888,13 +884,33 @@ describe("the columns a write gives back (« Champs rendus », returning)", () =
     expect(databaseOf(all, "mark")?.returned).toBe("all");
   });
 
-  it("refuses a write that gives nothing back, and one that would give no column", () => {
-    expect(apply("mark", kept(["id"]))).toEqual({
-      refused:
-        "The fields kept are those of a read, or of a write that returns its rows (returning).",
-    });
-    expect(apply("mark", kept([]), RETURNED)).toEqual({
-      refused: "A write returns at least one field.",
+  it("makes a write that gave nothing back return its rows, and keeps them under its name", () => {
+    const given = applied("mark", kept(["id"]));
+    expect(given).toContain("const rows = await this.db");
+    expect(given).toContain(".returning({ id: productsTable.id })");
+    expect(given).toContain("return rows;");
+    expect(given).toContain('const mark = await this.mark(order.id, "paid");');
+    expect(databaseOf(given, "mark")).toMatchObject({ operation: "update", returned: ["id"] });
+  });
+
+  it("gives back the one row of an insert, or null", () => {
+    const given = applied("save", kept(undefined));
+    expect(given).toContain("const [row] = await this.db.insert(ordersTable)");
+    expect(given).toContain("return row ?? null;");
+    expect(given).toContain("const save = await this.save(input.email, order.total_cents);");
+    expect(databaseOf(given, "save")).toMatchObject({ operation: "insert", returned: "all" });
+  });
+
+  it("takes it all off again for no column", () => {
+    const given = applied("mark", kept(["id"]));
+    expect(applied("mark", kept([]), given)).toBe(STOCK);
+  });
+
+  it("refuses to take off rows something else reads", () => {
+    const given = applied("mark", kept(undefined));
+    const read = given.replace("if (order.total_cents > 100)", "if (mark.length > 1)");
+    expect(apply("mark", kept([]), read)).toEqual({
+      refused: "What this step returns is read elsewhere: take that off first.",
     });
   });
 });

@@ -35,7 +35,7 @@ import {
 import { importsOf } from "./read-file";
 import { say } from "./say";
 import { scopeAt } from "./scope";
-import { argumentsOf, findAll, readsName } from "./syntax";
+import { argumentsOf, children, findAll, readsName } from "./syntax";
 import {
   type DbCondition,
   type DbConditionGroup,
@@ -195,22 +195,28 @@ function setOffset(writer: Writer, edit: Extract<DatabaseEdit, { kind: "offset" 
  * the formatter writes them.
  */
 function setKept(writer: Writer, edit: Extract<DatabaseEdit, { kind: "kept" }>) {
-  const { database, syntax } = databaseStep(writer, edit.at, edit.undo, KEPT_BY_A_READ());
+  const step = databaseStep(writer, edit.at, edit.undo, KEPT_BY_A_READ());
+  const { database, syntax } = step;
   const read = syntax.operation === "read" || syntax.operation === "list";
   const write = ["insert", "update", "delete"].includes(syntax.operation);
+  if (!read && !write) refuse(KEPT_BY_A_READ());
   // A read keeps them in its `select`, a write gives them back in its `returning` (ADR 0019).
+  if (write) {
+    if (edit.columns?.length === 0) return stopReturning(writer, step);
+    startReturning(writer, step, edit.columns);
+  }
   const list = syntax.calls.get(read ? "select" : "returning")?.getChild("ArgList");
-  if ((!read && !write) || !list) refuse(KEPT_BY_A_READ());
+  // A write without `returning` has just been given one, columns included.
+  if (write && !list) return;
+  if (!list) refuse(KEPT_BY_A_READ());
   // The columns it computes stay as written, after the others.
   const virtual = read ? (database.virtual ?? []) : [];
   if (edit.columns) {
     const columns = [...new Set(edit.columns)];
     if (columns.length === 0 && virtual.length === 0) {
-      refuse(read ? say("database.keepsOne") : say("database.returnsOne"));
+      refuse(say("database.keepsOne"));
     }
-    for (const column of columns) {
-      if (!IDENTIFIER.test(column)) refuse(say("database.notColumn", { name: column }));
-    }
+    checkColumns(columns);
     writeSelect(writer, list, database.table.local, columns, virtual);
   } else if (virtual.length > 0) {
     // All of them, and the computed ones: `select()` would drop them.
@@ -218,6 +224,108 @@ function setKept(writer: Writer, edit: Extract<DatabaseEdit, { kind: "kept" }>) 
   } else {
     writer.change(list.from + 1, list.to - 1, "");
   }
+}
+
+function checkColumns(columns: readonly string[]) {
+  for (const column of columns) {
+    if (!IDENTIFIER.test(column)) refuse(say("database.notColumn", { name: column }));
+  }
+}
+
+type Step = ReturnType<typeof databaseStep>;
+
+/** The calls `run` makes to the method of a step, each with the statement that holds it. */
+function stepCalls(writer: Writer, { workflow, name }: Step) {
+  return findAll(writer.runOf(workflow), (node) => node.name === "CallExpression")
+    .filter((call) => writer.source.of(calleeOf(call) as SyntaxNode) === `this.${name}`)
+    .flatMap((call) => {
+      const awaiting = call.parent;
+      const statement = awaiting?.name === "AwaitExpression" ? awaiting.parent : undefined;
+      return awaiting && statement ? [{ awaiting, statement }] : [];
+    });
+}
+
+/** `candidate`, or the first of `candidate2`, `candidate3`… the block of `at` has not. */
+function freeIn(writer: Writer, block: SyntaxNode, at: number, candidate: string) {
+  const taken = new Set(scopeAt(writer.source, at).map((known) => known.name));
+  for (const node of findAll(block, (node) => node.name === "VariableDefinition")) {
+    taken.add(writer.source.of(node));
+  }
+  let name = candidate;
+  for (let count = 2; taken.has(name); count += 1) name = `${candidate}${count}`;
+  return name;
+}
+
+/**
+ * A write made to give its rows: `returning` on its query, what it gives bound and returned by its
+ * step, and kept under the name of the step where `run` calls it, for the steps after. A step that
+ * returns something already is left as it is.
+ */
+function startReturning(writer: Writer, step: Step, columns: readonly string[] | undefined) {
+  const { database, syntax, body } = step;
+  const { binding, statement } = syntax;
+  if (!syntax.calls.has("returning")) {
+    const at = syntax.query.to;
+    if (columns) {
+      checkColumns(columns);
+      const properties = columns.map((column) => `${column}: ${database.table.local}.${column}`);
+      writer.change(at, at, `.returning({ ${properties.join(", ")} })`);
+    } else writer.change(at, at, ".returning()");
+  }
+  if (findAll(body, (node) => node.name === "ReturnStatement").length > 0) return;
+  const one = syntax.operation === "insert";
+  const name = binding?.name ?? freeIn(writer, body, statement.from, one ? "row" : "rows");
+  if (!binding) {
+    writer.change(statement.from, statement.from, `const ${one ? `[${name}]` : name} = `);
+  }
+  // `?? null`: the journal keeps what a step gives, and keeps no undefined.
+  const given = (binding ? binding.first : one) ? `${name} ?? null` : name;
+  const last = children(body).at(-1) as SyntaxNode;
+  const indent = indentOf(writer.lineAt(statement.from).text);
+  writer.change(last.to, last.to, `\n${indent}return ${given};`);
+  const run = writer.runOf(step.workflow);
+  for (const call of stepCalls(writer, step)) {
+    if (call.statement.name !== "ExpressionStatement") continue;
+    const kept = freeIn(writer, run, call.statement.from, step.name);
+    writer.change(call.statement.from, call.statement.from, `const ${kept} = `);
+  }
+}
+
+/**
+ * The other way round, for « None »: the step gives nothing again. Refused when something else
+ * reads the rows: a failure when there is none, or a step after this one.
+ */
+function stopReturning(writer: Writer, step: Step) {
+  const { syntax, body } = step;
+  const returning = syntax.calls.get("returning");
+  if (!returning) return;
+  const { binding, statement, guard } = syntax;
+  const refusal = () => refuse(say("database.returnedRead"));
+  if (guard) refusal();
+  const returns = findAll(body, (node) => node.name === "ReturnStatement");
+  if (binding) {
+    const [only, ...others] = returns;
+    const value = only ? writer.source.of(only) : "";
+    const given = new RegExp(`^return ${binding.name}( \\?\\? null)?;?$`);
+    if (others.length > 0 || (only && !given.test(value))) refusal();
+    const awaited = statement.getChild("AwaitExpression") as SyntaxNode;
+    const ignored = [{ from: statement.from, to: awaited.from }, ...returns];
+    if (reads(writer, body, binding.name, ignored)) refusal();
+    const run = writer.runOf(step.workflow);
+    for (const call of stepCalls(writer, step)) {
+      if (call.statement.name !== "VariableDeclaration") continue;
+      const named = call.statement.getChild("VariableDefinition");
+      if (!named || reads(writer, run, writer.source.of(named), [])) refusal();
+      writer.change(call.statement.from, call.awaiting.from, "");
+    }
+    writer.change(statement.from, awaited.from, "");
+    if (only) {
+      const lines = linesOf(writer, only) ?? refuse(say("database.returnedRead"));
+      removeLines(writer, lines.from, lines.to);
+    }
+  }
+  const before = calleeOf(returning)?.firstChild as SyntaxNode;
+  writer.change(before.to, returning.to, "");
 }
 
 /** The object of a `select`: the columns by their names, then the columns it computes. */
@@ -332,6 +440,9 @@ function databaseStep(writer: Writer, at: number, undo: boolean | undefined, ref
   if (!syntax) refuse(say("database.gone"));
   return {
     database: node.database,
+    workflow,
+    /** The name of the step's method. */
+    name: writer.source.of(method.node.getChild("PropertyDefinition") as SyntaxNode),
     syntax,
     body: method.body as SyntaxNode,
     // The query is in the step's method: what run has where it calls the step can be passed.
