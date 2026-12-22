@@ -158,7 +158,7 @@ environments run committed code. The editor's own checks read every file you wri
    default branch (name it \`mcp/<topic>\`). A branch an environment runs as protected refuses writes.
 2. \`read_index\` shows what the project holds: workflows (with their steps), events, functions, tables,
    routes, and the **problems** of the code. \`list_files\`, \`list_directory\` and \`read_file\` read the code.
-3. Make elements with \`create_table\`, \`create_event\`, \`create_function\`, \`create_workflow\`, and \`create_module\` for a folder of its own: they write
+3. Make elements with \`create_table\`, \`create_event\`, \`create_function\`, \`create_workflow\`, and \`create_module\` for a folder of its own (\`create_workflows\` for several at once): they write
    the file and everything that must list it (module, controller, schema) as the editor does. Do not
    write these boilerplate files by hand.
 4. Fill the steps of a workflow, or change any file, with \`write_file\` (the whole text of the file).
@@ -202,13 +202,13 @@ returns is the answer, \`throw new WorkflowError(404, "message")\` answers that 
 ## Constraints of a table
 
 \`create_table\` writes the columns (\`optional\`, \`default\`, \`unique\`, relations) and, with
-\`indexes\`, a uniqueness or an index over several columns. On a table that exists, write its file
-again: \`.unique()\` on a column, or \`(table) => [unique().on(table.a, table.b)]\` as third argument.
+\`indexes\`, a uniqueness or an index over several columns. On a table that exists, use
+\`edit_table\`.
 
 ## Checking the work
 
 \`write_file\` and \`read_index\` read each file as the editor does: they check neither the types nor the
-imports. \`run_checks\` (\`drafts: true\` before a commit) does, as a job: call \`get_job\` until it has
+imports. \`write_file\` with \`check: true\`, or \`run_checks\` (\`drafts: true\` before a commit) does, as a job: call \`get_job\` until it has
 ended, and fix what a failed step wrote. Then deploy and try the routes.
 
 ## What the generators write
