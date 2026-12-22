@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { sql } from "drizzle-orm";
 
+import { CallsInFlight } from "./calls-in-flight";
 import { encode } from "./codec";
 import type {
   Duration,
@@ -18,7 +19,7 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { toMilliseconds } from "./duration";
 import type { EngineLogger } from "./engine";
-import { swallowedStatement } from "./errors";
+import { leftRunning, notInTransaction, swallowedStatement } from "./errors";
 import type { Registry, WorkflowDefinition } from "./registry";
 import type { Block, PendingUndo } from "./runner";
 import type { Store } from "./store";
@@ -44,6 +45,8 @@ interface Call {
   fatal?: Error;
   /** The key of the step whose function runs: no other may start meanwhile. */
   stepping?: string | undefined;
+  /** The transaction block that is open: nothing written outside of it may start meanwhile. */
+  transaction?: TransactionBlock | undefined;
   /** Its turn, when its workflow runs one at a time. */
   turn?: HeldTurn | undefined;
 }
@@ -57,6 +60,17 @@ interface RunningStep {
 }
 
 const runningStep = new AsyncLocalStorage<RunningStep>();
+
+interface TransactionBlock {
+  key: string;
+  /** None until it is open in the database. */
+  tx?: WorkflowDb;
+  /** Its steps and its emissions that have not ended. */
+  calls: CallsInFlight;
+}
+
+/** The block the calling code was written in, which `Call.transaction` is checked against. */
+const enclosingBlock = new AsyncLocalStorage<TransactionBlock>();
 
 /**
  * The same workflow code, run in the request: nothing is recorded, and nothing resumes it if the
@@ -77,7 +91,7 @@ class SynchronousContext implements EngineContext {
   }
 
   get db(): WorkflowDb {
-    return runningStep.getStore()?.tx ?? this.store.db;
+    return runningStep.getStore()?.tx ?? enclosingBlock.getStore()?.tx ?? this.store.db;
   }
 
   scope(path: string): WorkflowContext {
@@ -118,6 +132,35 @@ class SynchronousContext implements EngineContext {
     }
   }
 
+  private assertOutsideTransaction(method: string) {
+    const block = enclosingBlock.getStore();
+    if (block) {
+      this.misuse(notInTransaction(`${method}()`, block.key));
+    }
+  }
+
+  /** As in a run: nothing started beside a block, or left running by it, writes in the wrong place. */
+  private assertInOpenBlock(what: string) {
+    const open = this.call.transaction;
+    const written = enclosingBlock.getStore();
+    if (open !== written) {
+      const { key } = (open ?? written)!;
+      this.misuse(
+        new Error(
+          open
+            ? `${what} started while the transaction ${key} ran: await each step, one at a time`
+            : `${what} started after the end of the transaction ${key} it is in: await each step`,
+        ),
+      );
+    }
+  }
+
+  /** As in a run: a call the block it is in must not end before. */
+  private inFlight<T>(call: () => Promise<T>): Promise<T> {
+    const block = runningStep.getStore() ? undefined : enclosingBlock.getStore();
+    return block ? block.calls.track(call()) : call();
+  }
+
   private enter(method: string, id: string) {
     this.assertFine();
     this.assertOutsideStep(method);
@@ -133,8 +176,18 @@ class SynchronousContext implements EngineContext {
     if (this.call.seen.has(key)) {
       this.misuse(new Error(`The id ${key} is used twice in this run: use ctx.scope in a loop`));
     }
+    this.assertInOpenBlock(key);
     this.call.seen.add(key);
     return key;
+  }
+
+  /** Postgres answers the commit of an aborted transaction with a rollback, and no error. */
+  private async assertNotAborted(tx: WorkflowDb) {
+    try {
+      await tx.execute(sql`select 1`);
+    } catch (error) {
+      throw swallowedStatement(error) ?? error;
+    }
   }
 
   private attempt<T>(
@@ -148,30 +201,39 @@ class SynchronousContext implements EngineContext {
         currentStep.run({ info }, () => fn(info)),
       );
     }
-    return this.store.transaction(async (tx) => {
+    // In a block, a savepoint of its transaction: the step that fails is undone alone.
+    const db = enclosingBlock.getStore()?.tx ?? this.store.db;
+    return db.transaction(async (tx) => {
       const output = await runningStep.run({ key, tx }, () =>
         currentStep.run({ info, tx }, () => fn(info)),
       );
-      try {
-        // Postgres answers the commit of an aborted transaction with a rollback, and no error.
-        await tx.execute(sql`select 1`);
-      } catch (error) {
-        throw swallowedStatement(error) ?? error;
-      }
+      await this.assertNotAborted(tx);
       // Thrown before the commit, what the step wrote is undone with it.
       this.assertItsTurn(key);
       return output;
     });
   }
 
-  async step<T>(
+  step<T>(
     id: string,
     fn: (info: StepInfo) => Promise<T>,
     options: StepOptions<T> = {},
   ): Promise<T> {
+    return this.inFlight(() => this.runStep(id, fn, options));
+  }
+
+  private async runStep<T>(
+    id: string,
+    fn: (info: StepInfo) => Promise<T>,
+    options: StepOptions<T>,
+  ): Promise<T> {
     const key = this.enter("step", id);
     const idempotencyKey = `${this.call.id}:${key}`;
-    const { attempts = 1, backoff = "1s", onFailure, transactional, undo } = options;
+    const { backoff = "1s", onFailure, undo } = options;
+    // In a block, a step joins its transaction, and is tried once: as in a run.
+    const inBlock = enclosingBlock.getStore() !== undefined;
+    const attempts = inBlock ? 1 : (options.attempts ?? 1);
+    const transactional = inBlock || options.transactional;
     for (let attempt = 1; ; attempt += 1) {
       try {
         this.call.stepping = key;
@@ -198,10 +260,51 @@ class SynchronousContext implements EngineContext {
     }
   }
 
-  private refuse(method: string): Promise<never> {
-    return Promise.reject(
-      new Error(`ctx.${method} needs a durable workflow: a request cannot wait`),
-    );
+  async transaction<T>(id: string, work: (ctx: EngineContext) => Promise<T>): Promise<T> {
+    this.assertFine();
+    this.assertOutsideTransaction("transaction");
+    const key = this.enter("transaction", id);
+    const undosFrom = this.call.undos.length;
+    const block: TransactionBlock = { key, calls: new CallsInFlight() };
+    // Open before anything is awaited: what starts beside it meanwhile is refused.
+    this.call.transaction = block;
+    try {
+      return await this.store.transaction(async (tx) => {
+        block.tx = tx;
+        try {
+          const output = await enclosingBlock.run(block, () =>
+            work(this.scope(id) as SynchronousContext),
+          );
+          await this.leaveNothingRunning(block);
+          await this.assertNotAborted(tx);
+          this.assertItsTurn(key);
+          return output;
+        } catch (error) {
+          await this.leaveNothingRunning(block);
+          throw error;
+        }
+      });
+    } catch (error) {
+      // Rolled back, its steps did nothing: there is nothing to undo.
+      this.call.undos.splice(undosFrom);
+      throw error;
+    } finally {
+      this.call.transaction = undefined;
+    }
+  }
+
+  /** Before the commit, or the rollback: a step the block did not await would write after it. */
+  private async leaveNothingRunning(block: TransactionBlock) {
+    if (block.calls.some) {
+      this.call.fatal ??= leftRunning(block.key);
+      await block.calls.ended();
+    }
+    this.assertFine();
+  }
+
+  private async refuse(method: string): Promise<never> {
+    this.assertOutsideTransaction(method);
+    throw new Error(`ctx.${method} needs a durable workflow: a request cannot wait`);
   }
 
   sleep(_id: string, _duration: Duration): Promise<void> {
@@ -212,10 +315,17 @@ class SynchronousContext implements EngineContext {
     return this.refuse("waitFor");
   }
 
-  async emit(event: string, payload: unknown): Promise<void> {
+  emit(event: string, payload: unknown): Promise<void> {
+    return this.inFlight(() => this.runEmit(event, payload));
+  }
+
+  private async runEmit(event: string, payload: unknown): Promise<void> {
     this.assertFine();
     const encoded = this.call.deps.registry.encodePayload(event, payload);
     const step = runningStep.getStore();
+    if (!step) {
+      this.assertInOpenBlock(`The emission of ${event}`);
+    }
     if (!step?.emissions) {
       await this.store.insertOccurrence(this.db, event, encoded);
       return;
@@ -235,6 +345,7 @@ class SynchronousContext implements EngineContext {
     this.call.deps.registry.latest(workflow).input.parse(input);
     const step = runningStep.getStore();
     if (step?.tx) throw new Error("launch() is not for a transactional step: emit an event");
+    this.assertOutsideTransaction("launch");
     const name = `launch:${workflow}`;
     const ranks = step?.emissions ?? this.launches;
     const rank = ranks.get(name) ?? 0;
@@ -272,6 +383,7 @@ class SynchronousContext implements EngineContext {
   async rollback({ scope = "block" }: RollbackOptions = {}): Promise<void> {
     this.assertFine();
     this.assertOutsideStep("rollback");
+    this.assertOutsideTransaction("rollback");
     const block = this.call.blocks.at(-1);
     if (!block?.catching) {
       this.misuse(new Error("ctx.rollback belongs in the catch of a ctx.try"));
@@ -287,6 +399,7 @@ class SynchronousContext implements EngineContext {
   async undoTo(index: number): Promise<void> {
     this.assertFine();
     this.assertOutsideStep("rollback");
+    this.assertOutsideTransaction("rollback");
     await this.undoFrom(index);
   }
 

@@ -17,6 +17,7 @@ export {
   Step,
   stepAwareDb,
   stepInfo,
+  transaction,
   waitFor,
   WorkflowFunction,
 } from "./steps";

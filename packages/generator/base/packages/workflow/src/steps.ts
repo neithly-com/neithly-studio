@@ -98,6 +98,20 @@ export function group<T>(name: string, work: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * A block whose steps write together: their writes, their rows in the journal and the events it
+ * emits commit at its end, or none does if it fails. The keys of what it holds are under its name,
+ * as for a group. It cannot pause, wait, launch a workflow, roll back or hold another one, and a
+ * step is tried once in it, whatever its `attempts`.
+ */
+export function transaction<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const place = here("transaction");
+  const undosFrom = place.ctx.undoMark();
+  return place.ctx.transaction(numbered(place, name), (ctx) =>
+    currentPlace.run({ ctx, counts: new Map(), undosFrom }, work),
+  );
+}
+
+/**
  * In a `catch`: undoes the steps of the innermost group, or of the run outside of any, the latest
  * first. `{ scope: "run" }` undoes those of the whole run.
  */
