@@ -1,4 +1,4 @@
-# 0061. The images of a project live in the database
+# 0067. The images of a project live in the database
 
 Date: 21 December 2026. Status: accepted.
 
