@@ -374,6 +374,8 @@
   "value": {
     "callsStep": "Cette valeur appelle une étape : modifiez-la dans la vue Code.",
     "conditionOf": "Une condition est celle d'un Si, d'un Tant que ou d'un Selon.",
+    "listOf": "Une liste à parcourir est celle d'un « Pour chaque ».",
+    "listCallsStep": "Cette liste appelle une étape : modifiez-la dans la vue Code.",
     "noCondition": "Ce Si n'a pas de condition à modifier.",
     "conditionCallsStep": "Cette condition appelle une étape : modifiez-la dans la vue Code.",
     "requestOne": "Donnez à cette requête une méthode, une adresse ou un corps.",
