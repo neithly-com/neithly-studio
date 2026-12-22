@@ -13,6 +13,7 @@ import {
   nodeCalls,
   nodeRunner,
   type SignedIn,
+  type PersonCheck,
 } from "./nestjs";
 
 const STORE = Symbol("STORE");
@@ -225,6 +226,24 @@ describe("the routes of an extension in a NestJS app", () => {
     const users = nest.get<{ userOf: (request: unknown) => Promise<unknown> }>(EXTENSION_USERS);
     const user = await users.userOf({ headers: { authorization: "Bearer ada:user" }, socket: {} });
     expect(user).toEqual({ id: "ada", roles: ["user"] });
+  });
+
+  it("tells them what the app knows of the caller: its role, and no one when it refuses them", async () => {
+    const nest = await app([demo()]);
+    const users = nest.get<{
+      userOf: (request: unknown) => Promise<unknown>;
+      checkPeople: (check: PersonCheck) => void;
+    }>(EXTENSION_USERS);
+    users.checkPeople(async ({ user }) =>
+      user.id === "ada"
+        ? { role: "seller" }
+        : { refused: { status: 403, message: "This account is blocked" } },
+    );
+    const as = (bearer: string) =>
+      users.userOf({ headers: { authorization: `Bearer ${bearer}` }, socket: {} });
+
+    expect(await as("ada:admin")).toEqual({ id: "ada", roles: ["seller"] });
+    expect(await as("bob:admin")).toBeNull();
   });
 });
 

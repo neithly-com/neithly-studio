@@ -149,6 +149,14 @@ export async function userOf(...request: Parameters<typeof signedInOf>): Promise
   return (await signedInOf(...request))?.user ?? null;
 }
 
+/** The user as the application knows them: with the role it gave, never one the extension says. */
+export async function checked(signedIn: SignedIn, check: PersonCheck | undefined) {
+  if (!check) return { user: signedIn.user };
+  const person = await check(signedIn);
+  if ("refused" in person) return person;
+  return { user: { ...signedIn.user, roles: person.role === null ? [] : [person.role] } };
+}
+
 const refused = (status: number, message: string): RouteResult => ({ status, body: { message } });
 
 /** Answers a request to a mounted route. */
@@ -181,13 +189,9 @@ export async function runRoute(
   } else if (access !== "public") {
     const signedIn = await signedInOf(request, all, services, environment);
     if (!signedIn) return refused(401, "This route needs a user who is signed in");
-    user = signedIn.user;
-    if (check) {
-      const person = await check(signedIn);
-      if ("refused" in person) return refused(person.refused.status, person.refused.message);
-      // The role the application gave, never one the extension says.
-      user = { ...user, roles: person.role === null ? [] : [person.role] };
-    }
+    const person = await checked(signedIn, check);
+    if ("refused" in person) return refused(person.refused.status, person.refused.message);
+    user = person.user;
     if (typeof access === "object" && !(user.roles ?? []).includes(access.role)) {
       return refused(403, `This route needs the role ${access.role}`);
     }

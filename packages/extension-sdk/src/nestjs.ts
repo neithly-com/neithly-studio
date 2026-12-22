@@ -12,7 +12,7 @@ import {
   routesToMount,
   runRoute,
   signedInOf,
-  userOf,
+  checked,
 } from "./runtime";
 
 export type { InstalledExtension, PersonCheck, RouteOverride, SignedIn } from "./runtime";
@@ -119,12 +119,17 @@ class ExtensionRoutes implements OnModuleInit {
     }
   }
 
-  /** The user the auth providers of the extensions recognise in a request, for the app's own routes. */
-  userOf(request: IncomingMessage) {
-    return userOf(rawOf(request as Request), this.extensions, this.services());
+  /**
+   * The user the auth providers of the extensions recognise in a request, for the app's own routes:
+   * none when the app refuses that person, as on the routes of the extensions.
+   */
+  async userOf(request: IncomingMessage) {
+    const signedIn = await this.signedInOf(request);
+    const person = signedIn && (await checked(signedIn, this.check));
+    return person && "user" in person ? person.user : null;
   }
 
-  /** That user, with the extension that recognised them. */
+  /** Who the extensions recognise, and which one did, before the app is asked (`checkPeople`). */
   signedInOf(request: IncomingMessage) {
     return signedInOf(rawOf(request as Request), this.extensions, this.services());
   }
