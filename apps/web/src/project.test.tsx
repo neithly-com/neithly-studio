@@ -135,7 +135,7 @@ describe("the view of a project", () => {
     const screen = await renderApp(page);
     const cell = cellOf(screen, 1, 1);
 
-    await expect.element(cell.getByRole("link", { name: /^Clé refusée :/ })).toBeVisible();
+    await expect.element(cell.getByRole("link", { name: /^Illisible / })).toBeVisible();
     await expect
       .element(
         cell.getByRole("link", { name: "Remplacer la clé d'API principale dans Production" }),
@@ -147,7 +147,7 @@ describe("the view of a project", () => {
     const screen = await renderApp(page);
     const cell = cellOf(screen, 2, 1);
 
-    await expect.element(cell.getByText("Non déployée")).toBeVisible();
+    await expect.element(cell.getByText("Sans application", { exact: true })).toBeVisible();
     await expect
       .element(cell.getByRole("link", { name: "Ajouter l'adresse de Site dans Production" }))
       .toHaveAttribute("href", "/projects/boutique/environments/production/settings#site");
@@ -254,9 +254,7 @@ describe("the view of a project", () => {
     const head = main.getByRole("columnheader").nth(2);
 
     // The state is a badge beside the name; its whole sentence is read with it.
-    await expect
-      .element(head.getByText("Injoignable : Aucune application ne répond"))
-      .toBeVisible();
+    await expect.element(head.getByText("Illisible", { exact: true })).toBeVisible();
     await expect.element(main.getByRole("columnheader").nth(1).getByText("Répond")).toBeVisible();
     await expect
       .element(head.getByRole("link", { name: "Production", exact: true }))

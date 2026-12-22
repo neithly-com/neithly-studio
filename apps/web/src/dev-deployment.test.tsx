@@ -446,19 +446,21 @@ describe("the code Dev runs", () => {
     const clock = pollingClock();
     const screen = await renderApp(page);
     const main = screen.getByRole("main");
-    await expect
-      .element(main.getByRole("alert"))
-      .toMatchTextContent(/Dev n'a pas encore la clé que l'outil garde pour lui/);
+    // While its deploy runs, that is all there is to say.
+    await expect.element(main.getByRole("heading", { name: "Dev se déploie" })).toBeVisible();
     expect(main.getByText(/vérifiez la clé ADMIN_API_KEY/).query()).toBeNull();
     expect(main.getByRole("link", { name: /Remplacer la clé/ }).query()).toBeNull();
     expect(main.getByRole("link", { name: "Ouvrir les réglages" }).query()).toBeNull();
+    expect(main.getByRole("button", { name: "Réessayer" }).query()).toBeNull();
 
     // Its deploy ends: its health is read at once, not at its next turn, 10 s after the last. The
     // clock of the polling goes on by itself too: well under these 10 s, or this proves nothing.
     deployed = true;
     state = { ...failed, job: deploy("passed", [step("start", "passed")]) };
     clock.advance(2000);
-    await expect.element(main.getByRole("alert"), { timeout: 3000 }).not.toBeInTheDocument();
+    await expect
+      .element(main.getByRole("heading", { name: "Dev se déploie" }), { timeout: 3000 })
+      .not.toBeInTheDocument();
     await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
   });
 

@@ -303,7 +303,7 @@ describe("the dashboard of an environment", () => {
     await expect.element(api.getByText("Répond")).toBeVisible();
     await expect.element(api.getByText("http://localhost:3000")).toBeVisible();
     await expect.element(api.getByText("12")).toBeVisible();
-    await expect.element(shipping.getByText("Clé refusée", { exact: true })).toBeVisible();
+    await expect.element(shipping.getByText("Illisible", { exact: true })).toBeVisible();
     await expect
       .element(shipping.getByRole("link", { name: "Remplacer la clé d'Expéditions" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/settings#shipping");
@@ -669,10 +669,12 @@ describe("the dashboard of an environment", () => {
     const screen = await renderApp(page);
 
     await expect
-      .element(screen.getByRole("heading", { name: /^Aucune application n'est reliée dans / }))
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
       .toHaveAttribute("href", expect.stringMatching(/\/environments\/[^/]+\/settings$/));
     // Nothing of what an API gives: no health band, no runs.
     expect(screen.getByRole("region", { name: "Santé" }).elements()).toEqual([]);

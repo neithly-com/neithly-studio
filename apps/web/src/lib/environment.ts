@@ -7,7 +7,7 @@ import {
 
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
-import { PROBLEM, PROBLEM_SHORT, type Tone } from "#src/lib/runs/runs";
+import { PROBLEM, type Tone } from "#src/lib/runs/runs";
 
 // How an environment is doing, derived once from its last check: the sidebar, the home page, the
 // project page and the overview all say it the same way.
@@ -66,6 +66,63 @@ export function problemSaid(
     : PROBLEM[problem];
 }
 
+/**
+ * Why an environment gives its pages nothing to read, the same four words everywhere: its deploy
+ * under way, nothing answering, an answer the tool cannot read, or no application at all.
+ */
+export type Outage =
+  | { kind: "deploying" | "none" }
+  | {
+      kind: "offline" | "unreadable";
+      problem: EnvironmentProblem;
+      message: string | undefined;
+    };
+
+export type OutageKind = Outage["kind"];
+
+/** The problems of an application that does not answer at all; any other one answered. */
+const SILENT: readonly EnvironmentProblem[] = ["unreachable", "blocked"];
+
+export const outageKindOf = (problem: EnvironmentProblem): "offline" | "unreadable" =>
+  SILENT.includes(problem) ? "offline" : "unreadable";
+
+export const outageWord = (kind: OutageKind) => i18n.t(`environments:state.${kind}`);
+
+/**
+ * The outage of an environment, from its last check: none while one of its applications answers.
+ * `deploying` when its deploy runs, which says more than what does not answer meanwhile.
+ */
+export function outageOf(
+  health: EnvironmentHealth | undefined,
+  deploying: boolean,
+): Outage | undefined {
+  if (!health || health.environment.state === "up") {
+    return undefined;
+  }
+  // Its runs may not read while its applications answer: not an outage.
+  const down = health.applications.filter((application) => application.state !== "up");
+  if (health.environment.state === "unread" && down.length < health.applications.length) {
+    return undefined;
+  }
+  if (deploying) {
+    return { kind: "deploying" };
+  }
+  if (health.environment.state === "none") {
+    return { kind: "none" };
+  }
+  // One that answers says more than one that is silent: its cause can be mended.
+  const first =
+    down.find(
+      (application) => outageKindOf(application.state as EnvironmentProblem) !== "offline",
+    ) ?? down[0];
+  const problem = (first?.state ?? "unreachable") as EnvironmentProblem;
+  return {
+    kind: outageKindOf(problem),
+    problem,
+    message: first?.message ?? health.environment.message,
+  };
+}
+
 /** Over the data of a page whose check of its environment could not be read again. */
 export const staleHealth = () => i18n.t("environments:health.stale");
 
@@ -114,7 +171,12 @@ export function healthOf(check: Check): Health {
   }
   if (check.data.state !== "up") {
     const state = check.data.state;
-    return { kind: "problem", text: PROBLEM[state], short: PROBLEM_SHORT[state], tone: "danger" };
+    return {
+      kind: "problem",
+      text: PROBLEM[state],
+      short: outageWord(outageKindOf(state)),
+      tone: "danger",
+    };
   }
   return {
     kind: "up",

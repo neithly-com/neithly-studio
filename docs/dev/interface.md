@@ -22,9 +22,11 @@ forms; this guide says how they look and respond.
   column per fact, so that states line up, a row per group with its name and count, a word and an
   icon per state and a dash where there is nothing. Below 64rem of the page, each row wraps and
   every state names itself (`components/project-table.tsx`).
-- A console tab with no API to read in its environment says it in the middle of the page with
-  `NoApiState` (`components/no-api-state.tsx`): what the tab needs, and the way to connect an
-  application (the settings of the environment, or the editor when the project has none).
+- A console page whose environment gives it nothing to read shows one card under its title,
+  `OutageCard` (`components/environment-outage.tsx`), from `outageOf` (`lib/environment.ts`). There
+  are four states, each with one word and one icon wherever it is said (badge, cell, card):
+  deploying, offline, unreadable, no application. A page never writes its own sentence for them.
+  "Try again" only where it can change something (offline).
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
   is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
   extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.

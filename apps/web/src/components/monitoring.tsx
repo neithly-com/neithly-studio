@@ -20,7 +20,6 @@ import {
   WindowChoice,
 } from "#src/components/app-performance";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
-import { NoApiState } from "#src/components/no-api-state";
 import {
   countsRefusals,
   LaunchesChart,
@@ -80,23 +79,11 @@ export function Monitoring({
 }) {
   // Only a check that answers now: a failed one keeps figures that no longer hold.
   const up = upOf(health);
-  const none = !health.isError && health.data?.environment.state === "none";
-  if (none) {
-    return (
-      <NoApiState
-        tab="monitoring"
-        environment={environment.name}
-        place={place}
-        deployedByTool={environment.deployedByTool}
-        applications={project.applications.length}
-      />
-    );
-  }
   return (
     <>
       <Applications project={project} environment={environment} place={place} health={health} />
       {up && <Now place={place} up={up} />}
-      <RunsOfTheDay place={place} up={up} none={none} health={health} />
+      <RunsOfTheDay place={place} up={up} health={health} />
       <OfAnApi project={project} environment={environment} place={place} health={health} />
     </>
   );
@@ -367,12 +354,10 @@ function Now({ place, up }: { place: EnvironmentPlace; up: UpState }) {
 function RunsOfTheDay({
   place,
   up,
-  none,
   health,
 }: {
   place: EnvironmentPlace;
   up: UpState | undefined;
-  none: boolean;
   health: ReturnType<typeof useEnvironmentHealth>;
 }) {
   const { t } = useTranslation(["monitoring", "common"]);
@@ -387,20 +372,19 @@ function RunsOfTheDay({
         hidden,
       )
     : [];
-  const unavailable = none ? (
-    <p className="p-4 text-sm text-muted-foreground">{t("noApi.runs")}</p>
-  ) : !up && health.isError ? (
-    // Not checked now: the panel of the applications offers to check again.
-    <p className="p-4 text-sm text-muted-foreground">{unverified()}.</p>
-  ) : !up && health.data === undefined ? (
-    <div className="p-4">
-      <Loading>{t("common:checkingEnvironment")}</Loading>
-    </div>
-  ) : !up ? (
-    <p className="p-4 text-sm text-muted-foreground">{t("down.runs")}</p>
-  ) : !counted ? (
-    <NotCounted revision={up.revision} className="p-4" />
-  ) : null;
+  const unavailable =
+    !up && health.isError ? (
+      // Not checked now: the panel of the applications offers to check again.
+      <p className="p-4 text-sm text-muted-foreground">{unverified()}.</p>
+    ) : !up && health.data === undefined ? (
+      <div className="p-4">
+        <Loading>{t("common:checkingEnvironment")}</Loading>
+      </div>
+    ) : !up ? (
+      <p className="p-4 text-sm text-muted-foreground">{t("down.runs")}</p>
+    ) : !counted ? (
+      <NotCounted revision={up.revision} className="p-4" />
+    ) : null;
   return (
     <>
       <Panel title={t("runs.title")} icon={ChartColumn}>

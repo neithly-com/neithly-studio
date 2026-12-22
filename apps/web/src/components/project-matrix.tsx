@@ -1,3 +1,4 @@
+import type { EnvironmentProblem } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AppWindow, Layers, Lock, Server, Settings } from "lucide-react";
@@ -15,6 +16,7 @@ import type {
   Project,
   Repository,
 } from "#src/api/generated/api.schemas";
+import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
@@ -24,7 +26,13 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
-import { defaultEnvironmentOf, problemSaid } from "#src/lib/environment";
+import {
+  defaultEnvironmentOf,
+  outageKindOf,
+  outageOf,
+  outageWord,
+  problemSaid,
+} from "#src/lib/environment";
 import {
   applicationLink,
   type EnvironmentPlace,
@@ -34,7 +42,6 @@ import {
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { failuresOf } from "#src/lib/runs/calls";
-import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -326,22 +333,29 @@ function EnvironmentHead({
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const place = placeOf(project, environment);
-  const look = overallOf(health.data, health.failed);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.failed && outageOf(health.data, false) !== undefined,
+  );
+  const look = overallOf(health.data, health.failed, deploying);
+  const outage = health.failed ? undefined : outageOf(health.data, deploying);
   const EnvironmentIcon = environment.icon ? PLACE_ICON[environment.icon] : Layers;
   const recent =
     !health.failed && health.data?.environment.state === "up"
       ? health.data.environment.recent
       : null;
-  const down = health.failed
-    ? []
-    : (health.data?.applications.filter((application) => application.state !== "up") ?? []);
+  const down =
+    health.failed || deploying
+      ? []
+      : (health.data?.applications.filter((application) => application.state !== "up") ?? []);
   const first = down[0];
   const firstName = first
     ? project.applications.find((application) => application.id === first.applicationId)?.name
     : undefined;
   const detail = `${look.words}${
     down.length > 0 && down.length < (health.data?.applications.length ?? 0) && firstName
-      ? ` · ${t("common:labelled", { label: firstName, text: PROBLEM_SHORT[first!.state as keyof typeof PROBLEM_SHORT].toLowerCase() })}`
+      ? ` · ${t("common:labelled", { label: firstName, text: outageWord(outageKindOf(first!.state as EnvironmentProblem)).toLowerCase() })}`
       : ""
   }`;
   return (
@@ -369,10 +383,11 @@ function EnvironmentHead({
         <Tooltip content={detail}>
           <span
             className={cn(
-              "inline-flex shrink-0 items-center rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
+              "inline-flex shrink-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
               look.tone,
             )}
           >
+            {outage && <OutageIcon kind={outage.kind} className="size-3" />}
             {look.short}
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
           </span>
@@ -415,14 +430,26 @@ function Cell({
   /** When the commits were made, by full sha. */
   dates: Record<string, string> | undefined;
 }) {
-  const { t } = useTranslation(["projects", "common"]);
+  const { t } = useTranslation(["projects", "common", "environments"]);
   const place = placeOf(project, environment);
   const deployment = deploymentOf(environment, application.id);
+  const mine = health.failed
+    ? undefined
+    : health.data?.applications.find((item) => item.applicationId === application.id);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    deployment !== undefined && mine !== undefined && mine.state !== "up",
+  );
   if (!deployment) {
     const awaited = awaitsTheTool(environment, application);
     return (
       <div className="flex flex-col gap-1 rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-        <span>{t("common:application.notDeployed")}</span>
+        <span className="flex items-center gap-1.5 text-sm font-medium">
+          <OutageIcon kind="none" className="size-4 shrink-0" />
+          {outageWord("none")}
+        </span>
+        <span>{t("environments:stateDetail.none")}</span>
         {awaited === undefined ? (
           <Link
             {...environmentSettingsLink(place)}
@@ -453,10 +480,8 @@ function Cell({
       </div>
     );
   }
-  const state = health.failed
-    ? undefined
-    : health.data?.applications.find((item) => item.applicationId === application.id);
-  const look = lookOf(true, state, health.failed);
+  const state = mine;
+  const look = lookOf(true, state, health.failed, deploying);
   const Icon = application.type === "web" ? AppWindow : Server;
   const figures = state?.figures;
   return (
@@ -486,19 +511,22 @@ function Cell({
       {state?.commit != null && <CommitOf commit={state.commit} remote={remote} dates={dates} />}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">
-        {state?.state === "refused" && !environment.deployedByTool ? (
-          <Link
-            {...environmentSettingsLink(place)}
-            hash={application.slug}
-            className={cn("hit-area", sentenceLink)}
-          >
-            <Trans
-              t={t}
-              i18nKey="matrix.replaceKey"
-              values={{ application: application.name, environment: environment.name }}
-              components={{ span: <span className="sr-only" /> }}
-            />
-          </Link>
+        {state?.state === "refused" && !environment.deployedByTool && !deploying ? (
+          <>
+            <span className="block">{t("environments:stateDetail.refused")}</span>
+            <Link
+              {...environmentSettingsLink(place)}
+              hash={application.slug}
+              className={cn("hit-area", sentenceLink)}
+            >
+              <Trans
+                t={t}
+                i18nKey="matrix.replaceKey"
+                values={{ application: application.name, environment: environment.name }}
+                components={{ span: <span className="sr-only" /> }}
+              />
+            </Link>
+          </>
         ) : state?.state === "up" ? (
           application.type === "web" ? (
             state.http && `HTTP ${state.http.status}`
@@ -521,6 +549,14 @@ function Cell({
               </>
             )
           ) : null
+        ) : deploying ? (
+          t("environments:stateDetail.deploying")
+        ) : state?.state === "refused" ? (
+          environment.deployedByTool ? (
+            problemSaid(state.state, environment)
+          ) : null
+        ) : state && outageKindOf(state.state) === "offline" ? (
+          t("environments:stateDetail.offline")
         ) : state ? (
           problemSaid(state.state, environment)
         ) : null}

@@ -161,7 +161,7 @@ describe("the overview of an environment", () => {
 
     await expect
       .element(screen.getByRole("main").getByRole("alert"))
-      .toMatchTextContent(/API d'administration fermée/);
+      .toMatchTextContent(/API d'administration fermée.*ADMIN_API_KEY · HTTP 404/);
   });
 
   it("says the platform does not connect to the address of an environment, and why", async () => {
@@ -175,6 +175,26 @@ describe("the overview of an environment", () => {
       .element(alert)
       .toMatchTextContent(/Adresse bloquée : l'outil ne se connecte pas à cette adresse/);
     await expect.element(alert).toMatchTextContent(message);
+  });
+
+  it("says an environment that does not answer in one card, with its cause and a retry", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(
+        healthFrom({
+          state: "unreachable",
+          message: "http://127.0.0.1:4100 cannot be reached: ECONNREFUSED",
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    const card = screen.getByRole("main").getByRole("alert");
+
+    await expect.element(card.getByRole("heading", { name: / ne répond pas$/ })).toBeVisible();
+    await expect.element(card.getByText("Connexion refusée · 127.0.0.1:4100")).toBeVisible();
+    await expect.element(card.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    // Nothing else of the dashboard: the card says it all.
+    expect(screen.getByRole("region", { name: "Santé" }).elements()).toEqual([]);
+    expect(screen.getByRole("region", { name: "Runs" }).elements()).toEqual([]);
   });
 
   it("says an environment the project does not have, with the way home", async () => {

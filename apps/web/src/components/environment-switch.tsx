@@ -1,20 +1,22 @@
 import { Menu } from "@base-ui/react/menu";
+import type { EnvironmentProblem } from "@repo/schemas";
 import { Link, useParams } from "@tanstack/react-router";
 import { Check, ChevronsUpDown, Layers } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
+import { OUTAGE_LOOK, useDeploying } from "#src/components/environment-outage";
 import { type ApplicationLook, StateDisc } from "#src/components/sidebar-place";
 import { CutText } from "#src/components/ui/cut-text";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { inDesktop } from "#src/lib/desktop";
+import { outageKindOf, outageOf, outageWord } from "#src/lib/environment";
 import { type EnvironmentSlugs, overviewLink, placeOf, runsLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { failuresOf } from "#src/lib/runs/calls";
-import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { accentOf, PLACE_ICON } from "#src/lib/ui/appearance";
 import { ROOMY, useMediaQuery } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
@@ -22,8 +24,19 @@ import { cn } from "#src/lib/utils";
 /** The environments not shown are read less often: their state is a hint, not the page. */
 const OTHER_POLL_MS = 30_000;
 
+const DISC = {
+  deploying: "spin",
+  offline: "cross",
+  unreadable: "warn",
+  none: null,
+} as const;
+
 /** How an environment is doing as a whole, from the health of its applications. */
-export function overallOf(health: EnvironmentHealth | undefined, failed: boolean): ApplicationLook {
+export function overallOf(
+  health: EnvironmentHealth | undefined,
+  failed: boolean,
+  deploying = false,
+): ApplicationLook {
   // A check that failed keeps the data of the one before, which is no longer known to hold.
   if (failed) {
     return {
@@ -41,23 +54,17 @@ export function overallOf(health: EnvironmentHealth | undefined, failed: boolean
       short: i18n.t("environments:overall.checking"),
     };
   }
-  if (health.environment.state === "none") {
+  const outage = outageOf(health, deploying);
+  if (outage) {
+    const word = outageWord(outage.kind);
     return {
-      tone: "text-muted-foreground",
-      disc: null,
-      words: i18n.t("environments:overall.noApi"),
-      short: i18n.t("environments:overall.noApi"),
+      tone: OUTAGE_LOOK[outage.kind].tone,
+      disc: DISC[outage.kind],
+      words: word,
+      short: word,
     };
   }
   const down = health.applications.filter((application) => application.state !== "up");
-  if (health.environment.state === "unread" && down.length === health.applications.length) {
-    return {
-      tone: "text-status-failed",
-      disc: "cross",
-      words: i18n.t("environments:overall.noAnswer"),
-      short: i18n.t("environments:problemShort.unreachable"),
-    };
-  }
   if (down.length === 0) {
     return {
       tone: "text-status-completed",
@@ -71,14 +78,12 @@ export function overallOf(health: EnvironmentHealth | undefined, failed: boolean
     up: health.applications.length - down.length,
     total: health.applications.length,
   });
-  if (first.state === "refused") {
-    return { tone: "text-status-waiting", disc: "key", words, short: PROBLEM_SHORT.refused };
-  }
+  const kind = outageKindOf(first.state as EnvironmentProblem);
   return {
-    tone: "text-status-failed",
-    disc: first.state === "unreachable" || first.state === "blocked" ? "cross" : "bang",
+    tone: OUTAGE_LOOK[kind].tone,
+    disc: first.state === "refused" ? "key" : DISC[kind],
     words,
-    short: PROBLEM_SHORT[first.state as keyof typeof PROBLEM_SHORT] ?? words,
+    short: outageWord(kind),
   };
 }
 
@@ -176,7 +181,12 @@ function Segment({
     // Read again at its pace: a failed read is said at once, not tried three times first.
     query: { retry: false, refetchInterval: current ? POLL_MS.environment : OTHER_POLL_MS },
   });
-  const look = overallOf(health.data, health.isError);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.isError && outageOf(health.data, false) !== undefined,
+  );
+  const look = overallOf(health.data, health.isError, deploying);
   const recent =
     !health.isError && health.data?.environment.state === "up"
       ? health.data.environment.recent

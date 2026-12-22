@@ -583,10 +583,10 @@ test.describe("the sidebar on a touch screen", TOUCH_BELOW_1280, () => {
       );
     }
     expect(reasons.map(({ reason }) => reason ?? "").toSorted()).toEqual([
-      "Admin fermée",
-      "Clé refusée",
-      "Injoignable",
-      "Réponse illisible",
+      "Hors ligne",
+      "Illisible",
+      "Illisible",
+      "Illisible",
     ]);
     for (const { reason, lines, cut } of reasons) {
       expect({ lines, cut }, `« ${reason} »`).toEqual({ lines: 1, cut: false });

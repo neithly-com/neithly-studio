@@ -190,15 +190,24 @@ fait l’éditeur, ou annulez d’abord ces runs. Les runs déjà bloqués sont 
 
 ## Quand un environnement ne répond pas
 
-| L'outil dit       | Regardez                                                                                     |
+Quand aucune application d'un environnement ne répond, chacune de ses pages montre une seule carte
+sous son titre. Le même mot et la même icône disent l'état partout : le badge de l'environnement, la
+page du projet et la liste des projets.
+
+| État             | Ce qu'il veut dire                               | Sur la carte                             |
+| ---------------- | ------------------------------------------------ | ---------------------------------------- |
+| En déploiement   | Le code de Dev est en cours de déploiement       | Les pages se remplissent quand il répond |
+| Hors ligne       | L'outil n'arrive pas à joindre l'application     | **Réessayer**, et le déploiement de Dev  |
+| Illisible        | L'application répond, mais l'outil ne la lit pas | Les réglages, ou le déploiement de Dev   |
+| Sans application | Aucune application n'est reliée, ou déployée     | Les réglages, ou l'éditeur               |
+
+Sous un état hors ligne ou illisible, la carte donne la cause :
+
+| Cause             | Regardez                                                                                     |
 | ----------------- | -------------------------------------------------------------------------------------------- |
-| Injoignable       | L'adresse, le pare-feu, si l'application tourne                                              |
+| Pas de réponse    | L'adresse, le pare-feu, si l'application tourne                                              |
 | Clé refusée       | `ADMIN_API_KEY` diffère entre l'application et l'outil                                       |
 | Admin fermée      | L'application n'a pas d'`ADMIN_API_KEY`                                                      |
 | Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                |
 | Autre application | Deux adresses sont inversées                                                                 |
 | Version ancienne  | [Mettez à jour le code de l'outil](projects.md#updating-the-code-of-the-tool) dans le projet |
-
-## Un environnement sans application reliée
-
-Quand aucune application n'est déployée dans un environnement, son tableau de bord, ses workflows, son flux, ses événements, sa base de données et son monitoring le disent au milieu de la page, avec un bouton qui ouvre les réglages de l'environnement, où l'on ajoute l'adresse d'une application. Un projet sans aucune application renvoie vers l'éditeur pour en créer une.

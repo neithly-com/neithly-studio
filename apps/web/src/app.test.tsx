@@ -578,7 +578,7 @@ describe("the shell", () => {
       .not.toHaveAttribute("aria-current");
     await expect
       .element(sidebar.getByRole("list", { name: "Applications dans Local" }))
-      .toMatchTextContent(/API principale.*Clé refusée dans Local/);
+      .toMatchTextContent(/API principale.*Illisible dans Local/);
   });
 
   it("folds the sidebar to an icon rail, each icon named, and keeps it so after a reload", async () => {
@@ -1017,7 +1017,7 @@ describe("the home page", () => {
     const main = screen.getByRole("main");
 
     await expect
-      .poll(() => main.getByRole("link", { name: / : Aucune API déployée$/ }).elements().length)
+      .poll(() => main.getByRole("link", { name: / : Sans application$/ }).elements().length)
       .toBe(1);
     expect(main.getByRole("link", { name: /Rien en cours, rien en échec/ }).elements()).toEqual([]);
   });

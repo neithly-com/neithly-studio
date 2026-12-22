@@ -12,6 +12,7 @@ import {
 } from "#src/api/generated/api";
 import type { AdminCalls, EnvironmentHealth } from "#src/api/generated/api.schemas";
 import { RouteCalls, RunsParts } from "#src/components/calls/route-calls";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
 import { Loading, MissingEnvironment, QueryState, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
@@ -237,7 +238,7 @@ function RunsList({
   // What the list asks, as the address says it: its conditions alone, never the rest of the
   // address. A project before revision 3 is asked what it reads.
   const filters: RunQuery = useMemo(() => runQuerySchema.parse(query), [query]);
-  const health = useEnvironmentHealth(ids);
+  const { health, outage } = useOutage(ids, environment);
   const revision = useUpRevision(health.data);
   // The list waits for the revision: asked before it, a project of revision 3 would be asked what
   // an older one reads, and the page would say it does not read the rest.
@@ -429,7 +430,15 @@ function RunsList({
               state: workflows.data ? "ready" : workflows.isPending ? "loading" : "error",
             }}
             onQuery={(next) => filter(next, { focus: false })}
-            count={runs.isPlaceholderData ? "loading" : runs.data ? rows.length : undefined}
+            count={
+              outage
+                ? undefined
+                : runs.isPlaceholderData
+                  ? "loading"
+                  : runs.data
+                    ? rows.length
+                    : undefined
+            }
             aside={phone && liveToggle}
             parts={parts}
           />
@@ -446,81 +455,91 @@ function RunsList({
               </Button>
             </p>
           )}
-          <QueryState query={runs} loading={t("loading")}>
-            {(list) => (
-              <>
-                <StaleNotice query={runs} className="rounded-md bg-status-waiting/12 px-3 py-2">
-                  {t("stale")}
-                </StaleNotice>
-                {/* Empty when the page of the project is: never for runs kept behind the pill. The
+          {outage ? (
+            <OutageCard
+              outage={outage}
+              project={project}
+              environment={environment}
+              place={ids}
+              onRetry={health.refetch}
+            />
+          ) : (
+            <QueryState query={runs} loading={t("loading")}>
+              {(list) => (
+                <>
+                  <StaleNotice query={runs} className="rounded-md bg-status-waiting/12 px-3 py-2">
+                    {t("stale")}
+                  </StaleNotice>
+                  {/* Empty when the page of the project is: never for runs kept behind the pill. The
                   empty page of the previous filters, while the new ones load, says nothing of
                   these. */}
-                {list.runs.length === 0 && runs.isPlaceholderData ? (
-                  <Loading>{t("loading")}</Loading>
-                ) : list.runs.length === 0 ? (
-                  <RunsEmpty
-                    filtered={isFiltered(filters)}
-                    older={query.after !== undefined}
-                    onClear={() => filter({})}
-                    calls={
-                      called && {
-                        workflow: called.slug,
-                        count: called.completed + called.refused + called.failed,
-                        link: workflowLink(ids, called.slug, "runs"),
+                  {list.runs.length === 0 && runs.isPlaceholderData ? (
+                    <Loading>{t("loading")}</Loading>
+                  ) : list.runs.length === 0 ? (
+                    <RunsEmpty
+                      filtered={isFiltered(filters)}
+                      older={query.after !== undefined}
+                      onClear={() => filter({})}
+                      calls={
+                        called && {
+                          workflow: called.slug,
+                          count: called.completed + called.refused + called.failed,
+                          link: workflowLink(ids, called.slug, "runs"),
+                        }
                       }
-                    }
-                  />
-                ) : (
-                  <div className="relative">
-                    <NewRunsPill
-                      count={newcomers.length}
-                      onShow={() => {
-                        showAll();
-                        // The new runs are at the top: there, at once.
-                        window.scrollTo({ top: 0 });
-                        focusPageHeading({ preventScroll: true });
-                      }}
                     />
-                    {phone ? (
-                      <RunCards
-                        runs={rows}
-                        selected={query.run}
-                        changes={changes}
-                        stale={runs.isPlaceholderData}
-                        menu={menu}
-                        ids={ids}
-                        names={names}
+                  ) : (
+                    <div className="relative">
+                      <NewRunsPill
+                        count={newcomers.length}
+                        onShow={() => {
+                          showAll();
+                          // The new runs are at the top: there, at once.
+                          window.scrollTo({ top: 0 });
+                          focusPageHeading({ preventScroll: true });
+                        }}
                       />
-                    ) : (
-                      <RunsTable
-                        runs={rows}
-                        selected={query.run}
-                        changes={changes}
-                        stale={runs.isPlaceholderData}
+                      {phone ? (
+                        <RunCards
+                          runs={rows}
+                          selected={query.run}
+                          changes={changes}
+                          stale={runs.isPlaceholderData}
+                          menu={menu}
+                          ids={ids}
+                          names={names}
+                        />
+                      ) : (
+                        <RunsTable
+                          runs={rows}
+                          selected={query.run}
+                          changes={changes}
+                          stale={runs.isPlaceholderData}
+                          menu={menu}
+                          onSelect={(id) => void select(id)}
+                          onOpen={open}
+                          order={filters.sort ?? "recent"}
+                          names={names}
+                        />
+                      )}
+                      <RowMenu
                         menu={menu}
-                        onSelect={(id) => void select(id)}
+                        linkOf={linkOf}
                         onOpen={open}
-                        order={filters.sort ?? "recent"}
-                        names={names}
+                        onFilterWorkflow={(workflow) => filter({ ...filters, workflow })}
+                        operator={operator}
                       />
-                    )}
-                    <RowMenu
-                      menu={menu}
-                      linkOf={linkOf}
-                      onOpen={open}
-                      onFilterWorkflow={(workflow) => filter({ ...filters, workflow })}
-                      operator={operator}
-                    />
-                  </div>
-                )}
-                <RunsPager
-                  onNewer={newer}
-                  onOlder={older}
-                  note={query.after && pace > 0 ? t("liveFirstPage") : undefined}
-                />
-              </>
-            )}
-          </QueryState>
+                    </div>
+                  )}
+                  <RunsPager
+                    onNewer={newer}
+                    onOlder={older}
+                    note={query.after && pace > 0 ? t("liveFirstPage") : undefined}
+                  />
+                </>
+              )}
+            </QueryState>
+          )}
           {/* Outside the list: a dialog of an action stays when the list is read again, or empty. */}
           {operator.dialog}
         </PageBody>
