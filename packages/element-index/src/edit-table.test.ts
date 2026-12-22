@@ -481,4 +481,19 @@ describe("a private column (#953, R52)", () => {
   it("asks nothing of a column already as wanted", () => {
     expect(privateEdit(chantiers, false)).toBe(chantiers);
   });
+
+  it("imports it from the SDK in the table of a module", () => {
+    const path = "packages/neithly-com--basic-auth/src/users.table.ts";
+    const result = editWorkflow(path, chantiers, {
+      kind: "column-private",
+      table: 0,
+      column: "adresse",
+      private: true,
+    });
+    if ("refused" in result) throw new Error(result.refused);
+
+    expect(applyChanges(chantiers, result.changes)).toContain(
+      'import { privateColumn } from "@repo/extension-sdk";',
+    );
+  });
 });

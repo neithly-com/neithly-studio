@@ -319,11 +319,15 @@ function setUnique(writer: Writer, place: number, name: string, unique: boolean)
   if (calls.length === 0) writer.change(definition.to, definition.to, ".unique()");
 }
 
-/** Where `privateColumn` is imported from, by the file that uses it: the tables of `@repo/db` read it beside them. */
+/**
+ * Where `privateColumn` is imported from, by the file that uses it: the tables of `@repo/db` read
+ * it beside them, those of a module (`packages/<owner>--<name>/`, ADR 0051) take it from the SDK.
+ */
 function privateColumnModule(path: string) {
-  return path.startsWith("packages/db/src/")
-    ? relativeTo(path.slice(0, path.lastIndexOf("/")), "packages/db/src/private-column")
-    : "@repo/db";
+  if (path.startsWith("packages/db/src/")) {
+    return relativeTo(path.slice(0, path.lastIndexOf("/")), "packages/db/src/private-column");
+  }
+  return /^packages\/[^/]+--[^/]+\//.test(path) ? "@repo/extension-sdk" : "@repo/db";
 }
 
 function setPrivate(writer: Writer, place: number, name: string, wanted: boolean) {
