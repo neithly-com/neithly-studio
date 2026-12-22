@@ -96,7 +96,7 @@ function AvatarRow() {
           accept="image/*"
           className="sr-only"
           tabIndex={-1}
-          aria-label={t("profile.avatar.choose")}
+          aria-hidden
           onChange={(event) => void choose(event)}
         />
         <Button variant="outline" disabled={set.isPending} onClick={() => input.current?.click()}>

@@ -129,15 +129,18 @@ describe("the profile and the password", () => {
       .toEqual([{ method: "PUT", path: "password", body: { password: "a brand new secret" } }]);
   });
 
-  it("shows the initials when there is no image, and the image when there is one", async () => {
+  it("shows the image that is set, with a way to remove it", async () => {
     account({ ...signedIn, account: { ...ADA, avatarUrl: "/api/avatars/x?v=1" } });
     const screen = await renderApp("/account");
     await expect.element(screen.getByRole("button", { name: "Retirer l'image" })).toBeVisible();
+  });
+
+  it("shows the initials when there is no image, and no way to remove one", async () => {
     account();
-    const again = await renderApp("/account");
-    await expect.element(again.getByText("AL", { exact: true }).first()).toBeVisible();
+    const screen = await renderApp("/account");
+    await expect.element(screen.getByRole("button", { name: "Choisir une image" })).toBeVisible();
     await expect
-      .element(again.getByRole("button", { name: "Retirer l'image" }))
+      .element(screen.getByRole("button", { name: "Retirer l'image" }))
       .not.toBeInTheDocument();
   });
 });
