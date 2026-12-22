@@ -26,6 +26,7 @@ import {
 import {
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -394,9 +395,12 @@ function partOf(
     case "return":
       return { kind: "return" };
     case "fail":
-      return { kind: "fail", status: 500, message: "Failed" };
+      return { kind: "fail", status: 400, message: "Failed" };
   }
 }
+
+/** The longest word the filter reads in the names only: « if », « for », « try ». */
+const SHORT_WORD = 3;
 
 /** The name a part takes, shown under its preview. */
 function nameOf(part: NewPart) {
@@ -846,6 +850,21 @@ export function AddPartMenu({
   // looking for « Émettre » gets the kind, its event chosen in its preview). Only those found are
   // written to preview, and only those that go here.
   const words = folded(query.trim());
+  // « If » must not offer Switch, Try, Transaction or HTTP call because their description holds
+  // « if »: a short word is read in the names, and in the descriptions only when no name holds it.
+  // A longer one still reads what the nodes do (« pause », « étape de »).
+  const readsWhatItDoes = useMemo(
+    () =>
+      words !== "" &&
+      (words.length > SHORT_WORD ||
+        !catalogue.some((group) => group.items.some((item) => folded(item.label).includes(words)))),
+    [catalogue, words],
+  );
+  const matches = useCallback(
+    (item: Item) =>
+      folded(readsWhatItDoes ? `${item.label} ${item.does}` : item.label).includes(words),
+    [readsWhatItDoes, words],
+  );
   const named = useMemo(() => {
     const items = new Map<string, Item[]>();
     const offers = new Map<string, Offer>();
@@ -854,7 +873,7 @@ export function AddPartMenu({
       for (const item of group.items) {
         const label = namedOf(item.kind);
         if (!label) continue;
-        const kindFound = folded(`${item.label} ${item.does}`).includes(words);
+        const kindFound = matches(item);
         const found: Item[] = [];
         const ones: Item[] =
           needOf(item.kind) === "event"
@@ -875,7 +894,7 @@ export function AddPartMenu({
       }
     }
     return { items, offers };
-  }, [words, catalogue, events, tables, event, table, workflow, step, preview]);
+  }, [words, catalogue, events, tables, event, table, workflow, step, preview, matches]);
   const offerOf = (item: Item) => previews.get(idOf(item)) ?? named.offers.get(idOf(item));
 
   // How close an item's name is to the words: 0 when it is them, more when only what it does holds
@@ -898,9 +917,7 @@ export function AddPartMenu({
       items: group.items.flatMap((item) => {
         const found = previews.get(idOf(item));
         const kept =
-          found !== undefined &&
-          !("refused" in found) &&
-          (words === "" || folded(`${item.label} ${item.does}`).includes(words));
+          found !== undefined && !("refused" in found) && (words === "" || matches(item));
         return [...(kept ? [item] : []), ...(named.items.get(idOf(item)) ?? [])];
       }),
     }))
