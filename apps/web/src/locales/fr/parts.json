@@ -142,6 +142,11 @@
         "does": "Met le run en pause jusqu'à un événement, ou jusqu'au délai. Le run ne coûte rien pendant l'attente.",
         "when": "pour attendre une réponse qui vient plus tard : un paiement, une livraison."
       },
+      "return": {
+        "label": "Rendre",
+        "does": "Termine le workflow en donnant une valeur : la réponse d'un appel HTTP, ou ce que reçoit l'appelant.",
+        "when": "pour répondre avec des champs choisis parmi l'entrée et les étapes au-dessus."
+      },
       "fail": {
         "label": "Échouer",
         "does": "Arrête le run en échec, avec un code et un message. Dans un Essayer, le run passe à « En cas d'échec ».",
