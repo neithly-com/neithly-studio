@@ -98,6 +98,7 @@ import { Textarea } from "#src/components/ui/textarea";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { soughtById } from "#src/lib/data/sought-by-id";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
@@ -2976,7 +2977,8 @@ function WhereEditor({
 /**
  * What a read, an update or a delete does when no row comes back: the run goes on, or fails with
  * a status and a message, as a Échouer does. Chosen, the failure starts with a status that says
- * it: 404 for a row not found or none to delete, 409 for a row an update could not change.
+ * it: 404 for a row not found, none to delete or none with the id to update, 409 for a row an
+ * update could not change.
  */
 function NoRowSettings({
   database,
@@ -2999,7 +3001,9 @@ function NoRowSettings({
       ? {
           label: t("noRow.update"),
           go: t("noRow.goOn"),
-          status: 409,
+          // Sought by its id alone, no row changed means the row is not there. With another
+          // condition (a stock high enough, a state), it may be there and refuse the change.
+          status: soughtById(database) ? 404 : 409,
           message: t("noRow.updateMessage", { table }),
         }
       : operation === "delete"
