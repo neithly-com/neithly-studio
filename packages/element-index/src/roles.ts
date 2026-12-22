@@ -13,7 +13,7 @@ const LONGEST_ROLE = 40;
 
 /** A role as it is kept: a role typed with a space too many is the same one. */
 export const cleanRole = (typed: string) =>
-  typed.trim().replace(/\s+/g, " ").slice(0, LONGEST_ROLE);
+  typed.trim().replace(/\s+/g, " ").slice(0, LONGEST_ROLE).trimEnd();
 
 /** Two roles that only differ by their capitals would be taken for one another. */
 export const sameRole = (one: string, other: string) =>

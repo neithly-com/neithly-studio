@@ -33,6 +33,7 @@ describe("the roles of a project", () => {
   it("are the same whatever their capitals, and kept without stray spaces", () => {
     expect(cleanRole("  Chef   d'équipe ")).toBe("Chef d'équipe");
     expect(cleanRole("x".repeat(60))).toHaveLength(40);
+    expect(cleanRole(`${"x".repeat(39)} yz`)).toBe("x".repeat(39));
     expect(sameRole("GÉRANTE", "gérante")).toBe(true);
     expect(sameRole("Gérante", "Gerant")).toBe(false);
   });
