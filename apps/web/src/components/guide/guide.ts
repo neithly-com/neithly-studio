@@ -1,6 +1,7 @@
 import type { LinkOptions } from "@tanstack/react-router";
 
 import { blocksOf, type InternalLinks } from "#src/components/markdown";
+import { i18n } from "#src/i18n/i18n";
 import { SOURCE_LANGUAGE } from "#src/i18n/languages";
 
 // The user guide inside the console (#567): the pages of `docs/user`, in English, and their
@@ -13,30 +14,45 @@ const SOURCES = import.meta.glob<string>("../../../../../docs/user/**/*.md", {
   import: "default",
 });
 
-/** The pages of the guide, in the order of its contents; `README` is its first page. */
-export const GUIDE_PAGES = [
-  "installation",
-  "first-project",
-  "projects",
-  "editor",
-  "workflows",
-  "environments",
-  "runs",
-  "your-code",
-  "ai-assistants",
+// The versions of a workflow (ADR 0022) are a page of the guide too, written with the texts of
+// the console: its title is one of them, and its sections start at `#`.
+const VERSIONS = import.meta.glob<string>("../../locales/*/versions.md", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+
+/** The groups of the contents, in the order they are read; each name is in shell.json. */
+export const GUIDE_GROUPS = [
+  { name: "start", pages: ["installation", "first-project"] },
+  { name: "build", pages: ["projects", "editor", "workflows"] },
+  { name: "run", pages: ["environments", "runs"] },
+  { name: "more", pages: ["your-code", "ai-assistants", "versions"] },
 ] as const;
+
+/** The pages of the guide, in the order of its contents; `README` is its first page. */
+export const GUIDE_PAGES = GUIDE_GROUPS.flatMap((group) => [...group.pages]);
 
 export type GuidePage = (typeof GUIDE_PAGES)[number] | "README";
 
 export const isGuidePage = (page: string): page is GuidePage =>
   page === "README" || (GUIDE_PAGES as readonly string[]).includes(page);
 
-const sourceOf = (page: GuidePage, language: string) =>
-  SOURCES[
+function versionsSource(language: string) {
+  const text = VERSIONS[`../../locales/${language}/versions.md`];
+  if (text === undefined) return undefined;
+  const title = i18n.getFixedT(language, "shell")("help.versions.title");
+  return `# ${title}\n\n${text.replaceAll(/^(#+) /gm, "#$1 ")}`;
+}
+
+const sourceOf = (page: GuidePage, language: string) => {
+  if (page === "versions") return versionsSource(language);
+  return SOURCES[
     language === SOURCE_LANGUAGE
       ? `../../../../../docs/user/${page}.md`
       : `../../../../../docs/user/${language}/${page}.md`
   ];
+};
 
 /** Its title (its `#`), and the rest of its text, its sections starting at `##`. */
 function split(source: string) {
@@ -59,6 +75,17 @@ export const anchorOf = (heading: string) =>
 
 const headingsOf = (body: string) =>
   blocksOf(body).flatMap((block) => (block.kind === "heading" ? [block.text] : []));
+
+/** The group of a page, none for the first page. */
+export const groupOf = (page: GuidePage) =>
+  GUIDE_GROUPS.find((group) => (group.pages as readonly string[]).includes(page))?.name;
+
+/** The pages before and after one, in the order of the contents. */
+export function neighboursOf(page: GuidePage) {
+  const order: GuidePage[] = ["README", ...GUIDE_PAGES];
+  const at = order.indexOf(page);
+  return { previous: order[at - 1], next: order[at + 1] };
+}
 
 /**
  * A page of the guide in a language, or in English when it has no translation. The anchors of its
