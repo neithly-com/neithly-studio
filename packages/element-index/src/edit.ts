@@ -155,6 +155,11 @@ export type Edit =
    */
   | ({ kind: "emit-event"; event: Imported; name: string } & PartAt)
   /**
+   * The event a « Attendre » waits for, written the same way as an emission's. Its match stays as
+   * written: the fields the new event does not carry are the code view's to take off.
+   */
+  | ({ kind: "wait-event"; event: Imported; name: string } & PartAt)
+  /**
    * The workflow a « Lancer un workflow » launches, by its slug, quoted. Its input stays as
    * written: the fields the new workflow does not take are the code view's to take off.
    */
@@ -532,6 +537,7 @@ const CHANGES_STEPS = new Set<Edit["kind"]>([
   "code",
   "method",
   "emit-event",
+  "wait-event",
   "launch-workflow",
 ]);
 

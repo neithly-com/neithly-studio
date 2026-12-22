@@ -67,19 +67,19 @@ To shut down, call `engine.stop()`, then close `db` and `connection` yourself.
 `run(input)` is ordinary code, with its `if`s, its loops and its `try`s. What has an effect goes in a
 step, which the engine records: on replay, a finished step returns its result without running again.
 
-| Primitive                                 | Effect                                                                              |
-| ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| `@Step(settings)`                         | The method is a step, under its name                                                |
-| `step(key, fn, settings)`                 | A small step written in place: `step("now", () => new Date())`                      |
-| `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                      |
-| `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>`; typed by its definition           |
-| `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                         |
-| `launch(slug, input)`                     | Starts a run of another workflow, whatever starts it, and goes on; once per replay  |
-| `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes |
-| `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                |
-| `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                        |
-| `@WorkflowFunction({ slug })`             | A class shared by workflows: its steps are under its slug                           |
-| `stepAwareDb(db)`                         | The database that writes in the transaction of the current transactional step       |
+| Primitive                                 | Effect                                                                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@Step(settings)`                         | The method is a step, under its name                                                    |
+| `step(key, fn, settings)`                 | A small step written in place: `step("now", () => new Date())`                          |
+| `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                          |
+| `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>` (dots as `_`); typed by its definition |
+| `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                             |
+| `launch(slug, input)`                     | Starts a run of another workflow, whatever starts it, and goes on; once per replay      |
+| `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes     |
+| `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                    |
+| `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                            |
+| `@WorkflowFunction({ slug })`             | A class shared by workflows: its steps are under its slug                               |
+| `stepAwareDb(db)`                         | The database that writes in the transaction of the current transactional step           |
 
 Durations are written `300ms`, `5s`, `10m`, `2h` or `7d`, and go up to `36500d` (a hundred years):
 Postgres cannot add much more to a date. The delay between two attempts, which doubles each time,
@@ -110,7 +110,7 @@ Settings of `waitFor`:
 - `match`: what the content of the event must contain, for example `{ orderId: 1 }`. Each value of
   `match` must be defined, at any depth: otherwise the run fails, because a key set to `undefined`
   would let any content through.
-- `key`: its key, `wait:<event>` by default.
+- `key`: its key, `wait:<event>` (dots as `_`) by default.
 
 Outside a run, or called from a step, a `@Step` method is an ordinary method: test it as one.
 

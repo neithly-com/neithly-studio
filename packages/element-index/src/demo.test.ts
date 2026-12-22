@@ -77,7 +77,7 @@ describe("a project written by hand", () => {
       "items[*].log",
       "label",
       "pickupWindow",
-      "wait:order.delivered",
+      "wait:order_delivered",
       "claim",
       "complete",
     ]);

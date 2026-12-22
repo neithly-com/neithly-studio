@@ -3,6 +3,7 @@ import {
   ClipboardPaste,
   Copy,
   Crosshair,
+  Link as LinkIcon,
   ListTree,
   PanelRightOpen,
   PencilLine,
@@ -71,6 +72,7 @@ export function CodeContextMenu({
   onCommand,
   onOpenPart,
   onNotice,
+  onCopyLink,
   children,
 }: {
   editor: RefObject<FileEditorHandle | null>;
@@ -87,6 +89,8 @@ export function CodeContextMenu({
   onOpenPart: () => void;
   /** Says why the clipboard did nothing. */
   onNotice: (notice: string) => void;
+  /** Copies the link to the line of the caret, or to the lines selected. */
+  onCopyLink: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation(["editor", "common"]);
@@ -153,6 +157,7 @@ export function CodeContextMenu({
               disabled={readOnly || !formats}
               onClick={() => onCommand("format")}
             />
+            <Item icon={<LinkIcon aria-hidden />} label={t("code.copyLink")} onClick={onCopyLink} />
             <Separator className="my-1" />
             <Item
               icon={<Scissors aria-hidden />}

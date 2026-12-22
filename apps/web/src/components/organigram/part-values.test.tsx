@@ -1025,6 +1025,25 @@ describe("the field of an expression (V3-valeur)", () => {
     expect(list.top).toBeGreaterThanOrEqual(box.bottom);
   });
 
+  it("opens the list under the line of the caret, not under the whole field (R3)", async () => {
+    const ts = typescript();
+    const screen = await render(
+      completing(expression("input.\nand more\nand still more"), ts.complete),
+    );
+    const field = screen.getByRole("textbox", { name: "Condition" });
+    await field.click();
+    // The caret at the end of the first line.
+    await userEvent.keyboard("{Control>}{Home}{/Control}{End}{Control>} {/Control}");
+    await expect.poll(() => ts.asked.length).toBe(1);
+    ts.answer(["amount", "status"]);
+    await expect.poll(options).toEqual(["amount", "status"]);
+    const box = field.element().getBoundingClientRect();
+    const list = screen.getByRole("listbox").element().getBoundingClientRect();
+    expect(list.top).toBeGreaterThan(box.top);
+    // Over the two lines that follow, as the list of the Code view is.
+    expect(list.top).toBeLessThan(box.top + box.height / 2);
+  });
+
   it("opens the Code view at the value from « Ouvrir dans le code », for an expression the code has", async () => {
     const onShowCode = vi.fn();
     const shown = (value: Value | undefined, disabled = false) => (
@@ -1129,6 +1148,46 @@ describe("the fields of a result in the list of references", () => {
     await field.fill("input");
     await expect.poll(options).toEqual(["input", "input.order_id", "input.amount"]);
     expect(document.activeElement).toBe(field.element());
+  });
+
+  it("lists the names alone at first, and opens the fields of one at its chevron (R2)", async () => {
+    const ts = typescript();
+    const screen = await render(referring(NAMES, ts.complete));
+    const field = screen.getByRole("combobox");
+    await field.click();
+    await expect.poll(() => ts.asked.length).toBe(1);
+    ts.answer(["amount"]);
+    await expect.poll(() => ts.asked.length).toBe(2);
+    ts.answer(["status"]);
+    await expect.poll(options).toEqual(["input", "label", "delivered", "orderPaidEvent"]);
+    expect(options().some((text) => text?.startsWith("input."))).toBe(false);
+    const input = screen.getByRole("option", { name: /^input/ });
+    await input.getByRole("button", { name: "Afficher les champs de input" }).click();
+    await expect.poll(() => options().filter((text) => text?.startsWith("input."))).toHaveLength(2);
+    await input.getByRole("button", { name: "Masquer les champs de input" }).click();
+    await expect.poll(() => options().some((text) => text?.startsWith("input."))).toBe(false);
+    // The list stays open on the field, and nothing was picked.
+    expect(document.activeElement).toBe(field.element());
+  });
+
+  it("offers no fields for a text or a list: their properties are no data (R2)", async () => {
+    const ts = typescript();
+    const names: ScopeName[] = [
+      { name: "id", origin: "parameter", type: "string" },
+      { name: "lines", origin: "parameter", type: "Line[]" },
+      { name: "order", origin: "parameter", type: "Order" },
+    ];
+    const screen = await render(referring(names, ts.complete));
+    const field = screen.getByRole("combobox");
+    await field.click();
+    // Only the object is asked for its fields.
+    await expect.poll(() => ts.asked.length).toBe(1);
+    expect(ts.asked[0]!.question).toEqual(fieldsOf("order"));
+    ts.answer(["customer"]);
+    await field.fill("o");
+    await expect.poll(options).toContain("order.customer");
+    expect(options()).not.toContain("id.length");
+    expect(options()).not.toContain("lines.length");
   });
 
   it("writes a field picked in the list as a reference", async () => {

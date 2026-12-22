@@ -236,7 +236,7 @@ function workflowSource(workflow: NewWorkflow) {
 }
 
 /** Where the module's own controller goes when it has none: `orders.module.ts` gives `orders.controller.ts`. */
-function ownController(modulePath: string, moduleClass: string | undefined) {
+export function ownController(modulePath: string, moduleClass: string | undefined) {
   const base = modulePath.replace(/\.module\.ts$/, "");
   const name = moduleClass?.replace(/Module$/, "") || pascal(base.slice(base.lastIndexOf("/") + 1));
   return { path: `${base}.controller.ts`, className: `${name}Controller` };

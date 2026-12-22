@@ -95,6 +95,8 @@ export const projectEditorLink = (
     tableColumn?: string;
     /** Where the caret goes in the file opened, from 1. */
     line?: number;
+    /** The last line of the range that starts at `line`: those lines are selected. */
+    lineTo?: number;
     /** The latest migration of the branch, open under its badge: the question it waits for. */
     migration?: boolean;
   } = {},
