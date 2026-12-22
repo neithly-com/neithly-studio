@@ -68,6 +68,7 @@ import {
   workflowLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/runs/hidden-stats";
 import { problemOf } from "#src/lib/runs/runs";
@@ -331,6 +332,7 @@ export function WorkflowView({
   const described = describedOf(plan.data, slug);
   const durable = row ? !row.inRequest : read !== undefined;
   const operator = useOperatorActions({ ids: place, project, environment });
+  const canWrite = useCanWrite();
   const history = useVersionHistory(project, environment, slug, durable);
   const stale = (
     <StaleNotice query={health} why={unverified()}>
@@ -634,7 +636,7 @@ export function WorkflowView({
           </Link>
           {/* Where the environment has a test mode, Local or Dev: tried from its page, with no
               guess that « Tester » is in the editor (test of 2026-12-13, J19). */}
-          {testable(environment) && (
+          {testable(environment) && canWrite && (
             <Link
               {...projectEditorLink(project.slug, {
                 branch: environment.branch ?? undefined,
@@ -821,6 +823,7 @@ function describedOf(plan: EnvironmentPlan | undefined, slug: string) {
 function StatisticsSetting({ projectId, slug }: { projectId: string; slug: string }) {
   const { t } = useTranslation("workflow");
   const hidden = useHiddenStats(projectId);
+  const canWrite = useCanWrite();
   const toggle = useToggleHiddenStats(projectId);
   const label = useId();
   return (
@@ -833,7 +836,7 @@ function StatisticsSetting({ projectId, slug }: { projectId: string; slug: strin
           aria-labelledby={label}
           aria-describedby={`${label}-help`}
           checked={hidden?.has(slug) ?? false}
-          disabled={hidden === undefined || toggle.pending}
+          disabled={hidden === undefined || toggle.pending || !canWrite}
           onCheckedChange={(checked) => toggle.set(slug, checked)}
         />
         <span id={label}>{t("statistics.hide")}</span>

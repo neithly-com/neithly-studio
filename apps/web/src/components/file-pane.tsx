@@ -160,6 +160,7 @@ import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { useNow } from "#src/lib/time";
 import { useToast } from "#src/lib/toasts";
 import { copyText } from "#src/lib/ui/clipboard";
@@ -295,6 +296,7 @@ export function FilePane({
   );
   // A draft given up, here or in Changements: gone, though the list may still have it a moment.
   // Its read is not waited for again, so the editor stays, with its caret and its history.
+  const canWrite = useCanWrite();
   const [givenUp, setGivenUp] = useState(false);
   if (givenUp && summary === undefined) setGivenUp(false);
   const wantsDraft = summary !== undefined && !givenUp;
@@ -1680,7 +1682,7 @@ export function FilePane({
           >
             <Search aria-hidden />
           </IconButton>
-          {language === "typescript" && path.endsWith(".ts") && (
+          {canWrite && language === "typescript" && path.endsWith(".ts") && (
             // Gone from a narrow pane, where the names need the room: its keys and the menu of a
             // right click format the file there.
             <IconButton
@@ -2082,7 +2084,8 @@ export function FilePane({
   return (
     <>
       {header}
-      {readOnly !== undefined && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
+      {/* A reader is told once, in the header of every page. */}
+      {readOnly !== undefined && canWrite && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
       {migrationNote(path) !== undefined && <Notice info>{migrationNote(path)}</Notice>}
       {why !== undefined && <Notice>{t("save.failed", { reason: why })}</Notice>}
       {editedElsewhere && readOnly === undefined && (

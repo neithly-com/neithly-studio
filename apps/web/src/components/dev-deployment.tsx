@@ -23,6 +23,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { projectEditorLink } from "#src/lib/links";
@@ -187,14 +188,16 @@ export function DevDeployment({
         <h2 id={heading} className="text-base font-semibold">
           {t("dev.title")}
         </h2>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!state || starting || deploying}
-          onClick={() => void deploy()}
-        >
-          <RotateCw aria-hidden /> {held ? t("dev.deployAnyway") : t("dev.redeploy")}
-        </Button>
+        <WritersOnly>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!state || starting || deploying}
+            onClick={() => void deploy()}
+          >
+            <RotateCw aria-hidden /> {held ? t("dev.deployAnyway") : t("dev.redeploy")}
+          </Button>
+        </WritersOnly>
       </div>
 
       {/* The data first: a read again that fails keeps what Dev ran, said stale. */}

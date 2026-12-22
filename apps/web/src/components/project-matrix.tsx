@@ -33,6 +33,7 @@ import {
   placeOf,
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
 import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -415,6 +416,7 @@ function Cell({
   dates: Record<string, string> | undefined;
 }) {
   const { t } = useTranslation(["projects", "common"]);
+  const canWrite = useCanWrite();
   const place = placeOf(project, environment);
   const deployment = deploymentOf(environment, application.id);
   if (!deployment) {
@@ -482,7 +484,7 @@ function Cell({
       {state?.commit != null && <CommitOf commit={state.commit} remote={remote} dates={dates} />}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">
-        {state?.state === "refused" && !environment.deployedByTool ? (
+        {state?.state === "refused" && !environment.deployedByTool && canWrite ? (
           <Link
             {...environmentSettingsLink(place)}
             hash={application.slug}
