@@ -33,7 +33,7 @@ and the page says so. A step that fills the memory three times in a row fails.
 An API of Dev has no address of its own: it is callable from the tool only, with the test mode of the
 editor. **Documentation**, on the page of the API, opens its routes in a page of the tool, for the
 people signed in. To let another program or a site call your API, deploy it as
-[Staging](#staging-and-production).
+[Staging](environments.md#staging-and-production).
 
 Dev holds test data: the test mode can reset it.
 
