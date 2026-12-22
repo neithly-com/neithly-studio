@@ -81,7 +81,8 @@ function newForeignKeys(statements: readonly string[]) {
     const column = /^alter table (\S+) add column (?:if not exists )?("[^"]+"|\S+)/i.exec(
       statement,
     );
-    if (column) added.add(`${column[1]} ${column[2]}`);
+    // With a default, the rows there get a value, which the key can refuse.
+    if (column && !/\bdefault\b/i.test(statement)) added.add(`${column[1]} ${column[2]}`);
   }
   return new Set(
     statements.filter((statement) => {

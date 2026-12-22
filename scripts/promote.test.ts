@@ -116,6 +116,13 @@ describe("statementsToRead, on what looks like an addition", () => {
     expect(statementsToRead(sql)).toHaveLength(2);
   });
 
+  it("shows a foreign key on a new column whose default fills the rows there", () => {
+    const sql = `
+      ALTER TABLE "a" ADD COLUMN "b" text DEFAULT 'x';
+      ALTER TABLE "a" ADD CONSTRAINT "f" FOREIGN KEY ("b") REFERENCES "z"("id");`;
+    expect(statementsToRead(sql)).toHaveLength(1);
+  });
+
   it("leaves out the foreign keys of a table the migration creates", () => {
     const sql = `
       CREATE TABLE "wf"."a" ("x" text, "y" numeric(10, 2) DEFAULT 1, CONSTRAINT "u" UNIQUE("x","y"));
