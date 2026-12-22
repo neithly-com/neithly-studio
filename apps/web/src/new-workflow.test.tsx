@@ -21,7 +21,10 @@ const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const SHA = "a".repeat(40);
 const repository: Repository = {
   ...linkedRepository,
-  workspace: { defaultBranch: "main", branches: [{ name: "main", head: HEAD }] },
+  workspace: {
+    defaultBranch: "main",
+    branches: [{ name: "main", head: HEAD }],
+  },
 };
 const at = { from: 0, to: 10, line: 1, endLine: 1 };
 const SOON = { timeout: 5000 };
@@ -188,7 +191,12 @@ interface Saved {
 /** The drafts of the branch, as the API keeps them. */
 const drafts = new Map<string, Saved>();
 /** The bodies of the drafts saved together. */
-const batches: { path: string; content: string; base: string; baseSha: string | null }[][] = [];
+const batches: {
+  path: string;
+  content: string;
+  base: string;
+  baseSha: string | null;
+}[][] = [];
 /** The batch is refused as the API refuses a file that is there already. */
 let fileExists = false;
 
@@ -232,11 +240,17 @@ const worker = mockApi(
     return HttpResponse.json(draftBody(body.path, body));
   }),
   http.put("*/projects/:projectId/repository/drafts/batch", async ({ request }) => {
-    const body = (await request.json()) as { drafts: (typeof batches)[number] };
+    const body = (await request.json()) as {
+      drafts: (typeof batches)[number];
+    };
     batches.push(body.drafts);
     if (fileExists) {
       return HttpResponse.json(
-        { statusCode: 409, problem: "file_exists", message: "It is on main already" },
+        {
+          statusCode: 409,
+          problem: "file_exists",
+          message: "It is on main already",
+        },
         { status: 409 },
       );
     }
@@ -252,7 +266,11 @@ const worker = mockApi(
   http.get("*/projects/:projectId/repository/index", () => HttpResponse.json(index)),
   http.get("*/projects/:projectId/repository/tree", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path") ?? "";
-    return HttpResponse.json({ branch: "main", path, entries: trees[path] ?? [] });
+    return HttpResponse.json({
+      branch: "main",
+      path,
+      entries: trees[path] ?? [],
+    });
   }),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path")!;
@@ -362,13 +380,18 @@ describe("a new workflow", () => {
     const created = "apps/api/src/orders/workflows/prevenir-le-transporteur.workflow.ts";
     await expect
       .element(
-        screen.getByRole("heading", { level: 1, name: "prevenir-le-transporteur.workflow.ts" }),
+        screen.getByRole("heading", {
+          level: 1,
+          name: "prevenir-le-transporteur.workflow.ts",
+        }),
         SOON,
       )
       .toBeVisible();
     await expect
       .element(
-        screen.getByRole("treeitem", { name: "prevenir-le-transporteur.workflow.ts, ajouté" }),
+        screen.getByRole("treeitem", {
+          name: "prevenir-le-transporteur.workflow.ts, ajouté",
+        }),
       )
       .toBeVisible();
     await expect.element(dialog).not.toBeInTheDocument();
@@ -548,7 +571,10 @@ describe("a new workflow", () => {
 
     await expect
       .element(
-        screen.getByRole("heading", { level: 1, name: "prevenir-le-transporteur.workflow.ts" }),
+        screen.getByRole("heading", {
+          level: 1,
+          name: "prevenir-le-transporteur.workflow.ts",
+        }),
         SOON,
       )
       .toBeVisible();
@@ -613,7 +639,13 @@ describe("a new workflow", () => {
 
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
-      .element(screen.getByRole("heading", { level: 1, name: "envoyer-le-recu.workflow.ts" }), SOON)
+      .element(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "envoyer-le-recu.workflow.ts",
+        }),
+        SOON,
+      )
       .toBeVisible();
     expect(batches[0]!.map((draft) => draft.path)).toEqual([
       "apps/api/src/orders/envoyer-le-recu.workflow.ts",
@@ -657,7 +689,10 @@ describe("a new workflow", () => {
       await dialog.getByRole("button", { name: "Créer" }).click();
       await expect
         .element(
-          screen.getByRole("heading", { level: 1, name: "statistiques-du-jour.workflow.ts" }),
+          screen.getByRole("heading", {
+            level: 1,
+            name: "statistiques-du-jour.workflow.ts",
+          }),
           SOON,
         )
         .toBeVisible();
@@ -727,7 +762,10 @@ describe("a new workflow", () => {
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
       .element(
-        screen.getByRole("heading", { level: 1, name: "preparer-la-commande.workflow.ts" }),
+        screen.getByRole("heading", {
+          level: 1,
+          name: "preparer-la-commande.workflow.ts",
+        }),
         SOON,
       )
       .toBeVisible();
@@ -742,7 +780,11 @@ describe("a new workflow", () => {
       http.put("*/projects/:projectId/repository/drafts", () =>
         down
           ? HttpResponse.json(
-              { statusCode: 503, problem: "executor_unavailable", message: "Down" },
+              {
+                statusCode: 503,
+                problem: "executor_unavailable",
+                message: "Down",
+              },
               { status: 503 },
             )
           : undefined,
@@ -1022,7 +1064,11 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
         if (asked.piece === "engine") return HttpResponse.json({ files: [] }, { status: 201 });
         if (changedByHand) {
           return HttpResponse.json(
-            { statusCode: 409, problem: "file_exists", said: "packages/db/src/schema.ts" },
+            {
+              statusCode: 409,
+              problem: "file_exists",
+              said: "packages/db/src/schema.ts",
+            },
             { status: 409 },
           );
         }

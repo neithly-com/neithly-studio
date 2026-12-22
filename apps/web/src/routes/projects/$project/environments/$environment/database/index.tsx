@@ -7,11 +7,11 @@ import { useReadEnvironmentTables } from "#src/api/generated/api";
 import type { AdminTablesTablesItem, Environment, Project } from "#src/api/generated/api.schemas";
 import { DataView } from "#src/components/database/data-view";
 import { McdView } from "#src/components/database/mcd-view";
+import { OutageCard, useDeploying } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
 import { useExtensionTables } from "#src/components/extensions/extension-tag";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
-import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -23,7 +23,7 @@ import {
   MAX_FILTER_DEPTH,
   MAX_FILTER_ITEMS,
 } from "#src/lib/data/filter-tree";
-import { lastUpOf, staleHealth, unverified } from "#src/lib/environment";
+import { lastUpOf, outageOf, staleHealth, unverified } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { failureOf, problemOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
 
@@ -70,6 +70,23 @@ function ThroughAnApi({
   children: (up: NonNullable<ReturnType<typeof lastUpOf>>) => ReactNode;
 }) {
   const { t } = useTranslation(["database", "common"]);
+  const deploying = useDeploying(
+    place.projectId,
+    environment,
+    outageOf(health.data, false) !== undefined,
+  );
+  const outage = outageOf(health.data, deploying);
+  if (outage) {
+    return (
+      <OutageCard
+        outage={outage}
+        project={project}
+        environment={environment}
+        place={place}
+        onRetry={health.refetch}
+      />
+    );
+  }
   if (!health.data) {
     return health.isError ? (
       <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
@@ -85,19 +102,11 @@ function ThroughAnApi({
       </StaleNotice>
       {up ? (
         children(up)
-      ) : health.data.environment.state !== "none" ? (
-        // An API is there, and does not answer: the one to wait for or to mend, not to connect.
+      ) : (
+        // An API is there, and does not answer: the one to wait for or to mend.
         <p className="text-sm text-muted-foreground">
           {t("noApi", { environment: environment.name })}
         </p>
-      ) : (
-        <NoApiState
-          tab="database"
-          environment={environment.name}
-          place={place}
-          deployedByTool={environment.deployedByTool}
-          applications={project.applications.length}
-        />
       )}
     </>
   );

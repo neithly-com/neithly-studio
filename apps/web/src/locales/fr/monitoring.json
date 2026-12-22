@@ -21,8 +21,7 @@
   },
   "noApi": {
     "measures": "Aucune API déployée : rien à mesurer.",
-    "logs": "Aucune API déployée : pas de journaux à lire.",
-    "runs": "Aucune API déployée : pas de runs à compter."
+    "logs": "Aucune API déployée : pas de journaux à lire."
   },
   "down": {
     "measures": "{{name}} ne répond pas : ses mesures ne se lisent pas.",

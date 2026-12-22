@@ -21,8 +21,7 @@
   },
   "noApi": {
     "measures": "No API deployed: nothing to measure.",
-    "logs": "No API deployed: no logs to read.",
-    "runs": "No API deployed: no runs to count."
+    "logs": "No API deployed: no logs to read."
   },
   "down": {
     "measures": "{{name}} is not responding: its measurements cannot be read.",

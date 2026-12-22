@@ -53,7 +53,10 @@ export function useRouteController({
   });
   const place =
     nearest.modulePath && nearest.module.data
-      ? controllerOf({ path: nearest.modulePath, text: nearest.module.data.text })
+      ? controllerOf({
+          path: nearest.modulePath,
+          text: nearest.module.data.text,
+        })
       : undefined;
   const controllerPath = place && !("refused" in place) && place.listed ? place.path : undefined;
   const key = ["route-access", projectId, branch, controllerPath];
@@ -94,7 +97,12 @@ export function RouteAccess({
   const queryClient = useQueryClient();
   const id = useId();
   const keyed = useServesKey({ projectId, branch, folder, enabled: true });
-  const accesses = useRouteAccesses({ projectId, branch, folder, enabled: keyed });
+  const accesses = useRouteAccesses({
+    projectId,
+    branch,
+    folder,
+    enabled: keyed,
+  });
   const { controllerPath, controller, key } = useRouteController({
     projectId,
     branch,
@@ -146,7 +154,10 @@ export function RouteAccess({
       }
       // The workflow first: it refuses to lose a caller its code reads.
       if (wanted === "user" || access === "user") {
-        const refused = await onEdit({ kind: "workflow-caller", takes: wanted === "user" });
+        const refused = await onEdit({
+          kind: "workflow-caller",
+          takes: wanted === "user",
+        });
         if (refused !== undefined) {
           setFailure(refused);
           return;

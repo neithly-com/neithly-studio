@@ -161,7 +161,7 @@ describe("the overview of an environment", () => {
 
     await expect
       .element(screen.getByRole("main").getByRole("alert"))
-      .toMatchTextContent(/API d'administration fermée/);
+      .toMatchTextContent(/API d'administration fermée.*ADMIN_API_KEY · HTTP 404/);
   });
 
   it("says the platform does not connect to the address of an environment, and why", async () => {
@@ -175,6 +175,63 @@ describe("the overview of an environment", () => {
       .element(alert)
       .toMatchTextContent(/Adresse bloquée : l'outil ne se connecte pas à cette adresse/);
     await expect.element(alert).toMatchTextContent(message);
+  });
+
+  it("says an environment that does not answer in one card, with its cause and a retry", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(
+        healthFrom({
+          state: "unreachable",
+          message: "http://127.0.0.1:4100 cannot be reached: ECONNREFUSED",
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    const card = screen.getByRole("main").getByRole("alert");
+
+    await expect.element(card.getByRole("heading", { name: / ne répond pas$/ })).toBeVisible();
+    await expect.element(card.getByText("Connexion refusée · 127.0.0.1:4100")).toBeVisible();
+    await expect.element(card.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    // Nothing else of the dashboard: the card says it all.
+    expect(screen.getByRole("region", { name: "Santé" }).elements()).toEqual([]);
+    expect(screen.getByRole("region", { name: "Runs" }).elements()).toEqual([]);
+  });
+
+  it("says so when the API does not answer, though the web app does", async () => {
+    const down = healthFrom({ state: "unreachable", message: "no answer within 5 s" });
+    const site = {
+      ...down.applications[0]!,
+      applicationId: "0198f0b2-0000-7000-8000-0000000000f1",
+      state: "up" as const,
+      http: { status: 200 },
+    };
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...down,
+        applications: [...down.applications, site],
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect.element(screen.getByRole("heading", { name: / ne répond pas$/ })).toBeVisible();
+  });
+
+  it("says an environment of web apps alone has no API, not that it has no application", async () => {
+    const down = healthFrom({ state: "unreachable", message: "no answer within 5 s" });
+    const site = { ...down.applications[0]!, state: "up" as const, http: { status: 200 } };
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        applications: [site],
+        notices: down.notices,
+        checkedAt: down.checkedAt,
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(`${page}/monitoring`);
+
+    await expect.element(screen.getByRole("heading", { name: /^Aucune API dans / })).toBeVisible();
+    // The web app keeps its row: it is there.
+    await expect.element(screen.getByRole("region", { name: "Applications" })).toBeVisible();
   });
 
   it("says an environment the project does not have, with the way home", async () => {

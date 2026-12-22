@@ -46,6 +46,7 @@ import {
   step,
   up,
   workflows,
+  signedIn,
 } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -578,7 +579,7 @@ describe("the shell", () => {
       .not.toHaveAttribute("aria-current");
     await expect
       .element(sidebar.getByRole("list", { name: "Applications dans Local" }))
-      .toMatchTextContent(/API principale.*Clé refusée dans Local/);
+      .toMatchTextContent(/API principale.*Illisible dans Local/);
   });
 
   it("folds the sidebar to an icon rail, each icon named, and keeps it so after a reload", async () => {
@@ -596,11 +597,11 @@ describe("the shell", () => {
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     expect(sidebar().element().getBoundingClientRect().width).toBeCloseTo(3 * rem, 0);
     expect(open).toBeGreaterThan(10 * rem);
-    for (const name of ["Vue du projet", "Tableau de bord", "Runs", "Préférences"]) {
+    for (const name of ["Vue du projet", "Tableau de bord", "Runs"]) {
       await expect.element(sidebar().getByRole("link", { name })).toBeVisible();
     }
     await expect.element(sidebar().getByRole("button", { name: /Boutique/ })).toBeVisible();
-    await expect.element(sidebar().getByRole("button", { name: /^Raccourcis/ })).toBeVisible();
+    await expect.element(sidebar().getByRole("button", { name: "Ada Lovelace" })).toBeVisible();
     expect(getPreferences().sidebar).toBe("closed");
 
     // The page opened again, over what the viewer kept.
@@ -718,6 +719,94 @@ describe("the shell", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
       .toBeVisible();
+  });
+
+  it("keeps the pages of the person in a menu of their name, at the foot of the sidebar", async () => {
+    const screen = await renderApp("/");
+    const sidebar = screen.getByRole("navigation", { name: "Navigation" });
+    const person = sidebar.getByRole("button", { name: /Ada Lovelace/ });
+    await expect.element(person).toMatchTextContent("Administrateur");
+    expect(sidebar.getByRole("link", { name: "Préférences" }).elements()).toEqual([]);
+
+    await person.click();
+    await expect.element(screen.getByRole("menuitem", { name: "Compte" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Se déconnecter" })).toBeVisible();
+    await screen.getByRole("menuitem", { name: "Raccourcis clavier" }).click();
+    const sheet = screen.getByRole("dialog", { name: "Raccourcis clavier" });
+    await expect.element(sheet.getByRole("heading", { name: "Raccourcis clavier" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(person).toHaveFocus();
+
+    await person.click();
+    await screen.getByRole("menuitem", { name: "Préférences" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
+  });
+
+  it("lists in the palette the pages of the tool, then those of each environment", async () => {
+    const screen = await renderApp("/");
+    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+
+    ctrlK();
+    await expect
+      .element(screen.getByRole("option", { name: /Production › Base de données/ }))
+      .toBeInTheDocument();
+    const said = screen
+      .getByRole("option")
+      .elements()
+      .map((option) => option.firstElementChild?.textContent);
+    expect(said.slice(0, 6)).toEqual([
+      "Projets",
+      "Personnes",
+      "Extensions",
+      "Guide",
+      "Compte",
+      "Préférences",
+    ]);
+    expect(said.filter((label) => label?.startsWith("Boutique › Local"))).toEqual([
+      "Boutique › Local › Tableau de bord",
+      "Boutique › Local › Workflows",
+      "Boutique › Local › Runs",
+      "Boutique › Local › Base de données",
+    ]);
+
+    await screen.getByRole("combobox").fill("Local › Base");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => screen.router.state.location.pathname)
+      .toBe(`/projects/boutique/environments/local/database`);
+  });
+
+  it("keeps People out of the palette for who is not an admin", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/");
+    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+
+    ctrlK();
+    await expect.element(screen.getByRole("option", { name: /^Extensions/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /^Personnes/ }).elements()).toEqual([]);
+  });
+
+  it("goes with « g » then a letter to the monitoring, the database and the events", async () => {
+    const screen = await renderApp("/projects/boutique/environments/local");
+    const sidebar = screen.getByRole("navigation", { name: "Navigation" });
+    await expect.element(sidebar.getByRole("link", { name: "Monitoring" })).toBeVisible();
+
+    for (const [keys, page] of [
+      ["gm", "monitoring"],
+      ["gd", "database"],
+      ["ge", "events"],
+    ] as const) {
+      await userEvent.keyboard(keys);
+      await expect
+        .poll(() => screen.router.state.location.pathname)
+        .toBe(`/projects/boutique/environments/local/${page}`);
+    }
   });
 
   it("goes from the palette to a project, then to the runs of one of its environments", async () => {
@@ -1017,7 +1106,7 @@ describe("the home page", () => {
     const main = screen.getByRole("main");
 
     await expect
-      .poll(() => main.getByRole("link", { name: / : Aucune API déployée$/ }).elements().length)
+      .poll(() => main.getByRole("link", { name: / : Sans application$/ }).elements().length)
       .toBe(1);
     expect(main.getByRole("link", { name: /Rien en cours, rien en échec/ }).elements()).toEqual([]);
   });

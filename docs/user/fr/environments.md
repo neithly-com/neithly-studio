@@ -95,15 +95,29 @@ Dev est déployé par l'outil, sur son propre serveur : ses applications sont to
 
 ## Quand un environnement ne répond pas
 
-| L'outil dit       | Regardez                                                                                     |
+Quand aucune application d'un environnement ne répond, chacune de ses pages montre une seule carte
+sous son titre. Le même mot et la même icône disent l'état partout : le badge de l'environnement, la
+page du projet et la liste des projets.
+
+| État             | Ce qu'il veut dire                               | Sur la carte                             |
+| ---------------- | ------------------------------------------------ | ---------------------------------------- |
+| En déploiement   | Le code de Dev est en cours de déploiement       | Les pages se remplissent quand il répond |
+| Hors ligne       | L'outil n'arrive pas à joindre l'application     | **Réessayer**, et le déploiement de Dev  |
+| Illisible        | L'application répond, mais l'outil ne la lit pas | Les réglages, ou le déploiement de Dev   |
+| Sans application | Aucune application n'est reliée, ou déployée     | Les réglages, ou l'éditeur               |
+
+Avec des sites web seuls, qui n'ont pas d'API, une page qui lit les API le dit à la place. En Local,
+une clé refusée ne se corrige pas dans les réglages : l'application de bureau la donne, sur le tableau
+de bord. En Staging et en Production, que vous hébergez vous-même, la carte sans application demande de
+relier l'adresse et la clé d'admin de la vôtre, avec un bouton **Guide**.
+
+Sous un état hors ligne ou illisible, la carte donne la cause :
+
+| Cause             | Regardez                                                                                     |
 | ----------------- | -------------------------------------------------------------------------------------------- |
-| Injoignable       | L'adresse, le pare-feu, si l'application tourne                                              |
+| Pas de réponse    | L'adresse, le pare-feu, si l'application tourne                                              |
 | Clé refusée       | `ADMIN_API_KEY` diffère entre l'application et l'outil                                       |
 | Admin fermée      | L'application n'a pas d'`ADMIN_API_KEY`                                                      |
 | Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                |
 | Autre application | Deux adresses sont inversées                                                                 |
 | Version ancienne  | [Mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool) dans le projet |
-
-## Un environnement sans application reliée
-
-Quand aucune application n'est déployée dans un environnement, son tableau de bord, ses workflows, son flux, ses événements, sa base de données et son monitoring le disent au milieu de la page, avec un bouton qui ouvre les réglages de l'environnement, où l'on ajoute l'adresse d'une application. En Staging et en Production, que vous hébergez vous-même, ils disent aussi de relier l'adresse et la clé d'admin de votre application, avec un bouton **Guide**. Un projet sans aucune application renvoie vers l'éditeur pour en créer une.

@@ -2,9 +2,9 @@
   "home": {
     "first": "Créez votre premier projet",
     "create": "Créer un projet",
-    "adminsCreate": "Seul un admin peut créer un projet.",
+    "adminsCreate": "Seul un administrateur peut créer un projet.",
     "noneGiven": "Aucun projet pour l'instant",
-    "noneGivenHint": "Un admin doit vous donner accès à un projet. Il apparaîtra ici dès que ce sera fait.",
+    "noneGivenHint": "Un administrateur doit vous donner accès à un projet. Il apparaîtra ici dès que ce sera fait.",
     "view": "Affichage des projets",
     "viewCards": "Cartes",
     "viewList": "Liste",

@@ -360,10 +360,9 @@ describe("the database of an environment", () => {
     const screen = await renderApp(page);
 
     await expect
-      .element(
-        screen.getByText("Aucune API ne répond dans Local : la base ne se lit pas par elles."),
-      )
+      .element(screen.getByRole("heading", { name: "Local ne répond pas" }))
       .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Réessayer" })).toBeVisible();
     expect(screen.getByRole("table").elements()).toEqual([]);
   });
 

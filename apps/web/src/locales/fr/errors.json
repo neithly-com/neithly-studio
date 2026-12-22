@@ -72,7 +72,7 @@
   "causedBy": "Causée par",
   "allFields": "Tous les champs de l'erreur",
   "refusal": {
-    "account_disabled": "Ce compte est désactivé. Demandez à un admin.",
+    "account_disabled": "Ce compte est désactivé. Demandez à un administrateur.",
     "account_exists": "L'outil a déjà un compte : connectez-vous.",
     "account_is_disabled": "Réactivez ce compte avant de lui passer le rôle.",
     "admin_only": "Seul un administrateur peut faire cela.",
