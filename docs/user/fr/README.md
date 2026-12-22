@@ -29,3 +29,4 @@ page, qui ouvre la section qui en parle.
 La langue, le thème, la densité et les dates sont dans **Préférences**, et restent dans votre
 navigateur. Vos clés d'accès, vos clés d'API et votre compte GitHub sont dans **Compte**.
 Appuyez sur `Ctrl K` pour aller n'importe où, et sur `?` pour voir les raccourcis clavier.
+Sur une page du guide, appuyez sur `/` pour y chercher.

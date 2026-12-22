@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -36,6 +36,7 @@ function useReading(headings: Heading[]) {
 export function GuideToc({ page, headings }: { page: GuidePage; headings: Heading[] }) {
   const { t } = useTranslation("shell");
   const reading = useReading(headings);
+  const navigate = useNavigate();
   if (headings.length === 0) return null;
   return (
     <nav aria-label={t("help.onThisPage")} className="text-[0.8125rem]">
@@ -43,8 +44,14 @@ export function GuideToc({ page, headings }: { page: GuidePage; headings: Headin
       <ul>
         {headings.map((heading) => (
           <li key={heading.id}>
-            <Link
-              {...guideLink(page, heading.id)}
+            {/* A plain link: the router's would call every one of them « page », its own page. */}
+            <a
+              href={`#${heading.id}`}
+              onClick={(event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                void navigate(guideLink(page, heading.id));
+              }}
               aria-current={heading.id === reading ? "location" : undefined}
               className={cn(
                 "block border-l py-1 pr-2 pl-3",
@@ -55,7 +62,7 @@ export function GuideToc({ page, headings }: { page: GuidePage; headings: Headin
               )}
             >
               {heading.text}
-            </Link>
+            </a>
           </li>
         ))}
       </ul>

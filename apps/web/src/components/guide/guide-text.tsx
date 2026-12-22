@@ -12,6 +12,7 @@ import {
 } from "#src/components/guide/guide";
 import { GuideDrawer } from "#src/components/guide/guide-drawer";
 import { GuideNav } from "#src/components/guide/guide-nav";
+import { plain } from "#src/components/guide/guide-search";
 import { GuideSearchDialog } from "#src/components/guide/guide-search-dialog";
 import { GuideToc, type Heading } from "#src/components/guide/guide-toc";
 import { blocksOf, Markdown } from "#src/components/markdown";
@@ -39,7 +40,7 @@ export function GuideText({ page, language }: { page: GuidePage; language: strin
   let at = 0;
   const headings = blocksOf(body).flatMap((block): Heading[] =>
     block.kind === "heading"
-      ? [{ id: ids[at++] ?? "", level: block.level, text: block.text.replaceAll(/[*_`]/g, "") }]
+      ? [{ id: ids[at++] ?? "", level: block.level, text: plain(block.text) }]
       : [],
   );
   const group = groupOf(page);

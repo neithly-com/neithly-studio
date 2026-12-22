@@ -15,7 +15,7 @@ export interface Section {
 }
 
 /** A line of the guide as it reads: a link as its words, no mark of code, bold or italic. */
-const plain = (line: string) =>
+export const plain = (line: string) =>
   line
     .replaceAll(/\[([^[\]]+)\]\([^)\s]+\)/g, "$1")
     .replaceAll(/\*\*|`|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/gu, "");

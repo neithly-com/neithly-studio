@@ -22,6 +22,8 @@ export function GuideNav({
   const entry = (name: GuidePage, label: string) => (
     <Link
       {...guideLink(name)}
+      // The first page is at « /help », which every other page is under: it is not them.
+      activeOptions={{ exact: true }}
       onClick={onFollow}
       aria-current={name === page ? "page" : undefined}
       className={cn(

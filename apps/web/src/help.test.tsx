@@ -95,6 +95,9 @@ describe("the guide as a documentation site (R13)", () => {
     await expect
       .element(contents.getByRole("link", { name: "L'éditeur" }))
       .toHaveAttribute("aria-current", "page");
+    await expect
+      .element(contents.getByRole("link", { name: "Accueil" }))
+      .not.toHaveAttribute("aria-current");
     await expect.element(contents.getByText("Faire tourner")).toBeVisible();
     await contents.getByRole("link", { name: "Comment marchent les versions" }).click();
     expect(screen.router.state.location.pathname).toBe("/help/versions");
@@ -142,5 +145,26 @@ describe("the guide as a documentation site (R13)", () => {
 
     expect(screen.router.state.location.pathname).toBe("/help/installation");
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("draws where to start as cards, each leading to its page", async () => {
+    const screen = await renderApp("/help");
+
+    await screen.getByRole("link", { name: /d'une page vide à un workflow qui tourne/ }).click();
+
+    expect(screen.router.state.location.pathname).toBe("/help/first-project");
+  });
+
+  it("lists the sections of the page, the one being read marked", async () => {
+    await page.viewport(1440, 900);
+    const screen = await renderApp("/help/first-project");
+
+    const sections = screen.getByRole("navigation", { name: "Sur cette page" });
+    await expect
+      .element(sections.getByRole("link", { name: "1. Créer le projet" }))
+      .toHaveAttribute("aria-current", "location");
+    await sections.getByRole("link", { name: "3. Commiter" }).click();
+
+    expect(screen.router.state.location.hash).toBe("3-commit");
   });
 });
