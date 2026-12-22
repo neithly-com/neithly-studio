@@ -84,6 +84,7 @@ import { FieldDescription, FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
@@ -881,11 +882,10 @@ export function ValueEditor({
     }
   };
   /** Written at once; a value still to give waits for its button, to be given with the others. */
-  const check = (choice: string, on: boolean) => {
+  const pick = (picked: readonly string[]) => {
     if (typeof list !== "object") return;
-    const choices = list.values.filter((one) =>
-      one === choice ? on : drafts.choices.includes(one),
-    );
+    // Written in the order of the list, whatever the order they were picked in.
+    const choices = list.values.filter((one) => picked.includes(one));
     const next = { ...drafts, choices };
     setDrafts(next);
     setError(undefined);
@@ -972,21 +972,19 @@ export function ValueEditor({
       )}
       {mode === "fixed" && typeof list === "object" && (
         <div className="flex flex-col items-start gap-2">
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-            {list.values.map((choice) => (
-              <label key={choice} className="flex items-center gap-2 font-mono text-xs">
-                <Checkbox
-                  checked={drafts.choices.includes(choice)}
-                  disabled={disabled}
-                  aria-invalid={field["aria-invalid"]}
-                  aria-describedby={field["aria-describedby"]}
-                  onChange={(event) => check(choice, event.target.checked)}
-                  onKeyDown={keys}
-                />
-                {choice}
-              </label>
-            ))}
-          </div>
+          <MultiCombobox
+            mono
+            className="w-full"
+            disabled={disabled}
+            aria-label={label}
+            aria-invalid={field["aria-invalid"]}
+            aria-describedby={field["aria-describedby"]}
+            placeholder={t("value.chooseSome")}
+            options={list.values.map((choice) => ({ value: choice }))}
+            value={drafts.choices}
+            onValueChange={pick}
+            onKeyDown={keys}
+          />
           {value === undefined && (
             <Button
               variant="outline"
@@ -1290,27 +1288,21 @@ function ConflictForm({
         {written.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("conflict.noColumn")}</p>
         ) : (
-          <ul className="flex flex-col">
-            {written.map((column) => (
-              <li key={column}>
-                <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                  <Checkbox
-                    checked={updated.includes(column)}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      void send(
-                        key,
-                        written.filter((one) =>
-                          one === column ? event.target.checked : updated.includes(one),
-                        ),
-                      )
-                    }
-                  />
-                  {column}
-                </label>
-              </li>
-            ))}
-          </ul>
+          <MultiCombobox
+            mono
+            disabled={disabled}
+            aria-label={t("conflict.columns")}
+            placeholder={t("conflict.pickColumns")}
+            options={written.map((column) => ({ value: column }))}
+            value={updated}
+            onValueChange={(next) =>
+              // In the order of the step's columns, whatever the order they were picked in.
+              void send(
+                key,
+                written.filter((one) => next.includes(one)),
+              )
+            }
+          />
         )}
       </fieldset>
       {error && <p className="text-xs text-destructive">{error}</p>}

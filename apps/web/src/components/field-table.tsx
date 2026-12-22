@@ -795,6 +795,10 @@ export function FieldTable({
         }
         addLabel={t("rules.addOnAll")}
         newLabel={t("rules.newOnAll")}
+        members={shape.fields
+          .filter((field) => field.parent === undefined)
+          .map((field) => field.name)}
+        placeholder="value.end >= value.start"
         rules={shape.rules}
         disabled={disabled}
         onRule={onRule}

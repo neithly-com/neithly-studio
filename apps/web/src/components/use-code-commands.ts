@@ -34,6 +34,8 @@ import { listOf } from "#src/lib/format";
 export interface CodeTarget {
   line: number;
   character: number;
+  /** The last line of a range of whole lines to select, from `line`: a link to several lines. */
+  endLine?: number;
 }
 
 /** The most places left to write by hand that are named. */

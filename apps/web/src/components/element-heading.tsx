@@ -166,7 +166,9 @@ export function TriggerChip({
  */
 export function ElementHeading({ element }: { element: IndexedElement }) {
   return (
-    <span className="flex min-w-0 items-center gap-2" data-element={element.kind}>
+    // Centred on the line, not set on its baseline: the chip hides its second line by overflow, and
+    // a box that clips has no text baseline of its own, so it sat five pixels over the name (R34).
+    <span className="flex min-w-0 items-center gap-2 self-center" data-element={element.kind}>
       <TriggerChip element={element} shrinks />
     </span>
   );

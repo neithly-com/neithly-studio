@@ -287,6 +287,10 @@
     "closed": "Binary file ({{size}}): it does not open in the editor."
   },
   "code": {
+    "copyLink": "Copy the link to this line",
+    "linkToLine": "Link to line {{from}} copied.",
+    "linkToLines": "Link to lines {{from}} to {{to}} copied.",
+    "linkFailed": "The link could not be copied.",
     "actions": "Actions on the code",
     "openInDrawer": "Open in the drawer",
     "definition": "Go to the definition",
@@ -752,6 +756,7 @@
     "markdown": "View of the Markdown",
     "split": "Side by side",
     "preview": "Preview",
+    "previewWidth": "Width of the preview",
     "parts": "Nodes of the workflow"
   },
   "rename": {
@@ -763,6 +768,10 @@
     "choose": "Choose the folder"
   },
   "flows": {
-    "pick": "Method shown"
+    "pick": "Method shown",
+    "width": "Width of the list of routes",
+    "runs": "Runs the workflow",
+    "undocumented": "This workflow has no documentation yet.",
+    "noWorkflow": "This route does not run a workflow of the project."
   }
 }

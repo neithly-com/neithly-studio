@@ -501,7 +501,7 @@ function checkFree(writer: Writer, name: string, from: string) {
  * `WorkflowsModule.forFeature`, or in one added to its imports, made when it has none. Whether
  * `WorkflowsModule` is now read, which the caller imports.
  */
-function declareEvent(writer: Writer, variable: string): boolean {
+export function declareEvent(writer: Writer, variable: string): boolean {
   const read = moduleIn(writer);
   const feature = `WorkflowsModule.forFeature({ events: [${variable}] })`;
   const list = read.settings.get("imports");

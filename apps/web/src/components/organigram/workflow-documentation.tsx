@@ -15,6 +15,7 @@ import {
 import { useCommit } from "#src/components/organigram/part-settings";
 import type { MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
 import { FieldError } from "#src/components/ui/field";
+import { SplitPane } from "#src/components/ui/split-pane";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
@@ -307,60 +308,66 @@ export function WorkflowDocumentation({
           {busy ? t("documentation.writing") : "Markdown"}
         </span>
       </Toolbar.Root>
-      <div className="grid min-h-0 flex-1 grid-rows-2 @2xl:grid-cols-2 @2xl:grid-rows-1">
-        <div className="flex min-h-0 flex-col border-b has-[textarea:focus-visible]:inset-ring-2 has-[textarea:focus-visible]:inset-ring-ring @2xl:border-r @2xl:border-b-0">
-          <label
-            htmlFor={id}
-            className="px-4 pt-3 pb-1 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase"
-          >
-            {t("documentation.source")}
-          </label>
-          <textarea
-            ref={area}
-            id={id}
-            value={draft}
-            readOnly={disabled}
-            spellCheck
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-error` : undefined}
-            placeholder={disabled ? undefined : t("documentation.example")}
-            className="min-h-0 flex-1 resize-none bg-transparent px-4 py-2 font-mono text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
-            onChange={(event) => change(event.target.value)}
-            onBlur={(event) => {
-              // Into its bar or its menu of links: what they put in is written with what waits.
-              const into = event.relatedTarget;
-              if (linking.current || (into !== null && bar.current?.contains(into))) return;
-              write();
-            }}
-          />
-          <FieldError id={`${id}-error`} className="px-4 pb-2 text-xs">
-            {error}
-          </FieldError>
-        </div>
-        {/* A stop of the keyboard, which scrolls a long documentation: what it shows holds none. */}
-        <div
-          role="region"
-          aria-labelledby={`${id}-preview`}
-          tabIndex={0}
-          className="flex min-h-0 flex-col overflow-auto outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-          data-scroll=""
-        >
-          <h2
-            id={`${id}-preview`}
-            className="px-4 pt-3 pb-1 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase"
-          >
-            {t("documentation.preview")}
-          </h2>
-          <div className="px-4 py-2">
-            {preview.trim() === "" ? (
-              <p className="text-sm text-muted-foreground">{t("documentation.none")}</p>
-            ) : (
-              // Its headings come under « Aperçu ».
-              <Markdown source={preview} level={3} />
-            )}
+      <SplitPane
+        id="documentation"
+        label={t("documentation.previewWidth")}
+        start={
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col has-[textarea:focus-visible]:inset-ring-2 has-[textarea:focus-visible]:inset-ring-ring">
+            <label
+              htmlFor={id}
+              className="px-4 pt-3 pb-1 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase"
+            >
+              {t("documentation.source")}
+            </label>
+            <textarea
+              ref={area}
+              id={id}
+              value={draft}
+              readOnly={disabled}
+              spellCheck
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
+              placeholder={disabled ? undefined : t("documentation.example")}
+              className="min-h-0 flex-1 resize-none bg-transparent px-4 py-2 font-mono text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+              onChange={(event) => change(event.target.value)}
+              onBlur={(event) => {
+                // Into its bar or its menu of links: what they put in is written with what waits.
+                const into = event.relatedTarget;
+                if (linking.current || (into !== null && bar.current?.contains(into))) return;
+                write();
+              }}
+            />
+            <FieldError id={`${id}-error`} className="px-4 pb-2 text-xs">
+              {error}
+            </FieldError>
           </div>
-        </div>
-      </div>
+        }
+        // A stop of the keyboard, which scrolls a long documentation: what it shows holds none.
+        end={
+          <div
+            role="region"
+            aria-labelledby={`${id}-preview`}
+            tabIndex={0}
+            className="flex min-h-0 flex-1 flex-col overflow-auto outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            data-scroll=""
+          >
+            <h2
+              id={`${id}-preview`}
+              className="px-4 pt-3 pb-1 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase"
+            >
+              {t("documentation.preview")}
+            </h2>
+            <div className="px-4 py-2">
+              {preview.trim() === "" ? (
+                <p className="text-sm text-muted-foreground">{t("documentation.none")}</p>
+              ) : (
+                // Its headings come under « Aperçu ».
+                <Markdown source={preview} level={3} />
+              )}
+            </div>
+          </div>
+        }
+      />
     </div>
   );
 }

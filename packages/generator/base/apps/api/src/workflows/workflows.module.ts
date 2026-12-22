@@ -18,6 +18,7 @@ import {
   BaseExceptionFilter,
   DiscoveryModule,
   DiscoveryService,
+  ModulesContainer,
 } from "@nestjs/core";
 import type { Db } from "@repo/db";
 import {
@@ -40,6 +41,7 @@ import { IdempotencyInterceptor, requestKey } from "#src/workflows/idempotency-h
 import {
   type DescribedWorkflow,
   EventsMetadata,
+  type WorkflowOptions,
   WorkflowMetadata,
   type WorkflowRun,
 } from "#src/workflows/workflow.decorator";
@@ -61,6 +63,25 @@ export interface WorkflowCatalog {
   /** What each definition does seen from outside: what the admin API says of the app. */
   descriptions: Map<WorkflowDefinition, DescribedWorkflow>;
   events: EventDefinition[];
+}
+
+/**
+ * The routes of the workflows of the modules, read from their decorators alone. A preview app
+ * (`openapi.ts`) instantiates nothing and Nest's discovery finds no workflow there, but the classes
+ * are in the modules container, and the metadata is on them.
+ */
+export function routesOfModules(modules: ModulesContainer) {
+  const routes: (WorkflowOptions["route"] | undefined)[] = [];
+  for (const module of modules.values()) {
+    for (const { metatype } of module.providers.values()) {
+      if (typeof metatype !== "function") continue;
+      const options = Reflect.getMetadata(WorkflowMetadata.KEY, metatype) as
+        | WorkflowOptions
+        | undefined;
+      if (options) routes.push(options.route);
+    }
+  }
+  return routes;
 }
 
 function catalogOf(discovery: DiscoveryService): WorkflowCatalog {

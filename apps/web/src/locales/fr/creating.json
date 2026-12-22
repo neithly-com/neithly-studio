@@ -97,6 +97,7 @@
     "create": "Créer le module",
     "added": "Ajouté :",
     "modified": "Modifié :",
+    "moves": "Ce que le module au-dessus liste de ce dossier (workflows, fonctions, événements, contrôleurs) et les routes qu'ils servent passent dans le nouveau module, avec un contrôleur créé pour les routes s'il n'en a pas.",
     "creates": "Crée <file>{{file}}</file> et l'ajoute aux imports de <file>{{parent}}</file>. En brouillon, jusqu'au commit."
   },
   "inRoot": "Dans la racine du dépôt",

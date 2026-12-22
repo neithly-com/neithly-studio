@@ -137,37 +137,40 @@ export function LocalLink({
 
   return (
     <section aria-label={t("local.yours")} className="flex flex-col gap-2 text-sm">
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
-        <Tooltip
-          content={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}
-        >
-          <span>
-            <Trans
-              t={t}
-              i18nKey="local.readAt"
-              components={{
-                addresses: (
-                  <Shown
-                    what={listOfNodes(applications).map((part, index) =>
-                      typeof part === "string" ? (
-                        <Fragment key={index}>{part}</Fragment>
-                      ) : (
-                        <code key={part.url} className="font-mono">
-                          {part.url}
-                        </code>
-                      ),
-                    )}
-                  />
-                ),
-              }}
-            />
-          </span>
-        </Tooltip>
-      </p>
+      {/* A project with no application has no address to read or to wait for. */}
+      {applications.length > 0 && (
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
+          <Tooltip
+            content={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}
+          >
+            <span>
+              <Trans
+                t={t}
+                i18nKey="local.readAt"
+                components={{
+                  addresses: (
+                    <Shown
+                      what={listOfNodes(applications).map((part, index) =>
+                        typeof part === "string" ? (
+                          <Fragment key={index}>{part}</Fragment>
+                        ) : (
+                          <code key={part.url} className="font-mono">
+                            {part.url}
+                          </code>
+                        ),
+                      )}
+                    />
+                  ),
+                }}
+              />
+            </span>
+          </Tooltip>
+        </p>
+      )}
       <div className="overflow-hidden rounded-xl border bg-card">
         <DesktopLocalControl local={local} projectId={projectId} onKey={keyFromDesktop} />
       </div>
-      {unreachable && (
+      {unreachable && applications.length > 0 && (
         <div
           role="alert"
           className="flex flex-col gap-2 rounded-xl border border-status-waiting/40 bg-status-waiting/10 p-4"
