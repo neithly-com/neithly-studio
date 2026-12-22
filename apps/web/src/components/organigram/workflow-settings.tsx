@@ -21,6 +21,7 @@ import { FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Status } from "#src/components/ui/status";
 import { Switch } from "#src/components/ui/switch";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { fileName } from "#src/lib/editor/files";
@@ -380,22 +381,24 @@ export function WorkflowSettings({
           fromEvent ? (
             <>
               <ReadOnlyBadge />
-              {started && onOpen && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={() => onOpen(started.path)}
-                >
-                  <Pencil aria-hidden />{" "}
-                  <Trans
-                    t={t}
-                    i18nKey="workflow.change"
-                    values={{ name: started.name }}
-                    components={{ event: <span className="font-mono" /> }}
-                  />
-                </Button>
-              )}
+              <WritersOnly>
+                {started && onOpen && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={() => onOpen(started.path)}
+                  >
+                    <Pencil aria-hidden />{" "}
+                    <Trans
+                      t={t}
+                      i18nKey="workflow.change"
+                      values={{ name: started.name }}
+                      components={{ event: <span className="font-mono" /> }}
+                    />
+                  </Button>
+                )}
+              </WritersOnly>
             </>
           ) : undefined
         }

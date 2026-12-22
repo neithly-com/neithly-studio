@@ -190,6 +190,19 @@ const refused = () =>
     ),
   );
 
+/** The greyed buttons, aside those of a choice, a field that keeps its value, and of the pages. */
+const greyed = (screen: Screen) =>
+  screen
+    .getByRole("button")
+    .elements()
+    .filter(
+      (button) =>
+        button.matches(":disabled, [aria-disabled=true]") &&
+        !button.matches("[aria-pressed], [aria-haspopup]"),
+    )
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+    .filter((name) => name !== "Page précédente");
+
 const link = (name: string | RegExp) => (screen: Screen) =>
   screen.getByRole("link", { name }).first();
 
@@ -343,6 +356,7 @@ describe("a reader", () => {
       await expect.element(screen.getByText("Lecture seule", { exact: true })).toBeVisible();
       await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
       for (const write of writes) expect(write(screen).elements()).toEqual([]);
+      expect(greyed(screen)).toEqual([]);
     },
   );
 

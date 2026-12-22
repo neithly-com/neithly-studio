@@ -62,14 +62,13 @@ export function TableIndexes({
                 <span className="font-mono">{index.columns.join(", ")}</span>
               </span>
               <WritersOnly>
-                {" "}
                 <RemoveButton
                   type="button"
                   label={t("indexes.remove", { columns: index.columns.join(", ") })}
                   disabled={disabled}
                   onClick={() => void onRemove(index).then(setError)}
                 />
-              </WritersOnly>{" "}
+              </WritersOnly>
             </li>
           ))}
         </ul>

@@ -11,6 +11,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { cn } from "#src/lib/utils";
 
@@ -560,25 +561,29 @@ export function SettingField({
       </FieldLabel>
       {stepper ? (
         <div className="flex items-center gap-1">
-          <IconButton
-            label={stepper.less}
-            variant="outline"
-            size="icon"
-            disabled={disabled || !Number.isInteger(counted) || counted - 1 < stepper.min}
-            onClick={() => step(-1)}
-          >
-            <Minus />
-          </IconButton>
+          <WritersOnly>
+            <IconButton
+              label={stepper.less}
+              variant="outline"
+              size="icon"
+              disabled={disabled || !Number.isInteger(counted) || counted - 1 < stepper.min}
+              onClick={() => step(-1)}
+            >
+              <Minus />
+            </IconButton>
+          </WritersOnly>
           {input}
-          <IconButton
-            label={stepper.more}
-            variant="outline"
-            size="icon"
-            disabled={disabled || !Number.isInteger(counted)}
-            onClick={() => step(1)}
-          >
-            <Plus />
-          </IconButton>
+          <WritersOnly>
+            <IconButton
+              label={stepper.more}
+              variant="outline"
+              size="icon"
+              disabled={disabled || !Number.isInteger(counted)}
+              onClick={() => step(1)}
+            >
+              <Plus />
+            </IconButton>
+          </WritersOnly>
         </div>
       ) : (
         input
@@ -863,33 +868,37 @@ function SwitchCases({
                 </p>
               )}
             </div>
-            <IconButton
-              label={t("cases.remove", { case: index + 1 })}
-              disabled={disabled || one.body.length > 0}
-              onClick={async () => {
-                setError(await onEdit({ kind: "case-remove", ...part, case: index }));
-              }}
-            >
-              <Trash2 aria-hidden className="text-destructive" />
-            </IconButton>
+            <WritersOnly>
+              <IconButton
+                label={t("cases.remove", { case: index + 1 })}
+                disabled={disabled || one.body.length > 0}
+                onClick={async () => {
+                  setError(await onEdit({ kind: "case-remove", ...part, case: index }));
+                }}
+              >
+                <Trash2 aria-hidden className="text-destructive" />
+              </IconButton>
+            </WritersOnly>
           </li>
         ))}
       </ul>
       {error && <p className="text-xs text-destructive">{error}</p>}
-      {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
-      <SettingField
-        key={node.cases.length}
-        label={t("cases.add")}
-        value=""
-        mono
-        hint={t("cases.addHint")}
-        disabled={disabled}
-        onCommit={(label) =>
-          label.trim() === ""
-            ? Promise.resolve(undefined)
-            : onEdit({ kind: "case-add", ...part, label })
-        }
-      />
+      <WritersOnly>
+        {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
+        <SettingField
+          key={node.cases.length}
+          label={t("cases.add")}
+          value=""
+          mono
+          hint={t("cases.addHint")}
+          disabled={disabled}
+          onCommit={(label) =>
+            label.trim() === ""
+              ? Promise.resolve(undefined)
+              : onEdit({ kind: "case-add", ...part, label })
+          }
+        />
+      </WritersOnly>
     </ParameterGroup>
   );
 }

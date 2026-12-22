@@ -365,13 +365,12 @@ export function TableForm({
         </div>
       )}
       <WritersOnly>
-        {" "}
         <TableRowChecks
           columns={table.columns}
           disabled={disabled}
           onAdd={(check) => write(() => edits!.edit({ kind: "check-add", table: place, ...check }))}
         />
-      </WritersOnly>{" "}
+      </WritersOnly>
       <TableIndexes
         indexes={table.indexes ?? []}
         columns={table.columns}
@@ -382,7 +381,6 @@ export function TableForm({
         }
       />
       <WritersOnly>
-        {" "}
         <Button
           variant="outline"
           size="sm"
@@ -392,7 +390,7 @@ export function TableForm({
         >
           <Plus aria-hidden /> {t("column.add")}
         </Button>
-      </WritersOnly>{" "}
+      </WritersOnly>
       <FormError message={error} />
     </section>
   );
