@@ -663,6 +663,8 @@
       "truthy": "est vrai",
       "falsy": "est faux"
     },
+    "sameAsEmpty": "Égal à rien revient à « est vide » : le titre le dit.",
+    "sameAsNotEmpty": "Différent de rien revient à « n'est pas vide » : le titre le dit.",
     "always": "Toujours vrai : ajoutez une condition pour choisir la branche.",
     "comparisons": {
       "eq": "est égal à",
