@@ -394,15 +394,15 @@ describe("the menu of the explorer", () => {
         "Nouvelle fonction…",
         "Nouvel événement…",
         "Nouvelle table…",
-        "Nouveau fichier",
-        "Nouveau dossier",
+        "Nouveau fichier…",
+        "Nouveau dossier…",
         "En faire un module…",
         "Renommer",
         "Déplacer vers…",
         "Copier le chemin",
         "Supprimer…",
       ]);
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
 
     // A field under the folder, the first of its rows, with the focus.
     const field = screen.getByRole("textbox", {
@@ -469,7 +469,7 @@ describe("the menu of the explorer", () => {
   it("puts the new file in the folder of a file, or at the root under the rows", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "label-order.ts");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     await expect
       .element(
         screen.getByRole("textbox", { name: "Nom du nouveau fichier dans apps/api/src/billing" }),
@@ -501,7 +501,7 @@ describe("the menu of the explorer", () => {
     await expect
       .element(root.getByRole("menuitem", { name: "Copier le chemin" }))
       .toHaveAttribute("aria-disabled", "true");
-    await root.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await root.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     await expect
       .element(
         screen.getByRole("textbox", {
@@ -519,7 +519,7 @@ describe("the menu of the explorer", () => {
   it("says a name its folder has, or one the repository refuses, and creates nothing", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau fichier dans apps/api/src/billing",
     });
@@ -554,7 +554,7 @@ describe("the menu of the explorer", () => {
   it("gives the field up with Escape, the focus back on its folder, or when left empty", async () => {
     const screen = await renderApp(editor);
     let menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau fichier dans apps/api/src/billing",
     });
@@ -569,7 +569,7 @@ describe("the menu of the explorer", () => {
       .toHaveFocus();
 
     menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     await expect.element(field).toHaveFocus();
     await screen.getByRole("treeitem", { name: "app.module.ts", exact: true }).click();
     await expect.element(field).not.toBeInTheDocument();
@@ -580,7 +580,7 @@ describe("the menu of the explorer", () => {
     fileExists = true;
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau fichier dans apps/api/src/billing",
     });
@@ -613,7 +613,7 @@ describe("the menu of the explorer", () => {
   it("makes a new folder, held by a .gitkeep, open in the tree with the focus", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau dossier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau dossier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau dossier dans apps/api/src/billing",
     });
@@ -702,7 +702,7 @@ describe("the menu of the explorer", () => {
       await expect.element(item).toHaveAttribute("aria-disabled", "true");
       await expect.element(item).toHaveAccessibleDescription(/drizzle-kit/);
     }
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau fichier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau fichier…" })).toBeVisible();
     await expect
       .element(menu.getByRole("menuitem", { name: "Nouvelle table…" }))
       .not.toBeInTheDocument();
@@ -763,8 +763,8 @@ describe("the menu of the explorer", () => {
       "Nouvelle fonction…",
       "Nouvel événement…",
       "Nouvelle table…",
-      "Nouveau fichier",
-      "Nouveau dossier",
+      "Nouveau fichier…",
+      "Nouveau dossier…",
       "En faire un module…",
     ]) {
       await expect

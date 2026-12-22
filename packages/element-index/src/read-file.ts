@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { usersWritten } from "./caller-checks";
 import { takesCaller } from "./caller-type";
-import { checkClass, checkDefinedRun } from "./checks";
+import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
 import { CONTROLLER_FILE, readRouteFlows, readRoutes } from "./routes";
@@ -313,6 +313,15 @@ function workflowFrom(
   const oneAtATime = typeof turns === "number" ? undefined : turns;
   const writes =
     found.run && found.klass ? decidedWrites(found.run, outline, found.klass, source) : [];
+  const blocked =
+    found.run && found.klass
+      ? blockCalls(found.run, {
+          path,
+          source,
+          imports: importsOf(source),
+          klass: found.klass,
+        })
+      : [];
   // A whole property: neither the reader nor the writer reads it after a colon.
   const inCodeOnly = (Object.keys(nodes) as WorkflowCodeSetting[]).filter(
     (key) => nodes[key]?.name === "Property",
@@ -374,6 +383,7 @@ function workflowFrom(
     ...(rollbackOnFailure === undefined ? {} : { rollbackOnFailure }),
     ...(oneAtATime === undefined ? {} : { oneAtATime }),
     ...(writes.length > 0 ? { decidedWrites: writes } : {}),
+    ...(blocked.length > 0 ? { blockCalls: blocked } : {}),
     // What is there, but not as the literal the reader reads.
     ...asCodeOf<WorkflowCodeSetting>(source, {
       name: name === undefined ? nodes.name : undefined,
@@ -668,6 +678,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       ...(category === undefined ? {} : { category }),
       ...(icon === undefined ? {} : { icon }),
       ...(schema ? { schema } : {}),
+      ...(callsHttp(source.top, source) ? { http: true as const } : {}),
       ...(fieldLabels.length === 0 ? {} : { fieldLabels: Object.fromEntries(fieldLabels) }),
     },
   ];
@@ -882,10 +893,15 @@ function readFunctions(
     const name = source.string(decorator.settings.get("name"));
     const steps = [...klass.steps.values()].map((step): FunctionStep => {
       const parameters = parametersOf(step.node, source);
+      const attempts = step.settings.get("attempts");
+      const nodes = step.body ? nodeCallsIn(step.body, source, imports) : [];
       return {
         method: step.name,
         at: source.at(step.node),
         ...(parameters ? { parameters } : {}),
+        ...(step.body && callsHttp(step.body, source) ? { http: true as const } : {}),
+        ...(attempts && source.literal(attempts) !== 1 ? { retried: true as const } : {}),
+        ...(nodes.length > 0 ? { nodes } : {}),
       };
     });
     return [

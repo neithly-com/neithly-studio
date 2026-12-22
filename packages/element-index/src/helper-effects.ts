@@ -9,7 +9,7 @@ import { calleeOf, pathOf } from "./workflow";
 
 // The checks of `run` see `Date.now()` written in it, not the same call behind a helper: a function
 // of the file, a method that is not a step, or a function imported from another file of the
-// application. This reads those, one level deep.
+// application. This reads those, and the functions each calls in its own file: two levels deep.
 
 interface Helper {
   source: Source;
@@ -40,6 +40,26 @@ function hasEffect({ node, source }: Helper, given: number) {
       if (child.name === "," && child.to <= effect.from) before += 1;
     }
     return given <= before;
+  });
+}
+
+/**
+ * `hasEffect`, or one call further: a function or a method of the same file that reads the clock.
+ * Those a helper imports in turn are not read.
+ */
+function reachesEffect(helper: Helper, given: number, methods: ReadonlyMap<string, Helper>) {
+  if (hasEffect(helper, given)) return true;
+  const { node, source } = helper;
+  const functions = functionsOf(source);
+  return findAll(node, (candidate) => candidate.name === "CallExpression").some((call) => {
+    const path = pathOf(calleeOf(call), source);
+    const next =
+      path?.length === 1
+        ? functions.get(path[0]!)
+        : path?.length === 2 && path[0] === "this"
+          ? methods.get(path[1]!)
+          : undefined;
+    return next !== undefined && hasEffect(next, argumentsOf(call).length);
   });
 }
 
@@ -117,7 +137,9 @@ export function hiddenEffects(
           : path.length === 2 && path[0] === "this"
             ? plain.get(name)
             : undefined;
-      if (helper && hasEffect(helper, argumentsOf(call).length)) {
+      // `this.x` in an imported function is nothing of this class.
+      const methods = helper?.source === source ? plain : new Map<string, Helper>();
+      if (helper && reachesEffect(helper, argumentsOf(call).length, methods)) {
         problems.push({
           severity: "error",
           code: "effect-outside-step",

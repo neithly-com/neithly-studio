@@ -16,7 +16,7 @@ For people who build applications with the tool. No knowledge of its own code is
 | **Project**     | One repository, with its applications and its environments                           |
 | **Application** | A folder of `apps/`: an API, or a website                                            |
 | **Environment** | A place where the project runs: Local, Dev, Staging, Production                      |
-| **Workflow**    | A sequence of steps, started by an HTTP request or an event                          |
+| **Workflow**    | A sequence of steps, started by an HTTP request, an event or a schedule              |
 | **Run**         | One execution of a workflow                                                          |
 | **Step**        | A part of a run that is recorded: once completed, it is never run again              |
 | **Event**       | A fact with a name and a payload, such as `order.shipped`. It starts or resumes runs |
@@ -26,6 +26,8 @@ This guide is also in the tool: **Guide**, at the bottom of the sidebar, and the
 a page, which opens the section about it.
 
 The language, the theme, the density and the dates are in **Preferences**, and stay in your browser.
+**Account**, **Preferences**, the shortcuts and **Sign out** are in the menu of your name, at the
+bottom of the sidebar.
 Your account is in **Account**: your image, name, email address and password (each line has an **Edit** button that opens its form in place), your passkeys, your
 GitHub account, the devices signed in (sign one out if you do not know it), your API keys, what
 happened to the account, and a way to delete it. Changing the password, the address or deleting the

@@ -12,7 +12,6 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
-import { EditorDefaults, EditorOptions } from "#src/components/editor-defaults";
 import { FormError } from "#src/components/form";
 import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
 import {
@@ -21,6 +20,7 @@ import {
   type WriteProject as Write,
 } from "#src/components/project-writes";
 import { RepositorySection } from "#src/components/repository-settings";
+import { useTakenName } from "#src/components/taken-name";
 import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
@@ -38,12 +38,12 @@ import { projectImageUrl } from "#src/lib/project-images";
 import { useCanWrite } from "#src/lib/rights";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository", "update"] as const;
+export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
 
 /**
  * The settings of a project, in tabs: « Général » (the project, its deletion),
- * « Éditeur » and « Dépôt ». The tabs of the mockup with nothing behind them yet (Variables, IA,
+ * « Dépôt » and « Mise à jour ». The tabs of the mockup with nothing behind them yet (Variables, IA,
  * Journal) are left out.
  */
 export function ProjectSettings({
@@ -155,16 +155,6 @@ export function ProjectSettings({
   const tabs: PageTab<ProjectSettingsTab>[] = [
     { value: "general", label: t("settings.tabs.general"), content: general },
     {
-      value: "editor",
-      label: t("settings.tabs.editor"),
-      content: (
-        <div className="flex flex-col gap-4">
-          <EditorDefaults />
-          <EditorOptions />
-        </div>
-      ),
-    },
-    {
       value: "repository",
       label: t("settings.tabs.repository"),
       content: <RepositorySection project={project} />,
@@ -222,6 +212,8 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const taken = useTakenName(name, project);
+  const nameError = taken.message ?? errors.name;
   const suggestions = otherTagsOf(projects.data?.projects ?? [], project.id);
   // The group of this project stays in the list when no other project holds it.
   const groups = projectGroupsOf([...(projects.data?.projects ?? []), project]);
@@ -282,7 +274,11 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           setNaming(false);
           setSaved(true);
         } catch (failed) {
-          setFailure(refusalOf(failed as Error & { status?: number }));
+          if (taken.refused(failed)) {
+            field.current?.focus();
+          } else {
+            setFailure(refusalOf(failed as Error & { status?: number }));
+          }
         } finally {
           setSending(false);
         }
@@ -297,22 +293,22 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           <h2 id={`${id}-title`} className="text-base font-semibold">
             {t("settings.sections.identity")}
           </h2>
-          <div className="grid gap-4 @lg/page:grid-cols-[1fr_auto]">
-            <Field data-invalid={errors.name !== undefined}>
+          <div className="flex flex-col gap-3">
+            <Field data-invalid={nameError !== undefined}>
               <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
               <Input
                 ref={field}
                 id={`${id}-name`}
                 value={name}
                 autoComplete="off"
-                aria-invalid={errors.name !== undefined}
+                aria-invalid={nameError !== undefined}
                 onChange={(event) => typed(setName)(event.target.value)}
               />
-              {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
+              {nameError !== undefined && <FieldError errors={[{ message: nameError }]} />}
             </Field>
-            <div className="flex flex-col gap-1.5 @lg/page:min-w-32">
+            <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-medium">{t("settings.slug")}</span>
-              <code className="py-1.5 font-mono text-sm">{project.slug}</code>
+              <code className="font-mono text-sm break-all">{project.slug}</code>
             </div>
           </div>
         </section>
@@ -444,7 +440,11 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           <p role="status" className="text-sm text-muted-foreground">
             {saved ? t("common:saved") : ""}
           </p>
-          <Button type="submit" variant="outline" disabled={sending || !changed}>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={sending || !changed || taken.message !== undefined}
+          >
             {t("common:actions.save")}
           </Button>
         </div>

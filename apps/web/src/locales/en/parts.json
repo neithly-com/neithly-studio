@@ -107,6 +107,11 @@
         "does": "Gathers steps that write to the database: if one fails, nothing they wrote or emitted is kept.",
         "when": "for writes that only make sense together: an invoice and its site."
       },
+      "lock": {
+        "label": "Wait for its turn",
+        "does": "Waits for its turn on a value: one request at a time for the same value, the others go on. It holds until the end of the transaction.",
+        "when": "when two requests that read the same thing, decide, then write would both succeed: two bookings of one item."
+      },
       "group": {
         "label": "Group",
         "does": "Gathers steps under one key: “Undo this block” undoes together what they did.",
@@ -206,6 +211,7 @@
   "atMost": "{{value}} at most",
   "kinds": {
     "transaction": "Transaction",
+    "lock": "Wait for its turn",
     "code": "Code step",
     "function": "Function",
     "sleep": "Sleep",
@@ -352,9 +358,15 @@
   },
   "nodeMenu": {
     "label": "Actions on {{name}}",
+    "labelSeveral_one": "Actions on {{count, number}} node",
+    "labelSeveral_other": "Actions on {{count, number}} nodes",
     "open": "Open",
     "rename": "Rename",
     "showCode": "See in the code",
+    "wrap": "Put in a block",
+    "takeOut": "Take out of {{name}}",
+    "takeOutOfBlock": "Take out of the block",
+    "unwrap": "Take the block off, keep the nodes",
     "delete": "Delete"
   },
   "database": {
@@ -574,7 +586,7 @@
     "all": "All",
     "none": "None",
     "unknown": "All the columns: the project does not say which its table has.",
-    "noneReturned": "No field picked: pick the ones to return. The write does not change before that.",
+    "noneReturned": "No field picked: the step returns nothing.",
     "noneKept": "No field picked: pick the ones to keep. The read does not change before that.",
     "eachRow": "Each row: <code>{{shape}}</code>",
     "oneRow": "One row: <code>{{shape}}</code>"
@@ -777,6 +789,12 @@
     "none": "No element matches.",
     "web": "Web address…",
     "text": "text"
+  },
+  "lock": {
+    "scope": "Of",
+    "scopeHint": "What the value is of, as items or members. Workflows that use the same name wait for each other.",
+    "value": "Value",
+    "valueHint": "Requests with the same value go one after the other; other values do not wait. After 10 seconds, a request is answered 409 and asked to try again."
   },
   "group": {
     "fold": "Fold this group",

@@ -103,6 +103,9 @@ export const ADMIN_FEATURES = [
   // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",
+  // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
+  // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
+  "people",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -715,6 +718,29 @@ export const deleteRowsSchema = z.object({
   keys: z.array(rowKeySchema).min(1).max(MAX_DELETED_ROWS),
 });
 
+/**
+ * Revision 26: the access of a person who signs in to the APIs (ADR 0069), by their id in
+ * `auth_users`. What is left out stays as it is; a null role is none.
+ */
+export const changePersonAccessSchema = z
+  .strictObject({
+    id: z.string().min(1).max(500),
+    role: z.string().min(1).max(200).nullable().optional(),
+    blocked: z.boolean().optional(),
+  })
+  .refine(({ role, blocked }) => role !== undefined || blocked !== undefined, {
+    error: "Give role or blocked",
+  });
+
+/** The person as the project wrote them. */
+export const adminPersonAccessSchema = z.object({
+  id: z.string(),
+  role: z.string().nullable(),
+  blocked: z.boolean(),
+});
+
+export type ChangePersonAccess = z.infer<typeof changePersonAccessSchema>;
+export type AdminPersonAccess = z.infer<typeof adminPersonAccessSchema>;
 export type InsertRow = z.infer<typeof insertRowSchema>;
 export type InsertRows = z.infer<typeof insertRowsSchema>;
 export type UpdateRow = z.infer<typeof updateRowSchema>;

@@ -5,10 +5,10 @@ Cette page crée un projet, lui ajoute un workflow et le lance. L'outil doit êt
 
 ## 1. Créer le projet
 
-Seul un admin crée un projet ; les autres voient ceux qu'un admin leur donne.
+Seul un administrateur crée un projet ; les autres voient ceux qu'un administrateur leur donne.
 
 1. Sur la page d'accueil, choisissez **Nouveau projet**, à droite de la recherche (ou la dernière
-   carte, **Créer un projet**), et donnez-lui un nom.
+   carte, **Créer un projet**), et donnez-lui un nom qu'aucun autre projet ne porte.
 2. Gardez **Partir de zéro**. L'outil écrit un dépôt de départ sur son propre serveur. Vous pouvez le
    relier à GitHub ou à un autre hébergeur maintenant, ou plus tard dans les réglages du projet.
 3. Choisissez **Créer le projet**.
@@ -32,7 +32,7 @@ deux, la route derrière la clé.
    **Nouveau workflow**.
 2. Nommez-le, choisissez **Requête HTTP** comme déclencheur, avec la méthode `POST` et un chemin comme
    `/hello`. Dans un projet qui a la clé de l'API, **Accès** dit qui peut l'appeler : la clé (par
-   défaut) ou tout le monde ; l'onglet **Réglages** du workflow la change ensuite.
+   défaut), un [utilisateur connecté](access.md) ou tout le monde ; l'onglet **Réglages** du workflow la change ensuite.
 3. Choisissez **Créer**. Le workflow s'ouvre en organigramme.
 4. Utilisez un **+** de l'organigramme pour ajouter un nœud : une étape de code, une condition, un
    sommeil, un appel HTTP… Sélectionnez un nœud pour le changer dans le tiroir.

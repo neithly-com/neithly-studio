@@ -37,6 +37,7 @@ export const GUIDE_GROUPS = [
       "code-view",
       "commit",
       "workflows",
+      "access",
     ],
   },
   { name: "run", pages: ["environments", "events-and-flow", "checks", "runs"] },

@@ -134,6 +134,8 @@
     "view_name_taken": "The project has a view named {{name}} already.",
     "views_limit": "A project keeps {{max}} views at most, and this one has reached that.",
     "wrong_credentials": "Wrong email or password.",
-    "wrong_current_password": "The current password is wrong."
+    "wrong_current_password": "The current password is wrong.",
+    "project_name_taken": "A project is already called “{{name}}” (identifier {{slug}}).",
+    "project_name_unavailable": "Another project already has this name."
   }
 }

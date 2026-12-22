@@ -345,7 +345,7 @@ export class ProjectsController {
   @AdminRole()
   @SerializeOptions({ schema: projectSchema })
   @ApiCreatedResponse({ standardSchema: projectSchema.meta({ id: "Project" }) })
-  @ApiConflictResponse({ description: "The identifier given is taken" })
+  @ApiConflictResponse({ description: "The identifier or the name given is taken" })
   @ApiForbiddenResponse({ description: "Only an admin makes a project" })
   @invalid
   createProject(@Body({ schema: createProjectSchema }) body: z.output<typeof createProjectSchema>) {
@@ -403,11 +403,14 @@ export class ProjectsController {
   @OnAProject("No such project", "projectId")
   @SerializeOptions({ schema: projectSchema })
   @ApiOkResponse({ standardSchema: projectSchema })
-  renameProject(
+  @ApiConflictResponse({ description: "Another project has the name given" })
+  async renameProject(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: renameProjectSchema }) body: z.output<typeof renameProjectSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.projects.rename(projectId, body);
+    const reach = await this.access.reachOf(request.account);
+    return this.projects.rename(projectId, body, reach);
   }
 
   /**

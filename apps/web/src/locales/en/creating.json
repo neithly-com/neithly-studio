@@ -23,11 +23,17 @@
     "path": "Path",
     "response": "Response",
     "access": "Access",
+    "keyHelpName": "Where the key is",
+    "keyHelp": "The key is the API_KEY variable of the API. Dev: the test mode adds it. Local: the .env of the application. Staging and Production: the one you gave your host.",
     "accesses": {
       "key": "Protected by the key",
       "user": "Signed-in user",
       "public": "Public"
     },
+    "roles": "Roles",
+    "rolesFailed": "The roles of the project could not be read.",
+    "allRoles": "All",
+    "createRole": "Create the role “{{role}}”",
     "noSignIn": "No sign-in method",
     "addSignIn": "Add",
     "noEvents": "This application has no event.",
@@ -38,7 +44,8 @@
     "accessHints": {
       "key": "A call needs the key of the API in the x-api-key header.",
       "public": "Anyone who knows the address can call it."
-    }
+    },
+    "scheduled": "Schedule"
   },
   "gone": "{{path}} can no longer be read: nothing is created.",
   "failed": "Nothing is created: {{reason}}",
@@ -106,5 +113,35 @@
   },
   "slug": "Slug",
   "folder": "Folder",
-  "folderChoose": "Choose a folder"
+  "folderChoose": "Choose a folder",
+  "schedule": {
+    "frequency": "Frequency",
+    "minutes": "Minutes",
+    "weekday": "Day",
+    "date": "Date",
+    "time": "Time",
+    "expression": "Expression",
+    "timezone": "Time zone",
+    "frequencies": {
+      "minutes": "Every N minutes",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "custom": "Custom (cron)"
+    },
+    "summary": {
+      "minutes_one": "Every minute, {{zone}}.",
+      "minutes_other": "Every {{count}} minutes, {{zone}}.",
+      "hourly": "Every hour on the hour, {{zone}}.",
+      "daily": "Every day at {{time}}, {{zone}}.",
+      "weekly": "Every {{weekday}} at {{time}}, {{zone}}.",
+      "monthly": "Every month on day {{day}} at {{time}}, {{zone}}."
+    },
+    "utc": "UTC",
+    "zoneTime": "{{city}} time",
+    "next": "Next starts: {{starts}}",
+    "badTime": "A time is written from 00:00 to 23:59.",
+    "badExpression": "Unreadable, or never comes: five fields, minute first."
+  }
 }

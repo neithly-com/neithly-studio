@@ -8,7 +8,6 @@ import {
   Puzzle,
   Search,
   Settings,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -16,8 +15,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useReadSession } from "#src/api/generated/api";
-import { Avatar } from "#src/components/accounts/avatar";
-import { SignOutButton } from "#src/components/accounts/sign-out-button";
+import { UserMenu } from "#src/components/accounts/user-menu";
 import { guideLink } from "#src/components/guide/guide";
 import {
   PlaceLink,
@@ -30,7 +28,7 @@ import { NewerVersionLink } from "#src/components/tool-version/newer-version-lin
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { Tooltip } from "#src/components/ui/tooltip";
-import { accountLink, extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
+import { extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
 import {
   closeNavigation,
   closeNavigationThen,
@@ -173,7 +171,7 @@ export function NavigationDrawer({ onOpenPalette, onOpenShortcuts }: Opens) {
 /**
  * What the sidebar and the drawer show, in three parts: the brand and the search on top, the
  * project, its environment and its applications in the middle (which scroll alone when they are
- * many), the settings at the bottom.
+ * many), the pages of the tool and the person signed in at the bottom.
  */
 function SidebarContent({
   rail,
@@ -284,45 +282,37 @@ function SidebarContent({
           />
         )}
         <NewerVersionLink rail={rail} />
-        {signedIn && (
-          <PlaceLink
-            link={accountLink()}
-            icon={
-              account ? (
-                <Avatar name={account.name} url={account.avatarUrl} size="sm" />
-              ) : (
-                <UserRound aria-hidden />
-              )
-            }
-            label={t("common:nav.account")}
-            rail={rail}
-          />
+        {signedIn ? (
+          <UserMenu rail={rail} onOpenShortcuts={onOpenShortcuts} />
+        ) : (
+          // Without an account, no menu to hold them: they stay rows of their own.
+          <>
+            <PlaceLink
+              link={settingsLink()}
+              icon={<Settings aria-hidden />}
+              label={t("common:nav.preferences")}
+              rail={rail}
+            />
+            {/* A touch screen has no keyboard to learn. */}
+            <Tooltip content={t("nav.shortcutsWithKey", { key: keyLabel(KEYMAP.shortcuts.keys) })}>
+              <button
+                type="button"
+                onClick={() => onOpenShortcuts()}
+                className={cn(ROW, "pointer-coarse:hidden", rail ? RAIL_ITEM : "px-2 py-1.5")}
+              >
+                <Keyboard aria-hidden />
+                {rail ? (
+                  <span className="sr-only">{t("nav.shortcuts")}</span>
+                ) : (
+                  <>
+                    <span>{t("nav.shortcuts")}</span>
+                    <Kbd className="ml-auto">?</Kbd>
+                  </>
+                )}
+              </button>
+            </Tooltip>
+          </>
         )}
-        <PlaceLink
-          link={settingsLink()}
-          icon={<Settings aria-hidden />}
-          label={t("common:nav.preferences")}
-          rail={rail}
-        />
-        {/* A touch screen has no keyboard to learn. */}
-        <Tooltip content={t("nav.shortcutsWithKey", { key: keyLabel(KEYMAP.shortcuts.keys) })}>
-          <button
-            type="button"
-            onClick={() => onOpenShortcuts()}
-            className={cn(ROW, "pointer-coarse:hidden", rail ? RAIL_ITEM : "px-2 py-1.5")}
-          >
-            <Keyboard aria-hidden />
-            {rail ? (
-              <span className="sr-only">{t("nav.shortcuts")}</span>
-            ) : (
-              <>
-                <span>{t("nav.shortcuts")}</span>
-                <Kbd className="ml-auto">?</Kbd>
-              </>
-            )}
-          </button>
-        </Tooltip>
-        <SignOutButton rail={rail} />
       </div>
     </>
   );

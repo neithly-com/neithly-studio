@@ -137,6 +137,8 @@ export class SignedInGuard implements CanActivate {
       throw refuse.forbidden("api_key_cannot_do_this", "An API key cannot do this");
     }
     if (admin && who.role !== "admin") {
+      // A route of a project they do not reach says no more than the others do of it.
+      await this.checkProject(who, request.params);
       throw refuse.forbidden("admin_only", "Only an admin may do this");
     }
     if (
@@ -150,11 +152,15 @@ export class SignedInGuard implements CanActivate {
     if (who.role !== "admin" && this.reflector.getAllAndOverride<boolean>(ADMIN_ROLE, where)) {
       throw refuse.forbidden("admin_only", "Only an admin may do this");
     }
-    // An id that cannot be one is left to the validation of the route, which answers 400.
-    const project = projectParams.safeParse(request.params);
+    await this.checkProject(who, request.params);
+    return true;
+  }
+
+  /** An id that cannot be one is left to the validation of the route, which answers 400. */
+  private async checkProject(who: Account, params: Record<string, string>) {
+    const project = projectParams.safeParse(params);
     if (project.success && !(await this.access.reaches(who, project.data.projectId))) {
       throw refuse.notFound("no_such_project", "No such project");
     }
-    return true;
   }
 }

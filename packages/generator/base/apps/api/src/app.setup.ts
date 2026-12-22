@@ -19,6 +19,7 @@ import { recordRequests } from "#src/admin/process/metrics";
 import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 // end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
+import { addErrorResponses } from "#src/error-responses";
 // piece:engine
 import { addIdempotencyHeader } from "#src/workflows/idempotency-header";
 import { countStoppedCalls } from "#src/workflows/stopped-calls";
@@ -100,5 +101,5 @@ export function createOpenApiDocument(app: INestApplication) {
   // The routes that run a workflow take an idempotency key.
   addIdempotencyHeader(document, routesOfModules(app.get(ModulesContainer, { strict: false })));
   // end piece:engine
-  return document;
+  return addErrorResponses(document);
 }

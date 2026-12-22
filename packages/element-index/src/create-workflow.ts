@@ -17,7 +17,7 @@ import {
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
-import { withRouteAccess } from "./route-access";
+import { withRouteAccess, withRouteRoles } from "./route-access";
 import { takeCaller } from "./route-caller";
 import {
   checkRoutePath,
@@ -51,7 +51,7 @@ export const defaultStatusOf = (method: NewRouteMethod): NewRouteStatus =>
 export const NEW_ROUTE_ACCESSES = ["key", "user", "public"] as const;
 export type NewRouteAccess = (typeof NEW_ROUTE_ACCESSES)[number];
 
-/** What starts a new workflow: a request, or an event of its application. */
+/** What starts a new workflow: a request, an event of its application, or the clock. */
 export type NewTrigger =
   | {
       type: "http";
@@ -65,11 +65,20 @@ export type NewTrigger =
        * 0069); `public` and none write nothing.
        */
       access?: NewRouteAccess;
+      /** The roles `@ForUser()` accepts, those of the project; any signed-in user without one. */
+      roles?: readonly string[];
     }
   | {
       type: "event";
       /** The event: its name, the variable that holds it and the file that exports it. */
       event: { name: string; variable: string; path: string };
+    }
+  | {
+      type: "cron";
+      /** When it starts: a cron expression of five fields, `0 6 * * *` each day at 6 (ADR 0077). */
+      schedule: string;
+      /** The time zone the expression is read in, `Europe/Paris`. */
+      timezone: string;
     };
 
 export interface NewWorkflow {
@@ -153,11 +162,28 @@ export function checkNewWorkflow(workflow: NewWorkflow): string | undefined {
       return say("create.status", { status, statuses: NEW_ROUTE_STATUSES.join(", ") });
     }
     return checkRoutePath(path);
-  } else if (
+  }
+  if (workflow.trigger.type === "cron") return checkSchedule(workflow.trigger);
+  if (
     APP_SOURCE.exec(workflow.trigger.event.path)?.[1] !==
     APP_SOURCE.exec(`${workflow.folder}/`)?.[1]
   ) {
     return say("create.eventElsewhere", { name: workflow.trigger.event.name });
+  }
+  return undefined;
+}
+
+/**
+ * Why a schedule cannot be written: not five fields, or a zone that does not exist. What the
+ * fields hold is for who reads cron expressions to say: this package has no reader of them.
+ */
+function checkSchedule({ schedule, timezone }: { schedule: string; timezone: string }) {
+  // Five: a sixth field would be read as seconds, which the engine does not promise.
+  if (schedule.trim().split(/\s+/).length !== 5) return say("create.schedule");
+  try {
+    Intl.DateTimeFormat("en", { timeZone: timezone });
+  } catch {
+    return say("create.timezone", { timezone });
   }
   return undefined;
 }
@@ -186,6 +212,19 @@ function workflowSource(workflow: NewWorkflow) {
     settings.push(
       'trigger: { type: "http" }',
       `route: { method: ${quoted(method)}, path: ${quoted(path)} }`,
+      `input: ${input}`,
+    );
+  } else if (workflow.trigger.type === "cron") {
+    const { schedule, timezone } = workflow.trigger;
+    imports.push(
+      'import { z } from "zod";',
+      "",
+      `import { Workflow, type WorkflowRun } from ${quoted(DECORATOR)};`,
+    );
+    // Empty: a scheduled run is given nothing, and the engine refuses an input that wants a field.
+    declarations.push(`const ${input} = z.object({});`, `type Input = z.output<typeof ${input}>;`);
+    settings.push(
+      `trigger: { type: "cron", schedule: ${quoted(schedule.trim())}, timezone: ${quoted(timezone)} }`,
       `input: ${input}`,
     );
   } else {
@@ -333,6 +372,16 @@ export const servesOperations = (decoratorText: string) =>
  * its API: a project generated before it does not.
  */
 export const servesKey = (guardText: string) => /export\s+const\s+ForKey\b/.test(guardText);
+
+/** The file of the workflow engine that says what a trigger may hold. */
+export const ENGINE_REGISTRY_PATH = "packages/workflow/src/registry.ts";
+
+/**
+ * Whether the engine of the project starts workflows on a schedule (ADR 0077): one made before it
+ * would refuse `schedule` at the type check, and needs an update of the code of the tool first.
+ */
+export const servesSchedules = (registryText: string) =>
+  /\bschedule\?:\s*string/.test(registryText);
 
 /** The path of the guard of the key of an API, beside the folder of its app. */
 export const guardPathOf = (folder: string) =>
@@ -497,11 +546,17 @@ function routeIn(
 }
 
 /** The files of a new workflow whose route asks for a signed-in user, and gives it to it. */
-function askingForUser([own, module, controller]: WrittenFile[], className: string): Creation {
+function askingForUser(
+  [own, module, controller]: WrittenFile[],
+  className: string,
+  roles: readonly string[],
+): Creation {
   const [text] = edited(own!.path, own!.text, (writer) => takeCaller(writer, className, true));
   const guarded = withRouteAccess(controller!, className, "user");
   if ("refused" in guarded) return guarded;
-  return { files: [{ ...own!, text }, module!, { ...controller!, ...guarded }] };
+  const kept = withRouteRoles({ ...controller!, ...guarded }, className, roles);
+  if ("refused" in kept) return kept;
+  return { files: [{ ...own!, text }, module!, { ...controller!, ...kept }] };
 }
 
 /**
@@ -512,6 +567,8 @@ function askingForUser([own, module, controller]: WrittenFile[], className: stri
  * {@link servesOperations}), and the route reads its name and documentation there; a project made
  * before it gets none, as before, rather than an import that does not exist. `keyed`: the project
  * serves `ForKey` (see {@link servesKey}), which a route of `access: "key"` is written with.
+ * `scheduled`: its engine starts workflows on a schedule (see {@link servesSchedules}), without
+ * which a `cron` trigger is refused.
  * `users`: it has the guard of the signed-in users ({@link userGuardPathOf}), without which a
  * route of `access: "user"` is refused.
  */
@@ -522,12 +579,17 @@ export function createWorkflow(
   {
     documented = false,
     keyed = false,
+    scheduled = false,
     users = false,
-  }: { documented?: boolean; keyed?: boolean; users?: boolean } = {},
+  }: { documented?: boolean; keyed?: boolean; scheduled?: boolean; users?: boolean } = {},
 ): Creation {
   const refusal = checkNewWorkflow(workflow);
   if (refusal) return { refused: refusal };
+  if (workflow.trigger.type === "cron" && !scheduled) {
+    return { refused: say("create.noSchedules") };
+  }
   const forUser = workflow.trigger.type === "http" && workflow.trigger.access === "user";
+  const roles = (workflow.trigger.type === "http" && workflow.trigger.roles) || [];
   if (forUser && !users) return { refused: say("create.noUsers") };
   try {
     const path = workflowPathOf(workflow);
@@ -602,7 +664,7 @@ export function createWorkflow(
       }
     }
     files.splice(1, 0, { path: module.path, text: moduleText, added: false });
-    return forUser ? askingForUser(files, className) : { files };
+    return forUser ? askingForUser(files, className, roles) : { files };
   } catch (error) {
     if (error instanceof Refusal) return { refused: error.message };
     throw error;

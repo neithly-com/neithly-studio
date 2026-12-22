@@ -7,15 +7,15 @@ import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/ge
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
-import { NoApiState } from "#src/components/no-api-state";
 import { NoWorkflowState } from "#src/components/no-workflow-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
-import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
+import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { statusClass } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
@@ -106,7 +106,7 @@ export function WorkflowsList({
 }) {
   const { t } = useTranslation(["workflows", "common"]);
   const id = useId();
-  const health = useEnvironmentHealth(place);
+  const { health, outage } = useOutage(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });
@@ -229,6 +229,17 @@ export function WorkflowsList({
 
   /** Below the head: what the environment lets the page say. */
   function content() {
+    if (outage) {
+      return (
+        <OutageCard
+          outage={outage}
+          project={project}
+          environment={environment}
+          place={place}
+          onRetry={health.refetch}
+        />
+      );
+    }
     if (!health.data) {
       return health.isError ? (
         <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
@@ -241,25 +252,12 @@ export function WorkflowsList({
         {staleHealth()}
       </StaleNotice>
     );
-    if (health.data.environment.state === "none") {
-      return (
-        <>
-          {stale}
-          <NoApiState
-            tab="workflows"
-            environment={environment.name}
-            place={place}
-            deployedByTool={environment.deployedByTool}
-            applications={project.applications.length}
-          />
-        </>
-      );
-    }
     if (!lastUpOf(health.data)) {
       // Dev deploys: its applications start, and do not answer yet (test of 2026-12-13, J18).
       if (starting) {
         return <Loading>{startingWords(starting)}</Loading>;
       }
+      // Its APIs answer, their runs do not read.
       return (
         <>
           {stale}

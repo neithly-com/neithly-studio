@@ -1,7 +1,7 @@
 {
   "title": "Personnes",
   "roles": {
-    "admin": "Admin",
+    "admin": "Administrateur",
     "developer": "Développeur",
     "reader": "Lecteur"
   },
@@ -14,6 +14,7 @@
   "loading": "Chargement des personnes…",
   "failed": "Les personnes n'ont pas pu être lues.",
   "list": "Membres",
+  "listCount": "Membres · {{number}}",
   "remove": {
     "label": "Retirer de l'outil",
     "title": "Retirer {{name}} ?",
@@ -31,7 +32,7 @@
     "chosen_one": "{{count, number}} choisi",
     "chosen_many": "{{count, number}} choisis",
     "chosen_other": "{{count, number}} choisis",
-    "adminSeesAll": "Un admin voit tous les projets, y compris les prochains.",
+    "adminSeesAll": "Un administrateur voit tous les projets, y compris les prochains.",
     "search": "Rechercher un projet",
     "noMatch": "Aucun projet n'a ce nom.",
     "noneYet": "L'outil n'a pas encore de projet.",
@@ -52,12 +53,14 @@
   },
   "pending": {
     "title": "Invitations en attente",
-    "hint": "Un lien sert une fois, pendant {{days}} jours. Seuls les admins voient cette page.",
+    "titleCount": "Invitations en attente · {{number}}",
+    "hint": "Un lien sert une fois, pendant {{days}} jours. Seuls les administrateurs voient cette page.",
     "loading": "Chargement des invitations…",
     "unread": "Les invitations n'ont pas pu être lues.",
     "none": "Aucune invitation n'attend.",
     "entry": "Invitation {{role}}",
-    "made": "Créée par {{name}} le {{date}} · expire {{when}}",
+    "made_absolute": "Créée par {{name}} le <date/> · expire {{when}}",
+    "made_relative": "Créée par {{name}} <date/> · expire {{when}}",
     "copy": "Copier le lien de l'invitation {{role}} du {{date}}",
     "unreadable": "Ce lien date d'avant la mise à jour : il fonctionne toujours, mais ne peut plus être affiché.",
     "revoke": "Révoquer l'invitation {{role}} du {{date}}",
@@ -68,7 +71,7 @@
     "hint": "Vous êtes invité comme {{role}}. Choisissez comment vous connecter.",
     "create": "Rejoindre",
     "gone": "Ce lien n'est plus valable.",
-    "goneHint": "Il a servi, il a été révoqué ou il est arrivé à sa fin. Demandez-en un autre à un admin.",
+    "goneHint": "Il a servi, il a été révoqué ou il est arrivé à sa fin. Demandez-en un autre à un administrateur.",
     "taken": "Un compte a déjà cette adresse e-mail.",
     "unreadable": "L'invitation n'a pas pu être lue.",
     "github": "Rejoindre avec GitHub",
@@ -80,7 +83,7 @@
       "refused": "GitHub n'a pas abouti. Réessayez."
     }
   },
-  "onlyAdmins": "Seul un admin peut voir les personnes.",
+  "onlyAdmins": "Seul un administrateur peut voir les personnes.",
   "account": {
     "identity": "{{name}} · {{email}} · {{role}}"
   },
@@ -137,8 +140,10 @@
     "deviceBrowser": "{{browser}}",
     "deviceSystem": "{{system}}",
     "unknown": "Appareil inconnu",
-    "opened": "Ouverte le {{date}}",
-    "used": "Dernier usage le {{date}}",
+    "opened_absolute": "Ouverte le <date/>",
+    "opened_relative": "Ouverte <date/>",
+    "used_absolute": "Dernier usage le <date/>",
+    "used_relative": "Dernier usage <date/>",
     "close": "Déconnecter {{device}}",
     "closed": "Appareil déconnecté.",
     "closeFailed": "L'appareil n'a pas pu être déconnecté : {{reason}}",
@@ -172,13 +177,17 @@
       "role_changed": "Rôle changé en {{detail}}",
       "account_disabled": "Compte désactivé",
       "account_enabled": "Compte réactivé",
-      "admin_handed_over": "A reçu le rôle d'admin",
-      "account_deleted": "Compte supprimé"
+      "admin_handed_over": "A reçu le rôle d'administrateur",
+      "account_deleted": "Compte supprimé",
+      "app_role_given": "Rôle donné dans une application : {{detail}}",
+      "app_role_removed": "Rôle retiré dans une application : {{detail}}",
+      "app_person_blocked": "Personne bloquée dans une application : {{detail}}",
+      "app_person_unblocked": "Personne débloquée dans une application : {{detail}}"
     }
   },
   "danger": {
     "title": "Supprimer le compte",
-    "onlyAdmin": "Vous êtes le seul admin, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Personnes</people>.",
+    "onlyAdmin": "Vous êtes le seul administrateur, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Personnes</people>.",
     "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste.",
     "button": "Supprimer mon compte",
     "dialogTitle": "Supprimer votre compte ?",
@@ -188,7 +197,7 @@
     "lostSignedOut": "Vous êtes déconnecté tout de suite.",
     "lostAccount": "Votre compte, ses sessions, clés d'accès et clés d'API.",
     "kept": "Ce que vous avez fait dans les projets.",
-    "final": "C'est définitif. Le dernier admin ne peut pas partir : passez d'abord le rôle à quelqu'un."
+    "final": "C'est définitif. Le dernier administrateur ne peut pas partir : passez d'abord le rôle à quelqu'un."
   },
   "reset": {
     "title": "Choisir un nouveau mot de passe",
@@ -196,7 +205,7 @@
     "password": "Nouveau mot de passe",
     "submit": "Définir le mot de passe",
     "gone": "Ce lien n'est plus valable.",
-    "goneHint": "Il a servi, ou il est arrivé à son terme. Demandez-en un autre à un admin.",
+    "goneHint": "Il a servi, ou il est arrivé à son terme. Demandez-en un autre à un administrateur.",
     "unreadable": "Le lien n'a pas pu être lu."
   },
   "manage": {
@@ -229,11 +238,11 @@
       "failed": "{{name}} n'a pas pu être réactivé : {{reason}}"
     },
     "handOver": {
-      "label": "Transmettre le rôle d'admin",
-      "title": "Transmettre le rôle d'admin à {{name}} ?",
+      "label": "Transmettre le rôle d'administrateur",
+      "title": "Transmettre le rôle d'administrateur à {{name}} ?",
       "confirm": "Transmettre le rôle",
       "failed": "Le rôle n'a pas pu être transmis : {{reason}}",
-      "becomesAdmin": "{{name}} devient admin, tout de suite.",
+      "becomesAdmin": "{{name}} devient administrateur, tout de suite.",
       "becomesDeveloper": "Vous devenez développeur.",
       "final": "Vous ne pourrez pas l'annuler seul."
     }

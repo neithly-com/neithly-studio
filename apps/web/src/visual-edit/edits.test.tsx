@@ -319,6 +319,33 @@ describe("how an edit made meanwhile moves the offsets of the next", () => {
     expect(moveEdit({ kind: "remove", at: 0 }, map)).toBeUndefined();
   });
 
+  it("moves the parts a move or a new block names, and the place they go", () => {
+    const map = (offset: number) => (offset === 0 ? undefined : offset + 10);
+    const move = { kind: "move", at: 4, last: 6 } as const;
+    const moved = { kind: "move", at: 14, last: 16 };
+    expect(moveEdit({ ...move, place: { after: 2 } }, map)).toEqual({
+      ...moved,
+      place: { after: 12 },
+    });
+    expect(moveEdit({ ...move, place: { first: 3, branch: "catch" } }, map)).toEqual({
+      ...moved,
+      place: { first: 13, branch: "catch" },
+    });
+    expect(moveEdit({ kind: "move", at: 4, place: { last: "run" } }, map)).toEqual({
+      kind: "move",
+      at: 14,
+      place: { last: "run" },
+    });
+    const wrap = { kind: "wrap", in: "group", key: "group" } as const;
+    expect(moveEdit({ ...wrap, at: 4, last: 6 }, map)).toEqual({ ...wrap, at: 14, last: 16 });
+    expect(moveEdit({ kind: "unwrap", at: 4 }, map)).toEqual({ kind: "unwrap", at: 14 });
+    // The first part, the last or the place went.
+    expect(moveEdit({ ...move, at: 0, place: { after: 2 } }, map)).toBeUndefined();
+    expect(moveEdit({ ...move, last: 0, place: { after: 2 } }, map)).toBeUndefined();
+    expect(moveEdit({ ...move, place: { after: 0 } }, map)).toBeUndefined();
+    expect(moveEdit({ ...wrap, at: 4, last: 0 }, map)).toBeUndefined();
+  });
+
   it("leaves a column constrained as it is, named by its table and its name (J23)", () => {
     const map = (offset: number) => offset + 10;
     const constraints = {

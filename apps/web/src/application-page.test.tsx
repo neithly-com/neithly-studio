@@ -200,7 +200,7 @@ describe("the page of an application", () => {
     );
     const screen = await renderApp(api);
     await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
-    await expect.element(screen.getByRole("main").getByText("Injoignable").first()).toBeVisible();
+    await expect.element(screen.getByRole("main").getByText("Hors ligne").first()).toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
       .not.toBeInTheDocument();

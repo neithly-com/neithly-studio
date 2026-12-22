@@ -12,8 +12,10 @@ import {
   withExtensionsModule,
 } from "./apply";
 import { extensionSchema } from "./extension";
+import { APP_KINDS } from "./index";
 import { nodeFunction, nodesObject } from "./node-names";
 import { planSchema } from "./plan";
+import { SOCKETS } from "./sockets";
 
 const APP_MODULE = `import { Module } from "@nestjs/common";
 import { APP_PIPE } from "@nestjs/core";
@@ -204,8 +206,35 @@ describe("installing a module", () => {
       .extensions["neithly-com--basic-auth"]!;
     expect(env).toEqual([
       { name: "BASIC_AUTH_SECRET", secret: true, generate: 32 },
-      { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+      { name: "BASIC_AUTH_TOKEN_TTL", secret: false, default: "3600" },
     ]);
+  });
+
+  it("moves a variable left at its default to the default of the new version, not one typed over", () => {
+    const first = applied(PROJECT, install(PROJECT).changes);
+    const newer = plan(true);
+    const next = {
+      ...newer,
+      operations: newer.operations.map((each) =>
+        each.op === "env" && each.default !== undefined ? { ...each, default: "60" } : each,
+      ),
+    };
+    const example = (project: Record<string, string>) =>
+      applied(project, install(project, { plan: next }).changes)["apps/api/.env.example"];
+
+    expect(example(first)).toContain("\nBASIC_AUTH_TOKEN_TTL=60\n");
+    // Whatever ends the line.
+    const windows = first["apps/api/.env.example"]!.trimEnd().replaceAll("\n", "\r\n");
+    expect(example({ ...first, "apps/api/.env.example": windows })).toMatch(
+      /TOKEN_TTL=60(\r|\n|$)/,
+    );
+    const typed = {
+      ...first,
+      "apps/api/.env.example": first["apps/api/.env.example"]!.replace("=3600", "=120"),
+    };
+    expect(example(typed) ?? typed["apps/api/.env.example"]).toContain(
+      "BASIC_AUTH_TOKEN_TTL=120\n",
+    );
   });
 
   it("writes the table under the name and the column names the person gave, kept through an update", () => {
@@ -363,6 +392,121 @@ describe("installing a module", () => {
     expect(install(pinned).warnings).toEqual([
       "@node-rs/argon2: the project's ^2.0.0 is kept, the extension asks ^2.0.2",
     ]);
+  });
+});
+
+describe("the hook points of an application (ADR 0076)", () => {
+  it("refuses what no point of the application takes, and writes nothing", () => {
+    const { operations } = plan(true);
+    const file = "src/password.ts";
+    const more = planSchema.parse({
+      plan: 1,
+      settings: { registration: true },
+      operations: [
+        ...operations,
+        { op: "workflow", file },
+        { op: "hook", at: "api.imports@1", import: "X", from: "@repo/neithly-com--basic-auth/x" },
+        { op: "provider", kind: "mail", name: "smtp", file },
+      ],
+    });
+    const result = install(PROJECT, { plan: more });
+    expect(result.problems).toEqual([
+      "apps/api has no hook point for the workflow src/password.ts",
+      "apps/api has no hook point for the hook api.imports@1",
+      "apps/api has no hook point for a provider of the kind mail",
+    ]);
+    expect(result.changes).toEqual([]);
+  });
+
+  it("refuses a kind that declares no point, though the extension names it as a target", () => {
+    const extension = extensionSchema.parse({ ...basicAuth, targets: ["nestjs", "vite"] });
+    const result = install(PROJECT, { extension, apps: [{ folder: "site", kind: "vite" }] });
+    expect(result.problems).toContain(
+      "apps/site has no hook point for the route src/login.route.ts",
+    );
+    expect(result.changes).toEqual([]);
+  });
+
+  it("links every kind that declares points, and only those", () => {
+    expect(Object.keys(SOCKETS)).toEqual(
+      APP_KINDS.filter((kind) => kind.hookPoints).map((kind) => kind.id),
+    );
+  });
+});
+
+describe("two extensions that answer the same route", () => {
+  const other = extensionSchema.parse({ ...basicAuth, id: "alice/passkeys", name: "Passkeys" });
+  const otherPlan = (path: string) =>
+    planSchema.parse({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: ["src/login.route.ts"] },
+        { op: "route", method: "POST", path, file: "src/login.route.ts" },
+      ],
+    });
+  const second = { extension: other, settings: {} };
+  const once = applied(PROJECT, install(PROJECT).changes);
+
+  it("are refused, whatever the case, the last slash and the names of the parameters, and not on another method or path", () => {
+    expect(install(once, { ...second, plan: otherPlan("/auth/login") }).problems).toEqual([
+      "alice--passkeys and neithly-com--basic-auth would both answer POST /auth/login: give that route of neithly-com--basic-auth another path first",
+    ]);
+    // Express answers these from `/auth/login` too.
+    for (const path of ["/Auth/Login", "/auth/login/"]) {
+      expect(install(once, { ...second, plan: otherPlan(path) }).problems).toEqual([
+        expect.stringContaining(`would both answer POST ${path}`),
+      ]);
+    }
+    expect(install(once, { ...second, plan: otherPlan("/auth/passkey") }).problems).toEqual([]);
+
+    const byId = applied(
+      PROJECT,
+      install(PROJECT, { ...second, plan: otherPlan("/u/:id") }).changes,
+    );
+    const bySlug = planSchema.parse({
+      ...plan(true),
+      operations: plan(true).operations.map((each) =>
+        each.op === "route" && each.path === "/auth/login" ? { ...each, path: "/u/:slug" } : each,
+      ),
+    });
+    expect(install(byId, { plan: bySlug }).problems).toEqual([
+      expect.stringContaining("would both answer POST /u/:slug"),
+    ]);
+  });
+
+  it("follow the paths the person gave: one moved leaves its place, and cannot take another's", () => {
+    const moved = applied(
+      once,
+      planOverrides({
+        slug: "neithly-com--basic-auth",
+        overrides: { "POST /auth/login": { path: "/login" } },
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+    const added = install(moved, { ...second, plan: otherPlan("/auth/login") });
+    expect(added.problems).toEqual([]);
+
+    const both = applied(moved, added.changes);
+    const back = planOverrides({
+      slug: "neithly-com--basic-auth",
+      overrides: {},
+      projectFile: (path) => both[path],
+      sdkFiles: SDK_FILES,
+    });
+    expect(back.problems).toEqual([expect.stringContaining("would both answer POST /auth/login")]);
+    expect(back.changes).toEqual([]);
+  });
+
+  it("may each be in an application of its own", () => {
+    const two = {
+      ...once,
+      "apps/shop/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/shop/src/app.module.ts": APP_MODULE,
+    };
+    const apps = [{ folder: "shop", kind: "nestjs" }];
+    expect(install(two, { ...second, plan: otherPlan("/auth/login"), apps }).problems).toEqual([]);
   });
 });
 

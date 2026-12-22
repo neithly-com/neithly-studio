@@ -23,11 +23,17 @@
     "path": "Chemin",
     "response": "Réponse",
     "access": "Accès",
+    "keyHelpName": "Où est la clé",
+    "keyHelp": "La clé est la variable API_KEY de l'API. Dev : le mode test l'ajoute. Local : le .env de l'application. Staging et Production : celle donnée à votre hébergeur.",
     "accesses": {
       "key": "Protégée par la clé",
       "user": "Utilisateur connecté",
       "public": "Publique"
     },
+    "roles": "Rôles",
+    "rolesFailed": "Les rôles du projet n'ont pas pu être lus.",
+    "allRoles": "Tous",
+    "createRole": "Créer le rôle « {{role}} »",
     "noSignIn": "Aucune méthode de connexion",
     "addSignIn": "Ajouter",
     "noEvents": "Cette application n'a aucun événement.",
@@ -38,7 +44,8 @@
     "accessHints": {
       "key": "Un appel demande la clé de l'API dans l'en-tête x-api-key.",
       "public": "Quiconque connaît l'adresse peut l'appeler."
-    }
+    },
+    "scheduled": "Planifié"
   },
   "gone": "{{path}} ne se lit plus : rien n'est créé.",
   "failed": "Rien n'est créé : {{reason}}",
@@ -106,5 +113,36 @@
   },
   "slug": "Slug",
   "folder": "Dossier",
-  "folderChoose": "Choisir un dossier"
+  "folderChoose": "Choisir un dossier",
+  "schedule": {
+    "frequency": "Fréquence",
+    "minutes": "Minutes",
+    "weekday": "Jour",
+    "date": "Date",
+    "time": "Heure",
+    "expression": "Expression",
+    "timezone": "Fuseau horaire",
+    "frequencies": {
+      "minutes": "Toutes les N minutes",
+      "hourly": "Chaque heure",
+      "daily": "Chaque jour",
+      "weekly": "Chaque semaine",
+      "monthly": "Chaque mois",
+      "custom": "Personnalisée (cron)"
+    },
+    "summary": {
+      "minutes_one": "Chaque minute, {{zone}}.",
+      "minutes_many": "Toutes les {{count}} minutes, {{zone}}.",
+      "minutes_other": "Toutes les {{count}} minutes, {{zone}}.",
+      "hourly": "Chaque heure à l'heure pile, {{zone}}.",
+      "daily": "Chaque jour à {{time}}, {{zone}}.",
+      "weekly": "Chaque {{weekday}} à {{time}}, {{zone}}.",
+      "monthly": "Le {{day}} de chaque mois à {{time}}, {{zone}}."
+    },
+    "utc": "heure UTC",
+    "zoneTime": "heure de {{city}}",
+    "next": "Prochains départs : {{starts}}",
+    "badTime": "Une heure s'écrit de 00:00 à 23:59.",
+    "badExpression": "Illisible, ou ne tombe jamais : cinq champs, minute en tête."
+  }
 }

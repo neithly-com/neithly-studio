@@ -20,7 +20,6 @@ import {
   WindowChoice,
 } from "#src/components/app-performance";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
-import { NoApiState } from "#src/components/no-api-state";
 import {
   countsRefusals,
   LaunchesChart,
@@ -81,27 +80,6 @@ export function Monitoring({
 }) {
   // Only a check that answers now: a failed one keeps figures that no longer hold.
   const up = upOf(health);
-  // With no API connected, the project says so before the check of the environment answers: the
-  // panels would show only to leave. A check that failed keeps them, to be run again.
-  const reads = connectedDeployments(environment).some((deployment) =>
-    project.applications.some(
-      (application) => application.id === deployment.applicationId && servesAdmin(application),
-    ),
-  );
-  const none =
-    !health.isError &&
-    (health.data === undefined ? !reads : health.data.environment.state === "none");
-  if (none) {
-    return (
-      <NoApiState
-        tab="monitoring"
-        environment={environment.name}
-        place={place}
-        deployedByTool={environment.deployedByTool}
-        applications={project.applications.length}
-      />
-    );
-  }
   return (
     <>
       <Applications project={project} environment={environment} place={place} health={health} />
@@ -123,7 +101,7 @@ function processes(count: number) {
  * Each application of the project in the environment, a row each: how it answers, at which
  * address, and what its check says beyond that (what it serves, or why it does not answer).
  */
-function Applications({
+export function Applications({
   project,
   environment,
   place,

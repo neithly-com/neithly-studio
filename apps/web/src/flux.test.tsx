@@ -546,7 +546,7 @@ describe("the Flux of an environment", () => {
     const main = screen.getByRole("region", { name: /^API principale/ });
 
     await expect
-      .element(main.getByText(/^Injoignable : le flux la montre telle qu'elle s'est décrite/))
+      .element(main.getByText(/^Hors ligne : le flux la montre telle qu'elle s'est décrite/))
       .toBeVisible();
     await expect
       .element(main.getByText("Elle ne décrivait aucun workflow à sa dernière lecture."))

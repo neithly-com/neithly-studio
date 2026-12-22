@@ -20,6 +20,8 @@ import { ConnectionTestsController } from "#src/projects/environments/connection
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
+import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
+import { PeopleAccessService } from "#src/projects/environments/people-access.service";
 import { RunActionsController } from "#src/projects/environments/run-actions.controller";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
 import { JobsController } from "#src/projects/jobs.controller";
@@ -49,6 +51,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     DevController,
     TestModeController,
     RunActionsController,
+    PeopleAccessController,
     BranchMergesController,
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
@@ -63,6 +66,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     AdminClient,
     EnvironmentHealthService,
     EnvironmentVariablesService,
+    PeopleAccessService,
     ExecutorClient,
     Formatter,
     RepositoryService,

@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
+import { OUTAGE_LOOK, useDeploying } from "#src/components/environment-outage";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
 import { useWriteProject } from "#src/components/project-writes";
@@ -36,7 +37,7 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { byGroup, filedBy } from "#src/lib/application-groups";
 import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
-import { defaultEnvironmentOf } from "#src/lib/environment";
+import { defaultEnvironmentOf, outageKindOf, outageOf, outageWord } from "#src/lib/environment";
 import {
   applicationLink,
   databaseLink,
@@ -59,7 +60,7 @@ import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
 import { useCanCreateProjects, useCanWrite } from "#src/lib/rights";
 import { failuresOf } from "#src/lib/runs/calls";
-import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
+import { PROBLEM } from "#src/lib/runs/runs";
 import { rememberPlace } from "#src/lib/runs/test-mode";
 import { useNow } from "#src/lib/time";
 import { accentOf, PLACE_ICON } from "#src/lib/ui/appearance";
@@ -86,7 +87,8 @@ export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
 /**
  * The project and the environment the sidebar is about: those of the page, else the last ones
  * visited, else the first project and its Dev. A page with no environment keeps the one visited
- * last, but the list of the projects, which is about none of them: the project is left there.
+ * last, but the list of the projects, which is about none of them: the project is left there. A
+ * page of a project that is not there (`unknown`) is about none either.
  */
 export function useSidebarPlace() {
   const projects = useListProjects();
@@ -94,18 +96,23 @@ export function useSidebarPlace() {
   const last = usePreference((preferences) => preferences.lastPlace);
   const onList = useMatch({ from: "/", shouldThrow: false }) !== undefined;
   const list = projects.data?.projects ?? [];
-  const project = onList
-    ? undefined
-    : (list.find((candidate) => candidate.slug === slugs.project) ??
-      list.find((candidate) => candidate.slug === last?.project) ??
-      list[0]);
+  const unknown =
+    projects.data !== undefined &&
+    slugs.project !== undefined &&
+    !list.some((candidate) => candidate.slug === slugs.project || candidate.id === slugs.project);
+  const project =
+    onList || unknown
+      ? undefined
+      : (list.find((candidate) => candidate.slug === slugs.project) ??
+        list.find((candidate) => candidate.slug === last?.project) ??
+        list[0]);
   const environment =
     project?.environments.find((candidate) => candidate.slug === slugs.environment) ??
     (last?.project === project?.slug
       ? project?.environments.find((candidate) => candidate.slug === last?.environment)
       : undefined) ??
     (project && defaultEnvironmentOf(project));
-  return { list, project, environment };
+  return { list, project, environment, unknown };
 }
 
 /**
@@ -114,9 +121,12 @@ export function useSidebarPlace() {
  */
 export function SidebarPlace({ rail }: { rail: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
-  const { list, project, environment } = useSidebarPlace();
+  const { list, project, environment, unknown } = useSidebarPlace();
   // Its applications are its folders apps/*: read again as its pages open.
   useApplicationsRead(project?.id);
+  if (unknown) {
+    return null;
+  }
   if (!project) {
     // On the list of the projects, the menu alone: to open one, as from any page.
     return list.length > 0 ? (
@@ -400,6 +410,11 @@ function EnvironmentGroup({
   const { t } = useTranslation(["shell", "common", "projects"]);
   const place = placeOf(project, environment);
   const health = useEnvironmentHealth(place);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.isError && outageOf(health.data, false) !== undefined,
+  );
   // Without a repository, no folder to make: its applications come with it, as in the settings.
   const read = useApplicationsRead(project.id).data;
   const canWrite = useCanWrite();
@@ -521,6 +536,7 @@ function EnvironmentGroup({
                       environment={environment}
                       health={health.data}
                       failed={health.isError}
+                      deploying={deploying}
                       rail={rail}
                     />
                   );
@@ -555,7 +571,7 @@ function EnvironmentGroup({
 /** What a state of an application looks like: the tone of its icon, the disc over it, its words. */
 export type ApplicationLook = {
   tone: string;
-  disc: "key" | "cross" | "bang" | "question" | "dots" | null;
+  disc: "key" | "cross" | "bang" | "warn" | "spin" | "question" | "dots" | null;
   words: string;
   short: string;
 };
@@ -565,6 +581,7 @@ export function lookOf(
   deployed: boolean,
   health: EnvironmentHealth["applications"][number] | undefined,
   failed: boolean,
+  deploying = false,
 ): ApplicationLook {
   if (!deployed) {
     return {
@@ -599,15 +616,19 @@ export function lookOf(
       short: i18n.t("shell:application.up"),
     };
   }
-  const words = PROBLEM[health.state];
-  const short = PROBLEM_SHORT[health.state];
-  if (health.state === "refused") {
-    return { tone: "text-status-waiting", disc: "key", words, short };
-  }
-  if (health.state === "unreachable" || health.state === "blocked") {
-    return { tone: "text-status-failed", disc: "cross", words, short };
-  }
-  return { tone: "text-status-failed", disc: "bang", words, short };
+  const kind = deploying ? "deploying" : outageKindOf(health.state);
+  const short = outageWord(kind);
+  // The sentence says why; the badge and the cell say the word of the state alone.
+  const words = deploying ? short : PROBLEM[health.state];
+  const disc =
+    kind === "deploying"
+      ? "spin"
+      : kind === "offline"
+        ? "cross"
+        : health.state === "refused"
+          ? "key"
+          : "warn";
+  return { tone: OUTAGE_LOOK[kind].tone, disc, words, short };
 }
 
 /** The glyph over the icon of an application in a state: drawn, of 10 px, on a disc. */
@@ -622,11 +643,13 @@ export function StateDisc({
     return null;
   }
   const fill =
-    disc === "key" || disc === "question"
+    disc === "key" || disc === "question" || disc === "warn"
       ? "fill-status-waiting"
-      : disc === "dots"
-        ? "fill-muted-foreground"
-        : "fill-status-failed";
+      : disc === "spin"
+        ? "fill-status-running"
+        : disc === "dots"
+          ? "fill-muted-foreground"
+          : "fill-status-failed";
   return (
     <svg
       aria-hidden
@@ -642,7 +665,7 @@ export function StateDisc({
           </>
         )}
         {disc === "cross" && <path d="M3.4 3.4 L6.6 6.6 M6.6 3.4 L3.4 6.6" />}
-        {disc === "bang" && (
+        {(disc === "bang" || disc === "warn") && (
           <>
             <path d="M5 2.6 V5.6" />
             <circle cx="5" cy="7.6" r="0.75" className="fill-[#0d1014] stroke-none" />
@@ -670,6 +693,7 @@ function ApplicationRow({
   environment,
   health,
   failed,
+  deploying,
   rail,
 }: {
   application: Project["applications"][number];
@@ -677,6 +701,7 @@ function ApplicationRow({
   environment: Environment;
   health: EnvironmentHealth | undefined;
   failed: boolean;
+  deploying: boolean;
   rail: boolean;
 }) {
   const { t } = useTranslation(["shell", "common"]);
@@ -684,7 +709,7 @@ function ApplicationRow({
     (deployment) => deployment.applicationId === application.id,
   );
   const mine = health?.applications.find((item) => item.applicationId === application.id);
-  const look = lookOf(deployed, mine, failed);
+  const look = lookOf(deployed, mine, failed, deploying);
   const failures = failed ? 0 : failuresOf(mine?.figures?.recent);
   const now = useNow();
   const last = mine?.figures?.lastFailedAt;

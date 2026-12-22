@@ -24,6 +24,7 @@ import {
 import {
   type Admin,
   ADMIN_FEATURES,
+  PEOPLE_FEATURES,
   MAX_RUNS,
   MAX_STAT_ROWS,
   RUN_SORTS,
@@ -62,7 +63,7 @@ const metaResponse = z
     version: z.literal(1),
     revision: z.int(),
     // piece:engine
-    features: z.array(z.enum(ADMIN_FEATURES)),
+    features: z.array(z.enum([...ADMIN_FEATURES, ...PEOPLE_FEATURES])),
     // end piece:engine
     // piece:!engine
     features: z.array(z.string()),

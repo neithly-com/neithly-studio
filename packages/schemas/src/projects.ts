@@ -58,6 +58,11 @@ export function freeSlug(base: string, taken: ReadonlySet<string>) {
   return slug;
 }
 
+/** Two names are the same when only their case or the spaces around them differ. */
+export function sameProjectName(one: string, other: string) {
+  return one.trim().toLowerCase() === other.trim().toLowerCase();
+}
+
 export const newProjectSchema = z.object({
   name: z
     .string()

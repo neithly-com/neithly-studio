@@ -19,6 +19,7 @@ import {
   useInsertEnvironmentRow,
   useInsertEnvironmentRows,
   useListEnvironmentRows,
+  useReadSession,
   useUpdateEnvironmentRow,
 } from "#src/api/generated/api";
 import type {
@@ -37,6 +38,7 @@ import {
   newFilter,
 } from "#src/components/database/filters-panel";
 import { InstantValue } from "#src/components/database/instant-value";
+import { holdsPeople, PersonAccess } from "#src/components/database/person-access";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
 import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
 import { usePointedLabels } from "#src/components/database/relation-field";
@@ -215,6 +217,7 @@ export function DataView({
   onSearch: (search: DataSearch) => void;
 }) {
   const { t } = useTranslation("database");
+  const admin = useReadSession().data?.account?.role === "admin";
   if (tables.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("noTable")}</p>;
   }
@@ -243,6 +246,7 @@ export function DataView({
       table={table}
       extension={extensionTables.get(table.name)}
       readOnly={readOnlyWhy({ table, writes, isProtected })}
+      changesAccess={(isProtected || !writes) && admin && holdsPeople(table, revision)}
       search={search}
       onSearch={onSearch}
     />
@@ -258,6 +262,7 @@ function TableRows({
   table,
   extension,
   readOnly,
+  changesAccess,
   search,
   onSearch,
 }: {
@@ -272,6 +277,8 @@ function TableRows({
   extension: string | undefined;
   /** Why its rows are read only here; none where they are written. */
   readOnly: string | undefined;
+  /** Whether its rows are people whose access this admin of the tool may change here all the same. */
+  changesAccess: boolean;
   search: DataSearch;
   onSearch: (search: DataSearch) => void;
 }) {
@@ -834,6 +841,22 @@ function TableRows({
             if (opened.mode === "row") askDelete([opened.row]);
           }}
           onClose={close}
+          footer={
+            changesAccess &&
+            opened.mode === "row" && (
+              <PersonAccess
+                key={keyText(table, opened.row)}
+                ids={ids}
+                environment={environment}
+                table={table}
+                row={opened.row}
+                onChanged={(row) => {
+                  setOpened({ ...opened, row });
+                  void reread();
+                }}
+              />
+            )
+          }
         />
       )}
       <BulkRowsDialog

@@ -256,9 +256,10 @@
     "openWorkflow": "Ouvrir le workflow {{workflow}}",
     "inList": "Dans la liste",
     "missing": "Run introuvable",
-    "back": "Revenir aux runs",
     "copyId": "Copier l'identifiant du run",
-    "chooseStep": "Choisissez une étape dans la chronologie pour voir ce sur quoi elle a travaillé."
+    "chooseStep": "Choisissez une étape dans la chronologie pour voir ce sur quoi elle a travaillé.",
+    "seeRuns": "Voir les runs",
+    "missingHint": "{{environment}} n'a pas de run avec cet identifiant, ou il a été supprimé."
   },
   "views": {
     "view": "Vue du run",

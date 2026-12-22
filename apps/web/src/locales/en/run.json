@@ -239,9 +239,10 @@
     "openWorkflow": "Open the workflow {{workflow}}",
     "inList": "In the list",
     "missing": "Run not found",
-    "back": "Back to the runs",
     "copyId": "Copy the id of the run",
-    "chooseStep": "Choose a step in the timeline to see what it worked on."
+    "chooseStep": "Choose a step in the timeline to see what it worked on.",
+    "seeRuns": "See runs",
+    "missingHint": "{{environment}} has no run with this id, or it was deleted."
   },
   "views": {
     "view": "View of the run",

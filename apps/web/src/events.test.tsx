@@ -240,10 +240,12 @@ describe("the events of an environment", () => {
     );
     screen = await renderApp(events);
     await expect
-      .element(screen.getByRole("heading", { name: "Aucune application n'est reliée dans Local" }))
+      .element(screen.getByRole("heading", { name: "Aucune application dans Local" }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
       .toHaveAttribute("href", "/projects/boutique/environments/local/settings");
   });
 

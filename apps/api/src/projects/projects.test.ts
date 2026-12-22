@@ -49,6 +49,9 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
+import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
 import { DevService } from "#src/projects/dev/dev.service";
@@ -351,6 +354,7 @@ let mode:
   | "no-docs"
   | "not-openapi"
   | "writes-closed"
+  | "writes-lost"
   | "refuses-values"
   | "before-15"
   // Its workflows run in the request were called.
@@ -383,6 +387,9 @@ function serveWrite(
       keys?: unknown[];
       values?: Record<string, unknown>;
       rows?: Record<string, unknown>[];
+      id?: string;
+      role?: string | null;
+      blocked?: boolean;
     };
     written.push({
       method: incoming.method ?? "",
@@ -393,6 +400,15 @@ function serveWrite(
     });
     if (mode === "writes-closed") {
       return answer(403, { statusCode: 403, message: "Writing the data is closed here" });
+    }
+    if (mode === "writes-lost") {
+      return void incoming.socket.destroy();
+    }
+    if (path === "/admin/v1/people" && incoming.method === "PATCH") {
+      const { id, role = null, blocked = false } = body;
+      return id === "lea"
+        ? answer(200, { id, role, blocked })
+        : answer(404, { statusCode: 404, message: "No such person" });
     }
     if (mode === "refuses-values") {
       return answer(400, {
@@ -508,7 +524,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -621,6 +637,12 @@ function shortenTheTimeout() {
 }
 
 /** The API the projects of the tests declare. */
+/** `name` for the first project of a test, numbered for the next: a name is taken once. */
+async function numbered(db: Db, name: string) {
+  const { length } = await db.select().from(projectsTable);
+  return length === 0 ? name : `${name} ${length + 1}`;
+}
+
 const MAIN_API = { slug: "api", name: "API principale", type: "api" } as const;
 
 /** The package.json of an API of the tool, and of a site, as the platform reads their folder. */
@@ -716,7 +738,8 @@ describe("the projects of the platform and their environments", () => {
   /** How many environments of each project `environment` saved. */
   const saved = new Map<string, number>();
 
-  async function project(name = "Boutique") {
+  async function project(given?: string) {
+    const name = given ?? (await numbered(db, "Boutique"));
     const { body } = await api()
       .post("/projects")
       .send({ name, applications: [MAIN_API] })
@@ -1955,9 +1978,44 @@ describe("the projects of the platform and their environments", () => {
     }
   });
 
+  it("refuses a name another project has, whatever its case, and makes nothing", async () => {
+    await project("Boutique");
+
+    const { body } = await api().post("/projects").send({ name: " boutique " }).expect(409);
+
+    expect(body).toMatchObject({
+      problem: "project_name_taken",
+      values: { name: "Boutique", slug: "boutique" },
+    });
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("makes one project when two ask one name at once", async () => {
+    const made = await Promise.all(
+      [1, 2].map(() => api().post("/projects").send({ name: "Boutique" })),
+    );
+
+    expect(made.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("refuses to rename a project to the name of another, and lets one keep its own", async () => {
+    await project("Boutique");
+    const second = await project("Entrepôt");
+    // Two of one name, as made before the rule.
+    const [third] = await db
+      .insert(projectsTable)
+      .values({ slug: "boutique-2", name: "Boutique" })
+      .returning({ id: projectsTable.id });
+
+    await api().patch(`/projects/${second}`).send({ name: "BOUTIQUE" }).expect(409);
+    await api().patch(`/projects/${second}`).send({ name: "entrepôt" }).expect(200);
+    await api().patch(`/projects/${third!.id}`).send({ name: "Boutique" }).expect(200);
+  });
+
   it("gives two projects made at once identifiers of their own", async () => {
     const ids = await Promise.all(
-      ["Boutique", "Boutique", "Boutique"].map((name) => project(name)),
+      ["Boutique", "Boutique!", "Boutique?"].map((name) => project(name)),
     );
 
     const slugs = await Promise.all(
@@ -2666,7 +2724,7 @@ describe("the projects of the platform and their environments", () => {
       const { body } = await api()
         .post("/projects")
         .send({
-          name: "Boutique",
+          name: await numbered(db, "Boutique"),
           applications: applications.map(({ slug, type = "api" }) => ({ slug, name: slug, type })),
         })
         .expect(201);
@@ -3263,6 +3321,196 @@ describe("the projects of the platform and their environments", () => {
       await api().get(orders).expect(200);
     });
 
+    describe("the access of a person who signs in to the applications (revision 26)", () => {
+      /** A protected environment, where the rows are read only, and the address of its people. */
+      async function protectedPeople() {
+        const { projectId, environmentId } = await deployedAt([
+          { slug: "api", url: `${adminUrl}/r2/api` },
+        ]);
+        await db
+          .update(environmentsTable)
+          .set({ protected: true })
+          .where(eq(environmentsTable.id, environmentId));
+        return { projectId, people: `/projects/${projectId}/environments/${environmentId}/people` };
+      }
+
+      /**
+       * The log, whose lines ask an account of the database, which no request of this file has: its
+       * lines are kept by the name of the project instead, in the transaction they are given.
+       */
+      function watchLog(projectId: string) {
+        const lines: SecurityNote[] = [];
+        const note = vi.spyOn(app.get(SecurityLog), "note").mockImplementation(async (line, tx) => {
+          lines.push(line);
+          await tx!
+            .update(projectsTable)
+            .set({ name: "logged" })
+            .where(eq(projectsTable.id, projectId));
+          return `line-${lines.length}`;
+        });
+        const takeBack = vi
+          .spyOn(app.get(SecurityLog), "takeBack")
+          .mockImplementation(async (ids) => {
+            expect(ids).toEqual(lines.map((_, at) => `line-${at + 1}`));
+            await db
+              .update(projectsTable)
+              .set({ name: "Boutique" })
+              .where(eq(projectsTable.id, projectId));
+          });
+        onTestFinished(() => {
+          note.mockRestore();
+          takeBack.mockRestore();
+        });
+        const kept = async () => {
+          const [project] = await db
+            .select({ name: projectsTable.name })
+            .from(projectsTable)
+            .where(eq(projectsTable.id, projectId));
+          return project!.name === "logged";
+        };
+        return { lines, kept };
+      }
+
+      it("changes it in a protected environment, sent once, with a line of the log for each change", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { lines, kept } = watchLog(projectId);
+
+        const { body } = await api()
+          .patch(people)
+          .set("user-agent", "a-browser")
+          .send({ id: "lea", role: "manager", blocked: true })
+          .expect(200);
+
+        expect(body).toEqual({ id: "lea", role: "manager", blocked: true });
+        expect(written).toEqual([
+          {
+            method: "PATCH",
+            path: "/r2/api/admin/v1/people",
+            type: "application/json",
+            authorization: `Bearer ${KEY}`,
+            body: { id: "lea", role: "manager", blocked: true },
+          },
+        ]);
+        const by = {
+          accountId: TEST_ACCOUNT.id,
+          email: TEST_ACCOUNT.email,
+          userAgent: "a-browser",
+        };
+        expect(lines).toEqual([
+          { ...by, kind: "app_role_given", detail: "manager · lea · Boutique / Staging" },
+          { ...by, kind: "app_person_blocked", detail: "lea · Boutique / Staging" },
+        ]);
+        expect(await kept()).toBe(true);
+      });
+
+      it.each([
+        [{ role: null }, "app_role_removed"],
+        [{ blocked: false }, "app_person_unblocked"],
+      ])("says %j in the log, and nothing of what stays as it is", async (change, kind) => {
+        const { projectId, people } = await protectedPeople();
+        const { lines } = watchLog(projectId);
+
+        await api()
+          .patch(people)
+          .send({ id: "lea", ...change })
+          .expect(200);
+
+        expect(lines.map((line) => line.kind)).toEqual([kind]);
+      });
+
+      it.each(["developer", "reader"] as const)("refuses a %s, without asking it", async (role) => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, role });
+        onTestFinished(() => read.mockRestore());
+        // Assigned to the project: one who is not gets its 404 (project-access.test.ts).
+        const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+        onTestFinished(() => assigned.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it("refuses the API key of an admin, without asking it", async () => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true });
+        onTestFinished(() => read.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it.each([[{}], [{ role: "" }], [{ role: "manager", name: "Mallory" }]])(
+        "refuses the change %j, without asking it",
+        async (change) => {
+          const { people } = await protectedPeople();
+
+          await api()
+            .patch(people)
+            .send({ id: "lea", ...change })
+            .expect(400);
+
+          expect(written).toEqual([]);
+        },
+      );
+
+      // Read by another connection: a line still in a transaction would be lost with this server.
+      it("keeps the line before the change leaves", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        const client = app.get(AdminClient);
+        const send = client.send.bind(client);
+        const before: boolean[] = [];
+        const sending = vi.spyOn(client, "send").mockImplementation(async (...asked) => {
+          before.push(await kept());
+          return send(...asked);
+        });
+        onTestFinished(() => sending.mockRestore());
+
+        await api().patch(people).send({ id: "lea", blocked: true }).expect(200);
+
+        expect(before).toEqual([true]);
+      });
+
+      it("leaves no line in the log for a change the project refuses", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+
+        await api().patch(people).send({ id: "nobody", blocked: true }).expect(404);
+
+        expect(await kept()).toBe(false);
+      });
+
+      it("keeps the line when the answer is lost: the change may have been made", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "writes-lost";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("unreachable");
+        expect(written).toHaveLength(1);
+        expect(await kept()).toBe(true);
+      });
+
+      it("does not send it to a project without this route", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "before-15";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("outdated");
+        expect(written).toEqual([]);
+        expect(await kept()).toBe(false);
+      });
+    });
+
     it("relays a project that does not write its data, or refuses the values sent", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
@@ -3602,7 +3850,7 @@ describe("the addresses of environments the platform connects to", () => {
     const api = () => request(app.getHttpServer());
     const { body: project } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [MAIN_API] })
+      .send({ name: await numbered(app.get<Db>(DB), "Boutique"), applications: [MAIN_API] })
       .expect(201);
     const environment = project.environments.find(
       (item: { slug: string }) => item.slug === "staging",
@@ -3703,7 +3951,7 @@ describe("the repository of a project", () => {
   ) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Ma Boutique", applications })
+      .send({ name: await numbered(db, "Ma Boutique"), applications })
       .expect(201);
     return body.id as string;
   }
@@ -5182,6 +5430,54 @@ export const parcelsTable = snakeCase.table("parcels", {
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
 
+    // No workflow nor table: its manifest has no engine, and was read as that of a site.
+    it("reads the first API of a project with no engine as an API once committed", async () => {
+      const id = await withAnApi();
+
+      const { applications, kinds } = await read(id);
+
+      expect(applications).toEqual([expect.objectContaining({ slug: "billing", type: "api" })]);
+      expect(Object.values(kinds)).toEqual(["nestjs"]);
+    });
+
+    // « New table » in a project with no application, then « New application » (test-nocode).
+    it("takes a first application on a database still in drafts", async () => {
+      const id = await started([]);
+      await addPiece(id, "database").expect(201);
+
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+
+      const drafts = await draftsOf(id, "main");
+      const paths = drafts.map((draft) => draft.path);
+      expect(body.files).toContain("apps/billing/src/database.ts");
+      expect(paths).toContain("packages/db/src/schema.ts");
+      // Shared by both pieces: what each brings is in it.
+      const manifest = drafts.find((draft) => draft.path === "apps/billing/package.json")!.content;
+      expect(manifest).toContain("@repo/db");
+      await commitDrafts(id);
+    });
+
+    it("names the file the branch already has, out of the folder of the application", async () => {
+      const id = await started([]);
+      const path = "packages/logger/package.json";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: "{}\n" }],
+      });
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: path });
+    });
+
     it("takes none of an application added beside another for a change of the person", async () => {
       const id = await withAnApi();
       await api()
@@ -5318,6 +5614,98 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(merged).toContain('"description": "mine"');
       expect(merged).toContain('"infra:up"');
       expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    /** The three-way merge of git, which the real executor runs and the fake one does not. */
+    function mergeAsGit() {
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation(async (_, input) => {
+        const folder = mkdtempSync(join(tmpdir(), "merge-"));
+        const names = ["ours", "ancestor", "theirs"] as const;
+        for (const name of names) writeFileSync(join(folder, name), input[name]);
+        const { status, stdout } = spawnSync(
+          "git",
+          ["merge-file", "-p", ...names.map((name) => join(folder, name))],
+          { encoding: "utf8" },
+        );
+        rmSync(folder, { recursive: true });
+        return { content: stdout, conflicts: status ?? 1 };
+      });
+      onTestFinished(() => merges.mockRestore());
+    }
+
+    // What « New workflow » writes in app.module.ts, its import where the piece adds its own.
+    it("adds a piece to an app module the tool added a workflow to", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const workflow = 'import { CheckLoanWorkflow } from "#src/check-loan.workflow";';
+      await byHand(
+        id,
+        module,
+        written
+          .replace("import { type ApiEnv,", `${workflow}\nimport { type ApiEnv,`)
+          .replace(
+            "useClass: StandardSchemaSerializerInterceptor },",
+            "$&\n    CheckLoanWorkflow,",
+          ),
+      );
+      mergeAsGit();
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === module)!.content!;
+
+      expect(merged).toContain(workflow);
+      expect(merged).toContain("    CheckLoanWorkflow,");
+      expect(merged).toContain('import { DatabaseModule } from "#src/database";');
+      expect(merged.indexOf("#src/check-loan.workflow")).toBeLessThan(
+        merged.indexOf('"#src/database"'),
+      );
+      expect(merged).not.toContain("<<<<<<<");
+    });
+
+    // A workflow written before #1147 came with no engine.
+    it("adds the engine with the database to a project that already has a workflow", async () => {
+      const id = await withAnApi();
+      await byHand(id, "apps/billing/src/check-loan.workflow.ts", "export class CheckLoan {}\n");
+
+      const { body } = await addPiece(id, "database").expect(201);
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "packages/workflow/package.json"]),
+      );
+    });
+
+    // Sorting keeps them where they are: moved, they would run in another order.
+    it("leaves an import that only runs its module where it is, and names the file", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      await byHand(
+        id,
+        module,
+        written.replace("import { type ApiEnv,", 'import "./instrument";\nimport { type ApiEnv,'),
+      );
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("names the file it cannot format once merged, instead of a formatting error", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const added = written.replace(
+        "import { type ApiEnv,",
+        'import { Half } from "#src/half";\nimport { type ApiEnv,',
+      );
+      await byHand(id, module, `${added}\nconst = ;\n`);
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
     });
 
     it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {
@@ -5936,7 +6324,7 @@ describe("the drafts of a project", () => {
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Brouillons", applications: [] })
+      .send({ name: await numbered(db, "Brouillons"), applications: [] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -6437,6 +6825,79 @@ describe("the drafts of a project", () => {
       "old/a.md",
       "old/b.md",
     ]);
+  });
+
+  // G8: deleting an application deletes its folder, whose subfolders are emptied by the same
+  // commit. Each of them got back an empty `.gitkeep`, or kept the one it had, and the application
+  // could not be created again ("already on the dev branch").
+  describe("deleting a folder with subfolders (G8)", () => {
+    const app = "apps/shop";
+    const files = [
+      `${app}/package.json`,
+      `${app}/src/app/shop.module.ts`,
+      `${app}/src/main.ts`,
+      `${app}/tests/shop.test.ts`,
+    ];
+
+    async function committedDeletion(keepers: readonly string[]) {
+      const { id, head } = await started();
+      const held = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "feat: an app",
+        author,
+        changes: [
+          ...files.map((path) => ({ path, content: "x\n" })),
+          ...keepers.map((path) => ({ path, content: "" })),
+        ],
+      });
+      const paths = [...files, ...keepers];
+      for (const path of paths) {
+        const file = await read(id, path);
+        await save(id, { path, content: null, base: held.commit, baseSha: file.sha }).expect(200);
+      }
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "chore: drop shop", paths })
+        .expect(201);
+      return executor.commits.at(-1)!.changes;
+    }
+
+    it("adds no .gitkeep to the subfolders it empties", async () => {
+      const changes = await committedDeletion([]);
+      expect(changes.filter((change) => change.content !== null)).toEqual([]);
+      expect(changes.map((change) => change.path).toSorted()).toEqual([...files].toSorted());
+    });
+
+    it("takes the .gitkeep of an emptied subfolder away with it, even when the deletion did not list it", async () => {
+      const { id, head } = await started();
+      const keepers = [`${app}/src/app/.gitkeep`, `${app}/tests/.gitkeep`];
+      const held = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "feat: an app",
+        author,
+        changes: [
+          ...files.map((path) => ({ path, content: "x\n" })),
+          ...keepers.map((path) => ({ path, content: "" })),
+        ],
+      });
+      for (const path of files) {
+        const file = await read(id, path);
+        await save(id, { path, content: null, base: held.commit, baseSha: file.sha }).expect(200);
+      }
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "chore: drop shop", paths: files })
+        .expect(201);
+      expect(
+        executor.commits
+          .at(-1)!
+          .changes.filter((change) => change.content === null)
+          .map((change) => change.path)
+          .toSorted(),
+      ).toEqual([...files, ...keepers].toSorted());
+    });
   });
 
   it("refuses a draft the branch went past, merges it, and commits once its conflicts are settled", async () => {
@@ -7175,6 +7636,96 @@ describe("the drafts of a project", () => {
       expect(await listed(id)).toEqual([[SHIP, "deleted"]]);
     });
 
+    it("brings back the controller a deletion emptied when the file is kept (G1)", async () => {
+      const FLOW = "apps/api/src/billing/label-order.ts";
+      const CONTROLLER = "apps/api/src/billing/billing.controller.ts";
+      const flow =
+        'export const labelOrderInput = z.object({});\n\n@Workflow({ slug: "label-order", trigger: { type: "http" } })\nexport class LabelOrderWorkflow {}\n';
+      const controller = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { z } from "zod";
+
+import { labelOrderInput, LabelOrderWorkflow } from "./label-order";
+import { Workflows } from "../workflows/workflows.module";
+
+@Controller()
+export class BillingController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Post("/label-order")
+  async labelOrder(@Body({ schema: labelOrderInput }) body: z.output<typeof labelOrderInput>) {
+    return this.workflows.run(LabelOrderWorkflow, body);
+  }
+}
+`;
+      const { id, head } = await started();
+      const { commit } = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "Flow",
+        author,
+        changes: [
+          { path: FLOW, content: flow },
+          { path: CONTROLLER, content: controller },
+          { path: MODULE, content: texts.module },
+        ],
+      });
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: FLOW,
+        deletes: [CONTROLLER],
+        rewrites: [{ path: MODULE, content: texts.without, base: commit, baseSha: module.sha }],
+      }).expect(200);
+      expect(await listed(id)).toEqual([
+        [CONTROLLER, "deleted"],
+        [FLOW, "deleted"],
+        [MODULE, "modified"],
+      ]);
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: FLOW })
+        .expect(204);
+      expect(await listed(id)).toEqual([]);
+    });
+
+    it("keeps the export of the table kept, and not that of the table that stays deleted (G1)", async () => {
+      const SCHEMA = "packages/db/src/schema.ts";
+      const ORDERS = "packages/db/src/tables/orders.table.ts";
+      const SHIPMENTS = "packages/db/src/tables/shipments.table.ts";
+      const table = (name: string) =>
+        `export const ${name}Table = snakeCase.table("${name}", {});\n`;
+      const schema =
+        'export * from "./tables/orders.table";\nexport * from "./tables/shipments.table";\n';
+      const { id, head } = await started();
+      const { commit } = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "Tables",
+        author,
+        changes: [
+          { path: ORDERS, content: table("orders") },
+          { path: SHIPMENTS, content: table("shipments") },
+          { path: SCHEMA, content: schema },
+        ],
+      });
+      const current = await read(id, SCHEMA);
+      await remove(id, {
+        path: ORDERS,
+        deletes: [SHIPMENTS],
+        rewrites: [{ path: SCHEMA, content: "\n", base: commit, baseSha: current.sha }],
+      }).expect(200);
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: ORDERS })
+        .expect(204);
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts/file`)
+        .query({ branch: "main", path: SCHEMA })
+        .expect(200);
+      // The table kept is exported, so that no migration drops it; the other one is not.
+      expect(body.content).toContain("orders.table");
+      expect(body.content).not.toContain("shipments.table");
+    });
+
     it("refuses the file deleted among its rewrites, a file twice, and too many", async () => {
       const { id, head } = await withModule();
       const rewrite = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
@@ -7188,6 +7739,93 @@ describe("the drafts of a project", () => {
       await remove(id, { path: SHIP, rewrites: many }).expect(400);
       await remove(id, { path: "../x.ts" }).expect(400);
       expect(await listed(id)).toEqual([]);
+    });
+
+    it("gives up the rewrites made with a deletion when the file is kept (G1)", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: SHIP })
+        .expect(204);
+      // « Keep the file » leaves nothing to commit: the module that listed it is as the branch has it.
+      expect(await listed(id)).toEqual([]);
+    });
+
+    it("keeps what was typed after the deletion, and the rewrites of a deletion that has others", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      const give = (path: string) =>
+        api()
+          .delete(`/projects/${id}/repository/drafts`)
+          .query({ branch: "main", path })
+          .expect(204);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      // The module typed over after the deletion is the person's own edit: it stays.
+      await save(id, {
+        path: MODULE,
+        content: `${texts.without}// typed\n`,
+        base: head,
+        baseSha: module.sha,
+      }).expect(200);
+      await give(SHIP);
+      expect(await listed(id)).toEqual([[MODULE, "modified"]]);
+
+      // Two files deleted by one call: keeping one exports it again, and not the other (G1).
+      const TWO = "apps/api/src/orders/functions/two.function.ts";
+      const both = [
+        'import { Module } from "@nestjs/common";',
+        'import { Ship } from "./functions/ship.function";',
+        'import { Two } from "./functions/two.function";',
+        "",
+        "@Module({ providers: [Ship, Two] })",
+        "export class OrdersModule {}",
+        "",
+      ].join("\n");
+      const other = await started();
+      const { commit } = await executor.commit(other.id, {
+        branch: "main",
+        parent: other.head,
+        message: "Two",
+        author,
+        changes: [
+          { path: SHIP, content: texts.ship },
+          { path: TWO, content: "export class Two {}\n" },
+          { path: MODULE, content: both },
+        ],
+      });
+      const twoModule = await read(other.id, MODULE);
+      await remove(other.id, {
+        path: SHIP,
+        deletes: [TWO],
+        rewrites: [{ path: MODULE, content: texts.without, base: commit, baseSha: twoModule.sha }],
+      }).expect(200);
+      const giveOther = (path: string) =>
+        api()
+          .delete(`/projects/${other.id}/repository/drafts`)
+          .query({ branch: "main", path })
+          .expect(204);
+      await giveOther(SHIP);
+      expect(await listed(other.id)).toEqual([
+        [TWO, "deleted"],
+        [MODULE, "modified"],
+      ]);
+      const kept = await api()
+        .get(`/projects/${other.id}/repository/drafts/file`)
+        .query({ branch: "main", path: MODULE })
+        .expect(200);
+      expect(kept.body.content).toContain("providers: [Ship]");
+      expect(kept.body.content).not.toContain("Two");
+      // Keeping the other one too: nothing left to commit.
+      await giveOther(TWO);
+      expect(await listed(other.id)).toEqual([]);
     });
   });
 
@@ -7969,6 +8607,38 @@ describe("the checks of a project", () => {
     return body.commit as string;
   }
 
+  it("commits a draft as the project's formatter leaves it, and one it cannot read as written", async () => {
+    const { id, head } = await started();
+    const drafts = {
+      "apps/api/src/notes.ts": "export const notes = {a:1}\n",
+      "apps/api/src/broken.ts": "export const = {\n",
+      "apps/api/src/notes.css": ".a{color:red}\n",
+    };
+    for (const [path, content] of Object.entries(drafts)) {
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: head, baseSha: null })
+        .expect(200);
+    }
+
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: Object.keys(drafts),
+      })
+      .expect(201);
+
+    const committed = async (path: string) =>
+      (await api().get(`/projects/${id}/repository/file`).query({ branch: "main", path })).body
+        .content as string;
+    expect(await committed("apps/api/src/notes.ts")).toBe("export const notes = { a: 1 };\n");
+    expect(await committed("apps/api/src/broken.ts")).toBe("export const = {\n");
+    expect(await committed("apps/api/src/notes.css")).toBe(".a {\n  color: red;\n}\n");
+  });
+
   it("tells drizzle-kit the columns the tool renamed in what is committed (L4)", async () => {
     const { id, head } = await started();
     const asked = vi.spyOn(executor, "startMigrations");
@@ -8125,16 +8795,33 @@ describe("the checks of a project", () => {
       .get(`/projects/${id}/repository/jobs`)
       .query({ branch: "main", kind: "lockfile" })
       .expect(200);
-    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile"]);
+    // The one its creation asked, and the one of this commit.
+    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile", "lockfile"]);
   });
 
   it("writes none after a commit that changes no manifest, whatever its name looks like", async () => {
     const { id, head } = await started();
+    const { commit: locked } = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "chore: package versions",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [{ path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" }],
+    });
     const before = executor.calls.length;
 
-    await commitNew(id, head, "apps/api/src/package.json.ts");
+    await commitNew(id, locked, "apps/api/src/package.json.ts");
 
     await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startChecks"]));
+  });
+
+  it("writes the lockfile of a branch that has none, whatever the commit changes", async () => {
+    const { id, head } = await started();
+    const before = executor.calls.length;
+
+    await commitNew(id, head, "apps/api/src/notes.ts");
+
+    await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startLockfile", "startChecks"]));
   });
 
   it("writes the lockfile again when asked, then checks the branch", async () => {
@@ -10268,7 +10955,10 @@ describe("the host of the remote of a project (ADR 0029)", () => {
   async function linked(url: string, token: string | null = HOST_TOKEN) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
+      .send({
+        name: await numbered(db, "Boutique"),
+        applications: [{ slug: "shop", name: "Boutique", type: "api" }],
+      })
       .expect(201);
     const id = body.id as string;
     await api()

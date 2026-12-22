@@ -29,6 +29,7 @@ import {
   LOCAL,
   MAIN_API,
   onTheTool,
+  PRODUCTION,
   project,
   run,
   runs,
@@ -200,6 +201,56 @@ const worker = mockApi(
 const page = "/projects/boutique/environments/local";
 
 describe("the dashboard of an environment", () => {
+  // Web apps alone have no API: their state is on the dashboard, not a card in its place.
+  it("shows web apps alone while they answer, and the card once they do not", async () => {
+    const clock = pollingClock();
+    let site: object = { state: "up", http: { status: 200 } };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...boutique,
+            environments: boutique.environments.map((environment) =>
+              environment.id === PRODUCTION
+                ? {
+                    ...environment,
+                    deployments: [
+                      {
+                        applicationId: SITE,
+                        url: "https://boutique.example",
+                        connected: true,
+                        keySetAt: null,
+                      },
+                    ],
+                  }
+                : environment,
+            ),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({
+          ...health,
+          applications: [
+            { applicationId: SITE, self: null, revision: null, figures: null, ...site },
+          ],
+          environment: { state: "none" },
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/production");
+
+    await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Production/, level: 2 }).elements()).toEqual([]);
+
+    site = { state: "unreachable", http: null };
+    clock.advance(POLL_MS.environment);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Production ne répond pas" }))
+      .toBeVisible();
+  });
+
   it("says how the environment does: its applications, its failures and the workflows that failed, what is late", async () => {
     const screen = await renderApp(page);
     const band = screen.getByRole("region", { name: "Santé" });
@@ -303,7 +354,7 @@ describe("the dashboard of an environment", () => {
     await expect.element(api.getByText("Répond")).toBeVisible();
     await expect.element(api.getByText("http://localhost:3000")).toBeVisible();
     await expect.element(api.getByText("12")).toBeVisible();
-    await expect.element(shipping.getByText("Clé refusée", { exact: true })).toBeVisible();
+    await expect.element(shipping.getByText("Illisible", { exact: true })).toBeVisible();
     await expect
       .element(shipping.getByRole("link", { name: "Remplacer la clé d'Expéditions" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/settings#shipping");
@@ -658,6 +709,26 @@ describe("the dashboard of an environment", () => {
       .toBeVisible();
   });
 
+  it("says that the developer hosts Production, and leads to the guide", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page.replace("/environments/local", "/environments/production"));
+
+    await expect
+      .element(
+        screen.getByText("Hébergez-la de votre côté, puis reliez son adresse et sa clé d'admin."),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("main").getByRole("link", { name: "Guide" }))
+      .toHaveAttribute("href", "/help/environments#staging-and-production");
+  });
+
   it("says in the middle of the page that no API is deployed, and where to connect one", async () => {
     worker.use(
       getReadEnvironmentHealthMockHandler({
@@ -669,10 +740,12 @@ describe("the dashboard of an environment", () => {
     const screen = await renderApp(page);
 
     await expect
-      .element(screen.getByRole("heading", { name: /^Aucune application n'est reliée dans / }))
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
       .toHaveAttribute("href", expect.stringMatching(/\/environments\/[^/]+\/settings$/));
     // Nothing of what an API gives: no health band, no runs.
     expect(screen.getByRole("region", { name: "Santé" }).elements()).toEqual([]);

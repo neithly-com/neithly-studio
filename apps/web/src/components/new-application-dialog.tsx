@@ -51,7 +51,7 @@ type FieldName = "name" | "slug" | "port";
 
 /** Why the server refused, said on the field it is about when it is about one. */
 export function refusalOf(error: unknown, folder: string, branch: string) {
-  const failed = error as Error & { status?: number; info?: { problem?: string } };
+  const failed = error as Error & { status?: number; info?: { problem?: string; said?: string } };
   switch (failed.info?.problem) {
     case "application_name_taken":
       return { field: "name" as const, text: i18n.t("projects:newApplication.nameTaken") };
@@ -61,6 +61,11 @@ export function refusalOf(error: unknown, folder: string, branch: string) {
       return { text: i18n.t("projects:newApplication.full", { max: MAX_APPLICATIONS }) };
   }
   if (failed.info?.problem === "file_exists") {
+    // A file out of the folder, such as one of the API piece: the folder is not what stops it.
+    const { said } = failed.info;
+    if (said !== undefined && !said.startsWith(`apps/${folder}/`)) {
+      return { text: i18n.t("projects:newApplication.fileInTheWay", { file: said }) };
+    }
     return {
       field: "slug" as const,
       text: i18n.t("projects:newApplication.folderDrafts", { folder, branch }),

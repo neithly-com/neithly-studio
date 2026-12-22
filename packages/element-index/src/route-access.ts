@@ -2,11 +2,12 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { syncImports } from "./edit-imports";
 import { edited } from "./edit-module";
-import { Refusal, refuse, type Writer } from "./edit-writer";
+import { quoted, Refusal, refuse, type Writer } from "./edit-writer";
 import { classes } from "./read-file";
+import { textsOf } from "./roles";
 import { dropCaller, giveCaller, USER_GUARD } from "./route-caller";
 import { say } from "./say";
-import { children } from "./syntax";
+import { argumentsOf, children } from "./syntax";
 
 // Who may call the route of a workflow (ADR 0041), as its controller says it, on the method that runs
 // the workflow: `@ForKey()`, which the key of the API guards, or `@ForUser()`, which asks for a
@@ -62,7 +63,7 @@ export function routeAccessOf(
 /**
  * The controller with the route that runs `workflow` guarded as asked: `@ForKey()` or `@ForUser()`
  * after its other decorators, or neither for a public one. A route that asks for a signed-in user
- * gives it to its workflow ({@link withCaller}), and no longer does once it asks for none. The
+ * gives it to its workflow ({@link giveCaller}), and no longer does once it asks for none. The
  * text as it was when there is nothing to change.
  */
 export function withRouteAccess(
@@ -95,6 +96,52 @@ export function withRouteAccess(
         names = access === "user" ? giveCaller(writer, member, workflow) : ["ForKey"];
       }
       syncImports(writer, removed, names, access === "user" ? USER_GUARD : KEY_GUARD);
+    });
+    return { text };
+  } catch (error) {
+    if (error instanceof Refusal) return { refused: error.message };
+    throw error;
+  }
+}
+
+/** The roles `@ForUser({ roles: […] })` names; none for `@ForUser()`, undefined for any other form. */
+function rolesIn(writer: Writer, guard: SyntaxNode): string[] | undefined {
+  const call = guard.getChild("CallExpression");
+  const given = call ? argumentsOf(call) : [];
+  if (given.length === 0) return [];
+  const settings = writer.source.properties(given[0]);
+  const roles = settings.get("roles");
+  return settings.size === 1 && children(given[0]!).length === 1
+    ? textsOf(writer, roles)
+    : undefined;
+}
+
+/**
+ * The roles the route that runs `workflow` accepts: none when any signed-in user may call it,
+ * undefined when it asks for no user or says them in code.
+ */
+export function routeRolesOf(controller: { path: string; text: string }, workflow: string) {
+  const [, roles] = edited(controller.path, controller.text, (writer) => {
+    const found = methodOf(writer, workflow);
+    return found?.access === "user" && found.guard ? rolesIn(writer, found.guard) : undefined;
+  });
+  return roles;
+}
+
+/** The controller with the route that runs `workflow` accepting `roles` only, or any without one. */
+export function withRouteRoles(
+  controller: { path: string; text: string },
+  workflow: string,
+  roles: readonly string[],
+): { text: string } | { refused: string } {
+  try {
+    const [text] = edited(controller.path, controller.text, (writer) => {
+      const found = methodOf(writer, workflow);
+      if (found?.access !== "user" || !found.guard)
+        return refuse(say("access.noRoute", { workflow }));
+      if (!rolesIn(writer, found.guard)) return refuse(say("access.routeRolesInCode"));
+      const given = roles.length === 0 ? "" : `{ roles: [${roles.map(quoted).join(", ")}] }`;
+      writer.change(found.guard.from, found.guard.to, `@ForUser(${given})`);
     });
     return { text };
   } catch (error) {

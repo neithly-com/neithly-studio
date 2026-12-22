@@ -2,14 +2,20 @@
 
 Un workflow est une suite d'étapes qui survit aux échecs et sait attendre.
 
-Un workflow est lancé par une **requête HTTP** ou par un **événement**.
+Un workflow est lancé par une **requête HTTP**, par un **événement**, ou **à heure fixe**.
 
-|                         | Requête HTTP                | Événement                            |
-| ----------------------- | --------------------------- | ------------------------------------ |
-| Qui attend              | L'appelant, pour la réponse | Personne                             |
-| Enregistré comme un run | Non                         | Oui, étape par étape                 |
-| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté |
-| Sommeil, attente        | Pas disponibles             | Disponibles                          |
+|                         | Requête HTTP                | Événement                            | Planifié                             |
+| ----------------------- | --------------------------- | ------------------------------------ | ------------------------------------ |
+| Qui attend              | L'appelant, pour la réponse | Personne                             | Personne                             |
+| Enregistré comme un run | Non                         | Oui, étape par étape                 | Oui, étape par étape                 |
+| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté | Le run reprend là où il s'est arrêté |
+| Sommeil, attente        | Pas disponibles             | Disponibles                          | Disponibles                          |
+
+Un workflow planifié se crée avec le déclencheur **Planifié** : choisissez à quelle fréquence il
+part (toutes les quelques minutes, chaque heure, jour, semaine ou mois, ou une expression cron de
+cinq champs) et le fuseau horaire. La fenêtre montre ses prochains départs. Il ne reçoit aucune
+entrée et n'a pas de route. Les heures manquées pendant que l'application était arrêtée donnent un
+seul run, et non un par heure manquée.
 
 Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
 aussitôt.
@@ -40,6 +46,7 @@ modifie.
 | **Lancer un workflow**                                        | Démarre un autre workflow de l'application, sans attendre sa fin                                                                                                                                             |
 | **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur (ajouté depuis le menu « + », groupe Fin ; le tiroir d'un Rendre est un formulaire : un champ par entrée de ce qu'il rend)                                 |
 | **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                                                                  |
+| **Attendre son tour**                                         | Dans une Transaction : une seule demande à la fois pour la même valeur, les autres passent ; relâché à la fin du bloc                                                                                        |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                                                                     |
 
 Une étape de code qui fait plusieurs choses les liste sous sa carte, dans l'ordre de son code : ses
@@ -73,7 +80,8 @@ deux étapes.
   **Lancer un workflow**, ni autre transaction : le menu ne les y propose pas, et l'éditeur signale celui
   qui est écrit dans le code. Pour démarrer quelque chose une fois les écritures gardées, faites
   **Émettre** un événement par le bloc.
-- Un appel HTTP y est signalé : défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
+- Un appel HTTP y est signalé, y compris celui d'une étape d'une fonction ou d'un nœud d'extension :
+  défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
 - Il ne contient pas non plus de **Défaire** : une étape qui échoue défait déjà tout le bloc.
 - Une étape y est essayée une seule fois, quel que soit son nombre d'essais.
 - Dans le code, n'y changez pas une variable déclarée dehors : un run qui reprend après l'échec du bloc
@@ -85,6 +93,8 @@ Une étape écrite avec `transactional: true` marche comme avant.
 
 1. **Mettez chaque effet dans une étape.** Après un plantage, le code hors des étapes tourne à
    nouveau. Lire l'horloge, tirer un nombre au hasard et appeler un service vont dans une étape.
+   L'éditeur les signale dans `run`, y compris quand c'est une fonction du fichier, ou d'un fichier
+   importé, qui le fait.
 2. **Une étape peut tourner deux fois.** Si le processus s'arrête après l'effet et avant
    l'enregistrement, l'étape recommence. Donnez au service la clé d'idempotence de l'étape
    (`stepInfo().idempotencyKey`), ou rendez l'étape transactionnelle quand elle n'écrit que dans
@@ -95,10 +105,15 @@ Une étape écrite avec `transactional: true` marche comme avant.
    lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` avec une
    demande reçoit la réponse de la première et ne relance rien. Pour deux personnes qui changent la
    même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
-   le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, comme une réservation face à une capacité, relisez
-   avec un verrou (`select … for update`), dans l'étape qui l'ajoute, la ligne dont elle dépend. Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
-   prend une colonne unique. Le panneau Problèmes vous prévient quand
-   il reconnaît ce cas.
+   le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, ou qui ne doit pas chevaucher une autre, comme la
+   réservation d'un objet à des dates, mettez les étapes dans une **Transaction** et commencez-la par
+   **Attendre son tour** sur ce que les demandes ont en commun (l'objet). Les demandes pour le même
+   objet passent l'une après l'autre, les autres n'attendent pas ; après 10 secondes, une demande
+   reçoit 409, qui veut dire « réessayez ». Le panneau Problèmes le propose en un clic
+   (« Protéger par item_id »). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
+   prend une colonne unique. Le panneau Problèmes vous prévient quand il reconnaît ce cas. Il cesse une fois que l'étape verrouille la
+   ligne dont elle dépend (`select … for update`), la revérifie puis écrit, le tout dans une
+   transaction.
 
 ## Ce qu'une route refuse
 

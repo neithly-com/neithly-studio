@@ -420,10 +420,12 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(page);
 
     await expect
-      .element(screen.getByRole("heading", { name: /^Aucune application n'est reliée dans / }))
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
       .toHaveAttribute("href", expect.stringMatching(/\/environments\/[^/]+\/settings$/));
     expect(screen.getByRole("table", { name: "Workflows" }).elements()).toEqual([]);
   });
@@ -453,7 +455,7 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(page);
 
     await expect
-      .element(screen.getByRole("heading", { name: "Ce projet n'a pas encore d'application" }))
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "Ouvrir l'éditeur" }))

@@ -10,7 +10,7 @@ The linter of the project (oxlint) marks its findings about a second after you s
 
 ## Editor settings
 
-**Project settings** › **Editor** applies in this browser, to every project:
+**Preferences** › **Editor** applies in this browser, to every project:
 
 - **Format on save** (Ctrl S);
 - **Show the linter's errors**;

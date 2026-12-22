@@ -32,9 +32,11 @@ forms; this guide says how they look and respond.
   column per fact, so that states line up, a row per group with its name and count, a word and an
   icon per state and a dash where there is nothing. Below 64rem of the page, each row wraps and
   every state names itself (`components/project-table.tsx`).
-- A console tab with no API to read in its environment says it in the middle of the page with
-  `NoApiState` (`components/no-api-state.tsx`): what the tab needs, and the way to connect an
-  application (the settings of the environment, or the editor when the project has none).
+- A console page whose environment gives it nothing to read shows one card under its title,
+  `OutageCard` (`components/environment-outage.tsx`), from `outageOf` (`lib/environment.ts`). There
+  are four states, each with one word and one icon wherever it is said (badge, cell, card):
+  deploying, offline, unreadable, no application. A page never writes its own sentence for them.
+  "Try again" only where it can change something (offline).
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
   is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
   extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.
@@ -64,6 +66,11 @@ forms; this guide says how they look and respond.
 - The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
 - An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
 - A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The chip "Read only" of the header says it once for the page (`ReadOnlyMark`): no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
+- The options of one thing that are on or off (a column: optional, unique, private) are one field of
+  tags (`components/column-options.tsx`), not a row of boxes: a tag that is there is on, its cross
+  turns it off, and a list offers the others. One that cannot go with those on is greyed there with
+  why, in a few words; one that does not apply is not listed. In a table, the tags alone and a « + »,
+  with no field around them.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - A window that creates something has no help text under its fields, and no box that lists what it
   writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays
@@ -101,6 +108,9 @@ forms; this guide says how they look and respond.
   button.
 - Dragging starts after a short press, 200 ms, so that a click is never taken for a drag
   (`usePressToDrag`, `lib/press-to-drag.ts`).
+- A part dragged in the flowchart or the stack is faded where it was, a line shows where it would go
+  and its block is lit. Where it cannot go, the line is red and the reason follows the pointer;
+  dropped there, nothing changes. A finger scrolls the view instead, and has the menu.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
@@ -123,7 +133,14 @@ forms; this guide says how they look and respond.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there. It sits at the right of the
-  last crumb, never among the badges (a page with no crumb has it at the end of the bar).
+  last crumb, never among the badges.
+- The bar is never empty: a page with no parent (Projects, People, Account) shows its name alone,
+  as the last crumb.
+- In the editor, the jobs of the branch that ask nothing (running, passed, never run) are one badge,
+  "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
+  unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
+  waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
+  badges show their icon alone.
 - The header holds the state badges, then what acts, then the discreet download of the desktop
   application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.
