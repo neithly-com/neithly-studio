@@ -34,3 +34,15 @@ open: who can call it, and which answers it gives by itself.
 Built in pieces, each with its tests and guide: the format and its validation in the definition, the
 controller and the guard in the generator, the editor in the console. The OpenAPI of the API says
 which routes are protected.
+
+## Where the key comes from outside production (2026-12-22)
+
+Nothing gave `API_KEY` to Dev or to Local, so every protected route answered 401 there.
+
+- **Dev:** the executor derives it from the admin key of the environment (HMAC), one per
+  application, as it does `APPS_SECRET` (ADR 0033). Nothing more is stored (ADR 0019).
+- **Local:** `pnpm bootstrap` makes one and keeps it in the `.env`.
+- **The test mode** calls a route through the app itself, which adds its own key when the request
+  brings none. The key is shown nowhere. A project made before needs **Update the code of the tool**.
+- Rejected: showing the Dev key in the console. Dev's ports are reached from the server only, so
+  nobody has a use for it yet. It would be a screen to design when Dev routes are opened to others.
