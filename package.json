@@ -17,6 +17,7 @@
     "lint": "oxlint oxlint.config.ts scripts",
     "nocode": "pnpm --filter @repo/cli --reporter=silent build && node packages/cli/dist/nocode.js",
     "prepare": "lefthook install",
+    "promote": "node scripts/promote.ts",
     "test": "vitest run --dir scripts",
     "decisions": "node scripts/decisions.ts",
     "test:linux": "node scripts/test-linux.ts",

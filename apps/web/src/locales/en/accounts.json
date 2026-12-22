@@ -61,5 +61,147 @@
   "onlyAdmins": "Only an admin may see the people.",
   "account": {
     "identity": "{{name}} · {{email}} · {{role}}"
+  },
+  "profile": {
+    "title": "Profile",
+    "hint": "Who you are to the others in the tool.",
+    "avatar": {
+      "label": "Image",
+      "hint": "Your image, shrunk to a square. Without one, the image of your GitHub account shows if it is linked, else your initials.",
+      "choose": "Choose an image",
+      "remove": "Remove the image",
+      "saved": "Image saved.",
+      "removed": "Image removed.",
+      "unreadable": "This file is not an image the browser can read.",
+      "failed": "The image could not be saved: {{reason}}"
+    },
+    "name": {
+      "label": "Name",
+      "save": "Save the name",
+      "saved": "Name saved."
+    },
+    "email": {
+      "label": "Email address",
+      "current": "Current password, to confirm the change",
+      "currentHint": "Asked to be sure it is you.",
+      "save": "Change the address",
+      "saved": "Address changed.",
+      "same": "This is already your address."
+    }
+  },
+  "password": {
+    "title": "Password",
+    "hint": "Changing it signs the other devices out.",
+    "hintNone": "This account has no password: it signs in with GitHub or a passkey. Set one to sign in with it too.",
+    "current": "Current password",
+    "new": "New password",
+    "newHint": "{{min}} characters at least, not a password everybody tries, and not made of your name or address.",
+    "save": "Change the password",
+    "saveNew": "Set a password",
+    "saved": "Password changed. The other devices are signed out.",
+    "savedNew": "Password set."
+  },
+  "sessions": {
+    "title": "Open sessions",
+    "hint": "The devices signed in to your account. Sign out one you do not know.",
+    "loading": "Loading the sessions…",
+    "failed": "The sessions could not be read.",
+    "current": "This device",
+    "device": "{{browser}} on {{system}}",
+    "deviceBrowser": "{{browser}}",
+    "deviceSystem": "{{system}}",
+    "unknown": "Unknown device",
+    "opened": "Opened {{date}}",
+    "used": "Last used {{date}}",
+    "close": "Sign out {{device}}",
+    "closed": "Device signed out.",
+    "closeFailed": "The device could not be signed out: {{reason}}",
+    "closeAll": "Sign out everywhere",
+    "closedAll": "Signed out everywhere."
+  },
+  "activity": {
+    "title": "Activity",
+    "hint": "Your sign-ins and the changes that touch how you sign in. Something you did not do? Change your password.",
+    "adminHint": "The sign-ins and sensitive changes of every account.",
+    "loading": "Loading the activity…",
+    "failed": "The activity could not be read.",
+    "none": "Nothing yet.",
+    "by": "by {{name}}",
+    "unknownBrowser": "unknown browser",
+    "events": {
+      "sign_in": "Signed in",
+      "sign_in_refused": "Sign-in refused",
+      "password_changed": "Password changed",
+      "password_reset_made": "Reset link made",
+      "password_reset_forced": "Reset forced: password stopped, signed out everywhere",
+      "password_reset_used": "Password reset with a link",
+      "email_changed": "Address changed (it was {{detail}})",
+      "name_changed": "Name changed",
+      "sessions_closed_device": "A device signed out",
+      "sessions_closed_everywhere": "Signed out everywhere",
+      "github_linked": "GitHub linked ({{detail}})",
+      "github_unlinked": "GitHub unlinked",
+      "passkey_added": "Passkey added",
+      "passkey_removed": "Passkey removed",
+      "role_changed": "Role changed to {{detail}}",
+      "account_disabled": "Account disabled",
+      "account_enabled": "Account enabled",
+      "admin_handed_over": "Received the admin role",
+      "account_deleted": "Account deleted"
+    }
+  },
+  "danger": {
+    "title": "Delete the account",
+    "hint": "Deletes your account, its sessions, passkeys and API keys. What you made in the projects stays. The last admin cannot leave: hand the role over first.",
+    "button": "Delete my account",
+    "dialogTitle": "Delete your account?",
+    "dialogBody": "This cannot be undone. You are signed out at once.",
+    "password": "Your password",
+    "confirm": "Delete the account",
+    "failed": "The account could not be deleted: {{reason}}"
+  },
+  "reset": {
+    "title": "Choose a new password",
+    "hint": "For {{email}}. You are signed in once it is set, and signed out of the other devices.",
+    "password": "New password",
+    "submit": "Set the password",
+    "gone": "This link is no longer valid.",
+    "goneHint": "It was used, or it has ended. Ask an admin for another.",
+    "unreadable": "The link could not be read."
+  },
+  "manage": {
+    "disabled": "Disabled",
+    "actions": "Actions for {{name}}",
+    "reset": {
+      "label": "Reset the password of {{name}}",
+      "title": "Reset the password of {{name}}",
+      "body": "Make a link that lets {{name}} choose a new password. It works once, for {{minutes}} minutes. No email is sent: give it as you like.",
+      "make": "Make a link",
+      "force": "Stop the current password and sign {{name}} out everywhere now",
+      "forceHint": "For an account that may be in other hands. Without it, the current password works until the link is used.",
+      "link": "The link, shown this once",
+      "copy": "Copy the link",
+      "shownOnce": "The link is shown only now: copy it, the tool keeps no copy of it. Closing this box hides it for good.",
+      "close": "Close",
+      "failed": "The link could not be made: {{reason}}"
+    },
+    "disable": {
+      "label": "Disable {{name}}",
+      "title": "Disable {{name}}?",
+      "body": "{{name}} is signed out at once and cannot sign in, by password, passkey, GitHub or API key, until you enable the account again. Nothing they made is lost.",
+      "confirm": "Disable",
+      "failed": "{{name}} could not be disabled: {{reason}}"
+    },
+    "enable": {
+      "label": "Enable {{name}}",
+      "failed": "{{name}} could not be enabled: {{reason}}"
+    },
+    "handOver": {
+      "label": "Hand the admin role over to {{name}}",
+      "title": "Hand the admin role over to {{name}}?",
+      "body": "{{name}} becomes an admin and you become a developer, at once. You cannot undo it yourself.",
+      "confirm": "Hand over",
+      "failed": "The role could not be handed over: {{reason}}"
+    }
   }
 }
