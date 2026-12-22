@@ -694,7 +694,7 @@ export function ChangesDialog({
             one error scrolls inside the row. */}
         <div
           className={cn(
-            "h-9 overflow-y-auto rounded-lg border px-3 py-2 text-sm",
+            "h-10 overflow-y-auto rounded-lg border px-3 py-2 text-sm",
             flagged.length > 0 ? "border-transparent bg-status-failed/12" : "text-muted-foreground",
           )}
         >

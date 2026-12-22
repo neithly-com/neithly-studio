@@ -525,6 +525,11 @@ describe("the language server in the editor", () => {
       .element(dialog.getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur."))
       .toBeVisible();
     expect(message.element().getBoundingClientRect().top).toBe(top);
+    // Its one line fits the row: nothing is cut or scrolled when there is no error.
+    const row = dialog
+      .getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur.")
+      .element().parentElement!;
+    expect(row.scrollHeight).toBeLessThanOrEqual(row.clientHeight);
   });
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,
