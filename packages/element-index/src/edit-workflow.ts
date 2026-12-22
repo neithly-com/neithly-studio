@@ -178,7 +178,7 @@ function setEvent(
   swapImport(writer, old, event.local, event.from, [current, ...reads]);
 }
 
-/** The kind of start, written over the `type` of its trigger: one that carries nothing more. */
+/** The kind of start, written over the `type` of its trigger; a schedule goes with `cron`. */
 function setTrigger(writer: Writer, settings: SyntaxNode, trigger: string) {
   const { source } = writer;
   const object = settingOf(source, settings, "trigger");
@@ -188,7 +188,21 @@ function setTrigger(writer: Writer, settings: SyntaxNode, trigger: string) {
   // An event brings its own event and the schema of its input: those are the event's edit.
   if (current === "event" || trigger === "event") refuse(say("workflow.triggerEvent"));
   if (current === trigger) return;
-  writer.change(type.from, type.to, quoted(trigger));
+  // The engine's type takes `schedule` and `timezone` on a `cron` trigger only.
+  const properties = object!.getChildren("Property");
+  const kept = properties.filter((property) => {
+    const key = source.entry(property)?.key;
+    return key !== "schedule" && key !== "timezone";
+  });
+  if (kept.length === properties.length) {
+    writer.change(type.from, type.to, quoted(trigger));
+    return;
+  }
+  // Written whole: taking two neighbours off one by one would write over each other.
+  const written = kept.map((property) =>
+    source.entry(property)?.key === "type" ? `type: ${quoted(trigger)}` : source.of(property),
+  );
+  writer.change(object!.from, object!.to, `{ ${written.join(", ")} }`);
 }
 
 /** The new event's name, when the file imports one by it already: refused from another file. */
