@@ -137,14 +137,23 @@ export class PeopleService {
         .set({ role })
         .where(eq(accountsTable.id, accountId))
         .returning();
+      const before = await projectIdsOf(tx, accountId);
       if (projectIds) await assignProjects(tx, accountId, projectIds);
+      const after = await projectIdsOf(tx, accountId);
       if (row.role !== role) {
         await this.log.note(
           { accountId, email: row.email, kind: "role_changed", detail: role, actorId: by?.id },
           tx,
         );
       }
-      return personOf(updated!, await projectIdsOf(tx, accountId));
+      // Both lists are sorted by id.
+      if (before.join() !== after.join()) {
+        await this.log.note(
+          { accountId, email: row.email, kind: "projects_changed", actorId: by?.id },
+          tx,
+        );
+      }
+      return personOf(updated!, after);
     });
   }
 

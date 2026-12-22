@@ -169,6 +169,7 @@
       "passkey_added": "Passkey added",
       "passkey_removed": "Passkey removed",
       "role_changed": "Role changed to {{detail}}",
+      "projects_changed": "Projects changed",
       "account_disabled": "Account disabled",
       "account_enabled": "Account enabled",
       "admin_handed_over": "Received the admin role",

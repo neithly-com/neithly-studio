@@ -48,7 +48,7 @@ Other things an admin does to someone else, from the **…** of their row in **P
   in the projects stays.
 
 **Activity**, at the bottom of the page, lists the sign-ins and sensitive changes of every account (password, address, role,
-passkeys, GitHub, devices signed out), kept for 180 days.
+projects, passkeys, GitHub, devices signed out), kept for 180 days.
 
 A new password must be 8 characters at least, not one that everybody tries first (`password123`,
 `12345678`…), and not made of the person's name or email address.

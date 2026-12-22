@@ -52,7 +52,7 @@ Autres choses qu'un admin fait à quelqu'un d'autre, depuis le **…** de sa lig
   qu'elle a fait dans les projets reste.
 
 **Activité**, en bas de la page, liste les connexions et changements sensibles de tous les comptes (mot de passe, adresse,
-rôle, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
+rôle, projets, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
 
 Un nouveau mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie
 (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.

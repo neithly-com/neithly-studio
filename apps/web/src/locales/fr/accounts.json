@@ -170,6 +170,7 @@
       "passkey_added": "Clé d'accès ajoutée",
       "passkey_removed": "Clé d'accès retirée",
       "role_changed": "Rôle changé en {{detail}}",
+      "projects_changed": "Projets modifiés",
       "account_disabled": "Compte désactivé",
       "account_enabled": "Compte réactivé",
       "admin_handed_over": "A reçu le rôle d'admin",
