@@ -284,6 +284,20 @@ ${before}`,
   }
 }
 
+/**
+ * A column the user marks private by hand, as the definition has no word for it: the contract
+ * test reads it marked in the answer of the route.
+ */
+function markPrivate() {
+  const file = join(PROJECT, "packages/db/src/tables/gadgets.table.ts");
+  const content = readFileSync(file, "utf8");
+  const marked = content.replace(/^( +weight: )(.+),$/m, "$1privateColumn($2),");
+  if (marked === content) {
+    throw new Error("gadgets.table.ts no longer has the column weight, marked private here");
+  }
+  writeFileSync(file, `import { privateColumn } from "../private-column";\n${marked}`);
+}
+
 /** The edits by hand are still there, next to what the generation changed. */
 function checkEditsKept() {
   for (const { path, note, generated } of HAND_EDITS) {
@@ -411,7 +425,8 @@ async function check(keep: boolean) {
     throw new Error(`A generation of the same definition changed: ${again.changed.join(", ")}`);
   }
 
-  // What the user writes by hand: a custom block, and the tests of the shop.
+  // What the user writes by hand: a private column, a custom block, and the tests of the shop.
+  markPrivate();
   mkdirSync(dirname(join(PROJECT, BLOCK)), { recursive: true });
   cpSync(join(FIXTURES, "send-invoice.ts"), join(PROJECT, BLOCK));
   cpSync(join(FIXTURES, "boutique.test.ts"), join(PROJECT, "apps/api/src/boutique.test.ts"));
