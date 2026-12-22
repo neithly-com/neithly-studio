@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PASSWORD_RESET_MINUTES } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, UserMinus } from "lucide-react";
+import { Pencil, UserCog, UserMinus, UserX } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -375,7 +375,7 @@ function ConfirmDialog({
   onDone: () => void;
   onFailure: (message: string) => void;
 }) {
-  const { t } = useTranslation(["accounts", "common"]);
+  const { t } = useTranslation(["accounts", "common", "shell"]);
   const disable = useDisablePerson();
   const handOver = useHandOverAdmin();
   const action = keys === "manage.disable" ? disable : handOver;
@@ -391,13 +391,37 @@ function ConfirmDialog({
       }}
       className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        {t(`accounts:${keys}.title`, { name: shown?.name })}
-      </Dialog.Title>
-      <Dialog.Description className="text-sm text-muted-foreground">
-        {t(`accounts:${keys}.body`, { name: shown?.name })}
-      </Dialog.Description>
-      <DialogActions>
+      <ConfirmHeading
+        risk="warning"
+        title={t(`accounts:${keys}.title`, { name: shown?.name })}
+        target={shown?.email}
+      />
+      <Consequences>
+        {keys === "manage.disable" ? (
+          <>
+            <Consequence tone="warning" title={t("shell:confirmation.warning")}>
+              {[
+                t("accounts:manage.disable.signedOut", { name: shown?.name }),
+                t("accounts:manage.disable.cannotSignIn", { name: shown?.name }),
+              ]}
+            </Consequence>
+            <Consequence tone="kept" title={t("shell:confirmation.kept")}>
+              {t("accounts:manage.disable.kept")}
+            </Consequence>
+          </>
+        ) : (
+          <>
+            <Consequence tone="warning" title={t("shell:confirmation.warning")}>
+              {[
+                t("accounts:manage.handOver.becomesAdmin", { name: shown?.name }),
+                t("accounts:manage.handOver.becomesDeveloper"),
+              ]}
+            </Consequence>
+            <Consequence tone="note">{t("accounts:manage.handOver.final")}</Consequence>
+          </>
+        )}
+      </Consequences>
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={action.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -423,9 +447,10 @@ function ConfirmDialog({
             )
           }
         >
+          {keys === "manage.disable" ? <UserX aria-hidden /> : <UserCog aria-hidden />}
           {t(`accounts:${keys}.confirm`)}
         </Button>
-      </DialogActions>
+      </ConfirmActions>
     </DialogShell>
   );
 }
