@@ -35,7 +35,7 @@ export type WakeJob = ReturnType<typeof wakeJobOf>;
  * A command sent as Valkey goes away would wait for its return, and hold up the loop that sent
  * it, then its shutdown. Giving up costs nothing: the run is still due in Postgres.
  */
-async function answersInTime<T>(command: Promise<T>): Promise<T> {
+export async function answersInTime<T>(command: Promise<T>): Promise<T> {
   const giveUp = new AbortController();
   try {
     return await Promise.race([

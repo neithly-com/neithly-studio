@@ -39,6 +39,8 @@ import {
   adminEngineSchema,
   adminRunFacetsSchema,
   applicationRoutesSchema,
+  adminCallProblemsSchema,
+  adminCallsSchema,
   adminMetaSchema,
   adminRunSchema,
   adminDeletedSchema,
@@ -58,6 +60,7 @@ import {
   adminTablesSchema,
   adminWorkflowsSchema,
   applicationSchema,
+  callProblemsQuerySchema,
   applicationsReadSchema,
   createApplicationSchema,
   createdApplicationSchema,
@@ -545,6 +548,34 @@ export class ProjectsController {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "engine");
       return this.admin.get(target, "engine", adminEngineSchema);
+    });
+  }
+
+  /** Revision 25: how the calls of the workflows run in the request ended, over the last hours. */
+  @Get(":projectId/environments/:environmentId/calls")
+  @RelaysAnEnvironment(adminCallsSchema, "AdminCalls")
+  async listEnvironmentCalls(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+  ) {
+    return this.health.read(params, async (target) => {
+      await this.admin.require(target, "calls");
+      return this.admin.get(target, "calls", adminCallsSchema);
+    });
+  }
+
+  /** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
+  @Get(":projectId/environments/:environmentId/calls/problems")
+  @RelaysAnEnvironment(adminCallProblemsSchema, "AdminCallProblems")
+  @ApiQuery({ name: "workflow", required: true, schema: { type: "string" } })
+  async listEnvironmentCallProblems(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+    @Query({ schema: callProblemsQuerySchema }) query: z.output<typeof callProblemsQuerySchema>,
+  ) {
+    return this.health.read(params, async (target) => {
+      await this.admin.require(target, "calls");
+      return this.admin.get(target, "calls/problems", adminCallProblemsSchema, {
+        query: asQuery(query),
+      });
     });
   }
 

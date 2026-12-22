@@ -1,3 +1,4 @@
+import { MAX_LOG_LINES } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -7,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useReadApplicationLogs } from "#src/api/generated/api";
 import type { AdminLogs, ReadApplicationLogsLevel } from "#src/api/generated/api.schemas";
 import { measures, NotMeasured } from "#src/components/app-performance";
+import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
 import { CodeTokens } from "#src/components/code-text";
 import { StaleNotice } from "#src/components/load-state";
 import { PanelQuery } from "#src/components/panel";
@@ -20,6 +22,7 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { formatCount, formatTenths, perLanguage, shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { isConsoleLine } from "#src/lib/runs/console-calls";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { absolute } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
@@ -112,14 +115,27 @@ function laidOut(text: string) {
  * or by run. A line opens on all it wrote. Keyed by the API in its parent: its filters are not
  * kept for another API.
  */
-export function Logs({ place, applicationId }: { place: EnvironmentPlace; applicationId: string }) {
+export function Logs({
+  place,
+  applicationId,
+  trace,
+}: {
+  place: EnvironmentPlace;
+  applicationId: string;
+  /** The request it is filtered on at first, by its trace. */
+  trace?: string | undefined;
+}) {
   const { t } = useTranslation("monitoring");
   const [level, setLevel] = useState<ReadApplicationLogsLevel | "">("");
   const [typed, setTyped] = useState("");
   const [words, setWords] = useState("");
-  const [traceId, setTraceId] = useState<string>();
+  const [traceId, setTraceId] = useState(trace);
   const [runId, setRunId] = useState<string>();
   const pace = usePreference((preferences) => preferences.live);
+  const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
+  // A request or a run chosen shows all its lines, those of the console included.
+  const hides = !consoleCalls && traceId === undefined && runId === undefined;
+  const [wide, setWide] = useState(false);
   const levelId = useId();
 
   useEffect(() => {
@@ -136,7 +152,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
       ...(words && { q: words }),
       ...(traceId && { traceId }),
       ...(runId && { runId }),
-      limit: SHOWN,
+      limit: hides && wide ? MAX_LOG_LINES : SHOWN,
     },
     {
       query: {
@@ -146,6 +162,16 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
       },
     },
   );
+  // The API does not tell the lines of the console apart: when they took the place of others in a
+  // full read, more are asked for, so that enough are left once they are hidden.
+  if (
+    hides &&
+    !wide &&
+    (logs.data?.lines.length ?? 0) >= SHOWN &&
+    logs.data!.lines.some((line) => isConsoleLine(line.text))
+  ) {
+    setWide(true);
+  }
   const filtered = level !== "" || words !== "" || traceId !== undefined || runId !== undefined;
 
   return (
@@ -188,6 +214,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
             onRemove={() => setRunId(undefined)}
           />
         )}
+        <ConsoleCallsToggle className="h-8 px-2.5 text-sm pointer-coarse:h-11" />
         <LiveToggle reading={pace > 0} size="default" />
       </div>
       <StaleNotice query={logs} className="px-4 pt-3">
@@ -197,6 +224,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
         {(data) => (
           <Lines
             data={data}
+            hides={hides}
             filtered={filtered}
             place={place}
             onTrace={setTraceId}
@@ -243,12 +271,15 @@ const HEAD = "px-4 py-2 text-left text-xs font-medium text-muted-foreground";
 
 function Lines({
   data,
+  hides,
   filtered,
   place,
   onTrace,
   onRun,
 }: {
   data: AdminLogs;
+  /** The lines of the requests of the console are left out. */
+  hides: boolean;
   filtered: boolean;
   place: EnvironmentPlace;
   onTrace: (traceId: string) => void;
@@ -257,12 +288,18 @@ function Lines({
   const { t } = useTranslation(["monitoring", "common"]);
   const timeZone = usePreference((preferences) => preferences.timeZone);
   // The newest first, as the runs are listed.
-  const lines = data.lines.toReversed();
+  const kept = hides ? data.lines.filter((line) => !isConsoleLine(line.text)) : data.lines;
+  const lines = kept.slice(-SHOWN).toReversed();
+  const hidden = data.lines.length - kept.length;
   return (
     <>
       {lines.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground">
-          {filtered ? t("logs.noMatch") : t("logs.empty")}
+          {filtered
+            ? t("logs.noMatch")
+            : hidden > 0
+              ? t("logs.onlyConsole", { count: hidden })
+              : t("logs.empty")}
         </p>
       ) : (
         <div className="mt-3 overflow-x-auto">

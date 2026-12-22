@@ -76,7 +76,9 @@
     "comesFromOutside": "comes from outside",
     "unread": "Not read in the database of the environment.",
     "lastFailure": "Last failure",
-    "seeRuns": "See the runs"
+    "seeRuns": "See the runs",
+    "refusals_one": "{{count, number}} refused",
+    "refusals_other": "{{count, number}} refused"
   },
   "noApi": "No API is deployed in {{name}}: the flow follows the workflows of the APIs.",
   "unfoldAll": "Expand all",

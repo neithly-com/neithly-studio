@@ -25,6 +25,8 @@ Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
 
 Le badge des tests, à côté de celui des vérifications, lance ceux de la branche et montre leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les brouillons.
 
+Des tests qui ont besoin d'une base disent « Tests sans base » : l'outil ne leur en donne pas, et cela ne met pas votre code en cause.
+
 ## Gérer les branches
 
 Dans le menu des branches au-dessus des fichiers :
@@ -35,9 +37,9 @@ Dans le menu des branches au-dessus des fichiers :
 
 ## Fusionner des branches
 
-1. Dans le menu des branches, choisissez **Fusionner dans une autre branche…** puis la cible.
+1. Dans le menu des branches, choisissez **Fusionner dans une autre branche…** puis la cible. La fenêtre propose la branche de Dev ; depuis celle-ci, celle de Staging ; sinon la branche par défaut.
 2. La fenêtre dit ce qu'elle va faire (avance rapide, commit de fusion, rien) et combien de commits elle apporte.
 3. Si les deux branches ont changé les mêmes fichiers, **Régler les conflits** : gardez un côté ou écrivez le texte. C'est enregistré en un commit.
-4. Fusionnez. Pour la branche protégée d'un environnement, tapez le nom de l'environnement.
+4. Fusionnez. Pour la branche protégée d'un environnement, tapez le nom de l'environnement. Un avis dit quand la fusion est faite.
 
 Avec un dépôt distant, l'outil récupère d'abord les branches et pousse le résultat. Si une branche a bougé entre-temps, la fusion est refusée et vous vérifiez de nouveau.

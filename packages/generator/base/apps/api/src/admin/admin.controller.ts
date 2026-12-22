@@ -170,6 +170,44 @@ const workflowsResponse = z
   .object({ workflows: z.array(workflowSchema) })
   .meta({ id: "AdminWorkflows" });
 
+/** Revision 25: the calls of the workflows run in the request, over the last hours. */
+const callsResponse = z
+  .object({
+    hours: z.int(),
+    since: instant,
+    workflows: z.array(
+      z.object({
+        slug: z.string(),
+        completed: z.int(),
+        /** Refused to the caller: a 4xx. Never a failure. */
+        refused: z.int(),
+        /** Broken: a 5xx. */
+        failed: z.int(),
+        lastProblem: z.object({ at: instant, status: z.int() }).nullable(),
+        lastFailedAt: instant,
+      }),
+    ),
+  })
+  .meta({ id: "AdminCalls" });
+
+const callProblemsQuery = z.object({
+  workflow: z.string().min(1).meta({ description: "The slug of the workflow" }),
+});
+/** Never the input of a call: it may hold personal data, and the engine does not keep it. */
+const callProblemsResponse = z
+  .object({
+    problems: z.array(
+      z.object({
+        id: z.uuid(),
+        at: instant,
+        status: z.int(),
+        message: z.string(),
+        traceId: z.string().nullable(),
+      }),
+    ),
+  })
+  .meta({ id: "AdminCallProblems" });
+
 const runSummary = z.object({
   id: z.uuid(),
   workflow: z.string(),
@@ -371,6 +409,8 @@ const runStatsResponse = z
         failed: perBucket,
         cancelled: perBucket,
         unfinished: perBucket,
+        /** Revision 25: the calls refused with a 4xx, which `failed` counted before. */
+        refused: perBucket,
       }),
     ),
   })
@@ -518,6 +558,24 @@ export class AdminController {
   @ApiOkResponse({ standardSchema: engineResponse })
   async adminReadEngine() {
     return toResponse(await this.admin.engine());
+  }
+
+  /** Revision 25: how the calls of the workflows run in the request ended, over the last hours. */
+  @Get("calls")
+  @SerializeOptions({ schema: callsResponse })
+  @ApiOkResponse({ standardSchema: callsResponse })
+  async adminListCalls() {
+    return toResponse(await this.admin.calls());
+  }
+
+  /** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
+  @Get("calls/problems")
+  @SerializeOptions({ schema: callProblemsResponse })
+  @ApiOkResponse({ standardSchema: callProblemsResponse })
+  async adminListCallProblems(
+    @Query({ schema: callProblemsQuery }) { workflow }: z.output<typeof callProblemsQuery>,
+  ) {
+    return toResponse(await this.admin.callProblems(workflow));
   }
 
   @Get("runs")

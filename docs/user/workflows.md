@@ -15,8 +15,8 @@ For long work started by a request, let the request emit an event, and respond a
 
 A workflow that runs in the request leaves no run, so the Workflows page counts its calls instead:
 its bars show them by the hour, with the failures, from an API of revision 22. The page of such a
-workflow draws them too, larger, with its calls and its failures of the last 24 hours. Nothing opens
-a call.
+workflow draws them too, larger, with its calls and its failures of the last 24 hours. Its **Runs**
+tab lists its last calls refused or failed, with their cause ([Route calls](runs.md#route-calls)).
 
 The page of a workflow shows its steps as the branch of the environment has them, read only: as a
 flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the editor** changes it.

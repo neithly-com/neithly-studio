@@ -29,6 +29,7 @@ import { Segmented } from "#src/components/ui/segmented";
 import { unverified, upOf } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCalls } from "#src/lib/runs/calls";
 
 const search = z.object({
   /** The workflow chosen, whose drawer is open: `wf:<app>/<slug>`. */
@@ -108,6 +109,8 @@ function FluxBody({
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });
 
+  const calls = useCalls(place, upOf(health)?.revision);
+
   const graph = useMemo(
     () =>
       fluxGraph({
@@ -115,9 +118,10 @@ function FluxBody({
         environment,
         plan: plan.data,
         workflows: workflows.data,
+        calls: calls.data,
         health: health.data,
       }),
-    [project.applications, environment, plan.data, workflows.data, health.data],
+    [project.applications, environment, plan.data, workflows.data, calls.data, health.data],
   );
   const model = useMemo(() => fluxChains(graph), [graph]);
   const choice = choiceOf(graph, query.sel);
