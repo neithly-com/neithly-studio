@@ -87,9 +87,7 @@ function VersionRows({ version }: { version: ToolVersion }) {
                   t={t}
                   i18nKey="version.thenRun"
                   components={{
-                    guide: (
-                      <Link {...guideLink("installation", "update")} className={sentenceLink} />
-                    ),
+                    guide: <Link {...guideLink("updates", "update")} className={sentenceLink} />,
                     code: <code className="font-mono" />,
                   }}
                 />

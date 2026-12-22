@@ -2,7 +2,7 @@ import "./styles.css";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { blocksOf, Markdown } from "#src/components/markdown";
+import { blocksOf, type InternalLinks, Markdown } from "#src/components/markdown";
 
 describe("the documentation of a project, in Markdown", () => {
   it("reads headings, paragraphs, lists and code blocks", () => {
@@ -280,5 +280,28 @@ describe("the documentation of a project, in Markdown", () => {
       .element(screen.getByText("Événement order.paid", { exact: true }), { timeout: 3000 })
       .toBeInTheDocument();
     expect(screen.container.querySelector("a")).toBeNull();
+  });
+
+  it("reads lines starting with « > » as one note", async () => {
+    expect(blocksOf("> Dev is\n> deployed again.\n\nThen.")).toEqual([
+      { kind: "quote", text: "Dev is deployed again." },
+      { kind: "paragraph", text: "Then." },
+    ]);
+
+    const screen = await render(<Markdown source="> Dev is deployed again." />);
+
+    await expect.element(screen.getByRole("note")).toHaveTextContent("Dev is deployed again.");
+  });
+
+  it("draws a list of the guide as cards only when every item is a page and what it is about", async () => {
+    const links: InternalLinks = () => undefined;
+    // Cards are links of the router: a list that is not cards needs none.
+    const screen = await render(
+      <Markdown source="- [Other](https://example.com): a site, not a page." links={links} guide />,
+    );
+
+    await expect
+      .element(screen.getByRole("listitem"))
+      .toHaveTextContent("Other: a site, not a page.");
   });
 });
