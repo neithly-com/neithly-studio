@@ -484,6 +484,25 @@ describe("the branch of an environment", () => {
 });
 
 describe("Dev and Local", () => {
+  it("says that connections are tested only where the tool connects to addresses", async () => {
+    const tested = "Chaque connexion est testée avant d'enregistrer.";
+    for (const environment of [production, dev, local]) {
+      const screen = await renderApp(settingsOf(environment));
+      await expect
+        .element(
+          screen.getByRole("heading", {
+            name: `Réglages de l'environnement ${environment.name}`,
+            level: 1,
+          }),
+        )
+        .toBeVisible();
+      expect(screen.getByText(tested).elements(), environment.name).toHaveLength(
+        environment === production ? 1 : 0,
+      );
+      await screen.unmount();
+    }
+  });
+
   it("shows the addresses of Dev as the tool's, and sends none: no address, no key, no test", async () => {
     const tested: unknown[] = [];
     const sent: unknown[] = [];
@@ -901,7 +920,7 @@ describe("the settings of an environment the tool reads", () => {
     await expect
       .element(guard)
       .toHaveAccessibleDescription(
-        "Sa branche s'ouvre en lecture seule dans l'éditeur, et l'outil n'y commite pas. Une action sur ses runs ou ses workflows, ou une fusion dans sa branche, demande de taper son nom. Pour Staging et Production.",
+        "Lecture seule dans l'éditeur ; une action sensible demande de taper le nom.",
       );
     expect(guard.elements()).toHaveLength(1);
     expect(screen.getByText("À venir").query()).toBeNull();

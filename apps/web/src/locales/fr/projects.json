@@ -105,15 +105,13 @@
     "of": "Bannière du projet, {{color}}",
     "image": "Image de bannière du projet",
     "none": "Pas de bannière",
-    "color": "Ou une couleur"
+    "color": "Couleur de la bannière"
   },
   "image": {
     "choose": "Choisir une image",
     "replace": "Remplacer l'image",
     "remove": "Retirer l'image",
-    "bannerHint": "PNG, JPEG, WebP ou GIF, {{max}} Mo au plus. Affichée en haut de la page du projet ; une image large rend mieux.",
     "iconTitle": "Image d'icône",
-    "iconHint": "PNG, JPEG, WebP ou GIF, {{max}} Ko au plus, carrée. Elle prend la place de l'icône du jeu sur la carte, la page et la barre latérale.",
     "iconAlt": "Image d'icône du projet",
     "refusedType": "Seule une image PNG, JPEG, WebP ou GIF est prise.",
     "refusedSize": "Cette image est trop grande : {{max}} au plus."
@@ -121,11 +119,11 @@
   "appearance": {
     "none": "Aucune",
     "color": {
-      "project": "Couleur du projet",
+      "project": "Couleur de l'icône",
       "environment": "Couleur de l'environnement"
     },
     "icon": {
-      "project": "Icône du projet",
+      "project": "Icône",
       "environment": "Icône de l'environnement"
     },
     "colors": {
@@ -195,7 +193,6 @@
     "again": "Pour le recréer, il faudra saisir les clés à nouveau.",
     "tabs": {
       "general": "Général",
-      "editor": "Éditeur",
       "repository": "Dépôt",
       "label": "Parties des réglages du projet",
       "update": "Mise à jour"
@@ -322,36 +319,6 @@
   },
   "page": {
     "databases": " · une base de données par environnement"
-  },
-  "editorViews": {
-    "organigram": "Organigramme",
-    "pile": "Pile",
-    "code": "Code",
-    "title": "Vue par défaut d'un workflow",
-    "hint": "Gardée dans ce navigateur, pour tous les projets : la vue choisie dans l'éditeur la remplace."
-  },
-  "editorOptions": {
-    "title": "Éditeur de code",
-    "where": "Gardé dans ce navigateur, pour tous les projets.",
-    "formatOnSave": "Formater en enregistrant",
-    "formatOnSaveHint": "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
-    "lint": "Afficher les erreurs du linter",
-    "lintHint": "Les erreurs du linter du projet sont dessinées dans le code, avec les erreurs de type.",
-    "wrap": "Couper les lignes longues",
-    "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler.",
-    "size": "Taille du code",
-    "sizeHint": "La taille du texte dans l'éditeur de code.",
-    "sizes": {
-      "small": "Petite",
-      "medium": "Moyenne",
-      "large": "Grande"
-    },
-    "colors": "Couleurs du code",
-    "colorsHint": "Comme le thème de la console, ou toujours sombre, même en thème clair.",
-    "colorChoices": {
-      "console": "Comme la console",
-      "dark": "Toujours sombre"
-    }
   },
   "new": {
     "fetchFrom": "Récupérer le dépôt {{host}}",

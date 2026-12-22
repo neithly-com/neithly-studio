@@ -109,7 +109,6 @@ const NARROW: PageName[] = [
   "page not found",
   "new project",
   "project settings",
-  "project editor settings",
   "project repository settings",
   "project update settings",
   "environment settings",

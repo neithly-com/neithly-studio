@@ -12,7 +12,6 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
-import { EditorDefaults, EditorOptions } from "#src/components/editor-defaults";
 import { FormError } from "#src/components/form";
 import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
 import {
@@ -36,12 +35,12 @@ import { homeLink } from "#src/lib/links";
 import { projectImageUrl } from "#src/lib/project-images";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository", "update"] as const;
+export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
 
 /**
  * The settings of a project, in tabs: « Général » (the project, its deletion),
- * « Éditeur » and « Dépôt ». The tabs of the mockup with nothing behind them yet (Variables, IA,
+ * « Dépôt » and « Mise à jour ». The tabs of the mockup with nothing behind them yet (Variables, IA,
  * Journal) are left out.
  */
 export function ProjectSettings({
@@ -146,16 +145,6 @@ export function ProjectSettings({
   );
   const tabs: PageTab<ProjectSettingsTab>[] = [
     { value: "general", label: t("settings.tabs.general"), content: general },
-    {
-      value: "editor",
-      label: t("settings.tabs.editor"),
-      content: (
-        <div className="flex flex-col gap-4">
-          <EditorDefaults />
-          <EditorOptions />
-        </div>
-      ),
-    },
     {
       value: "repository",
       label: t("settings.tabs.repository"),
@@ -286,7 +275,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
         <h2 id={`${id}-title`} className="text-base font-semibold">
           {t("settings.sections.identity")}
         </h2>
-        <div className="grid gap-4 @lg/page:grid-cols-[1fr_auto]">
+        <div className="flex flex-col gap-3">
           <Field data-invalid={errors.name !== undefined}>
             <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
             <Input
@@ -299,9 +288,9 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
             />
             {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
           </Field>
-          <div className="flex flex-col gap-1.5 @lg/page:min-w-32">
+          <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-sm font-medium">{t("settings.slug")}</span>
-            <code className="py-1.5 font-mono text-sm">{project.slug}</code>
+            <code className="font-mono text-sm break-all">{project.slug}</code>
           </div>
         </div>
       </section>

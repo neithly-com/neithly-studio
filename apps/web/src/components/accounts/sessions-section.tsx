@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getListOpenSessionsQueryKey,
@@ -13,9 +13,9 @@ import type { OpenSessionsSessionsItem as SessionInfo } from "#src/api/generated
 import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { Section } from "#src/components/settings-rows";
+import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { usePreference } from "#src/lib/preferences";
-import { absolute } from "#src/lib/time";
 import { announce } from "#src/lib/ui/announce";
 import { deviceOf } from "#src/lib/user-agent";
 
@@ -26,7 +26,7 @@ export function SessionsSection() {
   const query = useListOpenSessions();
   const close = useCloseOpenSession();
   const closeAll = useCloseAllSessions();
-  const timeZone = usePreference((preferences) => preferences.timeZone);
+  const dates = usePreference((preferences) => preferences.dates);
   const [problem, setProblem] = useState<string>();
 
   function deviceName(session: SessionInfo) {
@@ -61,9 +61,14 @@ export function SessionsSection() {
                       )}
                     </span>
                     <span className="text-xs break-words text-muted-foreground">
-                      {t("sessions.opened", { date: absolute(session.createdAt, timeZone) })}
+                      <Trans
+                        t={t}
+                        i18nKey="sessions.opened"
+                        context={dates}
+                        components={{ date: <Time value={session.createdAt} /> }}
+                      />
                       {session.lastUsedAt &&
-                        ` · ${t("sessions.used", { date: absolute(session.lastUsedAt, timeZone) })}`}
+                        ` · $<Trans t={t} i18nKey="sessions.used" context={dates} components={{ date: <Time value={session.lastUsedAt} /> }} />`}
                     </span>
                   </div>
                   {!session.current && (

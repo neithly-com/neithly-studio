@@ -100,15 +100,13 @@
     "of": "Banner of the project, {{color}}",
     "image": "Banner image of the project",
     "none": "No banner",
-    "color": "Or a colour"
+    "color": "Banner color"
   },
   "image": {
     "choose": "Choose an image",
     "replace": "Replace the image",
     "remove": "Remove the image",
-    "bannerHint": "PNG, JPEG, WebP or GIF, {{max}} MB at most. Shown at the top of the page of the project; wide images look best.",
     "iconTitle": "Icon image",
-    "iconHint": "PNG, JPEG, WebP or GIF, {{max}} KB at most, square. It takes the place of the icon of the set on the card, the page and the sidebar.",
     "iconAlt": "Icon image of the project",
     "refusedType": "Only a PNG, JPEG, WebP or GIF image is taken.",
     "refusedSize": "This image is too large: {{max}} at most."
@@ -116,11 +114,11 @@
   "appearance": {
     "none": "None",
     "color": {
-      "project": "Project color",
+      "project": "Icon color",
       "environment": "Environment color"
     },
     "icon": {
-      "project": "Project icon",
+      "project": "Icon",
       "environment": "Environment icon"
     },
     "colors": {
@@ -187,7 +185,6 @@
     "again": "To create it again, you will need to enter the keys again.",
     "tabs": {
       "general": "General",
-      "editor": "Editor",
       "repository": "Repository",
       "label": "Sections of the project settings",
       "update": "Update"
@@ -310,36 +307,6 @@
   },
   "page": {
     "databases": " · one database per environment"
-  },
-  "editorViews": {
-    "organigram": "Flowchart",
-    "pile": "Stack",
-    "code": "Code",
-    "title": "Default view of a workflow",
-    "hint": "Saved in this browser, for all projects: the view chosen in the editor replaces it."
-  },
-  "editorOptions": {
-    "title": "Code editor",
-    "where": "Kept in this browser, for every project.",
-    "formatOnSave": "Format when saving",
-    "formatOnSaveHint": "Ctrl S formats a TypeScript file with the project's formatter, then saves it.",
-    "lint": "Show the linter's errors",
-    "lintHint": "The errors of the project's linter are drawn in the code, with the type errors.",
-    "wrap": "Wrap long lines",
-    "wrapHint": "A line longer than the editor goes on under itself instead of scrolling.",
-    "size": "Size of the code",
-    "sizeHint": "The size of the text in the code editor.",
-    "sizes": {
-      "small": "Small",
-      "medium": "Medium",
-      "large": "Large"
-    },
-    "colors": "Colours of the code",
-    "colorsHint": "As the theme of the console, or always dark, even in the light theme.",
-    "colorChoices": {
-      "console": "As the console",
-      "dark": "Always dark"
-    }
   },
   "new": {
     "fetchFrom": "Fetch the repository from {{host}}",

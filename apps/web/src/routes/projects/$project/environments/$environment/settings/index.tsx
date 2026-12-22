@@ -49,7 +49,11 @@ function EnvironmentSettingsPage() {
             <PageHeading>{t("form.title", { name: environment.name })}</PageHeading>
             <ProductionMark name={environment.name} />
           </div>
-          <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+          {/* Only where the tool connects to addresses: not Dev, which it deploys, nor Local,
+              which the browser reads. */}
+          {!environment.deployedByTool && !environment.readByBrowser && (
+            <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+          )}
         </div>
         {/* Another environment, another form: what is typed belongs to the one it was typed for. */}
         <EnvironmentForm key={environment.id} project={project} environment={environment} />
