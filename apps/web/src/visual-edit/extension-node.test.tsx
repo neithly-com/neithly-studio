@@ -172,6 +172,20 @@ describe("a step that runs a node of an extension", () => {
       .toContain('runExtensionNode("neithly-com--basic-auth", "hash-password", { password: "" })');
   });
 
+  it("keeps the code of a step that does more than call its node", async () => {
+    served.shipOrder = workflow(
+      'BasicAuth.hashPassword(await BasicAuth.hashPassword({ password: "" }))',
+    );
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () => indexOf([...INDEXED, ...NODES])),
+    );
+    const screen = await open();
+    await screen.getByRole("button", { name: /^hashPassword.*Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /^hashPassword/ });
+    await expect.element(drawer.getByRole("textbox", { name: "Code" })).toBeVisible();
+    expect(drawer.getByRole("group", { name: /^password/ }).query()).toBeNull();
+  });
+
   it("says an input written as code is changed in the code", async () => {
     const drawer = await drawerOf("hashPassword", workflow("BasicAuth.hashPassword(given)"));
     await expect.element(drawer.getByText("given", { exact: true })).toBeVisible();

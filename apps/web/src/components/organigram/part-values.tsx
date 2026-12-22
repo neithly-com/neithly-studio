@@ -1032,7 +1032,7 @@ export function ValueEditor({
             mono
             className="w-full"
             disabled={disabled}
-            aria-label={label}
+            aria-label={tag === undefined ? label : `${label} ${tag}`}
             aria-invalid={field["aria-invalid"]}
             aria-describedby={field["aria-describedby"]}
             placeholder={t("value.chooseSome")}
