@@ -705,4 +705,17 @@ describe("a uniqueness that ignores letter case (#1173)", () => {
     expect(source).toContain("email: text().notNull(),");
     expect(column(source, "email")).toMatchObject({ unique: true, ignoreCase: true });
   });
+
+  it("is written with a column added to a table, and refused on another type", () => {
+    const column = { name: "courriel", type: "string" as const, unique: true, ignoreCase: true };
+    const after = edited(chantiers, { kind: "column-add", table: 0, column });
+    expect(after).toContain("courriel: text().notNull(),");
+    expect(after).toContain(
+      'uniqueIndex("chantiers_courriel_lower_unique").on(sql`lower(${table.courriel})`),',
+    );
+    expect(after).toMatch(/import \{[^}]*uniqueIndex[^}]*\} from "drizzle-orm\/pg-core";/);
+    expect(
+      refusal(chantiers, { kind: "column-add", table: 0, column: { ...column, type: "int" } }),
+    ).toContain("is not one");
+  });
 });

@@ -336,6 +336,9 @@ export function checkNewColumn(column: NewColumn): string | undefined {
   if (!NEW_COLUMN_TYPES.includes(type)) {
     return say("create.type", { type, types: NEW_COLUMN_TYPES.join(", ") });
   }
+  if (column.ignoreCase && (type !== "string" || column.array)) {
+    return say("table.ignoreCaseColumn", { name });
+  }
   if (type === "enum") {
     const values = column.values ?? [];
     if (values.length === 0) return say("create.choicesNone", { name });

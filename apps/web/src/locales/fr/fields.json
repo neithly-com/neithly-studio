@@ -152,7 +152,6 @@
     "nameLabel": "Nom de la colonne<hidden> {{name}}</hidden>",
     "typeLabel": "Type<hidden> de la colonne {{name}}</hidden>",
     "uniqueOf": "Unique<hidden> : {{name}}</hidden>",
-    "ignoreCaseOf": "Ignorer la casse<hidden> : {{name}}</hidden>",
     "uniqueWord": "unique",
     "unnamed": "Colonne {{position}}",
     "onDelete": "À la suppression<hidden> pour {{name}}</hidden>",

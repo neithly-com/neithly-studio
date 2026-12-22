@@ -332,13 +332,12 @@ export function TableForm({
                           from,
                         })
                       }
-                      onUnique={(unique, ignoreCase) =>
+                      onUnique={(unique) =>
                         edits!.edit({
                           kind: "column-unique",
                           table: place,
                           column: column.name,
                           unique,
-                          ...(ignoreCase === undefined ? {} : { ignoreCase }),
                         })
                       }
                       onPrivate={(isPrivate) =>

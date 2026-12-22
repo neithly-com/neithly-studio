@@ -406,22 +406,13 @@ function setUnique(
 
 /**
  * The third argument of a table with elements of its list taken off, by where they start, and one
- * added, and the imports that go with them.
+ * added: what was taken off and what was written, for the imports.
  */
-function rewriteExtras(
+function writeExtras(
   writer: Writer,
   table: ReturnType<typeof tablesIn>[number],
   gone: readonly number[],
-  {
-    added,
-    addedName = "uniqueIndex",
-    removed = [],
-  }: {
-    added?: (parameter: string) => string;
-    addedName?: string;
-    /** What else of the file is taken off, whose imports may go. */
-    removed?: readonly { from: number; to: number }[];
-  } = {},
+  added?: (parameter: string) => string,
 ) {
   const { source } = writer;
   const { shape, extras } = table;
@@ -441,12 +432,27 @@ function rewriteExtras(
   if (!form) writer.change(shape.to, shape.to, `, (${parameter}) => ${written}`);
   else if (list.length === 0) writer.change(shape.to, extras!.to, "");
   else writer.change(form.list.from, form.list.to, written);
-  syncImports(
-    writer,
-    [...removed, ...dropped.map(({ from, to }) => ({ from, to }))],
-    code === undefined ? [] : [addedName],
-    PG_CORE,
-  );
+  return { dropped: dropped.map(({ from, to }) => ({ from, to })), code };
+}
+
+/** `writeExtras`, with the imports that go with it. */
+function rewriteExtras(
+  writer: Writer,
+  table: ReturnType<typeof tablesIn>[number],
+  gone: readonly number[],
+  {
+    added,
+    addedName = "uniqueIndex",
+    removed = [],
+  }: {
+    added?: (parameter: string) => string;
+    addedName?: string;
+    /** What else of the file is taken off, whose imports may go. */
+    removed?: readonly { from: number; to: number }[];
+  } = {},
+) {
+  const { dropped, code } = writeExtras(writer, table, gone, added);
+  syncImports(writer, [...removed, ...dropped], code === undefined ? [] : [addedName], PG_CORE);
   if (code?.includes("sql`")) ensureImport(writer, "sql", "drizzle-orm");
 }
 
@@ -556,6 +562,15 @@ function addColumn(writer: Writer, place: number, column: NewColumn) {
     }
   }
 
+  // Ignoring letter case, its uniqueness is an index of the table.
+  if (column.unique && column.ignoreCase) {
+    const index = `${tableName}_${name}_lower_unique`;
+    writeExtras(writer, table, [], (parameter) =>
+      ignoreCaseCode(index, parameter, [{ name, lowered: true }]),
+    );
+    code.pg.push("uniqueIndex");
+    ensureImport(writer, "sql", "drizzle-orm");
+  }
   writeAround(writer, code, []);
 }
 

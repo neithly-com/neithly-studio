@@ -151,7 +151,6 @@
     "nameLabel": "Column name<hidden> {{name}}</hidden>",
     "typeLabel": "Type<hidden> of the column {{name}}</hidden>",
     "uniqueOf": "Unique<hidden>: {{name}}</hidden>",
-    "ignoreCaseOf": "Ignore letter case<hidden>: {{name}}</hidden>",
     "uniqueWord": "unique",
     "unnamed": "Column {{position}}",
     "onDelete": "On delete<hidden> for {{name}}</hidden>",
