@@ -250,6 +250,12 @@ export interface StepWrite {
   startedWithTransaction?: boolean;
 }
 
+/** What `writeStepHeld` can write: the step of a function, started or done. */
+export type HeldStepWrite = Pick<
+  StepWrite,
+  "status" | "attempts" | "interruptions" | "output" | "error" | "input"
+>;
+
 /**
  * Every statement of the engine. A write of a worker that goes with others takes a transaction in
  * which the caller has already passed `guard`: the run row is locked first, the step row after
@@ -1098,6 +1104,56 @@ export class Store {
    * Creates or updates the row of a step. `started_at` stays that of the first write, unless
    * `startedWithTransaction` replaces it with the start of this transaction.
    */
+  /**
+   * What `guard` then `writeStep` do in a transaction, in one statement: the write of a step of
+   * the journal for a run whose lease is held, with the row of the run locked until the commit. A
+   * single statement is atomic, so this is the same guarantee for one round trip instead of four
+   * (begin, guard, write, commit).
+   *
+   * It writes nothing, and returns nothing, when the lease is lost, or, with `onlyRunning`, when
+   * the run is not `running` (paused or cancelled from the admin API). The caller then takes the
+   * long way (`guard`, in a transaction) to know which, and to give the lease back.
+   */
+  async writeStepHeld(
+    runId: string,
+    leaseOwner: string,
+    stepKey: string,
+    write: HeldStepWrite,
+    { onlyRunning = false }: { onlyRunning?: boolean } = {},
+  ): Promise<StepRow | undefined> {
+    const final = FINAL_STEP_STATUSES.has(write.status);
+    // Typed: an untyped literal or parameter in the list of a `select` would be text.
+    const json = (value: Json | undefined) =>
+      value === undefined || value === null
+        ? sql`null::jsonb`
+        : sql`${JSON.stringify(value)}::jsonb`;
+    // Only what the caller gives is updated on a conflict, as in `writeStep`.
+    const set = {
+      status: write.status,
+      ...(write.attempts !== undefined && { attempts: write.attempts }),
+      ...(write.interruptions !== undefined && { interruptions: write.interruptions }),
+      ...(write.input !== undefined && { input: write.input }),
+      ...(write.output !== undefined && { output: write.output }),
+      ...(write.error !== undefined && { error: write.error }),
+      ...(final && { finishedAt: CLOCK }),
+    };
+    // The columns of the table, in its order.
+    const held = sql`select ${runId}::uuid, ${stepKey}::text, 'step'::text, ${write.status}::text,
+      ${write.attempts ?? 0}::int, ${write.interruptions ?? 0}::int, ${json(write.input)},
+      ${json(write.output)}, ${json(write.error)}, null::timestamptz, null::uuid, null::jsonb,
+      null::uuid, ${CLOCK}, ${final ? CLOCK : sql`null::timestamptz`}
+      from ${wfRuns}
+      where ${this.holdsLease(runId, leaseOwner)}
+      ${onlyRunning ? sql`and ${wfRuns.status} = 'running'` : sql``}
+      for no key update`;
+    const [row] = await this.db
+      .insert(wfSteps)
+      .select(held)
+      .onConflictDoUpdate({ target: [wfSteps.runId, wfSteps.stepKey], set })
+      .returning();
+    return row;
+  }
+
   async writeStep(tx: WorkflowDb, runId: string, stepKey: string, write: StepWrite) {
     const { kind = "step", wakeInMs, startedWithTransaction, ...columns } = write;
     const values = {
