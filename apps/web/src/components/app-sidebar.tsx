@@ -189,17 +189,13 @@ function SidebarContent({
       <div className={cn("flex shrink-0 flex-col gap-1 p-2 pb-0", rail && "items-center")}>
         <div className={cn("flex items-center gap-2", rail && "flex-col")}>
           {/* Its name starts with the words it shows (WCAG 2.5.3): what a voice control says. The
-              mark is a picture, drawn by its style: two letters of no word, which a name would
-              have to repeat. */}
+              mark is a picture with no text of its own, which a name would have to repeat. */}
           <Link
             to="/"
             className="flex h-8 min-w-0 items-center gap-2 rounded-md px-1 font-semibold tracking-tight pointer-coarse:h-11"
             aria-label={t("productHome", { name: t("common:appName") })}
           >
-            <span
-              aria-hidden
-              className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[0.7rem] font-bold text-primary-foreground before:content-['nc']"
-            />
+            <img src="/app-icon.png" alt="" className="size-6 shrink-0 rounded-md" />
             {!rail && <span className="truncate">{t("common:appName")}</span>}
           </Link>
           {inDrawer ? (

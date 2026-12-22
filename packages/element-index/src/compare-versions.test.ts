@@ -112,7 +112,7 @@ describe("compareVersions", () => {
       compare(BEFORE.replace("if (input.express)", "if (!input.express)")).reasons.map(
         (reason) => reason.message,
       ),
-    ).toEqual(["condition of an If changed (!input.express)"]);
+    ).toEqual(["condition of an If changed"]);
     expect(
       compare(BEFORE.replace(`"order.delivered"`, `"order.received"`)).reasons.map(
         (reason) => reason.message,

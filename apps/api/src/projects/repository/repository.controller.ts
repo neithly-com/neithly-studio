@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   SerializeOptions,
   StreamableFile,
@@ -70,10 +71,12 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DevService } from "#src/projects/dev/dev.service";
+import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
@@ -382,8 +385,9 @@ export class RepositoryController {
   updateToolCode(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: updateToolCodeSchema }) body: z.output<typeof updateToolCodeSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.toolCode.update(projectId, body);
+    return this.toolCode.update(projectId, body, commitAuthorOf(request));
   }
 
   @Get("tree")

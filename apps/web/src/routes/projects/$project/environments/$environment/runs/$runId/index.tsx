@@ -324,7 +324,7 @@ function RunView({
           </div>
         </div>
 
-        <RunValues key={data.id} run={data} shown={chosen} />
+        <RunValues key={data.id} run={data} />
       </PageBody>
     </>
   );

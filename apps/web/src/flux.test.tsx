@@ -629,6 +629,23 @@ describe("the Flux as a graph (#539)", () => {
     await expect.element(canvas.getByText("débloque l'attente")).toBeVisible();
   });
 
+  it("paints the starts and the events opaque: the dots of the canvas do not show through (R44)", async () => {
+    const screen = await renderApp(page);
+    const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });
+    const start = canvas.getByRole("button", {
+      name: "POST /orders/{id}/pay, lance Payer une commande",
+    });
+    const paid = canvas.getByRole("button", { name: "order.paid" });
+    await expect.element(paid).toBeVisible();
+
+    for (const node of [start, paid]) {
+      const background = getComputedStyle(node.element()).backgroundColor;
+      // A tint such as `bg-muted/40` computes to a colour with an alpha under 1.
+      expect(background).not.toMatch(/\/\s*0?\.\d+\)$/);
+      expect(background).not.toBe("rgba(0, 0, 0, 0)");
+    }
+  });
+
   it("opens the detail of an event, of a workflow, and of the workflow of a start, on a click", async () => {
     const screen = await renderApp(page);
     const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });

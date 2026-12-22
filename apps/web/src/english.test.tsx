@@ -756,7 +756,7 @@ describe("in English", () => {
         await expect
           .element(
             getByRole("button", {
-              name: /^(?:Back|Close|Cancel|Add the filter|Keep the drafts)$/,
+              name: /^(?:Back|Close|Cancel|Add a condition|Keep the drafts)$/,
             }).first(),
           )
           .toBeVisible();

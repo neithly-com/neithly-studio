@@ -25,9 +25,9 @@ export const comparesTwo = (
 ): leaf is Extract<ConditionLeaf, { operator: Comparison }> => "right" in leaf;
 
 /** Conditions joined by `&&` (and) or `||` (or); a group in a group is one in parentheses. */
-export interface ConditionGroup {
+export interface ConditionGroup<TLeaf extends object = ConditionLeaf> {
   connective: "and" | "or";
-  items: (ConditionLeaf | ConditionGroup)[];
+  items: (TLeaf | ConditionGroup<TLeaf>)[];
 }
 
 const JS: Record<string, Comparison> = {
@@ -190,16 +190,16 @@ function binds(side: string): boolean {
 export const MAX_CONDITION_DEPTH = 4;
 
 /** How deep a tree goes: a group of conditions is 1, one with a group in it 2. */
-export function conditionDepth(item: ConditionLeaf | ConditionGroup): number {
+export function conditionDepth<TLeaf extends object>(item: TLeaf | ConditionGroup<TLeaf>): number {
   return "items" in item ? 1 + Math.max(0, ...item.items.map(conditionDepth)) : 0;
 }
 
 /** The item of a tree at `path`, a list of indexes from its root. */
-export function conditionAt(
-  group: ConditionGroup,
+export function conditionAt<TLeaf extends object>(
+  group: ConditionGroup<TLeaf>,
   path: readonly number[],
-): ConditionLeaf | ConditionGroup | undefined {
-  let item: ConditionLeaf | ConditionGroup | undefined = group;
+): TLeaf | ConditionGroup<TLeaf> | undefined {
+  let item: TLeaf | ConditionGroup<TLeaf> | undefined = group;
   for (const index of path) {
     if (!item || !("items" in item)) return undefined;
     item = item.items[index];
@@ -207,11 +207,11 @@ export function conditionAt(
   return item;
 }
 
-function withItems(
-  group: ConditionGroup,
+function withItems<TLeaf extends object>(
+  group: ConditionGroup<TLeaf>,
   path: readonly number[],
-  change: (items: (ConditionLeaf | ConditionGroup)[]) => void,
-): ConditionGroup {
+  change: (items: (TLeaf | ConditionGroup<TLeaf>)[]) => void,
+): ConditionGroup<TLeaf> {
   if (path.length === 0) {
     const items = [...group.items];
     change(items);
@@ -229,11 +229,11 @@ function withItems(
  * `to` names, as it is before the move. Not into itself, nor deeper than the form draws; the tree
  * as it was then (undefined).
  */
-export function moveCondition(
-  group: ConditionGroup,
+export function moveCondition<TLeaf extends object>(
+  group: ConditionGroup<TLeaf>,
   from: readonly number[],
   to: readonly number[],
-): ConditionGroup | undefined {
+): ConditionGroup<TLeaf> | undefined {
   const moving = conditionAt(group, from);
   if (!moving || from.length === 0 || to.length === 0) return undefined;
   // Into itself: its own path is the start of the target's.

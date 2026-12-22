@@ -2,6 +2,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { errorMessage } from "#src/components/form";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
@@ -130,47 +136,31 @@ export function ConfirmDeletion({
         finalFocus={() => !deleted.current}
       >
         <div className="flex min-h-0 flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {t("confirmDeletion.step", { step })}
-            </p>
-            <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
-          </div>
+          <ConfirmHeading title={title} target={name} step={t("confirmDeletion.step", { step })} />
           {step === 1 ? (
             <>
-              <Dialog.Description
-                render={<div />}
-                className="flex min-h-0 flex-col gap-3 overflow-y-auto text-sm"
-              >
+              <Consequences>
                 {deletes.length > 0 && (
-                  <div>
-                    <p className="font-medium text-destructive">{t("confirmDeletion.deletes")}</p>
-                    <ul className="mt-1 list-disc pl-5">
-                      {deletes.map((item, index) => (
-                        <li key={index}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  <Consequence tone="lost" title={t("confirmDeletion.deletes")}>
+                    {deletes}
+                  </Consequence>
                 )}
-                <div>
-                  <p>{t("confirmDeletion.forgets")}</p>
-                  <ul className="mt-1 list-disc pl-5">
-                    {forgets.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-                <p>{keeps}</p>
-                {again !== undefined && <p className="text-muted-foreground">{again}</p>}
-              </Dialog.Description>
-              <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+                <Consequence tone="warning" title={t("confirmDeletion.forgets")}>
+                  {forgets}
+                </Consequence>
+                <Consequence tone="kept" title={t("confirmation.kept")}>
+                  {keeps}
+                </Consequence>
+                {again !== undefined && <Consequence tone="note">{again}</Consequence>}
+              </Consequences>
+              <ConfirmActions>
                 <Dialog.Close render={<Button variant="ghost" />}>
                   {t("common:actions.cancel")}
                 </Dialog.Close>
                 <Button variant="destructive" className={onDialog} onClick={() => setStep(2)}>
                   {t("confirmDeletion.want", { name })}
                 </Button>
-              </div>
+              </ConfirmActions>
             </>
           ) : (
             <form
@@ -212,7 +202,7 @@ export function ConfirmDeletion({
                   {failure}
                 </p>
               )}
-              <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+              <ConfirmActions>
                 <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
                   {t("common:actions.cancel")}
                 </Dialog.Close>
@@ -224,7 +214,7 @@ export function ConfirmDeletion({
                 >
                   {t("confirmDeletion.delete", { name })}
                 </Button>
-              </div>
+              </ConfirmActions>
               <TypeAllHint done={exact}>{t("confirmDeletion.typeAll")}</TypeAllHint>
             </form>
           )}

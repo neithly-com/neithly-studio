@@ -6,12 +6,14 @@ import { useTranslation } from "react-i18next";
 import { renameApplication } from "#src/api/generated/api";
 import type { Application, Project } from "#src/api/generated/api.schemas";
 import { ApplicationRemoval, FolderState, removalOf } from "#src/components/application-removal";
+import { pageColumn } from "#src/components/page-frame";
 import { refusalOf, useWriteProject } from "#src/components/project-writes";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { projectLink } from "#src/lib/links";
+import { cn } from "#src/lib/utils";
 
 /** A group is chosen among those the project has, or none: the select's value for none. */
 const NONE = "";
@@ -96,7 +98,7 @@ export function ApplicationSettings({
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className="flex max-w-xl flex-col gap-4">
+    <section aria-labelledby={`${id}-title`} className={cn(pageColumn.form, "flex flex-col gap-4")}>
       <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("settings.title")}
       </h2>

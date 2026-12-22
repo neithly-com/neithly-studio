@@ -1,7 +1,5 @@
 {
   "createRepository": "Créer le dépôt",
-  "author": "Auteur",
-  "email": "E-mail de l'auteur",
   "merge": {
     "action": "Fusionner",
     "merging": "Fusion…",

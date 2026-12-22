@@ -29,6 +29,7 @@ import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
+import { refuse } from "#src/refusals";
 
 /** The owner whose repositories hold the official extensions. */
 const OFFICIAL_OWNER = "neithly-com";
@@ -410,11 +411,7 @@ export class ExtensionsService {
   async remove(id: string) {
     const installed = this.store.find(id);
     if (!installed) {
-      throw new NotFoundException({
-        statusCode: 404,
-        problem: "not_found",
-        message: `No extension ${id}`,
-      });
+      throw refuse.notFound("no_such_extension", `No extension ${id}`, { slug: id });
     }
     const uses = this.usesOf(installed, (await this.uses()).byKind);
     if (uses.length > 0) {

@@ -4,11 +4,12 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import type { DataFilter, DataSearch } from "#src/components/database/data-view";
+import type { DataSearch } from "#src/components/database/data-view";
 import { Button } from "#src/components/ui/button";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { type DataFilterNode, dataFilterNodeSchema } from "#src/lib/data/filter-tree";
 
 // A view is a sort and filters of a table kept under a name (CO-7). Kept in this browser, as the
 // layout of the columns is: a view is a way to read, not a thing of the project.
@@ -20,7 +21,7 @@ export interface SavedView {
   name: string;
   sort?: string | undefined;
   order?: "asc" | "desc" | undefined;
-  filters?: DataFilter[] | undefined;
+  filters?: DataFilterNode[] | undefined;
 }
 
 const viewsSchema = z.array(
@@ -28,15 +29,7 @@ const viewsSchema = z.array(
     name: z.string().min(1).max(60),
     sort: z.string().optional(),
     order: z.enum(["asc", "desc"]).optional(),
-    filters: z
-      .array(
-        z.object({
-          column: z.string(),
-          op: z.string(),
-          value: z.string().optional(),
-        }),
-      )
-      .optional(),
+    filters: z.array(dataFilterNodeSchema).optional(),
   }),
 );
 

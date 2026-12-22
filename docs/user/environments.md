@@ -9,7 +9,7 @@
 
 ## Local
 
-Local is the project on your computer. It runs in the [desktop application](installation.md#the-desktop-application) only: in a browser its environment is greyed, and its pages say so.
+Local is the project on your computer. It runs in the [desktop application](installation.md#the-desktop-application) only: in a browser its environment is greyed (its tooltip says why), no badge speaks of it in the top bar, and its pages say so. In the application, a badge in the top bar says when Local is not linked.
 
 In the application, open the editor of the project: the first time, it asks for the folder of the clone of the project on your computer (clone the remote, or download the code, and choose that folder). Then, on the dashboard of Local, **Start Local**: the application runs `pnpm install` and `pnpm bootstrap` in a fresh clone, starts the database if the project has one (Docker must be running), then `pnpm dev`, and links the console with the key it finds in `apps/api/.env`. Nothing is pasted. The state is shown there (preparing, running, failed, with what the commands wrote), **Stop Local** ends it, and quitting the application ends it too. The database containers keep running.
 

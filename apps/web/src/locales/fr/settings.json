@@ -106,12 +106,6 @@
       }
     }
   },
-  "commits": {
-    "title": "Commits",
-    "name": "Votre nom",
-    "nameHint": "Les commits de l'éditeur portent ce nom et cet e-mail, gardés dans ce navigateur jusqu'à l'arrivée des comptes.",
-    "email": "Votre e-mail"
-  },
   "keyboard": {
     "title": "Clavier",
     "shortcuts": "Raccourcis à une touche",

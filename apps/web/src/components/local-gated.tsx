@@ -48,7 +48,7 @@ export function LocalGated({ page, children }: { page: GatedPage; children: Reac
       <PageTitle parts={[name, environment.name, project.name]} />
       <PageHeader crumbs={crumbs} environment={environment} />
       <PageBody
-        width="narrow"
+        width="form"
         className="min-h-[calc(100dvh-var(--header-h)-var(--safe-bottom))] items-center justify-center gap-5 text-center text-balance"
       >
         <LinkIllustration label={t("local.illustration")} />

@@ -72,3 +72,8 @@ is who, and what each may do.
   the API alone locks its console out: the whole of #569 is promoted together.
 - The owner of an installation from before the accounts should open it soon after the update:
   until the first account is made, anyone who reaches it can make it.
+- **Commits and merges are signed by the account** (R36, lot 14): the console used to ask for a
+  name and an e-mail, kept in the browser, until the tool had accounts. The API now signs every
+  commit, merge and settled conflict made from the console with the account of the request, and
+  ignores any `author` in a body. A request with no account (an installation that has none yet) is
+  signed by the tool itself (`PLATFORM_AUTHOR`).

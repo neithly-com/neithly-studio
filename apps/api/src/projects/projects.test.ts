@@ -58,7 +58,7 @@ import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { type HostAnswer, HostClient } from "#src/projects/repository/repository-hosts";
 import { PLATFORM_AUTHOR, STARTER_MESSAGE } from "#src/projects/repository/repository.service";
-import { nowhere, startApp } from "#src/testing";
+import { nowhere, startApp, TEST_ACCOUNT } from "#src/testing";
 
 const SECRET = "ab".repeat(32);
 const KEY = "a-key-of-the-admin-api-for-the-tests-only";
@@ -5400,7 +5400,8 @@ describe("the drafts of a project", () => {
   let app: INestApplication;
   let db: Db;
   const api = () => request(app.getHttpServer());
-  const author = { name: "Ada", email: "ada@example.com" };
+  /** Who the commit is signed by: the account of the request, never a name that is sent. */
+  const author = { name: TEST_ACCOUNT.name, email: TEST_ACCOUNT.email };
 
   /** A project with its starter monorepo on main, and the head of main. */
   async function started() {
@@ -5655,7 +5656,7 @@ describe("the drafts of a project", () => {
     expect(over.body.message).toEqual(["content: 2 MB at most"]);
   });
 
-  it("commits the drafts checked, with the author given, and keeps the others", async () => {
+  it("commits the drafts checked, signed by the account, and keeps the others", async () => {
     const { id, head } = await started();
     const readme = await read(id, "README.md");
     await save(id, {
@@ -5680,7 +5681,6 @@ describe("the drafts of a project", () => {
       .send({
         branch: "main",
         message: "docs: le README",
-        author,
         paths: ["README.md", "turbo.json"],
       })
       .expect(201);
@@ -5738,7 +5738,7 @@ describe("the drafts of a project", () => {
 
     const { body } = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "feat: la facturation", author, paths })
+      .send({ branch: "main", message: "feat: la facturation", paths })
       .expect(201);
     const committed = [
       "billing/pdf/invoice.ts",
@@ -5782,7 +5782,7 @@ describe("the drafts of a project", () => {
     }).expect(200);
     const added = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "feat: invoice", author, paths: ["billing/invoice.ts"] })
+      .send({ branch: "main", message: "feat: invoice", paths: ["billing/invoice.ts"] })
       .expect(201);
     expect(changesOf()).toEqual(
       expect.arrayContaining([
@@ -5801,7 +5801,7 @@ describe("the drafts of a project", () => {
     }).expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "chore: no invoice", author, paths: ["billing/invoice.ts"] })
+      .send({ branch: "main", message: "chore: no invoice", paths: ["billing/invoice.ts"] })
       .expect(201);
     expect(changesOf()).toEqual(
       expect.arrayContaining([
@@ -5838,7 +5838,7 @@ describe("the drafts of a project", () => {
     }).expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "docs: notes", author, paths: ["notes.md"] })
+      .send({ branch: "main", message: "docs: notes", paths: ["notes.md"] })
       .expect(201);
     const changes = executor.commits.at(-1)!.changes;
     expect(changes).toEqual(
@@ -5875,7 +5875,7 @@ describe("the drafts of a project", () => {
     }).expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "chore: no order", author, paths: ["orders/order.ts"] })
+      .send({ branch: "main", message: "chore: no order", paths: ["orders/order.ts"] })
       .expect(201);
     expect(executor.commits.at(-1)!.changes).toEqual([{ path: "orders/order.ts", content: null }]);
   });
@@ -5901,7 +5901,6 @@ describe("the drafts of a project", () => {
       .send({
         branch: "main",
         message: "chore: drop old",
-        author,
         paths: ["old/a.md", "old/b.md"],
       })
       .expect(201);
@@ -5936,7 +5935,7 @@ describe("the drafts of a project", () => {
     expect(listed.body.drafts[0]).toMatchObject({ path: "README.md", stale: true });
     const stale = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "Mine", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(409);
     expect(stale.body.problem).toBe("draft_stale");
 
@@ -5948,7 +5947,7 @@ describe("the drafts of a project", () => {
     expect(merged.body.draft.content).toContain("<<<<<<< Your draft");
     const conflicted = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "Mine", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(409);
     expect(conflicted.body.problem).toBe("draft_conflicts");
 
@@ -5961,7 +5960,7 @@ describe("the drafts of a project", () => {
     }).expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "Mine", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(201);
     expect((await read(id, "README.md")).content).toBe("# Les deux\n");
   });
@@ -5994,6 +5993,27 @@ describe("the drafts of a project", () => {
     expect(listed.body.drafts[0]).toMatchObject({ kind: "added", stale: false });
   });
 
+  it("signs a commit with the account, whatever author the request names", async () => {
+    const { id, head } = await started();
+    const readme = await read(id, "README.md");
+    await save(id, {
+      path: "README.md",
+      content: "# Signé\n",
+      base: head,
+      baseSha: readme.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "docs: signed",
+        author: { name: "Someone else", email: "else@example.com" },
+        paths: ["README.md"],
+      })
+      .expect(201);
+    expect(executor.commits.at(-1)).toMatchObject({ message: "docs: signed", author });
+  });
+
   it("refuses what is not a draft of the repository", async () => {
     const { id, head } = await started();
     for (const path of ["../x", "/etc/passwd", "a/.git/config", "-x", "a\\b"]) {
@@ -6005,9 +6025,8 @@ describe("the drafts of a project", () => {
       .send({ branch: "-x", path: "a.ts", content: "x", base: head, baseSha: null })
       .expect(400);
     for (const body of [
-      { message: " ", author, paths: ["a.ts"] },
-      { message: "m", author: { name: "Ada", email: "pas une adresse" }, paths: ["a.ts"] },
-      { message: "m", author, paths: [] },
+      { message: " ", paths: ["a.ts"] },
+      { message: "m", paths: [] },
     ]) {
       await api()
         .post(`/projects/${id}/repository/commits`)
@@ -6016,7 +6035,7 @@ describe("the drafts of a project", () => {
     }
     const missing = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "m", author, paths: ["nope.ts"] })
+      .send({ branch: "main", message: "m", paths: ["nope.ts"] })
       .expect(404);
     expect(missing.body.problem).toBe("not_found");
   });
@@ -6795,7 +6814,7 @@ describe("the drafts of a project", () => {
 
       const committed = await api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message: "Nouveau logo", author, paths: ["logo.png"] })
+        .send({ branch: "main", message: "Nouveau logo", paths: ["logo.png"] })
         .expect(201);
       expect(executor.textAt(id, committed.body.commit, "logo.png")).toEqual(OTHER);
       expect((await listed(id)).drafts).toEqual([]);
@@ -6850,7 +6869,7 @@ describe("the drafts of a project", () => {
       expect((await listed(id)).drafts).toMatchObject([{ path: "logo.png", stale: true }]);
       await api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message: "Mon logo", author, paths: ["logo.png"] })
+        .send({ branch: "main", message: "Mon logo", paths: ["logo.png"] })
         .expect(409);
 
       const merged = await api()
@@ -6869,7 +6888,7 @@ describe("the drafts of a project", () => {
       });
       const committed = await api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message: "Mon logo", author, paths: ["logo.png"] })
+        .send({ branch: "main", message: "Mon logo", paths: ["logo.png"] })
         .expect(201);
       expect(executor.textAt(id, committed.body.commit, "logo.png")).toEqual(OTHER);
 
@@ -6962,7 +6981,6 @@ describe("the protected branches of a project", () => {
   let app: INestApplication;
   let db: Db;
   const api = () => request(app.getHttpServer());
-  const author = { name: "Ada", email: "ada@example.com" };
 
   async function started() {
     const { body } = await api()
@@ -7109,7 +7127,7 @@ describe("the protected branches of a project", () => {
     const commit = (message: string) =>
       api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message, author, paths: ["README.md"] });
+        .send({ branch: "main", message, paths: ["README.md"] });
     const convention = (body: object) =>
       api().put(`/projects/${id}/repository/commit-convention`).send(body);
 
@@ -7202,7 +7220,7 @@ describe("the protected branches of a project", () => {
       .expect(409);
     const committed = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "m", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "m", paths: ["README.md"] })
       .expect(409);
     expect(committed.body.problem).toBe("branch_protected");
     expect(executor.commits).toHaveLength(1);
@@ -7957,8 +7975,6 @@ describe("the Dev of a project", () => {
   let db: Db;
   const api = () => request(app.getHttpServer());
   const SITE = { slug: "site", name: "Site", type: "web" } as const;
-  const author = { name: "Ada", email: "ada@example.com" };
-
   /** A project with an API and a web app, and its repository unless asked otherwise. */
   async function project({ repository = true } = {}) {
     const { body } = await api()
@@ -8023,7 +8039,7 @@ describe("the Dev of a project", () => {
       .expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch, message: "m", author, paths: ["README.md"] })
+      .send({ branch, message: "m", paths: ["README.md"] })
       .expect(201);
   }
 
@@ -9831,7 +9847,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
   let db: Db;
   const api = () => request(app.getHttpServer());
   const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
+  /** Who signs a merge: the account of the request, never a name that is sent. */
+  const merger = { name: TEST_ACCOUNT.name, email: TEST_ACCOUNT.email };
 
   /** A project whose repository starts on `main`, with `dev` at its head; linked to `remote` if given. */
   async function project(remote?: string) {
@@ -9887,7 +9904,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       .post(`/projects/${id}/branch-merges?${pair(source, target)}`)
       .send({
         expected: expected ?? { source: head(id, source), target: head(id, target) },
-        author: grace,
       });
 
   /** The body of an answer, once its status is the one expected. */
@@ -9932,7 +9948,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
     const merged = await api()
       .post(`/projects/${id}/branch-merges?${pair}`)
-      .send({ expected: { source: head(id, "dev"), target: head(id, "main") }, author: grace })
+      .send({ expected: { source: head(id, "dev"), target: head(id, "main") } })
       .expect(200);
     expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
     expect(head(id, "main")).toBe(head(id, "dev"));
@@ -9945,7 +9961,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     await change(id, "dev", { "README.md": "dev 2\n" }, "Change it again");
     await api()
       .post(`/projects/${id}/branch-merges?source=dev&target=main`)
-      .send({ expected: { source: head(id, "main"), target: stale }, author: grace })
+      .send({ expected: { source: head(id, "main"), target: stale } })
       .expect(409);
     expect(head(id, "main")).toBe(stale);
   });
@@ -10105,7 +10121,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         expected: { source: before.dev, target: before.main },
         // As git names a merge, which the conventions of commit titles leave alone.
         message: "Merge branch 'dev' into main\n",
-        author: grace,
+        author: merger,
       }),
     ]);
     const files = await executor.fileList(id, "main");
@@ -10234,7 +10250,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       ];
       const resolved = await api()
         .post(conflicts(id))
-        .send({ expected: before, author: grace, files })
+        .send({ expected: before, files })
         .expect(201);
       expect(resolved.body).toEqual({ branch: "dev", commit: head(id, "dev") });
       expect(head(id, "main")).toBe(before.target);
@@ -10244,7 +10260,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(compared.body).toMatchObject({ state: "fast_forward", conflicts: [] });
       expect(compared.body.commits.items[0]).toMatchObject({
         subject: "Merge branch 'main' into dev",
-        author: grace,
+        author: merger,
       });
       // A table among them: its migration, then the checks of the commit.
       const written = executor.migrations.filter((migration) => migration.branch === "dev");
@@ -10260,7 +10276,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     it("refuses a file left out, git's marks left in a text, a branch that moved, and a body that says both", async () => {
       const id = await apart();
       const send = (files: unknown[], expected = heads(id)) =>
-        api().post(conflicts(id)).send({ expected, author: grace, files });
+        api().post(conflicts(id)).send({ expected, files });
       const table = { path: TABLE, keep: "source" };
       const left = await send([table]).expect(409);
       expect(left.body).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
@@ -10298,7 +10314,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         .post(conflicts(id))
         .send({
           expected: heads(id),
-          author: grace,
           files: [
             { path: "a.ts", keep: "source" },
             { path: TABLE, keep: "source" },
@@ -10440,7 +10455,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const update = (id: string, code: ToolCode, files: object[] = []) =>
       api()
         .post(`/projects/${id}/repository/tool-code`)
-        .send({ branch: code.branch, head: code.head, ...code.merge, files, author: grace });
+        .send({ branch: code.branch, head: code.head, ...code.merge, files });
 
     /** What an older tool wrote in the starter of a project, where it differs from today's. */
     function older(id: string, files: Record<string, string | null>) {

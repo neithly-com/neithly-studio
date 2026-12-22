@@ -372,13 +372,13 @@ describe("the data of the admin API", () => {
       ]),
     ).toEqual(["a-plain", "b-50%_off"]);
 
-    // At most 4 levels, and a group has a filter.
+    // At most 5 levels, and a group has a filter.
     let deep: unknown = { column: "label", op: "notNull" };
-    for (let level = 0; level < 5; level++) deep = { all: [deep] };
+    for (let level = 0; level < 6; level++) deep = { all: [deep] };
     const tooDeep = await rowsOf("admin_probe_items", { filter: JSON.stringify([deep]) }).expect(
       400,
     );
-    expect(tooDeep.body.message).toBe("Filters grouped over 4 levels deep");
+    expect(tooDeep.body.message).toBe("Filters grouped over 5 levels deep");
     await rowsOf("admin_probe_items", { filter: JSON.stringify([{ any: [] }]) }).expect(400);
   });
 

@@ -31,7 +31,7 @@ function AccountPage() {
     <>
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
-      <PageBody width="narrow" className="gap-6">
+      <PageBody width="form" className="gap-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="min-w-0 grow basis-56">
             <PageHeading>{title}</PageHeading>

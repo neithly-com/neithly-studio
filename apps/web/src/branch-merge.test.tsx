@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
-import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -151,8 +150,6 @@ describe("merging the branch worked on from its menu", () => {
     const merge = dialog.getByRole("button", { name: "Fusionner", exact: true });
     await expect.element(merge).toBeDisabled();
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada Lovelace");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.test");
     await merge.click();
 
     await expect.element(dialog).not.toBeInTheDocument();
@@ -160,6 +157,8 @@ describe("merging the branch worked on from its menu", () => {
     expect(sent[0]!.query.get("source")).toBe("dev");
     expect(sent[0]!.query.get("target")).toBe("main");
     expect(sent[0]!.body).toMatchObject({ expected: { source: HEAD, target: OTHER } });
+    // The account signs the merge: the dialog asks no name, and sends none.
+    expect(sent[0]!.body).not.toHaveProperty("author");
   });
 
   it("lists the files in conflict and merges nothing", async () => {
@@ -177,8 +176,7 @@ describe("merging the branch worked on from its menu", () => {
 
   it("settles the files in conflict on the source, then lets the merge go", async () => {
     reset("conflicts", [ORDERS]);
-    setPreferences({ author: { name: "Ada Lovelace", email: "ada@example.test" } });
-    const screen = await renderApp("/projects/boutique/editor", { keepPreferences: true });
+    const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
     await dialog.getByRole("button", { name: "Régler les conflits" }).click();
     const settle = screen.getByRole("dialog", { name: "Régler les conflits entre dev et main" });

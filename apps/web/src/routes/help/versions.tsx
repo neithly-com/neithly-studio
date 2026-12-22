@@ -25,7 +25,7 @@ function VersionsHelp() {
     <>
       <PageTitle parts={[t("help.versions.title"), t("help.title")]} />
       <PageHeader crumbs={[{ label: t("help.title") }, { label: t("help.versions.name") }]} />
-      <PageBody width="narrow" className="gap-4">
+      <PageBody width="form" className="gap-4">
         <PageHeading>{t("help.versions.title")}</PageHeading>
         <Markdown source={textIn(i18n.language) ?? textIn(SOURCE_LANGUAGE) ?? ""} level={2} />
       </PageBody>
