@@ -24,12 +24,6 @@
   "stale": "The extensions could not be refreshed: this list may be out of date.",
   "unread_one": "The applications of {{count}} project could not be read: they are not counted.",
   "unread_other": "The applications of {{count}} projects could not be read: they are not counted.",
-  "sections": {
-    "project": "Used by {{name}}",
-    "projectNone": "No application of {{name}} uses an extension yet.",
-    "others": "Other extensions of the instance",
-    "projectNoMatch": "None of those {{name}} uses matches these filters."
-  },
   "tier": {
     "official": "Official",
     "community": "Community"
@@ -47,6 +41,7 @@
     "applications_other": "{{count}} applications",
     "projects_one": "{{count}} project",
     "projects_other": "{{count}} projects",
+    "inProject": "Used by this project",
     "unused": "Not used"
   },
   "panel": {

@@ -130,7 +130,6 @@ describe("the branch menu of the editor", () => {
       "feature/notify, branche de travail",
       "Dossier feature/",
       "feature/invoices-pdf",
-      "feature/notify, branche de travail",
       "Dossier fix/, 2 branches",
       "release",
       "dev, par défaut, Local",
@@ -279,11 +278,14 @@ describe("the branch menu of the editor", () => {
       .toBeVisible();
     expect(created).toEqual([{ name: "feature/receipts", from: "dev" }]);
     await expect.element(dialog).not.toBeInTheDocument();
-    // Read again, the repository has it: in its folder.
+    // Read again, the repository has it: held, so pinned above and not repeated in its folder.
     const again = await openMenu(screen, "feature/receipts");
     await expect
-      .element(again.getByRole("option", { name: "feature/receipts, branche de travail" }).nth(1))
+      .element(again.getByRole("option", { name: "feature/receipts, branche de travail" }))
       .toBeVisible();
+    expect(
+      again.getByRole("option", { name: "feature/receipts, branche de travail" }).elements(),
+    ).toHaveLength(1);
   });
 
   // A project the tool made has the code it started with on its default branch: a branch made from

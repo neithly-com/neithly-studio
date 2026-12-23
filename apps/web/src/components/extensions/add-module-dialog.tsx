@@ -256,11 +256,25 @@ function AddForm(props: FormProps) {
         branch={branch}
         read={read.data}
         installed={installed}
-        initialApps={installed?.apps ?? []}
+        initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
         initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
       />
     </>
   );
+}
+
+/**
+ * A first add to a project with a single application the module fits: nothing else to choose, so it
+ * starts checked. With several, or none that fits, nothing is checked.
+ */
+function onlyFitting(
+  read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>,
+  extension: FormProps["extension"],
+): string[] {
+  if (read.applications.length !== 1) return [];
+  const [only] = read.applications;
+  const kind = only ? read.kinds[only.id] : undefined;
+  return only && kind !== undefined && extension.targets.includes(kind) ? [only.slug] : [];
 }
 
 function Choices({

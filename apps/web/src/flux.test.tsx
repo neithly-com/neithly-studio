@@ -712,6 +712,20 @@ describe("the Flux as a graph (#539)", () => {
       .toHaveClass("opacity-40");
   });
 
+  it("fits the whole graph in its frame, never under 50 %, and goes back to its top left", async () => {
+    const screen = await renderApp(page);
+    const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });
+    await expect.element(canvas).toBeVisible();
+    const box = canvas.element() as HTMLElement;
+    // Scrolled away, then fitted: back where the graph starts.
+    box.scrollTo({ left: 20, top: 20 });
+    await screen.getByRole("button", { name: "Ajuster le graphe à son cadre" }).click();
+    await expect.poll(() => [box.scrollLeft, box.scrollTop]).toEqual([0, 0]);
+    const zoom = Number.parseInt(screen.getByText(/^\d+ %$/).element().textContent ?? "0", 10);
+    expect(zoom).toBeGreaterThanOrEqual(50);
+    expect(zoom).toBeLessThanOrEqual(100);
+  });
+
   it("zooms in and out, back to 100 %, by its buttons and its keys", async () => {
     const screen = await renderApp(page);
     const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });

@@ -25,12 +25,6 @@
   "unread_one": "Les applications de {{count}} projet n'ont pas pu être lues : elles ne sont pas comptées.",
   "unread_many": "Les applications de {{count}} projets n'ont pas pu être lues : elles ne sont pas comptées.",
   "unread_other": "Les applications de {{count}} projets n'ont pas pu être lues : elles ne sont pas comptées.",
-  "sections": {
-    "project": "Utilisées par {{name}}",
-    "projectNone": "Aucune application de {{name}} n'utilise encore d'extension.",
-    "others": "Autres extensions de l'instance",
-    "projectNoMatch": "Aucune de celles qu'utilise {{name}} ne correspond à ces filtres."
-  },
   "tier": {
     "official": "Officielle",
     "community": "Communautaire"
@@ -50,6 +44,7 @@
     "projects_one": "{{count}} projet",
     "projects_many": "{{count}} projets",
     "projects_other": "{{count}} projets",
+    "inProject": "Utilisée par ce projet",
     "unused": "Pas utilisée"
   },
   "panel": {

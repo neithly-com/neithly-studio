@@ -1,6 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { Link, type LinkProps, useMatch, useParams } from "@tanstack/react-router";
+import { Link, type LinkProps, useLocation, useMatch, useParams } from "@tanstack/react-router";
 import {
   Activity,
   AppWindow,
@@ -87,23 +87,34 @@ export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
 /**
  * The project and the environment the sidebar is about: those of the page, else the last ones
  * visited, else the first project and its Dev. A page with no environment keeps the one visited
- * last, but the list of the projects, which is about none of them: the project is left there. A
- * page of a project that is not there (`unknown`) is about none either.
+ * last, but the list of the projects, which is about none of them: the project is left there. So is
+ * New project, and Extensions unless its link names one (`?project=`). A page of a project that is
+ * not there (`unknown`) is about none either.
  */
 export function useSidebarPlace() {
   const projects = useListProjects();
   const slugs = useParams({ strict: false }) as { project?: string; environment?: string };
   const last = usePreference((preferences) => preferences.lastPlace);
   const onList = useMatch({ from: "/", shouldThrow: false }) !== undefined;
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const asked = useLocation({
+    select: (location) => (location.search as { project?: string }).project,
+  });
+  // A page of the platform, none of a project's: New project is about none; the extensions are
+  // about the one their link names (`?project=`), else none.
+  const onNew = pathname.startsWith("/projects/new");
+  const onExtensions = pathname.startsWith("/extensions");
+  const wanted = slugs.project ?? (onExtensions ? asked : undefined);
+  const aboutNone = onList || onNew || (onExtensions && asked === undefined);
   const list = projects.data?.projects ?? [];
   const unknown =
     projects.data !== undefined &&
-    slugs.project !== undefined &&
-    !list.some((candidate) => candidate.slug === slugs.project || candidate.id === slugs.project);
+    wanted !== undefined &&
+    !list.some((candidate) => candidate.slug === wanted || candidate.id === wanted);
   const project =
-    onList || unknown
+    aboutNone || unknown
       ? undefined
-      : (list.find((candidate) => candidate.slug === slugs.project) ??
+      : (list.find((candidate) => candidate.slug === wanted) ??
         list.find((candidate) => candidate.slug === last?.project) ??
         list[0]);
   const environment =

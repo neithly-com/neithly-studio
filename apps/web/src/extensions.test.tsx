@@ -269,14 +269,18 @@ describe("the extensions page", () => {
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
   });
 
-  it("puts the extensions of the project open first, from the same link", async () => {
+  it("keeps one order under a project, and says on the card which extensions it uses", async () => {
     const screen = await renderApp("/projects/boutique");
     await screen.getByRole("link", { name: "Extensions", exact: true }).click();
 
-    const own = screen.getByRole("region", { name: "Utilisées par Boutique" });
-    await expect.element(own.getByRole("link", { name: "FastAPI" })).toBeVisible();
-    const others = screen.getByRole("region", { name: "Autres extensions de l'instance" });
-    await expect.element(others.getByRole("link", { name: "Django" })).toBeVisible();
+    // By name, as with no project: no section of its own, nothing moves.
+    await expect.element(screen.getByRole("link", { name: "FastAPI" })).toBeVisible();
+    const names = screen
+      .getByRole("heading", { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent);
+    expect(names.indexOf("Django")).toBeLessThan(names.indexOf("FastAPI"));
+    expect(screen.getByText("Utilisée par ce projet").elements()).toHaveLength(1);
     expect(screen.router.state.location.search).toMatchObject({ project: "boutique" });
   });
 });
@@ -681,6 +685,39 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByRole("link", { name: "Ouvrir la branche dans l'éditeur" }))
       .toBeVisible();
+  });
+
+  const withOneApplication = (kinds: Record<string, string>) => {
+    const only = { ...read, applications: read.applications.slice(0, 1), kinds };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(only)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+  };
+
+  it("starts with the only application checked when the module fits it", async () => {
+    withOneApplication({ [MAIN_API]: "nestjs" });
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    // Nothing else to choose: checked, so the add is open at once.
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .toBeEnabled();
+  });
+
+  it("starts with none checked when the only application is of a kind the module is not for", async () => {
+    withOneApplication({ [MAIN_API]: "vite" });
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .toBeDisabled();
   });
 
   it("says what it plugs into, and among which extensions of the application", async () => {
@@ -1117,14 +1154,19 @@ describe("adding a module to a project", () => {
     await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
   });
 
-  it("is about the project of the sidebar when its address names none (G21)", async () => {
+  it("asks to open a project when its address names none, whatever was visited before (G21)", async () => {
     worker.use(
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
       getGetRepositoryMockHandler(noRepository),
     );
     const screen = await renderApp("/extensions/basic-auth");
-    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
-    await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
+    // The sidebar is about no project there: the one to add to is chosen first.
+    await expect
+      .element(screen.getByText("Ouvrez un projet pour ajouter ce module à ses applications."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }))
+      .not.toBeInTheDocument();
   });
 });
 
