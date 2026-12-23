@@ -236,7 +236,9 @@ describe("the extensions of the instance", () => {
           .gitHub,
         installed,
       ).extensions.install({ repository, folder: "", ref: "main" });
-    await install("neithly-com/nocode-platform-extensions", "1.0.0");
+    const before = await install("neithly-com/nocode-platform-extensions", "1.0.0");
+    // What an earlier install wrote is shown under today's name, without installing again.
+    expect(before.source.repository).toBe("neithly-com/neithly-studio-extensions");
     const updated = await install("neithly-com/neithly-studio-extensions", "1.1.0");
     expect(updated.version).toBe("1.1.0");
     expect(updated.source.repository).toBe("neithly-com/neithly-studio-extensions");
