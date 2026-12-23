@@ -53,6 +53,8 @@ import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import type { OpenProblems } from "#src/components/problems/listed";
+import { ProblemsMenu } from "#src/components/problems/problems-menu";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SearchPanel, type SearchRequest } from "#src/components/search-panel";
 import { TestMode } from "#src/components/test-mode/test-mode";
@@ -204,6 +206,10 @@ export function EditorWorkspace({
       key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), count] as const] : [],
     ),
   );
+  // The problems of the file open, as its pane has them.
+  const [openProblems, setOpenProblems] = useState<OpenProblems>();
+  const takeProblems = (file: string, next: OpenProblems | undefined) =>
+    setOpenProblems((current) => next ?? (current?.path === file ? undefined : current));
   const countErrors = (file: string, count: number) =>
     setErrorsBy((current) => {
       const key = `${branch}\u0000${file}`;
@@ -502,6 +508,13 @@ export function EditorWorkspace({
             // a narrow bar: they then keep their icon, their name still said.
             className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
+            <ProblemsMenu
+              projectId={project.id}
+              branch={branch}
+              path={path}
+              open={openProblems}
+              onOpen={onOpen}
+            />
             <ActivityMenu>
               <ChecksStatus projectId={project.id} branch={branch} />
               <TestsStatus projectId={project.id} branch={branch} />
@@ -720,6 +733,7 @@ export function EditorWorkspace({
               onArrived={onArrived}
               onOpen={onOpen}
               onErrors={countErrors}
+              onProblems={takeProblems}
             />
           </PaneLife>
         ) : path ? (

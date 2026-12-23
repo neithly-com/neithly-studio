@@ -18,6 +18,7 @@ import {
   tableReferenceOf,
   toolNames,
   turnProblems,
+  type Problem,
 } from "@repo/element-index";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,8 +36,6 @@ import {
   GitMerge,
   List,
   LoaderCircle,
-  Lock,
-  TriangleAlert,
   RefreshCw,
   Search,
   Table,
@@ -115,7 +114,7 @@ import type {
   ValuesContext,
 } from "#src/components/organigram/part-values";
 import { Pile } from "#src/components/organigram/pile";
-import { PartName, ProblemsContext } from "#src/components/organigram/problem-mark";
+import { partHolding, partName, ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
 import { RouteField } from "#src/components/organigram/route-field";
 import { StartField } from "#src/components/organigram/start-field";
@@ -130,6 +129,7 @@ import {
   type MakeWorkflowEdit,
   WorkflowSettings,
 } from "#src/components/organigram/workflow-settings";
+import { type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
@@ -178,7 +178,7 @@ import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
 import { useNow } from "#src/lib/time";
-import { useToast } from "#src/lib/toasts";
+import { hideToast, showToast, useToast } from "#src/lib/toasts";
 import { copyText } from "#src/lib/ui/clipboard";
 import { handOffFocus } from "#src/lib/ui/focus";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
@@ -282,6 +282,7 @@ export function FilePane({
   onArrived,
   onOpen,
   onErrors,
+  onProblems,
 }: {
   project: Project;
   branch: string;
@@ -302,6 +303,8 @@ export function FilePane({
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: number) => void) | undefined;
+  /** The problems of this file, for the list of the top bar; none once the pane is gone. */
+  onProblems?: ((path: string, open: OpenProblems | undefined) => void) | undefined;
 }) {
   const { t } = useTranslation(["editor", "workflows", "common", "repository"]);
   const queryClient = useQueryClient();
@@ -585,8 +588,6 @@ export function FilePane({
   // the menu of the code (R49): its text says which, in a toast.
   const router = useRouter();
   const [linkCopied, setLinkCopied] = useState<string>();
-  // Why the fix of a warning could not be made, said beside its button.
-  const [protectRefused, setProtectRefused] = useState<string>();
   const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
     const link = router.buildLocation(
       projectEditorLink(project.slug, {
@@ -773,6 +774,119 @@ export function FilePane({
   useEffect(() => {
     showCodeNow.current = showCode;
   });
+  // The problems of the file go to the list of the top bar, with what the pane does for each.
+  const found = [
+    ...[...(elementFile?.problems ?? []), ...hidden].map((problem) => ({
+      problem,
+      action: undefined,
+    })),
+    ...gaps.map(({ problem, missing }) => ({
+      problem,
+      // `defineWorkflow` takes no list of events to write it in.
+      action:
+        missing && workflow?.kind === "workflow" && workflow.form !== "define"
+          ? {
+              label: t("file.addTo", { field: missing.field }),
+              run: () => void visual.edit({ kind: "workflow-declares", workflow: 0, ...missing }),
+            }
+          : undefined,
+    })),
+    ...turns.map((problem) => {
+      const { protect } = problem;
+      if (protect) {
+        // The parts from the read to the write in a block that waits for its turn (ADR 0078).
+        const run = () => {
+          const { at, last, scope, value } = protect;
+          void visual
+            .edit({
+              kind: "wrap",
+              at,
+              last,
+              in: "transaction",
+              key: "save",
+              lock: { scope, value },
+            })
+            .then((refused) => {
+              if (refused === undefined) return;
+              const key = `protect:${path}`;
+              const close = () => hideToast(key);
+              showToast(key, {
+                text: refused,
+                tone: "error",
+                closeLabel: t("problems.close"),
+                onClose: close,
+              });
+            });
+        };
+        return {
+          problem,
+          action: { label: t("file.protect"), hint: t("file.protectHint"), run },
+        };
+      }
+      // Only for a setting that names no field: the others are mended in the code.
+      return {
+        problem,
+        action:
+          problem.code === "one-at-a-time-unknown-field"
+            ? { label: t("workflows:oneAtATime.open"), run: () => showTab("settings") }
+            : undefined,
+      };
+    }),
+    ...ofProject.map((problem) => ({ problem: problem as Problem, action: undefined })),
+  ].map(({ problem, action }) => {
+    const part = outline && partHolding(outline.nodes, problem.at);
+    return {
+      at: problem.at,
+      part,
+      run: action?.run,
+      listed: {
+        key: problemKey(problem),
+        severity: problem.severity,
+        said: saidText(problem),
+        where: part && partName(part),
+        line: problem.at?.line,
+        ...(action
+          ? {
+              action: {
+                label: action.label,
+                hint: "hint" in action ? action.hint : undefined,
+                disabled: locked,
+              },
+            }
+          : {}),
+      },
+    };
+  });
+  const latestFound = useRef(found);
+  const goTo = (key: string) => {
+    const one = latestFound.current.find((each) => each.listed.key === key);
+    if (!one?.at) return;
+    if (!one.part || view === "code") {
+      showCode(one.at.line, 0);
+      return;
+    }
+    setTab("steps");
+    if (!chosen || nodeId(chosen) !== nodeId(one.part)) visual.choose(one.part);
+  };
+  const goToLatest = useRef(goTo);
+  useEffect(() => {
+    latestFound.current = found;
+    goToLatest.current = goTo;
+  });
+  const said = JSON.stringify(found.map((one) => one.listed));
+  const report = useEffectEvent(() => {
+    onProblems?.(path, {
+      path,
+      list: found.map((one) => one.listed),
+      go: (key) => goToLatest.current(key),
+      run: (key) => latestFound.current.find((each) => each.listed.key === key)?.run?.(),
+    });
+  });
+  const leave = useEffectEvent(() => onProblems?.(path, undefined));
+  useEffect(() => {
+    report();
+  }, [said]);
+  useEffect(() => () => leave(), []);
   // The constants the pills of the schemas name (P12 A), and the way to their declaration: here,
   // or in the file they are imported from.
   const constants = useConstants({ projectId: project.id, branch, path, outline });
@@ -2247,84 +2361,6 @@ export function FilePane({
       ) : (
         conflicted && <Notice key="conflicts">{t("file.conflicts")}</Notice>
       )}
-      {[...(elementFile?.problems ?? []), ...hidden].map((problem) => (
-        <Notice key={`${problem.code}:${problem.at?.from ?? 0}`}>
-          {/* Which part of the organigramme it is, as its row names it. */}
-          {outline && <PartName outline={outline} problem={problem} />}
-          {saidText(problem)}
-        </Notice>
-      ))}
-      {gaps.map(({ problem, missing }) => (
-        <Notice key={problem.message}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{saidText(problem)}</span>
-            {/* `defineWorkflow` takes no list of events to write it in. */}
-            {missing && workflow?.kind === "workflow" && workflow.form !== "define" && (
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={locked}
-                onClick={() => visual.edit({ kind: "workflow-declares", workflow: 0, ...missing })}
-              >
-                {t("file.addTo", { field: missing.field })}
-              </Button>
-            )}
-          </div>
-        </Notice>
-      ))}
-      {turns.map((problem) => (
-        <Notice key={problem.message}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>
-              {problem.protect && (
-                <TriangleAlert
-                  aria-hidden
-                  className="mr-2 inline size-4 align-[-3px] text-amber-500"
-                />
-              )}
-              {saidText(problem)}
-            </span>
-            {/* The parts from the read to the write in a block that waits for its turn (ADR 0078). */}
-            {problem.protect && (
-              <Button
-                variant="default"
-                size="xs"
-                disabled={locked}
-                onClick={() => {
-                  const { at, last, scope, value } = problem.protect!;
-                  void visual
-                    .edit({
-                      kind: "wrap",
-                      at,
-                      last,
-                      in: "transaction",
-                      key: "save",
-                      lock: { scope, value },
-                    })
-                    .then(setProtectRefused);
-                }}
-              >
-                <Lock aria-hidden /> {t("file.protect")}
-              </Button>
-            )}
-            {problem.protect && (
-              <span className="text-xs text-muted-foreground">{t("file.protectHint")}</span>
-            )}
-            {problem.protect && protectRefused && (
-              <span className="text-destructive">{protectRefused}</span>
-            )}
-            {/* Only for a setting that names no field: the others are mended in the code. */}
-            {tab !== "settings" && problem.code === "one-at-a-time-unknown-field" && (
-              <Button variant="outline" size="xs" onClick={() => showTab("settings")}>
-                {t("workflows:oneAtATime.open")}
-              </Button>
-            )}
-          </div>
-        </Notice>
-      ))}
-      {ofProject.map((problem) => (
-        <Notice key={problem.message}>{saidText(problem)}</Notice>
-      ))}
       {keptVersion !== undefined && (
         <Notice info>
           {t("file.keptVersion", { version: keptVersion })}{" "}

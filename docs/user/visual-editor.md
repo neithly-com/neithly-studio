@@ -13,6 +13,7 @@ Functions and controllers have the same views, to read only: pick a step or a ro
 - **Click** a node to open its drawer. Groups of settings fold when you click their title.
 - **Right-click** it (or press the menu key) to **Open**, **Rename**, **See in the code** or **Delete**.
 - A small mark flags a problem: red for an error, amber for a warning. Hover to read it.
+- The top bar counts the errors and warnings of the whole branch. Click the count to list them by file, the open one first: click a line to go to the place, click a file name to fold or unfold its list. Some have a button that mends them.
 - A step has a **Documentation** field, kept as `//` comments above it in the code.
 - Blocks of code show their code, with **Open in the editor**.
 

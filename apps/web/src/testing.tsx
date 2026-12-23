@@ -363,3 +363,9 @@ export async function optionsOf(field: Locator) {
   await userEvent.keyboard("{Escape}");
   return rows;
 }
+
+/** Opens the list of errors and warnings from its count in the top bar. */
+export async function openProblems(screen: Awaited<ReturnType<typeof renderApp>>) {
+  await screen.getByRole("button", { name: /^Alertes et erreurs : / }).click();
+  return screen.getByRole("dialog", { name: "Alertes et erreurs" });
+}

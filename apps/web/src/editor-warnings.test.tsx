@@ -148,6 +148,29 @@ describe("the warnings of the flowchart", () => {
   });
 });
 
+describe("the list of errors and warnings", () => {
+  it("counts them in the top bar, and goes to the part of the one chosen", async () => {
+    const { screen } = await open();
+    await screen.getByRole("button", { name: /^Alertes et erreurs : .*3 alertes$/ }).click();
+    const list = screen.getByRole("dialog", { name: "Alertes et erreurs" });
+    await expect.element(list.getByText("Toute la branche main", { exact: false })).toBeVisible();
+
+    // Each file folds and opens again.
+    const file = list.getByRole("button", { name: /· ouvert/ });
+    const row = list.getByRole("button", { name: /askCarrier.*adresse/ });
+    await file.click();
+    await expect.element(file).toHaveAttribute("aria-expanded", "false");
+    await expect.element(row).not.toBeInTheDocument();
+    await file.click();
+
+    await row.click();
+    await expect.element(list).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("complementary", { name: "askCarrier · Appel HTTP" }))
+      .toBeVisible();
+  });
+});
+
 describe("an HTTP call", () => {
   it("names an application of the project, and is tried again as chosen", async () => {
     const { screen, organigram } = await open();

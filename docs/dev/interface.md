@@ -117,6 +117,9 @@ forms; this guide says how they look and respond.
 - A part dragged in the flowchart or the stack is faded where it was, a line shows where it would go
   and its block is lit. Where it cannot go, the line is red and the reason follows the pointer;
   dropped there, nothing changes. A finger scrolls the view instead, and has the menu.
+- The errors and warnings of the editor are never banners above a file: the header counts those of
+  the branch (`ProblemsMenu`, `components/problems/`), and its dialog lists them by file, the open
+  one first, each file folding, each line a way to the place, with its fix as a button.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never

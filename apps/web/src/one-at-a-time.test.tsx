@@ -6,7 +6,7 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, openProblems, renderApp } from "#src/testing";
 
 // A workflow whose runs go one at a time (ADR 0031, K19): the warning of one that would need it,
 // and its setting, in the editor.
@@ -183,14 +183,16 @@ describe("a workflow whose runs go one at a time", () => {
   it("is no longer offered to a workflow that does not use it (ADR 0060)", async () => {
     const screen = await open();
     await screen.getByRole("tab", { name: "Réglages" }).click();
-
-    await expect.element(screen.getByText("Deux demandes de book", { exact: false })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Un seul à la fois" }).query()).toBeNull();
+
+    const list = await openProblems(screen);
+    await expect.element(list.getByText("Deux demandes de book", { exact: false })).toBeVisible();
   });
 
   it("mends the warning in one click: its parts in a block that waits for its turn on the field", async () => {
     const screen = await open();
-    await screen.getByRole("button", { name: "Faire attendre la seconde" }).click();
+    const list = await openProblems(screen);
+    await list.getByRole("button", { name: "Faire attendre la seconde" }).click();
 
     await expect
       .poll(() => text, SOON)
@@ -213,10 +215,11 @@ describe("a workflow whose runs go one at a time", () => {
         : BOOKED;
     const screen = await open();
 
+    const list = await openProblems(screen);
     await expect
-      .element(screen.getByText(/^book fait passer ses runs un par un par ghost/))
+      .element(list.getByText(/^book fait passer ses runs un par un par ghost/))
       .toBeVisible();
-    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    await list.getByRole("button", { name: "Ouvrir ses réglages" }).click();
     await expect.element(screen.getByRole("combobox", { name: "Un seul à la fois" })).toBeVisible();
   });
 

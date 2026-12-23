@@ -1,0 +1,266 @@
+import { type Problem, readFile, turnProblems } from "@repo/element-index";
+import { useQueries } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, CircleAlert, TriangleAlert, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import { drafted, useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { type ListedProblem, type OpenProblems, problemKey } from "#src/components/problems/listed";
+import { Button } from "#src/components/ui/button";
+import { DialogShell } from "#src/components/ui/dialog";
+import { IconButton } from "#src/components/ui/icon-button";
+import { Segmented } from "#src/components/ui/segmented";
+import { saidText } from "#src/lib/ui/said";
+import { cn } from "#src/lib/utils";
+
+type Filter = "all" | "error" | "warning";
+
+/** A problem of a file that is not open, as its row. */
+const listed = (problem: Problem): ListedProblem => ({
+  key: problemKey(problem),
+  severity: problem.severity,
+  said: saidText(problem),
+  line: problem.at?.line,
+  ...(problem.protect ? { action: { label: "protect", disabled: false } } : {}),
+});
+
+const iconOf = (severity: "error" | "warning", className?: string) =>
+  severity === "error" ? (
+    <CircleAlert aria-hidden className={cn("size-4 flex-none text-destructive", className)} />
+  ) : (
+    <TriangleAlert aria-hidden className={cn("size-4 flex-none text-amber-500", className)} />
+  );
+
+/**
+ * The errors and warnings of the branch: a count in the top bar, and the list of them, each a way
+ * to where it is. The open file says its own as typed (`open`); another one with a draft is read
+ * from it, the others are as the branch has them.
+ */
+export function ProblemsMenu({
+  projectId,
+  branch,
+  path,
+  open,
+  onOpen,
+}: {
+  projectId: string;
+  branch: string;
+  /** The file open in the editor. */
+  path: string | undefined;
+  open: OpenProblems | undefined;
+  onOpen: (path: string) => void;
+}) {
+  const { t } = useTranslation("editor");
+  const [shown, setShown] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  // The files folded in the list, kept as the dialog closes and opens again.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const fold = (file: string) =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(file)) next.add(file);
+      return next;
+    });
+  const index = useIndexWithDrafts(projectId, branch);
+  const changed = useMemo(
+    () => (index.drafts?.drafts ?? []).filter((draft) => /\.tsx?$/.test(draft.path)),
+    [index.drafts],
+  );
+  const read = useQueries({
+    queries: changed
+      .filter((draft) => draft.kind !== "deleted" && draft.encoding === "utf-8")
+      .map((draft) =>
+        getReadDraftQueryOptions(
+          projectId,
+          { branch, path: draft.path },
+          { query: { staleTime: Number.POSITIVE_INFINITY, retry: false } },
+        ),
+      ),
+    combine: drafted,
+  });
+
+  const files = useMemo(() => {
+    const byFile = new Map<string, ListedProblem[]>();
+    const add = (file: string, problem: ListedProblem) => {
+      const list = byFile.get(file) ?? [];
+      if (!list.some((one) => one.said === problem.said && one.line === problem.line)) {
+        byFile.set(file, [...list, problem]);
+      }
+    };
+    const drafts = new Set(changed.map((draft) => draft.path));
+    for (const problem of index.data?.problems ?? []) {
+      if (!drafts.has(problem.path)) add(problem.path, listed(problem as Problem));
+    }
+    const elements = index.data?.elements ?? [];
+    for (const draft of read) {
+      if (!draft || draft.encoding !== "utf-8" || draft.content === null) continue;
+      const file = readFile(draft.path, draft.content);
+      const turns = file.elements.flatMap((element) =>
+        element.kind === "workflow" ? turnProblems(element, elements) : [],
+      );
+      for (const problem of [...file.problems, ...turns]) add(draft.path, listed(problem));
+    }
+    if (path && open?.path === path) {
+      byFile.delete(path);
+      if (open.list.length > 0) byFile.set(path, open.list);
+    }
+    return [...byFile].toSorted(
+      ([a], [b]) => Number(b === path) - Number(a === path) || a.localeCompare(b),
+    );
+  }, [index.data, changed, read, path, open]);
+
+  // Asked of a file not open yet: done once its pane has said its problems.
+  const pending = useRef<{ path: string; line: number | undefined; said: string; run: boolean }>(
+    undefined,
+  );
+  useEffect(() => {
+    const asked = pending.current;
+    if (!asked || open?.path !== asked.path) return;
+    const found = open.list.find((one) => one.said === asked.said);
+    if (!found) return;
+    pending.current = undefined;
+    if (asked.run) open.run(found.key);
+    else open.go(found.key);
+  }, [open]);
+
+  const all = files.flatMap(([, list]) => list);
+  const errors = all.filter((one) => one.severity === "error").length;
+  const warnings = all.length - errors;
+  const act = (file: string, problem: ListedProblem, run: boolean) => {
+    setShown(false);
+    if (open && file === open.path && file === path) {
+      // After the dialog gave the focus back.
+      requestAnimationFrame(() => (run ? open.run : open.go)(problem.key));
+      return;
+    }
+    pending.current = { path: file, line: problem.line, said: problem.said, run };
+    onOpen(file);
+  };
+  if (all.length === 0) return null;
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        // Its counts stay on a narrow bar, as the label of the activity does.
+        data-activity=""
+        aria-haspopup="dialog"
+        aria-label={t("problems.open", {
+          errors: t("problems.errors", { count: errors }),
+          warnings: t("problems.warnings", { count: warnings }),
+        })}
+        className="gap-3 tabular-nums"
+        onClick={() => setShown(true)}
+      >
+        {errors > 0 && (
+          <span className="flex items-center gap-1">
+            {iconOf("error")}
+            {errors}
+          </span>
+        )}
+        {warnings > 0 && (
+          <span className="flex items-center gap-1">
+            {iconOf("warning")}
+            {warnings}
+          </span>
+        )}
+      </Button>
+      <DialogShell
+        open={shown}
+        onOpenChange={setShown}
+        label={t("problems.title")}
+        placement="top"
+        className="max-w-2xl"
+      >
+        <div className="sticky top-0 flex flex-col gap-2 border-b bg-popover p-5 pb-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">{t("problems.title")}</h2>
+            <IconButton label={t("problems.close")} onClick={() => setShown(false)}>
+              <X aria-hidden />
+            </IconButton>
+          </div>
+          <p className="text-sm text-muted-foreground">{t("problems.scope", { branch })}</p>
+          <Segmented
+            label={t("problems.filter")}
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: t("problems.all", { count: all.length }) },
+              { value: "error", label: t("problems.errors", { count: errors }) },
+              { value: "warning", label: t("problems.warnings", { count: warnings }) },
+            ]}
+          />
+        </div>
+        {files.map(([file, list]) => {
+          const rows = list.filter((one) => filter === "all" || one.severity === filter);
+          if (rows.length === 0) return null;
+          return (
+            <section key={file} aria-label={file} className="border-b py-2 last:border-b-0">
+              <h3 className="px-3 font-mono text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  aria-expanded={!folded.has(file)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-muted"
+                  onClick={() => fold(file)}
+                >
+                  {folded.has(file) ? (
+                    <ChevronRight aria-hidden className="size-3.5 flex-none" />
+                  ) : (
+                    <ChevronDown aria-hidden className="size-3.5 flex-none" />
+                  )}
+                  <span className="min-w-0 flex-1 break-all">
+                    {file === path ? t("problems.opened", { file }) : file}
+                  </span>
+                  <span>{rows.length}</span>
+                </button>
+              </h3>
+              <ul hidden={folded.has(file)}>
+                {rows.map((problem) => (
+                  <li key={problem.key} className="flex items-center gap-3 px-3">
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+                      onClick={() => act(file, problem, false)}
+                    >
+                      {iconOf(problem.severity)}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        {(problem.where ?? problem.line !== undefined) && (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {problem.where ?? t("problems.line", { line: problem.line })}
+                          </span>
+                        )}
+                        <span>{problem.said}</span>
+                        {problem.action?.hint && (
+                          <span className="text-xs text-muted-foreground">
+                            {problem.action.hint}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight
+                        aria-hidden
+                        className="size-4 flex-none text-muted-foreground"
+                      />
+                    </button>
+                    {problem.action && (
+                      <Button
+                        size="xs"
+                        disabled={problem.action.disabled}
+                        onClick={() => act(file, problem, true)}
+                      >
+                        {problem.action.label === "protect"
+                          ? t("file.protect")
+                          : problem.action.label}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </DialogShell>
+    </>
+  );
+}

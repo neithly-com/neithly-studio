@@ -90,35 +90,25 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
   );
 }
 
-/** The problems whose line under the file names the part they are on, as the organigramme does. */
-const NAMED = new Set(["endless-loop", "http-no-address", "read-no-condition"]);
-
-/** The part a problem is in, before its sentence: the innermost that holds its place. */
-export function PartName({
-  outline,
-  problem,
-}: {
-  outline: { nodes: OutlineNode[] };
-  problem: { code: string; at?: { from: number; to: number } | undefined };
-}) {
-  const { at } = problem;
-  if (!at || !NAMED.has(problem.code)) return null;
+/** The node a problem is in: the innermost that holds its place. */
+export function partHolding(
+  nodes: OutlineNode[],
+  at: { from: number } | undefined,
+): OutlineNode | undefined {
+  if (!at) return undefined;
   let inner: OutlineNode | undefined;
-  walkOutline(outline.nodes, (node) => {
+  walkOutline(nodes, (node) => {
     const method = node.kind === "step" ? node.method : undefined;
     const holds = [node.at, method].some(
       (range) => range && at.from >= range.from && at.from <= range.to,
     );
     if (holds) inner = node;
   });
-  if (!inner) return null;
-  const { title, detail } = describe(inner);
-  return (
-    <>
-      <TriangleAlert aria-hidden className="mr-2 inline size-4 align-[-3px] text-amber-500" />
-      <span className="mr-2 font-mono text-xs text-muted-foreground">
-        {inner.kind === "for" ? `${title} ${detail ?? ""}` : title}
-      </span>
-    </>
-  );
+  return inner;
+}
+
+/** The name of a node, as its card says it. */
+export function partName(node: OutlineNode) {
+  const { title, detail } = describe(node);
+  return node.kind === "for" ? `${title} ${detail ?? ""}` : title;
 }

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
-import { renderApp } from "#src/testing";
+import { openProblems, renderApp } from "#src/testing";
 import {
   COUNT_CODE,
   COUNT_ORDER,
@@ -258,11 +258,12 @@ describe("an event the decorator of a workflow does not declare", () => {
   // why (test of 2026-12-15, K21).
   it("is said above the file, and added to the list from there (K21)", async () => {
     const screen = await renderApp(`/projects/boutique/editor?path=${SHIP_ORDER}`);
-    const said = screen.getByText(
+    const list = await openProblems(screen);
+    const said = list.getByText(
       "Le code de ship-order émet shipping.failed, que son décorateur ne déclare pas dans emits.",
     );
     await expect.element(said).toBeVisible();
-    await screen.getByRole("button", { name: "Ajouter à emits" }).click();
+    await list.getByRole("button", { name: "Ajouter à emits" }).click();
     await expect.element(said).not.toBeInTheDocument();
     await expect
       .poll(() => saves.at(-1))

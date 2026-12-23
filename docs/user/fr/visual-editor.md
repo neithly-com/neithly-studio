@@ -13,6 +13,7 @@ Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisi
 - **Cliquez** sur un nœud pour ouvrir son tiroir. Les groupes de réglages se replient d'un clic sur leur titre.
 - **Clic droit** (ou touche menu) pour **Ouvrir**, **Renommer**, **Voir dans le code** ou **Supprimer**.
 - Une petite marque signale un problème : rouge pour une erreur, orange pour un avertissement. Survolez-la pour le lire.
+- La barre du haut compte les erreurs et les alertes de toute la branche. Cliquez sur le compteur pour les lister par fichier, le fichier ouvert en premier : cliquez sur une ligne pour aller à l'endroit, sur un nom de fichier pour replier ou déplier sa liste. Certaines ont un bouton qui les corrige.
 - Une étape a un champ **Documentation**, gardé en commentaires `//` au-dessus d'elle dans le code.
 - Les blocs de code montrent leur code, avec **Ouvrir dans l'éditeur**.
 
