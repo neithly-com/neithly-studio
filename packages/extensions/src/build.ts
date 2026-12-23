@@ -9,11 +9,12 @@ import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from
  * evaluates it and gives what `defineExtension` returned.
  */
 
+type Label = { en: string; fr: string };
 type SettingDefinition =
-  | { type: "boolean"; default?: boolean }
-  | { type: "choice"; options: readonly string[]; default?: string }
-  | { type: "string" | "number"; env: string; default?: string | number }
-  | { type: "secret"; env: string };
+  | { type: "boolean"; default?: boolean; label?: Label }
+  | { type: "choice"; options: readonly string[]; default?: string; label?: Label }
+  | { type: "string" | "number"; env: string; default?: string | number; label?: Label }
+  | { type: "secret"; env: string; generate?: number; label?: Label };
 
 type Condition = (context: { settings: Record<string, unknown>; target: string }) => boolean;
 
@@ -77,6 +78,27 @@ function settingsFor(
           ? definition.default
           : undefined,
     ]),
+  );
+}
+
+/**
+ * The `settings` of `extension.json` that `extension.ts` says (E2): what `build` writes and `check`
+ * compares. A label the author wrote in the manifest stays when `extension.ts` gives none, since
+ * the SDK makes it optional; every other field is read from `extension.ts` alone.
+ */
+export function manifestSettings(
+  settings: BuildDefinition["settings"] = {},
+  written: unknown = {},
+): Record<string, unknown> {
+  const labels = (written ?? {}) as Record<string, { label?: unknown } | undefined>;
+  return Object.fromEntries(
+    Object.entries(settings).map(([name, definition]) => {
+      const label = definition.label ?? labels[name]?.label;
+      return [
+        name,
+        { ...definition, ...(label === undefined ? {} : { label }) } as Record<string, unknown>,
+      ];
+    }),
   );
 }
 

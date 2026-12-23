@@ -1276,6 +1276,14 @@ export function FilePane({
           fields: table.columns.map((column) => column.name),
         },
         fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+        // What each column holds as Drizzle gives it: a column read by a step is as certain as a
+        // field of the input, so one that cannot be given to the field asked is refused (H2).
+        fieldValueTypes: Object.fromEntries(
+          table.columns.flatMap((column) => {
+            const held = columnValueType(column);
+            return held ? [[column.name, held]] : [];
+          }),
+        ),
       };
     };
     return {
@@ -1285,7 +1293,10 @@ export function FilePane({
           .map((name) =>
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
-              : name.whole
+              : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
+                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
+                // « New workflow » declares it, and no step or row is typed so.
+                name.whole || name.type === "Input"
                 ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
           ),

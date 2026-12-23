@@ -191,6 +191,16 @@ describe("a manifest 2", () => {
     );
   });
 
+  it("refuses a dependency on another extension, which this version has not (E8)", () => {
+    for (const key of ["dependencies", "requires"]) {
+      const read = extensionSchema.safeParse({ ...v2, [key]: { "neithly-com/basic-auth": "^1" } });
+      expect(read.success).toBe(false);
+      expect(issuesOf(read.error!)).toMatch(
+        new RegExp(`^${key}: Extensions cannot depend on each other`),
+      );
+    }
+  });
+
   it("refuses an id without its owner, a version that is not SemVer, and files out of its folder", () => {
     for (const manifest of [
       { ...v2, id: "django" },

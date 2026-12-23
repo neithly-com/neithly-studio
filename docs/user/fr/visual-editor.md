@@ -38,7 +38,7 @@ Une valeur d'un pas est de trois sortes :
 | **Valeur fixe** | Un texte, un nombre…               |
 | **Expression**  | Du code qui calcule la valeur      |
 
-Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés.
+Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés. Un champ de l'entrée qui ne peut pas aller dans le champ demandé (un texte simple pour une colonne date, l'entrée entière pour un texte) est refusé par une phrase, qu'il soit choisi ou tapé ; un jour ou une date et heure va dans une colonne date tel quel.
 
 ## Les conditions
 

@@ -52,6 +52,7 @@ function instance() {
       version: "1.0.0",
       targets: ["nestjs"],
       settings: { loud: { type: "boolean" } },
+      permissions: { routes: ["GET /hello", "GET /shout"] },
     }),
   );
   writeFileSync(
@@ -143,6 +144,8 @@ function hookModule(folder: string, id: string, name: string) {
       name,
       version: "1.0.0",
       targets: ["nestjs"],
+      permissions: { hooks: ["nestjs.imports@1"] },
+      engines: { "neithly-studio": ">=2026.12.23" },
     },
     ".source.json": {
       repository: "alice/extensions",
@@ -537,6 +540,28 @@ describe("removing a module from a project", () => {
     }
     return project;
   }
+
+  it("says a module already on the branch is there, instead of a branch with nothing in it (E4)", async () => {
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const { extensions, commits, branches } = service(await withHello());
+    expect((await extensions.preview("p", "alice--hello", body)).files).toEqual([]);
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject({
+      response: {
+        problem: "extension_not_added",
+        message: "Hello 1.0.0 is already on main: nothing to change",
+      },
+    });
+    expect(commits).toEqual([]);
+    expect(branches).toEqual([]);
+  });
+
+  it("tells the branches that have a module, for an instance that would uninstall it (E6)", async () => {
+    expect(await service().extensions.branchesWith("p", "alice--hello")).toEqual([]);
+    expect(await service(await withHello()).extensions.branchesWith("p", "alice--hello")).toEqual([
+      "main",
+      "ext/alice--hello",
+    ]);
+  });
 
   it("shows what goes, then commits it on a branch of its own", async () => {
     const { extensions, commits, branches } = service(await withHello());

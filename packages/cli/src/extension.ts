@@ -1,11 +1,11 @@
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
 import { runInNewContext } from "node:vm";
 import { crc32, deflateSync } from "node:zlib";
 
 import * as sdk from "@repo/extension-sdk";
-import { type BuildDefinition, buildPlans } from "@repo/extensions/build";
+import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
 import { checkExtension, type ImageSize, pngSize } from "@repo/extensions/check";
 
 /**
@@ -112,7 +112,42 @@ export async function buildExtension(folder: string) {
   for (const { key, plan } of built.plans) {
     await writeFile(join(folder, "plans", `${key}.json`), `${JSON.stringify(plan, null, 2)}\n`);
   }
-  return { plans: built.plans.map(({ key }) => `plans/${key}.json`), problems: built.problems };
+  // A plan of a combination the settings no longer make (`default.json` once a setting is added)
+  // would be read in place of the new ones: the plans written are exactly those of `extension.ts` (E3).
+  const wanted = new Set(built.plans.map(({ key }) => `${key}.json`));
+  for (const name of await readdir(join(folder, "plans"))) {
+    if (name.endsWith(".json") && !wanted.has(name)) await rm(join(folder, "plans", name));
+  }
+  const settingsWritten = await syncSettings(folder, definition, files);
+  return {
+    plans: built.plans.map(({ key }) => `plans/${key}.json`),
+    problems: built.problems,
+    settingsWritten,
+  };
+}
+
+/**
+ * The settings of `extension.json` are those of `extension.ts` (E2): without them the tool asks
+ * nothing at the add and finds no plan. Written when they differ, the labels already there kept.
+ */
+async function syncSettings(
+  folder: string,
+  definition: BuildDefinition,
+  files: Record<string, string>,
+) {
+  if (files["extension.json"] === undefined) return false;
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(files["extension.json"]) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+  const settings = manifestSettings(definition.settings, manifest.settings);
+  if (JSON.stringify(settings) === JSON.stringify(manifest.settings ?? {})) return false;
+  if (Object.keys(settings).length === 0) delete manifest.settings;
+  else manifest.settings = settings;
+  await writeFile(join(folder, "extension.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  return true;
 }
 
 /** The first level of the check: the problems, none when it passes. */
