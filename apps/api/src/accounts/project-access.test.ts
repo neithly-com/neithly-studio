@@ -298,12 +298,12 @@ describe("the projects an account reaches", () => {
       .expect(400);
   });
 
-  it("asks nothing while the tool has no account", async () => {
+  it("answers nobody while the tool has no account (ADR 0088)", async () => {
     await db.delete(accountsTable);
-    await api().post("/extensions").send({}).expect(400);
-    expect(await seenBy({})).toEqual(["secret", "shop"]);
-    await api().get(`/projects/${secret}/views`).expect(200);
-    await api().post("/projects").send({ name: "First", applications: [] }).expect(201);
+    await api().post("/extensions").send({}).expect(401);
+    await api().get("/projects").expect(401);
+    await api().get(`/projects/${secret}/views`).expect(401);
+    await api().post("/projects").send({ name: "First", applications: [] }).expect(401);
   });
 
   it("sends the kept key of a project to those who reach it alone, asked in a body", async () => {

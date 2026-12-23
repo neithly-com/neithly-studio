@@ -6,7 +6,7 @@ Everyone signs in with their own account.
 
 Open the tool: it asks for the first account, which is its admin. Give a name, an email address and a password. Then make [your first project](first-project.md).
 
-> Until this account exists, anyone who reaches the address of the tool can create it. Create it as soon as the tool is up, and after updating a tool that had no accounts yet.
+> Until this account exists, the tool answers nothing else, but anyone who reaches its address can create it. Create it as soon as the tool is up.
 
 ## Invite people
 

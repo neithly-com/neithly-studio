@@ -50,7 +50,7 @@ projects, and that a link that waits can be read again, by the admins alone.
   name as it is written; who reaches it is told both.
 - **It is read from the database at each request**, as the role is: a change applies at the next
   one. An editor already open keeps its language server until it is closed, as after a sign-out.
-- While the tool has no account, nothing is asked, as in 0039.
+- Before the first account, nothing answers (0088, which replaces the opening of 0039).
 
 ### Assigning
 

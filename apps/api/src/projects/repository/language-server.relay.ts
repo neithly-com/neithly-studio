@@ -61,7 +61,7 @@ export function installAsked(
   who: Awaited<ReturnType<SessionReader["read"]>>,
 ): "1" | "retry" | undefined {
   if (value !== "1" && value !== "retry") return undefined;
-  return who === "none yet" || (who !== undefined && who.role !== "reader") ? value : undefined;
+  return who !== undefined && who !== "none yet" && who.role !== "reader" ? value : undefined;
 }
 
 function refuse(socket: Duplex, status: number, title: string) {
@@ -130,8 +130,11 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
 
   private async refusalOf(request: IncomingMessage, projectId: string) {
     const who = await this.sessions.read(request);
-    if (who === undefined) return { who, refusal: { status: 401, title: "Unauthorized" } };
-    const reached = await this.access.reaches(who === "none yet" ? undefined : who, projectId);
+    // Before the first account nothing is open, the WebSocket included (ADR 0088).
+    if (who === undefined || who === "none yet") {
+      return { who, refusal: { status: 401, title: "Unauthorized" } };
+    }
+    const reached = await this.access.reaches(who, projectId);
     return { who, refusal: reached ? undefined : { status: 404, title: "Not Found" } };
   }
 

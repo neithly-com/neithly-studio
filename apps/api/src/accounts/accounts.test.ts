@@ -82,9 +82,10 @@ function cookieOf(response: request.Response) {
 }
 
 describe("before the first account", () => {
-  it("says the tool has no account and asks no session", async () => {
+  it("says the tool has no account, and answers nothing else (ADR 0088)", async () => {
     await api().get("/session").expect(200, { accounts: false, account: null });
-    await api().get("/projects").expect(200);
+    const refused = await api().get("/projects").expect(401);
+    expect(refused.body.problem).toBe("sign_in_first");
   });
 
   it("makes the first account an admin, signed in at once", async () => {

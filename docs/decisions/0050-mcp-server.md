@@ -20,7 +20,7 @@ the way assistants call tools.
   Whatever the API refuses, the server refuses.
 - **It reads with the rights of an account** (ADR 0039). `NOCODE_API_KEY` is a key of that
   account (ADR 0053), sent as `Authorization: Bearer` on each call. The role of the key decides
-  what is read or done. While the tool has no account, nothing is asked. The key is never printed or
+  what is read or done. Before the first account the tool answers nothing (0088), so the key comes after it. The key is never printed or
   quoted.
 - **Read only, for now**: `list_projects`, `list_applications`, `list_workflows`, `list_routes`,
   `list_runs`, `get_run`, `read_logs`. Every tool is marked `readOnlyHint`, and the API client has
