@@ -61,6 +61,30 @@ describe("the line that says why a step failed", () => {
     }
   });
 
+  it("is never a warning of the linter, nor the code it quotes", () => {
+    const warning = [
+      "api:lint:   ! eslint(no-unused-vars): Cannot find a use of 'error'.",
+      "api:lint:    ,-[src/a.ts:3:7]",
+      'api:lint:  3 |   console.error("boom");',
+      "api:lint:    :   ^^^ error",
+      "api:lint:   help: Remove the error.",
+    ];
+    expect(
+      failureCause(
+        [...warning, "api:lint:   x eslint(no-debugger): `debugger` statement is not allowed"].join(
+          "\n",
+        ),
+      ),
+    ).toBe("eslint(no-debugger): `debugger` statement is not allowed");
+    expect(
+      failureCause(
+        [...warning, "api:typecheck: src/b.ts(1,1): error TS2304: Cannot find name 'x'."].join(
+          "\n",
+        ),
+      ),
+    ).toBe("src/b.ts(1,1): error TS2304: Cannot find name 'x'.");
+  });
+
   it("is the first error of the compiler, or of the install", () => {
     expect(
       failureCause(
