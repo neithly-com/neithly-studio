@@ -340,13 +340,17 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where, and the commit goes through only if the call is made again with `acceptSecrets: true`, when they are not secrets; otherwise discard the draft and use a variable of the environment. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
       message: z.string().trim().min(1).max(10_000),
       paths: z.array(path).min(1).max(1000).optional(),
       skipChecks: z.boolean().optional().describe("Commit without running the checks first"),
+      acceptSecrets: z
+        .boolean()
+        .optional()
+        .describe("Commit though a draft looks like it holds a secret, once checked it is none"),
     },
     async ({
       projectId: project,
@@ -354,12 +358,14 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       message,
       paths,
       skipChecks = false,
+      acceptSecrets = false,
     }: {
       projectId: string;
       branch: string;
       message: string;
       paths?: string[];
       skipChecks?: boolean;
+      acceptSecrets?: boolean;
     }) => {
       const author = await authorOf(api);
       const files =
@@ -389,6 +395,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         message,
         author,
         paths: files,
+        ...(acceptSecrets && { acceptSecrets }),
       })) as object;
       const commit = problems.length > 0 ? { ...made, problems } : made;
       if (!checks || checks.status === "passed" || !checks.running)

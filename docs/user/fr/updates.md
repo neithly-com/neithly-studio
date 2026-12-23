@@ -32,7 +32,7 @@ Le volume `neithly-studio-data` garde tout. Tirez le tag dont vous êtes parti :
 
 ### Depuis la console
 
-Un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version de l'outil** : le conteneur **updater** à côté de l'outil le remplace. Il est dans le fichier Compose de [l'installation](installation.md#2-start-the-tool).
+Un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version de l'outil** : le conteneur **updater** à côté de l'outil le remplace. Il est dans le fichier Compose de [l'installation](installation.md#2-lancer-loutil).
 
 | Cas                            | Le bouton                                        |
 | ------------------------------ | ------------------------------------------------ |
@@ -80,7 +80,7 @@ Une version qui range les dépôts des projets à part de leurs dossiers les dé
 Le bouton garde ses copies du volume dans le dossier `backups`, nommées par leur date, comme
 `2026-12-23T04-10-00Z.tar.gz`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
 qui a été fait depuis la copie est perdu. Gardez d'abord une copie des données actuelles
-([Sauvegarder](updates.md#back-up)), puis, depuis le dossier qui contient `backups` :
+([Sauvegarder](updates.md#sauvegarder)), puis, depuis le dossier qui contient `backups` :
 
 ```bash
 docker stop neithly-studio
@@ -124,7 +124,7 @@ docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/
 docker rm nocode
 ```
 
-Démarrez ensuite l'outil comme à [l'installation](installation.md#2-start-the-tool), avec vos
+Démarrez ensuite l'outil comme à [l'installation](installation.md#2-lancer-loutil), avec vos
 réglages. Copiez le volume **avant** le premier démarrage de la nouvelle version pour avoir le retour le plus
 simple : l'ancien conteneur sur l'ancien volume. Supprimez `nocode-data` quand tout va bien.
 

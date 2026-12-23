@@ -20,7 +20,7 @@ seul run, et non un par heure manquée.
 Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
 aussitôt.
 
-Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte ses appels par heure, avec les échecs, et sa page liste les derniers appels refusés ou échoués ([Appels de routes](runs.md#route-calls)).
+Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte ses appels par heure, avec les échecs, et sa page liste les derniers appels refusés ou échoués ([Appels de routes](runs.md#appels-de-routes)).
 
 ## Les nœuds
 
@@ -141,6 +141,9 @@ là. Une chaîne de **20** événements et lancements est la plus longue : un wo
 l’événement qui le lance, ou qui se lance lui-même, est arrêté là, et son run le dit. Ce qui était déjà écrit le reste, sauf pour le bloc
 **Transaction** où la limite est atteinte. Un workflow qui a besoin de plus indique `maxSteps` ou
 `maxEventChain` dans son code, dans `@Workflow`.
+
+Une route qui dépasse la limite répond `500` avec une phrase qui dit pourquoi : la limite et le moyen de la relever
+en développement, une phrase simple en production, où le détail du code reste dans les journaux.
 
 ## Défaire
 

@@ -209,7 +209,7 @@
   },
   "calls": {
     "title": "Appels de routes par workflow",
-    "why": "Une route répond tout de suite : elle ne crée pas de run. Ses appels sont comptés ici sur {{hours}} h, et les derniers refus et échecs sont gardés avec leur cause.",
+    "why": "Une route répond tout de suite : elle ne crée pas de run. Ses appels sont comptés ici sur {{hours}} h, et les derniers refus et échecs sont gardés avec leur cause. Seules les routes qui lancent un workflow sont comptées : une route écrite à la main dans un controller ne l'est pas.",
     "loading": "Chargement des appels…",
     "stale": "Les appels n'ont pas pu être actualisés : ils sont affichés tels qu'ils étaient.",
     "none": "Aucune route appelée en {{hours}} h.",

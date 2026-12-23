@@ -12,6 +12,7 @@ import {
   type Draft,
   type DraftSummary,
   draftConflicts,
+  findSecrets,
   MAX_DRAFT_LENGTH,
   type MigrationHint,
   type deleteFileSchema,
@@ -33,6 +34,7 @@ import { composeRenames } from "#src/projects/branches/column-renames";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 type Row = typeof draftsTable.$inferSelect;
@@ -1067,6 +1069,54 @@ export class DraftsService {
   }
 
   /**
+   * Refuses a commit of a file the `.gitignore` of the project leaves out and the branch does not
+   * track yet: the draft writes it whatever git would say, and `.env` went in this way. A file
+   * already tracked is committed, as git itself does. The draft of `.gitignore` counts, as the
+   * next commit would hold it. Only the root `.gitignore` is read: a nested one is not (a known
+   * limit, left to the next time a project needs it).
+   */
+  private async refuseIgnored(
+    projectId: string,
+    branch: string,
+    rows: { path: string }[],
+    tracked: ReadonlyMap<string, string | null>,
+  ) {
+    const [draft] = await this.db
+      .select({ content: draftsTable.content })
+      .from(draftsTable)
+      .where(
+        and(
+          eq(draftsTable.projectId, projectId),
+          eq(draftsTable.branch, branch),
+          eq(draftsTable.path, ".gitignore"),
+        ),
+      );
+    let text: string | null | undefined = draft?.content;
+    if (text === undefined) {
+      try {
+        text = (await this.executor.file(projectId, branch, ".gitignore")).content;
+      } catch (error) {
+        if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      }
+    }
+    const patterns = (text ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    const left = rows.filter(
+      (row) => (tracked.get(row.path) ?? null) === null && isIgnored(row.path, patterns),
+    );
+    if (left.length > 0) {
+      throw new ExecutorError(
+        409,
+        "draft_ignored",
+        `${left.map((row) => row.path).join(", ")} ${left.length === 1 ? "is" : "are"} left out by the .gitignore of the project, so ${left.length === 1 ? "it is" : "they are"} not committed. Discard the draft${left.length === 1 ? "" : "s"}, or remove the line of the .gitignore that takes ${left.length === 1 ? "it" : "them"} if it should be in the repository.`,
+        left.map((row) => row.path),
+      );
+    }
+  }
+
+  /**
    * Commits drafts of a branch on its head, if none is behind the branch nor holds conflict
    * markers; then they go, unless one was saved again meanwhile.
    */
@@ -1116,6 +1166,24 @@ export class DraftsService {
         409,
         "draft_stale",
         `The branch changed ${stale.map((row) => row.path).join(", ")} since: merge first`,
+      );
+    }
+    await this.refuseIgnored(projectId, body.branch, rows, current);
+    const found = findSecrets(
+      rows.flatMap((row) =>
+        row.encoding === "utf-8" && row.content !== null
+          ? [{ path: row.path, text: row.content }]
+          : [],
+      ),
+    );
+    if (found.length > 0 && body.acceptSecrets !== true) {
+      throw new ExecutorError(
+        409,
+        "secrets_found",
+        `May hold a secret, which a commit keeps in the history for good: ${found.map((finding) => `${finding.path} line ${finding.line} (${finding.kind})`).join(", ")}. Untick or discard the file and use a variable of the environment; to commit anyway, send acceptSecrets`,
+        undefined,
+        undefined,
+        found,
       );
     }
     // The empty `.gitkeep` that « Nouveau dossier » writes holds a folder git would not keep: once

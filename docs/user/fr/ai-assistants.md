@@ -27,12 +27,12 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /chemin/du/depot/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NEITHLY_STUDIO_URL` est l'adresse de l'API de l'outil. La clé a les droits de votre compte, ou ceux d'un
+`NEITHLY_STUDIO_URL` est l'adresse de la console suivie de `/api`. La clé a les droits de votre compte, ou ceux d'un
 Lecteur si elle est en lecture seule ; elle ne gère jamais les personnes ni les autres clés.
 Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt.
 
