@@ -269,6 +269,54 @@ describe("a value of a field whose type its schema says (P15)", () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith({ fixed: 3 });
   });
 
+  it("greys the names of another type and lists them after the others of their group, the name before its type (#516)", async () => {
+    const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
+    const names: ScopeName[] = [
+      { name: "input", origin: "parameter", type: "Input" },
+      { name: "jardinierId", origin: "parameter", type: "string" },
+      {
+        name: "rows",
+        origin: "step",
+        type: 'Awaited<ReturnType<SaisieDesHeuresWorkflow["rows"]>>',
+      },
+      { name: "total", origin: "step", type: "number" },
+      { name: "status", origin: "step", type: '"draft" | "sent" | null' },
+    ];
+    const screen = await render(
+      <ValueEditor
+        label="label"
+        value={undefined}
+        expected={NAME}
+        names={names}
+        inputFields={[]}
+        disabled={false}
+        onCommit={async () => undefined}
+      />,
+    );
+    await screen.getByRole("combobox", { name: "label", exact: true }).click();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("option", { name: /^jardinierId/ })).toBeVisible();
+    const options = page.getByRole("option").elements();
+    // In each group, those of its type first, then the others, greyed but offered.
+    expect(options.map((option) => option.firstElementChild?.textContent)).toEqual([
+      "jardinierId",
+      "input",
+      "status",
+      "rows",
+      "total",
+    ]);
+    const greyed = options.map((option) => option.className.includes("opacity-50"));
+    expect(greyed).toEqual([false, true, false, true, true]);
+    // A long type gives way to the name: the name is whole.
+    const rows = options[3]!;
+    const name = rows.firstElementChild!;
+    expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    expect(rows.lastElementChild!.querySelector("[title]")).toHaveAttribute(
+      "title",
+      names[2]!.type,
+    );
+  });
+
   it("asks no type of a text or a number the schema says, but keeps null's list to leave it (#523)", async () => {
     const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
     const QUANTITY: SchemaField = { name: "quantity", type: "number", code: "z.int()", at };

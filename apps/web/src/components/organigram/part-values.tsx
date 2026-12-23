@@ -782,7 +782,9 @@ function NamesField({
                           item.nested && "ml-4 pl-4",
                         )}
                       >
-                        <span className="truncate">{item.value}</span>
+                        {/* The name comes first and whole (feedback p. 15, #516): a long type gives way to it,
+                            its badge says it whole when it is cut. */}
+                        <span className="max-w-[80%] shrink-0 truncate">{item.value}</span>
                         {(item.hint || item.expandable) && (
                           <span className="ml-auto flex min-w-0 items-center gap-1.5">
                             {item.hint && <TypeBadge type={item.hint} className="max-w-40" />}

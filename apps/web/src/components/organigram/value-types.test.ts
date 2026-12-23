@@ -110,8 +110,19 @@ describe("which names fit a field by their type (#516)", () => {
     expect(fitsType("number", { type: "number" })).toBe(true);
     expect(fitsType("string[]", { type: "text", array: true })).toBe(true);
     expect(fitsType("string", { type: "text", array: true })).toBe(false);
+    // A type of another kind is another type (#516): an object, a row of a step.
+    expect(fitsType("Order", { type: "text" })).toBe(false);
+    expect(fitsType('Awaited<ReturnType<Workflow["rows"]>>', { type: "number" })).toBe(false);
+    // A literal, a union holding the type, null or undefined beside it: the same type.
+    expect(fitsType('"paid" | "sent"', { type: "text" })).toBe(true);
+    expect(fitsType("string | null", { type: "text" })).toBe(true);
+    expect(fitsType("number | undefined", { type: "text" })).toBe(false);
+    expect(fitsType("0 | 1", { type: "number" })).toBe(true);
+    expect(fitsType("true", { type: "boolean" })).toBe(true);
+    expect(fitsType("Array<string>", { type: "text", array: true })).toBe(true);
+    expect(fitsType("Record<string, number | string>", { type: "text" })).toBe(false);
     // An unknown type of a name, or of the field, holds nothing back.
-    expect(fitsType("Order", { type: "text" })).toBe(true);
+    expect(fitsType("any", { type: "text" })).toBe(true);
     expect(fitsType("number", { type: "date" })).toBe(true);
     expect(fitsType(undefined, { type: "text" })).toBe(true);
     expect(fitsType("number", undefined)).toBe(true);
