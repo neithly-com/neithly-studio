@@ -11,7 +11,7 @@ l'attend. Les filtres ne gardent que les événements qui ne lancent rien, que r
 
 **Flux** dessine comment les workflows d'un environnement s'enchaînent. **Graphe** les dispose de gauche à droite : ce qui lance chaque workflow (une route, un horaire, un événement extérieur), le workflow, les événements qu'il émet, et les workflows qu'ils lancent. Un trait en pointillés va d'un événement à un workflow qui l'attend.
 
-- **Ajuster** montre tout le graphe, jusqu'à 50 % au plus ; un graphe plus grand se parcourt depuis son coin haut gauche.
+- Glissez le fond pour vous déplacer ; zoomez avec − et + (touches `-`, `+`, `0` sur le canevas). **Ajuster** montre tout le graphe, jusqu'à 50 % au plus ; un graphe plus grand se parcourt depuis son coin haut gauche.
 - **Chaînes** montre une ligne par chaîne, groupée par l'API où elle commence.
 
 ## Variables qui manquent à l’environnement

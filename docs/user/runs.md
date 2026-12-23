@@ -5,7 +5,7 @@ Find what happened in an environment, and act on it.
 ## Find a run
 
 **Runs** lists the runs of an environment, live. Filter by workflow, status, version, period,
-duration, error, input or step, and save a set of filters as a **view**.
+duration, error, input or step, and save a set of filters as a **view**. `j` and `k` go from one run to the next; a right-click on a run opens its menu.
 
 | Status                        | Meaning                                            |
 | ----------------------------- | -------------------------------------------------- |

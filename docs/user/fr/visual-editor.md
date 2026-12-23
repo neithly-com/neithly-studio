@@ -43,7 +43,7 @@ La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 - Le formulaire liste des comparaisons reliées par _et_ ou _ou_.
 - _Est égal à_ avec **Rien (null)** à droite se lit _est vide_ dans le titre du nœud, et une ligne sous la comparaison le dit tant que le côté droit n'est pas donné.
 - Un Si neuf n'a pas de condition : il est toujours vrai.
-- Les groupes s'imbriquent sur trois niveaux au plus.
+- Les groupes s'imbriquent sur trois niveaux au plus. Glissez la poignée d'une condition ou d'un groupe pour le déplacer.
 - Le reste (un appel, une somme) reste **En code**.
 
 ## Les pas de base de données

@@ -5,7 +5,7 @@ Retrouvez ce qui s'est passé dans un environnement, et agissez.
 ## Retrouver un run
 
 **Runs** liste les runs d'un environnement, en direct. Filtrez par workflow, statut, version,
-période, durée, erreur, entrée ou étape, et enregistrez un ensemble de filtres comme une **vue**.
+période, durée, erreur, entrée ou étape, et enregistrez un ensemble de filtres comme une **vue**. `j` et `k` passent d'un run au suivant ; un clic droit sur un run ouvre son menu.
 
 | Statut                       | Sens                                                    |
 | ---------------------------- | ------------------------------------------------------- |
