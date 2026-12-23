@@ -113,4 +113,5 @@ Decided with the owner after a loop without end (9 000 steps in 45 seconds) and 
 its own workflow (4 258 runs in 2 minutes): 10 000 steps per run and 20 events in a chain, both set
 per workflow (`maxSteps`, `maxEventChain`). The step limit stops the replay as a pause does, so that
 no `catch` of the workflow can loop on it, then fails the run. The length of a chain is read from the
-runs and emissions already recorded, so no migration; `launch` records no parent and is not counted.
+runs and emissions already recorded, so no migration; `launch` records no parent and is not counted: a
+workflow that launches itself is not limited (#1348).
