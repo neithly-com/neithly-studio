@@ -46,9 +46,9 @@ The gear of the application on the project page opens its **Settings** tab. Ther
 
 The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. Search, tags and group narrow both views.
 
-A card shows its environments on one line: those the project deploys, three at most (Local is left out), then **+N**, which leads to the project page. Each mark turns while its state is asked.
+A card shows its environments on one line: those the project deploys, three at most (Local is left out), then **+N**, which leads to the project page. Each mark turns while its state is asked. At its foot, when the project was last opened, and by whom: by you or by the person named (a removed account leaves the date alone).
 
-The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was opened here, and the ways to its editor, the runs of its Dev and its settings.
+The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was last opened and by whom, and the ways to its editor, the runs of its Dev and its settings.
 
 The **project menu** of the sidebar lists the five projects opened last, those of a group under its name, and opens each on the environment you last used. **All projects** leads to the others.
 
@@ -71,6 +71,6 @@ another is typed.
 
 A project page can carry a banner: a band at the top, which is an image or a colour of the palette.
 Set it in **Project settings**, in the **Appearance** card: **Choose an image** (PNG, JPEG, WebP or
-GIF, 2 MB at most), or pick a colour below it; **Remove the image** takes it away. The icon of a
-project can be an image too (256 KB at most, square): it takes the place of the icon of the set on
+GIF; one over 2 MB is reduced, except an animated one), or pick a colour below it; **Remove the image** takes it away. The icon of a
+project can be an image too (square; one over 256 KB is reduced, except an animated one): it takes the place of the icon of the set on
 the card, the page and the sidebar. SVG files are not taken.

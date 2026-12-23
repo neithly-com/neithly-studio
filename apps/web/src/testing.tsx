@@ -152,6 +152,8 @@ const modules = http.all(/\/(?:src|node_modules|@fs|@id|@vite)\//, () => passthr
 const fallbacks = [
   // Signed in, as every page but the screens of the accounts is shown (ADR 0039).
   http.get("*/session", () => HttpResponse.json(signedIn)),
+  // Each page of a project says it is open (ADR 0079).
+  http.post("*/projects/:projectId/opened", () => new HttpResponse(null, { status: 204 })),
   // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),

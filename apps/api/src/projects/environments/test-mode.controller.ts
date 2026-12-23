@@ -242,6 +242,7 @@ export class TestModeController {
         method: "POST",
         body,
         schema: adminTestAnswerSchema,
+        ...(body.as !== undefined && { needs: "test.as" }),
         timeoutMs: TEST_TIMEOUT_MS,
       }),
     );

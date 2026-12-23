@@ -153,6 +153,8 @@ describe("the menu that moves parts", () => {
       .toEqual([RESERVE, 'await transaction("save", async () => {', INVOICE, "});", NOTIFY]);
     await expect.element(part(screen, "save")).toBeVisible();
 
+    // Its keys wait while a menu is up, closing included.
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
     await userEvent.keyboard("{Control>}z{/Control}");
     await expect.poll(run, SOON).toEqual([RESERVE, INVOICE, NOTIFY]);
     await expect.element(part(screen, "save")).not.toBeInTheDocument();
@@ -396,7 +398,13 @@ describe("the keys that take back", () => {
     await menuOf(screen, "save");
     await choose("Retirer le bloc, garder les étapes");
     await expect.poll(run, SOON).toEqual([RESERVE, INVOICE, NOTIFY]);
+    // Its keys wait while a menu is up, closing included.
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
     await userEvent.keyboard("{Control>}z{/Control}");
+    // The file first: the pile may still be the one drawn before the change.
+    await expect
+      .poll(run, SOON)
+      .toEqual(['await transaction("save", async () => {', RESERVE, INVOICE, "});", NOTIFY]);
     await expect.element(part(screen, "save")).toBeVisible();
     // Behind a question, they wait for its answer.
     const question = document.createElement("div");

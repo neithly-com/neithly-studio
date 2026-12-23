@@ -14,10 +14,10 @@ import { useTranslation } from "react-i18next";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { summaryOf } from "#src/components/environment-state";
+import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { QuickLink } from "#src/components/project-card";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
-import { Time } from "#src/components/time";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -31,8 +31,6 @@ import {
   projectSettingsLink,
   runsLink,
 } from "#src/lib/links";
-import { usePreference } from "#src/lib/preferences";
-import { useNow } from "#src/lib/time";
 import { accentOf } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -143,7 +141,6 @@ export function ProjectTable({
 
 function Row({ project, columns }: { project: Project; columns: Environment[] }) {
   const { t } = useTranslation(["projects", "common"]);
-  const opened = usePreference((preferences) => preferences.opened[project.id]);
   const dev = defaultEnvironmentOf(project);
   return (
     <div role="row" className={cn(ROW, "min-h-13 py-2")}>
@@ -212,8 +209,8 @@ function Row({ project, columns }: { project: Project; columns: Environment[] })
         );
       })}
       <div role="cell" className="min-w-0 text-sm text-muted-foreground">
-        {opened ? (
-          <LastOpened at={opened} /> // On a phone, a dash alone says nothing.
+        {project.lastOpened ? (
+          <LastOpened opened={project.lastOpened} place="list" /> // On a phone, a dash alone says nothing.
         ) : (
           <span className="@max-5xl/page:sr-only">
             <Nothing label={t("card.neverOpened")} />
@@ -336,18 +333,5 @@ function StateLink({ project, environment }: { project: Project; environment: En
         <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
       </Link>
     </Tooltip>
-  );
-}
-
-/** When the project was last opened here, under a column that already says « Ouvert ». */
-function LastOpened({ at }: { at: string }) {
-  const { t } = useTranslation("projects");
-  const dates = usePreference((preferences) => preferences.dates);
-  const now = useNow();
-  // The clock of the page may still be a few seconds behind: « dans 3 secondes ».
-  return dates === "relative" && now - Date.parse(at) < 60_000 ? (
-    t("list.justNow")
-  ) : (
-    <Time value={at} />
   );
 }

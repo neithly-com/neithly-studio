@@ -18,6 +18,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",
     "@repo/element-index": "workspace:*",
+    "cron-parser": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

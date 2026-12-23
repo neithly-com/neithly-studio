@@ -86,6 +86,9 @@
     "hintTyped": "Goes into the path in place of :{{name}} (<type/>)."
   },
   "request": {
+    "as": "As",
+    "asNoOne": "No one",
+    "asFailed": "The people of this environment could not be read.",
     "method": "Method",
     "path": "Path",
     "asIs": "Sent as it is, in JSON.",

@@ -9,14 +9,14 @@ import {
   Settings2,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { type EnvironmentSummary, summaryOf } from "#src/components/environment-state";
+import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
-import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
@@ -30,9 +30,7 @@ import {
   projectSettingsLink,
   runsLink,
 } from "#src/lib/links";
-import { usePreference } from "#src/lib/preferences";
 import { projectImageUrl } from "#src/lib/project-images";
-import { useNow } from "#src/lib/time";
 import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -45,8 +43,8 @@ const lineLink =
 
 /**
  * The card of a project on the home page (P2 C of the big test): a banner in its colour, its mark
- * over the edge, its name, its tags, what it is for, a pill per environment, when it was opened
- * here and the ways to its editor, the runs of its Dev and its settings.
+ * over the edge, its name, its tags, what it is for, a pill per environment, when it was last
+ * opened and the ways to its editor, the runs of its Dev and its settings.
  */
 export function ProjectCard({
   project,
@@ -59,7 +57,6 @@ export function ProjectCard({
   const { t } = useTranslation(["projects", "common"]);
   const color = project.color ? PLACE_COLOR[project.color] : undefined;
   const bannerUrl = projectImageUrl(project, "banner");
-  const opened = usePreference((preferences) => preferences.opened[project.id]);
   const dev = defaultEnvironmentOf(project);
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
@@ -127,7 +124,11 @@ export function ProjectCard({
         )}
         <div className="mt-auto flex min-w-0 items-center gap-2 border-t pt-2">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            {opened ? <OpenedAt at={opened} /> : t("card.neverOpened")}
+            {project.lastOpened ? (
+              <LastOpened opened={project.lastOpened} place="card" />
+            ) : (
+              t("card.neverOpened")
+            )}
           </p>
           <div
             role="group"
@@ -158,28 +159,6 @@ export function ProjectCard({
         </div>
       </div>
     </li>
-  );
-}
-
-/**
- * When the project was last opened in this browser: « Ouvert il y a 2 heures », « Ouvert le
- * 10/11/2026 18:39:52 », as the viewer reads dates.
- */
-function OpenedAt({ at }: { at: string }) {
-  const { t } = useTranslation("projects");
-  const dates = usePreference((preferences) => preferences.dates);
-  const now = useNow();
-  // Just opened, the clock of the page may still be a few seconds behind: « dans 3 secondes »,
-  // or « maintenant », which beside « Ouvert » would read as open now.
-  if (dates === "relative" && now - Date.parse(at) < 60_000) {
-    return t("card.justOpened");
-  }
-  return (
-    <Trans
-      t={t}
-      i18nKey={dates === "relative" ? "card.openedAgo" : "card.openedOn"}
-      components={{ date: <Time value={at} /> }}
-    />
   );
 }
 

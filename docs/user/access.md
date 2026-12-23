@@ -30,6 +30,10 @@ The values of a node then offer `currentUser.id`, `currentUser.name` and `curren
 
 A person has one role at most, and none at their first call.
 
+## Try it in the test mode
+
+A route that asks for a signed-in user has an **As** field: choose someone who already signed in to this environment, among the latest 100. No password is asked. With **No one**, the route refuses the request.
+
 ## Give a role, or block someone
 
 A person has a row in `auth_users` from their first call. Open it in the [Database](runs.md#the-database) page of the environment:
