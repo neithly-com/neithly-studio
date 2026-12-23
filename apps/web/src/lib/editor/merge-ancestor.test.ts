@@ -18,6 +18,12 @@ describe("the text a merge of two drafts starts from", () => {
     expect(mergeAncestor(original, "a\nc\n", "a\nb\nc\ntheirs\n")).toBe(original);
   });
 
+  it("is the committed file when a line moved here is where it was in the other", () => {
+    const committed = "start()\nlog()\nsave()\n";
+    const mine = "start()\nsave()\nlog()\n";
+    expect(mergeAncestor(committed, mine, `// note\n${committed}`)).toBe(committed);
+  });
+
   it("counts a line that is there several times", () => {
     expect(mergeAncestor("}\n", "}\n}\n", "}\ntheirs\n")).toBe("}\n");
   });

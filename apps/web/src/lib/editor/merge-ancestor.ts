@@ -1,23 +1,18 @@
 import { diffLines } from "#src/lib/editor/diff";
 
-function countsOf(text: string) {
-  const counts = new Map<string, number>();
-  for (const line of text.split("\n")) counts.set(line, (counts.get(line) ?? 0) + 1);
-  return counts;
-}
-
-/** Whether `theirs` has what `mine` changed in `original`: each line added, none of those removed. */
+/**
+ * Whether `theirs` has what `mine` changed in `original`: every line of `mine`, in its order, and
+ * none of those removed here put back. Anything else is not sure enough: a move made here would
+ * be taken for one that theirs has, and dropped.
+ */
 function carries(original: string, mine: string, theirs: string) {
-  const lines = diffLines(original, mine);
-  if (lines === null) return false;
-  const inMine = countsOf(mine);
-  const inTheirs = countsOf(theirs);
-  return lines.every(({ kind, text }) => {
-    if (kind === "same") return true;
-    const there = inTheirs.get(text) ?? 0;
-    const here = inMine.get(text) ?? 0;
-    return kind === "added" ? there >= here : there <= here;
-  });
+  const here = diffLines(original, mine);
+  const since = diffLines(mine, theirs);
+  if (here === null || since === null) return false;
+  const removed = new Set(here.flatMap((line) => (line.kind === "removed" ? [line.text] : [])));
+  return since.every(
+    ({ kind, text }) => kind === "same" || (kind === "added" && !removed.has(text)),
+  );
 }
 
 /**
