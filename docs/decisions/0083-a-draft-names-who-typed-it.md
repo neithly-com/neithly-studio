@@ -1,4 +1,4 @@
-# 0082. A draft names who typed it
+# 0083. A draft names who typed it
 
 Date: 23 December 2026. Status: accepted, built. Completes ADR 0034.
 
