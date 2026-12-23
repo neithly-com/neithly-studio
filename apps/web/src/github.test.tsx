@@ -208,3 +208,36 @@ describe("the words of the account and of People", () => {
     await expect.element(dialog).toMatchTextContent(/GitHub ou clé d'API/);
   });
 });
+
+describe("the words of a password that is not set", () => {
+  async function passwordForm() {
+    const session = { ...signedIn, account: { ...signedIn.account, hasPassword: false } };
+    worker.use(
+      http.get("*/session", () => HttpResponse.json(session)),
+      http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
+      http.get("*/account/github", () => HttpResponse.json({ login: null })),
+    );
+    const screen = await renderApp("/account");
+    await screen
+      .getByRole("region", { name: "Profil" })
+      .getByRole("button", { name: /mot de passe/i })
+      .click();
+    return screen.getByRole("main");
+  }
+
+  it("do not name GitHub without an OAuth App", async () => {
+    const main = await passwordForm();
+
+    await expect
+      .element(main)
+      .toMatchTextContent(/pas de mot de passe\. Définissez-en un pour vous connecter avec/);
+    await expect.element(main).not.toMatchTextContent(/GitHub/);
+  });
+
+  it("name GitHub with an OAuth App", async () => {
+    worker.use(http.get("*/session/github", () => HttpResponse.json({ enabled: true })));
+    const main = await passwordForm();
+
+    await expect.element(main).toMatchTextContent(/il se connecte avec GitHub ou une clé/);
+  });
+});
