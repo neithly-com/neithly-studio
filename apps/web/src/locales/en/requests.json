@@ -10,7 +10,8 @@
     "commits_one": "{{count, number}} commit goes into {{target}}.",
     "commits_other": "{{count, number}} commits go into {{target}}.",
     "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>",
-    "done": "{{source}} merged into {{target}}."
+    "done": "{{source}} merged into {{target}}.",
+    "anyway": "Merge anyway"
   },
   "compare": {
     "loading": "Reading the two branches…",
@@ -46,5 +47,14 @@
     "conflicts": "Some files change on both sides: resolve their conflicts here, or fix them on the source. Nothing can be merged while they are in conflict.",
     "up_to_date": "The target already has everything the source brings: nothing to merge.",
     "unrelated": "The two branches have no commit in common: they cannot be merged."
+  },
+  "warnings": {
+    "checks": "The checks of {{branch}} failed",
+    "checksAt": "The step failed: {{step}}. The merge brings this code into {{target}} all the same.",
+    "checksAlone": "The merge brings this code into {{target}} all the same.",
+    "migration": "A migration does not apply",
+    "migrationLine": "{{path}} stops with: {{message}}",
+    "migrationUnknown": "The migrations could not be tried",
+    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}."
   }
 }

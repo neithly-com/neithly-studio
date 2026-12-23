@@ -18,7 +18,7 @@ project, and the editor opens when it is done. Its home offers **New application
 what an API needs; the database and the workflows come with the first table or workflow.
 The window that creates it says what it also adds; those files are drafts too, committed with yours.
 
-You now have a `main` branch, a `dev` branch where you work, and two environments that follow `dev`:
+You now have a `main` branch, a `dev` branch where you work, a `staging` branch for the environment of that name, and two environments that follow `dev`:
 Local, on your machine, and Dev, which the tool runs.
 
 ## 2. Add a workflow

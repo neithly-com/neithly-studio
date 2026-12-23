@@ -12,7 +12,8 @@
     "commits_many": "{{count, number}} de commits entrent dans {{target}}.",
     "commits_other": "{{count, number}} commits entrent dans {{target}}.",
     "confirm": "{{target}} est la branche de {{environment}}. Pour confirmer, tapez le nom de l'environnement : <b>{{environment}}</b>",
-    "done": "{{source}} fusionnée dans {{target}}."
+    "done": "{{source}} fusionnée dans {{target}}.",
+    "anyway": "Fusionner quand même"
   },
   "compare": {
     "loading": "Lecture des deux branches…",
@@ -48,5 +49,14 @@
     "conflicts": "Des fichiers changent des deux côtés : réglez leurs conflits ici, ou corrigez-les sur la source. Rien ne se fusionne tant qu'ils sont en conflit.",
     "up_to_date": "La cible a déjà tout ce que la source apporte : rien à fusionner.",
     "unrelated": "Les deux branches n'ont aucun commit en commun : elles ne se fusionnent pas."
+  },
+  "warnings": {
+    "checks": "Les vérifications de {{branch}} ont échoué",
+    "checksAt": "L'étape en échec : {{step}}. La fusion apporte ce code dans {{target}} malgré tout.",
+    "checksAlone": "La fusion apporte ce code dans {{target}} malgré tout.",
+    "migration": "Une migration ne s'applique pas",
+    "migrationLine": "{{path}} s'arrête sur : {{message}}",
+    "migrationUnknown": "Les migrations n'ont pas pu être essayées",
+    "migrationUnknownLine": "On n'a pas pu dire si elles s'appliquent à une base : elles peuvent arrêter le déploiement de {{target}}."
   }
 }
