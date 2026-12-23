@@ -6,6 +6,8 @@ Draw a workflow as a flowchart or a stack. Both are read from the code and writt
 
 A workflow opens in its flowchart, until you choose another view. Code with no visual form shows as a **Code** node, kept as it is. Its drawer is a TypeScript editor that flags errors before anything is written.
 
+![The flowchart of a workflow with a condition and a wait](images/en/visual-editor-flowchart.webp)
+
 Functions and controllers have the same views, to read only: pick a step or a route by its name above the chart. A part opens its line in the [Code view](code-view.md).
 
 ## Edit a node
@@ -34,7 +36,7 @@ A value of a step is one of three:
 | **Fixed value** | A text, a number…            |
 | **Expression**  | Code that computes the value |
 
-In the list of references, names of another type than expected come last, greyed.
+In the list of references, names of another type than expected come last, greyed. A field of the input that cannot go to the field asked (a plain text for a date column, the whole input for a text) is refused with a sentence, picked or typed; a day or a date and time goes to a date column as it is.
 
 ## Conditions
 

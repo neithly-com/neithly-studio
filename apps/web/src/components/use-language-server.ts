@@ -264,6 +264,8 @@ export function useDraftsInServer(
   drafts: Drafts | undefined,
   counted: {
     shown: string | undefined;
+    /** The server's status: files counted are asked again when a server turns ready (H1). */
+    status: LanguageServerStatus;
     onErrors: (path: string, errors: CodeError[]) => void;
   },
 ) {
@@ -301,6 +303,40 @@ export function useDraftsInServer(
   const head = drafts?.head;
   // The files that had a draft at the last read, to ask again of those that lost it.
   const before = useRef<{ client: LanguageServerClient; paths: string[] }>(undefined);
+  // The files whose errors this hook counted, and the server that said it last. A server that
+  // connects again after an install (a commit brings the packages) has other answers than the one
+  // before: « Cannot find module » counted while the packages were missing stayed on screen until
+  // the page was loaded again, as nothing asked those files, no draft left on them, a second time.
+  const held = useRef(new Set<string>());
+  const askedBy = useRef<LanguageServerClient>(undefined);
+  const { status } = counted;
+  // Apart from the effect above, which asks nothing before every draft is read: a server turning
+  // ready asks again only of the files it counted before it.
+  const scope = useRef(`${projectId}/${branch}`);
+  useEffect(() => {
+    // Another branch has other files and another server: what was counted belongs to the first.
+    if (scope.current !== `${projectId}/${branch}`) {
+      scope.current = `${projectId}/${branch}`;
+      held.current.clear();
+      askedBy.current = undefined;
+    }
+    if (!client || status !== "ready" || askedBy.current === client) return;
+    const first = askedBy.current === undefined;
+    askedBy.current = client;
+    if (first) return;
+    for (const path of held.current) {
+      if (path === latest.current.shown) continue;
+      void errorsOf(client, path).then((found) => {
+        if (found === undefined || latest.current.shown === path) return;
+        const errors = found.map(({ line, message }) => ({
+          line: line + 1,
+          message: plainMessage(message) ?? message,
+        }));
+        if (errors.length === 0) held.current.delete(path);
+        latest.current.onErrors(path, errors);
+      });
+    }
+  }, [client, status, projectId, branch]);
   useEffect(() => {
     if (!client || head === undefined) return;
     client.files.setDrafts(
@@ -323,6 +359,8 @@ export function useDraftsInServer(
       }));
       // Shown since: its editor counts them. A file discarded may be nowhere any more.
       if (latest.current.shown === path || (found === undefined && !gone)) return;
+      if (found?.length) held.current.add(path);
+      else held.current.delete(path);
       latest.current.onErrors(path, found ?? []);
     };
     for (const { draft } of code) {

@@ -179,6 +179,7 @@ import { countable } from "#src/lib/editor/install-due";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
+import { movedKey } from "#src/lib/key-places";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -675,6 +676,7 @@ export function FilePane({
   // A field of that schema renamed, typed, made a list or optional, taken off, or added: to the
   // first event of the file, or to the input of its first workflow, those the pane shows.
   // Renamed, it is so in the code that reads it too, through TypeScript as a column is.
+  const renames = useRef<Promise<unknown>>(Promise.resolve());
   const onField: EditField = async (edit) => {
     const text = edited?.text;
     const key =
@@ -695,10 +697,20 @@ export function FilePane({
       }
       return refused;
     };
-    if (languageServer?.status === "ready") {
-      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
-    }
-    return inFileOnly();
+    if (languageServer?.status !== "ready") return inFileOnly();
+    // One rename at a time (G18): two at once, as when several fields just added are named one
+    // after the other, each one changes the file under the other's answer, and the second is
+    // refused. Each waits its turn and finds its key again in the text the others left.
+    const turn = renames.current.then(() => {
+      const now = handle.current?.text();
+      const from =
+        now === undefined || now === text ? key.from : movedKey(text, now, key.name, key.from);
+      return from === undefined
+        ? t("code.typedMeanwhile", { name: key.name })
+        : commands.renameAt(from, key.name, edit.name, inFileOnly);
+    });
+    renames.current = turn.catch(() => undefined);
+    return turn;
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
@@ -1214,6 +1226,14 @@ export function FilePane({
           fields: table.columns.map((column) => column.name),
         },
         fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+        // What each column holds as Drizzle gives it: a column read by a step is as certain as a
+        // field of the input, so one that cannot be given to the field asked is refused (H2).
+        fieldValueTypes: Object.fromEntries(
+          table.columns.flatMap((column) => {
+            const held = columnValueType(column);
+            return held ? [[column.name, held]] : [];
+          }),
+        ),
       };
     };
     return {
@@ -1223,7 +1243,10 @@ export function FilePane({
           .map((name) =>
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
-              : name.whole
+              : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
+                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
+                // « New workflow » declares it, and no step or row is typed so.
+                name.whole || name.type === "Input"
                 ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
           ),

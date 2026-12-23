@@ -150,6 +150,18 @@ Local, the project on your computer, runs in the application only (see [Environm
 
 Then run `docker restart neithly-studio` if the tool does not answer.
 
+If the log says `refusing to start`, nothing was changed on the volume:
+
+- _Another container already uses this volume_: two containers on one volume would corrupt the
+  database. Stop the other one. A container killed without warning leaves nothing that blocks the
+  next start.
+- _The data comes from a newer version_: you started an older image on a volume the newer one
+  migrated. Start the newer image, or restore a backup made before the update. This check exists
+  from this version on; an older image does not make it.
+
+The log also warns when `/data` is not a named volume (no `-v neithly-studio-data:/data`): the data is then
+lost with the container.
+
 ## What runs in the container
 
 | Process          | User             | Role                                                          |

@@ -26,12 +26,12 @@ with the rights of the account you give it. By default it writes nothing.
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NEITHLY_STUDIO_URL` is the address of the API of the tool. The key has the rights of your account, or
+`NEITHLY_STUDIO_URL` is the address of the console followed by `/api`. The key has the rights of your account, or
 those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
 same menu when you stop using it: it stops working at once.
 

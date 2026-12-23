@@ -190,6 +190,53 @@ describe("once there is an account", () => {
     // Six scrypt hashes (2^17, 8, 1 each): more than the 5 s of a test on a loaded runner.
   }, 30_000);
 
+  it("never keeps a browser that signed in before waiting for the failures of others", async () => {
+    const email = "dave@example.com";
+    await db
+      .insert(accountsTable)
+      .values({ email, name: "Dave", passwordHash: await hashPassword("dave's password") });
+    const first = await api()
+      .post("/session")
+      .send({ email, password: "dave's password" })
+      .expect(201);
+    const device = (first.headers["set-cookie"] as unknown as string[]).find((c: string) =>
+      c.startsWith("neithly_studio_device_"),
+    )!;
+    expect(device).toMatch(/HttpOnly/);
+    const deviceCookie = device.split(";")[0]!;
+    // A stranger on the same client (a tunnel, an office) and from many others fills both counts
+    // without a cookie.
+    const limit = app.get(AccountsService)["limit"];
+    for (let i = 0; i < MAX_FAILURES_OF_ALL; i++) limit.failed(email);
+    for (let i = 0; i < MAX_FAILURES; i++) limit.failed(`::ffff:127.0.0.1 ${email}`);
+    await api().post("/session").send({ email, password: "dave's password" }).expect(429);
+    // Its owner's browser still gets in.
+    await api()
+      .post("/session")
+      .set("Cookie", deviceCookie)
+      .send({ email, password: "dave's password" })
+      .expect(201);
+    // A cookie of another account, or made up, is no cookie.
+    await api()
+      .post("/session")
+      .set("Cookie", deviceCookie.replace(/=.*/, "=forged"))
+      .send({ email, password: "dave's password" })
+      .expect(429);
+    // Failures with the cookie are counted apart, and wait too: guessing stays slow.
+    for (let i = 0; i < MAX_FAILURES; i++) {
+      await api()
+        .post("/session")
+        .set("Cookie", deviceCookie)
+        .send({ email, password: `wrong ${i}` })
+        .expect(401);
+    }
+    await api()
+      .post("/session")
+      .set("Cookie", deviceCookie)
+      .send({ email, password: "dave's password" })
+      .expect(429);
+  }, 60_000);
+
   it("closes the session on sign-out, and on the server too", async () => {
     const response = await api()
       .post("/session")

@@ -793,7 +793,7 @@ describe("adding, removing and renaming parts", () => {
       'import { Invoices } from "#src/billing/functions/invoices.function";',
     );
     const inputs = screen
-      .getByRole("complementary", { name: "send · Fonction" })
+      .getByRole("complementary", { name: "invoices.send · Fonction" })
       .getByRole("region", { name: "Entrées" });
     await expect
       .element(inputs.getByRole("group", { name: "orderId", exact: true }), SOON)

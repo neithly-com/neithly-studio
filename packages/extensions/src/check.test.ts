@@ -158,3 +158,34 @@ describe("the first level of checking an extension", () => {
     expect(pngSize(new TextEncoder().encode("GIF89a and more bytes here"))).toBeUndefined();
   });
 });
+
+describe("what extension.json and the plans must say as extension.ts does", () => {
+  it("tells settings that extension.json does not have, or says otherwise (E2)", () => {
+    const { settings: _settings, ...without } = manifest;
+    expect(checkExtension({ manifest: without, definition, files: withPlans(), images })).toContain(
+      "extension.json: settings are not what extension.ts says: run neithly-studio extension build",
+    );
+    const changed = { ...manifest, settings: { ...manifest.settings, shout: { type: "boolean" } } };
+    expect(checkExtension({ manifest: changed, definition, files: withPlans(), images })).toContain(
+      "extension.json: settings are not what extension.ts says: run neithly-studio extension build",
+    );
+    // A label only the manifest has is the author's: it is not a difference.
+    const labelled = {
+      ...manifest,
+      settings: {
+        ...manifest.settings,
+        shout: { type: "boolean", default: false, label: { en: "Shout", fr: "Crier" } },
+      },
+    };
+    expect(checkExtension({ manifest: labelled, definition, files: withPlans(), images })).toEqual(
+      [],
+    );
+  });
+
+  it("tells a plan left by settings the extension no longer has (E3)", () => {
+    const files = { ...withPlans(), "plans/default.json": JSON.stringify({ plan: 1 }) };
+    expect(checkExtension({ manifest, definition, files, images })).toContain(
+      "plans/default.json is not a plan extension.ts builds any more: run neithly-studio extension build",
+    );
+  });
+});

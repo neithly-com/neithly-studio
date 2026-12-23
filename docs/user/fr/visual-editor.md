@@ -6,6 +6,8 @@ Dessinez un workflow en organigramme ou en pile. Les deux se lisent dans le code
 
 Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue. Un code sans forme visuelle s'affiche comme un nœud **Code**, gardé tel quel. Son tiroir est un éditeur TypeScript qui signale les erreurs avant que rien ne soit écrit.
 
+![L'organigramme d'un workflow avec une condition et une attente](../images/fr/visual-editor-flowchart.webp)
+
 Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
 
 ## Modifier un nœud
@@ -34,7 +36,7 @@ Une valeur d'un pas est de trois sortes :
 | **Valeur fixe** | Un texte, un nombre…               |
 | **Expression**  | Du code qui calcule la valeur      |
 
-Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés.
+Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés. Un champ de l'entrée qui ne peut pas aller dans le champ demandé (un texte simple pour une colonne date, l'entrée entière pour un texte) est refusé par une phrase, qu'il soit choisi ou tapé ; un jour ou une date et heure va dans une colonne date tel quel.
 
 ## Les conditions
 

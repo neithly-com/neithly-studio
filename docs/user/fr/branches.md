@@ -4,7 +4,7 @@ Un projet est un dépôt git. L'outil en garde sa propre copie, avec ou sans dé
 
 ## Avec ou sans remote
 
-Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#back-up), ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
+Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#sauvegarder), ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur et un jeton qui peut lire et pousser. Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants. Le jeton est chiffré et n'est plus jamais montré ; **Remplacer le jeton** en donne un autre.
 
@@ -42,7 +42,7 @@ Quand un remote est relié, l'outil le vérifie (au plus une fois par minute) et
 
 ## Fusionner des branches
 
-Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#merge-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
+Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#fusionner-des-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
 
 Avant de fusionner, l'outil dit :
 
