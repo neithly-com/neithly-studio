@@ -1232,14 +1232,20 @@ describe("the drafts of the editor", () => {
     serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
     await userEvent.keyboard(" encore");
     const told = screen.getByText(
-      /^Brouillon non enregistré : ce brouillon a été enregistré ailleurs/,
+      /^Brouillon non enregistré : ce fichier a été enregistré ailleurs/,
     );
     await expect.element(told).toBeVisible();
     expect(serverDrafts.get(path)?.content).toBe(theirs);
     expect(editorText()).toContain("// ici encore");
 
-    // « Garder ce texte » writes it over theirs.
-    await screen.getByRole("button", { name: "Garder ce texte" }).click();
+    // « Garder mon texte » says what theirs loses, and writes over it once that is asked again.
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
+    await expect
+      .element(asked.getByRole("list", { name: "Lignes de l'autre brouillon" }))
+      .toMatchTextContent(/\+ \/\/ ailleurs/);
+    expect(serverDrafts.get(path)?.content).toBe(theirs);
+    await asked.getByRole("button", { name: "Remplacer ce brouillon" }).click();
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// ici encore");
     expect(saves.at(-1)).not.toHaveProperty("previous");
     await expect.element(told).not.toBeInTheDocument();
@@ -1249,14 +1255,14 @@ describe("the drafts of the editor", () => {
     await screen.queryClient.invalidateQueries({
       queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
     });
-    await expect.element(screen.getByText(/^Ce brouillon a été enregistré ailleurs/)).toBeVisible();
-    // « Reprendre le brouillon enregistré » shows theirs, and drops what was typed here.
+    await expect.element(screen.getByText(/^Ce fichier a été enregistré ailleurs/)).toBeVisible();
+    // « Reprendre l'autre brouillon » shows theirs, and drops what was typed here.
     const before = saves.length;
-    await screen.getByRole("button", { name: "Reprendre le brouillon enregistré" }).click();
+    await screen.getByRole("button", { name: "Reprendre l'autre brouillon" }).click();
     await expect.poll(editorText).toContain("// ailleurs");
     expect(editorText()).not.toContain("// ici");
     await expect
-      .element(screen.getByText(/ce brouillon a été enregistré ailleurs/))
+      .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
       .not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(saves.length).toBe(before);
@@ -1293,6 +1299,36 @@ describe("the drafts of the editor", () => {
     expect(mergedOver[0]).toContain("// ici");
     await expect.poll(editorText).toContain("// ailleurs");
     expect(editorText()).toContain("// ici encore");
+  });
+
+  // « Garder ce texte » was the only way to keep one's lines, and dropped theirs (G3).
+  it.each([
+    ["written over this one, merged from this one", `${MODULE}// ici\n// ailleurs\n`, "// ici"],
+    ["written without this one, merged from the committed file", `// ailleurs\n${MODULE}`, ""],
+  ])("puts the two drafts together when asked: theirs %s", async (_, theirs, added) => {
+    resetDrafts();
+    mergedOver.length = 0;
+    mergeStaleSaves = true;
+    onTestFinished(() => {
+      mergeStaleSaves = false;
+    });
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await screen.getByRole("button", { name: "Fusionner les deux" }).click();
+    await expect.poll(() => mergedOver).toEqual([`${MODULE}${added}`]);
+    await expect.poll(editorText).toContain("// ailleurs");
+    await expect
+      .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
+      .not.toBeInTheDocument();
   });
 
   it("says a file is being edited elsewhere before anything is typed here, not one this tab or long ago saved (ADR 0019)", async () => {
