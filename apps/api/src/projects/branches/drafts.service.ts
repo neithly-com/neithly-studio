@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { type Db, draftsTable, environmentsTable } from "@repo/db";
+import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db";
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
 import {
   type BlockingMigrations,
@@ -311,7 +311,15 @@ export class DraftsService {
 
   async get(projectId: string, branch: string, path: string) {
     await this.repositories.existing(projectId);
-    return draftOf(await this.row(projectId, branch, path));
+    const row = await this.row(projectId, branch, path);
+    const [author] =
+      row.savedByAccount === null
+        ? []
+        : await this.db
+            .select({ name: accountsTable.name })
+            .from(accountsTable)
+            .where(eq(accountsTable.id, row.savedByAccount));
+    return { ...draftOf(row), savedByName: author?.name ?? null };
   }
 
   /**
@@ -370,7 +378,7 @@ export class DraftsService {
    * Saves a draft as it is typed: the last save wins, unless it says the draft it was typed over
    * (`previous`), which must still be the one there.
    */
-  async save(projectId: string, body: z.output<typeof saveDraftSchema>) {
+  async save(projectId: string, body: z.output<typeof saveDraftSchema>, account?: string) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { previous, ancestor, savedBy = null, renames, ...typedDraft } = body;
@@ -393,9 +401,22 @@ export class DraftsService {
         .where(this.where(projectId, draft.branch, draft.path))
         .for("update");
       const known = held?.renames ?? [];
+      // By a query: a session whose account is gone by now saves all the same, unnamed.
+      const author =
+        account === undefined
+          ? null
+          : sql<
+              string | null
+            >`(select ${accountsTable.id} from ${accountsTable} where ${accountsTable.id} = ${account})`;
       const [row] = await tx
         .insert(draftsTable)
-        .values({ projectId, ...draft, savedBy, renames: composeRenames(known, renames) })
+        .values({
+          projectId,
+          ...draft,
+          savedBy,
+          savedByAccount: author,
+          renames: composeRenames(known, renames),
+        })
         .onConflictDoUpdate({
           target: [draftsTable.projectId, draftsTable.branch, draftsTable.path],
           set: {
@@ -404,6 +425,7 @@ export class DraftsService {
             base: draft.base,
             baseSha: draft.baseSha,
             savedBy,
+            savedByAccount: author,
             renames: composeRenames(known, renames),
             updatedAt: sql`now()`,
           },
@@ -472,6 +494,7 @@ export class DraftsService {
                   base: draft.base,
                   baseSha: draft.baseSha,
                   savedBy: null,
+                  savedByAccount: null,
                   updatedAt: sql`now()`,
                 },
               })
@@ -603,6 +626,7 @@ export class DraftsService {
             base: status.head,
             baseSha: toSha,
             savedBy: null,
+            savedByAccount: null,
             renames,
             updatedAt: sql`now()`,
           })
@@ -714,6 +738,7 @@ export class DraftsService {
       base: head,
       baseSha: sha,
       savedBy: null,
+      savedByAccount: null,
       renames: [],
       updatedAt: sql`now()`,
     };
@@ -754,6 +779,7 @@ export class DraftsService {
         base: rewrite.base,
         baseSha: rewrite.baseSha,
         savedBy: null,
+        savedByAccount: null,
         updatedAt: sql`now()`,
       };
       const [row] = await tx
@@ -1006,7 +1032,14 @@ export class DraftsService {
     }
     const [updated] = await this.db
       .update(draftsTable)
-      .set({ content, base: head, baseSha: sha, savedBy: null, updatedAt: sql`now()` })
+      .set({
+        content,
+        base: head,
+        baseSha: sha,
+        savedBy: null,
+        savedByAccount: null,
+        updatedAt: sql`now()`,
+      })
       .where(this.unchanged(row))
       .returning();
     if (!updated) {

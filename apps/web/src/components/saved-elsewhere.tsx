@@ -4,7 +4,7 @@ import { GitMerge, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { getReadDraftQueryKey, readDraft } from "#src/api/generated/api";
+import { getReadDraftQueryKey, readDraft, useReadSession } from "#src/api/generated/api";
 import {
   ConfirmActions,
   ConfirmHeading,
@@ -92,6 +92,16 @@ export function SavedElsewhere({
   const added = lines?.filter((line) => line.kind === "added").length ?? 0;
   const removed = (lines?.length ?? 0) - added;
   const when = theirs.data?.updatedAt ?? updatedAt;
+  // Who saved theirs: named when it is someone else, "you" from another tab, else nobody.
+  const account = useReadSession().data?.account;
+  const name = theirs.data?.savedByName ?? undefined;
+  const who = name === undefined ? "unknown" : name === account?.name ? "self" : "other";
+  const said = {
+    unknown: refused ? "elsewhere.refusedWhen" : "elsewhere.savedWhen",
+    self: refused ? "elsewhere.refusedSelf" : "elsewhere.savedSelf",
+    other: refused ? "elsewhere.refusedBy" : "elsewhere.savedBy",
+  } as const;
+  const of = who === "other" ? "Of" : "";
   const merge = () => {
     setAsked(false);
     if (mergeable) onMerge(text);
@@ -104,7 +114,8 @@ export function SavedElsewhere({
         ) : (
           <Trans
             t={t}
-            i18nKey={refused ? "elsewhere.refusedWhen" : "elsewhere.savedWhen"}
+            i18nKey={said[who]}
+            values={{ name }}
             components={{ when: <Time value={when} /> }}
           />
         )}
@@ -115,7 +126,7 @@ export function SavedElsewhere({
         </Button>
       )}
       <Button size="sm" variant="outline" onClick={onTake}>
-        <RefreshCw aria-hidden /> {t("elsewhere.take")}
+        <RefreshCw aria-hidden /> {t(`elsewhere.take${of}`, { name })}
       </Button>
       <Button size="sm" variant="ghost" onClick={() => setAsked(true)}>
         {t("elsewhere.keep")}
@@ -124,11 +135,11 @@ export function SavedElsewhere({
         alert
         open={asked}
         onOpenChange={setAsked}
-        className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),30rem)] flex-col gap-4 p-5"
+        className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
       >
-        <ConfirmHeading title={t("elsewhere.title")} target={path} />
+        <ConfirmHeading title={t(`elsewhere.title${of}`, { name })} target={path} />
         <Consequences>
-          <Consequence tone="lost" title={t("elsewhere.lost")}>
+          <Consequence tone="lost" title={t(`elsewhere.lost${of}`, { name })}>
             {text === null
               ? t("elsewhere.lostDeletion")
               : lines === null
@@ -142,7 +153,7 @@ export function SavedElsewhere({
           </Consequence>
           {lines !== null && lines.length > 0 && <Lines lines={lines} />}
           <Consequence tone="warning" title={t("elsewhere.toKnow")}>
-            {t("elsewhere.theirEditor")}
+            {t(`elsewhere.theirEditor${of}`, { name })}
           </Consequence>
           <Consequence tone="kept" title={t("elsewhere.stays")}>
             {t("elsewhere.committed")}
@@ -165,7 +176,7 @@ export function SavedElsewhere({
               onKeep();
             }}
           >
-            <Trash2 aria-hidden /> {t("elsewhere.replace")}
+            <Trash2 aria-hidden /> {t(`elsewhere.replace${of}`, { name })}
           </Button>
         </ConfirmActions>
       </DialogShell>

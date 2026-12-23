@@ -78,6 +78,7 @@ interface FakeDraft {
   updatedAt?: string;
   /** The tab whose typing saved it last; none by default. */
   savedBy?: string;
+  savedByName?: string;
   /** The columns the tool renamed in it; none by default. */
   renames?: { table: string; from: string; to: string }[];
 }
@@ -117,6 +118,7 @@ const draftBody = (path: string, draft: FakeDraft) => ({
   baseSha: draft.kind === "added" ? null : SHA,
   updatedAt: draft.updatedAt ?? SAVED_AT,
   savedBy: draft.savedBy ?? null,
+  savedByName: draft.savedByName ?? null,
   renames: draft.renames ?? [],
 });
 
@@ -1329,6 +1331,33 @@ describe("the drafts of the editor", () => {
     await expect
       .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
       .not.toBeInTheDocument();
+  });
+
+  it("names who saved the draft elsewhere, in the notice and in what it asks", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+      savedByName: "Camille",
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await expect.element(screen.getByText(/^Camille a enregistré ce fichier/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Reprendre son brouillon" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    await expect
+      .element(screen.getByRole("alertdialog", { name: "Remplacer le brouillon de Camille ?" }))
+      .toBeVisible();
   });
 
   it("says a file is being edited elsewhere before anything is typed here, not one this tab or long ago saved (ADR 0019)", async () => {

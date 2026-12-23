@@ -44,6 +44,7 @@ The drafts of a branch are shared by everyone who edits the project.
 - If someone saved a file since you opened it, the editor says so before you type.
 - Your next save does not overwrite theirs: the tool merges both texts, as git does.
 - Only the lines you both changed are conflicts, marked in the file. Settle them before the commit.
+- If someone saves after your last save, the editor says who and when. **Merge both** puts the two texts together, and **Take their draft** shows theirs. **Keep my text…** first shows the lines that would disappear from theirs, then replaces it.
 
 ## Documentation
 

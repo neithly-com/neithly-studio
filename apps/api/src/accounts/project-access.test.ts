@@ -314,6 +314,30 @@ describe("the projects an account reaches", () => {
     expect(await unread(reader)).toBe(0);
   });
 
+  it("names who typed the last save of a draft, until their account is gone", async () => {
+    await db.insert(repositoriesTable).values({ projectId: shop });
+    await assign(developer.id, shop);
+    const typist = await signedIn("typist");
+    await assign(typist.id, shop);
+    const draft = { branch: "main", path: "README.md" };
+    await api()
+      .put(`/projects/${shop}/repository/drafts`)
+      .set("Cookie", typist.cookie)
+      .send({ ...draft, content: "# One\n", base: "a".repeat(40), baseSha: null })
+      .expect(200);
+    const read = async () =>
+      (
+        await api()
+          .get(`/projects/${shop}/repository/drafts/file`)
+          .query(draft)
+          .set("Cookie", developer.cookie)
+          .expect(200)
+      ).body.savedByName;
+    expect(await read()).toBe("typist");
+    await db.delete(accountsTable).where(eq(accountsTable.id, typist.id));
+    expect(await read()).toBeNull();
+  });
+
   it("closes the language server of a project of others, and opens that of theirs", async () => {
     await assign(developer.id, shop);
     const open = (id: string, cookie?: string) => {

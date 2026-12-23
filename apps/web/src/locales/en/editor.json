@@ -630,6 +630,15 @@
     "failed": "Draft not saved: {{reason}}"
   },
   "elsewhere": {
+    "savedSelf": "You saved this file in another tab <when/>, differently from here.",
+    "refusedSelf": "Draft not saved: you saved this file in another tab <when/>, differently from here.",
+    "savedBy": "{{name}} saved this file <when/>, differently from you.",
+    "refusedBy": "Draft not saved: {{name}} saved this file <when/>, differently from you.",
+    "takeOf": "Take their draft",
+    "titleOf": "Replace the draft of {{name}}?",
+    "lostOf": "What disappears from the draft of {{name}}",
+    "theirEditorOf": "Their editor will show your text in place of theirs, without it having been their choice.",
+    "replaceOf": "Replace that draft",
     "saved": "This file has been saved elsewhere, differently from here.",
     "savedWhen": "This file was saved elsewhere <when/>, differently from here.",
     "refused": "Draft not saved: this file has been saved elsewhere, differently from here.",

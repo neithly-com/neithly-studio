@@ -1,5 +1,6 @@
 import { jsonb, primaryKey, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
+import { accountsTable } from "./accounts";
 import { projectsTable } from "./projects";
 
 /**
@@ -32,6 +33,11 @@ export const draftsTable = snakeCase.table(
      * by anything else (a merge, a move, a new element) or before the column.
      */
     savedBy: text(),
+    /**
+     * The person who typed that save, to name them to whoever writes over it. Null when nobody
+     * typed it (a merge, a move, a new element), before the column, or once the account is deleted.
+     */
+    savedByAccount: uuid().references(() => accountsTable.id, { onDelete: "set null" }),
     /**
      * The columns the tool renamed in this file of a table, by their names in the database: the
      * answer to what drizzle-kit asks once it is committed. They go with the draft.

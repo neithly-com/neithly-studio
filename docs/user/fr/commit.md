@@ -4,7 +4,7 @@ Vos changements restent des brouillons tant que vous ne les commitez pas. Les co
 
 ## Commiter vos changements
 
-1. Ouvrez **Changements** : chaque brouillon est listé avec ses différences.
+1. Ouvrez **Changements** : les brouillons sont listés par dossier, chacun avec ses différences. Cliquez un dossier pour le replier ou le déplier.
 2. Cochez ce qui entre dans le commit.
 3. Lisez les avertissements, puis commitez.
 
@@ -14,12 +14,14 @@ Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
 
 ## Les avertissements avant commit
 
-| La fenêtre signale                                          | Ce qu'il faut faire               |
-| ----------------------------------------------------------- | --------------------------------- |
-| Un fichier nécessaire non coché                             | Le cocher                         |
-| Des erreurs TypeScript dans les fichiers ouverts            | Ouvrir le fichier et les corriger |
-| Une [nouvelle version](workflows.md#versions) d'un workflow | Lire pourquoi elle est nécessaire |
-| Des données de Dev perdues, changées ou refusées            | Cocher la case pour confirmer     |
+| La fenêtre signale                                             | Ce qu'il faut faire                |
+| -------------------------------------------------------------- | ---------------------------------- |
+| Un fichier nécessaire non coché                                | Le cocher                          |
+| Des erreurs TypeScript, avec le fichier et la ligne de chacune | Cliquer le fichier et les corriger |
+| Une [nouvelle version](workflows.md#versions) d'un workflow    | Lire pourquoi elle est nécessaire  |
+| Des données de Dev perdues, changées ou refusées               | Cocher la case pour confirmer      |
+
+La fenêtre vérifie chaque fichier coché, ouvert ou non, et rappelle les avertissements de l’éditeur.
 
 ## Lancer les tests
 

@@ -682,6 +682,15 @@
     "failed": "Brouillon non enregistré : {{reason}}"
   },
   "elsewhere": {
+    "savedSelf": "Vous avez enregistré ce fichier dans un autre onglet <when/>, autrement qu'ici.",
+    "refusedSelf": "Brouillon non enregistré : vous avez enregistré ce fichier dans un autre onglet <when/>, autrement qu'ici.",
+    "savedBy": "{{name}} a enregistré ce fichier <when/>, autrement que vous.",
+    "refusedBy": "Brouillon non enregistré : {{name}} a enregistré ce fichier <when/>, autrement que vous.",
+    "takeOf": "Reprendre son brouillon",
+    "titleOf": "Remplacer le brouillon de {{name}} ?",
+    "lostOf": "Ce qui disparaît du brouillon de {{name}}",
+    "theirEditorOf": "Son éditeur affichera votre texte à la place du sien, sans que ce soit son choix.",
+    "replaceOf": "Remplacer son brouillon",
     "saved": "Ce fichier a été enregistré ailleurs, autrement qu'ici.",
     "savedWhen": "Ce fichier a été enregistré ailleurs <when/>, autrement qu'ici.",
     "refused": "Brouillon non enregistré : ce fichier a été enregistré ailleurs, autrement qu'ici.",
