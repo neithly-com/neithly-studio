@@ -614,7 +614,21 @@ export class FakeExecutor implements Public<ExecutorClient> {
       .filter((path) => /^packages\/db\/migrations\/[^/]+\/migration\.sql$/.test(path))
       .filter((path) => !inTargetTree.has(path))
       .toSorted()
-      .map((path) => ({ path, warnings: [] }));
+      .map((path) => ({
+        path,
+        warnings: [] as BranchComparison["migrations"][number]["warnings"],
+      }));
+    // As the executor reports them: a migration of the base that the source changed.
+    const inBase = workspace.trees.get(merge.base ?? "") ?? new Map<string, FakeFile>();
+    const rewritten = [...inBase.keys()]
+      .filter((path) => /^packages\/db\/migrations\/[^/]+\/migration\.sql$/.test(path))
+      .filter((path) => after.has(path) && after.get(path) !== inBase.get(path))
+      .toSorted()
+      .map((path) => ({
+        path,
+        warnings: [{ kind: "migration_rewritten" as const, path, table: path.split("/").at(-2)! }],
+      }));
+    migrations.push(...rewritten);
     return {
       source: { name: source, head: sourceHead },
       target: { name: target, head: targetHead },

@@ -11871,6 +11871,44 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(head(id, "main")).toBe(head(id, "dev"));
   });
 
+  it("does not call a migration Dev never applied « rewritten after it was applied » (P1)", async () => {
+    const id = await project();
+    const file = "packages/db/migrations/20261223100000_lots/migration.sql";
+    await change(
+      id,
+      "dev",
+      { [file]: 'ALTER TABLE "lots" ADD COLUMN "qty" integer NOT NULL;\n' },
+      "Add qty",
+    );
+    // The branch of Dev has it, and a branch made from it rewrites it.
+    await api()
+      .post(`/projects/${id}/repository/branches`)
+      .send({ name: "fix", from: "dev" })
+      .expect(201);
+    await change(
+      id,
+      "fix",
+      { [file]: 'ALTER TABLE "lots" ADD COLUMN "qty" integer NOT NULL DEFAULT 0;\n' },
+      "Give qty a default",
+    );
+    const pair = `source=fix&target=dev`;
+    const kinds = async () =>
+      (
+        await api().get(`/projects/${id}/branch-merges/comparison?${pair}`).expect(200)
+      ).body.migrations.flatMap((one: { warnings: { kind: string }[] }) =>
+        one.warnings.map((warning) => warning.kind),
+      );
+
+    // Applied somewhere, or not known to have failed: rewritten, as before.
+    expect(await kinds()).toEqual(["migration_rewritten"]);
+    // Dev's deploy of it failed: it was never applied, and correcting it where it is is the way.
+    executor.blocking.set(id, {
+      failed: "20261223100000_lots",
+      migrations: ["20261223100000_lots"],
+    });
+    expect(await kinds()).toEqual([]);
+  });
+
   it("never lets an API key move the branch of a protected environment", async () => {
     const id = await project();
     // A project made by the tool has `staging` already; this case is a repository without it.
