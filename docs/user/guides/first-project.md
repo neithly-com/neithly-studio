@@ -8,7 +8,7 @@ On the home page, choose **New project** (**Create a project** when there is non
 
 ## 2. Add a workflow
 
-Choose **New workflow**. Name it. In a project with no API yet, the window also asks **API name** and **API folder**: keep the ones proposed. Choose **HTTP request** with the method `POST` and the path `/hello`, then **Create**. It opens as a flowchart.
+Choose **New workflow**. Name it. In a project with no API yet, the window also asks **API name** and **API folder**: keep the ones proposed. Choose **HTTP request** with the method `POST` and the path `/hello`, then **Create**. It opens as a flowchart (the last view you chose is kept).
 
 ![The window that creates a workflow](../images/en/first-project-new-workflow.webp)
 

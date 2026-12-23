@@ -714,6 +714,48 @@ describe("the language server in the editor", () => {
         .toMatchTextContent(/^main\.ts:1 /);
     });
 
+    // H1: the window of the commit announced 285 errors on a new project, « the checks will fail »,
+    // for the packages a draft of package.json brings and only the commit installs.
+    it("lists no error of the commit while a draft changes the packages, and says why", async () => {
+      const main = "apps/api/src/main.ts";
+      const manifest = "apps/api/package.json";
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, manifest].map((path) => ({
+              ...stamped,
+              path,
+              kind: "modified",
+              stale: false,
+              conflicted: false,
+            })),
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", ({ request }) => {
+          const path = new URL(request.url).searchParams.get("path")!;
+          return HttpResponse.json({
+            ...stamped,
+            path,
+            branch: "main",
+            content: path === main ? 'import "paid.event";\nconst count = 3;\n' : "{}\n",
+          });
+        }),
+      );
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 2" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+
+      await expect
+        .element(dialog.getByText(/Les paquets du commit ne sont pas encore installés/))
+        .toBeVisible();
+      expect(received.some((m) => m.method === "textDocument/diagnostic")).toBe(true);
+      await expect
+        .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
+        .not.toBeInTheDocument();
+    });
+
     it("never waits for a draft that cannot be read", async () => {
       commitOf("apps/api/src/main.ts", "const count = 3;\n");
       worker.use(
@@ -1267,7 +1309,11 @@ describe("the pieces of the language server", () => {
     const queries = new QueryClient();
     const hook = await renderHook(
       (drafts?: ReturnType<typeof listed>) =>
-        useDraftsInServer(client, project.id, "main", drafts, { shown: undefined, onErrors }),
+        useDraftsInServer(client, project.id, "main", drafts, {
+          shown: undefined,
+          status: "ready",
+          onErrors,
+        }),
       {
         initialProps: listed(draft("src/a.ts", "modified")),
         wrapper: ({ children }) => (
@@ -1281,6 +1327,125 @@ describe("the pieces of the language server", () => {
     await expect.poll(() => counted).toContainEqual(["src/a.ts", 0]);
     expect(counted).toContainEqual(["src/b.ts", 0]);
     expect(asked).not.toContain(`${ROOT}src/b.ts`);
+  });
+
+  // H1: a server that connects again once the install is done has other answers than the one
+  // before, which said « Cannot find module » for the packages the commit was bringing.
+  it("asks again of the files counted when a server connects again", async () => {
+    const missing = "Cannot find module '@nestjs/common' or its corresponding type declarations.";
+    let answer: unknown[] = [];
+    const server = () =>
+      ({
+        status: "ready",
+        files: { setDrafts: () => {} },
+        request: () =>
+          Promise.resolve({
+            kind: "full",
+            items: answer.map((message) => ({
+              range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+              severity: 1,
+              message,
+            })),
+          }),
+      }) as unknown as LanguageServerClient;
+    const counted: [string, number][] = [];
+    const onErrors = (path: string, errors: unknown[]) => counted.push([path, errors.length]);
+    const draft = {
+      path: "src/a.ts",
+      kind: "modified" as const,
+      encoding: "utf-8" as const,
+      base: HEAD,
+      baseSha: null,
+      updatedAt: "2026-12-13T10:00:00.000Z",
+      savedBy: null,
+      stale: false,
+      conflicted: false,
+    };
+    const listed = (...drafts: (typeof draft)[]) => ({ branch: "main", head: HEAD, drafts });
+    const first = server();
+    answer = [missing];
+    const hook = await renderHook(
+      (props?: { client: LanguageServerClient; drafts: ReturnType<typeof listed> }) =>
+        useDraftsInServer(props!.client, project.id, "main", props!.drafts, {
+          shown: undefined,
+          status: "ready",
+          onErrors,
+        }),
+      {
+        initialProps: { client: first, drafts: listed(draft) },
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await expect.poll(() => counted).toContainEqual(["src/a.ts", 1]);
+
+    // The commit: the draft is gone, the old server still answers « not found » for the file.
+    await hook.rerender({ client: first, drafts: listed() });
+    await expect.poll(() => counted.filter(([path]) => path === "src/a.ts").length).toBe(2);
+    expect(counted.at(-1)).toEqual(["src/a.ts", 1]);
+
+    // The install passed, the page connects again: the new server finds the package.
+    answer = [];
+    await hook.rerender({ client: server(), drafts: listed() });
+    await expect.poll(() => counted.at(-1)).toEqual(["src/a.ts", 0]);
+  });
+
+  it("does not ask the files of a branch left of the server of the next one", async () => {
+    const asked: string[] = [];
+    const server = () =>
+      ({
+        status: "ready",
+        files: { setDrafts: () => {} },
+        request: (_method: string, { textDocument }: { textDocument: { uri: string } }) => {
+          asked.push(textDocument.uri);
+          return Promise.resolve({
+            kind: "full",
+            items: [
+              {
+                range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+                severity: 1,
+                message: "Cannot find name 'x'.",
+              },
+            ],
+          });
+        },
+      }) as unknown as LanguageServerClient;
+    const draft = {
+      path: "src/a.ts",
+      kind: "modified" as const,
+      encoding: "utf-8" as const,
+      base: HEAD,
+      baseSha: null,
+      updatedAt: "2026-12-13T10:00:00.000Z",
+      savedBy: null,
+      stale: false,
+      conflicted: false,
+    };
+    const hook = await renderHook(
+      (props?: { branch: string; client: LanguageServerClient; drafts: boolean }) =>
+        useDraftsInServer(
+          props!.client,
+          project.id,
+          props!.branch,
+          { branch: props!.branch, head: HEAD, drafts: props!.drafts ? [draft] : [] },
+          { shown: undefined, status: "ready", onErrors: () => {} },
+        ),
+      {
+        initialProps: { branch: "main", client: server(), drafts: true },
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    // The commit, then another branch with its own server: the first branch's file is not asked.
+    await hook.rerender({ branch: "main", client: server(), drafts: false });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const count = asked.length;
+    await hook.rerender({ branch: "other", client: server(), drafts: false });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(asked).toHaveLength(count);
   });
 
   it("tells the closes of the executor apart", () => {

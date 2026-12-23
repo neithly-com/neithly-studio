@@ -58,7 +58,7 @@ export class CreateOrderWorkflow implements WorkflowRun<Input> {
 }
 ```
 
-`productsTable`, `ordersTable` et `Db` viennent de `@repo/db`, `eq` de `drizzle-orm`, `Workflow`, `WorkflowRun` et `WORKFLOW_DB` de `#src/workflows`, `Step` et `WorkflowError` de `@repo/workflow`, `Inject` de `@nestjs/common`. `createOrderInput` est le schéma Zod de l'entrée, et `Input` son type.
+`productsTable`, `ordersTable` et `Db` viennent de `@repo/db`, `eq` de `drizzle-orm`, `Workflow` et `WorkflowRun` de `#src/workflows/workflow.decorator`, `WORKFLOW_DB` de `#src/workflows/workflows.module`, `Step` et `WorkflowError` de `@repo/workflow`, `Inject` de `@nestjs/common`. `createOrderInput` est le schéma Zod de l'entrée, et `Input` son type.
 
 `oneAtATime` fait passer les commandes d'un même produit l'une après l'autre : sans lui, deux runs pourraient lire le même stock. Il ne vaut que pour un seul workflow : voir [les réglages](../reference/workflows.md).
 

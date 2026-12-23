@@ -758,7 +758,7 @@ describe("the shell", () => {
       .map((option) => option.firstElementChild?.textContent);
     expect(said.slice(0, 6)).toEqual([
       "Projets",
-      "Personnes",
+      "Administration",
       "Extensions",
       "Guide",
       "Compte",

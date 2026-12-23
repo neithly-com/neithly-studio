@@ -7117,6 +7117,38 @@ describe("the drafts of a project", () => {
     expect((await read(id, "README.md")).content).toBe("# Les deux\n");
   });
 
+  it("does not commit a file the .gitignore leaves out, nor a secret without being told", async () => {
+    const { id, head } = await started();
+    const add = (path: string, content: string) =>
+      save(id, { path, content, base: head, baseSha: null }).expect(200);
+    await add(".gitignore", ".env*\n!.env.example\n");
+    await add(".env", "API_KEY=abc123\n");
+    const commit = (paths: string[], extra = {}) =>
+      api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: a", paths, ...extra });
+
+    const ignored = await commit([".env"]).expect(409);
+    expect(ignored.body).toMatchObject({ problem: "draft_ignored", paths: [".env"] });
+    // No option to go past it: the file is left out whatever is ticked.
+    await commit([".env"], { acceptSecrets: true }).expect(409);
+
+    await add(
+      "src/pay.ts",
+      `export const key = "${["sk", "live", "a1B2c3D4e5F6g7H8"].join("_")}";\n`,
+    );
+    await add(".env.example", "API_KEY=\n");
+    const secret = await commit(["src/pay.ts"]).expect(409);
+    expect(secret.body).toMatchObject({
+      problem: "secrets_found",
+      findings: [{ path: "src/pay.ts", line: 1, kind: "stripe_key" }],
+    });
+    // The answer says where, never what.
+    expect(JSON.stringify(secret.body)).not.toContain("a1B2c3D4");
+    await commit([".env.example"]).expect(201);
+    await commit(["src/pay.ts"], { acceptSecrets: true }).expect(201);
+  });
+
   it("creates again a file the branch deleted since the draft", async () => {
     const { id, head } = await started();
     const readme = await read(id, "README.md");
@@ -12479,6 +12511,55 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         expect(asked.indexOf("startLockfile")).toBeLessThan(asked.indexOf("startMigrations"));
         expect(asked.indexOf("startMigrations")).toBeLessThan(asked.indexOf("startChecks"));
       });
+    });
+
+    // A module writes its tables in its own package and lists them in `packages/db/src/extensions.ts`
+    // (ADR 0051), not in `packages/db/src/tables/` (test of 2026-12-23, E1): the migration was
+    // written the first time only, because the comparison then saw it missing.
+    it.each([
+      [
+        "a table in the package of the module",
+        { "packages/acme--hello/src/extra.table.ts": "1\n" },
+      ],
+      [
+        "the list of the tables of the modules",
+        { "packages/db/src/extensions.ts": "export {};\n" },
+      ],
+      [
+        "a table the module gives up, kept for its rows",
+        { "packages/db/src/kept/acme--hello/extra.ts": "1\n" },
+      ],
+    ])("asks for the migration of a merge that brought %s (E1)", async (_, files) => {
+      const id = await project();
+      await change(id, "dev", { "packages/db/src/tables/first.ts": "1\n" }, "feat: first");
+      await executor.createBranch(id, { name: "ext/acme--hello", from: "dev" });
+      await change(id, "ext/acme--hello", files, "feat: add the extension acme/hello");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "ext/acme--hello", "dev"), 200);
+
+      expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]);
+    });
+
+    it("asks for the migration of a commit that changes the table of a module (E1)", async () => {
+      const id = await project();
+      await change(id, "dev", { "packages/db/src/tables/first.ts": "1\n" }, "feat: first");
+      executor.migrations.length = 0;
+
+      const path = "packages/acme--hello/src/extra.table.ts";
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "dev", path, content: "1\n", base: head(id, "dev"), baseSha: null })
+        .expect(200);
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "dev", message: "feat: extra", paths: [path] })
+        .expect(201);
+
+      await vi.waitFor(() =>
+        expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]),
+      );
     });
 
     it("asks for no migration of a merge that changed no table", async () => {

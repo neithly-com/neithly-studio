@@ -15,6 +15,8 @@ If the branch changed under a draft, merge it in the editor first.
 
 The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm.
 
+It also warns of a possible secret: an environment file that gives a value to a key or a password, a private key, or a key of a known service (AWS, GitHub, Stripe, Slack, Google, Anthropic, OpenAI). The warning gives the file and the line, never the value; untick the file, or check the box to commit anyway. A file that the project's `.gitignore` leaves out, and that is not in the repository yet, is never committed: discard its draft.
+
 ## Run the tests
 
 At the top of the editor, **Activity** gathers what runs or has passed on the branch: checks, tests, packages, database migration, deployment of Dev. What fails or waits for you keeps a badge.

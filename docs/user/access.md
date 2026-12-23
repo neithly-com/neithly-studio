@@ -39,7 +39,7 @@ A route that asks for a signed-in user has an **As** field: choose someone who a
 A person has a row in `auth_users` from their first call. Open it in the [Database](runs.md#the-database) page of the environment:
 
 - in Local and Dev, change the row;
-- where the rows are read only, as in a protected environment, an admin of the tool chooses **Change access**, then types the name of the environment. The activity of **People** keeps who did it.
+- where the rows are read only, as in a protected environment, an admin of the tool chooses **Change access**, then types the name of the environment. The **Activity** tab of **Administration** keeps who did it.
 
 A role taken away, or a person blocked, counts from their next call.
 
