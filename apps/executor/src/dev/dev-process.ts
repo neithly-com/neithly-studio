@@ -155,6 +155,8 @@ export type Watchdog = { every: number; timeout: number; failures: number };
  * can end that, so the executor does, from outside. Only a probe that times out counts: a
  * refused connection is an application that does not listen yet (it migrates first) or that
  * stopped, which its restart already handles, and any answer, even an error one, is a live one.
+ * A legitimate synchronous job of more than 20 s is killed too: it blocks every request the same
+ * way, and the reason written in the logs says how long the application was silent.
  */
 export const WATCHDOG: Watchdog = { every: 5_000, timeout: 5_000, failures: 4 };
 
