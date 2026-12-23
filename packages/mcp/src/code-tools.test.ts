@@ -250,7 +250,7 @@ export class AWorkflow {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
       [`GET /projects/${P}/branch-merges/comparison`]: () =>
-        json({ source: { head: HEAD }, target: { head: SHA } }),
+        json({ source: { head: HEAD }, target: { head: SHA }, files: { total: 0, items: [] } }),
       [`POST /projects/${P}/branch-merges`]: () => json({ commit: HEAD, method: "merge_commit" }),
     });
     await client.callTool({
@@ -348,6 +348,7 @@ export class AppModule {}
         json({
           source: { head: HEAD },
           target: { head: SHA },
+          files: { total: 0, items: [] },
           migrations: [{ path: "m.sql", warnings }],
         }),
       [`POST /projects/${P}/branch-merges`]: () => json({ commit: HEAD, method: "merge_commit" }),
@@ -394,6 +395,74 @@ export class AppModule {}
     });
     expect(forced.isError).not.toBe(true);
     expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(true);
+  });
+
+  const clockWorkflow = `import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "a", trigger: { type: "manual" }, input: schema })
+export class AWorkflow {
+  async run(input: Input) {
+    return Date.now();
+  }
+}
+`;
+
+  it("refuses to commit an error of the editor in the files committed, and shows what it found", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET ${REPO}/drafts/file`]: () =>
+        json({
+          content: clockWorkflow,
+          encoding: "utf-8",
+          updatedAt: "t",
+          base: SHA,
+          baseSha: null,
+        }),
+      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+    });
+    const args = {
+      projectId: P,
+      branch: "feature/x",
+      message: "x",
+      paths: ["apps/api/src/orders/a.workflow.ts"],
+    };
+    const refused = await client.callTool({ name: "commit_changes", arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("effect-outside-step");
+    expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(false);
+    const forced = await client.callTool({
+      name: "commit_changes",
+      arguments: { ...args, skipChecks: true },
+    });
+    expect(forced.isError).not.toBe(true);
+    expect(textOf(forced)).toContain("effect-outside-step");
+  });
+
+  it("refuses to merge an error of the editor in a file the branch brings, not in the others", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET /projects/${P}/branch-merges/comparison`]: () =>
+        json({
+          source: { head: HEAD },
+          target: { head: SHA },
+          files: {
+            total: 1,
+            items: [{ path: "apps/api/src/orders/a.workflow.ts", status: "added" }],
+          },
+        }),
+      [`GET ${REPO}/file`]: () =>
+        json({ content: clockWorkflow, encoding: "utf-8", commit: HEAD, sha: "s" }),
+      [`POST /projects/${P}/branch-merges`]: () => json({ commit: HEAD, method: "merge_commit" }),
+    });
+    const refused = await client.callTool({
+      name: "merge_branches",
+      arguments: { projectId: P, source: "feature/x", target: "main" },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("effect-outside-step");
+    expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(false);
+    // Only the files the branch brings are read: the errors of the others are not its author's.
+    expect(seen.filter((call) => call.path === `${REPO}/file`)).toHaveLength(1);
   });
 
   it("does not take a failed install for an error of the code", async () => {
@@ -454,7 +523,7 @@ export class AppModule {}
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
       [`GET /projects/${P}/branch-merges/comparison`]: () =>
-        json({ source: { head: HEAD }, target: { head: SHA } }),
+        json({ source: { head: HEAD }, target: { head: SHA }, files: { total: 0, items: [] } }),
       [`POST ${REPO}/checks`]: (call) =>
         json({
           id: "j3",

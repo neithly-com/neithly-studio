@@ -77,6 +77,11 @@ l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'
 `write_file` ni `read_index` ne vérifient les types ou les imports : lancez pour cela les
 vérifications de la branche.
 
+Un commit et une fusion s'arrêtent aussi sur les erreurs de l'éditeur (un effet hors d'une étape,
+par exemple) dans les fichiers qu'ils apportent, et ceux-là seulement : les erreurs d'un fichier que
+personne n'a touché ne bloquent jamais. Les avertissements reviennent dans la réponse sans rien
+bloquer, et `skipChecks` passe quand même.
+
 ## Créer des éléments
 
 Les mêmes générateurs que les fenêtres **nouveau workflow / événement / fonction / table** de

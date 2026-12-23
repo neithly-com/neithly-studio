@@ -75,6 +75,10 @@ Each `write_file` answers with the problems the checks of the editor find, so th
 correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`
 nor `read_index` checks types or imports: run the checks of the branch for that.
 
+A commit and a merge also stop on the errors of the editor (an effect outside a step, for example) in
+the files they bring, and only those: the errors of a file nobody touched never block. The warnings
+come back in the answer without stopping anything, and `skipChecks` goes on anyway.
+
 ## Creating elements
 
 The same generators as the **new workflow / event / function / table** windows of the editor: all
