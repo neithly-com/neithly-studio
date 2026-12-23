@@ -1,5 +1,6 @@
 {
   "title": "Personnes",
+  "tabs": { "label": "Administration", "people": "Personnes", "activity": "Activité" },
   "roles": {
     "admin": "Administrateur",
     "developer": "Développeur",

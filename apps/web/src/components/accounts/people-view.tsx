@@ -41,13 +41,12 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
 
-/** The page of the people (ADR 0039): who may sign in and as what, and the links that bring more. */
+/** The tab of the people (ADR 0039): who may sign in and as what, and the links that bring more. */
 export function PeopleView() {
   return (
     <div className="flex flex-col gap-6">
       <People />
       <PendingInvitations />
-      <Activity />
     </div>
   );
 }
@@ -467,8 +466,8 @@ function ConfirmDialog({
   );
 }
 
-/** The log of everyone, for the admins (ADR 0061). */
-function Activity() {
+/** The log of everyone, for the admins (ADR 0061): the second tab of the administration page. */
+export function Activity() {
   const { t } = useTranslation("accounts");
   const log = useReadSecurityLog();
   return (

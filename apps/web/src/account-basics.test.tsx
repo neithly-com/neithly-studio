@@ -282,7 +282,7 @@ describe("the sessions, the activity and leaving", () => {
     expect(screen.getByRole("button", { name: "Supprimer mon compte" }).elements()).toEqual([]);
     await screen
       .getByText(/Vous êtes le seul administrateur/)
-      .getByRole("link", { name: "Personnes" })
+      .getByRole("link", { name: "Administration" })
       .click();
     await expect.poll(() => screen.router.state.location.pathname).toBe("/people");
   });

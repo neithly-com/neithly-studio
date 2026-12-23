@@ -35,4 +35,4 @@ In the menu of your name, at the bottom of the sidebar:
 | **Sign out**    | Ends your session                                                                                                                                     |
 
 Changing your password or your address, or deleting your account, asks your current password again.
-Forgot your password? Ask an admin: in **People** they make a link that works once, for an hour.
+Forgot your password? Ask an admin: in **Administration**, **People** they make a link that works once, for an hour.

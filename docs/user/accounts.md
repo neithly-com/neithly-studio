@@ -10,7 +10,7 @@ Open the tool: it asks for the first account, which is its admin. Give a name, a
 
 ## Invite people
 
-An admin opens **People** in the sidebar.
+An admin opens **Administration** in the sidebar; its **People** tab lists them, its **Activity** tab shows the sign-ins and sensitive changes of every account.
 
 | Role          | Sees                        | Can                                                            |
 | ------------- | --------------------------- | -------------------------------------------------------------- |
@@ -47,7 +47,7 @@ The pencil of a person changes their role and their projects. The **…** of the
 
 A password has 8 characters at least, is not one that everybody tries first (`password123`, `12345678`…), and is not made of the person's name or email address.
 
-After updating from a version where everyone saw every project, developers and readers see none until an admin gives them theirs: **People** marks them **No project**. A link made before that update still works, but can no longer be shown.
+After updating from a version where everyone saw every project, developers and readers see none until an admin gives them theirs: the **People** tab of **Administration** marks them **No project**. A link made before that update still works, but can no longer be shown.
 
 ### When the only admin lost their password
 

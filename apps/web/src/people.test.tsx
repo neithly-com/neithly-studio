@@ -91,7 +91,7 @@ describe("the people page", () => {
     people();
     const screen = await renderApp("/people");
     await expect
-      .element(screen.getByRole("heading", { name: "Personnes", level: 1 }))
+      .element(screen.getByRole("heading", { name: "Administration", level: 1 }))
       .toBeVisible();
 
     const grace = rowOf(screen, "grace@example.com");
