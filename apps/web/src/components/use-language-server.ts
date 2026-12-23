@@ -271,6 +271,8 @@ export function useDraftsInServer(
     combine: drafted,
   });
   const head = drafts?.head;
+  // The files that had a draft at the last read, to ask again of those that lost it.
+  const before = useRef<{ client: LanguageServerClient; paths: string[] }>(undefined);
   useEffect(() => {
     if (!client || head === undefined) return;
     client.files.setDrafts(
@@ -281,15 +283,23 @@ export function useDraftsInServer(
         text: draft.kind === "deleted" ? null : read[index]?.content,
       })),
     );
+    const paths = code.map(({ draft }) => draft.path);
+    const had = before.current?.client === client ? before.current.paths : [];
+    before.current = { client, paths };
     if (client.status !== "ready") return;
     const { shown } = latest.current;
+    const count = async (path: string, gone: boolean) => {
+      const found = await errorsFound(client, path);
+      // Shown since: its editor counts them. A file discarded may be nowhere any more.
+      if (latest.current.shown === path || (found === undefined && !gone)) return;
+      latest.current.onErrors(path, found ?? []);
+    };
     for (const { draft } of code) {
-      if (draft.path === shown || draft.kind === "deleted") continue;
-      void errorsFound(client, draft.path).then((found) => {
-        // Shown since: its editor counts them.
-        if (found === undefined || latest.current.shown === draft.path) return;
-        latest.current.onErrors(draft.path, found);
-      });
+      if (draft.kind === "deleted") latest.current.onErrors(draft.path, []);
+      else if (draft.path !== shown) void count(draft.path, false);
+    }
+    for (const path of had) {
+      if (path !== shown && !paths.includes(path)) void count(path, true);
     }
   }, [client, head, code, read]);
 }
