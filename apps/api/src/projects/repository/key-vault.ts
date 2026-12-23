@@ -22,19 +22,19 @@ export interface Binding {
 }
 
 /**
- * Seals the admin keys of the deployed APIs with ENVIRONMENT_KEYS_SECRET: a copy of the database,
- * a backup, holds no key in clear. Each seal has its own nonce, and its tag refuses a sealed key
- * that was changed, sealed with another secret, or moved: the deployment and its address are
- * authenticated with it, so that someone who can write the table but lacks the secret cannot send
- * a key to an address of theirs, by changing the address or by copying the key to another row.
- */
-/**
  * A sealed key that cannot be opened: the secret is missing or is not the one that sealed it (a
  * volume restored without its `secrets.json`, a changed row). Its own class so that the API
  * says so, instead of answering 500.
  */
 export class KeyUnreadable extends Error {}
 
+/**
+ * Seals the admin keys of the deployed APIs with ENVIRONMENT_KEYS_SECRET: a copy of the database,
+ * a backup, holds no key in clear. Each seal has its own nonce, and its tag refuses a sealed key
+ * that was changed, sealed with another secret, or moved: the deployment and its address are
+ * authenticated with it, so that someone who can write the table but lacks the secret cannot send
+ * a key to an address of theirs, by changing the address or by copying the key to another row.
+ */
 @Injectable()
 export class KeyVault {
   private readonly secret: Buffer | undefined;

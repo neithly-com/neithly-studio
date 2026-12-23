@@ -112,7 +112,11 @@ export class EnvironmentHealthService {
     } catch (error) {
       // A volume restored without its secrets: the keys of the environments do not open.
       if (error instanceof KeyUnreadable) {
-        throw refuse.unavailable("environment_keys_unreadable", error.message);
+        throw refuse.unavailable(
+          "environment_keys_unreadable",
+          // Fixed: the message of the vault names the deployment and its address.
+          "The saved keys of the environments cannot be opened: the secrets of the tool are missing or are not the ones they were saved with.",
+        );
       }
       throw error;
     }
