@@ -93,8 +93,11 @@ const SECRET_ASSIGNMENT =
 const SECRET_WORD =
   /(?:passw(?:or)?d|passwd|pwd|secret|secret[_-]?key|token|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?key)$/i;
 
-/** `token-v2`, `x-csrf-token-2`, `tokens/2`: words and a short number, a name of something and no secret. */
-const WORDS = /^[a-z]+\d{0,2}(?:[-_./][a-z]+\d{0,2})*(?:[-_./]\d{1,2})?$/i;
+/**
+ * `token-v2`, `x-csrf-token-2`, `tokens/2`: words, apart, and a short number after a separator, a
+ * name of something and no secret. A word with a number stuck to it (`welcome1`) is a weak password.
+ */
+const WORDS = /^[a-z]+(?:[-_./][a-z]+)*[-_./](?:[a-z]+)?\d{1,2}$|^[a-z]+(?:[-_./][a-z]+)+$/i;
 
 /** `password: 1234abcd5678` in a file of settings, written without quotes. */
 const BARE_ASSIGNMENT = /^\s*([A-Za-z_][\w.-]*)\s*[:=]\s*([^\s"'`#]{8,200})\s*$/;
