@@ -4,7 +4,7 @@ Dessinez un workflow en organigramme ou en pile. Les deux se lisent dans le code
 
 ## Les vues
 
-Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue. Votre choix est gardé dans ce navigateur. Un code sans forme visuelle s'affiche comme un nœud **Code**, gardé tel quel.
+Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue. Votre choix est gardé dans ce navigateur. Un code sans forme visuelle s'affiche comme un nœud **Code**, gardé tel quel. Son tiroir montre le code en couleurs : TypeScript propose les variables, les propriétés et les fonctions pendant la frappe, et une erreur (une parenthèse oubliée, un texte multiplié) est dite sous le champ avant que rien ne soit écrit. Un calcul s'y écrit, en TypeScript.
 
 Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
 
