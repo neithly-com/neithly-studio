@@ -62,6 +62,19 @@ rôle, projets, clés d'accès, GitHub là où il est proposé, appareils décon
 Un nouveau mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie
 (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.
 
+### Quand le seul administrateur a perdu son mot de passe
+
+Personne d'autre ne peut faire son lien depuis **Personnes**. La personne qui gère le serveur le fait
+là-bas :
+
+```bash
+docker exec neithly-studio node /app/supervisor/src/reset-password.ts vous@exemple.com
+```
+
+La commande affiche un lien qui ne sert qu'une fois, pendant une heure. Le mot de passe reste le même
+tant que le lien n'a pas servi, et **Activité** note qu'un lien a été fait. Sans nom de domaine
+(`SITE_ADDRESS`), mettez l'adresse à laquelle vous ouvrez l'outil à la place de celle entre `<` et `>`.
+
 ## Se connecter avec une clé d'accès
 
 Dans **Compte**, **Clés d'accès** liste les clés d'accès de votre compte. Donnez un nom à l'une

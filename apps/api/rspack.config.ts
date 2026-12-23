@@ -11,6 +11,8 @@ export default defineNestRspackConfig({
   entry: {
     main: "./src/main.ts",
     openapi: "./src/openapi.ts",
+    // Run on the server with `docker exec`, through the supervisor (ADR 0061).
+    "reset-password": "./src/reset-password.ts",
     // Started by the API, next to it, see src/projects/repository/formatter.ts.
     "format-worker": "./src/projects/repository/format-worker.ts",
   },

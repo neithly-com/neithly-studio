@@ -21,7 +21,8 @@ peine :
 
 ## 2. Lancer l'outil
 
-L'image est publiée sous `ghcr.io/neithly-com/nocode-platform`. `latest` est la dernière version. La
+L'image est publiée sous `ghcr.io/neithly-com/nocode-platform`. `latest` est la dernière version. Elle
+tourne sur des serveurs x86-64 et ARM (`arm64`). La
 façon que nous recommandons est Docker Compose, avec l'outil et son updater (le conteneur qui fait
 marcher le bouton **Mettre à jour l'outil** de la console). Mettez ceci dans `compose.yaml`, et un
 secret de 16 caractères ou plus dans `.env` à côté (`UPDATER_SECRET=…`), puis lancez

@@ -19,6 +19,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
 import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
+import { resetLinkOf } from "#src/accounts/reset-link-of";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
 import { MAX_FAILURES } from "#src/accounts/sign-in-limit";
@@ -1119,6 +1120,49 @@ describe("the basics of an account", () => {
     developerId = (await makeAccount("developer")).id;
     admin = await signIn("admin@example.com");
     developer = await signIn("developer@example.com");
+  });
+
+  describe("a link asked on the server", () => {
+    const TOKEN = "/session/password-resets";
+
+    it("lets the only admin who lost their password back in, whatever the case", async () => {
+      const link = await resetLinkOf(db, " Admin@Example.com ");
+      if (!link.found) throw new Error(link.reason);
+      await api().post(TOKEN).send({ token: link.token, password: "another horse" }).expect(201);
+      await api()
+        .post("/session")
+        .send({ email: "admin@example.com", password: "another horse" })
+        .expect(201);
+    });
+
+    it("keeps the password until the link is used, and writes it in the log", async () => {
+      await resetLinkOf(db, "admin@example.com");
+      await api()
+        .post("/session")
+        .send({ email: "admin@example.com", password: PASSWORD })
+        .expect(201);
+      const events = await db
+        .select()
+        .from(securityEventsTable)
+        .where(eq(securityEventsTable.kind, "password_reset_made"));
+      expect(events).toMatchObject([{ email: "admin@example.com", actorId: null }]);
+    });
+
+    it("makes no link for an unknown address or a disabled account", async () => {
+      expect(await resetLinkOf(db, "nobody@example.com")).toEqual({
+        found: false,
+        reason: "No account has the address nobody@example.com",
+      });
+      await db
+        .update(accountsTable)
+        .set({ disabledAt: new Date() })
+        .where(eq(accountsTable.email, "developer@example.com"));
+      expect(await resetLinkOf(db, "developer@example.com")).toEqual({
+        found: false,
+        reason: "The account developer@example.com is disabled",
+      });
+      expect(await db.select().from(passwordResetsTable)).toEqual([]);
+    });
   });
 
   describe("the password reset links", () => {
