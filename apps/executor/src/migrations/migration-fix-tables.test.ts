@@ -86,4 +86,32 @@ export const clientsTable = snakeCase.table("clients", {
       fixTableFile(PATH, branch, dev, [{ table: "orders", column: "x", action: "undo" }]),
     ).toBe(branch);
   });
+
+  // oxfmt refuses two blank lines in a row, so the checks of the project failed after the undo
+  // of a foreign key (replay of 2026-12-23).
+  it("leaves no double blank line when the undone column took its import with it", () => {
+    const withReference = `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+import { customersTable } from "#src/tables/customers.table";
+
+export const ordersTable = snakeCase.table("orders", {
+  id: uuid().primaryKey(),
+  note: text(),
+  customerId: uuid()
+    .notNull()
+    .references(() => customersTable.id),
+});
+`;
+    const before = `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const ordersTable = snakeCase.table("orders", {
+  id: uuid().primaryKey(),
+  note: text(),
+});
+`;
+    const text = fixTableFile("packages/db/src/tables/orders.table.ts", withReference, before, [
+      { table: "orders", column: "customer_id", action: "undo" },
+    ]);
+    expect(text).toBe(before);
+  });
 });
