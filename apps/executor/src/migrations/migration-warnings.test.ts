@@ -222,4 +222,19 @@ describe("the warnings of a migration: a constraint added (J23)", () => {
         '  heures.code: made unique, which fails when two rows of "heures" share a value\n',
     );
   });
+
+  it("say the rows a migration rewrites, which other environments run on their own rows (H4)", () => {
+    const warnings = migrationWarnings(
+      PATH,
+      migration(
+        'UPDATE "clients" SET "phone" = \'unknown\' WHERE "phone" IS NULL;',
+        'UPDATE "orders" SET "client_id" = NULL WHERE "client_id" IS NOT NULL;',
+      ),
+    );
+    expect(warnings).toEqual([
+      { kind: "rows_rewritten", path: PATH, table: "clients", column: "phone" },
+      { kind: "rows_rewritten", path: PATH, table: "orders", column: "client_id" },
+    ]);
+    expect(warningLines(warnings)).toContain("other environments run it on their own rows");
+  });
 });

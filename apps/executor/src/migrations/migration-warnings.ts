@@ -16,6 +16,7 @@ export const MIGRATION_WARNING_KINDS = [
   "drop_schema",
   "add_check",
   "add_unique",
+  "rows_rewritten",
 ] as const;
 
 export type MigrationWarningKind = (typeof MIGRATION_WARNING_KINDS)[number];
@@ -55,6 +56,13 @@ const ADD_UNIQUE = new RegExp(
   String.raw`^ALTER TABLE ${TABLE} ADD CONSTRAINT ${NAME} UNIQUE( NULLS NOT DISTINCT)?\s*\(${NAME}\)`,
   "i",
 );
+
+/**
+ * Rows the migration rewrites: a value given to those that have none, a foreign key's orphans
+ * emptied (the page that fixes a refused migration writes them, ADR 0087). Staging and
+ * Production run it on their own rows, which may differ.
+ */
+const UPDATE_ROWS = new RegExp(String.raw`^UPDATE ${TABLE} SET ${NAME} =`, "i");
 
 /** What gives a column added a value on each row already there. */
 const FILLED = /\bDEFAULT\b|\bGENERATED\b|\b(?:small|big)?serial\b/i;
@@ -109,6 +117,10 @@ function warningOf(
   if (schema) return { kind: "drop_schema", path, table: schema[1]! };
   const check = ADD_CHECK.exec(statement);
   if (check) return { kind: "add_check", path, table: check[1]!, constraint: check[2]! };
+  const rewritten = UPDATE_ROWS.exec(statement);
+  if (rewritten) {
+    return { kind: "rows_rewritten", path, table: rewritten[1]!, column: rewritten[2]! };
+  }
   const unique = ADD_UNIQUE.exec(statement);
   // A column the migration adds without a value holds nulls only, which are never two the same,
   // unless NULLS NOT DISTINCT says they are.
@@ -163,6 +175,8 @@ const SAID: Record<MigrationWarningKind, (table: string, constraint?: string) =>
   add_check: (table, constraint) =>
     `check "${constraint}" added, which fails when a row of "${table}" breaks it`,
   add_unique: (table) => `made unique, which fails when two rows of "${table}" share a value`,
+  rows_rewritten: (table) =>
+    `values written to the rows of "${table}" that are there: other environments run it on their own rows`,
 };
 
 /** The lines of the step's output that say them. */

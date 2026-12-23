@@ -10,7 +10,9 @@ import {
   type MergeConflict,
   type MergeConflicts,
   type MigrationCheck,
+  type MigrationFix,
   type MigrationHint,
+  type MigrationTrial,
   type RepositorySearch,
   type VersionHistory,
 } from "@repo/schemas";
@@ -1159,6 +1161,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
     hints?: MigrationHint[];
     repair?: { message: string };
     remove?: { message: string; migrations: string[] };
+    fix?: { message: string; fixes: MigrationFix[]; undoAll?: boolean };
   }[] = [];
 
   /** What blocks the Dev of each project, as the real one reads it: nothing by default. */
@@ -1172,6 +1175,17 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return this.blocking.get(projectId) ?? { failed: null, migrations: [] };
   }
 
+  /** What `tryMigrations` answers for a project; nothing pending by default. */
+  readonly trials = new Map<string, Omit<MigrationTrial, "heldBy">>();
+
+  async tryMigrations(projectId: string, branch: string) {
+    this.record("tryMigrations", projectId);
+    if (this.workspace(projectId).branches.get(branch) === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${branch}`);
+    }
+    return this.trials.get(projectId) ?? { pending: [], trial: { state: "none" as const } };
+  }
+
   async startMigrations(
     projectId: string,
     input: {
@@ -1183,6 +1197,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       hints?: MigrationHint[];
       repair?: { message: string };
       remove?: { message: string; migrations: string[] };
+      fix?: { message: string; fixes: MigrationFix[]; undoAll?: boolean };
     },
   ) {
     this.record("startMigrations", projectId, input.token);
@@ -1197,6 +1212,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       ...(input.hints ? { hints: input.hints } : {}),
       ...(input.repair ? { repair: input.repair } : {}),
       ...(input.remove ? { remove: input.remove } : {}),
+      ...(input.fix ? { fix: input.fix } : {}),
     });
     const job = this.queue(projectId, "migrations", input.branch);
     // As the real one: the answers it runs drizzle-kit with, on the job.

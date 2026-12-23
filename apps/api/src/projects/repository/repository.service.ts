@@ -28,6 +28,7 @@ import type {
   CommitConvention,
   createRepositorySchema,
   formatFileSchema,
+  MigrationFix,
   MigrationHint,
   deleteBranchSchema,
   newBranchSchema,
@@ -851,10 +852,12 @@ export class RepositoryService {
       hints = [],
       repair,
       remove,
+      fix,
     }: {
       hints?: MigrationHint[];
       repair?: { message: string };
       remove?: { message: string; migrations: string[] };
+      fix?: { message: string; fixes: MigrationFix[]; undoAll?: boolean };
     } = {},
   ) {
     const row = await this.existing(projectId);
@@ -866,6 +869,7 @@ export class RepositoryService {
       ...(hints.length > 0 ? { hints } : {}),
       ...(repair ? { repair } : {}),
       ...(remove ? { remove } : {}),
+      ...(fix ? { fix } : {}),
     });
   }
 
