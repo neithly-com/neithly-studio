@@ -6,7 +6,7 @@ The tool is one Docker image and one volume. The image holds the console, the AP
 
 The tool holds your code and its keys. Reach it through a VPN (Tailscale, WireGuard) with ports 80 and 443 closed to the outside, or put an access proxy in front of it.
 
-> Create the first account as soon as the tool is up: until it exists, anyone who reaches the address can create it.
+> Create the first account as soon as the tool is up: until it exists, the tool answers nothing else, but anyone who reaches the address can create it.
 
 ## 1. Prepare the server
 

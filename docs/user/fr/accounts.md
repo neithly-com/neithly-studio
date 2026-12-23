@@ -6,7 +6,7 @@ Chacun se connecte avec son compte.
 
 Ouvrez l'outil : il demande le premier compte, qui en est l'administrateur. Donnez un nom, une adresse e-mail et un mot de passe. Créez ensuite [votre premier projet](first-project.md).
 
-> Tant que ce compte n'existe pas, quiconque atteint l'adresse de l'outil peut le créer. Créez-le dès que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore de comptes.
+> Tant que ce compte n'existe pas, l'outil ne répond à rien d'autre, mais quiconque atteint son adresse peut le créer. Créez-le dès que l'outil tourne.
 
 ## Inviter des personnes
 

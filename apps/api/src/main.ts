@@ -7,9 +7,11 @@ import { SwaggerModule } from "@nestjs/swagger";
 import type { Db } from "@repo/db";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
+import { SessionReader } from "#src/accounts/signed-in.guard";
 import { AppModule } from "#src/app.module";
 import { configureApp, createOpenApiDocument } from "#src/app.setup";
 import { DB } from "#src/database";
+import { docsGuard } from "#src/docs-guard";
 import { type ApiEnv, ENV } from "#src/env";
 
 const app = configureApp(
@@ -33,6 +35,8 @@ await step("that Postgres is up and DATABASE_URL", () =>
   migrate(app.get<Db>(DB), { migrationsFolder: join(import.meta.dirname, "migrations") }),
 );
 
+// Before Swagger's own routes, which Nest's guard does not see (ADR 0088).
+app.use(docsGuard(app.get(SessionReader)));
 SwaggerModule.setup("docs", app, createOpenApiDocument(app));
 const { PORT, HOST } = app.get<ApiEnv>(ENV);
 await app.listen(PORT, HOST);
