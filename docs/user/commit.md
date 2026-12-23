@@ -13,7 +13,7 @@ If the branch changed under a draft, merge it in the editor first.
 
 ## Warnings before a commit
 
-The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm.
+The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm. While the packages are not installed (a draft changes a `package.json`, or the branch is still installing, or failed to), no TypeScript error is listed: the checks of the commit install them first, then check the code.
 
 It also warns of a possible secret: an environment file that gives a value to a key or a password, a private key, or a key of a known service (AWS, GitHub, Stripe, Slack, Google, Anthropic, OpenAI). The warning gives the file and the line, never the value; untick the file, or check the box to commit anyway. A file that the project's `.gitignore` leaves out, and that is not in the repository yet, is never committed: discard its draft.
 
@@ -35,7 +35,7 @@ The branch menu above the files creates, downloads (as a zip, while the project 
 
 1. In the branch menu, choose **Merge into another branch…** and pick the target. The dialog proposes Dev's branch; from that branch, Staging's; otherwise the default branch.
 2. If both branches changed the same files, **Settle the conflicts**: keep one side or write the text. It is saved as one commit.
-3. If the last checks of the branch failed, or a migration does not apply, an amber block says so and the button reads **Merge anyway**: it is a warning, the merge stays yours.
+3. If the last checks of the branch failed, or a migration does not apply, an amber block says so and the button reads **Merge anyway**: it is a warning, the merge stays yours. The same goes for a migration the merge brings that may fail on the rows already there or lose data (a column, a table or a whole schema deleted, the workflow engine's included): the block lists each change, in red and with a red button when data is lost.
 4. Merge. For the protected branch of an environment, type the name of the environment.
 
 With a remote, the tool fetches first and pushes the result. If a branch moved meanwhile, the merge is refused and you check again.

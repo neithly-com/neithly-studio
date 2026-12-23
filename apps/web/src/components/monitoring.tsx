@@ -149,7 +149,11 @@ export function Applications({
               />
             </p>
           )}
-          <div className="overflow-x-auto">
+          {/* Focusable, so the keyboard can scroll it as a wheel does (axe: scrollable-region-focusable). */}
+          <div
+            tabIndex={0}
+            className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
+          >
             <table className="w-full text-sm">
               <thead className="border-b">
                 <tr>
@@ -476,7 +480,11 @@ function FailuresByWorkflow({
     return <p className="p-4 text-sm text-muted-foreground">{t("failures.noRun")}</p>;
   }
   return (
-    <div className="overflow-x-auto">
+    // Focusable, so the keyboard can scroll it as a wheel does (axe: scrollable-region-focusable).
+    <div
+      tabIndex={0}
+      className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
+    >
       <table className="w-full text-sm">
         <thead className="border-b">
           <tr>

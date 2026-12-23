@@ -1,8 +1,8 @@
 # Working with an AI assistant
 
 The tool has an MCP server, `neithly-studio-mcp`, that lets an AI assistant (Claude, the agent of your
-editor) read your projects: their applications, workflows, routes, runs and logs. It only reads,
-with the rights of the account you give it. By default it writes nothing.
+editor) read your projects: their applications, workflows, routes, runs and logs. By default it only reads,
+with the rights of the account you give it.
 
 ## What the assistant can read
 
@@ -78,6 +78,10 @@ nor `read_index` checks types or imports: run the checks of the branch for that.
 A commit and a merge also stop on the errors of the editor (an effect outside a step, for example) in
 the files they bring, and only those: the errors of a file nobody touched never block. The warnings
 come back in the answer without stopping anything, and `skipChecks` goes on anyway.
+
+`read_index` gives the access of each HTTP route (key, user or public), and a commit warns when a
+controller it brings leaves a route public that was guarded, for instance when `@ForKey()` is taken off by
+hand: public stays a choice, but the assistant is told.
 
 ## Creating elements
 

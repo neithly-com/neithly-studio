@@ -543,8 +543,8 @@ export class ProjectsController {
     @Req() request: SignedInRequest,
   ) {
     try {
-      // No account: the tool has none yet, and asks no role.
-      const isAdmin = !request.account || request.account.role === "admin";
+      // Closed unless the guard found an admin: no route is reached without an account (ADR 0088).
+      const isAdmin = request.account?.role === "admin";
       return await this.projects.saveEnvironment(params.projectId, params.environmentId, body, {
         isAdmin,
       });

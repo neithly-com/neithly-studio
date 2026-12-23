@@ -13,7 +13,7 @@ Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
 
 ## Les avertissements avant commit
 
-La fenêtre signale un fichier nécessaire non coché, des erreurs TypeScript (dans chaque fichier coché, ouvert ou non), une [nouvelle version](workflows.md#versions) d'un workflow, et des données de Dev qui seraient perdues, changées ou refusées : cette dernière demande de cocher une case pour confirmer.
+La fenêtre signale un fichier nécessaire non coché, des erreurs TypeScript (dans chaque fichier coché, ouvert ou non), une [nouvelle version](workflows.md#versions) d'un workflow, et des données de Dev qui seraient perdues, changées ou refusées : cette dernière demande de cocher une case pour confirmer. Tant que les paquets ne sont pas installés (un brouillon change un `package.json`, ou la branche est en cours d'installation, ou l'a ratée), aucune erreur TypeScript n'est listée : les vérifications du commit les installent d'abord, puis vérifient le code.
 
 Elle signale aussi un secret possible : un fichier d'environnement qui donne une valeur à une clé ou à un mot de passe, une clé privée, ou une clé d'un service connu (AWS, GitHub, Stripe, Slack, Google, Anthropic, OpenAI). L'avertissement donne le fichier et la ligne, jamais la valeur ; décochez le fichier, ou cochez la case pour valider quand même. Un fichier que le `.gitignore` du projet exclut, et qui n'est pas encore dans le dépôt, n'est jamais commité : abandonnez son brouillon.
 

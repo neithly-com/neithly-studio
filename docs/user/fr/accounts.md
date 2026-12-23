@@ -6,7 +6,7 @@ Chacun se connecte avec son compte.
 
 Ouvrez l'outil : il demande le premier compte, qui en est l'administrateur. Donnez un nom, une adresse e-mail et un mot de passe. Créez ensuite [votre premier projet](first-project.md).
 
-> Tant que ce compte n'existe pas, quiconque atteint l'adresse de l'outil peut le créer. Créez-le dès que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore de comptes.
+> Tant que ce compte n'existe pas, l'outil ne répond à rien d'autre, mais quiconque atteint son adresse peut le créer. Créez-le dès que l'outil tourne.
 
 ## Inviter des personnes
 
@@ -43,7 +43,7 @@ Le crayon d'une personne change son rôle et ses projets. Le **…** de sa ligne
 | **Transmettre le rôle d'administrateur** | Elle devient administrateur et vous devenez développeur. Vous gardez tous les projets                                                                          |
 | **Retirer de l'outil**                   | Déconnecte la personne et ferme le compte. Ce qu'elle a fait dans les projets reste                                                                            |
 
-L'onglet **Activité** liste les connexions et changements sensibles de tous les comptes, gardés 180 jours, une ligne chacun. Cherchez par personne, adresse, événement ou navigateur ; filtrez par événement, personne, auteur et période avec les pastilles ; cliquez sur un en-tête (Quand, Personne, Événement, Fait par) pour trier. La recherche, les filtres et le tri portent sur tout le journal, pas seulement sur la page affichée, et le compteur dit combien de lignes correspondent. La requête reste dans l'adresse : un lien ou Retour retrouve la même vue.
+L'onglet **Activité** liste les connexions et changements sensibles de tous les comptes, gardés 180 jours, une ligne chacun. Cherchez par personne, adresse, événement ou navigateur ; filtrez par événement, personne, auteur et période avec les pastilles ; cliquez sur un en-tête (Quand, Personne, Événement, Fait par) pour trier. La recherche, les filtres et le tri portent sur tout le journal, pas seulement sur la page affichée, et le compteur dit combien de lignes correspondent. La requête reste dans l'adresse : un lien ou Retour retrouve la même vue. Elle note aussi chaque lien d'invitation créé ou révoqué, chaque compte créé avec un lien et chaque clé d'API créée ou supprimée, par son nom et jamais par son texte : un lien ou une clé ouvre l'outil sans mot de passe.
 
 Un mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.
 

@@ -246,3 +246,40 @@ export async function editorProblemsOf(
   }
   return { errors, warnings };
 }
+
+/**
+ * The routes a commit leaves open: those of the controllers it changes that are public now and
+ * were guarded by `@ForKey()` or `@ForUser()` before, or are new and not guarded. Public is a
+ * choice that stays allowed, so this only warns (test 14, D2): `call_route` adds the key itself,
+ * so an AI would not see the open door otherwise.
+ */
+export async function openedRoutesOf(api: Api, project: string, branch: string, paths: string[]) {
+  const warnings: { severity: "warning"; code: string; message: string; path: string }[] = [];
+  for (const path of paths.filter((one) => one.endsWith(".controller.ts"))) {
+    const now = await readShown(api, project, branch, path);
+    if (!now) continue;
+    const before = await orMissing<FileRead>(
+      api.get(`${repository(project)}/file`, { branch, path }),
+    );
+    const accessBefore = new Map(
+      (before?.content ? (readFile(path, before.content).routes ?? []) : []).map((route) => [
+        `${route.method} ${route.route}`,
+        route.access,
+      ]),
+    );
+    for (const route of readFile(path, now.text).routes ?? []) {
+      const was = accessBefore.get(`${route.method} ${route.route}`);
+      if (route.access !== "public" || was === "public") continue;
+      warnings.push({
+        severity: "warning",
+        code: "route-public",
+        message:
+          was === undefined
+            ? `${route.method} ${route.route} has no @ForKey() or @ForUser(): anyone can call it, with no key`
+            : `${route.method} ${route.route} was guarded and is public now: anyone can call it, with no key`,
+        path,
+      });
+    }
+  }
+  return warnings;
+}

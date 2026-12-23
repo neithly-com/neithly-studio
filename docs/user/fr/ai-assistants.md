@@ -1,8 +1,8 @@
 # Travailler avec un assistant IA
 
 L'outil a un serveur MCP, `neithly-studio-mcp`, qui laisse un assistant IA (Claude, l'agent de votre éditeur)
-lire vos projets : leurs applications, workflows, routes, runs et journaux. Il lit seulement, avec
-les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
+lire vos projets : leurs applications, workflows, routes, runs et journaux. Par défaut, il lit seulement,
+avec les droits du compte que vous lui donnez.
 
 ## Ce que l'assistant peut lire
 
@@ -81,6 +81,10 @@ Un commit et une fusion s'arrêtent aussi sur les erreurs de l'éditeur (un effe
 par exemple) dans les fichiers qu'ils apportent, et ceux-là seulement : les erreurs d'un fichier que
 personne n'a touché ne bloquent jamais. Les avertissements reviennent dans la réponse sans rien
 bloquer, et `skipChecks` passe quand même.
+
+`read_index` donne l'accès de chaque route HTTP (key, user ou public), et un commit avertit quand un
+contrôleur qu'il apporte laisse publique une route qui était protégée, par exemple si `@ForKey()` est
+retiré à la main : public reste un choix, mais l'assistant est prévenu.
 
 ## Créer des éléments
 

@@ -6,7 +6,7 @@ L'outil, c'est une image Docker et un volume. L'image contient la console, l'API
 
 L'outil détient votre code et ses clés. Joignez-le par un VPN (Tailscale, WireGuard), les ports 80 et 443 fermés à l'extérieur, ou placez un proxy d'accès devant lui.
 
-> Créez le premier compte dès que l'outil tourne : tant qu'il n'existe pas, toute personne qui atteint l'adresse peut le créer.
+> Créez le premier compte dès que l'outil tourne : tant qu'il n'existe pas, l'outil ne répond à rien d'autre, mais toute personne qui atteint l'adresse peut le créer.
 
 ## 1. Préparer le serveur
 

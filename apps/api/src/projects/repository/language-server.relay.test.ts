@@ -6,14 +6,14 @@ import { installAsked } from "#src/projects/repository/language-server.relay";
 const as = (role: Account["role"]) => ({ role }) as Account;
 
 describe("whether the editor may have a branch installed", () => {
-  it("passes the ask of whoever writes, and of a tool that has no account yet", () => {
+  it("passes the ask of whoever writes", () => {
     expect(installAsked("1", as("developer"))).toBe("1");
     expect(installAsked("retry", as("admin"))).toBe("retry");
-    expect(installAsked("1", "none yet")).toBe("1");
   });
 
-  it("never passes it for a reader, who only looks, nor for no session", () => {
+  it("never passes it for a reader, who only looks, nor for no session, nor before the first account", () => {
     expect(installAsked("1", as("reader"))).toBeUndefined();
+    expect(installAsked("1", "none yet")).toBeUndefined();
     expect(installAsked("retry", as("reader"))).toBeUndefined();
     expect(installAsked("1", undefined)).toBeUndefined();
   });

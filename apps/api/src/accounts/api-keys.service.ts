@@ -7,6 +7,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { accountOf } from "#src/accounts/account-row";
+import { SecurityLog } from "#src/accounts/security-log";
 import { DB } from "#src/database";
 
 /** What every key starts with: a secret scanner knows it, and a person can tell it from a password. */
@@ -40,7 +41,10 @@ export type KeyAccount = Account & { viaKey: true };
  */
 @Injectable()
 export class ApiKeysService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(SecurityLog) private readonly log: SecurityLog,
+  ) {}
 
   async list(account: Account) {
     const rows = await this.db
@@ -64,6 +68,13 @@ export class ApiKeysService {
         readOnly: body.readOnly,
       })
       .returning();
+    // A key works with no password: it leaves a line, with its name and never its text (D4).
+    await this.log.note({
+      accountId: account.id,
+      email: account.email,
+      kind: "api_key_created",
+      detail: body.name,
+    });
     return { ...toKey(row!), key };
   }
 
@@ -72,7 +83,15 @@ export class ApiKeysService {
     const rows = await this.db
       .delete(apiKeysTable)
       .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.accountId, account.id)))
-      .returning({ id: apiKeysTable.id });
+      .returning({ id: apiKeysTable.id, name: apiKeysTable.name });
+    if (rows.length > 0) {
+      await this.log.note({
+        accountId: account.id,
+        email: account.email,
+        kind: "api_key_deleted",
+        detail: rows[0]!.name,
+      });
+    }
     return rows.length > 0;
   }
 

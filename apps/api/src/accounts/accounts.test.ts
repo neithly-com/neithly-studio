@@ -14,12 +14,12 @@ import {
 } from "@repo/db";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
-import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
+import { hashPassword, NO_PASSWORD, noAccountHashOf } from "#src/accounts/passwords";
 import { resetLinkOf } from "#src/accounts/reset-link-of";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
@@ -48,7 +48,16 @@ const github = {
   },
 };
 
+// Every sign-in, wrong password or unknown address included, is one scrypt of 128 MB by design
+// (`passwords.ts`): about half a second here, several seconds on a loaded runner, and a test that
+// signs in six times takes six of them. The default 5 s is a guess about the machine, not about
+// what these tests check, so the budget follows the number of hashes instead.
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeAll(async () => {
+  // The hash an unknown address is compared with is made at the first such sign-in: made here, it
+  // is not counted in the time of the test that happens to come first.
+  await noAccountHashOf();
   app = await startApp({
     sessions: "real",
     override: (builder) => builder.overrideProvider(GithubClient).useValue(github),
@@ -73,9 +82,10 @@ function cookieOf(response: request.Response) {
 }
 
 describe("before the first account", () => {
-  it("says the tool has no account and asks no session", async () => {
+  it("says the tool has no account, and answers nothing else (ADR 0088)", async () => {
     await api().get("/session").expect(200, { accounts: false, account: null });
-    await api().get("/projects").expect(200);
+    const refused = await api().get("/projects").expect(401);
+    expect(refused.body.problem).toBe("sign_in_first");
   });
 
   it("makes the first account an admin, signed in at once", async () => {
@@ -760,6 +770,51 @@ describe("the API keys", () => {
       prefix: string;
       readOnly: boolean;
     };
+
+  // D4 (campaign 3): a link that opens an account and a key that works with no password left no
+  // line in the activity.
+  it("leaves a line for each link, account and key made or ended, never a secret", async () => {
+    const link = (
+      await api().post("/invitations").set("Cookie", admin).send({ role: "admin" }).expect(201)
+    ).body as { id: string; token: string };
+    await api()
+      .post("/session/invitations")
+      .send({
+        token: link.token,
+        name: "Grace",
+        email: "grace@example.com",
+        password: "a new password",
+      })
+      .expect(201);
+    const other = (
+      await api().post("/invitations").set("Cookie", admin).send({ role: "reader" }).expect(201)
+    ).body as { id: string };
+    await api().delete(`/invitations/${other.id}`).set("Cookie", admin).expect(204);
+    const made = await makeKey(admin, { name: "Assistant" });
+    await api().delete(`/account/api-keys/${made.id}`).set("Cookie", admin).expect(204);
+
+    const { body } = await api().get("/people-security-log").set("Cookie", admin).expect(200);
+    const lines = (
+      body.events as { kind: string; detail: string | null; actorName: string | null }[]
+    )
+      .filter(({ kind }) => /^(invitation|account_created|api_key)/.test(kind))
+      .map(({ kind, detail }) => [kind, detail]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        ["invitation_created", "admin"],
+        ["invitation_created", "reader"],
+        ["account_created", "admin"],
+        ["invitation_revoked", "reader"],
+        ["api_key_created", "Assistant"],
+        ["api_key_deleted", "Assistant"],
+      ]),
+    );
+    expect(
+      body.events.find((event: { kind: string }) => event.kind === "account_created"),
+    ).toMatchObject({ actorName: "admin" });
+    expect(JSON.stringify(body)).not.toContain(made.key);
+    expect(JSON.stringify(body)).not.toContain(link.token);
+  });
 
   it("makes a key, shows its text once, and lists it without it", async () => {
     const made = await makeKey(admin);
