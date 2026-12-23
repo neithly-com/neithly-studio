@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo/element-index";
-import { isSqlName } from "@repo/element-index";
+import { canIgnoreCase, isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
 import { BookText, Ellipsis, Plus } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useCallback, useId, useState } from "react";
@@ -268,12 +268,20 @@ export function TableForm({
                         ? { kind: "column-optional", at: column.at.from, optional: on }
                         : option === "unique"
                           ? { kind: "column-unique", table: place, column: column.name, unique: on }
-                          : {
-                              kind: "column-private",
-                              table: place,
-                              column: column.name,
-                              private: on,
-                            },
+                          : option === "ignoreCase"
+                            ? {
+                                kind: "column-unique",
+                                table: place,
+                                column: column.name,
+                                unique: true,
+                                ignoreCase: on,
+                              }
+                            : {
+                                kind: "column-private",
+                                table: place,
+                                column: column.name,
+                                private: on,
+                              },
                     ),
                   )
                 }
@@ -486,6 +494,17 @@ function ColumnLine({
     ...(column.array
       ? []
       : [{ key: "unique" as const, label: t("options.unique"), on: column.unique === true }]),
+    // Only a text can ignore letter case, and only once it is unique.
+    ...(canIgnoreCase(column)
+      ? [
+          {
+            key: "ignoreCase" as const,
+            label: t("options.ignoreCase"),
+            on: column.unique === true && column.ignoreCase === true,
+            unavailable: column.unique === true ? undefined : t("options.onlyWithUnique"),
+          },
+        ]
+      : []),
     {
       key: "private",
       label: t("options.private"),

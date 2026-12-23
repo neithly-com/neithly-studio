@@ -26,7 +26,7 @@ The key of a table is changed in the Code view.
 ## Uniqueness, indexes and rules
 
 - **Uniqueness and indexes** covers several columns: _Unique over name, city_ forbids two rows with the same pair; an index makes searches faster. The order of the columns is that of the index.
-- A uniqueness over a text column, even a single one, can also ignore letter case, with the box **Ignore letter case**: `Ann@x.org` and `ann@x.org` are then the same value, and the second is refused. The value is kept as typed. A step that looks a row up by this column still compares it exactly, and an insert that updates cannot use it as the column that finds the row.
+- A uniqueness over a text column, even a single one, can also ignore letter case, with the option **Ignore letter case** (a tag of the column, offered once it is Unique): `Ann@x.org` and `ann@x.org` are then the same value, and the second is refused. The value is kept as typed. A step that looks a row up by this column still compares it exactly, and an insert that updates cannot use it as the column that finds the row.
 - **A constraint over the row** compares columns, such as `value.maximum >= value.minimum * 2`. It takes numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`.
 
 ## Delete

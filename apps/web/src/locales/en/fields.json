@@ -256,6 +256,8 @@
     "placeholder": "Add an option",
     "optional": "Optional",
     "unique": "Unique",
+    "ignoreCase": "Ignore letter case",
+    "onlyWithUnique": "only with Unique",
     "private": "Private",
     "array": "List of values",
     "primaryKey": "Primary key",

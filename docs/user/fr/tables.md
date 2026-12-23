@@ -26,7 +26,7 @@ La clé d'une table se change dans la vue Code.
 ## Unicité, index et règles
 
 - **Unicité et index** couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple ; un index accélère les recherches. L'ordre des colonnes est celui de l'index.
-- Une unicité sur une colonne de texte, même seule, peut aussi ignorer la casse, avec la case **Ignorer la casse** : `Ann@x.org` et `ann@x.org` sont alors la même valeur, et la seconde est refusée. La valeur est gardée telle que saisie. Une étape qui cherche une ligne par cette colonne la compare toujours à l'identique, et un ajout qui met à jour ne peut pas la prendre comme colonne qui trouve la ligne.
+- Une unicité sur une colonne de texte, même seule, peut aussi ignorer la casse, avec l'option **Ignorer la casse** (une étiquette de la colonne, proposée une fois qu'elle est Unique) : `Ann@x.org` et `ann@x.org` sont alors la même valeur, et la seconde est refusée. La valeur est gardée telle que saisie. Une étape qui cherche une ligne par cette colonne la compare toujours à l'identique, et un ajout qui met à jour ne peut pas la prendre comme colonne qui trouve la ligne.
 - **Une contrainte sur la ligne** compare des colonnes, comme `value.maximum >= value.minimum * 2`. Elle accepte des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!`.
 
 ## Supprimer

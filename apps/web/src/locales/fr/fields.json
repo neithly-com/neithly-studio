@@ -264,6 +264,8 @@
     "placeholder": "Ajouter une option",
     "optional": "Facultatif",
     "unique": "Unique",
+    "ignoreCase": "Ignorer la casse",
+    "onlyWithUnique": "seulement avec Unique",
     "private": "Privée",
     "array": "Liste de valeurs",
     "primaryKey": "Clé primaire",
