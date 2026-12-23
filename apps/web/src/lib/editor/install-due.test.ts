@@ -7,7 +7,14 @@ describe("the errors of a module not found, while an install is due (H1)", () =>
     expect(
       isMissingModule("Cannot find module 'drizzle-orm' or its corresponding type declarations."),
     ).toBe(true);
-    expect(isMissingModule("Cannot find module './tables/x'.")).toBe(true);
+    expect(
+      isMissingModule(
+        "Cannot find module '@repo/workflow' or its corresponding type declarations.",
+      ),
+    ).toBe(true);
+    // A file of the project is no install: a typo there stays counted.
+    expect(isMissingModule("Cannot find module './tables/x'.")).toBe(false);
+    expect(isMissingModule("Cannot find module '#src/events/paid.event'.")).toBe(false);
     expect(isMissingModule("Cannot find name 'drizzle'.")).toBe(false);
     expect(isMissingModule("Type 'string' is not assignable to type 'number'.")).toBe(false);
   });

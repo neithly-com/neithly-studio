@@ -7,8 +7,15 @@ import type { LanguageServerStatus } from "#src/lib/editor/language-server";
  */
 const INSTALL_FILES = /(?:^|\/)(?:package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml)$/;
 
-/** TypeScript 2307: a module it cannot resolve, which is what a missing install looks like. */
-export const isMissingModule = (message: string) => message.startsWith("Cannot find module '");
+/**
+ * TypeScript 2307 for a package: a bare name (`drizzle-orm`, `@repo/workflow`), which is what a
+ * missing install looks like. A relative path (`./tables/x`) or a `#src/…` import is a file of the
+ * project, no install brings it: a typo in one stays counted.
+ */
+export const isMissingModule = (message: string) => {
+  const name = /^Cannot find module '([^']+)'/.exec(message)?.[1];
+  return name !== undefined && !/^[./#]/.test(name);
+};
 
 /**
  * Whether an install is still due for what TypeScript reads: the server says its packages are not

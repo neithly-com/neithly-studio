@@ -27,7 +27,9 @@ TypeScript a besoin des paquets de la branche. Quand vous ouvrez une branche qui
 l'éditeur les installe de lui-même : la barre d'état dit « Installation de la branche en cours… », et
 TypeScript démarre dès qu'elle est finie, sans rien presser. Si l'installation échoue, la barre le dit,
 avec **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut
-que lire ne lance jamais d'installation. Les paquets d'une branche que personne n'a ouverte depuis deux
+que lire ne lance jamais d'installation. Tant que la branche n'est pas installée, ou qu'un fichier non validé ajoute un paquet, l'import d'un
+paquet que TypeScript ne trouve pas n'est pas compté comme une erreur : les vérifications tranchent une
+fois les paquets là. Les paquets d'une branche que personne n'a ouverte depuis deux
 semaines sont retirés, et réinstallés quand on l'ouvre.
 
 ## Dossiers

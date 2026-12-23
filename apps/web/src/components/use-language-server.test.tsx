@@ -31,10 +31,21 @@ const job = (install: "passed" | "failed") => ({
   ],
 });
 
-function Probe({ status, reconnect }: { status: LanguageServerStatus; reconnect: () => void }) {
-  useReconnectWhenInstalled("0198f0b2-0000-7000-8000-000000000001", "main", [
-    { status, reconnect },
-  ]);
+function Probe({
+  status,
+  reconnect,
+  head,
+}: {
+  status: LanguageServerStatus;
+  reconnect: () => void;
+  head?: string;
+}) {
+  useReconnectWhenInstalled(
+    "0198f0b2-0000-7000-8000-000000000001",
+    "main",
+    [{ status, reconnect }],
+    head,
+  );
   return null;
 }
 
@@ -105,6 +116,49 @@ describe("the language server and the checks that install the branch", () => {
       </QueryClientProvider>,
     );
     await expect.poll(() => reconnect.mock.calls.length).toBe(1);
+  });
+
+  // H1: a push from outside moves the head with no install after it, and the errors of modules the
+  // server could not resolve stayed until the page was opened again.
+  describe("a head of the branch that moves", () => {
+    const at = (
+      client: ReturnType<typeof createQueryClient>,
+      head: string,
+      reconnect: () => void,
+    ) => (
+      <QueryClientProvider client={client}>
+        <Probe status="ready" reconnect={reconnect} head={head} />
+      </QueryClientProvider>
+    );
+
+    it("connects again a ready server when no job follows, not at the first read", async () => {
+      worker.use(
+        http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [] })),
+      );
+      const reconnect = vi.fn();
+      const client = createQueryClient();
+      const { rerender } = await render(at(client, "a".repeat(40), reconnect));
+      await new Promise((resolve) => setTimeout(resolve, 3500));
+      expect(reconnect).not.toHaveBeenCalled();
+
+      await rerender(at(client, "b".repeat(40), reconnect));
+      await expect.poll(() => reconnect.mock.calls.length, { timeout: 6000 }).toBe(1);
+    });
+
+    it("waits for the job of a commit of this page, whose install connects it again", async () => {
+      const running = { ...job("passed"), status: "running" };
+      worker.use(
+        http.get("*/projects/:projectId/repository/jobs", () =>
+          HttpResponse.json({ jobs: [running] }),
+        ),
+      );
+      const reconnect = vi.fn();
+      const client = createQueryClient();
+      const { rerender } = await render(at(client, "a".repeat(40), reconnect));
+      await rerender(at(client, "b".repeat(40), reconnect));
+      await new Promise((resolve) => setTimeout(resolve, 3500));
+      expect(reconnect).not.toHaveBeenCalled();
+    });
   });
 
   // The editor starts the install of a branch that has none (C14): the server answers

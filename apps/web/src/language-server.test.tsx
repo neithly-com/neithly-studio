@@ -4,7 +4,7 @@ import { EditorState, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http, ws } from "msw";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
@@ -141,7 +141,7 @@ const server = lsp.addEventListener("connection", ({ client }) => {
                   {
                     range: { start: { line: 1, character: 0 }, end: { line: 1, character: 5 } },
                     severity: 1,
-                    message: "Cannot find module '#src/events/paid.event'.",
+                    message: missingModule,
                   },
                 ]
               : []),
@@ -309,6 +309,12 @@ async function typeAtEnd(keys: string) {
   await userEvent.keyboard(`{Control>}{End}{/Control}${keys}`);
 }
 
+/** What the server says of an import it does not find; a package for the tests of an install. */
+let missingModule = "Cannot find module '#src/events/paid.event'.";
+afterEach(() => {
+  missingModule = "Cannot find module '#src/events/paid.event'.";
+});
+
 const PAID_EVENT = "apps/api/src/events/paid.event.ts";
 const PAID_EVENT_TEXT = 'export const paidEvent = defineEvent("order.paid", z.object({}));\n';
 
@@ -460,6 +466,7 @@ describe("the language server in the editor", () => {
     // H1: a package added in a draft is not installed until the commit, so the modules it brings
     // are not found, and counting them said the checks would fail when they pass.
     it("counts no module not found while a draft changes the packages", async () => {
+      missingModule = "Cannot find module '@repo/money' or its corresponding type declarations.";
       const release = heldEvent(["apps/api/package.json"]);
       const screen = await renderApp(page);
 
@@ -475,6 +482,16 @@ describe("the language server in the editor", () => {
       await expect
         .element(screen.getByRole("treeitem", { name: /^main\.ts.*erreur TypeScript/ }))
         .not.toBeInTheDocument();
+      release();
+    });
+
+    it("still counts a file of the project not found, whatever a draft changes in the packages", async () => {
+      const release = heldEvent(["apps/api/package.json"]);
+      const screen = await renderApp(page);
+
+      await expect
+        .element(screen.getByRole("button", { name: /^1 erreur TypeScript/ }))
+        .toBeVisible();
       release();
     });
 
