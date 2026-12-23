@@ -956,6 +956,10 @@ describe("Isolation", () => {
       `userdel ${projectUser(id)}`,
     ]);
     expect(killed).toEqual([1001]);
+    // The user whose processes are stopped is the one that could not be removed.
+    expect(calls.filter((call) => call.startsWith("id"))).toEqual([`id -u ${gitUser(id)}`]);
+    // The user whose processes are stopped is the one that could not be removed.
+    expect(calls.filter((call) => call.startsWith("id"))).toEqual([`id -u ${gitUser(id)}`]);
   });
 
   it("says when the user of a deleted project cannot be removed", async () => {

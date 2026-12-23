@@ -161,6 +161,20 @@ describe("a workspace without a remote", () => {
     expect(missing.body.code).toBe("no_workspace");
   });
 
+  it("makes no workspace over a repository that was not moved, and keeps it", async () => {
+    const id = randomUUID();
+    const before = join(root, "workspaces", id, "repo.git");
+    await mkdir(before, { recursive: true });
+    await writeFile(join(before, "HEAD"), "nothing\n");
+
+    const response = await api("put", `/v1/projects/${id}/workspace`)
+      .send({ defaultBranch: "main" })
+      .expect(409);
+
+    expect(response.body.code).toBe("workspace_exists");
+    expect(await readFile(join(before, "HEAD"), "utf8")).toBe("nothing\n");
+  });
+
   it("makes no user for a project without a workspace", async () => {
     const service = new WorkspacesService(appEnv({ WORKSPACES_DIR: join(root, "no-user") }));
     const calls: string[] = [];
