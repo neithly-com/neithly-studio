@@ -9,3 +9,4 @@ export * from "./projects";
 export * from "./repository";
 export * from "./test-mode";
 export * from "./tool";
+export * from "./secrets";

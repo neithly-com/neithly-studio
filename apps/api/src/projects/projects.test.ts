@@ -7117,6 +7117,38 @@ describe("the drafts of a project", () => {
     expect((await read(id, "README.md")).content).toBe("# Les deux\n");
   });
 
+  it("does not commit a file the .gitignore leaves out, nor a secret without being told", async () => {
+    const { id, head } = await started();
+    const add = (path: string, content: string) =>
+      save(id, { path, content, base: head, baseSha: null }).expect(200);
+    await add(".gitignore", ".env*\n!.env.example\n");
+    await add(".env", "API_KEY=abc123\n");
+    const commit = (paths: string[], extra = {}) =>
+      api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: a", paths, ...extra });
+
+    const ignored = await commit([".env"]).expect(409);
+    expect(ignored.body).toMatchObject({ problem: "draft_ignored", paths: [".env"] });
+    // No option to go past it: the file is left out whatever is ticked.
+    await commit([".env"], { acceptSecrets: true }).expect(409);
+
+    await add(
+      "src/pay.ts",
+      `export const key = "${["sk", "live", "a1B2c3D4e5F6g7H8"].join("_")}";\n`,
+    );
+    await add(".env.example", "API_KEY=\n");
+    const secret = await commit(["src/pay.ts"]).expect(409);
+    expect(secret.body).toMatchObject({
+      problem: "secrets_found",
+      findings: [{ path: "src/pay.ts", line: 1, kind: "stripe_key" }],
+    });
+    // The answer says where, never what.
+    expect(JSON.stringify(secret.body)).not.toContain("a1B2c3D4");
+    await commit([".env.example"]).expect(201);
+    await commit(["src/pay.ts"], { acceptSecrets: true }).expect(201);
+  });
+
   it("creates again a file the branch deleted since the draft", async () => {
     const { id, head } = await started();
     const readme = await read(id, "README.md");
