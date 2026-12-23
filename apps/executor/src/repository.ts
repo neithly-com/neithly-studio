@@ -2393,7 +2393,16 @@ async function objectInfo(git: Conversation, name: string) {
 
 /** The options every git command of a repository gets: no hook, ever. */
 export function gitPrefix(dir: string) {
-  return [`--git-dir=${dir}`, "-c", `core.hooksPath=${GIT_DEV_NULL}`];
+  // Maintenance detached from its command would be stopped at the end of the job, its locks left.
+  return [
+    `--git-dir=${dir}`,
+    "-c",
+    `core.hooksPath=${GIT_DEV_NULL}`,
+    "-c",
+    "gc.autoDetach=false",
+    "-c",
+    "maintenance.autoDetach=false",
+  ];
 }
 
 /** `items` in groups of at most `length` characters in all, one item at least each. */

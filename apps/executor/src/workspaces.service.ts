@@ -486,8 +486,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
               if (swept > 0) await this.pruneStore(id);
               return;
             }
-            await rm(folder, { recursive: true, force: true });
-            await rm(indexFile(folder), { force: true });
+            try {
+              await this.removeInProject(id, [folder, indexFile(folder)]);
+            } catch (error) {
+              this.logger.warn(`${folder} was not removed: ${(error as Error).message}`);
+              continue;
+            }
             removed.push(`${id}/${area}/${name}`);
             swept += 1;
           }
@@ -554,6 +558,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   private draftsFolder(projectId: string, branch: string) {
     return join(this.home(projectId), "work-drafts", branch.replaceAll("/", "~"));
+  }
+
+  /** Removes what is inside the folder of a project, as its user: never as root. */
+  private async removeInProject(projectId: string, paths: string[]) {
+    const home = this.home(projectId);
+    const account = await this.isolation.account(projectId, home);
+    await this.isolation.remove(paths, home, account);
   }
 
   private auth(token: string | undefined): RemoteAuth {
@@ -649,6 +660,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       } catch (error) {
         // A workspace half made would block the next attempt; its user would outlive it. A user
         // that cannot be removed is said, and the error that stopped the creation answers.
+        await this.isolation.kill(projectId);
         await rm(home, { recursive: true, force: true });
         await this.isolation
           .forget(projectId)
@@ -931,6 +943,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       step.endedAt = new Date().toISOString();
       failed = step.status === "failed";
     }
+    // What the job's commands left running, before the job reads as ended.
+    await this.isolation.killOrphans(projectId).catch((error: unknown) => {
+      this.logger.warn(`Processes of ${projectId} are left: ${(error as Error).message}`);
+    });
     job.status = failed ? "failed" : "passed";
     job.endedAt = new Date().toISOString();
   }
@@ -1851,7 +1867,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async teardownDev(projectId: string) {
     await this.stopDevApps(projectId);
     if (this.devBackends.available) await this.devBackends.drop(projectUser(projectId));
-    await rm(join(this.home(projectId), "dev"), { recursive: true, force: true });
+    await this.removeInProject(projectId, [join(this.home(projectId), "dev")]);
   }
 
   /**
@@ -2445,13 +2461,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         const { repository } = await this.repository(projectId);
         // Made again meanwhile: the folders are its own.
         if (await repository.head(branch)) return;
-        for (const folder of [
-          this.workFolder(projectId, branch),
-          this.draftsFolder(projectId, branch),
-        ]) {
-          await rm(folder, { recursive: true, force: true });
-          await rm(indexFile(folder), { force: true });
-        }
+        const folders = [this.workFolder(projectId, branch), this.draftsFolder(projectId, branch)];
+        await this.removeInProject(
+          projectId,
+          folders.flatMap((folder) => [folder, indexFile(folder)]),
+        );
         await this.pruneStore(projectId);
       })
       .catch((error: unknown) =>

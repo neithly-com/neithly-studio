@@ -282,8 +282,25 @@ describe("the projects an account reaches", () => {
       .expect(201);
   });
 
+  // Every project of the tool gets an extension, those of others included.
+  it("lets only an admin import or remove an extension", async () => {
+    for (const { cookie } of [developer, reader]) {
+      const imported = await api().post("/extensions").set("Cookie", cookie).send({}).expect(403);
+      expect(imported.body.problem).toMatch(/^(admin_only|reader_read_only)$/);
+      await api().delete("/extensions/fastapi").set("Cookie", cookie).expect(403);
+    }
+    await api().post("/extensions").set("Cookie", admin.cookie).send({}).expect(400);
+    // An admin's key too: this asks the role, not someone signed in.
+    await api()
+      .post("/extensions")
+      .set(await keyOf(admin.cookie))
+      .send({})
+      .expect(400);
+  });
+
   it("asks nothing while the tool has no account", async () => {
     await db.delete(accountsTable);
+    await api().post("/extensions").send({}).expect(400);
     expect(await seenBy({})).toEqual(["secret", "shop"]);
     await api().get(`/projects/${secret}/views`).expect(200);
     await api().post("/projects").send({ name: "First", applications: [] }).expect(201);

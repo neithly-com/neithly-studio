@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CommandError, type CommandOptions, runCommand } from "#src/command";
+import { orphansOf } from "#src/dev/dev-process";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { Locks } from "#src/locks";
 import { branchName, InvalidRequest, objectId, projectId, repoPath } from "#src/names";
@@ -716,6 +717,50 @@ describe("Isolation", () => {
     const folder = join(cwd, "folder", "work", "main");
     await off.folder(folder, cwd, undefined);
     expect(existsSync(folder)).toBe(true);
+  });
+
+  // As root, a link its code put on the way would have root remove what it leads to.
+  it("removes the folders of a project as its user, and kills what its jobs left", async () => {
+    const calls: { line: string; options: CommandOptions }[] = [];
+    const killed: number[] = [];
+    let left = 2;
+    const on = new Isolation(
+      true,
+      async (bin, args, options) => {
+        calls.push({ line: [bin, ...args].join(" "), options });
+        return { stdout: Buffer.from("1001\n"), stderr: "", exitCode: 0 };
+      },
+      async () => undefined,
+      async () => 0,
+      async () => undefined,
+      async (uid) => {
+        killed.push(uid);
+        return left--;
+      },
+    );
+    const account = { uid: 1001, gid: 1002 };
+    await on.remove(["/workspaces/x/work/main", "/workspaces/x/work/main.index"], cwd, account);
+    expect(calls.map((call) => call.line)).toEqual([
+      "rm -rf -- /workspaces/x/work/main /workspaces/x/work/main.index",
+    ]);
+    expect(calls[0]?.options).toMatchObject({ cwd, account });
+    await on.killOrphans(id);
+    expect(killed).toEqual([1001, 1001, 1001]);
+  });
+
+  it("takes for left behind what no longer descends from the executor", () => {
+    const processes = new Map([
+      [1, { uid: 0, parent: 0 }],
+      [10, { uid: 0, parent: 1 }],
+      // A command of a job or an application of Dev, and what it started.
+      [20, { uid: 1001, parent: 10 }],
+      [21, { uid: 1001, parent: 20 }],
+      // Adopted by the first process once its parent ended; another project's.
+      [30, { uid: 1001, parent: 1 }],
+      [31, { uid: 1001, parent: 30 }],
+      [40, { uid: 1002, parent: 1 }],
+    ]);
+    expect(orphansOf(processes, 1001, 10)).toEqual([30, 31]);
   });
 
   it("moves an old file as the project's user, never a folder or what a link leads to", async () => {
