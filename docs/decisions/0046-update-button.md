@@ -27,7 +27,9 @@ hold it.
      again and nothing changed;
   3. rename the old container `<name>-previous`, make the new one from the same configuration (what
      the user gave: ports, volumes, variables, network; not what the old image set, which the new
-     image sets again), start it;
+     image sets again), start it.
+     Once its tag has moved (a pull made before), Docker may no longer have the old image: whatever
+     the new image sets is then left to it, and what describes the image (its version) is always the new image's;
   4. wait for it to be healthy (six minutes: it migrates its database first). Then remove the old one.
 - **When the new version fails**, the old container is put back and started, and the console says so
   with the name of the backup. **The database is not restored by itself**: a migration of the new
