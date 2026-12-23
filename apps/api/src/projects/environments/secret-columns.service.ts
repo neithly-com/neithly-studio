@@ -27,6 +27,8 @@ export class SecretColumnsService {
   /** The secret columns of every table of the environment, by table name. */
   async of(params: EnvironmentParams): Promise<Map<string, Set<string>>> {
     const result = new Map<string, Set<string>>();
+    // A tool with no executor has no repository, so no module, so no secret column to read for.
+    if (!this.executor.configured) return result;
     const [environment] = await this.db
       .select({
         branch: environmentsTable.branch,

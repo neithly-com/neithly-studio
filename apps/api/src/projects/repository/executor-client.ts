@@ -270,6 +270,11 @@ export class ExecutorClient {
     this.secret = env.EXECUTOR_SECRET;
   }
 
+  /** Whether this tool has an executor at all: without one it holds no repository to read. */
+  get configured() {
+    return this.secret !== undefined;
+  }
+
   private call<T>(
     method: "GET" | "POST" | "PUT" | "DELETE",
     projectId: string,

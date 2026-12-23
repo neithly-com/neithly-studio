@@ -30,7 +30,7 @@ function setup(
     if (content === undefined) throw new ExecutorError(404, "not_found", `No file ${path}`);
     return { content };
   });
-  return new SecretColumnsService(db, { file } as unknown as ExecutorClient);
+  return new SecretColumnsService(db, { file, configured: true } as unknown as ExecutorClient);
 }
 
 const lockOf = (extension: Record<string, unknown>) =>
@@ -83,6 +83,17 @@ describe("the secret columns of an environment", () => {
   it("name nothing for a project with no lock, or no branch", async () => {
     expect((await setup({}).of(params)).size).toBe(0);
     expect((await setup({}, { branch: null, deployedByTool: false }).of(params)).size).toBe(0);
+  });
+
+  it("name nothing, and read nothing, for a tool with no executor", async () => {
+    const db = { select: () => ({ from: () => ({ where: async () => [{ branch: "release" }] }) }) };
+    const file = vi.fn();
+    const service = new SecretColumnsService(
+      db as unknown as Db,
+      { file, configured: false } as unknown as ExecutorClient,
+    );
+    expect((await service.of(params)).size).toBe(0);
+    expect(file).not.toHaveBeenCalled();
   });
 
   it("refuse the rows when what protects a column cannot be read", async () => {
