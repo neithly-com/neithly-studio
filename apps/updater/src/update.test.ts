@@ -21,6 +21,12 @@ const OLD_IMAGE: ImageConfig = {
   Cmd: ["node", "/app/supervisor/src/main.ts"],
 };
 
+const NEW_IMAGE: ImageConfig = {
+  Env: ["PATH=/usr/bin", "TOOL_VERSION=v2"],
+  Labels: { "org.opencontainers.image.version": "v2" },
+  Cmd: ["node", "/app/supervisor/src/main.ts"],
+};
+
 function info(): ContainerInfo {
   return {
     Id: "old",
@@ -132,7 +138,7 @@ const run = (given: Parts) => {
 
 describe("the configuration of the new container", () => {
   it("keeps what the user gave and leaves what the old image gave, which the new image gives again", () => {
-    const body = recreation(info(), OLD_IMAGE) as Record<string, unknown>;
+    const body = recreation(info(), OLD_IMAGE, NEW_IMAGE) as Record<string, unknown>;
 
     expect(body.Image).toBe("ghcr.io/neithly-com/nocode-platform:latest");
     expect(body.Env).toEqual(["SITE_ADDRESS=tool.example.com"]);
@@ -143,7 +149,37 @@ describe("the configuration of the new container", () => {
     expect(body.NetworkingConfig).toEqual({
       EndpointsConfig: { bridge: { Aliases: [] }, tool: { Aliases: ["neithly-studio"] } },
     });
-    expect(configOf(info(), OLD_IMAGE)).not.toHaveProperty("NetworkingConfig");
+    expect(configOf(info(), OLD_IMAGE, NEW_IMAGE)).not.toHaveProperty("NetworkingConfig");
+  });
+});
+
+describe("an old image that Docker no longer has, once the tag has moved", () => {
+  it("leaves the new image its own values, and keeps what only the user can have given", () => {
+    const body = recreation(info(), undefined, NEW_IMAGE) as Record<string, unknown>;
+
+    expect(body.Env).toEqual(["SITE_ADDRESS=tool.example.com"]);
+    expect(body.Labels).toEqual({ team: "ops" });
+    expect(body).not.toHaveProperty("Cmd");
+    expect(body.Hostname).toBe("abc123");
+  });
+
+  it("takes the version from the new image when an earlier update had kept an older one", () => {
+    const stale = info();
+    stale.Config.Env = ["TOOL_VERSION=v0", "SITE_ADDRESS=tool.example.com"];
+
+    const body = recreation(stale, OLD_IMAGE, NEW_IMAGE) as Record<string, unknown>;
+
+    expect(body.Env).toEqual(["SITE_ADDRESS=tool.example.com"]);
+  });
+
+  it("makes the new container so when the update cannot read the old image", async () => {
+    const { docker, created } = fake({});
+    docker.image = async (reference) =>
+      reference === "sha256:old" ? undefined : { id: "sha256:new", config: NEW_IMAGE };
+
+    await run(parts(docker));
+
+    expect((created[0] as { Env: string[] }).Env).toEqual(["SITE_ADDRESS=tool.example.com"]);
   });
 });
 

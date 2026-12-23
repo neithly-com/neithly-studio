@@ -85,22 +85,65 @@ export async function toolContainer(docker: Docker, configured: string | undefin
   return CONTAINER;
 }
 
-/** What the user gave a container, and not what its image did: the image gives its own again. */
-export function configOf(info: ContainerInfo, image: ImageConfig): Record<string, unknown> {
+/** What says which version runs: never the user's to set, so always the image's own. */
+const VERSION_ENV = new Set(["TOOL_VERSION", "TOOL_COMMIT", "TOOL_CHANNEL"]);
+
+/** What an image may set and a user may override, besides the variables and the labels. */
+const IMAGE_KEYS = new Set([
+  "Cmd",
+  "Entrypoint",
+  "Healthcheck",
+  "ExposedPorts",
+  "Volumes",
+  "WorkingDir",
+  "User",
+  "StopSignal",
+  "Shell",
+  "ArgsEscaped",
+  "OnBuild",
+]);
+
+const nameOf = (entry: string) => entry.split("=", 1)[0] as string;
+
+/**
+ * What the user gave a container, and not what its image did: the image gives its own again.
+ *
+ * Docker may no longer have the image of the container, once its tag has moved (a pull made
+ * before the update). Nothing then tells what the user gave from what that image did, so whatever
+ * the new image sets is left to it: the guide has the user set none of it.
+ */
+export function configOf(
+  info: ContainerInfo,
+  image: ImageConfig | undefined,
+  next: ImageConfig,
+): Record<string, unknown> {
   const { Env, Labels, Image, ...rest } = info.Config;
   const own: Record<string, unknown> = { Image };
   for (const [key, value] of Object.entries(rest)) {
-    if (JSON.stringify(value) !== JSON.stringify(image[key])) {
+    const inherited =
+      image === undefined
+        ? IMAGE_KEYS.has(key)
+        : JSON.stringify(value) === JSON.stringify(image[key]);
+    if (!inherited) {
       own[key] = value;
     }
   }
-  const inherited = new Set(image.Env ?? []);
-  const env = (Env ?? []).filter((entry) => !inherited.has(entry));
+  const given = new Set(image?.Env ?? []);
+  const set = new Set((next.Env ?? []).map(nameOf));
+  const env = (Env ?? []).filter((entry) => {
+    const name = nameOf(entry);
+    if (set.has(name) && (image === undefined || VERSION_ENV.has(name))) {
+      return false;
+    }
+    return !given.has(entry);
+  });
   if (env.length > 0) {
     own.Env = env;
   }
   const labels = Object.fromEntries(
-    Object.entries(Labels ?? {}).filter(([key, value]) => image.Labels?.[key] !== value),
+    Object.entries(Labels ?? {}).filter(([key, value]) =>
+      image === undefined ? next.Labels?.[key] === undefined : image.Labels?.[key] !== value,
+    ),
   );
   if (Object.keys(labels).length > 0) {
     own.Labels = labels;
@@ -109,7 +152,7 @@ export function configOf(info: ContainerInfo, image: ImageConfig): Record<string
 }
 
 /** The body that makes the container again, from the same image reference. */
-export function recreation(info: ContainerInfo, image: ImageConfig) {
+export function recreation(info: ContainerInfo, image: ImageConfig | undefined, next: ImageConfig) {
   const endpoints = Object.fromEntries(
     Object.entries(info.NetworkSettings.Networks).map(([network, settings]) => [
       network,
@@ -117,7 +160,7 @@ export function recreation(info: ContainerInfo, image: ImageConfig) {
     ]),
   );
   return {
-    ...configOf(info, image),
+    ...configOf(info, image, next),
     HostConfig: info.HostConfig,
     NetworkingConfig: { EndpointsConfig: endpoints },
   };
@@ -158,6 +201,7 @@ export async function update(
   report({ step: "pulling" });
   let info: ContainerInfo;
   let before: { id: string; config: ImageConfig } | undefined;
+  let next: ImageConfig;
   try {
     info = await docker.inspect(container);
     before = await docker.image(info.Image);
@@ -169,6 +213,7 @@ export async function update(
     if (after.id === info.Image) {
       return { outcome: "up_to_date" };
     }
+    next = after.config;
   } catch (error) {
     return { outcome: "failed", reason: "pull_failed", detail: detailOf(error) };
   }
@@ -194,7 +239,7 @@ export async function update(
   // For an updater cut from here: the copy to keep if the new version fails.
   await note(parts, (noted) => ({ ...noted, backup }));
   report({ step: "replacing", backup });
-  const made = recreation(info, before?.config ?? {}) as Record<string, unknown>;
+  const made = recreation(info, before?.config, next) as Record<string, unknown>;
   const labels = made.Labels as Record<string, string> | undefined;
   const body = { ...made, Labels: { ...labels, [REPLACES]: info.Id } };
   let renamed = false;
