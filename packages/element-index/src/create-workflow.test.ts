@@ -12,6 +12,7 @@ import {
   type NewWorkflow,
   servesCaller,
   servesKey,
+  namesMissingFromEngine,
   servesSchedules,
   servesOperations,
   slugOf,
@@ -918,5 +919,20 @@ describe("a new HTTP route that asks for a signed-in user (ADR 0069)", () => {
     expect(workflowsModulePathOf("apps/api/src/orders")).toBe(
       "apps/api/src/workflows/workflows.module.ts",
     );
+  });
+});
+
+describe("namesMissingFromEngine", () => {
+  const before = 'import { Step } from "@repo/workflow";\n';
+  const after = 'import { lock, Step, type Foo as Bar, transaction } from "@repo/workflow";\n';
+  const old = 'export { emit, sleep, Step, waitFor } from "./steps";';
+
+  it("names what an edit starts importing that an older engine does not export", () => {
+    expect(namesMissingFromEngine(before, after, old)).toEqual(["lock", "Foo", "transaction"]);
+  });
+
+  it("names nothing when the engine exports them, or the edit imports nothing new", () => {
+    expect(namesMissingFromEngine(before, after, "export { lock, transaction, Foo };")).toEqual([]);
+    expect(namesMissingFromEngine(after, after, old)).toEqual([]);
   });
 });

@@ -82,6 +82,10 @@ par exemple) dans les fichiers qu'ils apportent, et ceux-là seulement : les err
 personne n'a touché ne bloquent jamais. Les avertissements reviennent dans la réponse sans rien
 bloquer, et `skipChecks` passe quand même.
 
+`read_index` donne l'accès de chaque route HTTP (key, user ou public), et un commit avertit quand un
+contrôleur qu'il apporte laisse publique une route qui était protégée, par exemple si `@ForKey()` est
+retiré à la main : public reste un choix, mais l'assistant est prévenu.
+
 ## Créer des éléments
 
 Les mêmes générateurs que les fenêtres **nouveau workflow / événement / fonction / table** de

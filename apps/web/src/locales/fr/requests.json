@@ -34,6 +34,7 @@
     "branchMoved": "Une des branches a changé depuis la lecture : la page les a relues, vérifiez avant de fusionner de nouveau.",
     "remoteMoved": "La branche a changé sur le dépôt distant : l'outil l'a récupérée, et la page l'a relue. Vérifiez avant de fusionner de nouveau.",
     "remoteRefused": "Le dépôt distant a refusé la branche fusionnée : rien n'est fusionné. Ses règles (un hook, une protection) disent pourquoi.",
+    "remoteRefusedSaying": "Le dépôt distant a refusé la branche fusionnée : « {{said}} ». Rien n'est fusionné.",
     "conflict": "Des fichiers changent des deux côtés : la fusion n'a rien écrit."
   },
   "branchMerge": {
@@ -56,6 +57,9 @@
     "checksAlone": "La fusion apporte ce code dans {{target}} malgré tout.",
     "migration": "Une migration ne s'applique pas",
     "migrationLine": "{{path}} s'arrête sur : {{message}}",
+    "rows": "La fusion apporte des migrations qui peuvent échouer sur les lignes de {{target}}",
+    "rowsLost": "La fusion apporte des migrations qui suppriment des données de {{target}}",
+    "rowsList": "Changements que les migrations font aux lignes",
     "migrationUnknown": "Les migrations n'ont pas pu être essayées",
     "migrationUnknownLine": "On n'a pas pu dire si elles s'appliquent à une base : elles peuvent arrêter le déploiement de {{target}}."
   }

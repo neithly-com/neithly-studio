@@ -35,7 +35,7 @@ The branch menu above the files creates, downloads (as a zip, while the project 
 
 1. In the branch menu, choose **Merge into another branch…** and pick the target. The dialog proposes Dev's branch; from that branch, Staging's; otherwise the default branch.
 2. If both branches changed the same files, **Settle the conflicts**: keep one side or write the text. It is saved as one commit.
-3. If the last checks of the branch failed, or a migration does not apply, an amber block says so and the button reads **Merge anyway**: it is a warning, the merge stays yours.
+3. If the last checks of the branch failed, or a migration does not apply, an amber block says so and the button reads **Merge anyway**: it is a warning, the merge stays yours. The same goes for a migration the merge brings that may fail on the rows already there or lose data (a column, a table or a whole schema deleted, the workflow engine's included): the block lists each change, in red and with a red button when data is lost.
 4. Merge. For the protected branch of an environment, type the name of the environment.
 
 With a remote, the tool fetches first and pushes the result. If a branch moved meanwhile, the merge is refused and you check again.

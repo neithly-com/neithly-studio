@@ -42,6 +42,7 @@ import type { Draft, Drafts, DraftsDraftsItem, Project } from "#src/api/generate
 import { CommitChecksPanel, useCommitChecks } from "#src/components/commit-checks";
 import { CommitFiles } from "#src/components/commit-files";
 import { agreementTo, DataChanges, loses, useDataChanges } from "#src/components/data-changes";
+import { DeletionWaits } from "#src/components/deletion-plan";
 import { DiffTable } from "#src/components/diff-table";
 import { FormError } from "#src/components/form";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
@@ -152,6 +153,7 @@ export function ChangesDialog({
   onOpenChange,
   onOpenFile,
   onDiscarded,
+  giveUpNew,
   languageServer,
   typeStatus,
   moduleDue = false,
@@ -164,6 +166,11 @@ export function ChangesDialog({
   onOpenFile: (path: string, at?: { line: number; character: number }) => void;
   /** A draft given up here: the editor shows its file as read again. */
   onDiscarded: (path: string) => void;
+  /**
+   * What gives up the draft of a new file with what its creation wrote in other files; undefined
+   * for a draft that is given up as it is.
+   */
+  giveUpNew?: ((path: string) => (() => Promise<void>) | undefined) | undefined;
   /** The branch's TypeScript: each file of the commit is asked, opened or not. */
   languageServer?: LanguageServerClient | null | undefined;
   /**
@@ -478,6 +485,13 @@ export function ChangesDialog({
   const giveUp = async (path: string) => {
     setFailure(undefined);
     try {
+      const undoCreation = giveUpNew?.(path);
+      if (undoCreation) {
+        await undoCreation();
+        refresh();
+        if (drafts.drafts.every((draft) => draft.path === path)) onOpenChange(false);
+        return;
+      }
       // After a save of the editor on its way, and in place of one that waits.
       const ran = await draftQueue(project.id, branch, path).giveUp(() =>
         discardDraft(project.id, { branch, path }),
@@ -487,7 +501,7 @@ export function ChangesDialog({
       // Nothing left to commit: the dialog has nothing to show.
       if (drafts.drafts.every((draft) => draft.path === path)) onOpenChange(false);
     } catch (error) {
-      setFailure(repositoryRefusal(error));
+      setFailure(error instanceof DeletionWaits ? error.message : repositoryRefusal(error));
     }
   };
 

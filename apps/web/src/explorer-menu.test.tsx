@@ -860,6 +860,116 @@ describe("« Supprimer » in the menu of the explorer", () => {
     await expect.element(row(screen, "billing"), SOON).toHaveFocus();
   });
 
+  // A workflow created, then its draft given up from the pane, left its import in the module and
+  // broke the next build (the owner's test of 2026-12-23).
+  describe("giving up the draft of a file only a draft adds", () => {
+    const MODULE = "apps/api/src/app.module.ts";
+    const module = `import { Module } from "@nestjs/common";
+
+import { LabelOrder } from "./billing/label-order";
+import { LabelPrint } from "./billing/label-print";
+
+@Module({
+  providers: [
+    LabelOrder,
+    LabelPrint,
+  ],
+})
+export class AppModule {}
+`;
+    const without = `import { Module } from "@nestjs/common";
+
+import { LabelOrder } from "./billing/label-order";
+
+@Module({
+  providers: [
+    LabelOrder,
+  ],
+})
+export class AppModule {}
+`;
+    const added = { content: "export class LabelPrint {}\n", base: HEAD, baseSha: null };
+    const giveUp = async (screen: Screen) => {
+      await expect
+        .element(screen.getByRole("heading", { level: 1, name: "label-print.ts" }), SOON)
+        .toBeVisible();
+      await screen.getByRole("button", { name: "Abandonner le brouillon" }).click();
+      await screen
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Abandonner le brouillon" })
+        .click();
+    };
+
+    it("takes out of the module what creating the file wrote there, from the pane", async () => {
+      texts.set(MODULE, module);
+      drafts.set(ADDED, added);
+      const screen = await renderApp(`${editor}?path=${ADDED}`);
+      await giveUp(screen);
+
+      await expect
+        .poll(() => deletions, SOON)
+        .toEqual([
+          {
+            branch: "main",
+            path: ADDED,
+            rewrites: [{ path: MODULE, content: without, base: HEAD, baseSha: SHA }],
+          },
+        ]);
+      expect(drafts.has(ADDED)).toBe(false);
+      expect(drafts.get(MODULE)?.content).toBe(without);
+      expect(discards).toEqual([]);
+    });
+
+    it("keeps what the person wrote in the module themselves", async () => {
+      // A line of their own, saved as a draft of the module before.
+      const own = module.replace("export class AppModule {}", "export class AppModule {}\n// mine");
+      texts.set(MODULE, module);
+      drafts.set(MODULE, { content: own, base: HEAD, baseSha: SHA });
+      drafts.set(ADDED, added);
+      const screen = await renderApp(`${editor}?path=${ADDED}`);
+      await giveUp(screen);
+
+      await expect.poll(() => deletions.length, SOON).toBe(1);
+      expect(drafts.get(MODULE)?.content).toBe(without.replace("{}\n", "{}\n// mine\n"));
+    });
+
+    it("does the same from Changements, whichever file is open", async () => {
+      texts.set(MODULE, module);
+      drafts.set(ADDED, added);
+      const screen = await renderApp(editor);
+      await screen.getByRole("button", { name: /^Changements/ }).click();
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+      await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
+      await screen
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Abandonner le brouillon" })
+        .click();
+
+      await expect
+        .poll(() => deletions, SOON)
+        .toEqual([
+          {
+            branch: "main",
+            path: ADDED,
+            rewrites: [{ path: MODULE, content: without, base: HEAD, baseSha: SHA }],
+          },
+        ]);
+      expect(discards).toEqual([]);
+    });
+
+    it("gives up a draft that only moves a file as it is, its imports being the move's", async () => {
+      texts.set(MODULE, module);
+      drafts.set(ADDED, added);
+      // The old path deleted by the same call: a rename.
+      drafts.set(ORDER, { content: null, base: HEAD, baseSha: SHA });
+      const screen = await renderApp(`${editor}?path=${ADDED}`);
+      await giveUp(screen);
+
+      await expect.poll(() => discards, SOON).toEqual([ADDED]);
+      expect(deletions).toEqual([]);
+    });
+  });
+
   it("says a file modified loses its changes, and keeps it when cancelled", async () => {
     drafts.set(ORDER, { content: "changed\n", base: HEAD, baseSha: SHA });
     const screen = await renderApp(editor);

@@ -39,7 +39,11 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import type { KnownEvent, KnownWorkflow } from "#src/components/organigram/add-part-menu";
+import {
+  rowOf,
+  type KnownEvent,
+  type KnownWorkflow,
+} from "#src/components/organigram/add-part-menu";
 import { canBeAForm, ConditionForm } from "#src/components/organigram/condition-form";
 import {
   ANY_FIELD,
@@ -83,6 +87,7 @@ import {
   parameterValueType,
   type ValueType,
   hasOwnFields,
+  valueFits,
 } from "#src/components/organigram/value-types";
 import {
   type BuilderMode,
@@ -443,8 +448,17 @@ function referenceInput(
   groups: readonly SuggestionGroup[],
   name: string,
   expected: ValueType | undefined,
-): ValueInput {
+): ValueInput | string {
   const item = groups.flatMap((group) => group.items).find((one) => one.value === name);
+  // What the schema of the input says a name holds is certain: a name that cannot be given to the
+  // field is refused here, typed or picked, where TypeScript would refuse it at the commit (H2).
+  if (item?.valueType && !valueFits(item.valueType, expected)) {
+    return i18n.t("parts:value.notFit", {
+      name,
+      held: kindWords(item.valueType),
+      wanted: kindWords(expected),
+    });
+  }
   return expected?.type === "date" &&
     item?.valueType?.type === "text" &&
     holdsMoment(item.valueType)
@@ -455,6 +469,20 @@ function referenceInput(
           : `new Date(${name})`,
       }
     : { reference: name };
+}
+
+/** What a value holds, said for a person: « a text », « a day or a moment ». */
+function kindWords(value: ValueType | undefined) {
+  const kind = !value
+    ? "any"
+    : value.array
+      ? "list"
+      : value.type === "text" && value.format === "date"
+        ? "day"
+        : value.type === "text" && value.format === "datetime"
+          ? "moment"
+          : value.type;
+  return i18n.t(`parts:value.kinds.${kind}`);
 }
 
 /**
@@ -473,7 +501,12 @@ function referenceGroups(
     const of = name.row && i18n.t("parts:origins.row", name.row);
     const group = of ? `${name.name} · ${of}` : ORIGINS[name.origin];
     const items = groups.get(group) ?? [];
-    const head: Suggestion = { value: name.name, hint: of ?? name.type };
+    const head: Suggestion = {
+      value: name.name,
+      hint: of ?? name.type,
+      // The whole input, or a row, is an object: no field of a day, a number or a text takes it.
+      ...(name.fieldValueTypes ? { valueType: { type: "object" as const } } : {}),
+    };
     items.push(head);
     const listed = new Set<string>();
     const indexed =
@@ -1016,6 +1049,10 @@ export function ValueEditor({
   };
   /** Writes what is given, or what the drafts of the mode give; says why a draft cannot be. */
   const write = (next: ValueInput | string | undefined = inputFrom(mode, drafts)) => {
+    // A name typed or left in the field is written as one picked is: `new Date(…)` for a moment.
+    if (typeof next === "object" && "reference" in next && mode === "reference") {
+      next = referenceInput(groups, next.reference, expected);
+    }
     if (typeof next === "string") {
       setError(next);
       return;
@@ -3938,12 +3975,15 @@ function KeptFields({
  */
 function TableChoice({
   database,
+  stepKey,
   tables,
   part,
   disabled,
   onEdit,
 }: {
   database: DbOperation;
+  /** The name of the step: one it was given from its table follows the table. */
+  stepKey: string;
   tables: readonly KnownTable[] | undefined;
   part: PartAt;
   disabled: boolean;
@@ -3980,10 +4020,26 @@ function TableChoice({
           table: { local: next.local, from: next.from },
           name: next.name,
           columns: next.columns,
+          ...renamedFor(database, stepKey, table, next.name),
         });
       }}
     />
   );
+}
+
+/**
+ * The name a step takes with its new table, when it bears the one it was given from the old one
+ * (`order` or `order2` for a read of `orders`, `orderList` for its rows): a name the person wrote
+ * stays as it is.
+ */
+export function renamedFor(database: DbOperation, key: string, from: string, to: string) {
+  if (database.operation !== "read" && database.operation !== "list") return {};
+  const suffix = database.operation === "list" ? "List" : "";
+  const before = `${rowOf(from) ?? "row"}${suffix}`;
+  const after = `${rowOf(to) ?? "row"}${suffix}`;
+  if (!new RegExp(`^${before.replaceAll(/\W/g, "\\$&")}\\d*$`).test(key) || before === after)
+    return {};
+  return { rename: after };
 }
 
 /**
@@ -4530,6 +4586,7 @@ export function PartValues({
           {node.database && (
             <TableChoice
               database={node.database}
+              stepKey={node.key}
               tables={context.tables}
               part={part}
               disabled={disabled || readOnly}
