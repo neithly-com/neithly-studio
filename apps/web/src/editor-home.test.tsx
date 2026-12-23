@@ -583,12 +583,14 @@ describe("the state on the home of the editor", () => {
     const screen = await renderApp(`${editor}?branch=main`);
     const state = screen.getByRole("region", { name: "État" });
     await expect
-      .element(state.getByText(/^Déploiement retenu, .* : la migration de la base n'a pas pu/))
+      .element(
+        state.getByText(/^Déploiement retenu, .* : la migration de la base n'est pas écrite/),
+      )
       .toBeVisible();
 
     const header = screen.getByRole("group", { name: "État de la branche main" });
     const badge = header.getByRole("button", {
-      name: "Déploiement de Dev retenu : la migration de la base n'a pas pu s'écrire",
+      name: "Déploiement de Dev retenu : la migration de la base n'est pas écrite, l'éditeur dit pourquoi",
     });
     await expect.element(badge, SOON).toHaveTextContent("Déploiement de Dev retenu");
     await badge.click();

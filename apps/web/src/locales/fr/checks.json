@@ -75,7 +75,7 @@
     "running": "Déploiement de {{environment}} en cours",
     "failed": "Déploiement de {{environment}} en échec",
     "held": "Déploiement de {{environment}} retenu",
-    "heldWhy": "la migration de la base n'a pas pu s'écrire",
+    "heldWhy": "la migration de la base n'est pas écrite, l'éditeur dit pourquoi",
     "heldUntil": "Il part dès qu'elle est écrite.",
     "of": "Déploiement de {{environment}}",
     "codeBefore": "{{environment}} fait tourner le code d'avant.",

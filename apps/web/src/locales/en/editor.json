@@ -61,7 +61,7 @@
     },
     "job": {
       "atStep": "{{state}}: {{step}}",
-      "held": "Deployment held, <when/>: the migration of the database could not be written."
+      "held": "Deployment held, <when/>: the migration of the database is not written: the editor says why."
     },
     "docs": {
       "title": "Documentation",
