@@ -99,6 +99,14 @@ and come with stage 10 of the roadmap.
   them from its readers, with any sort or filter on such a column. The drawer of a
   related row leaves private columns out. The element index reads `privateColumn(…)` as the column
   it wraps, and the edits of the form work inside the call.
+- **Secret columns (24 December 2026).** `private` is a display mark that a code may forget, and
+  that a reader alone is held to. A module's manifest says `secretColumns` (the file of a table,
+  the keys of its columns); the lock records it, and the tool reads the columns of that table in
+  the code of the branch the environment runs. It withholds them from every role, in the rows, in
+  the answer of a write, and marks them `private` in the tables. A lock from before the field
+  gives Basic Auth's `passwordHash` by the tool's own knowledge of that module, so no project has
+  to add it again. If the executor cannot be reached the rows are refused (503) rather than given.
+  The project's own routes and workflows still read the column.
 - **Grouped filters (revision 24, `rows.groups`).** An item of the `filter` list is a filter or a
   group, `{ "any": [...] }` (a row meets one) or `{ "all": [...] }` (all), as the condition of an If
   is built; the list itself is an `all`. At most 5 levels (the 4 of the conditions of an If, and one for a list joined by "or"), 20 items a group. Additive: a list of

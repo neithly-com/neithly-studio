@@ -24,6 +24,7 @@ import { HiddenStatsService } from "#src/projects/environments/hidden-stats.serv
 import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
 import { PeopleAccessService } from "#src/projects/environments/people-access.service";
 import { RunActionsController } from "#src/projects/environments/run-actions.controller";
+import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
 import { JobsController } from "#src/projects/jobs.controller";
 import { ProjectsController } from "#src/projects/projects.controller";
@@ -67,6 +68,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     AdminClient,
     EnvironmentHealthService,
     EnvironmentVariablesService,
+    SecretColumnsService,
     PeopleAccessService,
     ExecutorClient,
     Formatter,

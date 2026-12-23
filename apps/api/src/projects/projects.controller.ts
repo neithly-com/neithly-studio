@@ -118,6 +118,7 @@ import { documentationPage } from "#src/projects/environments/documentation-page
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
+import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -329,6 +330,7 @@ export class ProjectsController {
     @Inject(EnvironmentVariablesService)
     private readonly variables: EnvironmentVariablesService,
     @Inject(ProjectAccess) private readonly access: ProjectAccess,
+    @Inject(SecretColumnsService) private readonly secrets: SecretColumnsService,
   ) {}
 
   @Get()
@@ -755,7 +757,24 @@ export class ProjectsController {
   ) {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "tables");
-      return this.admin.get(target, "tables", adminTablesSchema);
+      const [described, secret] = await Promise.all([
+        this.admin.get(target, "tables", adminTablesSchema),
+        this.secrets.of(params),
+      ]);
+      // A secret column is private whatever its code says: the console starts it hidden.
+      return {
+        ...described,
+        tables: described.tables.map((table) => {
+          const names = secret.get(table.name);
+          if (names === undefined) return table;
+          return {
+            ...table,
+            columns: table.columns.map((column) =>
+              names.has(column.name) ? { ...column, private: true } : column,
+            ),
+          };
+        }),
+      };
     });
   }
 
@@ -789,10 +808,13 @@ export class ProjectsController {
       await this.admin.require(target, "tables");
       if (filtersUseIn(query.filter)) await this.admin.require(target, "rows.in");
       if (filtersUseGroups(query.filter)) await this.admin.require(target, "rows.groups");
-      const hidden =
-        request.account?.role === "reader"
+      // The secret columns go to nobody; a reader is kept from the private ones too.
+      const hidden = new Set([
+        ...((await this.secrets.of(params)).get(params.table) ?? []),
+        ...(request.account?.role === "reader"
           ? await this.privateColumns(target, params.table)
-          : new Set<string>();
+          : []),
+      ]);
       // A sort or a filter on a column says what it holds, row after row.
       if ([query.sort, ...filteredColumns(query.filter)].some((name) => name && hidden.has(name))) {
         throw refuse.forbidden("private_column", "A reader may not read a private column");
@@ -1090,7 +1112,23 @@ export class ProjectsController {
       await this.admin.require(target, "tables");
       if (batch) await this.admin.require(target, batch);
       const path = `tables/${params.table}/rows${batch ? "/batch" : ""}`;
-      return this.admin.send(target, method, path, body, schema);
+      const sent = await this.admin.send(target, method, path, body, schema);
+      // The row a write answers with is a read of it: without its secret columns.
+      const secret = (await this.secrets.of(params)).get(params.table);
+      return secret === undefined ? sent : withoutColumns(sent, secret);
     });
   }
+}
+
+/** A write's answer (`{ row }` or `{ rows }`) without the columns in `names`. */
+function withoutColumns<Answer>(answer: Answer, names: ReadonlySet<string>): Answer {
+  const strip = (row: unknown) =>
+    typeof row === "object" && row !== null
+      ? Object.fromEntries(Object.entries(row).filter(([name]) => !names.has(name)))
+      : row;
+  if (typeof answer !== "object" || answer === null) return answer;
+  const body = answer as Record<string, unknown>;
+  if ("row" in body) return { ...body, row: strip(body["row"]) } as Answer;
+  if (Array.isArray(body["rows"])) return { ...body, rows: body["rows"].map(strip) } as Answer;
+  return answer;
 }

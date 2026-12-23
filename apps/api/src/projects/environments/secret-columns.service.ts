@@ -1,0 +1,72 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { type Db, environmentsTable } from "@repo/db";
+import type { EnvironmentParams } from "@repo/environment-reader";
+import { LOCK_FILES } from "@repo/extensions/apply";
+import { secretColumnsOf, secretTablesOf } from "@repo/extensions/secret-columns";
+import { and, eq } from "drizzle-orm";
+
+import { DB } from "#src/database";
+import { DEV_BRANCH } from "#src/projects/dev/dev.service";
+import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+
+/**
+ * The columns the tool gives to nobody, whatever their role: the password hash of a module, which
+ * its manifest names (`secretColumns`) and the lock records, or which the tool knows of a module
+ * added before its manifest said so. They are read from the code of the branch the environment
+ * runs, so that a project made before this rule is protected without adding the module again.
+ * A reader is also kept from the columns the code marks `privateColumn` (the controller).
+ */
+@Injectable()
+export class SecretColumnsService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(ExecutorClient) private readonly executor: ExecutorClient,
+  ) {}
+
+  /** The secret columns of every table of the environment, by table name. */
+  async of(params: EnvironmentParams): Promise<Map<string, Set<string>>> {
+    const result = new Map<string, Set<string>>();
+    const [environment] = await this.db
+      .select({
+        branch: environmentsTable.branch,
+        deployedByTool: environmentsTable.deployedByTool,
+      })
+      .from(environmentsTable)
+      .where(
+        and(
+          eq(environmentsTable.id, params.environmentId),
+          eq(environmentsTable.projectId, params.projectId),
+        ),
+      );
+    const branch = environment?.branch ?? (environment?.deployedByTool ? DEV_BRANCH : null);
+    if (branch === null) return result;
+    let lockText: string | null = null;
+    for (const path of LOCK_FILES.slice(0, 2)) {
+      lockText = await this.text(params.projectId, branch, path);
+      if (lockText !== null) break;
+    }
+    if (lockText === null) return result;
+    let tables;
+    try {
+      tables = secretTablesOf(lockText);
+    } catch {
+      // A lock broken by hand protects nothing it cannot read; the tool does not fail for it.
+      return result;
+    }
+    for (const { path, keys } of tables) {
+      const content = await this.text(params.projectId, branch, path);
+      const secret = content === null ? undefined : secretColumnsOf(content, keys);
+      if (secret) result.set(secret.table, new Set(secret.columns));
+    }
+    return result;
+  }
+
+  private async text(projectId: string, branch: string, path: string) {
+    try {
+      return (await this.executor.file(projectId, branch, path)).content ?? "";
+    } catch (error) {
+      if (error instanceof ExecutorError && error.statusCode === 404) return null;
+      throw error;
+    }
+  }
+}
