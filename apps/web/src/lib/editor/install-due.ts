@@ -55,9 +55,10 @@ const CONFIG_FILES = /(?:^|\/)tsconfig[^/]*\.json$/;
 
 /**
  * Whether TypeScript reads a file without the configuration of its folder (H1). Nothing sends a
- * draft of `tsconfig` to it, it reads the committed ones: a file under a
- * configuration that is still a new draft (a new project, a new application) is checked with
- * none, so « #src » paths, Node types and decorators all fail, with errors no code has.
+ * draft of `tsconfig` to it, it reads the committed ones: a file under a configuration that is
+ * still a new draft (a new project, a new application) is checked with none, so « #src » paths,
+ * Node types and decorators all fail, with errors no code has. Only `added` counts: a draft is
+ * `added`, `modified` or `deleted` (no rename), and a modified one has a committed one to read.
  */
 export function unreadConfig(path: string, drafts: readonly { path: string; kind: string }[]) {
   return drafts.some((draft) => {
