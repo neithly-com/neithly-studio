@@ -350,7 +350,7 @@ export const petsTable = snakeCase.table("pets", {
     const route = (name: string, path: string) => ({
       folder: "apps/api/src/orders",
       name,
-      trigger: { type: "http", method: "GET", path },
+      trigger: { type: "http", method: "GET", path, access: "public" },
     });
     const made = await client.callTool({
       name: "create_workflows",
@@ -391,7 +391,7 @@ export const petsTable = snakeCase.table("pets", {
         ...base,
         folder: "apps/api/src/orders",
         name: "Ship order",
-        trigger: { type: "http", method: "POST", path: "/orders/:id/ship" },
+        trigger: { type: "http", method: "POST", path: "/orders/:id/ship", access: "public" },
       },
     });
     expect(result.isError).toBeFalsy();
@@ -402,6 +402,21 @@ export const petsTable = snakeCase.table("pets", {
     expect(puts[0]!.drafts.find((item) => item.path === CONTROLLER)!.content).toContain(
       "/orders/:id/ship",
     );
+  });
+
+  it("refuses an HTTP workflow with no access: a route left open is chosen, never a default", async () => {
+    const { client, puts } = await connect();
+    const result = await client.callTool({
+      name: "create_workflow",
+      arguments: {
+        ...base,
+        folder: "apps/api/src/orders",
+        name: "Ship order",
+        trigger: { type: "http", method: "POST", path: "/orders/:id/ship" },
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(puts).toHaveLength(0);
   });
 
   it("create an event workflow, finding the event by its name in the application", async () => {

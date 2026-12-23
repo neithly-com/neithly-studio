@@ -80,7 +80,12 @@ const triggerSchema = z.discriminatedUnion("type", [
     method: z.enum(NEW_ROUTE_METHODS),
     path: z.string().min(1).max(500).describe("e.g. /orders/:id/ship"),
     status: z.union([z.literal(200), z.literal(201), z.literal(202), z.literal(204)]).optional(),
-    access: z.enum(NEW_ROUTE_ACCESSES).optional(),
+    // Required: a route with none is public, which an assistant never chose (test of 2026-12-23).
+    access: z
+      .enum(NEW_ROUTE_ACCESSES)
+      .describe(
+        "Who may call the route: `key` (the API key of the application, what the console proposes), `user` (a signed-in user) or `public` (anyone, no key). Choose; `public` is for a route open to the internet",
+      ),
   }),
   z.object({
     type: z.literal("event"),
@@ -635,7 +640,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
 
   define(
     "create_workflow",
-    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`user`|`public`), an event of the same application (`event`: its name, from read_index), or the clock (`cron`: a `schedule` of five fields and a `timezone`; it takes no input). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
+    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, `access` `key`|`user`|`public`, optional status), an event of the same application (`event`: its name, from read_index), or the clock (`cron`: a `schedule` of five fields and a `timezone`; it takes no input). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship", access: "key"}}. Then fill its steps with write_file, following the conventions of the guide.',
     {
       projectId,
       branch,
@@ -653,7 +658,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
 
   define(
     "create_workflows",
-    'Creates several workflows of one folder or more, each as create_workflow does, in order; stops at the first refused and says which were made. Example: {projectId, branch, workflows: [{folder: "apps/api/src/orders", name: "List orders", trigger: {type: "http", method: "GET", path: "/orders"}}]}.',
+    'Creates several workflows of one folder or more, each as create_workflow does, in order; stops at the first refused and says which were made. Example: {projectId, branch, workflows: [{folder: "apps/api/src/orders", name: "List orders", trigger: {type: "http", method: "GET", path: "/orders", access: "key"}}]}.',
     {
       projectId,
       branch,

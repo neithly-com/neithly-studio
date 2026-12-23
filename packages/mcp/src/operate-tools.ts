@@ -133,7 +133,7 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
   const application = { projectId, environmentId, applicationId };
   act(
     "call_route",
-    'Calls a route of an API of Dev as a client would, and gives its status, headers and body. The route acts for real on the data of Dev. Example: {projectId, environmentId, applicationId, method: "POST", path: "/orders", body: {total: 12}}.',
+    'Calls a route of an API of Dev as a client would, and gives its status, headers and body. The route acts for real on the data of Dev. The call carries the API key of the application itself, so it succeeds on a route protected by the key (`access: "key"`) and on a public one alike: it does not show that a route is open to anyone, read the `access` the route was created with. Example: {projectId, environmentId, applicationId, method: "POST", path: "/orders", body: {total: 12}}.',
     {
       ...application,
       method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),

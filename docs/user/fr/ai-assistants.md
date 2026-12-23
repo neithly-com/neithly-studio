@@ -89,6 +89,10 @@ l'éditeur : tous les fichiers sont écrits ensemble, en brouillons.
 | `create_function` | Une fonction, pour des étapes que plusieurs workflows partagent        |
 | `create_workflow` | Un workflow lancé par une requête (route), un événement ou l'horaire   |
 
+Un workflow lancé par une requête doit dire qui peut appeler sa route : `key` (la clé de
+l'application), `user` (un utilisateur connecté) ou `public`. Il n'y a pas de valeur par défaut :
+une route n'est jamais ouverte par oubli.
+
 Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
 
 ## Construire, vérifier et essayer un projet
