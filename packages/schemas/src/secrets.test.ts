@@ -75,6 +75,7 @@ describe("findSecrets", () => {
       expect(kinds("a.ts", "const token = 'abcd1234efgh5678';")).toEqual(["plain_secret"]);
       expect(kinds("config.yaml", "  password: 1234abcd5678")).toEqual(["plain_secret"]);
       expect(kinds("config.ts", "  password: 1234abcd5678")).toEqual([]);
+      expect(kinds("a.ts", 'password: "welcome1",')).toEqual(["plain_secret"]);
       expect(kinds("a.ts", 'clientSecret: "Zq8!vN4rT2xK",')).toEqual(["plain_secret"]);
     });
 
