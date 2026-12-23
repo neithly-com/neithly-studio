@@ -4,12 +4,10 @@ For people who build applications with the tool. You need no knowledge of its ow
 
 ## Where to start
 
-| You want to…                   | Read                                         |
-| ------------------------------ | -------------------------------------------- |
-| Go from nothing to a workflow  | [Your first project](first-project.md)       |
-| Know steps, waits and failures | [Workflows](workflows.md)                    |
-| Deploy your application        | [Environments](environments.md)              |
-| Work on the code yourself      | [Working on the code yourself](your-code.md) |
+- [Your first project](first-project.md): from an empty page to a running workflow.
+- [Workflows](workflows.md): steps, waits, failures and versions.
+- [Environments](environments.md): Local, Dev, Staging and Production.
+- [Working on the code yourself](your-code.md): the repository, its commands, leaving the tool.
 
 ## Words used
 

@@ -5,12 +5,10 @@ son propre code.
 
 ## Par où commencer
 
-| Vous voulez…                             | Lisez                                           |
-| ---------------------------------------- | ----------------------------------------------- |
-| Partir de rien jusqu'à un workflow       | [Votre premier projet](first-project.md)        |
-| Connaître les étapes, attentes et échecs | [Workflows](workflows.md)                       |
-| Déployer votre application               | [Environnements](environments.md)               |
-| Travailler vous-même sur le code         | [Travailler soi-même sur le code](your-code.md) |
+- [Votre premier projet](first-project.md) : d'une page vide à un workflow qui tourne.
+- [Workflows](workflows.md) : étapes, attentes, échecs et versions.
+- [Environnements](environments.md) : Local, Dev, Staging et Production.
+- [Travailler soi-même sur le code](your-code.md) : le dépôt, ses commandes, quitter l'outil.
 
 ## Les mots employés
 
