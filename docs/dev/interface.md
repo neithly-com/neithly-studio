@@ -33,6 +33,7 @@ forms; this guide says how they look and respond.
   controls beside them. 24 px is only for the controls inside the rows and the header of a dense
   table. There is no third height. A page title is a line of 30 px with a mouse, controls beside it
   or not, so that it does not move from one page to the next.
+- A log of who did what and when (the activity of the accounts, later that of a project) is `ActivityTable` (`components/accounts/activity-table.tsx`) under a `ListHead`: a search, `FacetMenu` chips and a count of the lines that match, then a table of 30 px rows whose headers sort and whose pages go by `offset`. The server searches, filters and sorts the whole log; the query stays in the address.
 - An extensions list with nothing in it, or a catalogue that does not answer, says it with
   `StateBlock` (`components/load-state.tsx`): an icon, a title, one sentence and the ways out. A
   server of someone else that does not answer is not the viewer's mistake: grey, not red.

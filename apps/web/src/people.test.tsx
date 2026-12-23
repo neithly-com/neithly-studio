@@ -91,7 +91,7 @@ describe("the people page", () => {
     people();
     const screen = await renderApp("/people");
     await expect
-      .element(screen.getByRole("heading", { name: "Personnes", level: 1 }))
+      .element(screen.getByRole("heading", { name: "Administration", level: 1 }))
       .toBeVisible();
 
     const grace = rowOf(screen, "grace@example.com");
@@ -104,6 +104,19 @@ describe("the people page", () => {
     const ada = rowOf(screen, "ada@example.com");
     await expect.element(ada.getByText("Tous les projets")).toBeVisible();
     expect(ada.getByRole("button").elements()).toHaveLength(0);
+  });
+
+  it("keeps the activity on its own tab, and the invite button on the people tab", async () => {
+    people();
+    const screen = await renderApp("/people");
+    await expect.element(screen.getByRole("tab", { name: "Personnes" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Inviter quelqu'un" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Activité" }).elements()).toHaveLength(0);
+
+    await screen.getByRole("tab", { name: "Activité" }).click();
+    await expect.element(screen.getByText("Rien pour l'instant.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Inviter quelqu'un" }).elements()).toHaveLength(0);
+    await expect.poll(() => screen.router.state.location.search).toEqual({ tab: "activity" });
   });
 
   it("warns of a person who has no project", async () => {

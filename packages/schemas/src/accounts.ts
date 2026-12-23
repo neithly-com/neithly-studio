@@ -226,7 +226,42 @@ export const securityEventSchema = z.object({
   userAgent: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
-export const securityLogSchema = z.object({ events: z.array(securityEventSchema) });
+export const securityLogSchema = z.object({
+  /** One page, in the order asked. */
+  events: z.array(securityEventSchema),
+  /** How many events match the query, over the whole log: the page holds only some of them. */
+  total: z.number().int().min(0),
+});
+
+export const SECURITY_LOG_SORTS = ["when", "person", "event", "actor"] as const;
+export const SECURITY_LOG_PERIODS = ["24h", "7d", "30d"] as const;
+export const SECURITY_LOG_PAGE = 50;
+
+/** A list of values in one parameter, with commas; each one is checked by the schema it feeds. */
+const commaList = z
+  .string()
+  .max(1000)
+  .transform((value) => value.split(",").filter(Boolean));
+
+/**
+ * What the admins ask of the log of everyone: a search, filters and an order, applied to the whole
+ * log (not to the page read), and the page by its offset. The newest come first by default.
+ */
+export const securityLogQuerySchema = z.object({
+  /** Words found in the name, the address, the event, its detail, the author or the browser. */
+  q: z.string().trim().max(200).optional(),
+  kind: commaList.pipe(z.array(z.enum(SECURITY_EVENTS)).max(SECURITY_EVENTS.length)).optional(),
+  /** The accounts the events are about. */
+  account: commaList.pipe(z.array(z.uuid()).max(50)).optional(),
+  /** The accounts that did them. */
+  actor: commaList.pipe(z.array(z.uuid()).max(50)).optional(),
+  /** A span back from now. */
+  period: z.enum(SECURITY_LOG_PERIODS).optional(),
+  sort: z.enum(SECURITY_LOG_SORTS).default("when"),
+  direction: z.enum(["asc", "desc"]).default("desc"),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+export type SecurityLogQuery = z.output<typeof securityLogQuerySchema>;
 export type SecurityEvent = z.infer<typeof securityEventSchema>;
 
 /** The image is shrunk by the console first: this bounds what the API accepts, not what it asks. */
