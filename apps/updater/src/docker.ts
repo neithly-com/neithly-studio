@@ -3,12 +3,19 @@ import type { Readable } from "node:stream";
 
 /** What the updater asks of a container: the part of `docker inspect` it uses. */
 export interface ContainerInfo {
+  /** The id of the container, which stays when it is renamed. */
+  Id: string;
   /** The id of the image the container was made from. */
   Image: string;
   Config: ImageConfig & { Image: string };
   HostConfig: Record<string, unknown>;
   NetworkSettings: { Networks: Record<string, { Aliases?: string[] | null }> };
-  State: { Running: boolean; Health?: { Status: string } };
+  State: {
+    Running: boolean;
+    StartedAt?: string;
+    /** `Log` is the last checks Docker made, the oldest first. */
+    Health?: { Status: string; Log?: { End: string; ExitCode: number }[] };
+  };
 }
 
 /** The parts of a configuration that an image sets and a container may override. */

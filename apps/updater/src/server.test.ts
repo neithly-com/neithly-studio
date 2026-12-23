@@ -76,4 +76,26 @@ describe("the server of the updater", () => {
         detail: "boom",
       });
   });
+
+  it("settles a cut update as it starts, and refuses another meanwhile", async () => {
+    let finish: (value: object) => void = () => {};
+    const call = await start({
+      run: async () => ({}),
+      resume: () => new Promise((resolve) => (finish = resolve)),
+    });
+
+    expect((await call("POST", "/update")).status).toBe(409);
+    finish({ outcome: "rolled_back", reason: "interrupted" });
+    await expect
+      .poll(async () => (await (await call("GET", "/status")).json()) as unknown)
+      .toMatchObject({ state: "finished", outcome: "rolled_back" });
+  });
+
+  it("says nothing ran when no update was cut", async () => {
+    const call = await start({ run: async () => ({}), resume: async () => undefined });
+
+    await expect
+      .poll(async () => (await (await call("GET", "/status")).json()) as unknown)
+      .toEqual({ state: "idle" });
+  });
 });

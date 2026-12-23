@@ -50,11 +50,13 @@ them (`docker rm -f neithly-studio`, then the same `docker run` as at the start,
 `--network neithly-studio-net`).
 
 An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
-its whole volume to the `backups` folder (the three latest copies are kept, as large as the
-volume), makes the container again from the same settings (a Compose container stays one), and
-waits until it is healthy. If the new
-version does not start well, the previous one is started again and the console says so, with the
-name of the backup. **The database is not restored by itself**: the new version may have changed it,
+its whole volume, compressed, to the `backups` folder, makes the container again from the same
+settings (a Compose container stays one), and waits until it is healthy, then two more minutes to see
+that it stays so. If the new version does not, the previous one is started again and the console says
+so, with the name of the backup. The three latest copies are kept, and the one made before a version
+that failed until an update goes through. When the disk lacks the room of the last copy, the update
+is refused before the tool stops. An updater cut in the middle (a restart of the server) finishes or
+undoes the update when it starts again. **The database is not restored by itself**: the new version may have changed it,
 and the backup is yours to use. The updater is not updated by this button: run
 `docker compose pull updater && docker compose up -d updater` from time to time.
 

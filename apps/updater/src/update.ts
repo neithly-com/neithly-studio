@@ -1,6 +1,7 @@
 import type { Readable } from "node:stream";
 
-import type { ContainerInfo, Docker, ImageConfig } from "#src/docker";
+import { type ContainerInfo, type Docker, DockerError, type ImageConfig } from "#src/docker";
+import type { State, StateStore } from "#src/state";
 
 /** The step an update is at, which the console says. */
 export type Step = "pulling" | "stopping" | "backing_up" | "replacing" | "checking";
@@ -11,7 +12,7 @@ export type Outcome =
   | "updated"
   /** The new version failed, and the previous one runs again. The database was not restored. */
   | "rolled_back"
-  /** Nothing changed: the update stopped before replacing the tool (the pull, the backup). */
+  /** The tool was not replaced: the update stopped before (the pull, the backup). */
   | "failed"
   /** The tool is down, and the previous version could not be started again. */
   | "broken";
@@ -36,6 +37,8 @@ export interface Settings {
   data: string;
   /** How long the new version has to say it is healthy. */
   healthyWithinMs: number;
+  /** How long it must then stay so: a version may answer once and stop just after. */
+  stableMs: number;
   pollMs: number;
   stopSeconds: number;
 }
@@ -43,8 +46,15 @@ export interface Settings {
 export interface Parts {
   docker: Docker;
   settings: Settings;
-  /** Writes the backup and returns its name; the tar is that of the volume. */
-  backup(tar: Readable): Promise<string>;
+  /** What an update leaves on the disk for the next one. */
+  state: StateStore;
+  /** Why the next backup would not fit, or nothing: asked while the tool still runs. */
+  lacksRoom(): Promise<string | undefined>;
+  /**
+   * Writes the backup and returns its name; the tar is that of the volume. `keep` names an older
+   * backup that must not be removed to make room for it.
+   */
+  backup(tar: Readable, keep: string | undefined): Promise<string>;
   sleep(ms: number): Promise<void>;
   now(): number;
   log(message: string): void;
@@ -59,10 +69,12 @@ const OLD_CONTAINER = "nocode";
 /** The container of the tool: the one configured, else the one of the two names that exists. */
 export async function toolContainer(docker: Docker, configured: string | undefined) {
   if (configured !== undefined) return configured;
-  for (const name of [CONTAINER, OLD_CONTAINER]) {
+  // Then under the name an update gives it while replacing it: one cut there is settled.
+  const names = [CONTAINER, OLD_CONTAINER];
+  for (const found of [...names, ...names.map((name) => `${name}${SUFFIX}`)]) {
     try {
-      await docker.inspect(name);
-      return name;
+      await docker.inspect(found);
+      return found.endsWith(SUFFIX) ? found.slice(0, -SUFFIX.length) : found;
     } catch {
       // Not this one. When neither is there, the update says so for the new name.
     }
@@ -110,25 +122,35 @@ export function recreation(info: ContainerInfo, image: ImageConfig) {
 
 const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+type Result = { outcome: Outcome; reason?: string; detail?: string; backup?: string };
+
 /**
  * Brings the tool to the version its image reference now points to, and keeps what can be kept
  * (the idea is ADR 0046):
  *
  * 1. pull the image: if it is the one running, there is nothing to do and the tool never stops;
- * 2. stop the tool, then make a cold backup of its volume: copied while nothing writes in it;
+ * 2. note on the disk which container is replaced, stop it, then make a cold backup of its
+ *    volume: copied while nothing writes in it;
  * 3. keep the old container under another name, make the new one from the same configuration, start it;
- * 4. wait for it to be healthy. If it is not, put the old one back and say so. The database is
- *    not restored by itself: a migration of the new version may have changed it, and the backup
- *    is a decision for a person.
+ * 4. wait for it to be healthy and to stay so. If it does not, put the old one back and say so.
+ *    The database is not restored by itself: a migration of the new version may have changed it,
+ *    and the backup is a decision for a person.
+ *
+ * An updater that stops in the middle finishes or undoes it when it starts again (`recover`).
  */
 export async function update(
   parts: Parts,
   report: (status: Partial<Status>) => void,
-): Promise<{ outcome: Outcome; reason?: string; detail?: string; backup?: string }> {
-  const { docker, settings } = parts;
+): Promise<Result> {
+  const { docker, settings, state } = parts;
   const { container } = settings;
   const previous = `${container}${SUFFIX}`;
-  let backup: string | undefined;
+
+  // One that could not be settled when the updater started: first.
+  const left = await recover(parts, report);
+  if (left?.outcome === "broken") {
+    return left;
+  }
 
   report({ step: "pulling" });
   let info: ContainerInfo;
@@ -148,51 +170,197 @@ export async function update(
     return { outcome: "failed", reason: "pull_failed", detail: detailOf(error) };
   }
 
-  // Nothing is lost up to here: the tool is still the old one, stopped, if the backup fails.
-  report({ step: "stopping" });
+  // Nothing is lost up to the replacement: the tool is still the old one, stopped, if a step fails.
+  let backup: string | undefined;
+  let saved: State;
   try {
+    const room = await parts.lacksRoom();
+    if (room !== undefined) {
+      return { outcome: "failed", reason: "backup_failed", detail: room };
+    }
+    saved = await state.read();
+    await state.write({ ...saved, replacing: info.Id });
+    report({ step: "stopping" });
     await docker.stop(container, settings.stopSeconds);
     report({ step: "backing_up" });
-    backup = await parts.backup(await docker.archive(container, settings.data));
+    backup = await parts.backup(await docker.archive(container, settings.data), saved.keep);
   } catch (error) {
-    await docker
-      .start(container)
-      .catch((failure) => parts.log(`start again: ${detailOf(failure)}`));
+    await startAgain(parts, container);
     return { outcome: "failed", reason: "backup_failed", detail: detailOf(error) };
   }
 
   report({ step: "replacing", backup });
   const body = recreation(info, before?.config ?? {});
+  let renamed = false;
   try {
+    // Left by an update that was cut: the tool that runs is `container`, and the name is needed.
+    await docker.remove(previous);
     await docker.rename(container, previous);
+    renamed = true;
     await docker.create(container, body);
     await docker.start(container);
-    report({ step: "checking" });
+  } catch (error) {
+    parts.log(`the new version failed: ${detailOf(error)}`);
+    if (renamed) {
+      return rollBack(parts, container, previous, backup, detailOf(error));
+    }
+    // Nothing was made: the container under the name of the tool is the tool, never removed.
+    await startAgain(parts, container);
+    return { outcome: "failed", reason: "replace_failed", detail: detailOf(error), backup };
+  }
+  return check(parts, report, container, previous, backup);
+}
+
+/** Keeps the new version if it stays healthy, else puts the old one back. */
+async function check(
+  parts: Parts,
+  report: (status: Partial<Status>) => void,
+  container: string,
+  previous: string,
+  backup: string | undefined,
+): Promise<Result> {
+  report({ step: "checking" });
+  try {
     await healthy(parts, container);
-    await docker.remove(previous).catch((failure) => parts.log(`remove: ${detailOf(failure)}`));
-    return { outcome: "updated", backup };
   } catch (error) {
     parts.log(`the new version failed: ${detailOf(error)}`);
     return rollBack(parts, container, previous, backup, detailOf(error));
   }
+  // Noted before the old one goes: a cut in between must not bring it back.
+  await note(parts, () => ({}));
+  await parts.docker.remove(previous).catch((failure) => parts.log(`remove: ${detailOf(failure)}`));
+  return { outcome: "updated", ...(backup === undefined ? {} : { backup }) };
 }
 
+/**
+ * Changes the note of the update, after its first write: one that cannot be written is logged, and
+ * stops nothing, as a full disk must not keep the tool from being put back.
+ */
+async function note(parts: Parts, change: (saved: State) => State) {
+  try {
+    await parts.state.write(change(await parts.state.read()));
+  } catch (error) {
+    parts.log(`note: ${detailOf(error)}`);
+  }
+}
+
+/** The update is over: what it was replacing is forgotten. */
+const over = (saved: State): State => ({ ...saved, replacing: undefined });
+
+/** The container of that name, or none. */
+async function find(docker: Docker, container: string) {
+  try {
+    return await docker.inspect(container);
+  } catch (error) {
+    if (error instanceof DockerError && error.status === 404) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Settles the update the updater stopped in the middle of, from what Docker has: the tool not yet
+ * renamed is started again; renamed, with no new one, it takes its name back; with a new one, that
+ * one is checked as after any update. Nothing when no update was cut.
+ */
+export async function recover(
+  parts: Parts,
+  report: (status: Partial<Status>) => void,
+): Promise<Result | undefined> {
+  const { docker, settings, state } = parts;
+  const { container } = settings;
+  const previous = `${container}${SUFFIX}`;
+  try {
+    const saved = await state.read();
+    if (saved.replacing === undefined) {
+      return undefined;
+    }
+    parts.log("an update was cut: settling it");
+    const current = await find(docker, container);
+    const old = await find(docker, previous);
+    if (current?.Id === saved.replacing) {
+      await docker.start(container);
+      await note(parts, over);
+      return { outcome: "failed", reason: "interrupted" };
+    }
+    if (old?.Id === saved.replacing) {
+      if (current === undefined) {
+        await docker.rename(previous, container);
+        await docker.start(container);
+        await note(parts, over);
+        return { outcome: "rolled_back", reason: "interrupted" };
+      }
+      await docker.start(container);
+      return await check(parts, report, container, previous, undefined);
+    }
+    if (current === undefined) {
+      return { outcome: "broken", reason: "interrupted", detail: `No container ${container}` };
+    }
+    // The new one is there and the old one gone: it was checked.
+    await note(parts, over);
+    return undefined;
+  } catch (error) {
+    return { outcome: "broken", reason: "interrupted", detail: detailOf(error) };
+  }
+}
+
+/**
+ * The tool as it was, after a step that failed before it was replaced. A start that fails keeps the
+ * note of the update: the next start of the updater tries again.
+ */
+async function startAgain(parts: Parts, container: string) {
+  try {
+    await parts.docker.start(container);
+    await note(parts, over);
+  } catch (error) {
+    parts.log(`start again: ${detailOf(error)}`);
+  }
+}
+
+/** The failed checks of the health of a container, named by when they ended. */
+const failedChecks = (info: ContainerInfo) =>
+  (info.State.Health?.Log ?? []).filter((one) => one.ExitCode !== 0).map((one) => one.End);
+
+/**
+ * Waits for the new version to say it is healthy, then watches it for `stableMs`: it fails if it
+ * stops, or if two checks fail, long before Docker would call it unhealthy.
+ */
 async function healthy(parts: Parts, container: string) {
   const { docker, settings } = parts;
   const until = parts.now() + settings.healthyWithinMs;
+  let since: { at: number; startedAt: string | undefined; failed: Set<string> } | undefined;
+  const failures = new Set<string>();
   for (;;) {
-    const { State } = await docker.inspect(container);
-    if (!State.Running) {
+    const info = await docker.inspect(container);
+    const { State } = info;
+    if (!State.Running || (since !== undefined && State.StartedAt !== since.startedAt)) {
       throw new Error("The new version stopped");
-    }
-    if (State.Health?.Status === "healthy") {
-      return;
     }
     if (State.Health?.Status === "unhealthy") {
       throw new Error("The new version is not healthy");
     }
-    if (parts.now() >= until) {
-      throw new Error("The new version was not healthy in time");
+    if (since === undefined) {
+      if (State.Health?.Status === "healthy") {
+        // Those that failed while it was starting do not count.
+        since = {
+          at: parts.now(),
+          startedAt: State.StartedAt,
+          failed: new Set(failedChecks(info)),
+        };
+      } else if (parts.now() >= until) {
+        throw new Error("The new version was not healthy in time");
+      }
+    } else {
+      for (const end of failedChecks(info)) {
+        if (!since.failed.has(end)) failures.add(end);
+      }
+      if (failures.size >= 2) {
+        throw new Error("The new version did not stay healthy");
+      }
+      if (parts.now() - since.at >= settings.stableMs) {
+        return;
+      }
     }
     await parts.sleep(settings.pollMs);
   }
@@ -205,19 +373,25 @@ async function rollBack(
   previous: string,
   backup: string | undefined,
   detail: string,
-) {
+): Promise<Result> {
   const { docker } = parts;
+  const named = backup === undefined ? {} : { backup };
+  // The copy made before this version stays while no update goes through: later ones are of the
+  // data it may have changed.
+  const keeping = (saved: State): State => ({ ...saved, keep: saved.keep ?? backup });
+  await note(parts, keeping);
   try {
     await docker.remove(container);
     await docker.rename(previous, container);
     await docker.start(container);
-    return { outcome: "rolled_back" as const, reason: "unhealthy", detail, backup };
+    await note(parts, over);
+    return { outcome: "rolled_back", reason: "unhealthy", detail, ...named };
   } catch (error) {
     return {
-      outcome: "broken" as const,
+      outcome: "broken",
       reason: "rollback_failed",
       detail: `${detail}; ${detailOf(error)}`,
-      backup,
+      ...named,
     };
   }
 }
