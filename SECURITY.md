@@ -3,15 +3,16 @@
 ## Reporting a vulnerability
 
 Do not open a public issue. Use **Report a vulnerability** in the
-[Security tab](https://github.com/NachtTheFerret/nocode-platform/security) of the repository. Say
+[Security tab](https://github.com/neithly-com/nocode-platform/security) of the repository. Say
 what you did, what happened, and which commit you tried. Never attach real keys or data.
 
 Only the latest commit of `main` is supported.
 
 ## What to know before you host it
 
-- The tool has no accounts. Whoever reaches its address can read and change every project. Put it
-  behind a VPN or an access proxy.
+- People sign in to it, with a role ([accounts](docs/user/accounts.md)). The first account made is
+  its admin: make yours as soon as the tool is installed. Do not serve it over plain HTTP outside
+  your own machine, and keep it behind a VPN or an access proxy if you can.
 - It runs the code of your projects (their checks, and their Dev environment). Each project runs as
   a system user of its own in the container, which separates projects from each other but is no
   sandbox for hostile code: only work on repositories you trust.

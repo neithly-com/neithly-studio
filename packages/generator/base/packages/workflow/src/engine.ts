@@ -6,13 +6,17 @@ import type { Redis } from "ioredis";
 import type { Pool } from "pg";
 
 import { BackgroundLoop } from "./background-loop";
+import { problemOfAnswer } from "./call-problems";
 import { decode, encode } from "./codec";
 import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
+import { type CommitKey, Idempotency } from "./idempotency";
 import { createRegistry, type EventDefinition, type WorkflowDefinition } from "./registry";
+import { DEFAULT_RETENTION_DAYS, purgeExpired } from "./retention";
 import { executeRun, type RunnerDeps } from "./runner";
+import { createSchedules, scheduledOf, unscheduledOf } from "./schedules";
 import { type RunRow, Store } from "./store";
-import { runSync } from "./sync-context";
+import { countStoppedCall, runSync } from "./sync-context";
 import type { TestTools } from "./test-tools";
 import { RequestTurns } from "./turns";
 import { createWakeQueue, wakeJobOf, type WakeUp } from "./wake";
@@ -45,9 +49,22 @@ export interface EngineOptions {
   catchUpIntervalMs?: number;
   /** How often the dispatcher looks for emissions, without being notified. 5 s by default. */
   sweepIntervalMs?: number;
+  /** How often the schedules in Valkey are checked against the code. 30 s by default. */
+  scheduleSyncIntervalMs?: number;
+  /**
+   * How long a finished run, its steps and the events are kept. 90 days by default, 0 for ever.
+   */
+  retentionDays?: number;
+  /** How often what is older is deleted. Every hour by default. */
+  retentionIntervalMs?: number;
   /** The largest output of a step, encoded, in bytes. 256 KiB by default. */
   maxOutputBytes?: number;
   logger?: EngineLogger;
+  /**
+   * The trace of the request under way, as its telemetry names it: kept with a call that was
+   * refused or that failed, so that its lines of the log are found. None by default.
+   */
+  traceId?: () => string | undefined;
   /** Interruptions injected by the tests. */
   faults?: Faults;
   /** The tools of the test mode: where it is open, in development by default. */
@@ -150,8 +167,28 @@ export interface Engine {
    * alone telling whether the run is due.
    */
   execute(runId: string): Promise<ExecutionOutcome>;
-  /** Runs a workflow in the request: not recorded, and not resumed if the process dies. */
-  runSync<Output>(workflow: WorkflowDefinition<Output>, input: unknown): Promise<Output>;
+  /**
+   * Runs a workflow in the request: not recorded, and not resumed if the process dies. With an
+   * idempotency key, a request that comes back with it is not run again: it gets the answer of the
+   * first, and `onReplay` is called before. `scope` says who sends the key: the same key of another
+   * sender is another key.
+   */
+  runSync<Output>(
+    workflow: WorkflowDefinition<Output>,
+    input: unknown,
+    options?: {
+      idempotencyKey?: string;
+      scope?: string;
+      onReplay?: () => void;
+      /** Called as the workflow starts: from there, the call is counted. */
+      onRun?: () => void;
+    },
+  ): Promise<Output>;
+  /**
+   * Counts and keeps a call of a route that was answered `status` before its workflow ran, as
+   * those the workflow refuses are.
+   */
+  countStopped(slug: string, status: number, message: string): Promise<void>;
   /** Distributes the emissions not yet dispatched, and returns how many. */
   dispatchOnce(): Promise<number>;
   /** Wakes the due runs and those whose lease has expired, and returns how many. */
@@ -164,6 +201,12 @@ export interface Engine {
  * down, the queue must not grow by a job per run per pass.
  */
 const CATCH_UP_BATCH = 500;
+
+/** How long an idempotency key is kept: as long as a client may retry. */
+const IDEMPOTENCY_KEY_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** How long a request waits for the call that holds its key, before it is told to come back. */
+const IDEMPOTENCY_WAIT_MS = 10_000;
 
 const consoleLogger: EngineLogger = {
   warn: (context, message) => console.warn(message, context),
@@ -223,6 +266,13 @@ export function createEngine(options: EngineOptions): Engine {
     leaseMs: Math.floor(leaseMs / 2),
     waitMs: leaseMs,
   });
+  const syncDeps = { store, registry, logger, requestTurns, traceId: options.traceId };
+
+  const idempotency = new Idempotency(store, logger, {
+    ttlMs: IDEMPOTENCY_KEY_TTL_MS,
+    leaseMs: Math.floor(leaseMs / 2),
+    waitMs: IDEMPOTENCY_WAIT_MS,
+  });
 
   const runnerDeps: RunnerDeps = {
     store,
@@ -255,6 +305,12 @@ export function createEngine(options: EngineOptions): Engine {
     // Those whose turn came and whom nobody woke: the run before was cancelled, or its worker died
     // as it ended. Due from now on, they are in what follows.
     await store.wakeNextInLine(CATCH_UP_BATCH);
+    // Housekeeping: its failure must not stop the runs from being woken.
+    await store
+      .deleteExpiredKeys(CATCH_UP_BATCH)
+      .catch((error: unknown) =>
+        logger.warn({ err: error }, "The expired idempotency keys could not be deleted"),
+      );
     if ((await wakeQueue.backlog()) >= CATCH_UP_BATCH) {
       return 0;
     }
@@ -268,7 +324,21 @@ export function createEngine(options: EngineOptions): Engine {
     () => logger.warn({}, "The catch-up task has recovered"),
   );
 
+  // Of the role of the catch-up, the other housekeeping. A batch a pass, so that a stop never
+  // waits for a long backlog.
+  const retentionDays = options.retentionDays ?? DEFAULT_RETENTION_DAYS;
+  const retention = new BackgroundLoop(
+    options.retentionIntervalMs ?? 60 * 60 * 1000,
+    async () => {
+      if (await purgeExpired(db, retentionDays, CATCH_UP_BATCH)) {
+        retention.kick();
+      }
+    },
+    (error) => logger.warn({ err: error }, "The old runs could not be deleted"),
+  );
+
   let worker: ReturnType<typeof wakeJob.createWorker> | undefined;
+  let schedules: ReturnType<typeof createSchedules> | undefined;
 
   async function owns(runId: string) {
     const identity = await store.workflowOf(runId);
@@ -459,12 +529,32 @@ export function createEngine(options: EngineOptions): Engine {
         worker.on("failed", (job, error) => {
           logger.warn({ err: error, runId: job?.data.runId }, "A wake-up failed");
         });
+        schedules = createSchedules({
+          connection,
+          app: options.app,
+          scheduled: scheduledOf(workflows),
+          trigger: (slug, idempotencyKey) => trigger(slug, {}, idempotencyKey),
+          logger,
+          onQueueError: outages.failure("The schedule queue failed"),
+          intervalMs: options.scheduleSyncIntervalMs ?? 30_000,
+        });
+        schedules.start();
+        const unscheduled = unscheduledOf(workflows);
+        if (unscheduled.length > 0) {
+          logger.warn(
+            { workflows: unscheduled },
+            "A cron trigger without a schedule: nothing starts these workflows",
+          );
+        }
       }
       if (roles.dispatcher ?? true) {
         await dispatcher.start();
       }
       if (roles.catchUp ?? true) {
         catchUp.start();
+        if (retentionDays > 0) {
+          retention.start();
+        }
       }
     },
 
@@ -475,7 +565,9 @@ export function createEngine(options: EngineOptions): Engine {
           .announceStop()
           .catch((error: unknown) => logger.warn({ err: error }, "The stop could not be recorded")),
         catchUp.stop(),
+        retention.stop(),
         dispatcher.stop(),
+        schedules?.stop(),
       ]);
       // Without Valkey, the loop of the worker is waiting for it, and would never end.
       await worker?.close(connection.status !== "ready");
@@ -492,8 +584,17 @@ export function createEngine(options: EngineOptions): Engine {
     },
 
     execute: (runId) => executeRun(runnerDeps, runId),
-    runSync: (workflow, input) =>
-      runSync({ store, registry, logger, requestTurns }, workflow, input),
+    runSync: (workflow, input, { idempotencyKey, scope, onReplay, onRun } = {}) => {
+      const run = (commit?: CommitKey) => runSync(syncDeps, workflow, input, onRun, commit);
+      return idempotencyKey === undefined
+        ? run()
+        : idempotency.run(workflow.slug, idempotencyKey, input, run, {
+            ...(onReplay ? { onReplay } : {}),
+            ...(scope === undefined ? {} : { scope }),
+          });
+    },
+    countStopped: (slug, status, message) =>
+      countStoppedCall(syncDeps, slug, problemOfAnswer(status, message)),
     dispatchOnce: () => dispatcher.dispatchOnce(),
     catchUpOnce,
   };

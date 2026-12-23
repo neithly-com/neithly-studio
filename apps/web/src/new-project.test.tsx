@@ -30,6 +30,9 @@ const created: Project = {
   tags: [],
   group: null,
   banner: null,
+  bannerImageAt: null,
+  iconImageAt: null,
+  lastOpened: null,
   createdAt: "2026-11-12T09:00:00.000Z",
   applications: [
     {
@@ -104,6 +107,15 @@ function held() {
   return { promise, release: () => release() };
 }
 
+/** The token, given once in its dialog, as on the settings (#546). */
+async function giveToken(screen: Awaited<ReturnType<typeof renderApp>>, token: string) {
+  await screen.getByRole("button", { name: /^(Indiquer|Changer) le jeton$/ }).click();
+  const dialog = screen.getByRole("dialog");
+  await dialog.getByLabelText("Jeton d'accès").fill(token);
+  await dialog.getByRole("button", { name: "Valider" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+}
+
 describe("a new project", () => {
   // In StrictMode, as in dev: React mounts the page twice, and it still opens what it made.
   it("is made on one page from scratch, with no application, then opens in the editor", async () => {
@@ -120,13 +132,6 @@ describe("a new project", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Première application" }))
       .not.toBeInTheDocument();
-    await expect
-      .element(
-        screen.getByText(
-          "Sans dépôt distant, le code ne vit que sur le serveur d'exécution. Vous pourrez en relier un dans Réglages du projet › Dépôt.",
-        ),
-      )
-      .toBeVisible();
 
     await screen.getByRole("textbox", { name: "Nom du projet" }).fill("Support");
     await screen.getByRole("button", { name: "Créer le projet" }).click();
@@ -142,27 +147,51 @@ describe("a new project", () => {
     );
   });
 
-  // The editor opened on `dev`, which the form had not named, and nothing said how `main` gets
-  // the work (test of 2026-12-13, J7).
-  it("says the editor works on dev, made from its main branch, and how the work reaches main (J7)", async () => {
+  it("says a name another project has, under its field, and cannot be sent with it", async () => {
+    const sent = serveCreation();
     const screen = await renderApp("/projects/new");
-    const branch = screen.getByRole("textbox", { name: "Branche principale" });
+    const name = screen.getByRole("textbox", { name: "Nom du projet" });
+    const create = screen.getByRole("button", { name: "Créer le projet" });
+
+    await name.fill(" boutique ");
+
     await expect
-      .element(branch)
-      .toHaveAccessibleDescription(
-        "L'outil fait aussi la branche dev depuis celle-ci : l'éditeur y travaille, Local et Dev la suivent. Staging suit staging et Production main : ils reçoivent le travail de dev par des demandes de fusion, dans l'outil ou sur le dépôt distant.",
-      );
+      .element(screen.getByText("Un projet s'appelle déjà « Boutique » (identifiant boutique)."))
+      .toBeVisible();
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    await expect.element(create).toBeDisabled();
+    await name.fill("Support");
+    await expect.element(create).toBeEnabled();
+    await expect.element(name).toHaveAttribute("aria-invalid", "false");
+    expect(sent.order).toEqual([]);
   });
 
-  it("says Production follows the main branch typed (J7)", async () => {
+  // A project the viewer does not see (ADR 0066) is not in their list: the API says it.
+  it("says under the name the refusal of a name the list does not show", async () => {
+    worker.use(
+      http.post("*/projects", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "project_name_taken",
+            message: "A project is already called Support",
+            values: { name: "Support", slug: "support" },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
     const screen = await renderApp("/projects/new");
-    const branch = screen.getByRole("textbox", { name: "Branche principale" });
-    await branch.fill("trunk");
+    const name = screen.getByRole("textbox", { name: "Nom du projet" });
+
+    await name.fill("Support");
+    await screen.getByRole("button", { name: "Créer le projet" }).click();
+
     await expect
-      .element(branch)
-      .toHaveAccessibleDescription(
-        "L'outil fait aussi la branche dev depuis celle-ci : l'éditeur y travaille, Local et Dev la suivent. Staging suit staging et Production trunk : ils reçoivent le travail de dev par des demandes de fusion, dans l'outil ou sur le dépôt distant.",
-      );
+      .element(screen.getByText("Un projet s'appelle déjà « Support » (identifiant support)."))
+      .toBeVisible();
+    await expect.element(name).toHaveFocus();
+    await expect.element(screen.getByRole("button", { name: "Créer le projet" })).toBeDisabled();
   });
 
   it("refuses dev as the main branch, says why, and sends nothing (L7)", async () => {
@@ -230,10 +259,8 @@ describe("a new project", () => {
     await screen
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/support.git");
-    await screen.getByLabelText("Jeton d'accès").fill("ghp_token-of-the-test");
+    await giveToken(screen, "ghp_token-of-the-test");
 
-    // With a remote, the code no longer lives on the execution server only.
-    expect(screen.getByText(/^Sans dépôt distant/).elements()).toEqual([]);
     await screen.getByRole("button", { name: "Créer le projet" }).click();
 
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);
@@ -271,7 +298,7 @@ describe("a new project", () => {
     await screen
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/support.git");
-    await screen.getByLabelText("Jeton d'accès").fill("ghp_token-of-the-test");
+    await giveToken(screen, "ghp_token-of-the-test");
     await screen.getByRole("button", { name: "Relier ce dépôt" }).click();
     // What the tool found is said first: the viewer opens the editor.
     await screen.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
@@ -409,7 +436,7 @@ describe("the first start of a new project", () => {
     await screen
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/support.git");
-    await screen.getByLabelText("Jeton d'accès").fill("ghp_first-token");
+    await giveToken(screen, "ghp_first-token");
     await screen.getByRole("button", { name: "Relier ce dépôt" }).click();
 
     await expect
@@ -417,10 +444,10 @@ describe("the first start of a new project", () => {
       .toHaveTextContent(
         "Le projet est enregistré, mais pas encore son dépôt. Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
       );
-    const token = screen.getByLabelText("Jeton d'accès");
-    await expect.element(token).toHaveAttribute("aria-invalid", "true");
-    await expect.element(token).toHaveFocus();
-    await token.fill("ghp_second-token");
+    const change = screen.getByRole("button", { name: "Changer le jeton" });
+    await expect.element(change).toHaveAttribute("aria-invalid", "true");
+    await expect.element(change).toHaveFocus();
+    await giveToken(screen, "ghp_second-token");
     await screen.getByRole("button", { name: "Relier ce dépôt" }).click();
     await screen.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
 
@@ -693,6 +720,9 @@ describe("the first start of a new monorepo, once its repository is made", () =>
 
     await start.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);
+    // The editor reads the index as it opens. Left pending, that read reaches the next test's
+    // handlers, which the page of this one outlives, and is counted there.
+    await expect.poll(() => asked.index).toEqual(["main"]);
   });
 
   it("says it cannot follow it when the jobs cannot be read, and opens the editor when asked", async () => {

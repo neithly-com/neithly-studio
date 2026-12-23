@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parseDefinition, validateDefinition } from "./index";
 
 // The documents are edited as loose JSON, to break them.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "boutique");

@@ -153,7 +153,7 @@ await this.invoices.send(order.id, input.email);
   - an expression: all the rest.
 - **Synchronous or durable follows from the trigger:** an HTTP workflow runs in the request, all the
   others are durable. `sleep` and `waitFor` are refused in an HTTP workflow, by the editor and by
-  `nocode check`.
+  `neithly-studio check`.
 
 ### The code, the only source
 
@@ -194,7 +194,7 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   steps, `sleep`, `waitFor` and `group` have a key, under that of the `group` they are in (ADR
   0023).
 - **Discovery follows that of NestJS.** A workflow is a `@Workflow` class registered in the
-  `providers` of a module of the application. `nocode check` reports a decorated class that is in no
+  `providers` of a module of the application. `neithly-studio check` reports a decorated class that is in no
   module.
 - **The names in snake_case.** The keys, the columns and the steps keep that name in the code and
   its expressions: `input.product_id`. Code written by hand stays in camelCase.
@@ -203,7 +203,8 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   it. The API gives it to its route in its OpenAPI and in its admin description. The editor changes
   it, with the source and the preview side by side.
 - **The transaction.** It is a method `@Step({ transactional: true })`. Its writes, made with the
-  injected database `WORKFLOW_DB`, and its emissions go together.
+  injected database `WORKFLOW_DB`, and its emissions go together. Several steps share one in
+  a block, `transaction(name, fn)` ([ADR 0062](../decisions/0062-transaction-block.md)).
 - **The database conditions are not expressions.** `gte`, `increment` or `decrement` are executed by
   Postgres in the query: this is what decides between two simultaneous writes.
 - **The outputs are the types.** What a step returns is its TypeScript type. The language server of
@@ -233,7 +234,7 @@ What the editor recognises in the code:
 | Fail                         | `throw new WorkflowError(409, "…")`                                                                                                                                                                          |
 | Return                       | `return …`; in a `group`, what the group returns                                                                                                                                                             |
 | Undo                         | `rollback()` or `rollback({ scope: "run" })`, in a `catch`                                                                                                                                                   |
-| Transaction                  | `@Step({ transactional: true })`                                                                                                                                                                             |
+| Transaction                  | `transaction("name", async () => { … })` (ADR 0062); one step alone, `@Step({ transactional: true })`                                                                                                        |
 | Read, insert, update, delete | in a step, `this.db.select().from(t).where(…).limit(1)`, `this.db.insert(t).values({ … })` `this.db.update(t).set({ … }).where(…)` or `this.db.delete(t).where(…)`; conditions `eq` to `lte` joined by `and` |
 | Any other code               | an opaque code block, editable in the Code view                                                                                                                                                              |
 
@@ -364,7 +365,7 @@ trigger starts it through `this.workflows.run(CreateOrderWorkflow, body)`. A wor
   The old one stays in the code beside it (`FulfillOrderWorkflowV1`, in
   `fulfill-order.v1.workflow.ts`) for the runs that still use it. Its removal is suggested when no
   unfinished run uses it any more, never done by itself (statuses `draining` then `retired`).
-- **The warning comes at deployment**, never while editing. `nocode check --env` compares the code
+- **The warning comes at deployment**, never while editing. `neithly-studio check --env` compares the code
   with what is running, and says how many unfinished runs a change touches. A run whose version is
   in the code of no running instance is "blocked: version missing". The current version never goes
   down by itself.
@@ -438,6 +439,8 @@ declare function stepAwareDb(db: Db): Db;
   shows of its arguments.
 - `StepInfo`: the idempotency key of the step, to pass to external calls, and the number of the
   attempt.
+- `transaction(name, fn)`: a block whose steps share one transaction (ADR 0062). Each keeps its own
+  row in the journal, and runs in a savepoint.
 - `stepAwareDb(db)`: the database, or the transaction of the checkpoint inside a transactional step.
 - `group(name, …)`: the keys of what it contains are under `name`, one group per iteration; it also
   bounds what `rollback()` undoes.
@@ -494,9 +497,10 @@ async step<T>(id: string, fn: () => Promise<T>): Promise<T> {
 `emit`, journal of the run (inputs, outputs, duration and error of each step).
 
 **Put off:** parallel branches, sub-workflows, concurrency limits, cancellation, error-handling
-workflow, cron (BullMQ already handles it), versioning tools, purge of finished runs and old
-emissions (section 5). The handling of failures per step and per block is described in section 4.7.
-Done since: one run at a time per value (`oneAtATime`, ADR 0031).
+workflow, cron (BullMQ already handles it), versioning tools (section 5). Done since: the purge
+of finished runs and old emissions ([ADR 0085](../decisions/0085-how-long-runs-are-kept.md)). The handling of failures per step and per block is described in section 4.7.
+Done since: one run at a time per value (`oneAtATime`, ADR 0031),
+and starts on a schedule (ADR 0077).
 
 ### 4.6 Robustness tests (written before the engine)
 
@@ -536,9 +540,10 @@ succeeded: how do we undo it if something fails later?
 **Setting of the workflow:** if the run fails, undo automatically (by default) or undo nothing:
 `rollbackOnFailure` in its decorator. This only concerns the steps that have an `undo`.
 
-**One at a time:** a workflow that reads, decides then writes gets it wrong when two runs do it
-together. `oneAtATime` in its decorator has them go one after the other, all of them or by the value
-of a field of the input (ADR 0031).
+**One at a time:** `oneAtATime` in its decorator has the runs go one after the other, all of them
+or by the value of a field of the input (ADR 0031). It stays for the projects that use it, but the
+console no longer offers it: a double start is answered by an `Idempotency-Key`, and two people on
+the same row by a conditional write or a row lock (ADR 0060).
 
 **Two more blocks**, at the same level as `if` and the loop:
 
@@ -778,8 +783,9 @@ the worker takes the run all the same, as long as its `wake_at` has not changed.
 
 - Cap the size of the step outputs (a few hundred KB): an output that is too large makes the step
   fail, without truncation, because the replay reads this value again.
-- Purge the finished runs and the old emissions, otherwise `steps` and `event_occurrences` grow
-  indefinitely.
+- The finished runs and the old emissions are purged after 90 days by default, or `steps` and
+  `event_occurrences` would grow indefinitely
+  ([ADR 0085](../decisions/0085-how-long-runs-are-kept.md)).
 
 ---
 
@@ -932,7 +938,7 @@ The final mock-up (60 screens) comes before the development.
    workflow (its `description` in Markdown) is changed there, with the same preview as the console
    (asked for by the owner on 12 November 2026).
 9. Safe changes at deployment:
-   - `nocode check --env`;
+   - `neithly-studio check --env`;
    - the status "blocked: version missing";
    - the refusals left open: a route with a parameter that captures another, a removed column that
      an old version uses.
@@ -949,7 +955,7 @@ The final mock-up (60 screens) comes before the development.
       Drizzle), an HTTP call, and a "Code" action for the rest; no steps, because a route is not
       durable and nothing is replayed in it;
     - it can call a function, as ordinary code outside a run;
-    - it can call a workflow: start one without waiting, through the event that triggers it, or
+    - it can call a workflow: start one without waiting (`launch`, ADR 0059), or
       execute an HTTP workflow and return its result (`this.workflows.run`), since a durable
       workflow is not waited for in a request (ADR 0019).
 

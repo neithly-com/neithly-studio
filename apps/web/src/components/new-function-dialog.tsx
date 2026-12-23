@@ -3,29 +3,38 @@ import {
   checkNewFunction,
   createFunction,
   functionPathOf,
-  isSlug,
   type NewFunction,
+  slugOf,
 } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, FilePlus, SquareFunction } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { SquareFunction } from "lucide-react";
+import { type FormEvent, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
+import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { saveCreation, settledFile, useNearestModule } from "#src/components/new-element";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
+import { saveCreation, settledFile, useNearestModule, sourceOf } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Field, FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { fileName } from "#src/lib/editor/files";
 
 // « Nouvelle fonction » (mockup V3-nouvel-element, lot 8 of the big test): its file in the folder
 // `functions/` of the one chosen, a class of steps (ADR 0023) with a first one, empty, and the
 // class in the providers of the nearest module, where the workflows of that module find it.
 // Saved as drafts, all or none.
+
+/** The name as it is typed: a slug, with the hyphen of a word still to come. */
+const slugTyped = (text: string) => {
+  const slug = slugOf(text);
+  return slug !== "" && /[^a-z0-9]$/i.test(text) ? `${slug}-` : slug;
+};
 
 export function NewFunctionDialog({
   projectId,
@@ -49,22 +58,26 @@ export function NewFunctionDialog({
   const { t } = useTranslation(["creating", "common"]);
   const queryClient = useQueryClient();
   const nameId = useId();
-  const [slug, setSlug] = useState("");
+  const [typed, setTyped] = useState("");
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
+  const { place } = elementFolder;
+  const nameRef = useRef<HTMLInputElement>(null);
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   const { entries, modulePath, module, placeProblem } = useNearestModule({
     projectId,
     branch,
-    folder,
+    folder: place,
     drafts,
     open,
     nothing: t("function.nothing"),
   });
 
-  const fn: NewFunction = { folder, slug: slug.trim() };
+  const fn: NewFunction = { folder: place, slug: slugOf(typed) };
   const file = functionPathOf(fn);
   const elements = index.data?.elements ?? [];
   // The keys of its steps start with its slug: two functions of a slug would share them.
@@ -81,9 +94,10 @@ export function NewFunctionDialog({
       : undefined);
 
   const reset = () => {
-    setSlug("");
+    setTyped("");
     setTried(false);
     setFailure(undefined);
+    elementFolder.reset();
   };
 
   const submit = async (formEvent: FormEvent) => {
@@ -93,6 +107,13 @@ export function NewFunctionDialog({
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
     setSending(true);
     try {
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
       // Read again as it is now, once what its pane saves is saved.
       const settled = await settledFile(projectId, branch, modulePath);
       if ("failure" in settled) {
@@ -125,7 +146,15 @@ export function NewFunctionDialog({
     }
   };
 
-  const shown = placeProblem ?? (tried ? problem : undefined) ?? failure;
+  // A name taken is said under its field, once.
+  const shown =
+    (elementFolder.placed ? placeProblem : undefined) ??
+    (elementFolder.noApplication ? t("pieces.noApi") : undefined) ??
+    (elementFolder.failure !== undefined
+      ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
+      : undefined) ??
+    (tried && !takenBy ? problem : undefined) ??
+    failure;
   return (
     <DialogShell
       open={open}
@@ -135,24 +164,14 @@ export function NewFunctionDialog({
         onOpenChange(next);
       }}
       placement="top"
+      // Its name first, the folder being filled: the folder first when it is still to choose.
+      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
       className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
     >
       <div className="flex items-start gap-3">
         <SquareFunction aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col gap-1">
           <Dialog.Title className="text-base font-semibold">{t("function.title")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            {folder === "" ? (
-              t("inRoot")
-            ) : (
-              <Trans
-                t={t}
-                i18nKey="in"
-                values={{ path: `${folder}/` }}
-                components={{ path: <code className="font-mono break-all" /> }}
-              />
-            )}
-          </Dialog.Description>
         </div>
       </div>
       <form
@@ -160,73 +179,38 @@ export function NewFunctionDialog({
         onSubmit={(formEvent) => void submit(formEvent)}
         className="flex flex-col gap-4"
       >
+        <ElementFolderField folder={elementFolder} disabled={sending} />
         <Field>
-          <FieldLabel htmlFor={nameId}>{t("name")}</FieldLabel>
+          <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
           <Input
             id={nameId}
-            value={slug}
+            ref={nameRef}
+            value={typed}
+            required
             className="font-mono"
             autoComplete="off"
             spellCheck={false}
             placeholder={t("function.nameExample")}
-            aria-describedby={`${nameId}-hint`}
-            onChange={(changed) => setSlug(changed.target.value)}
+            aria-invalid={takenBy !== undefined}
+            onChange={(changed) => setTyped(slugTyped(changed.target.value))}
           />
-          <FieldDescription
-            id={`${nameId}-hint`}
-            className="flex flex-wrap justify-between gap-x-3"
-          >
-            <span>
-              <Trans
-                t={t}
-                i18nKey="function.nameHint"
-                values={{ step: `${isSlug(fn.slug) ? fn.slug : t("function.nameExample")}.run` }}
-                components={{ step: <code className="font-mono" /> }}
-              />
-            </span>
-            {takenBy ? (
-              <span className="text-destructive">
-                {t("nameOf", { file: fileName(takenBy.path) })}
-              </span>
-            ) : (
-              isSlug(fn.slug) &&
-              index.data && (
-                <span className="text-status-success flex items-center gap-1">
-                  <Check aria-hidden className="size-3.5" /> {t("free")}
-                </span>
-              )
-            )}
-          </FieldDescription>
+          {takenBy && <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>}
         </Field>
-        {/* Its file once it has a name: « functions/.function.ts » said nothing (J6). */}
-        {modulePath && module.data && isSlug(fn.slug) && (
-          <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-            <FilePlus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p className="min-w-0">
-              <Trans
-                t={t}
-                i18nKey="function.creates"
-                values={{
-                  file: file.slice(folder.length + 1),
-                  module: fileName(modulePath),
-                }}
-                components={{
-                  file: <code className="font-mono break-all" />,
-                  code: <code className="font-mono" />,
-                }}
-              />
-            </p>
-          </div>
-        )}
+        {pieces.note}
         <FormError message={shown} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
-          <Button type="submit" disabled={sending || placeProblem !== undefined || !module.data}>
+          <Button
+            type="submit"
+            disabled={
+              sending || takenBy !== undefined || placeProblem !== undefined || !module.data
+            }
+          >
             {sending ? t("common:creating") : t("create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

@@ -12,29 +12,18 @@ import type { z } from "zod";
 
 import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
+import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import {
   PLATFORM_AUTHOR,
   RepositoryService,
-  STARTER_MESSAGE,
+  TOOL_MESSAGE,
+  TOOL_SUBJECTS,
 } from "#src/projects/repository/repository.service";
 
-/** The commit of what the tool writes: the next update is known by it in the history. */
-export const TOOL_MESSAGE = "chore: code of the tool";
 /** Of what it wrote before, for the applications added since the last one. */
 const BEFORE_MESSAGE = "chore: code of the tool, before its update";
 const UPDATE_MESSAGE = "chore: update the code of the tool";
-
-/**
- * The subjects that tell the code of the tool in the history of a project: the French ones are
- * those of the projects made before the tool spoke English.
- */
-const SUBJECTS = [
-  TOOL_MESSAGE,
-  STARTER_MESSAGE,
-  "chore: code de l'outil",
-  "chore: monorepo de départ",
-];
 
 /** Flat: `tool/…` has no place in a repository with a branch named `tool`. */
 const UPDATE_BRANCH = "tool-update";
@@ -45,7 +34,7 @@ const NAME_ATTEMPTS = 5;
 const DEFAULT_PORT = 3000;
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
-const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused"]);
+const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused", "remote_workflows"]);
 
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
@@ -71,7 +60,7 @@ export class ToolCodeService {
     const found = await this.executor.toolCode(projectId, {
       branch,
       email: PLATFORM_AUTHOR.email,
-      subjects: SUBJECTS,
+      subjects: TOOL_SUBJECTS,
     });
     if (found.commit === null) {
       return {
@@ -86,6 +75,7 @@ export class ToolCodeService {
     }
     const title = await this.titleAt(projectId, branch, found.commit);
     const apps = await this.appsOf(projectId, branch, found.apps);
+    const pieces = await this.repositories.piecesOn(projectId, branch);
     const [first] = found.apps;
     // What the tool wrote for an application added since is worked out from one it had then.
     const model =
@@ -93,7 +83,7 @@ export class ToolCodeService {
         ? {
             app: first,
             files: (
-              await this.repositories.toolFiles(title, [{ id: first, port: DEFAULT_PORT }])
+              await this.repositories.toolFiles(title, [{ id: first, port: DEFAULT_PORT }], pieces)
             ).filter((file) => file.path.startsWith(`apps/${first}/`)),
           }
         : undefined;
@@ -101,7 +91,7 @@ export class ToolCodeService {
       branch,
       commit: found.commit,
       apps: apps.map((app) => app.id),
-      files: await this.repositories.toolFiles(title, apps),
+      files: await this.repositories.toolFiles(title, apps, pieces),
       ...(model ? { model } : {}),
       message: TOOL_MESSAGE,
       baseMessage: BEFORE_MESSAGE,
@@ -136,7 +126,11 @@ export class ToolCodeService {
    * Makes the branch of the update, every conflict as chosen. The merge into the branch asked for is
    * the person's, from the editor.
    */
-  async update(projectId: string, body: z.output<typeof updateToolCodeSchema>) {
+  async update(
+    projectId: string,
+    body: z.output<typeof updateToolCodeSchema>,
+    author: CommitAuthor,
+  ) {
     await this.repositories.existing(projectId);
     const marked = body.files.filter(
       (file) => "content" in file && hasConflictMarks(file.content, body.branch, TOOL_SIDE),
@@ -149,7 +143,7 @@ export class ToolCodeService {
         marked.map((file) => file.path),
       );
     }
-    const made = await this.makeBranch(projectId, body);
+    const made = await this.makeBranch(projectId, body, author);
     await this.branchCommits.follow(projectId, {
       branch: made.name,
       commit: made.commit,
@@ -158,7 +152,11 @@ export class ToolCodeService {
     return { branch: made.name, commit: made.commit };
   }
 
-  private async makeBranch(projectId: string, body: z.output<typeof updateToolCodeSchema>) {
+  private async makeBranch(
+    projectId: string,
+    body: z.output<typeof updateToolCodeSchema>,
+    author: CommitAuthor,
+  ) {
     for (let attempt = 1; ; attempt++) {
       const { branches } = await this.executor.describeWorkspace(projectId);
       const taken = new Set(branches.map((branch) => branch.name));
@@ -167,6 +165,7 @@ export class ToolCodeService {
       try {
         return await this.repositories.updateToolCode(projectId, {
           ...body,
+          author,
           name,
           label: TOOL_SIDE,
           message: UPDATE_MESSAGE,

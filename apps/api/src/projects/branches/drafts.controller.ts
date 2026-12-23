@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
@@ -52,11 +53,16 @@ import {
   savedDraftsSchema,
   startLockfileSchema,
   startMigrationsSchema,
+  addPieceSchema,
+  addedPieceSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { PiecesService } from "#src/projects/branches/pieces.service";
+import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -90,7 +96,10 @@ const OnTheDrafts = () =>
 @UseFilters(ExecutorErrorFilter)
 @Controller("projects/:projectId/repository")
 export class DraftsController {
-  constructor(@Inject(DraftsService) private readonly drafts: DraftsService) {}
+  constructor(
+    @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(PiecesService) private readonly pieces: PiecesService,
+  ) {}
 
   /** The drafts of a branch, without their text: what the explorer marks. */
   @Get("drafts")
@@ -111,8 +120,9 @@ export class DraftsController {
   readDraft(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: draftRefSchema }) query: z.output<typeof draftRefSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.get(projectId, query.branch, query.path);
+    return this.drafts.get(projectId, query.branch, query.path, request.account?.id);
   }
 
   @Put("drafts")
@@ -127,8 +137,9 @@ export class DraftsController {
   saveDraft(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: saveDraftSchema }) body: z.output<typeof saveDraftSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.save(projectId, body);
+    return this.drafts.save(projectId, body, request.account?.id);
   }
 
   /** A new element and the files that list it, saved all or none (V3-nouvel-element). */
@@ -146,6 +157,26 @@ export class DraftsController {
     @Body({ schema: saveDraftsSchema }) body: z.output<typeof saveDraftsSchema>,
   ) {
     return this.drafts.saveMany(projectId, body);
+  }
+
+  /**
+   * Adds the database, the workflow engine or the signed-in users a branch lacks, as drafts, all or
+   * none: what a new table, a new workflow or a route asks first (ADR 0025, ADR 0069).
+   */
+  @Post("pieces")
+  @OnTheDrafts()
+  @SerializeOptions({ schema: addedPieceSchema })
+  @ApiCreatedResponse({ standardSchema: addedPieceSchema.meta({ id: "AddedPiece" }) })
+  @ApiConflictResponse({
+    description:
+      "The branch is protected (branch_protected), a shared file was changed where the piece writes (file_exists), a draft was saved meanwhile (draft_changed), or the engine or the signed-in users have no API (invalid): nothing is saved",
+    standardSchema: error,
+  })
+  addPiece(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: addPieceSchema }) body: z.output<typeof addPieceSchema>,
+  ) {
+    return this.pieces.add(projectId, body);
   }
 
   /**
@@ -286,7 +317,7 @@ export class DraftsController {
     return this.drafts.search(projectId, body);
   }
 
-  /** Commits drafts of a branch with the author the tool's settings give, and pushes them. */
+  /** Commits drafts of a branch signed by the account that commits, and pushes them. */
   @Post("commits")
   @OnTheDrafts()
   @SerializeOptions({ schema: committedSchema })
@@ -302,8 +333,9 @@ export class DraftsController {
   commitDrafts(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: commitDraftsSchema }) body: z.output<typeof commitDraftsSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.commit(projectId, body);
+    return this.drafts.commit(projectId, body, commitAuthorOf(request));
   }
 
   /**

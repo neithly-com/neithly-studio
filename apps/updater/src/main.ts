@@ -1,7 +1,8 @@
-import { saveBackup } from "#src/backups";
+import { clearPartial, lacksRoom, saveBackup } from "#src/backups";
 import { dockerOn } from "#src/docker";
 import { updaterServer } from "#src/server";
-import { update } from "#src/update";
+import { stateIn } from "#src/state";
+import { type Parts, recover, toolContainer, update } from "#src/update";
 
 /**
  * The updater of the tool (ADR 0046): a container of its own, optional, that holds the Docker
@@ -19,28 +20,39 @@ const backups = process.env.BACKUPS_DIR ?? "/backups";
 const keep = Number(process.env.KEEP_BACKUPS ?? 3);
 const log = (message: string) => console.log(`[updater] ${message}`);
 
+const parts = async (): Promise<Parts> => ({
+  docker,
+  settings: {
+    container: await toolContainer(docker, process.env.TOOL_CONTAINER),
+    data: "/data",
+    // The tool migrates its database first, which may be long (its own start period).
+    healthyWithinMs: 6 * 60_000,
+    stableMs: 2 * 60_000,
+    pollMs: 3000,
+    stopSeconds: 60,
+  },
+  state: stateIn(backups),
+  lacksRoom: () => lacksRoom(backups),
+  backup: (tar, protect) =>
+    saveBackup(backups, tar, new Date(), Number.isInteger(keep) ? keep : 3, protect),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now: Date.now,
+  log,
+});
+
+const finished = <Result extends { outcome: string; reason?: string }>(result: Result) => {
+  log(`finished: ${result.outcome}${result.reason ? ` (${result.reason})` : ""}`);
+  return result;
+};
+
 const server = updaterServer(secret, {
-  run: async (report) => {
-    const { backup, ...result } = await update(
-      {
-        docker,
-        settings: {
-          container: process.env.TOOL_CONTAINER ?? "nocode",
-          data: "/data",
-          // The tool migrates its database first, which may be long (its own start period).
-          healthyWithinMs: 6 * 60_000,
-          pollMs: 3000,
-          stopSeconds: 60,
-        },
-        backup: (tar) => saveBackup(backups, tar, new Date(), Number.isInteger(keep) ? keep : 3),
-        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-        now: Date.now,
-        log,
-      },
-      report,
-    );
-    log(`finished: ${result.outcome}${result.reason ? ` (${result.reason})` : ""}`);
-    return { ...result, ...(backup === undefined ? {} : { backup }) };
+  run: async (report) => finished(await update(await parts(), report)),
+  resume: async (report) => {
+    await clearPartial(backups);
+    // With no update cut, the tool is not even looked for.
+    if ((await stateIn(backups).read()).replacing === undefined) return undefined;
+    const result = await recover(await parts(), report);
+    return result && finished(result);
   },
 });
 

@@ -5,9 +5,11 @@ import { z } from "zod";
 
 import { useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
 import { EventDrawer } from "#src/components/event-drawer";
 import { EventsList } from "#src/components/events-list";
+import { FacetMenu } from "#src/components/facet-menu";
 import { eventsOf, type FluxEvent, fluxGraph } from "#src/components/flux/graph";
 import { ListHead, SearchField } from "#src/components/list-head";
 import {
@@ -16,12 +18,13 @@ import {
   MissingEnvironment,
   StaleNotice,
   toolFailed,
+  missingPlace,
 } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
+import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/events/")({
@@ -57,7 +60,7 @@ function EventsPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.events");
+    const title = missing ? missingPlace(project) : t("common:nav.events");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -100,6 +103,7 @@ function EventsBody({
   });
   // A deploy of Dev that adds or removes an event shows without a reload (#456).
   usePlanFollowsDev(place, environment);
+  const { health, outage } = useOutage(place, environment);
   const graph = useMemo(
     () =>
       fluxGraph({
@@ -123,11 +127,13 @@ function EventsBody({
     );
   }, [events, typed, facets]);
   const open = (name: string | undefined) =>
-    void navigate({ search: name === undefined ? {} : { event: name }, replace: true });
+    void navigate({ search: name === undefined ? {} : { event: name } });
   const drawn = events.find((event) => event.name === chosen);
   const apis = graph.boxes.filter((box) => box.kind === "api");
   // An API whose description could not be read: its events are not known, which the page says.
   const unread = apis.filter((box) => !box.described);
+  // With no workflow at all, that is why there is no event.
+  const noWorkflow = describesNoWorkflow(plan.data);
 
   return (
     <>
@@ -143,21 +149,15 @@ function EventsBody({
           }
           filters={
             plan.data && apis.length > 0 && events.length > 0 ? (
-              <div role="group" aria-label={t("facets.label")} className="flex flex-wrap gap-2">
-                {(Object.keys(FACETS) as Facet[]).map((facet) => (
-                  <ToggleChip
-                    key={facet}
-                    pressed={facets.includes(facet)}
-                    onPressedChange={(on) =>
-                      setFacets((now) =>
-                        on ? [...now, facet] : now.filter((one) => one !== facet),
-                      )
-                    }
-                  >
-                    {t(`facets.${facet}`)}
-                  </ToggleChip>
-                ))}
-              </div>
+              <FacetMenu
+                label={t("facets.label")}
+                values={facets}
+                options={(Object.keys(FACETS) as Facet[]).map((facet) => ({
+                  value: facet,
+                  label: t(`facets.${facet}`),
+                }))}
+                onChange={(values) => setFacets(values as Facet[])}
+              />
             ) : undefined
           }
           note={
@@ -169,16 +169,28 @@ function EventsBody({
         <StaleNotice query={plan} why={toolFailed()}>
           {t("stale")}
         </StaleNotice>
-        {plan.data === undefined ? (
+        {outage ? (
+          <OutageCard
+            outage={outage}
+            project={project}
+            environment={environment}
+            place={place}
+            onRetry={health.refetch}
+          />
+        ) : plan.data === undefined ? (
           plan.isError ? (
             <LoadError onRetry={plan.refetch}>{t("unreadAll")}</LoadError>
           ) : (
             <Loading>{t("loading")}</Loading>
           )
         ) : apis.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("common:noApiIn", { name: environment.name })}
-          </p>
+          <OutageCard
+            outage={{ kind: "none" }}
+            project={project}
+            environment={environment}
+            place={place}
+            onRetry={health.refetch}
+          />
         ) : (
           <>
             {unread.length > 0 && (
@@ -189,7 +201,14 @@ function EventsBody({
                 })}
               </p>
             )}
-            {events.length === 0 ? (
+            {events.length === 0 && noWorkflow ? (
+              <NoWorkflowState
+                tab="events"
+                environment={environment.name}
+                project={project.slug}
+                deployedByTool={environment.deployedByTool}
+              />
+            ) : events.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("empty", { name: environment.name })}
               </p>

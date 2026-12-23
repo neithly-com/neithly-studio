@@ -44,7 +44,7 @@ pnpm dev
 `pnpm bootstrap` writes the `.env` files, with the key of the admin API. Run again, it keeps what
 exists. Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentation on
 `/docs`. The database and the workflows come with the first part of the project that needs them:
-the no-code tool adds their files with it.
+Neithly Studio adds their files with it.
 
 <!-- end piece:!database -->
 <!-- piece:database -->
@@ -68,6 +68,18 @@ Postgres keeps its password.
 Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentation on `/docs`. On the
 following days, `pnpm infra:up` starts Postgres and Valkey again before `pnpm dev`. They take ports
 5432 and 6379: run one project at a time, after `pnpm infra:down` in the other.
+
+<!-- end piece:database -->
+
+A route that is not public asks the key of its API in the `x-api-key` header: `API_KEY` in
+`apps/<app>/.env`, which `pnpm bootstrap` writes. A key of your own takes 32 to 512 visible ASCII
+characters, no space, or the API does not start. So does `ADMIN_API_KEY`, the key of the admin API
+(`/admin/v1`), given as a bearer token.
+
+<!-- piece:database -->
+
+`pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in the database, while its
+tables are empty; `pnpm db:seed --reset` empties every table first, never under `NODE_ENV=production`.
 
 <!-- end piece:database -->
 <!-- end piece:api -->
@@ -97,7 +109,7 @@ pnpm install
 ```
 
 The applications, the database and the workflows come with the first part of the project that needs
-them: the no-code tool adds their files with it.
+them: Neithly Studio adds their files with it.
 
 <!-- end piece:!database -->
 <!-- end piece:!api -->
@@ -109,9 +121,17 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-Once on GitHub, the repository does the same at each push (`.github/workflows/ci.yml`).
+A CI, when the repository has one, does the same at each push.
 
 <!-- piece:api -->
+
+## Host an API
+
+Build its image from the root of the repository: `docker build -f apps/<app>/Dockerfile .`. The
+variables it reads are listed in its `.env.example`.
+
+Without this image, start the API with `NODE_ENV=production`, which the image sets by itself. An API
+that is not told so runs as in development, with looser protections.
 
 ## Logs and traces
 
@@ -160,7 +180,8 @@ The package of a submodule joins its path with hyphens (`orders/shipping` →
 
 To add a table: a file in `packages/db/src/tables`, exported by `schema.ts`, then
 `pnpm --filter @repo/db db:generate`. The sample data is in `packages/db/src/seed.ts`: the test mode
-of the no-code tool writes it to the development database, or to that of Dev, when it resets it.
+of Neithly Studio writes it to the development database, or to that of Dev, when it resets it, and
+`pnpm db:seed` writes it to the database of `packages/db/.env`.
 
 <!-- end piece:api -->
 

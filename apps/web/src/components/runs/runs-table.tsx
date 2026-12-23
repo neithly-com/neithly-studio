@@ -79,6 +79,7 @@ export function RunsTable({
   onSelect,
   onOpen,
   order,
+  names,
 }: {
   runs: AdminRunsRunsItem[];
   selected: string | undefined;
@@ -91,6 +92,8 @@ export function RunsTable({
   onOpen: (id: string) => void;
   /** How the runs are sorted: the column it is by, and its way, said in its header. */
   order: RunOrder;
+  /** The name of each workflow, by its slug. */
+  names: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation(["runs", "common"]);
   const sortedBy = order === "longest" || order === "shortest" ? "duration" : "createdAt";
@@ -101,6 +104,7 @@ export function RunsTable({
     features: layoutFeatures,
     columns: RUN_COLUMNS,
     data: runs,
+    meta: { names },
     getRowId: (run) => run.id,
     columnResizeMode: "onEnd",
     defaultColumn: { minSize: MIN_WIDTH, maxSize: MAX_WIDTH },

@@ -104,13 +104,28 @@
           "preview": "Aperçu"
         }
       }
+    },
+    "options": {
+      "formatOnSave": "Formater en enregistrant",
+      "formatOnSaveHint": "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+      "lint": "Afficher les erreurs du linter",
+      "lintHint": "Les erreurs du linter du projet sont dessinées dans le code, avec les erreurs de type.",
+      "wrap": "Couper les lignes longues",
+      "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler.",
+      "size": "Taille du code",
+      "sizeHint": "La taille du texte dans l'éditeur de code.",
+      "sizes": {
+        "small": "Petite",
+        "medium": "Moyenne",
+        "large": "Grande"
+      },
+      "colors": "Couleurs du code",
+      "colorsHint": "Comme le thème de la console, ou toujours sombre, même en thème clair.",
+      "colorChoices": {
+        "console": "Comme la console",
+        "dark": "Toujours sombre"
+      }
     }
-  },
-  "commits": {
-    "title": "Commits",
-    "name": "Votre nom",
-    "nameHint": "Les commits de l'éditeur portent ce nom et cet e-mail, gardés dans ce navigateur jusqu'à l'arrivée des comptes.",
-    "email": "Votre e-mail"
   },
   "keyboard": {
     "title": "Clavier",
@@ -162,7 +177,13 @@
         "failed": "La mise à jour s'est arrêtée avant de remplacer l'outil, qui tourne comme avant.",
         "broken": "L'outil est arrêté : la nouvelle version a échoué et la précédente n'a pas pu être relancée. Relancez-la à la main (voir le guide d'installation)."
       },
-      "backup": "Sauvegarde : {{backup}}"
+      "backup": "Sauvegarde : {{backup}}",
+      "noButton": {
+        "source": "Il n'y a pas de bouton de mise à jour : cet outil tourne depuis ses sources et ne connaît pas sa version. Mettez-le à jour depuis ses sources : récupérez le nouveau code, puis relancez-le.",
+        "updater": "Il n'y a pas de bouton de mise à jour : aucun updater n'est installé à côté de l'outil. Ajoutez-en un pour mettre à jour d'ici (<guide>guide d'installation</guide>), ou mettez à jour à la main avec les commandes du guide.",
+        "admin": "Seul un administrateur peut mettre l'outil à jour d'ici.",
+        "nothing": "Aucune version plus récente n'est connue : il n'y a rien à installer."
+      }
     },
     "checks": {
       "off": "La vérification est désactivée sur cette instance.",
@@ -180,11 +201,13 @@
     "loading": "Lecture des clés d'accès…",
     "loadError": "Les clés d'accès n'ont pas pu être lues.",
     "none": "Aucune clé d'accès pour le moment.",
-    "created": "Faite le {{date}}",
-    "used": "utilisée pour la dernière fois le {{date}}",
+    "created_absolute": "Faite le <date/>",
+    "created_relative": "Faite <date/>",
+    "used_absolute": "utilisée pour la dernière fois le <date/>",
+    "used_relative": "utilisée pour la dernière fois <date/>",
     "neverUsed": "jamais utilisée",
-    "name": "Nom de la clé d'accès",
-    "namePlaceholder": "Mon téléphone",
+    "name": "Nom de la clé",
+    "nameHint": "Sert à la reconnaître dans cette liste, par exemple l'appareil où elle est enregistrée.",
     "make": "Faire une clé d'accès",
     "made": "La clé d'accès {{name}} est faite.",
     "remove": "Retirer la clé d'accès {{name}}",
@@ -195,25 +218,30 @@
   },
   "apiKeys": {
     "title": "Clés d'API",
-    "hint": "Une clé permet à un programme, comme un assistant IA par le serveur MCP, d'utiliser l'outil avec vos droits. Son texte n'est montré qu'une fois, à sa création.",
+    "hint": "Une clé ouvre toute l'API de l'outil, pas seulement le serveur MCP : un programme qui la détient agit avec vos droits, ou ne fait que lire quand la clé est en lecture seule. Elle ne peut ni faire ni révoquer de clés. Son texte n'est montré qu'une fois, à sa création.",
     "loading": "Lecture des clés d'API…",
     "loadError": "Les clés d'API n'ont pas pu être lues.",
     "none": "Aucune clé d'API pour le moment.",
-    "created": "Faite le {{date}}",
-    "used": "utilisée pour la dernière fois le {{date}}",
+    "created_absolute": "Faite le <date/>",
+    "created_relative": "Faite <date/>",
+    "used_absolute": "utilisée pour la dernière fois le <date/>",
+    "used_relative": "utilisée pour la dernière fois <date/>",
     "neverUsed": "jamais utilisée",
     "readOnlyBadge": "lecture seule",
     "name": "Nom de la clé d'API",
     "namePlaceholder": "Mon assistant",
-    "readOnly": "Lecture seule",
     "make": "Faire une clé d'API",
     "made": "La clé d'API {{name}} est faite.",
-    "shownOnce": "La clé {{name}} n'est montrée que maintenant : copiez-la, l'outil n'en garde aucune copie.",
+    "shownOnce": "La clé {{name}} n'est montrée que maintenant : copiez-la, l'outil n'en garde aucune copie. Fermer ce cadre la cache pour de bon.",
     "copy": "Copier la clé d'API",
     "revoke": "Révoquer la clé d'API {{name}}",
     "revoked": "La clé d'API {{name}} est révoquée.",
     "revokeFailed": "La clé d'API n'a pas pu être révoquée : {{reason}}",
-    "failed": "La clé d'API n'a pas pu être faite : {{reason}}"
+    "failed": "La clé d'API n'a pas pu être faite : {{reason}}",
+    "access": "Ce que la clé peut faire",
+    "accessWrite": "Lecture et écriture",
+    "accessRead": "Lecture seule",
+    "keyText": "Texte de la clé d'API"
   },
   "github": {
     "title": "GitHub",
@@ -230,13 +258,15 @@
     "results": {
       "linked": "GitHub est relié.",
       "taken": "Ce compte GitHub est relié à un autre compte.",
-      "refused": "GitHub n'a pas abouti. Réessayez."
+      "refused": "GitHub n'a pas abouti. Réessayez.",
+      "disabled": "Ce compte est désactivé."
     }
   },
   "desktop": {
     "title": "Application de bureau",
     "download": "Télécharger l'app de bureau",
     "hint": "La même console dans une fenêtre à part. C'est aussi là que tourne Local, votre projet sur votre ordinateur. Les installeurs ne sont pas encore signés : votre système prévient la première fois.",
+    "none": "Aucun installeur n'est encore publié pour cette version. Réessayez quand sa construction sera finie.",
     "releases": "Toutes les versions",
     "systems": {
       "windows": "Windows",

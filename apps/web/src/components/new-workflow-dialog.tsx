@@ -4,63 +4,78 @@ import {
   controllerOf,
   createWorkflow,
   defaultStatusOf,
-  isSlug,
   decoratorPathOf,
-  NEW_ROUTE_ACCESSES,
+  ENGINE_REGISTRY_PATH,
+  guardPathOf,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
   type NewRouteAccess,
   type NewRouteMethod,
   type NewRouteStatus,
   type NewWorkflow,
-  pathParametersOf,
   sameRoute,
+  servesKey,
   servesOperations,
+  servesSchedules,
   slugOf,
   workflowPathOf,
 } from "@repo/element-index";
+import { createApplicationSchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, FilePlus, Globe, Workflow, Zap } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { Clock, Globe, Workflow, Zap } from "lucide-react";
+import { type FormEvent, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
+import {
+  createApplication,
+  getListDraftsQueryKey,
+  getListProjectsQueryKey,
+  useListProjects,
+} from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
+import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
+import { refusalOf } from "#src/components/new-application-dialog";
 import {
   readShown,
   saveCreation,
   settledFile,
-  sourceOf,
   useNearestModule,
   useServesKey,
-  useSourceFolders,
+  sourceOf,
 } from "#src/components/new-element";
+import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { ScheduleFields } from "#src/components/schedule-fields";
+import {
+  ACCESS_AND_ROLES,
+  addSignedInUsers,
+  missingRoles,
+  refreshRoles,
+  RolesField,
+  useRouteAccesses,
+} from "#src/components/signed-in-users";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
+import { Combobox } from "#src/components/ui/combobox";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
-import { i18n } from "#src/i18n/i18n";
-import { fileName, folderOf } from "#src/lib/editor/files";
-import { listOf } from "#src/lib/format";
+import { fileName } from "#src/lib/editor/files";
+import { cronOf, defaultSchedule, nextStarts } from "#src/lib/schedule";
+import { cn } from "#src/lib/utils";
 
 // « Nouveau workflow » (mockup V3-nouvel-element, lot 8 of the big test): its file in a folder of
 // an application, its class in the providers of the nearest module, and, for a request, its route
-// in the controller of that module, made when it has none. Saved as drafts, all or none.
+// in the controller of that module, made when it has none. Started by a request, an event or the
+// clock (ADR 0077). Saved as drafts, all or none.
 
-/** What the parameters of a path become, or how one is written while it has none (J34). */
-function parametersSaid(parameters: string[]) {
-  if (parameters.length === 0) {
-    return i18n.t("creating:workflow.parameterHint");
-  }
-  return i18n.t("creating:workflow.parameters", {
-    count: parameters.length,
-    names: listOf(parameters.map((name) => `:${name}`)),
-  });
-}
+/** Where the first API of a project listens on a developer's machine. */
+const FIRST_PORT = 3000;
 
 /** The name of each code a route may answer, as HTTP gives it. */
 const STATUS_NAMES: Record<NewRouteStatus, string> = {
@@ -95,7 +110,6 @@ export function NewWorkflowDialog({
   const { t } = useTranslation(["creating", "common"]);
   const queryClient = useQueryClient();
   const ids = {
-    folder: useId(),
     name: useId(),
     slug: useId(),
     method: useId(),
@@ -103,38 +117,69 @@ export function NewWorkflowDialog({
     status: useId(),
     access: useId(),
     event: useId(),
+    apiName: useId(),
+    apiFolder: useId(),
   };
-  const [chosenFolder, setChosenFolder] = useState<string>();
-  const place = chosenFolder ?? folder;
+  const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
+  // With no application at all, the window makes its API in the same gesture (ADR 0025).
+  const applications = useListProjects().data?.projects.find((each) => each.id === projectId)
+    ?.applications.length;
+  const [apiName, setApiName] = useState("API");
+  const [typedApiFolder, setTypedApiFolder] = useState<string>();
+  const apiFolder = typedApiFolder ?? slugOf(apiName);
+  // Kept while it is sending: the API made, the branch has its application.
+  const [making, setMaking] = useState(false);
+  const bringsApi = making || (elementFolder.noApplication && applications === 0);
+  const place = bringsApi ? `apps/${apiFolder}/src` : elementFolder.place;
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open, api: bringsApi });
   const [name, setName] = useState("");
   const [typedSlug, setTypedSlug] = useState<string>();
-  const [trigger, setTrigger] = useState<"http" | "event">("http");
+  const [trigger, setTrigger] = useState<"http" | "event" | "cron">("http");
   const [method, setMethod] = useState<NewRouteMethod>("POST");
   // Nest's own until another is chosen: a method changed then gives its own (J41).
   const [chosenStatus, setChosenStatus] = useState<NewRouteStatus>();
   const status = chosenStatus ?? defaultStatusOf(method);
   // The key of the API unless another is chosen (ADR 0041): a route made in the editor is protected.
   const [access, setAccess] = useState<NewRouteAccess>("key");
+  const [roles, setRoles] = useState<string[]>([]);
   const [typedPath, setTypedPath] = useState<string>();
   const [eventName, setEventName] = useState<string>();
+  const [schedule, setSchedule] = useState(defaultSchedule);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const nameRef = useRef<HTMLInputElement>(null);
 
   const slug = typedSlug ?? slugOf(name);
   const routePath = typedPath ?? `/${slug}`;
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   const elements = index.data?.elements ?? [];
-  const folders = useSourceFolders({ projectId, branch, folder, drafts, open });
-  const { app, entries, modulePath, module, placeProblem } = useNearestModule({
+  const nearest = useNearestModule({
     projectId,
     branch,
     folder: place,
     drafts,
-    open,
+    open: open && !bringsApi,
     nothing: t("workflow.nothing"),
   });
+  const { module } = nearest;
+  // The API to make has its module at the root of its source, and nothing in it yet.
+  const app = bringsApi ? `apps/${apiFolder}` : nearest.app;
+  const entries = bringsApi ? undefined : nearest.entries;
+  const modulePath = bringsApi ? `${place}/app.module.ts` : nearest.modulePath;
+  const placeProblem = bringsApi ? undefined : nearest.placeProblem;
+  const newApi = createApplicationSchema.safeParse({
+    name: apiName,
+    slug: apiFolder,
+    type: "api",
+    port: FIRST_PORT,
+    branch,
+  });
+  const apiProblem = (field: "name" | "slug") =>
+    bringsApi && tried && !newApi.success
+      ? newApi.error.issues.find((issue) => issue.path[0] === field)?.message
+      : undefined;
   const inApp = (path: string) => app !== undefined && path.startsWith(`${app}/`);
   const workflows = elements.flatMap((element) => (element.kind === "workflow" ? [element] : []));
   // The events of its application: the engine of an application knows only its own.
@@ -168,8 +213,10 @@ export function NewWorkflowDialog({
     name,
     trigger:
       trigger === "http"
-        ? { type: "http", method, path: routePath, status, access }
-        : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
+        ? { type: "http", method, path: routePath, status, access, roles }
+        : trigger === "cron"
+          ? { type: "cron", schedule: cronOf(schedule), timezone: schedule.timezone }
+          : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
   };
   // Whether the project serves `ForKey`: one made before it has no key to ask for.
   const keyed = useServesKey({
@@ -177,6 +224,13 @@ export function NewWorkflowDialog({
     branch,
     folder: workflow.folder,
     enabled: open && trigger === "http",
+  });
+  const accesses = useRouteAccesses({
+    projectId,
+    branch,
+    folder: workflow.folder,
+    enabled: open && keyed,
+    bringsEngine: pieces.missing !== undefined,
   });
   const file = workflowPathOf(workflow);
   const takenBy = workflows.find((known) => known.slug === slug);
@@ -194,11 +248,15 @@ export function NewWorkflowDialog({
 
   const takenPath = routeTakenBy?.trigger.type === "http" ? routeTakenBy.trigger.path : undefined;
 
+  // Said under its field by `ScheduleFields`.
+  const unscheduled =
+    trigger === "cron" && nextStarts(cronOf(schedule), schedule.timezone) === undefined;
+
   // What the fields say wrong: once Créer was asked.
   const problem =
     trigger === "event" && event === undefined
       ? t("workflow.noEvent")
-      : (checkNewWorkflow(workflow) ??
+      : ((unscheduled ? undefined : checkNewWorkflow(workflow)) ??
         (takenBy ? t("workflow.slugTaken", { slug, path: takenBy.path }) : undefined) ??
         ((entries ?? []).some((entry) => entry.path === file) ||
         drafts.drafts.some((draft) => draft.path === file)
@@ -214,17 +272,22 @@ export function NewWorkflowDialog({
         (controller && "refused" in controller ? controller.refused : undefined));
 
   const reset = () => {
-    setChosenFolder(undefined);
+    elementFolder.reset();
     setName("");
     setTypedSlug(undefined);
     setTrigger("http");
     setMethod("POST");
     setChosenStatus(undefined);
     setAccess("key");
+    setRoles([]);
     setTypedPath(undefined);
     setEventName(undefined);
+    setSchedule(defaultSchedule());
     setTried(false);
     setFailure(undefined);
+    setApiName("API");
+    setTypedApiFolder(undefined);
+    setMaking(false);
   };
 
   const submit = async (formEvent: FormEvent) => {
@@ -232,8 +295,53 @@ export function NewWorkflowDialog({
     setTried(true);
     setFailure(undefined);
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
+    if (bringsApi && !newApi.success) return;
+    if (unscheduled) return;
     setSending(true);
     try {
+      if (bringsApi && newApi.success) {
+        setMaking(true);
+        try {
+          await createApplication(projectId, newApi.data);
+        } catch (error) {
+          setMaking(false);
+          setFailure(t("failed", { reason: refusalOf(error, apiFolder, branch).text }));
+          return;
+        }
+        await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        await queryClient.invalidateQueries({
+          queryKey: getListDraftsQueryKey(projectId, { branch }),
+        });
+      }
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
+      // Read as it is now when none was seen: an API made a moment ago, by this window or by an
+      // earlier try of it, was not there to be read, and its route would be public.
+      const keyedNow =
+        keyed ||
+        (trigger === "http" &&
+          (await readShown(projectId, branch, guardPathOf(workflow.folder)).then(
+            (shown) => shown !== null && servesKey(shown.text),
+          )));
+      // Once the engine is there: one made before schedules would refuse the trigger.
+      const scheduled =
+        trigger === "cron" &&
+        (await readShown(projectId, branch, ENGINE_REGISTRY_PATH).then(
+          (shown) => shown !== null && servesSchedules(shown.text),
+        ));
+      const forUser = trigger === "http" && keyedNow && access === "user";
+      const failed = forUser
+        ? await addSignedInUsers({ projectId, branch, folder: workflow.folder }, queryClient)
+        : undefined;
+      if (failed !== undefined) {
+        setFailure(failed);
+        return;
+      }
       // Read again as they are now, once what their panes save is saved: the module may have
       // changed since the window opened, and a save landing after would write over the new list.
       const moduleSettled = await settledFile(projectId, branch, modulePath);
@@ -270,13 +378,19 @@ export function NewWorkflowDialog({
         workflow,
         { path: modulePath, text: moduleNow.text },
         place && { ...place, text: controllerNow?.text },
-        { documented, keyed },
+        { documented, keyed: keyedNow, scheduled, users: forUser },
       );
       if ("refused" in created) {
         setFailure(created.refused);
         return;
       }
+      const made = await missingRoles({ projectId, branch }, forUser ? roles : []);
+      if ("failure" in made) {
+        setFailure(made.failure);
+        return;
+      }
       const read = new Map([
+        ...made.read,
         [modulePath, moduleNow],
         ...(place && controllerNow ? [[place.path, controllerNow] as const] : []),
       ]);
@@ -285,20 +399,32 @@ export function NewWorkflowDialog({
         projectId,
         branch,
         drafts,
-        files: created.files,
+        files: [...created.files, ...made.files],
         read,
         queryClient,
       });
+      await refreshRoles(queryClient, projectId, branch);
       reset();
       onCreated(created.files[0]!.path);
     } catch (error) {
       setFailure(t("failed", { reason: repositoryRefusal(error) }));
     } finally {
       setSending(false);
+      setMaking(false);
     }
   };
 
-  const shown = placeProblem ?? (tried ? problem : undefined) ?? failure;
+  // A slug taken is said under its field, once.
+  const shown =
+    (elementFolder.placed ? placeProblem : undefined) ??
+    (elementFolder.noApplication && applications !== 0 && !bringsApi
+      ? t("pieces.noApi")
+      : undefined) ??
+    (elementFolder.failure !== undefined
+      ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
+      : undefined) ??
+    (tried && !takenBy ? problem : undefined) ??
+    failure;
   return (
     <DialogShell
       open={open}
@@ -308,24 +434,14 @@ export function NewWorkflowDialog({
         onOpenChange(next);
       }}
       placement="top"
+      // Its name first, the folder being filled: the folder first when it is still to choose.
+      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
       className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
     >
       <div className="flex items-start gap-3">
         <Workflow aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col gap-1">
           <Dialog.Title className="text-base font-semibold">{t("workflow.title")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            {place === "" ? (
-              t("inRoot")
-            ) : (
-              <Trans
-                t={t}
-                i18nKey="in"
-                values={{ path: `${place}/` }}
-                components={{ path: <code className="font-mono break-all" /> }}
-              />
-            )}
-          </Dialog.Description>
         </div>
       </div>
       <form
@@ -333,47 +449,63 @@ export function NewWorkflowDialog({
         onSubmit={(formEvent) => void submit(formEvent)}
         className="flex flex-col gap-4"
       >
+        {bringsApi ? (
+          <div className="grid grid-cols-2 items-start gap-x-3">
+            <Field>
+              <RequiredLabel htmlFor={ids.apiName}>{t("workflow.apiName")}</RequiredLabel>
+              <Input
+                id={ids.apiName}
+                value={apiName}
+                required
+                autoComplete="off"
+                aria-invalid={apiProblem("name") !== undefined}
+                onChange={(changed) => setApiName(changed.target.value)}
+              />
+              {apiProblem("name") && <FieldError>{apiProblem("name")}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={ids.apiFolder}>{t("workflow.apiFolder")}</FieldLabel>
+              <Input
+                id={ids.apiFolder}
+                value={apiFolder}
+                className="font-mono"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={apiProblem("slug") !== undefined}
+                onChange={(changed) => setTypedApiFolder(changed.target.value)}
+              />
+              {apiProblem("slug") && <FieldError>{apiProblem("slug")}</FieldError>}
+            </Field>
+          </div>
+        ) : (
+          <ElementFolderField folder={elementFolder} disabled={sending} />
+        )}
         <Field>
-          <FieldLabel htmlFor={ids.name}>{t("name")}</FieldLabel>
+          <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
           <Input
             id={ids.name}
+            ref={nameRef}
             value={name}
+            required
             autoComplete="off"
             placeholder={t("workflow.example")}
             onChange={(changed) => setName(changed.target.value)}
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor={ids.slug}>{t("workflow.slug")}</FieldLabel>
+          <FieldLabel htmlFor={ids.slug}>{t("slug")}</FieldLabel>
           <Input
             id={ids.slug}
             value={slug}
             className="font-mono"
             autoComplete="off"
             spellCheck={false}
-            aria-describedby={`${ids.slug}-hint`}
+            aria-invalid={takenBy !== undefined}
             onChange={(changed) => setTypedSlug(changed.target.value)}
           />
-          <FieldDescription
-            id={`${ids.slug}-hint`}
-            className="flex flex-wrap justify-between gap-x-3"
-          >
-            <span>
-              {typedSlug === undefined ? t("workflow.slugFromName") : t("workflow.slugHint")}
-            </span>
-            {takenBy ? (
-              <span className="text-destructive">
-                {t("workflow.slugOf", { file: fileName(takenBy.path) })}
-              </span>
-            ) : (
-              isSlug(slug) &&
-              index.data && (
-                <span className="text-status-success flex items-center gap-1">
-                  <Check aria-hidden className="size-3.5" /> {t("free")}
-                </span>
-              )
-            )}
-          </FieldDescription>
+          {takenBy && (
+            <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
+          )}
         </Field>
         <div className="flex flex-col gap-2">
           {/* The group says its own name: this one is for the eye. */}
@@ -386,6 +518,7 @@ export function NewWorkflowDialog({
             options={[
               { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
               { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
+              { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
             ]}
             onChange={setTrigger}
           />
@@ -393,7 +526,7 @@ export function NewWorkflowDialog({
         {trigger === "http" ? (
           // The answer beside the path: a row more, and the window went past a screen 800 px high,
           // which it does not scroll.
-          <div className="grid grid-cols-[8rem_minmax(0,1fr)_10rem] gap-3">
+          <div className="grid grid-cols-[8rem_minmax(0,1fr)_10rem] gap-x-3 gap-y-4">
             <Field>
               <FieldLabel htmlFor={ids.method}>{t("workflow.method")}</FieldLabel>
               <Select
@@ -417,12 +550,8 @@ export function NewWorkflowDialog({
                 className="font-mono"
                 autoComplete="off"
                 spellCheck={false}
-                aria-describedby={`${ids.path}-hint`}
                 onChange={(changed) => setTypedPath(changed.target.value)}
               />
-              <FieldDescription id={`${ids.path}-hint`}>
-                {parametersSaid(pathParametersOf(routePath))}
-              </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor={ids.status}>{t("workflow.response")}</FieldLabel>
@@ -430,7 +559,6 @@ export function NewWorkflowDialog({
                 id={ids.status}
                 value={String(status)}
                 className="font-mono"
-                aria-describedby={`${ids.status}-hint`}
                 onChange={(changed) =>
                   setChosenStatus(Number(changed.target.value) as NewRouteStatus)
                 }
@@ -441,119 +569,77 @@ export function NewWorkflowDialog({
                   </option>
                 ))}
               </Select>
-              <FieldDescription id={`${ids.status}-hint`}>
-                {status === 204
-                  ? t("workflow.noContent")
-                  : t("workflow.defaultStatus", { status: defaultStatusOf(method), method })}
-              </FieldDescription>
             </Field>
             {keyed && (
-              <Field>
-                <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
-                <Select
-                  id={ids.access}
-                  value={access}
-                  aria-describedby={`${ids.access}-hint`}
-                  onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
-                >
-                  {NEW_ROUTE_ACCESSES.map((one) => (
-                    <option key={one} value={one}>
-                      {t(`workflow.accesses.${one}`)}
-                    </option>
-                  ))}
-                </Select>
-                <FieldDescription id={`${ids.access}-hint`}>
-                  {t(`workflow.accessHints.${access}`)}
-                </FieldDescription>
-              </Field>
+              <div className={cn("col-span-full", access === "user" && ACCESS_AND_ROLES)}>
+                <Field>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                    {access === "key" && <RouteKeyHelp />}
+                  </div>
+                  <Select
+                    id={ids.access}
+                    value={access}
+                    onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
+                  >
+                    {accesses.map((one) => (
+                      <option key={one} value={one}>
+                        {t(`workflow.accesses.${one}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {access === "user" && (
+                  <RolesField
+                    projectId={projectId}
+                    branch={branch}
+                    value={roles}
+                    onChange={setRoles}
+                  />
+                )}
+              </div>
             )}
           </div>
+        ) : trigger === "cron" ? (
+          <ScheduleFields value={schedule} onChange={setSchedule} refused={tried} />
         ) : (
           <Field>
             <FieldLabel htmlFor={ids.event}>{t("workflow.event")}</FieldLabel>
-            <Select
+            <Combobox
               id={ids.event}
               value={event?.name ?? ""}
-              className="font-mono"
+              mono
               disabled={events.length === 0}
-              aria-describedby={`${ids.event}-hint`}
-              onChange={(changed) => setEventName(changed.target.value)}
-            >
-              {events.map((known) => (
-                <option key={known.path} value={known.name}>
-                  {known.name}
-                </option>
-              ))}
-            </Select>
-            <FieldDescription id={`${ids.event}-hint`}>
-              {event === undefined
-                ? index.data
-                  ? t("workflow.noEvents")
-                  : t("workflow.readingEvents")
-                : event.fields.length > 0
-                  ? t("workflow.receivesFields", { fields: event.fields.join(", ") })
-                  : t("workflow.receives")}
-            </FieldDescription>
+              aria-describedby={event === undefined ? `${ids.event}-hint` : undefined}
+              options={events.map((known) => ({ value: known.name }))}
+              onValueChange={setEventName}
+            />
+            {/* Why none can be chosen. */}
+            {event === undefined && (
+              <FieldDescription id={`${ids.event}-hint`}>
+                {index.data ? t("workflow.noEvents") : t("workflow.readingEvents")}
+              </FieldDescription>
+            )}
           </Field>
         )}
-        {/* Beside what it decides: the module that provides the workflow, and serves its route. */}
-        {folders.length > 0 && (
-          <Field>
-            <FieldLabel htmlFor={ids.folder}>{t("workflow.folder")}</FieldLabel>
-            <Select
-              id={ids.folder}
-              value={place}
-              className="font-mono"
-              disabled={sending}
-              onChange={(changed) => setChosenFolder(changed.target.value)}
-            >
-              {/* Named from its application, which the window says above. */}
-              {folders.map((path) => (
-                <option key={path} value={path}>
-                  {`${path.slice(folderOf(sourceOf(path) ?? path).length + 1)}/`}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        {/* Its file once it has a name: « Crée .workflow.ts » said nothing. */}
-        {modulePath && module.data && isSlug(slug) && (
-          <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-            <FilePlus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p className="min-w-0">
-              <Trans
-                t={t}
-                i18nKey="workflow.creates"
-                values={{ file: fileName(file), module: fileName(modulePath) }}
-                components={{
-                  file: <code className="font-mono" />,
-                  module: <code className="font-mono" />,
-                }}
-              />
-              {controller && !("refused" in controller) && (
-                <>
-                  {" "}
-                  <Trans
-                    t={t}
-                    i18nKey={controller.listed ? "workflow.routeIn" : "workflow.newController"}
-                    values={{ file: fileName(controller.path) }}
-                    components={{ file: <code className="font-mono" /> }}
-                  />
-                </>
-              )}{" "}
-              {t("asDraft")}
-            </p>
-          </div>
-        )}
+        {pieces.note}
         <FormError message={shown} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
-          <Button type="submit" disabled={sending || placeProblem !== undefined || !module.data}>
+          <Button
+            type="submit"
+            disabled={
+              sending ||
+              takenBy !== undefined ||
+              placeProblem !== undefined ||
+              (!bringsApi && !module.data)
+            }
+          >
             {sending ? t("common:creating") : t("create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

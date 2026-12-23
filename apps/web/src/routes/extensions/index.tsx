@@ -1,15 +1,25 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { useListProjects } from "#src/api/generated/api";
-import { extensionsSearch, ExtensionsView } from "#src/components/extensions/extensions-view";
+import { ExtensionsView } from "#src/components/extensions/extensions-view";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { extensionsLink } from "#src/lib/links";
+import { extensionsSearch } from "#src/lib/address/extensions-search";
+import { extensionLink } from "#src/lib/links";
 
 export const Route = createFileRoute("/extensions/")({
   validateSearch: extensionsSearch,
+  // A link kept from when an extension opened in a side panel (`?extension=`): its page is its own.
+  beforeLoad: ({ search }) => {
+    if (search.extension !== undefined) {
+      throw redirect({
+        ...extensionLink(search.extension, { project: search.project }),
+        replace: true,
+      });
+    }
+  },
   component: ExtensionsPage,
 });
 
@@ -41,11 +51,6 @@ function ExtensionsPage() {
           onFilters={(change) =>
             void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true })
           }
-          linkTo={(extension) => ({
-            ...extensionsLink({ ...filters, extension }),
-            search: { ...filters, extension },
-            replace: true,
-          })}
         />
       </PageBody>
     </>

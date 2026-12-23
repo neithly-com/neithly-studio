@@ -9,7 +9,7 @@
     "inBlock": "{{place}} {{name, of}}"
   },
   "add": {
-    "noNumbers": "La table {{table}} n'a pas de colonne de nombres à additionner.",
+    "noNumbers": "La table {{table}} n'a pas de colonne de nombres sur laquelle calculer.",
     "previewOf": "Aperçu : {{part}}",
     "preview": "Aperçu",
     "whenToUse": "Quand l'utiliser :",
@@ -53,14 +53,19 @@
         "when": "pour savoir combien de commandes attendent, si un client en a déjà passé une."
       },
       "sum": {
-        "label": "Additionner une colonne",
-        "does": "Fait le total d'une colonne de nombres sur les lignes d'une table qui remplissent ses conditions. Il est gardé sous le nom de l'étape : 0 quand aucune ne les remplit.",
+        "label": "Calculer sur une colonne",
+        "does": "Calcule la somme, la moyenne, le minimum ou le maximum d'une colonne de nombres sur les lignes d'une table qui remplissent ses conditions. Le résultat est gardé sous le nom de l'étape : 0 quand aucune ne les remplit.",
         "when": "pour les heures d'un chantier, le montant des commandes d'un client."
       },
       "insert": {
         "label": "Insérer une ligne",
         "does": "Écrit une ligne dans une table ; les colonnes qu'elle ne donne pas prennent leur valeur par défaut.",
         "when": "pour enregistrer une commande, un message reçu."
+      },
+      "upsert": {
+        "label": "Insérer ou mettre à jour une ligne",
+        "does": "Écrit une ligne dans une table, ou met à jour celle qui a la même clé. Ce qu'elle met à jour se règle dans son tiroir.",
+        "when": "pour enregistrer un client une seule fois, pour tenir un compteur."
       },
       "update": {
         "label": "Mettre à jour",
@@ -82,10 +87,30 @@
         "does": "Répète ses étapes pour chaque élément d'une liste, l'un après l'autre.",
         "when": "pour traiter les lignes d'une commande, ou chaque destinataire d'un message."
       },
+      "while": {
+        "label": "Tant que",
+        "does": "Répète ses étapes tant qu'une condition est vraie, vérifiée avant chaque tour. Elle commence par une condition fausse : changez-la, sinon la boucle ne tourne jamais.",
+        "when": "pour continuer jusqu'à un compte, ou jusqu'à ce qu'une valeur lue dans la boucle change."
+      },
+      "switch": {
+        "label": "Selon",
+        "does": "Regarde une valeur et va au cas qui lui correspond, comme plusieurs Si. Le cas « par défaut » prend ce qu'aucun autre ne prend. Il commence par un cas par défaut seul.",
+        "when": "pour traiter à part chaque type de commande, chaque statut, chaque pays."
+      },
       "try": {
         "label": "Essayer",
         "does": "Essaie ses étapes ; si l'une échoue, le run passe à « En cas d'échec » au lieu de s'arrêter.",
         "when": "pour réparer, ou prévenir quelqu'un, quand une étape peut échouer."
+      },
+      "transaction": {
+        "label": "Transaction",
+        "does": "Réunit des étapes qui écrivent en base : si l'une échoue, rien de ce qu'elles ont écrit ou émis n'est gardé.",
+        "when": "pour des écritures qui n'ont de sens qu'ensemble : une facture et son chantier."
+      },
+      "lock": {
+        "label": "Attendre son tour",
+        "does": "Attend son tour sur une valeur : une seule demande à la fois pour la même valeur, les autres passent. Tient jusqu'à la fin de la transaction.",
+        "when": "quand deux demandes qui lisent la même chose, décident, puis écrivent réussiraient toutes les deux : deux réservations d'un objet."
       },
       "group": {
         "label": "Groupe",
@@ -109,7 +134,7 @@
       },
       "launch": {
         "label": "Lancer un workflow",
-        "does": "Lance un autre workflow de l'application sans attendre sa fin, en émettant l'événement sur lequel il démarre : ce que l'émission envoie est son entrée. Les autres workflows qui démarrent sur cet événement partent aussi.",
+        "does": "Lance un autre workflow de l'application, quelle que soit la façon dont il démarre, et continue sans attendre sa fin. Son entrée se donne champ par champ, comme pour une fonction.",
         "when": "pour confier la suite à un autre workflow : expédier une commande payée."
       },
       "call": {
@@ -127,6 +152,11 @@
         "does": "Met le run en pause jusqu'à un événement, ou jusqu'au délai. Le run ne coûte rien pendant l'attente.",
         "when": "pour attendre une réponse qui vient plus tard : un paiement, une livraison."
       },
+      "return": {
+        "label": "Rendre",
+        "does": "Termine le workflow en donnant une valeur : la réponse d'un appel HTTP, ou ce que reçoit l'appelant.",
+        "when": "pour répondre avec des champs choisis parmi l'entrée et les étapes au-dessus."
+      },
       "fail": {
         "label": "Échouer",
         "does": "Arrête le run en échec, avec un code et un message. Dans un Essayer, le run passe à « En cas d'échec ».",
@@ -138,7 +168,7 @@
         "when": "Quand le module {{extension}} fait ce dont l'étape a besoin : son tiroir donne son entrée, et ce qu'il donne est gardé sous le nom de l'étape."
       }
     },
-    "launches": "Lance {{workflow}} sans attendre sa fin, en émettant {{event}}, l'événement sur lequel il démarre : ce que l'émission envoie est son entrée.",
+    "launches": "Lance {{workflow}} sans attendre sa fin. Son tiroir donne son entrée, champ par champ.",
     "calls": "Appelle l'étape {{method}} de la fonction {{function}}, une classe que des workflows partagent : elle compte pour une étape de celui-ci, sous la clé {{key}}. La classe du workflow la reçoit dans son constructeur si elle ne l'a pas déjà ; son tiroir donne ses entrées.",
     "named": {
       "emit": "Émettre {{name}}",
@@ -146,15 +176,16 @@
       "read": "Lire une ligne de {{name}}",
       "list": "Lire des lignes de {{name}}",
       "count": "Compter des lignes de {{name}}",
-      "sum": "Additionner une colonne de {{name}}",
+      "sum": "Calculer sur une colonne de {{name}}",
       "insert": "Insérer une ligne dans {{name}}",
+      "upsert": "Insérer ou mettre à jour une ligne dans {{name}}",
       "update": "Mettre à jour {{name}}",
       "delete": "Supprimer des lignes de {{name}}"
     },
     "no": {
       "event": "l'application n'a pas d'événement.",
       "table": "le projet n'a pas de table.",
-      "workflow": "aucun autre workflow de l'application ne démarre sur un événement sans revenir à celui-ci.",
+      "workflow": "aucun autre workflow de l'application ne peut être lancé d'ici sans revenir à celui-ci.",
       "function": "aucun module de ce workflow ne fournit de fonction qui ait une étape.",
       "node": "le projet n'a pas de nœud de module."
     },
@@ -174,11 +205,13 @@
     "event": "Événement",
     "kind": "Type de départ",
     "table": "Table",
-    "function": "Fonction"
+    "function": "Fonction",
+    "workflow": "Workflow"
   },
   "atMost": "{{value}} au plus",
   "kinds": {
     "transaction": "Transaction",
+    "lock": "Attendre son tour",
     "code": "Étape de code",
     "function": "Fonction",
     "sleep": "Dormir",
@@ -186,20 +219,30 @@
     "try": "Essayer",
     "group": "Groupe",
     "emit": "Émettre",
+    "launch": "Lancer un workflow",
     "undo": "Défaire",
     "undoRun": "Défaire tout le run",
     "undoBlock": "Défaire ce bloc",
     "if": "Si",
+    "switch": "Selon",
     "for": "Pour chaque",
     "repeat": "Répéter",
     "fail": "Échouer",
     "return": "Rendre",
     "leave": "Sortir du groupe",
+    "leaveTransaction": "Sortir de la transaction",
     "block": "Code",
     "http": "Appel HTTP"
   },
   "ifSentence": "Si {{sentence}}",
+  "missingRow": {
+    "text": "<code>{{name}}</code> peut être absente.",
+    "fail": "Échouer sur {{name}} si absente",
+    "mark": "{{name}} peut être absente : la condition ne compile pas."
+  },
   "end": {
+    "httpEmpty": "Fin · la réponse est vide",
+    "giveBack": "Rendre {{name}}",
     "http": "Fin · la réponse part",
     "httpHint": "Lancé par HTTP : la réponse est ce que le workflow rend.",
     "event": "Fin · pas de réponse (lancé par un événement)",
@@ -222,10 +265,11 @@
       "read": "Lire",
       "list": "Lire des lignes",
       "count": "Compter",
-      "sum": "Additionner",
+      "sum": "Calculer",
       "insert": "Insérer",
       "update": "Mettre à jour",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "upsert": "Insérer ou mettre à jour"
     },
     "failWith": "Échouer {{failure}}"
   },
@@ -242,13 +286,16 @@
     "else": "Sinon",
     "catch": "En cas d'échec",
     "finally": "Toujours",
+    "default": "par défaut",
     "empty": "{{branch}} : rien"
   },
   "in": {
     "then": "dans Alors",
     "else": "dans Sinon",
     "loop": "dans la boucle",
+    "case": "dans {{name}}",
     "group": "dans le groupe",
+    "transaction": "dans la transaction",
     "try": "dans Essayer",
     "catch": "dans En cas d'échec",
     "finally": "dans Toujours"
@@ -259,7 +306,8 @@
     "unknown": "Déclencheur inconnu",
     "label": "Déclencheur",
     "event": "Quand <event>{{event}}</event> est émis",
-    "input": "entrée <fields>{{fields}}</fields>"
+    "input": "entrée <fields>{{fields}}</fields>",
+    "cron": "Selon son horaire"
   },
   "zoom": {
     "label": "Zoom",
@@ -281,24 +329,25 @@
     "attempts": "Essais",
     "emits": "Émet",
     "condition": "Condition",
+    "loopList": "Liste à parcourir",
     "forEach": "Pour chaque élément de",
     "repeatWhile": "Répéter tant que",
+    "switchOn": "Selon",
     "inCode": "Dans le code",
     "method": "Sa méthode",
     "showCode": "Voir dans le code",
     "addAndDelete": "Ajouter et supprimer",
     "addAfter": "Ajouter après",
     "delete": "Supprimer",
-    "deletePart": "Supprimer ce nœud",
-    "yesDelete": "Oui, supprimer",
     "views": {
       "form": "Formulaire",
       "code": "Code"
     },
-    "confirmDelete": "Supprimer <part>{{name}}</part> ? Les méthodes et les imports que plus rien n'utilise partent avec. Ctrl Z dans la vue Code la remet.",
     "in": {
       "group": "Dans le groupe",
+      "transaction": "Dans la transaction",
       "loop": "Dans la boucle",
+      "case": "Dans {{name}}",
       "try": "Dans Essayer",
       "catch": "Dans En cas d'échec",
       "finally": "Dans Toujours",
@@ -308,19 +357,27 @@
   },
   "nodeMenu": {
     "label": "Actions sur {{name}}",
+    "labelSeveral_one": "Actions sur {{count, number}} nœud",
+    "labelSeveral_many": "Actions sur {{count, number}} nœuds",
+    "labelSeveral_other": "Actions sur {{count, number}} nœuds",
     "open": "Ouvrir",
     "rename": "Renommer",
     "showCode": "Voir dans le code",
+    "wrap": "Mettre dans un bloc",
+    "takeOut": "Sortir de {{name}}",
+    "takeOutOfBlock": "Sortir du bloc",
+    "unwrap": "Retirer le bloc, garder les étapes",
     "delete": "Supprimer"
   },
   "database": {
     "read": "Lire une ligne",
     "list": "Lire des lignes",
     "count": "Compter des lignes",
-    "sum": "Additionner une colonne",
+    "sum": "Calculer sur une colonne",
     "insert": "Insérer une ligne",
     "update": "Mettre à jour",
-    "delete": "Supprimer des lignes"
+    "delete": "Supprimer des lignes",
+    "upsert": "Insérer ou mettre à jour une ligne"
   },
   "operators": {
     "ilike": "contient",
@@ -363,6 +420,7 @@
   "nothing": "rien",
   "ifCondition": "Si <condition/>",
   "whileCondition": "tant que <condition/>",
+  "switchSubject": "selon <subject/>",
   "repeatWhile": "Répéter tant que <condition/>",
   "forEachOf": "Pour chaque élément de <items/>",
   "itemOf": "élément de <items/>",
@@ -372,6 +430,7 @@
   "emitsNamed": "émet {{events}}",
   "failStatus": "Échouer <status>{{status}}</status>",
   "leaveWith": "Sortir du groupe avec <value/>",
+  "leaveTransactionWith": "Sortir de la transaction avec <value/>",
   "returnValue": "Rendre <value/>",
   "undoes": {
     "run": "défait les étapes du run",
@@ -384,6 +443,8 @@
   "fold": "Replier {{part}}",
   "unfold": "Déplier {{part}}",
   "value": {
+    "afterField": "Sa valeur, une fois le champ choisi",
+    "chooseSome": "Choisir les valeurs",
     "hints": {
       "listName": "Un nom qui tient une liste.",
       "list": "Une liste, comme [\"a\", \"b\"].",
@@ -437,7 +498,12 @@
     "address": "Adresse",
     "headers": "En-têtes",
     "body": "Corps",
-    "inCode": "Ses options sont écrites en code : <code>{{code}}</code>. Modifiez-les dans la vue Code."
+    "inCode": "Ses options sont écrites en code : <code>{{code}}</code>. Modifiez-les dans la vue Code.",
+    "application": "Application",
+    "applicationRequired": "Obligatoire : l'application que cet appel joint.",
+    "outside": "Autre adresse (service extérieur)",
+    "path": "Chemin",
+    "applicationHint": "L'adresse vient de {{variable}} : l'outil la donne à Dev ; en Staging et en Production, c'est à vous de la régler là où vous les hébergez."
   },
   "whole": {
     "asJson": "{{name}} en JSON",
@@ -461,6 +527,12 @@
       "takes": "Un objet des champs de l'événement, avec des références.",
       "empty": "l'Émettre envoie un objet vide"
     },
+    "returned": {
+      "sides": "Édition de ce qui est rendu",
+      "notFields": "Ce qui est rendu n'est pas écrit champ par champ : modifiez-le en JSON.",
+      "takes": "Un objet de champs, avec des références aux noms du workflow.",
+      "empty": "le Rendre donne un objet vide"
+    },
     "match": {
       "sides": "Édition de la correspondance",
       "notFields": "Cette correspondance n'est pas écrite champ par champ : modifiez-la en JSON.",
@@ -473,31 +545,30 @@
     "title": "Entrées",
     "byPlace": "Par leur place : les noms des paramètres sont dans le fichier de la fonction.",
     "parameter": "Paramètre <code>{{written}}</code>",
-    "type": "Type <code>{{type}}</code>"
+    "type": "Type <type/>"
   },
   "filter": {
-    "linkHint": "Et : les deux conditions ; ou : l'une ou l'autre. Les liens d'un même niveau changent ensemble.",
+    "linkHint": "Et : toutes les conditions ; ou : l'une d'elles suffit.",
     "remove": "Retirer la condition sur {{column}}",
-    "addThis": "Ajouter la condition",
+    "giveUp": "Ne pas ajouter cette condition",
     "title": "Où",
     "list": "Les lignes qui remplissent ces conditions ; sans condition, toutes.",
     "count": "Les lignes comptées remplissent ces conditions ; sans condition, toutes.",
-    "sum": "Les lignes additionnées remplissent ces conditions ; sans condition, toutes.",
+    "sum": "Les lignes du calcul remplissent ces conditions ; sans condition, toutes.",
     "read": "La première ligne qui remplit ces conditions ; sans condition, la première venue.",
     "deletesAll": "Sans condition, elle supprime toutes les lignes de sa table : ajoutez-en une.",
     "updatesAll": "Sans condition, elle change toutes les lignes de sa table : ajoutez-en une.",
     "holdsNoRow": "Elle ne supprime encore aucune ligne : aucune n'a {{column}} dans une liste vide. Changez cette condition.",
-    "link": "Lien entre les conditions {{first}} et {{second}}",
-    "group": "Groupe {{number}}",
-    "linkInGroup": "Lien entre les conditions {{first}} et {{second}} du groupe {{group}}",
-    "addToGroup": "Ajouter une condition au groupe",
+    "group": "Groupe",
+    "connective": "Reliées par",
+    "drag": "Glisser pour déplacer",
+    "removeGroup": "Retirer le groupe",
     "add": "Ajouter une condition",
     "groupHint": "Un groupe de conditions, comme des parenthèses : (… {{word}} …)",
     "addGroup": "Ajouter un groupe",
     "newGroup": "Un groupe, comme des parenthèses : sa première condition, puis celles qui s'y lient par « {{word}} ».",
     "updates": "Les lignes qui remplissent ces conditions. Postgres les vérifie dans la requête : il départage deux écritures simultanées.",
-    "deletes": "Les lignes qui remplissent ces conditions, supprimées. Postgres les vérifie dans la requête : il départage deux écritures simultanées.",
-    "levels": "Celles d'un niveau se lient toutes par « et » ou toutes par « ou » ; un groupe, comme des parenthèses, lie les siennes à sa façon."
+    "deletes": "Les lignes qui remplissent ces conditions, supprimées. Postgres les vérifie dans la requête : il départage deux écritures simultanées."
   },
   "column": "Colonne",
   "comparison": "Comparaison",
@@ -519,20 +590,22 @@
     "message": "Message"
   },
   "kept": {
+    "pick": "Choisir les colonnes",
     "returned": "Champs rendus",
     "kept": "Champs gardés",
     "all": "Tout",
     "none": "Aucun",
     "unknown": "Toutes les colonnes : le projet ne dit pas celles de sa table.",
-    "noneReturned": "Aucun champ coché : cochez ceux à rendre. L'écriture ne change pas avant.",
-    "noneKept": "Aucun champ coché : cochez ceux à garder. La lecture ne change pas avant.",
+    "noneReturned": "Aucun champ choisi : l'étape ne rend rien.",
+    "noneKept": "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
     "eachRow": "Chaque ligne : <code>{{shape}}</code>",
     "oneRow": "Une ligne : <code>{{shape}}</code>"
   },
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
+  "transactionBlockHint": "Tout ou rien : si une étape échoue, rien de ce que ce bloc a écrit ou émis n'est gardé. Il n'attend pas : ni pause, ni attente d'événement, ni lancement de workflow.",
   "calculation": "Calcul",
-  "summed": "Colonne additionnée",
+  "summed": "Sur la colonne",
   "columnValues": "Valeurs",
   "noColumn": "La table {{table}} n'a pas la colonne {{column}}.",
   "limit": {
@@ -550,14 +623,22 @@
     "hint": "Pour la page suivante : les premières lignes sont laissées de côté. Écrit après le nombre de lignes au plus."
   },
   "givesCount": "Elle rend leur nombre : 0 quand aucune ligne ne remplit ses conditions.",
-  "givesTotal": "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
+  "givesTotal": "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",
+  "launchInput": "Entrée donnée",
+  "returned": "Rendu",
   "match": {
     "label": "Correspondance",
     "hint": "Le run reprend avec l'événement dont ces champs ont ces valeurs ; sans champ, le premier qui vient."
   },
+  "references": {
+    "show": "Afficher les champs de {{name}}",
+    "hide": "Masquer les champs de {{name}}"
+  },
   "origins": {
+    "row": "ligne de {{table}}",
     "input": "Entrée",
+    "user": "Utilisateur connecté",
     "parameter": "Paramètres",
     "step": "Étapes",
     "wait": "Événements reçus",
@@ -570,12 +651,12 @@
     "name": "Nom du champ",
     "remove": "Retirer le champ {{name}}",
     "unnamed": "Donnez d'abord un nom au champ.",
-    "exists": "Ce champ existe déjà."
+    "giveUp": "Ne pas ajouter ce champ"
   },
   "columns": {
     "add": "Ajouter une valeur",
     "remove": "Retirer la valeur de {{name}}",
-    "exists": "Cette colonne a déjà une valeur."
+    "giveUp": "Ne pas ajouter cette valeur"
   },
   "comparisonHints": {
     "ilike": "Sans tenir compte des majuscules."
@@ -584,17 +665,36 @@
     "view": "Vue de la condition",
     "form": "Formulaire",
     "code": "En code",
-    "left": "Côté gauche",
+    "left": "Gauche",
     "operator": "Comparaison",
-    "right": "Côté droit",
+    "right": "Droite",
     "connective": "Reliées par",
     "add": "Ajouter une condition",
     "remove": "Retirer la condition",
     "addGroup": "Ajouter un groupe",
     "group": "Groupe",
-    "removeGroup": "Retirer le groupe"
+    "drag": "Glisser pour déplacer",
+    "removeGroup": "Retirer le groupe",
+    "tests": {
+      "truthy": "est vrai",
+      "falsy": "est faux"
+    },
+    "sameAsEmpty": "Égal à rien revient à « est vide » : le titre le dit.",
+    "sameAsNotEmpty": "Différent de rien revient à « n'est pas vide » : le titre le dit.",
+    "always": "Toujours vrai : ajoutez une condition pour choisir la branche.",
+    "alwaysLoop": "Toujours vraie : sans condition, la boucle ne s'arrête jamais.",
+    "comparisons": {
+      "eq": "est égal à",
+      "ne": "est différent de",
+      "gt": "est supérieur à",
+      "gte": "est supérieur ou égal à",
+      "lt": "est inférieur à",
+      "lte": "est inférieur ou égal à"
+    },
+    "condition": "Condition {{number}}"
   },
   "conditionHint": "Vraie : Alors ; fausse : Sinon.",
+  "loopHint": "Répété tant que c'est vrai : quelque chose dans la boucle doit la rendre fausse, sinon elle ne s'arrête jamais.",
   "settings": {
     "unit": "{{name}} : unité",
     "identifier": "Identifiant",
@@ -621,7 +721,16 @@
     "days": "j",
     "noTimeout": "aucun",
     "timeoutHint": "Passé ce délai, la valeur est vide (null).",
-    "timeoutHintAbsent": "Passé ce délai, la valeur est vide (null). Vide : il attend sans fin."
+    "timeoutHintAbsent": "Passé ce délai, la valeur est vide (null). Vide : il attend sans fin.",
+    "retry": "Nouvel essai",
+    "noRetry": "Aucun",
+    "noRetryHint": "L'appel est fait une fois.",
+    "tries_one": "{{count}} essai",
+    "tries_many": "{{count}} essais",
+    "tries_other": "{{count}} essais",
+    "retryHint_one": "{{count}} fois.",
+    "retryHint_many": "{{count}} fois, seulement si le serveur est en panne ou ne répond pas. Pas sur une erreur 404 ou 422.",
+    "retryHint_other": "{{count}} fois, seulement si le serveur est en panne ou ne répond pas. Pas sur une erreur 404 ou 422."
   },
   "workflow": {
     "readOnly": "Lecture seule",
@@ -629,15 +738,17 @@
     "rollbackHint": "Chaque étape terminée lance son « Pour défaire », de la dernière à la première.",
     "eventInCode": "Cet événement se change dans la vue Code, avec l'entrée du workflow : l'outil ne la lit pas comme tirée de lui.",
     "unknownEvent": "Cet événement n'est pas dans l'application.",
+    "unknownWorkflow": "Ce workflow n'est pas dans l'application.",
     "startedBy": "Lancé par",
-    "otherKinds": "(planifié, une table…, ou écrit en code : il se lit dans la vue Code)",
-    "otherStart": "(une autre sorte de départ s'écrit dans la vue Code)",
+    "otherKinds": "(une table…, ou écrit en code : il se lit dans la vue Code)",
     "input": "Entrée",
     "inputFields": "Champs de l'entrée",
     "inputInCode": "Son entrée se modifie dans la vue Code pour l'instant.",
     "ifFails": "Si le run échoue",
     "identity": "Identité",
     "route": "Route",
+    "routeMethod": "Méthode",
+    "routePath": "Chemin",
     "routePartly": "Elle n'est pas lue en entier dans ses réglages : elle se lit dans la vue Code. ",
     "routeHint": "La route se change dans la vue Code, dans ce workflow et dans le contrôleur de son module, qui la sert : changée d'un seul côté, celle que dit la console répondrait 404.",
     "eventNotIndexed": "L'événement qui le lance n'est pas dans l'index de la branche.",
@@ -651,7 +762,8 @@
       "event": "Un événement",
       "http": "Une requête HTTP",
       "manual": "À la main",
-      "unknown": "Une autre sorte de départ"
+      "unknown": "Une autre sorte de départ",
+      "cron": "Planifié"
     },
     "lostFields_one": "<event>{{event}}</event> n'a pas le champ <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui le lit ne se compilera plus. Corrigez-le dans la vue Code.",
     "lostFields_many": "<event>{{event}}</event> n'a pas les champs <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui les lit ne se compilera plus. Corrigez-le dans la vue Code.",
@@ -674,6 +786,7 @@
     "source": "Source",
     "example": "# Ce que fait ce workflow",
     "preview": "Aperçu",
+    "previewWidth": "Largeur de l'aperçu",
     "none": "Pas encore de documentation.",
     "notInDefine": "Un workflow écrit avec <code>defineWorkflow(…)</code> ne prend pas de documentation : son type n'a pas de <code>description</code>. Pour le documenter, écrivez-le en classe <code>@Workflow(…)</code> dans la vue Code.",
     "inCode": "Écrite en code : <code>{{code}}</code>. L'aperçu ne la montre pas : modifiez-la dans la vue Code.",
@@ -699,6 +812,12 @@
     "web": "Adresse web…",
     "text": "texte"
   },
+  "lock": {
+    "scope": "De",
+    "scopeHint": "Ce dont la valeur est, comme objets ou membres. Les workflows qui prennent le même nom s'attendent.",
+    "value": "Valeur",
+    "valueHint": "Les demandes de même valeur passent l'une après l'autre ; les autres valeurs n'attendent pas. Après 10 secondes, une demande reçoit 409 et doit réessayer."
+  },
   "group": {
     "fold": "Replier ce groupe",
     "unfold": "Déplier ce groupe"
@@ -713,9 +832,11 @@
   },
   "writeFailed": "Cette modification n'a pas pu s'écrire : faites-la dans la vue Code.",
   "run": {
-    "unreached": "Pas atteint"
+    "unreached": "Pas atteint",
+    "rolledBack": "Annulée"
   },
   "virtual": {
+    "discard": "Abandonner la nouvelle colonne calculée",
     "title": "Colonnes calculées",
     "add": "Ajouter une colonne calculée",
     "name": "Nom de la colonne",
@@ -749,5 +870,69 @@
       "days_between": "Jours entre deux dates",
       "add_days": "Une date quelques jours plus tard"
     }
+  },
+  "aggregates": {
+    "sum": "Somme",
+    "avg": "Moyenne",
+    "min": "Minimum",
+    "max": "Maximum"
+  },
+  "groups": {
+    "noRow": "Aucune ligne",
+    "retries": "Échecs et nouveaux essais",
+    "naming": "Nom et documentation",
+    "cases": "Cas"
+  },
+  "cases": {
+    "one": "Cas {{case}}",
+    "several": "Cas {{case}}, valeur {{value}}",
+    "default": "Le cas {{case}} est celui par défaut : il s'exécute quand aucun autre cas ne correspond.",
+    "remove": "Retirer le cas {{case}}",
+    "add": "Ajouter un cas",
+    "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il passe avant le cas par défaut, s'il y en a un."
+  },
+  "conflict": {
+    "pickColumns": "Choisir les colonnes à mettre à jour",
+    "label": "Quand la ligne existe",
+    "hint": "Du code : la colonne qui retrouve la ligne (target) et ce qu'on y écrit (set), comme { target: t.id, set: { total: 0 } }. Cette clause n'a pas la forme du formulaire.",
+    "key": "Colonne qui retrouve la ligne",
+    "columns": "Colonnes à mettre à jour",
+    "noColumn": "Les colonnes que cette étape écrit sont listées ici : donnez-en une valeur plus haut pour la mettre à jour."
+  },
+  "extensionNode": {
+    "required": "Obligatoire",
+    "unknownField": "Ce champ n'existe pas dans le nœud : retirez-le.",
+    "length": {
+      "exactly_one": "{{count, number}} caractère",
+      "exactly_many": "{{count, number}} caractères",
+      "exactly_other": "{{count, number}} caractères",
+      "between": "de {{min, number}} à {{max, number}} caractères",
+      "atLeast_one": "{{count, number}} caractère au moins",
+      "atLeast_many": "{{count, number}} caractères au moins",
+      "atLeast_other": "{{count, number}} caractères au moins",
+      "atMost_one": "{{count, number}} caractère au plus",
+      "atMost_many": "{{count, number}} caractères au plus",
+      "atMost_other": "{{count, number}} caractères au plus"
+    }
+  },
+  "start": {
+    "confirmTitle": {
+      "cron": "Passer « {{name}} » en départ planifié ?",
+      "http": "Lancer « {{name}} » par une requête HTTP ?",
+      "event": "Lancer « {{name}} » par un événement ?"
+    },
+    "losesRoute": "La route {{route}} sera retirée du contrôleur et l'entrée du workflow sera vidée. Ceux qui appellent cette route recevront une 404.",
+    "losesRouteForEvent": "La route {{route}} sera retirée du contrôleur et l'entrée du workflow sera celle de l'événement {{event}}. Ceux qui appellent cette route recevront une 404.",
+    "losesEvent": "L'entrée du workflow ne viendra plus de l'événement {{event}} : elle sera vidée.",
+    "change": "Changer le départ",
+    "noInput": "Sans entrée : un départ planifié ne reçoit aucune donnée.",
+    "inCode": "Son horaire est écrit en code : il se lit dans la vue Code."
+  },
+  "removed": {
+    "step": "Étape {{name}} supprimée",
+    "part": "Nœud {{name}} supprimé",
+    "undo": "Annuler",
+    "close": "Fermer",
+    "tooLate": "Le code a changé depuis : Ctrl Z dans la vue Code la remet."
   }
 }

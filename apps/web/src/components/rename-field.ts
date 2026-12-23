@@ -18,7 +18,7 @@ export interface RenameRequest {
 }
 
 export const openRename = StateEffect.define<RenameRequest>();
-export const closeRename = StateEffect.define<null>();
+export const closeRename = StateEffect.define();
 
 function fieldDom(view: EditorView, request: RenameRequest) {
   const dom = document.createElement("div");

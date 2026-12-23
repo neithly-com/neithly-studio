@@ -6,7 +6,7 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, openProblems, renderApp } from "#src/testing";
 
 // A workflow whose runs go one at a time (ADR 0031, K19): the warning of one that would need it,
 // and its setting, in the editor.
@@ -99,14 +99,14 @@ const ELEMENTS = [
 
 const repository: Repository = linkedRepository;
 
-/** The engine of the project, by its files: one made before it knew the setting has no turns. */
-let engineFiles: string[];
 /** The code as the formatter last gave it back. */
 let text: string;
+/** What each file holds when the editor opens it. */
+let contentOf: (path: string) => string;
 
 beforeEach(() => {
   text = BOOK;
-  engineFiles = ["store.ts", "turns.ts"];
+  contentOf = (path) => (path === PATH ? BOOK : BOOKED);
   setPreferences({ editorView: "pile" });
 });
 
@@ -155,15 +155,12 @@ mockApi(
     return HttpResponse.json({
       branch: "main",
       path,
-      entries:
-        path === "packages/workflow/src"
-          ? engineFiles.map((name) => ({ name, path: `${path}/${name}`, type: "file", size: 10 }))
-          : [],
+      entries: [],
     });
   }),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path")!;
-    const content = path === PATH ? BOOK : BOOKED;
+    const content = contentOf(path);
     return HttpResponse.json({
       branch: "main",
       path,
@@ -183,57 +180,66 @@ const open = (path = PATH) =>
 const SOON = { timeout: 5000 };
 
 describe("a workflow whose runs go one at a time", () => {
-  it("is asked for by a warning, which opens its settings and goes once it is set (K19)", async () => {
+  it("is no longer offered to a workflow that does not use it (ADR 0060)", async () => {
     const screen = await open();
-    const warning = screen.getByText(/^book lit bookings, décide, puis y ajoute une ligne/);
-    await expect.element(warning).toBeVisible();
-    expect(screen.getByText("De la branche").query()).toBeNull();
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    expect(screen.getByRole("combobox", { name: "Un seul à la fois" }).query()).toBeNull();
 
-    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
-    const choice = screen.getByRole("combobox", { name: "Un seul à la fois" });
-    await expect.element(choice).toHaveDisplayValue("Non, ils vont ensemble");
-    // The fields that hold one value: not a list.
-    const options = [...choice.element().querySelectorAll("option")];
-    expect(options.map((option) => option.textContent)).toEqual([
-      "Non, ils vont ensemble",
-      "Oui, par equipment_id",
-      "Oui, par name",
-      "Oui, pour tout le workflow",
-    ]);
-    await choice.selectOptions("Oui, par equipment_id");
-
-    await expect.poll(() => text, SOON).toContain('oneAtATime: "equipment_id",');
-    await expect.poll(() => warning.query(), SOON).toBeNull();
-    await expect.element(choice).toHaveDisplayValue("Oui, par equipment_id");
-
-    await choice.selectOptions("Oui, pour tout le workflow");
-    await expect.poll(() => text, SOON).toContain("oneAtATime: true,");
-    // Together is what the engine does unless told otherwise: the code says nothing.
-    await choice.selectOptions("Non, ils vont ensemble");
-    await expect.poll(() => text, SOON).not.toContain("oneAtATime");
-    await expect.element(warning).toBeVisible();
+    const list = await openProblems(screen);
+    await expect.element(list.getByText("Deux demandes de book", { exact: false })).toBeVisible();
   });
 
-  it("goes by a field of the event that starts it", async () => {
+  it("mends the warning in one click: its parts in a block that waits for its turn on the field", async () => {
+    const screen = await open();
+    const list = await openProblems(screen);
+    await list.getByRole("button", { name: "Faire attendre la seconde" }).click();
+
+    await expect
+      .poll(() => text, SOON)
+      .toMatch(
+        /await transaction\("save", async \(\) => \{\n\s+await lock\("equipments", input\.equipment_id\);\n\s+const booked = await this\.booked/,
+      );
+    expect(text).toMatch(
+      /import \{[^}]*\block\b[^}]*\btransaction\b[^}]*\} from "@repo\/workflow";/,
+    );
+    // The warning goes with the wait it asked for.
+    await expect
+      .poll(() => screen.getByText("Deux demandes de book", { exact: false }).query(), SOON)
+      .toBeNull();
+  });
+
+  it("offers its settings for a setting that names no field", async () => {
+    contentOf = (path) =>
+      path === PATH
+        ? BOOK.replace("  input: bookInput,", '  oneAtATime: "ghost",\n  input: bookInput,')
+        : BOOKED;
+    const screen = await open();
+
+    const list = await openProblems(screen);
+    await expect
+      .element(list.getByText(/^book fait passer ses runs un par un par ghost/))
+      .toBeVisible();
+    await list.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Un seul à la fois" })).toBeVisible();
+  });
+
+  it("stays editable for one that already uses it", async () => {
+    contentOf = (path) =>
+      path === PATH ? BOOK : BOOKED.replace("  input:", "  oneAtATime: true,\n  input:");
     const screen = await open(ON_EVENT);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const choice = screen.getByRole("combobox", { name: "Un seul à la fois" });
+    await expect.element(choice).toHaveDisplayValue("Oui, pour tout le workflow");
 
     await choice.selectOptions("Oui, par booking_id");
 
     await expect.poll(() => text, SOON).toContain('oneAtATime: "booking_id",');
-  });
 
-  it("is not offered by an engine that does not know it, which says what brings it", async () => {
-    engineFiles = ["store.ts"];
-    const screen = await open();
-    await screen.getByRole("tab", { name: "Réglages" }).click();
-
+    // Back to "No": the code says nothing, and the card goes with the setting.
+    await choice.selectOptions("Non, ils vont ensemble");
+    await expect.poll(() => text, SOON).not.toContain("oneAtATime");
     await expect
-      .element(screen.getByText(/^Le moteur de ce projet ne connaît pas encore ce réglage/))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole("combobox", { name: "Un seul à la fois" }))
-      .toBeDisabled();
+      .poll(() => screen.getByRole("combobox", { name: "Un seul à la fois" }).query(), SOON)
+      .toBeNull();
   });
 });

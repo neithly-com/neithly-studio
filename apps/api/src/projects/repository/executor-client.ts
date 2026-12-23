@@ -74,7 +74,7 @@ export class ExecutorErrorFilter implements ExceptionFilter {
 interface ExecutorProblem {
   title?: string;
   code?: string;
-  reason?: "auth" | "unreachable" | "refused" | "other";
+  reason?: "auth" | "unreachable" | "refused" | "workflows" | "other";
   /** The files a merge conflicts in. */
   paths?: string[];
 }
@@ -111,7 +111,9 @@ function problemOf(status: number, body: ExecutorProblem): [number, RepositoryPr
           ? "remote_unreachable"
           : body.reason === "refused"
             ? "remote_refused"
-            : "remote_failed",
+            : body.reason === "workflows"
+              ? "remote_workflows"
+              : "remote_failed",
     ];
   }
   if (status === 504) return [FAILED_DEPENDENCY, "remote_unreachable"];
@@ -149,6 +151,12 @@ export interface ToolCodeMarks {
   branch: string;
   email: string;
   subjects: string[];
+}
+
+/** What the tool adds to a branch, as it wrote it; `before`: what it was without, if it was. */
+export interface ExecutorToolAdditions extends ToolCodeMarks {
+  files: { path: string; content: string; before?: string }[];
+  author: { name: string; email: string };
 }
 
 /** What the tool writes today for a project, over the last commit of its code the branch has. */
@@ -399,6 +407,11 @@ export class ExecutorClient {
     );
   }
 
+  /** What the tool adds to a branch, kept for the next update of its code. */
+  recordToolAdditions(projectId: string, input: ExecutorToolAdditions) {
+    return this.call<void>("POST", projectId, "tool-code/additions", { body: input });
+  }
+
   /** What bringing it up to date would change, and the files in conflict: no branch moves. */
   prepareToolCode(projectId: string, input: ExecutorToolCode) {
     return this.call<{
@@ -497,6 +510,13 @@ export class ExecutorClient {
   /** The element index of a branch (ADR 0020): its workflows, functions, events, tables, problems. */
   index(projectId: string, branch: string) {
     return this.call<ElementIndex>("GET", projectId, "index", { query: { branch } });
+  }
+
+  /** When the commits were made, by full sha: those the repository lacks left out. */
+  commitDates(projectId: string, shas: string[]) {
+    return this.call<{ dates: Record<string, string> }>("GET", projectId, "commit-dates", {
+      query: { shas: shas.join(",") },
+    });
   }
 
   /** When each version of a workflow started on the branch, and why. */
@@ -617,6 +637,8 @@ export class ExecutorClient {
     input: {
       branch: string;
       apps: { id: string; adminKey: string }[];
+      /** What a person gave Dev (ADR 0084): those the tool sets win over them. */
+      variables: Record<string, string>;
       token?: string | undefined;
       /** Even though the migration of the branch could not be written. */
       anyway: boolean;
@@ -664,7 +686,23 @@ export class ExecutorClient {
     });
   }
 
-  linkRemote(projectId: string, remote: { url: string; token?: string | undefined }) {
+  /** Resolves when the remote answers with the token; a remote failure otherwise. */
+  async checkRemote(projectId: string, token: string | undefined) {
+    await this.call<undefined>("POST", projectId, "remote/check", {
+      body: token === undefined ? {} : { token },
+    });
+  }
+
+  linkRemote(
+    projectId: string,
+    remote: { url: string; token?: string | undefined } & {
+      commit?: Pick<ExecutorCommit, "message" | "author" | "changes">;
+    },
+  ) {
     return this.call<ExecutorWorkspace>("PUT", projectId, "remote", { body: remote });
+  }
+
+  unlinkRemote(projectId: string) {
+    return this.call<ExecutorWorkspace>("DELETE", projectId, "remote");
   }
 }

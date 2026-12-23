@@ -97,11 +97,43 @@ describe("the first level of checking an extension", () => {
         images,
       }),
     ).toEqual([
-      "plans/shout=false.json is missing: run nocode extension build",
-      "plans/shout=true.json is not what extension.ts builds: run nocode extension build",
+      "plans/shout=false.json is missing: run neithly-studio extension build",
+      "plans/shout=true.json is not what extension.ts builds: run neithly-studio extension build",
       "extension.json: permissions.tables does not name hello_visits, which plans/shout=true.json has",
       "extension.json: permissions.env does not name HELLO_TITLE, which plans/shout=true.json has",
       "extension.json: permissions.routes does not name POST /hello/shout, which plans/shout=true.json has",
+    ]);
+  });
+
+  it("refuses a provider of a kind no application takes, before its author publishes it", () => {
+    const files = withPlans({
+      ...sources,
+      "src/smtp.provider.ts": `export default defineProvider({ kind: "mail", name: "smtp" });\n`,
+    });
+    expect(checkExtension({ manifest, definition, files, images })).toEqual([
+      "plans/shout=false.json: nestjs has no hook point for a provider of the kind mail",
+      "plans/shout=true.json: nestjs has no hook point for a provider of the kind mail",
+    ]);
+  });
+
+  it("asks an extension with a hook to say its point, and the version of the tool that has it", () => {
+    const files = withPlans({
+      ...sources,
+      "src/audit.hook.ts": `export default defineHook({ at: "nestjs.imports@1", module: Audit });\n`,
+    });
+    const problems = (more: object) =>
+      checkExtension({ manifest: { ...manifest, ...more }, definition, files, images });
+    const permissions = { ...manifest.permissions, hooks: ["nestjs.imports@1"] };
+    expect(problems({ permissions, engines: { nocode: ">=2026.12.23" } })).toEqual([]); // OLD_ key
+    expect(problems({ engines: { "neithly-studio": ">=2027.01.04" } })).toEqual([
+      "extension.json: permissions.hooks does not name nestjs.imports@1, which plans/shout=false.json has",
+      "extension.json: permissions.hooks does not name nestjs.imports@1, which plans/shout=true.json has",
+    ]);
+    const tooOld =
+      'extension.json: engines["neithly-studio"] has to be >=2026.12.23 or later, the first version with nestjs.imports@1';
+    expect(problems({ permissions })).toEqual([tooOld]);
+    expect(problems({ permissions, engines: { "neithly-studio": ">=2026.12.20" } })).toEqual([
+      tooOld,
     ]);
   });
 

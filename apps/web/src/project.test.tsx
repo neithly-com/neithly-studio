@@ -10,10 +10,9 @@ import {
   getListProjectsMockHandler,
   getReadApplicationsMockHandler,
   getReadEnvironmentHealthMockHandler,
-  getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
-import { health, LOCAL, linkedRepository, MAIN_API, project } from "#src/test-fixtures";
+import { health, LOCAL, linkedRepository, MAIN_API, onTheTool, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000d1";
@@ -119,11 +118,52 @@ describe("the view of a project", () => {
     await expect.element(cellOf(screen, 2, 0).getByText("HTTP 200")).toBeVisible();
   });
 
+  it("gives no address for an application of Dev, and those of the other environments (ADR 0020)", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onTheTool(boutique)] }));
+    const screen = await renderApp(page);
+
+    await expect
+      .element(cellOf(screen, 1, 0).getByRole("link", { name: /^Répond :/ }))
+      .toBeVisible();
+    await expect.element(screen.getByText(/127\.0\.0\.1/)).not.toBeInTheDocument();
+    await expect
+      .element(cellOf(screen, 1, 1).getByText("https://api.boutique.example"))
+      .toBeVisible();
+  });
+
+  // With no API, the web apps say how an environment does: never « checking » for ever.
+  it.each([
+    ["answers", { state: "up" as const, http: { status: 200 } }, /Production : Joignable/],
+    ["does not answer", { state: "unreachable" as const, http: null }, /Production : Hors ligne/],
+  ])("says on the list how web apps alone do when one %s", async (_, site, name) => {
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({
+          ...health,
+          applications: [
+            { applicationId: SITE, self: null, revision: null, figures: null, ...site },
+          ],
+          environment: { state: "none" },
+        }),
+      ),
+    );
+    const screen = await renderApp("/");
+
+    await expect.element(screen.getByRole("link", { name })).toBeVisible();
+  });
+
+  it("keeps its title on a line of 30 px, its mark inside", async () => {
+    const screen = await renderApp(page);
+    const title = screen.getByRole("heading", { name: "Boutique", level: 1 });
+    await expect.element(title).toBeVisible();
+    expect(title.element().getBoundingClientRect().height).toBeCloseTo(30, 0);
+  });
+
   it("tells a refused key, and leads to where it is replaced", async () => {
     const screen = await renderApp(page);
     const cell = cellOf(screen, 1, 1);
 
-    await expect.element(cell.getByRole("link", { name: /^Clé refusée :/ })).toBeVisible();
+    await expect.element(cell.getByRole("link", { name: /^Illisible / })).toBeVisible();
     await expect
       .element(
         cell.getByRole("link", { name: "Remplacer la clé d'API principale dans Production" }),
@@ -135,7 +175,7 @@ describe("the view of a project", () => {
     const screen = await renderApp(page);
     const cell = cellOf(screen, 2, 1);
 
-    await expect.element(cell.getByText("Non déployée")).toBeVisible();
+    await expect.element(cell.getByText("Sans application", { exact: true })).toBeVisible();
     await expect
       .element(cell.getByRole("link", { name: "Ajouter l'adresse de Site dans Production" }))
       .toHaveAttribute("href", "/projects/boutique/environments/production/settings#site");
@@ -182,9 +222,16 @@ describe("the view of a project", () => {
       ),
     };
     const commit = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+    const asked: string[] = [];
     worker.use(
       getListProjectsMockHandler({ projects: [withBranches] }),
       getGetRepositoryMockHandler(linkedRepository),
+      http.get("*/projects/:projectId/repository/commit-dates", ({ request }) => {
+        asked.push(...(new URL(request.url).searchParams.get("shas") ?? "").split(","));
+        return HttpResponse.json({
+          dates: { [commit]: new Date(Date.now() - 3_600_000).toISOString() },
+        });
+      }),
       getReadEnvironmentHealthMockHandler(({ params }) => {
         const base = healthOf(params.environmentId as string);
         return {
@@ -222,6 +269,11 @@ describe("the view of a project", () => {
     await expect
       .element(link)
       .toHaveAttribute("href", `https://github.com/equipe/boutique/commit/${commit}`);
+    // When it was made, on the same line: the last update of what Local runs (VP-1).
+    await expect
+      .element(cellOf(screen, 1, 0).getByText(/^Commit 1a2b3c4 · mis à jour /))
+      .toBeVisible();
+    expect(asked).toEqual([commit]);
   });
 
   it("heads each environment with how it does, its failures, its dashboard and its settings", async () => {
@@ -229,7 +281,8 @@ describe("the view of a project", () => {
     const main = screen.getByRole("main");
     const head = main.getByRole("columnheader").nth(2);
 
-    await expect.element(head.getByText("Aucune application ne répond")).toBeVisible();
+    // The state is a badge beside the name; its whole sentence is read with it.
+    await expect.element(head.getByText("Illisible", { exact: true })).toBeVisible();
     await expect.element(main.getByRole("columnheader").nth(1).getByText("Répond")).toBeVisible();
     await expect
       .element(head.getByRole("link", { name: "Production", exact: true }))
@@ -381,6 +434,47 @@ describe("the view of a project", () => {
     expect(application.getBoundingClientRect().left).toBe(left);
   });
 
+  it("brings the next environment with an arrow, gone once the last one shows", async () => {
+    const more = Array.from({ length: 2 }, (_, index) => ({
+      ...boutique.environments[1]!,
+      id: `0198f0b2-0000-7000-8000-00000000010${index}`,
+      slug: `staging-${index + 1}`,
+      name: `Staging ${index + 1}`,
+    }));
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...boutique, environments: [...boutique.environments, ...more] }],
+      }),
+    );
+    const screen = await renderApp(page);
+    const region = screen.getByRole("region", { name: "Applications et environnements" });
+    const arrow = region.getByRole("button", { name: "Voir l’environnement suivant" });
+    await expect.element(arrow).toBeVisible();
+    const scroller = region.getByRole("table").element().parentElement!;
+
+    // On top of the cells it covers. Clicked in the page: the runner aims a few pixels off a
+    // target this small at the right edge of its scaled frame.
+    const button = arrow.element() as HTMLButtonElement;
+    const box = button.getBoundingClientRect();
+    expect(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)).toBe(button);
+    button.click();
+    await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0);
+    scroller.scrollLeft = scroller.scrollWidth;
+    await expect.element(arrow).not.toBeInTheDocument();
+    scroller.scrollLeft = 0;
+    await expect.element(arrow).toBeVisible();
+  });
+
+  it("shows no arrow when every environment fits", async () => {
+    const screen = await renderApp(page);
+    const region = screen.getByRole("region", { name: "Applications et environnements" });
+
+    await expect.element(region.getByRole("table")).toBeVisible();
+    expect(region.getByRole("button", { name: "Voir l’environnement suivant" }).elements()).toEqual(
+      [],
+    );
+  });
+
   it("draws the bottom of the table once, by its frame", async () => {
     const screen = await renderApp(page);
     const table = screen
@@ -428,34 +522,20 @@ describe("the view of a project", () => {
     expect(main.getByRole("region", { name: "Applications du dépôt" }).elements()).toEqual([]);
   });
 
-  it("sets, changes and takes away a banner from the page itself (VP-3)", async () => {
-    const sent: unknown[] = [];
-    // The server keeps it: the list read again after a write says it.
-    let banner: Project["banner"] = null;
-    worker.use(
-      getListProjectsMockHandler(() => ({ projects: [{ ...project, banner }] })),
-      getRenameProjectMockHandler(async ({ request }) => {
-        const body = (await request.json()) as { banner: Project["banner"] };
-        sent.push(body);
-        banner = body.banner;
-        return { ...project, banner };
-      }),
-    );
+  it("shows the banner of the project, a colour or an image, and no button to change it (R40)", async () => {
+    let shown: Project = { ...project, banner: "blue" };
+    worker.use(getListProjectsMockHandler(() => ({ projects: [shown] })));
     const screen = await renderApp(page);
     const main = screen.getByRole("main");
-    // None by default: only the way to add one.
-    expect(main.getByRole("img", { name: /^Bannière du projet/ }).elements()).toEqual([]);
-    await main.getByRole("button", { name: "Ajouter une bannière" }).click();
-    await screen.getByRole("menuitem", { name: "Bleu" }).click();
     await expect.element(main.getByRole("img", { name: "Bannière du projet, Bleu" })).toBeVisible();
-    expect(sent).toEqual([{ name: "Boutique", banner: "blue" }]);
+    // Set from the settings of the project, not from here.
+    expect(main.getByRole("button", { name: /bannière/i }).elements()).toEqual([]);
 
-    await main.getByRole("button", { name: "Changer la bannière" }).click();
-    await screen.getByRole("menuitem", { name: "Retirer la bannière" }).click();
+    shown = { ...project, banner: null, bannerImageAt: "2026-12-21T10:00:00.000Z" };
+    await screen.queryClient.invalidateQueries();
     await expect
-      .poll(() => main.getByRole("img", { name: /^Bannière du projet/ }).elements())
-      .toEqual([]);
-    expect(sent.at(-1)).toEqual({ name: "Boutique", banner: null });
+      .element(main.getByRole("img", { name: "Image de bannière du projet" }))
+      .toBeVisible();
   });
 
   it("keeps the page when the projects fail to load again, and says so", async () => {

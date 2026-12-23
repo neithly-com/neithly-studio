@@ -19,9 +19,11 @@ import { buttonVariants } from "#src/components/ui/button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { Separator } from "#src/components/ui/separator";
 import type { CodeTarget } from "#src/components/use-code-commands";
+import { WritersOnly } from "#src/components/writers-only";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { fileName } from "#src/lib/editor/files";
 import { projectEditorLink, projectSettingsLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { testable, untestable } from "#src/lib/runs/test-mode";
 import { useWide } from "#src/lib/ui/media";
 
@@ -39,6 +41,8 @@ export const Route = createFileRoute("/projects/$project/editor/")({
     /** Where the caret goes in the file opened: a line, and a column of it, from 1. */
     line: z.number().int().positive().optional().catch(undefined),
     column: z.number().int().positive().optional().catch(undefined),
+    /** The last line of the range that starts at `line`, a link to several lines. */
+    lineTo: z.number().int().positive().optional().catch(undefined),
     /** The latest migration of the branch, to open under its badge: the question it waits for. */
     migration: z.boolean().optional().catch(undefined),
   }),
@@ -56,6 +60,7 @@ function EditorPage() {
   const search = Route.useSearch();
   const { projects, project, missing } = useProjectOf(params.project);
   const wide = useWide();
+  const canWrite = useCanWrite();
   // The test mode runs on the environment of the console, Local or Dev (ADR 0020, revised on
   // 2026-12-09): off elsewhere, and on a Local this browser has not linked or that does not answer.
   // Leaving it never is.
@@ -82,7 +87,7 @@ function EditorPage() {
         crumbs={[
           projectCrumb(params.project, { project, missing }),
           { label: t("common:nav.editor") },
-          ...(search.test
+          ...(search.test && canWrite
             ? [
                 {
                   label: environment
@@ -98,20 +103,22 @@ function EditorPage() {
             <>
               <div ref={setStatusSlot} className="contents" />
               {/* The badges of the project and the branch on one side, what acts on the other. */}
-              <Separator
-                orientation="vertical"
-                className="data-vertical:h-5 data-vertical:self-center"
-              />
-              <HeaderAction
-                icon={search.test ? <X aria-hidden /> : <Play aria-hidden />}
-                label={search.test ? t("test.leave") : t("test.enter")}
-                // The branch and the file stay; a search value left undefined is not written.
-                link={projectEditorLink(project.slug, {
-                  ...search,
-                  test: search.test ? undefined : true,
-                })}
-                unavailable={search.test ? undefined : why}
-              />
+              <WritersOnly>
+                <Separator
+                  orientation="vertical"
+                  className="data-vertical:h-5 data-vertical:self-center"
+                />
+                <HeaderAction
+                  icon={search.test ? <X aria-hidden /> : <Play aria-hidden />}
+                  label={search.test ? t("test.leave") : t("test.enter")}
+                  // The branch and the file stay; a search value left undefined is not written.
+                  link={projectEditorLink(project.slug, {
+                    ...search,
+                    test: search.test ? undefined : true,
+                  })}
+                  unavailable={search.test ? undefined : why}
+                />
+              </WritersOnly>
             </>
           )
         }
@@ -130,7 +137,13 @@ function EditorPage() {
             at={
               search.line === undefined
                 ? undefined
-                : { line: search.line, character: (search.column ?? 1) - 1 }
+                : {
+                    line: search.line,
+                    character: (search.column ?? 1) - 1,
+                    ...(search.lineTo !== undefined && search.lineTo > search.line
+                      ? { endLine: search.lineTo }
+                      : {}),
+                  }
             }
             asked={askedOf(search)}
             test={search.test === true}
@@ -188,9 +201,11 @@ function RepositoryGate({
       <PageState
         icon={FolderGit2}
         actions={
-          <Link {...projectSettingsLink(project.slug, "repository")} className={buttonVariants()}>
-            {t("requests:createRepository")}
-          </Link>
+          <WritersOnly>
+            <Link {...projectSettingsLink(project.slug, "repository")} className={buttonVariants()}>
+              {t("requests:createRepository")}
+            </Link>
+          </WritersOnly>
         }
       >
         <p>{t("route.noRepository")}</p>
@@ -297,9 +312,8 @@ function RepositoryGate({
               table: undefined,
               tableColumn: undefined,
               path: file,
-              ...(line !== undefined && { line, column: undefined }),
+              ...(line !== undefined && { line, column: undefined, lineTo: undefined }),
             }),
-            replace: true,
           })
         }
       />
@@ -322,6 +336,7 @@ function RepositoryGate({
             path: file,
             line: place?.line,
             column: place === undefined ? undefined : place.character + 1,
+            lineTo: undefined,
           }),
         })
       }
@@ -332,6 +347,7 @@ function RepositoryGate({
             path: undefined,
             line: undefined,
             column: undefined,
+            lineTo: undefined,
           }),
         })
       }
@@ -339,7 +355,12 @@ function RepositoryGate({
       // again.
       onArrived={() =>
         void navigate({
-          search: (previous) => ({ ...previous, line: undefined, column: undefined }),
+          search: (previous) => ({
+            ...previous,
+            line: undefined,
+            column: undefined,
+            lineTo: undefined,
+          }),
           replace: true,
         })
       }

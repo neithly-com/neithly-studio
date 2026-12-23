@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { filesWith, hasPath, type Piece, sharesOf, withNeeds } from "./pieces";
@@ -11,6 +13,19 @@ const manifest = (files: { path: string; content: string }[], path = "package.js
     scripts: Record<string, string>;
     dependencies: Record<string, string>;
   };
+
+/** The files that `name`, imported by the file `from`, can be: a package is known by its own. */
+function filesNamed(from: string, name: string) {
+  const workspace = from.split("/").slice(0, 2).join("/");
+  if (name.startsWith("@repo/")) {
+    const folder = name.split("/")[1]!;
+    return [`packages/${folder}/package.json`, `tooling/${folder}/package.json`];
+  }
+  const path = name.startsWith("#src/")
+    ? `${workspace}/src/${name.slice("#src/".length)}`
+    : posix.join(posix.dirname(from), name);
+  return [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`];
+}
 
 const core = await projectFiles("Boutique", { pieces: [] });
 const database = await projectFiles("Boutique", { pieces: ["database"] });
@@ -74,6 +89,57 @@ describe("projectFiles", () => {
     ).toEqual(await starterFiles("Boutique", "api"));
   });
 
+  it("has the people who sign in only when asked, with the database they need", async () => {
+    const without = await projectFiles("Boutique", { pieces: ["database"], apps: api });
+    const users = await projectFiles("Boutique", { pieces: ["users"], apps: api });
+    const added = pathsOf(users).filter((path) => !pathsOf(without).includes(path));
+    expect(added.toSorted()).toEqual([
+      "apps/api/src/admin/data/people.controller.ts",
+      "apps/api/src/admin/data/people.test.ts",
+      "apps/api/src/apps/user.guard.test.ts",
+      "apps/api/src/apps/user.guard.ts",
+      "packages/db/src/roles.ts",
+      "packages/db/src/tables/auth-users.table.ts",
+    ]);
+    expect(contentOf(users, "packages/db/src/schema.ts")).toContain("./tables/auth-users.table");
+    expect(contentOf(users, "packages/db/src/index.ts")).toContain("./roles");
+    expect(contentOf(users, "apps/api/src/app.module.ts")).toContain("UserAccessModule");
+    expect(contentOf(without, "packages/db/src/index.ts")).not.toContain("roles");
+    expect(contentOf(without, "apps/api/src/app.module.ts")).not.toContain("UserAccessModule");
+    const starter = await starterFiles("Boutique", "api");
+    expect(pathsOf(starter).filter((path) => /user\.guard|auth-users/.test(path))).toEqual([]);
+  });
+
+  // The piece goes to projects made before revision 26 too, whose `createAdmin` is not rewritten.
+  it("hands the admin API no option an older one refuses, with the people who sign in", async () => {
+    for (const pieces of [["users"], ["users", "engine"]] as const) {
+      const files = await projectFiles("Boutique", { pieces: [...pieces], apps: api });
+      const module = contentOf(files, "apps/api/src/admin/admin.module.ts");
+      const [, options] = /create(?:Lean)?Admin\(([^]*?)\n    \},/.exec(module!) ?? [];
+      expect(options).toContain("...PEOPLE,");
+      expect(options).not.toContain("people:");
+      // Nor does it bring a test that such a project fails.
+      const features = files.filter(
+        ({ path, content }) => path.endsWith(".test.ts") && /toContain\("people"\)/.test(content),
+      );
+      expect(features).toEqual([]);
+      const without = await projectFiles("Boutique", {
+        pieces: pieces.length > 1 ? ["database", "engine"] : ["database"],
+        apps: api,
+      });
+      // Nor a change to a file it may have in an older form: the merge would refuse the piece.
+      for (const same of [
+        "apps/api/src/admin/admin.test.ts",
+        "apps/api/src/admin/test-mode/test.controller.ts",
+        "apps/api/src/admin/test-mode/test-mode.test.ts",
+      ].filter((path) => pathsOf(files).includes(path))) {
+        expect(contentOf(files, same)).toBe(contentOf(without, same));
+      }
+      // And only a project with the people says it has them.
+      expect(contentOf(without, "apps/api/src/admin/admin.module.ts")).not.toContain("PEOPLE");
+    }
+  });
+
   it("refuses an API with no application, and a title that names nothing", async () => {
     expect(() => projectFiles("Boutique", { pieces: ["engine"] })).toThrow("say which");
     expect(() => projectFiles("!!!", { pieces: [] })).toThrow("use letters or digits");
@@ -124,6 +190,40 @@ describe("projectFiles", () => {
     expect(contentOf(withDatabase, "packages/db/src/schema.ts")).not.toContain("@repo/workflow");
     expect(contentOf(withDatabase, "apps/api/src/app.module.ts")).toMatch(/DatabaseModule/);
     expect(contentOf(withDatabase, "apps/api/src/app.module.ts")).not.toMatch(/ValkeyModule/);
+  });
+
+  // What opens in development asks `pnpm dev` to say it is one (env.ts): never one without the other.
+  it("says development in the dev script of an app with a database, added later too", async () => {
+    const said = "--env-file development.env --env-file .env";
+    const full = await starterFiles("Boutique", "shop");
+    expect(manifest(full, "apps/shop/package.json").scripts.dev).toContain(said);
+    expect(contentOf(full, "apps/shop/development.env")).toMatch(/^NODE_ENV=development$/m);
+
+    expect(manifest(alone, "apps/api/package.json").scripts.dev).toBe(
+      "nest start --watch --env-file .env",
+    );
+    expect(pathsOf(alone)).not.toContain("apps/api/development.env");
+    const added = await pieceFiles("Boutique", "database", { pieces: ["api"], apps: api });
+    expect(contentOf(added, "apps/api/src/env.ts")).toContain("openInDevelopment");
+    expect(manifest(added, "apps/api/package.json").scripts.dev).toContain(said);
+    expect(pathsOf(added)).toContain("apps/api/development.env");
+  });
+
+  it("imports no file that its pieces leave out", async () => {
+    const withDatabase = await projectFiles("Boutique", { pieces: ["database"], apps: api });
+    const full = await starterFiles("Boutique", "api");
+    for (const files of [core, database, alone, withDatabase, full]) {
+      const paths = new Set(pathsOf(files));
+      const missing = files
+        .filter(({ path }) => /\.tsx?$/.test(path))
+        .flatMap(({ path, content }) =>
+          [...content.matchAll(/^(?:import|export|\}).* from "((?:#src|@repo|\.\.?)\/[^"]+)";$/gm)]
+            .map((match) => match[1]!)
+            .filter((name) => !filesNamed(path, name).some((file) => paths.has(file)))
+            .map((name) => `${path}: ${name}`),
+        );
+      expect(missing).toEqual([]);
+    }
   });
 
   it("leaves no marker in what it writes", async () => {
@@ -209,5 +309,37 @@ describe("the shares of the pieces", () => {
   it("leaves the JSON of a full project as the base writes it", () => {
     const file = { path: "turbo.json", content: '{ "tasks": {} }' };
     expect(filesWith([file], some("api", "database", "engine"))).toEqual([file]);
+  });
+});
+
+/** What the TypeScript of a project imports that the project does not hold. */
+function missingImports(files: { path: string; content: string }[]) {
+  const paths = new Set(files.map((file) => file.path));
+  return files
+    .filter((file) => file.path.endsWith(".ts"))
+    .flatMap(({ path, content }) => {
+      const app = /^apps\/[^/]+/.exec(path)?.[0];
+      return [...content.matchAll(/^(?:import|export)\s[^;]*?from "([^"]+)"/gm)]
+        .map((match) => match[1]!)
+        .filter((name) => {
+          if (name.startsWith("#src/")) return !paths.has(`${app}/src/${name.slice(5)}.ts`);
+          const local = /^@repo\/([^/]+)/.exec(name)?.[1];
+          if (local === undefined) return false;
+          return ![`packages/${local}`, `tooling/${local}`].some((folder) =>
+            paths.has(`${folder}/package.json`),
+          );
+        })
+        .map((name) => `${path} imports ${name}`);
+    });
+}
+
+describe("what a project imports", () => {
+  it.each([
+    ["an API alone", [] as Piece[]],
+    ["an API with a database", ["database"] as Piece[]],
+    ["an API with the engine", ["engine"] as Piece[]],
+  ])("is all in the project with %s", async (_, pieces) => {
+    const files = await projectFiles("Boutique", { pieces, apps: api });
+    expect(missingImports(files)).toEqual([]);
   });
 });

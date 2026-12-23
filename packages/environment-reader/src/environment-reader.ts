@@ -1,5 +1,6 @@
 import {
   type AdminApp,
+  adminCallsSchema,
   adminEngineSchema,
   type ApplicationType,
   type EnvironmentHealth,
@@ -423,7 +424,7 @@ export class EnvironmentReader {
     for (const candidate of candidates) {
       const target = candidate.target!;
       try {
-        const [read, engine] = await Promise.all([
+        const [read, engine, calls] = await Promise.all([
           this.admin.workflows(target),
           this.admin
             .meta(target)
@@ -432,10 +433,23 @@ export class EnvironmentReader {
                 ? this.admin.get(target, "engine", adminEngineSchema)
                 : null,
             ),
+          this.admin
+            .meta(target)
+            .then((meta) =>
+              servesFeature(meta, "calls")
+                ? this.admin.get(target, "calls", adminCallsSchema)
+                : null,
+            )
+            .catch((error: unknown) => {
+              // The runs do not wait for the calls: without them, the counts are those of the runs,
+              // as before revision 25.
+              if (error instanceof EnvironmentError) return null;
+              throw error;
+            }),
         ]);
         this.readers.set(environmentId, candidate.item.deploymentId);
         this.failedAt.delete(candidate.item.deploymentId);
-        return { state: "up", applicationId: candidate.item.applicationId, ...read, engine };
+        return { state: "up", applicationId: candidate.item.applicationId, ...read, engine, calls };
       } catch (error) {
         if (!(error instanceof EnvironmentError)) {
           throw error;
@@ -476,14 +490,17 @@ export class EnvironmentReader {
         };
         try {
           const target = await item.target();
-          const meta = await this.admin.meta(target);
+          // Dev is deployed by the tool, and the console asks again right then: what was kept
+          // a minute ago is the code of before.
+          const fresh = target.dev === true;
+          const meta = await this.admin.meta(target, { fresh });
           if (meta.app && meta.app.id !== item.slug) {
             return await kept("mismatch");
           }
           if (!servesFeature(meta, "app")) {
             return await kept("outdated");
           }
-          const { app, at } = await this.admin.app(target);
+          const { app, at } = await this.admin.app(target, { fresh });
           await this.keep(item, app, at);
           return {
             applicationId: item.applicationId,

@@ -38,8 +38,8 @@ A project is what users build in the console, with its environments and runs
   browser-safe), `env` (t3-env), `logger` (pino), `db` (Drizzle, one file per table).
 - `packages/definition` the format of a no-code definition, in Zod, and its validation
   (`docs/nocode/design.md`, section 3). Browser-safe.
-- `packages/cli` the `nocode` command (ADR 0044): `nocode check --env` compares the code with a
-  running environment. Bundled by Rspack into one file: `pnpm nocode check --env <name>`.
+- `packages/cli` the `neithly-studio` command (ADR 0044): `neithly-studio check --env` compares the code with a
+  running environment. Bundled by Rspack into one file: `pnpm neithly-studio check --env <name>`.
 - `packages/environment-reader` what reads the admin API of an environment: the reader, the
   health, the routes. The API reads the environments through it with undici; the console reads
   Local through it from the browser (ADR 0020). Browser-safe, the network given by its caller.
@@ -47,8 +47,8 @@ A project is what users build in the console, with its environments and runs
   functions, events and tables, known by the suffix of their file, the outline of each workflow,
   and what is wrong. The executor indexes a branch with it; the console reads again the file it
   opens. Browser-safe, parsed with Lezer.
-- `packages/mcp` the `nocode-mcp` command (ADR 0050): an MCP server over stdio that reads the projects,
-  workflows, routes, runs and logs through the API, with the rights of one account. Read only unless `NOCODE_ALLOW_WRITES=true`.
+- `packages/mcp` the `neithly-studio-mcp` command (ADR 0050): an MCP server over stdio that reads the projects,
+  workflows, routes, runs and logs through the API, with the rights of one account. Read only unless `NEITHLY_STUDIO_ALLOW_WRITES=true`.
 - `packages/words` how a package says a sentence by its key, in the language the console shows.
 - `packages/extensions` the extensions of the tool (ADR 0036): the format of an `extension.json`,
   the store of those imported, and the kinds of application (ADR 0032): how a folder of `apps/` is
@@ -58,8 +58,9 @@ A project is what users build in the console, with its environments and runs
   checked in a monorepo apart (`pnpm --filter @repo/generator check-project`, minutes long).
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
 - `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
-  releases (`release.ts`), and what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
-  `docs/dev/tests.md`).
+  releases (`release.ts`), what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
+  `docs/dev/tests.md`), the approval a merge requires (`review-gate.ts`), and its signature by
+  the App of the agents (`sign-review.ts`).
 
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.
@@ -74,8 +75,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   `pnpm turbo run lint typecheck test build`). Run it before finishing; a task is not done while
   it fails. If you think a failure is unrelated, show that it fails without your change too.
 - The full check leaves out e2e and the generator check. Run `pnpm turbo run e2e` when a change
-  touches the API contract, routing or the app shell, and `check-project` when it touches
-  `packages/generator`; say in the pull request which ones ran.
+  touches the API contract, routing or the app shell. The CI runs `check-project` on a pull
+  request that touches the generator, the definition or the contract of the admin API: run it
+  yourself to find a failure sooner. Say in the pull request which ones ran.
 - Tests: `docs/test-plan/` lists each use case under eight conditions (nominal,
   bounds, invalid input, dependency down, interruption, concurrency, environment, security).
   A new use case or test goes there, in the row that already says the idea or in a short new one;
@@ -163,10 +165,19 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   deviation from the plan or a limit, comment on the issue concerned (the task, else its
   feature) as you go, in one short comment each. The pull request keeps the summary; the issue
   keeps the trail, so a later reader finds why without reading the diff.
-- A Feature always has its Tasks as sub-issues, one pull request each. Before starting a
-  Feature, split it into Tasks (and attach them as sub-issues); an agent never works a Feature
-  directly. Creating issues is frozen while the maintainer says so: then propose the split in
-  the Feature instead.
+- What is left for later has an open issue, linked in the pull request: a real limit, a follow-up, a
+  defect met on the way (type Bug), and each point of a feedback document, those "for later"
+  included. Search for a similar issue first. A comment alone is not enough: nobody reads it again
+  once its issue is closed. A point of the request not done stays in its own issue, left open. A
+  minor remark (a wording, a layout of the code, a name, a comfort nobody would miss) gets no issue:
+  fix it now or drop it. A point refused for good needs only its reason.
+- One pull request closes one issue: a task, a bug, or a small feature, one that fits in a single
+  pull request (see GitHub below). A larger feature is split into tasks, attached as sub-issues,
+  before any code. An epic is never worked on directly.
+- While the owner freezes the creation of issues, write the split and what is left for later in
+  the open parent issue instead.
+- Before you stop, in a cloud session too, write what was done in the journal and the roadmap of
+  the second brain (see Shared knowledge): the shared command `/end-session` does it.
 - Code comments say why, for whoever reads the code later: a non-obvious choice, a constraint,
   a workaround and what would lift it. What concerns only this change goes in the pull request,
   not in the code.
@@ -175,6 +186,28 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   Moving files is a refactor: a commit of its own, with no other change.
 - The console follows `docs/dev/interface.md`. A pattern it does not cover is asked before it is
   built, then added there.
+- Before a change to what a user sees (screen, component, layout, style, text, state), fixes
+  included: show the owner a visual mockup and write no UI code until they approve it. No reply is
+  not approval. The `designer` agent makes it for a heavy design (a new screen, a journey across
+  several screens, or the redesign of a whole screen); otherwise whoever codes the change does. The
+  "UI mockup" section of the pull request keeps the approved one. Two cases need none, and the pull
+  request says which:
+  - "Minor UI change, no mockup", and what changes: a touch-up that changes neither the layout, the
+    journey nor what the user can do (a reworded text, a color, a spacing, a display bug put back to
+    the intended look);
+  - "Follows an approved pattern, no mockup", with the pattern (a part of `docs/dev/interface.md`, or
+    the pull request of its mockup) and a screenshot: one more field, column or action on an existing
+    screen, made as those already there, the journey unchanged. Anything the pattern does not settle
+    needs a mockup.
+
+  In doubt, make the mockup.
+
+- Before a major technical decision (data model, API contract, structural dependency, infrastructure
+  or deployment, anything hard to undo, or a new system), show the owner a diagram and write no code
+  that depends on it until they approve it: before / after when it changes what exists, process when
+  it creates a system. Show it drawn, as an image, and readable without knowing the code. No reply is
+  not approval. The approved diagram stays in the decision record, as a Mermaid block, and in the
+  "Decision diagram" section of the pull request.
 
 ## Communication
 
@@ -190,8 +223,16 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 
 ## Commits and pull requests
 
-- Work on a branch per issue (see GitHub below). Never push to `main` and never merge: the
-  reviewer does.
+- Work on a branch per issue (see GitHub below). Never push to `main`, and never merge by
+  hand: once the reviewer agent approves a pull request, it goes to auto-merge
+  (`gh pr merge <n> --auto --rebase`) and GitHub merges it when CI is green.
+- The merge into `dev` requires the approval of the last commit (the status `reviewer-approval`,
+  ADR 0063): a review whose text starts with `Approved by reviewer`, or an approval of GitHub. Any
+  commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
+  Never write that verdict without the review, nor set the status by hand.
+- Merge `dev` into a pull request only to settle a conflict: the merge queue tests each one with the
+  latest `dev` anyway, and a merge costs a run of the CI and a review. The queue leaves out the e2e:
+  they run on `staging`, after each promotion. It merges with a merge commit, whatever `--rebase` asks.
 - A pull request brings, with its code, what the code changes: the record of a decision it
   makes or changes (`docs/decisions`, see its README), the guides (`docs/user`, `docs/dev`) and
   the tests with their row of `docs/test-plan/`. None of them waits for a later pull request.
@@ -212,6 +253,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
     contract (routes, schemas, `operationId`s), dependencies, environment variables or features;
   - tests added or changed, and the use cases of `docs/test-plan/` they cover;
   - the checks that ran and their result, and how to try the change by hand.
+- When the UI changes, once CI has finished, one comment on the pull request reports the tests, with
+  a screenshot or a short GIF: `resources/dev/visuels-pr.md` of the second brain (see Shared
+  knowledge) says how. The figures come from the CI logs; no test runs again for them.
 - Then comment your own diff where the reviewer should look: a non-obvious choice, a trade-off,
   a test you changed and why, a part you are unsure of. One comment per point, on the line
   concerned; no comment that only repeats the code.
@@ -220,22 +264,55 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 ## GitHub
 
 - Branch from `dev` and open the pull request to `dev`. `staging` and `main` receive only
-  promotions, decided by the owner (`docs/dev/releases.md`).
+  promotions (`docs/dev/releases.md`): to `staging` as soon as its checklist is green, to `main`
+  when the owner decides.
+- An epic has no branch: it stays an issue with its sub-issues, since a branch that lives for
+  weeks gathers conflicts. A small feature is one branch and one pull request to `dev`, with no
+  tasks. A large feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their
+  pull requests to that branch, and the feature branch opens its own to `dev`. Unfinished code
+  that must reach `dev` stays behind a feature flag rather than on a long branch.
 - One branch per issue, named by the type of the issue: `task/212-python-api`,
   `feature/198-guest-kinds`, `bug/230-menu-fade`. A fix of a few lines with no issue takes
-  `task/<short-topic>`.
+  `task/<short-topic>`. A cloud session held to a `claude/…` branch keeps it: the Roadmap project then
+  finds the issue from the `Closes #n` of the pull request.
 - Work comes as issues: an epic (a goal, several features), a feature (something a user can do,
-  several tasks), a task (one pull request). A pull request closes its task (`Closes #n`) and
-  names its feature (`Part of #n`). Work with no issue gets one first, unless it is a fix of a
-  few lines.
-- One task, one pull request. A task that grows past about 400 changed lines, tests and
-  generated files aside, is split, and the split is said in the issue.
+  one pull request or several tasks), a task (one pull request). A pull request closes its issue
+  (`Closes #n`) and names the parent (`Part of #n`). Work with no issue gets one first, unless
+  it is a fix of a few lines.
+- A pull request past about 400 changed lines, tests, docs and generated files aside, is split
+  into one issue per part, and the split is said in the first one. If it cannot be, its
+  description says why. A promotion, or a feature branch made of merged tasks, has no limit.
 - The kind is the issue type (Epic, Feature, Task, Bug), and a feature or task is a sub-issue of
   its parent. Labels say one area (`area:web`, `area:api`, `area:executor`, `area:generator`,
   `area:docs`, …) and a priority (`priority:high|medium|low`), as `.github/labels.json` lists them.
 - The Roadmap project moves an issue by itself, from the name of its branch and the `Closes #n`
   of its pull request (`.github/workflows/project-status.yml`): never set a status by hand.
-- Never close an issue, merge, or change a priority yourself: the owner does.
+- No agent merges by hand: a pull request merges through auto-merge once the reviewer agent
+  approves it and CI is green. A task issue closes when its pull request is merged in `dev`
+  (the Project status workflow does it when the Roadmap project is set up; close it with
+  `gh issue close` if it stayed open). The CI of `dev` promotes to `staging`
+  by itself at the end of a green run (`pnpm promote` if that job fails), and no one pushes it by hand;
+  the promotion to `main` and changing a priority stay with the owner.
+- Naming, structure, typing, errors, tests and comments follow the shared code conventions,
+  `resources/dev/conventions-code.md` of the owner's second brain (`G:\Projets\second-brain`),
+  where it is present; this file wins where they differ.
+
+## Shared knowledge
+
+The owner keeps what is shared between projects in a second brain, outside this repository
+(`G:\Projets\second-brain` on the owner's machine; in a cloud session, the `second-brain`
+repository cloned beside this one). Where it is present, read it in addition to this file:
+
+- `resources/dev/pieges-bibliotheques.md`: library pitfalls met in any project;
+- `resources/dev/conventions-git.md`: commits, pull requests, branches and hooks;
+- `resources/dev/methode-plan-de-tests.md`: the test plan method, its eight conditions and
+  statuses;
+- `projects/nocode-platform/agents-config.md`: how the shared agents work on this project.
+
+This file wins where they differ.
+
+The shared agents and commands in `.claude/agents/` and `.claude/commands/` are generated from
+the second brain by its `scripts/sync-agents.mjs`: never edit them here.
 
 ## Library specifics
 

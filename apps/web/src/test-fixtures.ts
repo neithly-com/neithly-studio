@@ -36,6 +36,9 @@ export const project: Project = {
   tags: [],
   group: null,
   banner: null,
+  bannerImageAt: null,
+  iconImageAt: null,
+  lastOpened: null,
   createdAt: "2026-11-10T09:00:00.000Z",
   applications: [
     {
@@ -189,6 +192,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "checkHealth",
       module: null,
       system: false,
+      signedIn: false,
       summary: null,
       description: null,
       parameters: [],
@@ -201,6 +205,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "payOrder",
       module: "orders",
       system: false,
+      signedIn: false,
       summary: "Payer une commande",
       description: "Encaisse le **paiement** de la commande.",
       parameters: [
@@ -525,5 +530,24 @@ export const signedIn = {
     email: "ada@example.com",
     name: "Ada Lovelace",
     role: "admin",
+    avatarUrl: null,
+    hasPassword: true,
   },
 } satisfies SessionState;
+
+/** A project whose Local is deployed by the tool, as Dev is: its applications listen on its server. */
+export const onTheTool = (of: Project): Project => ({
+  ...of,
+  environments: of.environments.map((environment) =>
+    environment.id === LOCAL
+      ? {
+          ...environment,
+          deployedByTool: true,
+          deployments: environment.deployments.map((deployment, index) => ({
+            ...deployment,
+            url: `http://127.0.0.1:${4100 + index}`,
+          })),
+        }
+      : environment,
+  ),
+});

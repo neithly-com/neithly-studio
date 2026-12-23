@@ -2,13 +2,13 @@ import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useReleasesUrl } from "#src/components/desktop-installers";
 import { usePlace } from "#src/components/environment-state";
 import { LinkIllustration, useLocalKey } from "#src/components/local-link";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { buttonVariants } from "#src/components/ui/button";
 import { inDesktop } from "#src/lib/desktop";
-import { DESKTOP_APP_URL } from "#src/lib/desktop";
 import { overviewLink } from "#src/lib/links";
 
 /** The pages of an environment that read it, by their name in the navigation. */
@@ -29,6 +29,7 @@ type GatedPage =
  */
 export function LocalGated({ page, children }: { page: GatedPage; children: ReactNode }) {
   const { t } = useTranslation(["environments", "common"]);
+  const releasesUrl = useReleasesUrl();
   const id = useId();
   const params = useParams({ strict: false });
   const { project, environment, place } = usePlace(params.project ?? "", params.environment ?? "");
@@ -48,7 +49,7 @@ export function LocalGated({ page, children }: { page: GatedPage; children: Reac
       <PageTitle parts={[name, environment.name, project.name]} />
       <PageHeader crumbs={crumbs} environment={environment} />
       <PageBody
-        width="narrow"
+        width="form"
         className="min-h-[calc(100dvh-var(--header-h)-var(--safe-bottom))] items-center justify-center gap-5 text-center text-balance"
       >
         <LinkIllustration label={t("local.illustration")} />
@@ -65,7 +66,7 @@ export function LocalGated({ page, children }: { page: GatedPage; children: Reac
             {t("local.unlinked.action")}
           </Link>
         ) : (
-          <a href={DESKTOP_APP_URL} target="_blank" rel="noreferrer" className={buttonVariants()}>
+          <a href={releasesUrl} target="_blank" rel="noreferrer" className={buttonVariants()}>
             {t("local.desktopOnly.action")}
           </a>
         )}

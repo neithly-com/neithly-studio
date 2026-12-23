@@ -2,9 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ApiKeysSection } from "#src/components/accounts/api-keys-section";
-import { GithubSection } from "#src/components/accounts/github-section";
-import { PasskeysSection } from "#src/components/accounts/passkeys-section";
 import { DesktopDownload } from "#src/components/desktop-download";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
@@ -12,9 +9,9 @@ import { PageHeading } from "#src/components/page-heading";
 import { Section, Setting } from "#src/components/settings-rows";
 import { VersionSection } from "#src/components/tool-version/version-section";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
+import { Switch } from "#src/components/ui/switch";
 import { type Language, LANGUAGE_CODES, LANGUAGES } from "#src/i18n/languages";
 import {
   type Preferences,
@@ -75,6 +72,13 @@ const VIEWS = [
   },
 ] as const;
 
+/** The options of the code editor that are on or off: their preference and their words. */
+const TOGGLES = [
+  ["formatOnSave", "formatOnSave"],
+  ["codeLint", "lint"],
+  ["codeWrap", "wrap"],
+] as const;
+
 export const Route = createFileRoute("/settings/")({
   component: SettingsPage,
 });
@@ -94,12 +98,12 @@ function SettingsPage() {
     <>
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
-      <PageBody width="narrow" className="gap-6">
-        {/* The button at the end of the line of the title; at the start of its own when it goes
-            under it: the note grows to push it, which no margin does once it has wrapped. */}
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-          <PageHeading>{title}</PageHeading>
-          <span className="grow text-sm text-muted-foreground">{t("keptHere")}</span>
+      <PageBody width="form" className="gap-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 grow basis-56">
+            <PageHeading>{title}</PageHeading>
+            <p className="text-sm text-muted-foreground">{t("keptHere")}</p>
+          </div>
           <Button variant="outline" size="sm" onClick={() => resetPreferences()}>
             <RotateCcw aria-hidden /> {t("resetAll")}
           </Button>
@@ -249,37 +253,43 @@ function SettingsPage() {
               />
             </Setting>
           ))}
-        </Section>
-
-        <Section title={t("commits.title")}>
-          <Setting label={t("commits.name")} hint={t("commits.nameHint")}>
-            <Input
-              aria-label={t("commits.name")}
-              value={preferences.author.name}
-              autoComplete="name"
-              className="w-64"
-              onChange={(event) =>
-                setPreferences({ author: { ...preferences.author, name: event.target.value } })
-              }
+          {TOGGLES.map(([key, words]) => (
+            <Setting
+              key={key}
+              label={t(`editor.options.${words}`)}
+              hint={t(`editor.options.${words}Hint`)}
+            >
+              <Switch
+                aria-label={t(`editor.options.${words}`)}
+                checked={preferences[key]}
+                onCheckedChange={set(key)}
+              />
+            </Setting>
+          ))}
+          <Setting label={t("editor.options.size")} hint={t("editor.options.sizeHint")}>
+            <Segmented
+              label={t("editor.options.size")}
+              value={preferences.codeSize}
+              onChange={set("codeSize")}
+              options={(["small", "medium", "large"] as const).map((value) => ({
+                value,
+                label: t(`editor.options.sizes.${value}`),
+              }))}
             />
           </Setting>
-          <Setting label={t("commits.email")}>
-            <Input
-              aria-label={t("commits.email")}
-              type="email"
-              value={preferences.author.email}
-              autoComplete="email"
-              className="w-64"
-              onChange={(event) =>
-                setPreferences({ author: { ...preferences.author, email: event.target.value } })
-              }
+          <Setting label={t("editor.options.colors")} hint={t("editor.options.colorsHint")}>
+            <Segmented
+              label={t("editor.options.colors")}
+              value={preferences.codeColors}
+              onChange={set("codeColors")}
+              options={(["console", "dark"] as const).map((value) => ({
+                value,
+                label: t(`editor.options.colorChoices.${value}`),
+              }))}
             />
           </Setting>
         </Section>
 
-        <PasskeysSection />
-        <ApiKeysSection />
-        <GithubSection />
         <VersionSection />
         <DesktopDownload />
 

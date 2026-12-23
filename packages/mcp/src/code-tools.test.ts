@@ -2,7 +2,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 
-import { createApi } from "#src/api";
+import { type Api, createApi } from "#src/api";
+import { checkDrafts } from "#src/files";
 import { createServer } from "#src/server";
 
 const P = "11111111-1111-4111-8111-111111111111";
@@ -254,5 +255,123 @@ export class AWorkflow {
     const post = seen.find((call) => call.method === "POST")!;
     expect(post.query).toEqual({ source: "feature/x", target: "main" });
     expect(post.body).toMatchObject({ expected: { source: HEAD, target: SHA } });
+  });
+
+  it("sees the clock behind a helper of another file, and runs the checks when asked", async () => {
+    const workflow = `import { today } from "#src/time";
+
+export class AWorkflow {
+  async run() {
+    today();
+  }
+}
+`;
+    const { client, seen } = await connect({
+      [`POST ${REPO}/format`]: (call) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`GET ${REPO}`]: repository,
+      [`GET ${REPO}/file`]: (call) =>
+        call.query.path === "apps/api/src/time.ts"
+          ? json({
+              content: "export const today = () => new Date();\n",
+              encoding: "utf-8",
+              commit: HEAD,
+              sha: SHA,
+            })
+          : json({ message: "No such file" }, 404),
+      [`PUT ${REPO}/drafts`]: () => json({}),
+      [`POST ${REPO}/checks`]: () =>
+        json({
+          id: "j1",
+          status: "failed",
+          steps: [{ name: "checks", status: "failed", output: "TS2451: Cannot redeclare" }],
+        }),
+    });
+    const result = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/src/a.workflow.ts",
+        content: workflow,
+        check: true,
+      },
+    });
+    const answer = JSON.parse(textOf(result)) as {
+      problems: { code: string }[];
+      checks: { status: string; output: string };
+    };
+    expect(answer.problems.map((problem) => problem.code)).toContain("effect-outside-step");
+    expect(answer.checks).toMatchObject({ status: "failed", step: "checks" });
+    expect(answer.checks.output).toContain("TS2451");
+    expect(seen.find((call) => call.path.endsWith("/checks"))?.body).toEqual({
+      branch: "feature/x",
+      drafts: true,
+    });
+  });
+
+  it("keeps the saved draft when the checks cannot run", async () => {
+    const { client } = await connect({
+      [`POST ${REPO}/format`]: (call) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`GET ${REPO}`]: repository,
+      [`GET ${REPO}/file`]: () => json({ message: "No such file" }, 404),
+      [`PUT ${REPO}/drafts`]: () => json({}),
+      [`POST ${REPO}/checks`]: () => json({ message: "The executor is not answering" }, 503),
+    });
+    const result = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/src/a.ts",
+        content: "export const a = 1;\n",
+        check: true,
+      },
+    });
+    const answer = JSON.parse(textOf(result)) as { saved: boolean; checks: { error: string } };
+    expect(answer.saved).toBe(true);
+    expect(answer.checks.error).toContain("executor");
+  });
+
+  it("keeps the saved draft when a file the workflow imports cannot be read (#1219)", async () => {
+    const { client } = await connect({
+      [`POST ${REPO}/format`]: (call) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`GET ${REPO}`]: repository,
+      [`GET ${REPO}/file`]: (call) =>
+        call.query.path === "apps/api/src/time.ts"
+          ? json({ message: "The executor is not answering" }, 503)
+          : json({ message: "No such file" }, 404),
+      [`PUT ${REPO}/drafts`]: () => json({}),
+    });
+    const result = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/src/a.workflow.ts",
+        content: 'import { today } from "#src/time";\n\nexport const a = today;\n',
+      },
+    });
+    expect(JSON.parse(textOf(result))).toMatchObject({
+      saved: true,
+      importsNotChecked: expect.stringContaining("executor"),
+    });
+  });
+
+  it("gives the job to follow when the checks outlast the call", async () => {
+    const seen: string[] = [];
+    const api = {
+      send: async () => ({ id: "j1", status: "running", steps: [] }),
+      get: async (path: string) => {
+        seen.push(path);
+        return { id: "j1", status: "running", steps: [] };
+      },
+    } as unknown as Api;
+    const answer = await checkDrafts(api, P, "feature/x", { deadline: 0 });
+    expect(answer).toMatchObject({ status: "running", jobId: "j1" });
+    expect(answer.next).toContain("get_job");
+    expect(seen).toEqual([]);
   });
 });

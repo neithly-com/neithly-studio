@@ -22,6 +22,7 @@ import { createData, tablesOf } from "#src/admin/data/data";
 import { DATA } from "#src/admin/data/data.controller";
 import { createOpenApiDocument } from "#src/app.setup";
 import { DB } from "#src/database";
+import { apiEnv } from "#src/env";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 
 // Tables of these tests only, made and dropped here: those of a project are read the same way,
@@ -335,6 +336,53 @@ describe("the data of the admin API", () => {
     expect(wrong.body.message).toMatch(/invalid input syntax for type uuid/);
   });
 
+  it("keeps the rows that meet all or any of the filters of a group, groups in groups (revision 24)", async () => {
+    const labels = async (filter: unknown) =>
+      (
+        await rowsOf("admin_probe_items", { sort: "label", filter: JSON.stringify(filter) }).expect(
+          200,
+        )
+      ).body.rows.map((row: { label: string }) => row.label);
+
+    // Any one of: a label, or a count of exactly 1 made of two filters that must both hold.
+    expect(
+      await labels([
+        {
+          any: [
+            { column: "label", op: "eq", value: "c-plain" },
+            {
+              all: [
+                { column: "count", op: "gte", value: 1 },
+                { column: "count", op: "lte", value: 1 },
+              ],
+            },
+          ],
+        },
+      ]),
+    ).toEqual(["a-plain", "c-plain"]);
+    // The list of a request is all of its items, groups or not.
+    expect(
+      await labels([
+        { column: "count", op: "notNull" },
+        {
+          any: [
+            { column: "label", op: "contains", value: "b-" },
+            { column: "count", op: "eq", value: 1 },
+          ],
+        },
+      ]),
+    ).toEqual(["a-plain", "b-50%_off"]);
+
+    // At most 5 levels, and a group has a filter.
+    let deep: unknown = { column: "label", op: "notNull" };
+    for (let level = 0; level < 6; level++) deep = { all: [deep] };
+    const tooDeep = await rowsOf("admin_probe_items", { filter: JSON.stringify([deep]) }).expect(
+      400,
+    );
+    expect(tooDeep.body.message).toBe("Filters grouped over 5 levels deep");
+    await rowsOf("admin_probe_items", { filter: JSON.stringify([{ any: [] }]) }).expect(400);
+  });
+
   it("refuses a table or a column the code does not declare, and a value Postgres refuses", async () => {
     await rowsOf("wf.runs").expect(404);
     await rowsOf("runs").expect(404);
@@ -499,6 +547,14 @@ describe("who writes the data", () => {
     expect(dataWritesOpen({ NODE_ENV: "production", ADMIN_DATA_WRITES: undefined })).toBe(false);
     expect(dataWritesOpen({ NODE_ENV: "production", ADMIN_DATA_WRITES: "on" })).toBe(true);
     expect(dataWritesOpen({ NODE_ENV: "development", ADMIN_DATA_WRITES: "off" })).toBe(false);
+  });
+
+  // An app hosted without the Dockerfile, whose NODE_ENV was forgotten.
+  it.each([undefined, ""])("closes them while NODE_ENV is %j, unless asked for", (NODE_ENV) => {
+    const env = { ...process.env, NODE_ENV, ADMIN_DATA_WRITES: undefined };
+    expect(dataWritesOpen(apiEnv(env))).toBe(false);
+    expect(dataWritesOpen(apiEnv({ ...env, ADMIN_DATA_WRITES: "on" }))).toBe(true);
+    expect(dataWritesOpen(apiEnv({ ...env, NODE_ENV: "development" }))).toBe(true);
   });
 
   it("reads but refuses to write where the writes are closed: 403", async () => {

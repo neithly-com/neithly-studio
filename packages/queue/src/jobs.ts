@@ -25,7 +25,7 @@ export function defineJob<Schema extends z.ZodType>(name: string, schema: Schema
   type Payload = z.input<Schema>;
   type Data = z.output<Schema>;
   // As a Job type, so that BullMQ can tell the names of the jobs from a data type yet unknown.
-  type DataJob = Job<Payload, void, string>;
+  type DataJob = Job<Payload, void>;
 
   return {
     /** The queue of this kind of job, and how to add one to it. */

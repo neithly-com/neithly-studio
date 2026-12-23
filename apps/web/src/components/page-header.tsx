@@ -2,19 +2,24 @@ import { Drawer } from "@base-ui/react/drawer";
 import type { PlaceColor } from "@repo/schemas";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRight, Menu } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DesktopDownloadButton } from "#src/components/desktop-download";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
 import { PageProjectStatus } from "#src/components/project-status";
+import { ReadOnlyMark } from "#src/components/read-only-mark";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { isProduction } from "#src/lib/environment";
 import {
   type EnvironmentPlace,
   type EnvironmentSlugs,
+  homeLink,
   overviewLink,
   projectLink,
   runsLink,
@@ -51,13 +56,20 @@ export function projectCrumb(
 /**
  * The crumbs of a page of an environment: its project › the switch of its environment, then
  * `tail`, the page. A name not read yet says what it stands for; an environment the projects, once
- * read, do not have says it is not there, as the heading of its page and the title of its tab do.
+ * read, do not have says it is not there, as the heading of its page and the title of its tab do,
+ * and nothing is under it: the crumbs stop there.
  */
 export function environmentCrumbs(
   ids: EnvironmentPlace,
   names: { project?: string | undefined; environment?: string | undefined; missing: boolean },
   ...tail: Crumb[]
 ): Crumb[] {
+  if (names.missing && names.project === undefined) {
+    return [
+      { label: i18n.t("common:nav.projects"), link: homeLink() },
+      { label: i18n.t("common:missing.project") },
+    ];
+  }
   const environment =
     names.environment ??
     (names.missing ? i18n.t("common:missing.environment") : i18n.t("common:words.environment"));
@@ -68,7 +80,7 @@ export function environmentCrumbs(
       link: overviewLink(ids),
       ...(names.environment === undefined ? {} : { switch: ids }),
     },
-    ...tail,
+    ...(names.missing ? [] : tail),
   ];
 }
 
@@ -111,7 +123,6 @@ export function PageHeader({
   local?: boolean;
 }) {
   const { t } = useTranslation("shell");
-  const trail = crumbs.length > 1;
   return (
     // Opaque: a blur would be computed again on every frame of a scroll, for a shade hardly seen.
     // What it holds is always in sight: the scroll padding of the page, which keeps what the
@@ -139,14 +150,15 @@ export function PageHeader({
         >
           <Menu aria-hidden />
         </Drawer.Trigger>
-        {!trail && <div className="flex-1" />}
+        {/* The crumbs and, at their right, the help of the page: one group that takes the free room,
+            so that the « ? » stays against the last crumb and never among the badges (R1). */}
         {/* On a touch screen, where `calc-size()` is not known, a name cut to 24 px has a target
             that sticks out 10 px on each side: on a phone, past the gap of 8 px, it would take the
             last pixels of the button before it. */}
-        {trail && (
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <nav
             aria-label={t("breadcrumb")}
-            className="min-w-0 flex-1 max-md:pointer-coarse:not-supports-[width:calc-size(auto,size)]:ml-[calc(11px-0.5rem)]"
+            className="min-w-0 max-md:pointer-coarse:not-supports-[width:calc-size(auto,size)]:ml-[calc(11px-0.5rem)]"
           >
             <ol className="flex min-w-0 items-center gap-1 text-sm">
               {crumbs.map((crumb, index) => {
@@ -204,35 +216,36 @@ export function PageHeader({
                         <span className="block truncate">{crumb.label}</span>
                       </Link>
                     ) : (
-                      <span
+                      <CutText
                         aria-current={last ? "page" : undefined}
                         title={title}
                         className={cn("truncate", last && "font-medium")}
                       >
                         {crumb.label}
-                      </span>
+                      </CutText>
                     )}
                   </li>
                 );
               })}
             </ol>
           </nav>
-        )}
+          <HelpButton />
+        </div>
         {/* Production stands out on every page of it; another environment is named by the switch. */}
         {environment && isProduction(environment.name) && (
-          <span
-            title={t("environmentNamed", { name: environment.name })}
-            className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase"
-          >
-            {t("productionMark")}
-          </span>
+          <Tooltip content={t("environmentNamed", { name: environment.name })}>
+            <span className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase">
+              {t("productionMark")}
+            </span>
+          </Tooltip>
         )}
         <PageProjectStatus local={local} />
-        <HelpButton />
+        <ReadOnlyMark />
         {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
         {actions && (
           <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
         )}
+        <DesktopDownloadButton />
       </div>
     </header>
   );
@@ -261,6 +274,7 @@ export function HeaderAction({
     buttonVariants({ variant: "outline", size: "sm" }),
     "hit-area max-md:size-8 max-md:px-0 pointer-coarse:h-8",
   );
+  const reason = useId();
   const content = (
     <>
       {icon}
@@ -271,11 +285,21 @@ export function HeaderAction({
     // `aria-disabled`, not `disabled`: the keyboard still reaches it, and its reason is read with
     // it. Off, it takes no pointer: the reason shows on hover through what wraps it.
     return (
-      <span title={unavailable} className="inline-flex">
-        <button type="button" aria-disabled="true" title={unavailable} className={className}>
-          {content}
-        </button>
-      </span>
+      <Tooltip content={unavailable}>
+        <span className="inline-flex">
+          <button
+            type="button"
+            aria-disabled="true"
+            aria-describedby={reason}
+            className={className}
+          >
+            {content}
+          </button>
+          <span id={reason} className="sr-only">
+            {unavailable}
+          </span>
+        </span>
+      </Tooltip>
     );
   }
   return (

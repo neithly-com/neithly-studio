@@ -2,14 +2,17 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 
+import { KEPT_PROBLEMS } from "./call-problems";
 import { type Json, readable } from "./codec";
 import type { WorkflowDb } from "./context";
 import { readInstances } from "./instances";
+import { MASK, masked, SECRET_KEYS } from "./steps";
 import {
   wfEventOccurrences,
   wfEvents,
   wfRuns,
   wfSteps,
+  wfSyncFailures,
   wfTurns,
   wfWorkflows,
   wfWorkflowVersions,
@@ -34,7 +37,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 22;
+export const ADMIN_REVISION = 27;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -103,7 +106,23 @@ export const ADMIN_FEATURES = [
   "variables",
   // Revision 22: the statistics count the workflows run in the request too (`wf.sync_counts`).
   "stats.requests",
+  // Revision 23: the columns the code marks private (`privateColumn(…)`), which the console hides by
+  // default (`tables[].columns[].private`).
+  "tables.private",
+  // Revision 24: the filters of the rows may be grouped (`{ "any": [...] }`, `{ "all": [...] }`).
+  "rows.groups",
+  // Revision 25: the calls of the workflows run in the request over the last hours, and why the
+  // last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
+  // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
+  "calls",
 ] as const;
+
+/**
+ * Revision 26: the route that changes the role of a person who signs in to the APIs, or blocks them
+ * (`/admin/v1/people`). Revision 27: the test mode calls a route as one of them (`as`). Served, and
+ * listed, only where the project has such people.
+ */
+export const PEOPLE_FEATURES = ["people", "test.as"] as const;
 
 /** Revision 8: the sizes of the buckets the statistics count in, in seconds. */
 export const STAT_BUCKETS = { "5m": 300, "1h": 3600, "1d": 86_400 } as const;
@@ -203,6 +222,32 @@ const listOf = <Item>(value: Item | readonly Item[] | undefined) =>
 const durationOf = (runs: { createdAt: unknown; finishedAt: unknown }) =>
   sql<number>`(extract(epoch from coalesce(${runs.finishedAt}, now()) - ${runs.createdAt}) * 1000)`;
 
+/** A string of the text of a jsonb, its quotes apart. */
+const CHARS = `(?:[^"\\\\]|\\\\.)*`;
+/** A key that says a secret, with its colon. */
+const SECRET_KEY = `"${CHARS}(?:${SECRET_KEYS})${CHARS}": `;
+
+/**
+ * The input of a run as a search reads it: nothing `masked` hides, or a search would give it away
+ * letter by letter. An object or a list under a secret key takes what follows it out of the search.
+ */
+function searchedInput(input: unknown) {
+  const replaced = (text: SQL, pattern: string, by: string) =>
+    sql`regexp_replace(${text}, ${pattern}, ${by}, 'gi')`;
+  let text = sql`${input}::text`;
+  text = replaced(text, `(${SECRET_KEY})[{\\[].*$`, `\\1"${MASK}"`);
+  text = replaced(text, `(${SECRET_KEY})("${CHARS}"|[^",{}\\[\\]]+)`, `\\1"${MASK}"`);
+  // An address without its credentials, its query and its fragment.
+  text = replaced(text, `("https?://)(?:[^"/?#\\\\]|\\\\.)*@`, "\\1");
+  return replaced(text, `("https?://[^"?#]*)[?#]${CHARS}"`, `\\1"`);
+}
+
+/**
+ * An input or a payload as the admin API shows it: what it was given is kept whole, for a replay,
+ * and the secrets it names are masked for whoever reads.
+ */
+const shownInput = (stored: unknown) => masked(readable(stored)) as Json;
+
 /** The conditions of a filter on wf.runs, but those of the dimension a facet counts by. */
 function conditionsOf(filter: RunConditions, but?: "workflow" | "status" | "version") {
   const conditions: SQL[] = [];
@@ -238,7 +283,8 @@ function conditionsOf(filter: RunConditions, but?: "workflow" | "status" | "vers
     conditions.push(sql`${wfRuns.error}::text ilike ${contains(filter.error)}`);
   }
   if (filter.input !== undefined) {
-    conditions.push(sql`${wfRuns.input}::text ilike ${contains(filter.input)}`);
+    // Among what is shown: a search that reached the secrets would give them away, letter by letter.
+    conditions.push(sql`${searchedInput(wfRuns.input)} ilike ${contains(filter.input)}`);
   }
   if (filter.step !== undefined) {
     conditions.push(
@@ -420,6 +466,7 @@ export function createAdmin(
     commit = null,
     test = false,
     instance = { id: randomUUID(), startedAt: new Date() },
+    people = false,
   }: {
     app: AdminApp;
     branch?: string | null;
@@ -433,6 +480,8 @@ export function createAdmin(
      * sends its breakpoints again after it.
      */
     instance?: { id: string; startedAt: Date };
+    /** Revision 26: whether people sign in to the APIs, whose access the app then changes. */
+    people?: boolean;
   },
 ) {
   const { startedAt } = instance;
@@ -444,7 +493,7 @@ export function createAdmin(
         api: "admin" as const,
         version: 1 as const,
         revision: ADMIN_REVISION,
-        features: [...ADMIN_FEATURES],
+        features: [...ADMIN_FEATURES, ...(people ? PEOPLE_FEATURES : [])],
         limits: { runs: MAX_RUNS, steps: MAX_STEPS },
         now: clock,
         app: { id: app.id },
@@ -493,7 +542,7 @@ export function createAdmin(
         emissions: ordered.map((row) => ({
           ...row,
           seq: Number(row.seq),
-          payload: readable(row.payload),
+          payload: shownInput(row.payload),
         })),
         last: ordered.at(-1)?.seq ?? after ?? null,
       };
@@ -695,6 +744,93 @@ export function createAdmin(
     },
 
     /**
+     * Revision 25: the calls of each workflow run in the request in the last `RECENT_HOURS` hours,
+     * with the last one that was refused or failed. Counted by 5 minutes: those of the bucket the
+     * window starts in are in it.
+     */
+    async calls() {
+      const { rows } = await db.execute<{
+        since: string;
+        slug: string | null;
+        completed: number;
+        refused: number;
+        failed: number;
+        problem_at: string | null;
+        problem_status: number | null;
+        last_failed: string | null;
+      }>(sql`
+        with recent as (select now() - make_interval(hours => ${RECENT_HOURS}::int) as since),
+        counted as (
+          select c.slug, sum(c.completed)::int as completed, sum(c.refused)::int as refused,
+            sum(c.failed)::int as failed, max(c.at) filter (where c.failed > 0) as failed_at
+          from wf.sync_counts c, recent
+          where c.at > recent.since - interval '5 minutes'
+          group by c.slug
+        )
+        select recent.since, c.slug, c.completed, c.refused, c.failed,
+          p.at as problem_at, p.status as problem_status,
+          -- A failure the refusals after it pushed out of the kept calls: its 5 minutes are known.
+          coalesce(f.at, c.failed_at) as last_failed
+        from recent
+        left join counted c on true
+        left join lateral (
+          select at, status from wf.sync_failures
+          where slug = c.slug and at >= recent.since
+          order by at desc, id desc limit 1
+        ) p on true
+        left join lateral (
+          select at from wf.sync_failures
+          where slug = c.slug and at >= recent.since and not (status between 400 and 499)
+          order by at desc, id desc limit 1
+        ) f on true
+        order by c.slug
+      `);
+      return {
+        hours: RECENT_HOURS,
+        since: toDate(rows[0]?.since),
+        /** Those called in the window, by slug. */
+        workflows: rows.flatMap((row) =>
+          row.slug === null
+            ? []
+            : [
+                {
+                  slug: row.slug,
+                  completed: row.completed,
+                  refused: row.refused,
+                  failed: row.failed,
+                  lastProblem:
+                    row.problem_at === null || row.problem_status === null
+                      ? null
+                      : { at: toDate(row.problem_at), status: row.problem_status },
+                  lastFailedAt: toDate(row.last_failed),
+                },
+              ],
+        ),
+      };
+    },
+
+    /**
+     * Revision 25: the last calls of a workflow run in the request that were refused or failed,
+     * the newest first, however long ago: those the engine keeps.
+     */
+    async callProblems(workflow: string) {
+      const problems = await db
+        .select({
+          id: wfSyncFailures.id,
+          at: wfSyncFailures.at,
+          status: wfSyncFailures.status,
+          message: wfSyncFailures.message,
+          traceId: wfSyncFailures.traceId,
+        })
+        .from(wfSyncFailures)
+        .where(eq(wfSyncFailures.slug, workflow))
+        .orderBy(desc(wfSyncFailures.at), desc(wfSyncFailures.id))
+        // Two calls that end at once may leave one more than is kept, until the next one.
+        .limit(KEPT_PROBLEMS);
+      return { problems };
+    },
+
+    /**
      * Revision 8: the runs started in each bucket of a window, by workflow and by how they ended
      * so far. On the indexes of the runs by start: those of the window, never the whole table.
      */
@@ -721,42 +857,37 @@ export function createAdmin(
         bucket: number;
         completed: number;
         failed: number;
+        refused: number;
       }>(sql`
         select c.slug as workflow, ${bucketOf(window, sql`c.at`)} as bucket,
-          sum(c.completed)::int as completed, sum(c.failed)::int as failed
+          sum(c.completed)::int as completed, sum(c.failed)::int as failed,
+          sum(c.refused)::int as refused
         from wf.sync_counts c
         where c.at >= ${window.from.toISOString()}
           and c.at < ${window.to.toISOString()}
           ${ofSlugs(filter.workflow)}
         group by 1, 2
       `);
-      const workflows = new Map<string, Record<RunOutcome, number[]>>();
+      const workflows = new Map<string, Record<RunOutcome | "refused", number[]>>();
+      const countsOf = (slug: string) => {
+        const counts = workflows.get(slug) ?? {
+          completed: zeros(window),
+          failed: zeros(window),
+          cancelled: zeros(window),
+          unfinished: zeros(window),
+          refused: zeros(window),
+        };
+        workflows.set(slug, counts);
+        return counts;
+      };
       for (const row of rows) {
-        let counts = workflows.get(row.workflow);
-        if (!counts) {
-          counts = {
-            completed: zeros(window),
-            failed: zeros(window),
-            cancelled: zeros(window),
-            unfinished: zeros(window),
-          };
-          workflows.set(row.workflow, counts);
-        }
-        addTo(counts[outcomeOf(row.status)], row.bucket, row.runs);
+        addTo(countsOf(row.workflow)[outcomeOf(row.status)], row.bucket, row.runs);
       }
       for (const row of requests.rows) {
-        let counts = workflows.get(row.workflow);
-        if (!counts) {
-          counts = {
-            completed: zeros(window),
-            failed: zeros(window),
-            cancelled: zeros(window),
-            unfinished: zeros(window),
-          };
-          workflows.set(row.workflow, counts);
-        }
+        const counts = countsOf(row.workflow);
         addTo(counts.completed, row.bucket, row.completed);
         addTo(counts.failed, row.bucket, row.failed);
+        addTo(counts.refused, row.bucket, row.refused);
       }
       return {
         from: window.from,
@@ -1074,7 +1205,7 @@ export function createAdmin(
       const { run } = row;
       return {
         ...runOf({ ...run, workflow: row.workflow }),
-        input: readable(run.input),
+        input: shownInput(run.input),
         output: readable(run.output),
         error: readable(run.error),
         /** Running: the worker holds it until then, and another takes it over after. */
@@ -1133,10 +1264,12 @@ export function createAdmin(
         status: step.status,
         attempts: step.attempts,
         interruptions: step.interruptions,
-        input: readable(step.input),
+        input: shownInput(step.input),
         output: readable(step.output),
         error: readable(step.error),
         wakeAt: step.wakeAt,
+        /** A sleep or a wait the test mode cut short: when it was to wake. */
+        plannedWakeAt: step.plannedWakeAt,
         startedAt: step.startedAt,
         finishedAt: step.finishedAt,
         /** A wait: the event it expects, what its payload must hold, the emission that came. */

@@ -1,6 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type {
   DbCondition,
+  DbConditionGroup,
   DbConditionInput,
   DbConnective,
   DbOperation,
@@ -16,9 +17,18 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
+import {
+  codeOf,
+  flatConditions,
+  MAX_GROUP_DEPTH,
+  Refusal,
+  startingName,
+  valueOfCode,
+} from "@repo/element-index";
+import { Braces, ChevronDown, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
+  type DragEvent,
   Fragment,
   type ReactNode,
   useId,
@@ -29,17 +39,24 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import type { KnownEvent } from "#src/components/organigram/add-part-menu";
+import type { KnownEvent, KnownWorkflow } from "#src/components/organigram/add-part-menu";
 import { canBeAForm, ConditionForm } from "#src/components/organigram/condition-form";
 import {
   ANY_FIELD,
   type Complete,
   type CompleteAt,
+  type DiagnoseAt,
   type Place,
   useFieldsOf,
 } from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
-import { GroupBody, GroupHeading, useGroupOpen } from "#src/components/organigram/group-heading";
+import {
+  GroupBody,
+  GroupHeading,
+  ParameterGroup,
+  useGroupOpen,
+} from "#src/components/organigram/group-heading";
+import { MissingRowNotice } from "#src/components/organigram/missing-row";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -57,6 +74,7 @@ import {
   fitsType,
   parameterValueType,
   type ValueType,
+  hasOwnFields,
 } from "#src/components/organigram/value-types";
 import {
   type BuilderMode,
@@ -67,26 +85,37 @@ import {
   ARITHMETIC,
   type Piece,
 } from "#src/components/organigram/virtual-builder";
+import { type Level, levelAt, moved, samePath } from "#src/components/organigram/where-layout";
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
+import { Combobox } from "#src/components/ui/combobox";
 import { FieldDescription, FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
+import { TypeBadge } from "#src/components/ui/type-badge";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { soughtById } from "#src/lib/data/sought-by-id";
+import { useCanWrite } from "#src/lib/rights";
+import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 // The values of a part in its drawer (V3-valeur): the condition of an if, what an emission sends,
 // what a wait matches, what an HTTP step sends, what a database step reads and writes. Each value is a reference to a name the code has
 // there, a fixed value, or an expression; the writer checks it and writes it in the code.
 
-/** A name the code has; the whole input with what each of its fields holds, in words. */
-export type OfferedName = ScopeName & { fieldTypes?: Readonly<Record<string, string>> };
+/** A name the code has; the whole input or the signed-in user with what each field holds, in words. */
+export type OfferedName = ScopeName & {
+  fieldTypes?: Readonly<Record<string, string>>;
+  /** The table it holds a row of, and its columns. */
+  row?: { table: string; fields: readonly string[] };
+};
 
 /** What the drawer knows of the file around a part, for its values. */
 export interface ValuesContext {
@@ -113,8 +142,14 @@ export interface ValuesContext {
   tables?: readonly KnownTable[] | undefined;
   /** The events of the application an « Émettre » can send instead of its own. */
   events?: readonly KnownEvent[] | undefined;
+  /** The other applications of the project an HTTP call can be made to (G30). */
+  applications?: readonly KnownApplication[] | undefined;
+  /** The workflows of the application a « Lancer un workflow » can launch instead of its own. */
+  workflows?: readonly KnownWorkflow[] | undefined;
   /** What TypeScript proposes in an expression, at the first of its places the writer takes. */
   completeAt?: CompleteAt | undefined;
+  /** What TypeScript refuses in the code of a block or a step, at its place. */
+  diagnoseAt?: DiagnoseAt | undefined;
   /** Opens the Code view at a value, at the first of its places the writer takes. */
   showAt?: ShowAt | undefined;
 }
@@ -126,6 +161,16 @@ export interface ValuesContext {
 export interface ColumnFacts {
   required?: true | undefined;
   filled?: true | undefined;
+  /** No two rows share it: its primary key, or unique by itself. */
+  key?: boolean | undefined;
+}
+
+/** Another application of the project, as the list of an HTTP call names it. */
+export interface KnownApplication {
+  slug: string;
+  name: string;
+  /** What it is made with (« FastAPI »), once its code was read. */
+  framework?: string | undefined;
 }
 
 /** A table of the project, as a file imports it: `ordersTable` from `@repo/db`. */
@@ -165,8 +210,8 @@ type ListType = "choices" | "texts" | "numbers";
  */
 type ListOf = { values: readonly string[] } | "texts" | "numbers" | "none";
 
-/** What a list compared with a column holds, by the type of the column. */
-function listOfColumn(column: ValueType | undefined): ListOf {
+/** What a list holds, by the type of its field, or of the column it is compared with. */
+export function listOfColumn(column: ValueType | undefined): ListOf {
   if (column?.type === "enum" && column.values && column.values.length > 0) {
     return { values: column.values };
   }
@@ -330,10 +375,12 @@ const DATE_OF = /^new Date\(\s*(["'])(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)
 const dateField = (code: string) => momentField(DATE_OF.exec(code.trim())?.[2] ?? "");
 
 const MODES: readonly Mode[] = ["reference", "fixed", "expression"];
+/** The ways to give the list of a loop. */
+const LIST_MODES: readonly Mode[] = ["reference", "expression"];
 
 /** Where a name comes from, as its group in the list of references. */
 const ORIGINS: Record<ScopeName["origin"], string> = wordsOf(
-  ["input", "parameter", "step", "wait", "loop", "variable", "module"],
+  ["input", "user", "parameter", "step", "wait", "loop", "variable", "module"],
   (origin) => i18n.t(`parts:origins.${origin}`),
 );
 
@@ -352,6 +399,10 @@ interface Suggestion {
   dimmed?: true;
   /** A field of the name above it (`input.customer_id`): drawn in a sub-list under it. */
   nested?: true;
+  /** The name it is a field of, that opens or shuts the sub-list. */
+  parent?: string;
+  /** Has fields under it: a chevron at the end of its row opens them. */
+  expandable?: true;
 }
 
 /** Suggestions under a label; an empty label, a list of one group. */
@@ -372,21 +423,32 @@ function referenceGroups(
 ) {
   const groups = new Map<string, Suggestion[]>();
   for (const name of names) {
-    const group = ORIGINS[name.origin];
+    // A row has a group of its own, named after it: its columns read under it.
+    const of = name.row && i18n.t("parts:origins.row", name.row);
+    const group = of ? `${name.name} · ${of}` : ORIGINS[name.origin];
     const items = groups.get(group) ?? [];
-    items.push({ value: name.name, hint: name.type });
+    const head: Suggestion = { value: name.name, hint: of ?? name.type };
+    items.push(head);
     const listed = new Set<string>();
-    const indexed = name.origin === "input" && name.whole ? inputFields : [];
-    for (const reference of [
-      ...indexed.map((field) => `${name.name}.${field}`),
-      ...(fields.get(name.name) ?? []),
-    ]) {
+    const indexed =
+      name.origin === "input" && name.whole
+        ? inputFields
+        : name.origin === "user"
+          ? Object.keys(name.fieldTypes ?? {})
+          : [];
+    // A text, a number or a list has no field of its own: `id.length` is no data of the run.
+    const known = hasOwnFields(name.type) ? (fields.get(name.name) ?? []) : [];
+    const columns = name.row?.fields ?? [];
+    const own = [...indexed, ...columns].map((field) => `${name.name}.${field}`);
+    for (const reference of [...own, ...known]) {
       if (listed.has(reference)) continue;
       listed.add(reference);
+      head.expandable = true;
       items.push({
         value: reference,
         hint: name.fieldTypes?.[reference.slice(name.name.length + 1)],
         nested: true,
+        parent: name.name,
       });
     }
     groups.set(group, items);
@@ -598,9 +660,12 @@ function NamesField({
   onBlur,
   inputRef,
   openOnClick = false,
+  startOpen = false,
   ...input
 }: {
   groups: readonly SuggestionGroup[];
+  /** Its list open from the start: a menu to choose in, as soon as it is shown. */
+  startOpen?: boolean;
   /** A click in the field opens the whole list: names to pick among, rather than to type. */
   openOnClick?: boolean;
   value: string;
@@ -611,21 +676,34 @@ function NamesField({
   onBlur?: () => void;
   inputRef?: React.Ref<HTMLInputElement>;
 } & Omit<React.ComponentProps<"input">, "value" | "onChange" | "onKeyDown" | "onBlur" | "ref">) {
+  const { t } = useTranslation("parts");
   const filter = Autocomplete.useFilter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const highlighted = useRef<Suggestion | undefined>(undefined);
   // Opened over a name already there, the list shows them all: they are looked for, not that one.
   const [typing, setTyping] = useState(false);
   const query = typing ? value.trim() : "";
+  // The names whose fields are open: shut at first, the list is of names; typing looks in them too.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (name: string) =>
+    setOpened((now) => {
+      const next = new Set(now);
+      if (!next.delete(name)) next.add(name);
+      return next;
+    });
   const shown = useMemo(
     () =>
       groups
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) => filter.contains(item, query, (one) => one.value)),
+          items: group.items.filter(
+            (item) =>
+              (query !== "" || item.parent === undefined || opened.has(item.parent)) &&
+              filter.contains(item, query, (one) => one.value),
+          ),
         }))
         .filter((group) => group.items.length > 0),
-    [groups, query, filter],
+    [groups, query, filter, opened],
   );
   if (!groups.some((group) => group.items.length > 0)) {
     return (
@@ -701,18 +779,41 @@ function NamesField({
                           menuItem,
                           "mx-1 flex justify-between gap-3 px-2 font-mono text-xs",
                           item.dimmed && "opacity-50",
-                          item.nested && "ml-4 border-l pl-2",
+                          item.nested && "ml-4 pl-4",
                         )}
                       >
-                        {/* The name comes first (feedback p. 15): whole, a long type giving way
-                            to it, said whole in its title. */}
+                        {/* The name comes first and whole (feedback p. 15, #516): a long type gives way to it,
+                            its badge says it whole when it is cut. */}
                         <span className="max-w-[80%] shrink-0 truncate">{item.value}</span>
-                        {item.hint && (
-                          <span
-                            title={item.hint}
-                            className="min-w-0 truncate text-right text-muted-foreground"
-                          >
-                            {item.hint}
+                        {(item.hint || item.expandable) && (
+                          <span className="ml-auto flex min-w-0 items-center gap-1.5">
+                            {item.hint && <TypeBadge type={item.hint} className="max-w-40" />}
+                            {item.expandable && (
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                aria-expanded={opened.has(item.value)}
+                                aria-label={t(
+                                  opened.has(item.value) ? "references.hide" : "references.show",
+                                  { name: item.value },
+                                )}
+                                // The field keeps the focus, and the name is not picked.
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggle(item.value);
+                                }}
+                                className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent-foreground/10 hover:text-foreground"
+                              >
+                                <ChevronDown
+                                  aria-hidden
+                                  className={cn(
+                                    "size-3.5 transition-transform",
+                                    opened.has(item.value) ? "rotate-180" : "-rotate-90",
+                                  )}
+                                />
+                              </button>
+                            )}
                           </span>
                         )}
                       </Autocomplete.Item>
@@ -728,6 +829,12 @@ function NamesField({
   );
 }
 
+/** The values picked of a list, in order: a reader sees them with no cross to take one off. */
+function ValuesPicked(props: ComponentProps<typeof MultiCombobox>) {
+  const canWrite = useCanWrite();
+  return <MultiCombobox {...props} readOnly={!canWrite} />;
+}
+
 /**
  * A value: a reference to a name the code has there (picked in a list, or typed), a fixed value
  * of a type, or an expression. What is typed is written when its field is left or on Entrée, a
@@ -739,9 +846,11 @@ function NamesField({
  */
 export function ValueEditor({
   label,
+  tag,
   value,
   expected,
   list,
+  modes = MODES,
   names,
   inputFields,
   hint: given,
@@ -749,8 +858,20 @@ export function ValueEditor({
   complete,
   onShowCode,
   onCommit,
+  action,
+  listOnClick = true,
 }: {
+  /**
+   * A click in the field of a reference opens its whole list. A side of a comparison turns it off:
+   * the list would cover the comparison under it, and the first click on that would only land on
+   * the list.
+   */
+  listOnClick?: boolean;
   label: string;
+  /** A word on it at the right of its label: « Obligatoire ». */
+  tag?: string | undefined;
+  /** At the end of its head, after the kind of value: the trash can that takes it off. */
+  action?: ReactNode;
   /** What the code says; none for a value still to give. */
   value: Value | undefined;
   /**
@@ -761,6 +882,8 @@ export function ValueEditor({
   expected?: ValueType | undefined;
   /** What the list holds, when the value is one: given as fixed values, they are checked or typed. */
   list?: ListOf | undefined;
+  /** The kinds of value offered; all of them by default. */
+  modes?: readonly Mode[];
   names: readonly OfferedName[];
   inputFields: readonly string[];
   hint?: ReactNode;
@@ -806,7 +929,10 @@ export function ValueEditor({
         throw failure;
       }
     },
-    onSync: () => {
+    onSync: (reading, typedSince) => {
+      // Typed since the write the code now reads: kept, to be written in turn.
+      const input = inputFrom(mode, drafts);
+      if (reading && touched && typedSince(typeof input === "object" ? keyOf(input) : "")) return;
       const read = draftsOf(value, expected, list);
       const waiting = checked !== undefined && keyOf(listInput(checked)) !== current;
       setMode(modeOf(value, expected, list));
@@ -869,11 +995,10 @@ export function ValueEditor({
     }
   };
   /** Written at once; a value still to give waits for its button, to be given with the others. */
-  const check = (choice: string, on: boolean) => {
+  const pick = (picked: readonly string[]) => {
     if (typeof list !== "object") return;
-    const choices = list.values.filter((one) =>
-      one === choice ? on : drafts.choices.includes(one),
-    );
+    // Written in the order of the list, whatever the order they were picked in.
+    const choices = list.values.filter((one) => picked.includes(one));
     const next = { ...drafts, choices };
     setDrafts(next);
     setError(undefined);
@@ -916,24 +1041,34 @@ export function ValueEditor({
           htmlFor={id}
           className="text-xs font-medium text-muted-foreground"
         >
-          {label}
+          {label}{" "}
+          {tag !== undefined && (
+            <span className="ml-0.5 rounded-md border bg-muted px-1.5 py-px text-[0.6875rem] text-foreground">
+              {tag}
+            </span>
+          )}
         </label>
-        <Segmented
-          label={t("value.kindOf", { name: label })}
-          size="sm"
-          value={mode}
-          options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
+        {action}
+      </div>
+      {/* The whole width of the drawer, as the other choices of a setting. */}
+      <Segmented
+        fill
+        label={t("value.kindOf", { name: label })}
+        size="sm"
+        value={mode}
+        options={modes
+          .filter((one) => list !== "none" || one !== "fixed")
+          .map((value) => ({
             value,
             label: t(`value.modes.${value}`),
           }))}
-          disabled={disabled}
-          onChange={(next) => {
-            setMode(next);
-            setTouched(false);
-            setError(undefined);
-          }}
-        />
-      </div>
+        disabled={disabled}
+        onChange={(next) => {
+          setMode(next);
+          setTouched(false);
+          setError(undefined);
+        }}
+      />
       {mode === "reference" && (
         <NamesField
           {...field}
@@ -941,7 +1076,7 @@ export function ValueEditor({
           value={drafts.reference}
           placeholder={t("value.choose")}
           className="font-mono"
-          openOnClick
+          openOnClick={listOnClick}
           onChange={(next) => draft({ reference: next })}
           onPick={(next) => write({ reference: next })}
           onKeyDown={keys}
@@ -957,30 +1092,30 @@ export function ValueEditor({
       )}
       {mode === "fixed" && typeof list === "object" && (
         <div className="flex flex-col items-start gap-2">
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-            {list.values.map((choice) => (
-              <label key={choice} className="flex items-center gap-2 font-mono text-xs">
-                <Checkbox
-                  checked={drafts.choices.includes(choice)}
-                  disabled={disabled}
-                  aria-invalid={field["aria-invalid"]}
-                  aria-describedby={field["aria-describedby"]}
-                  onChange={(event) => check(choice, event.target.checked)}
-                  onKeyDown={keys}
-                />
-                {choice}
-              </label>
-            ))}
-          </div>
+          <ValuesPicked
+            mono
+            className="w-full"
+            disabled={disabled}
+            aria-label={tag === undefined ? label : `${label} ${tag}`}
+            aria-invalid={field["aria-invalid"]}
+            aria-describedby={field["aria-describedby"]}
+            placeholder={t("value.chooseSome")}
+            options={list.values.map((choice) => ({ value: choice }))}
+            value={drafts.choices}
+            onValueChange={pick}
+            onKeyDown={keys}
+          />
           {value === undefined && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled || busy}
-              onClick={() => write(inputFrom("fixed", drafts))}
-            >
-              {t("value.confirm")}
-            </Button>
+            <WritersOnly>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled || busy}
+                onClick={() => write(inputFrom("fixed", drafts))}
+              >
+                {t("value.confirm")}
+              </Button>
+            </WritersOnly>
           )}
         </div>
       )}
@@ -1083,6 +1218,7 @@ export function ValueEditor({
           )}
           {drafts.type === "boolean" && (
             <Segmented
+              fill
               label={t("value.yesOrNo", { name: label })}
               size="sm"
               value={drafts.boolean}
@@ -1132,27 +1268,45 @@ export function ValueEditor({
 const AGGREGATES = ["sum", "avg", "min", "max"] as const;
 
 /**
- * The condition of an If: a form of comparisons when the code is one the form can say, with a
- * switch to the code; the code alone else (#518).
+ * The condition of an If: a form of comparisons when the code is one the form can say, shown
+ * first, with a switch to the code; the code alone else (#518).
  */
 function IfCondition({
   test,
   disabled,
   editor,
+  names,
+  inputFields,
+  complete,
+  onShowCode,
   onWrite,
+  notice,
+  loop = false,
 }: {
+  /** The condition of a loop, which no « Then » nor « Otherwise » follows (G25). */
+  loop?: boolean;
   test: Value;
   disabled: boolean;
   editor: ReactNode;
+  /** What TypeScript proposes in a side of a comparison: the same as in the code side. */
+  complete?: Complete | undefined;
+  onShowCode?: (() => void) | undefined;
+  /** The names a side of a comparison can refer to, as the value of the code side. */
+  names: readonly OfferedName[];
+  inputFields: readonly string[];
   onWrite: (code: string) => Promise<string | undefined>;
+  /** What is wrong with the condition, above it. */
+  notice?: ReactNode;
 }) {
   const { t } = useTranslation("parts");
-  const [view, setView] = useState<"form" | "code">("code");
   const form = canBeAForm(test.code);
+  // The form first, as the filter of a read (#518); the code when the form cannot say it.
+  const [view, setView] = useState<"form" | "code">("form");
   if (!form || view === "code") {
     return (
       <div className="flex flex-col gap-2">
         {form && <ViewSwitch view={view} onChange={setView} />}
+        {notice}
         {editor}
       </div>
     );
@@ -1160,8 +1314,40 @@ function IfCondition({
   return (
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
-      <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
-      <ConditionForm code={test.code} disabled={disabled} onWrite={onWrite} />
+      {notice}
+      <span className="text-xs text-muted-foreground">
+        {t(loop ? "loopHint" : "conditionHint")}
+      </span>
+      <ConditionForm
+        loop={loop}
+        code={test.code}
+        start={startingName(names)}
+        disabled={disabled}
+        onWrite={onWrite}
+        side={({ label, code, onCode }) => (
+          <ValueEditor
+            label={label}
+            value={valueOfCode(code)}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            complete={complete}
+            listOnClick={false}
+            onShowCode={onShowCode}
+            onCommit={async (input) => {
+              // Checked as the writer checks a value: a name known there, an expression.
+              let written: string;
+              try {
+                written = codeOf(input, names, label);
+              } catch (refusal) {
+                if (refusal instanceof Refusal) return refusal.message;
+                throw refusal;
+              }
+              return onCode(written);
+            }}
+          />
+        )}
+      />
     </div>
   );
 }
@@ -1189,13 +1375,113 @@ function ViewSwitch({
   );
 }
 
+/**
+ * What an insert that updates does when the row is there (#921): the column that finds it, and the
+ * columns it updates, each with the value the insert gives it. A clause written otherwise is
+ * shown as code by the caller.
+ */
+function ConflictForm({
+  keyColumn: key,
+  updated,
+  written,
+  known,
+  keys,
+  part,
+  disabled,
+  onEdit,
+}: {
+  keyColumn: string;
+  updated: readonly string[];
+  /** The columns the step writes: those it can update. */
+  written: readonly string[];
+  /** The columns of the table, when the index knows them. */
+  known: readonly string[];
+  /** Those no two rows share: Postgres refuses `ON CONFLICT` on any other. */
+  keys: readonly string[];
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  // The one written stays in the list, whatever it is: the field says what the code says.
+  const choices =
+    known.length > 0 ? known.filter((column) => column === key || keys.includes(column)) : [key];
+  const [error, setError] = useState<string>();
+  const send = async (nextKey: string, columns: string[]) => {
+    const refusal = await onEdit({
+      kind: "conflict-form",
+      ...part,
+      key: nextKey,
+      columns,
+      ...(known.length > 0 ? { known } : {}),
+    });
+    setError(refusal);
+    return refusal;
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <ChoiceSelect
+        searchable
+        label={t("conflict.key")}
+        value={key}
+        options={choices}
+        disabled={disabled}
+        className="w-48"
+        tone={() => "font-mono"}
+        onChoose={(next) => send(next, [...updated])}
+      />
+      <fieldset className="flex flex-col gap-1" disabled={disabled}>
+        <legend className="text-xs text-muted-foreground">{t("conflict.columns")}</legend>
+        {written.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("conflict.noColumn")}</p>
+        ) : (
+          <ValuesPicked
+            mono
+            disabled={disabled}
+            aria-label={t("conflict.columns")}
+            placeholder={t("conflict.pickColumns")}
+            options={written.map((column) => ({ value: column }))}
+            value={updated}
+            onValueChange={(next) =>
+              // In the order of the step's columns, whatever the order they were picked in.
+              void send(
+                key,
+                written.filter((one) => next.includes(one)),
+              )
+            }
+          />
+        )}
+      </fieldset>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+/** The red trash can that takes a field off, or gives up the one being added. */
+export function TrashButton({
+  label,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  disabled?: boolean | undefined;
+  onClick: () => void;
+}) {
+  return (
+    <IconButton label={label} data-take-off="" disabled={disabled} onClick={onClick}>
+      <Trash2 aria-hidden className="text-destructive" />
+    </IconButton>
+  );
+}
+
 /** How a list of fields names what it holds: fields, or the columns a database step writes. */
 interface FieldWords {
   add: string;
   name: string;
+  /** The trash can of a field being added, which gives it up. */
+  giveUp: string;
   takeOff: (name: string) => string;
   unnamed: string;
-  exists: string;
 }
 
 const FIELD_WORDS: FieldWords = {
@@ -1205,12 +1491,12 @@ const FIELD_WORDS: FieldWords = {
   get name() {
     return i18n.t("parts:fields.name");
   },
+  get giveUp() {
+    return i18n.t("parts:fields.giveUp");
+  },
   takeOff: (name) => i18n.t("parts:fields.remove", { name }),
   get unnamed() {
     return i18n.t("parts:fields.unnamed");
-  },
-  get exists() {
-    return i18n.t("parts:fields.exists");
   },
 };
 
@@ -1221,12 +1507,12 @@ const COLUMN_WORDS: FieldWords = {
   get name() {
     return i18n.t("parts:column");
   },
+  get giveUp() {
+    return i18n.t("parts:columns.giveUp");
+  },
   takeOff: (name) => i18n.t("parts:columns.remove", { name }),
   get unnamed() {
     return i18n.t("parts:chooseColumn");
-  },
-  get exists() {
-    return i18n.t("parts:columns.exists");
   },
 };
 
@@ -1234,6 +1520,8 @@ const COLUMN_WORDS: FieldWords = {
 type FocusTo =
   | { to: "name" }
   | { to: "add" }
+  /** The value of the field just chosen in the menu, still to write. */
+  | { to: "value" }
   /** The field just added, once its row is there. */
   | { to: "field"; name: string }
   /** The field taken off, once its row is gone: the next one, or the button that adds one. */
@@ -1253,7 +1541,6 @@ export function FieldsEditor({
   known,
   suggest = plainSuggestions,
   refuse,
-  startEmpty = false,
   fieldOf,
   names,
   inputFields,
@@ -1264,13 +1551,13 @@ export function FieldsEditor({
   disabled,
   completeFor,
   showFor,
-  action,
+  switcher,
   onSet,
 }: {
   label: string;
   fields: Fields | undefined;
-  /** Beside its title: the switch « Champs | JSON » of its group. */
-  action?: ReactNode;
+  /** Under its title, the width of the drawer: the switch « Champs | JSON » of its group. */
+  switcher?: ReactNode;
   /** How it names what it holds: fields, unless they are columns. */
   words?: FieldWords;
   /** The names the fields can take, offered first: those of the event. */
@@ -1279,11 +1566,6 @@ export function FieldsEditor({
   suggest?: (free: readonly string[]) => SuggestionGroup[];
   /** Why a name typed cannot be given a value, when it cannot: a column its table does not have. */
   refuse?: ((name: string) => string | undefined) | undefined;
-  /**
-   * A new field starts with no name rather than the first it can take: columns, whose first is
-   * often the id the database fills.
-   */
-  startEmpty?: boolean;
   /** The field of the schema a name is, when it is known: what its value's control is (P15). */
   fieldOf?: ((name: string) => ValueType | undefined) | undefined;
   /** Whether two names in other letters are the same: those of headers, which HTTP reads so. */
@@ -1308,7 +1590,9 @@ export function FieldsEditor({
   const addButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const focusTo = useRef<FocusTo | undefined>(undefined);
+  // The name typed in the menu of the field to add, then the field chosen there.
   const [adding, setAdding] = useState<string>();
+  const [chosen, setChosen] = useState<string>();
   // The field added, until the code is read again with it: its row stays until then.
   const [added, setAdded] = useState<string>();
   const [addBusy, setAddBusy] = useState(false);
@@ -1322,6 +1606,7 @@ export function FieldsEditor({
   if (added !== undefined && list.some((field) => field.name === added)) {
     setAdded(undefined);
     setAdding(undefined);
+    setChosen(undefined);
   }
   if (removing !== undefined && !list.some((field) => field.name === removing)) {
     setRemoving(undefined);
@@ -1343,9 +1628,19 @@ export function FieldsEditor({
         if (!target) return;
         focusTo.current = undefined;
         target.focus();
-        // The name offered, selected: one typed takes its place, never goes after it (`idtotal`,
-        // test of 2026-12-13).
+        // Selected, should it hold a name: one typed takes its place, never goes after it
+        // (`idtotal`, test of 2026-12-13).
         if (target instanceof HTMLInputElement) target.select();
+        return;
+      }
+      case "value": {
+        const adding = root.querySelector<HTMLElement>("[data-adding]");
+        if (!adding) return;
+        focusTo.current = undefined;
+        (
+          adding.querySelector<HTMLElement>("[data-value]") ??
+          adding.querySelector<HTMLElement>("input, select")
+        )?.focus();
         return;
       }
       case "field": {
@@ -1385,115 +1680,144 @@ export function FieldsEditor({
   };
   const cancel = () => {
     setAdding(undefined);
+    setChosen(undefined);
+    setError(undefined);
     focusTo.current = { to: "add" };
+  };
+  // A field chosen in the menu: one the object has is changed where it is, a new one gets its row.
+  const choose = (typed: string) => {
+    const name = typed.trim();
+    if (name === "") {
+      setError(words.unnamed);
+      return;
+    }
+    const there = list.find((field) => same(field.name, name));
+    if (there) {
+      setAdding(undefined);
+      setError(undefined);
+      focusTo.current = { to: "field", name: there.name };
+      return;
+    }
+    const refused = refuse?.(name);
+    setError(refused);
+    if (refused === undefined) {
+      setChosen(name);
+      focusTo.current = { to: "value" };
+    }
   };
   const waiting = addBusy || added !== undefined || removing !== undefined;
   const [open, toggle] = useGroupOpen("fields");
   return (
     <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <GroupHeading id={id} open={open} onToggle={toggle} action={action}>
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {label}
       </GroupHeading>
       <GroupBody id={id} open={open}>
+        {switcher}
         {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
         {fields && "code" in fields ? (
           <InCode code={fields.code} then={t("inCode.it")} />
         ) : (
           <>
             {list.map((field, index) => (
-              <div
-                key={field.name}
-                data-field={field.name}
-                className="flex items-start gap-1 rounded-md border p-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <ValueEditor
-                    label={field.name}
-                    value={field.value}
-                    expected={fieldOf?.(field.name)}
-                    names={names}
-                    inputFields={inputFields}
-                    disabled={disabled || removing === field.name}
-                    complete={completeFor?.(field.name)}
-                    onShowCode={showFor?.(field.name)}
-                    onCommit={(value) => onSet(field.name, value)}
-                  />
-                </div>
-                {!readOnly && (
-                  <IconButton
-                    label={words.takeOff(field.name)}
-                    data-take-off=""
-                    disabled={waiting || disabled}
-                    onClick={() =>
-                      void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
-                    }
-                  >
-                    <Trash2 aria-hidden className="text-destructive" />
-                  </IconButton>
-                )}
+              <div key={field.name} data-field={field.name} className="rounded-md border p-2">
+                {/* The trash can in the head of the value: the field runs under it. */}
+                <ValueEditor
+                  label={field.name}
+                  value={field.value}
+                  expected={fieldOf?.(field.name)}
+                  names={names}
+                  inputFields={inputFields}
+                  disabled={disabled || removing === field.name}
+                  complete={completeFor?.(field.name)}
+                  onShowCode={showFor?.(field.name)}
+                  onCommit={(value) => onSet(field.name, value)}
+                  action={
+                    !readOnly && (
+                      <TrashButton
+                        label={words.takeOff(field.name)}
+                        disabled={waiting || disabled}
+                        onClick={() =>
+                          void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
+                        }
+                      />
+                    )
+                  }
+                />
               </div>
             ))}
-            {adding !== undefined ? (
-              <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
-                <NamesField
-                  inputRef={nameInput}
-                  groups={suggest(free)}
-                  openOnClick
-                  value={adding}
-                  aria-label={words.name}
-                  placeholder={words.name}
-                  className="font-mono"
-                  readOnly={addBusy || added !== undefined}
-                  onChange={(name) => setAdding(name)}
-                  onKeyDown={(event, state) => {
-                    if (event.key === "Enter" && !state.highlighted) event.preventDefault();
-                    if (event.key === "Escape" && !waiting) {
-                      // Échap gives up the field, and leaves the drawer open.
-                      event.preventDefault();
-                      event.stopPropagation();
-                      cancel();
-                    }
-                  }}
+            {adding !== undefined && chosen === undefined ? (
+              // First the field, chosen in a menu: an object has a value to give for each.
+              <div className="flex flex-col gap-1.5 rounded-md border border-dashed p-2">
+                <div className="flex items-center gap-1">
+                  <NamesField
+                    inputRef={nameInput}
+                    groups={suggest(free)}
+                    openOnClick
+                    startOpen
+                    value={adding}
+                    aria-label={words.name}
+                    placeholder={words.name}
+                    className="font-mono"
+                    onChange={(name) => setAdding(name)}
+                    onPick={choose}
+                    onKeyDown={(event, state) => {
+                      if (event.key === "Enter" && !state.highlighted) {
+                        event.preventDefault();
+                        choose(adding);
+                      }
+                      if (event.key === "Escape") {
+                        // Échap gives up the field, and leaves the drawer open.
+                        event.preventDefault();
+                        event.stopPropagation();
+                        cancel();
+                      }
+                    }}
+                  />
+                  <TrashButton label={words.giveUp} onClick={cancel} />
+                </div>
+                {/* The value waits for its field, which says what it is: the block shows both at once. */}
+                <Input
+                  disabled
+                  placeholder={t("value.afterField")}
+                  aria-label={t("value.afterField")}
                 />
+              </div>
+            ) : chosen !== undefined ? (
+              // Then its value, in a row as those already there: its trash can gives it up.
+              // Not a `data-field` yet: the row of the field once written is the one focused then.
+              <div data-adding="" className="rounded-md border border-dashed p-2">
                 <ValueEditor
-                  // Its control follows the field named: it opens again on that of a boolean, a list
-                  // of values or a date once the name is one, whatever was typed for another.
-                  key={startOf(fieldOf?.(adding.trim())) ?? ""}
-                  label={adding.trim() || t("value.label")}
+                  // Its control follows the field chosen: that of a boolean, a list of values, a date.
+                  key={chosen}
+                  label={chosen}
                   value={undefined}
-                  expected={fieldOf?.(adding.trim())}
+                  expected={fieldOf?.(chosen)}
                   names={names}
                   inputFields={inputFields}
                   disabled={disabled || added !== undefined}
-                  complete={completeFor?.(adding.trim())}
+                  complete={completeFor?.(chosen)}
                   onCommit={async (value) => {
-                    const name = adding.trim();
-                    if (name === "") return words.unnamed;
-                    if (list.some((field) => same(field.name, name))) return words.exists;
-                    const refused = refuse?.(name);
-                    if (refused !== undefined) return refused;
                     setAddBusy(true);
                     try {
-                      const why = await onSet(name, value);
+                      const why = await onSet(chosen, value);
                       if (why === undefined) {
-                        setAdded(name);
-                        focusTo.current = { to: "field", name };
+                        setAdded(chosen);
+                        focusTo.current = { to: "field", name: chosen };
                       }
                       return why;
                     } finally {
                       setAddBusy(false);
                     }
                   }}
+                  action={
+                    <TrashButton
+                      label={words.giveUp}
+                      disabled={addBusy || added !== undefined}
+                      onClick={cancel}
+                    />
+                  }
                 />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="self-start"
-                  disabled={addBusy || added !== undefined}
-                  onClick={cancel}
-                >
-                  {t("common:actions.cancel")}
-                </Button>
               </div>
             ) : (
               !readOnly && (
@@ -1504,7 +1828,7 @@ export function FieldsEditor({
                   className="self-start"
                   disabled={removing !== undefined || disabled}
                   onClick={() => {
-                    setAdding(startEmpty ? "" : (free[0] ?? ""));
+                    setAdding("");
                     setError(undefined);
                     focusTo.current = { to: "name" };
                   }}
@@ -1574,22 +1898,116 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
 
 /**
  * What TypeScript proposes in the expression of a field, by its name: where the writer would
- * write the field under that name, or under a placeholder when it has none yet or one the writer
- * refuses (a header name HTTP would not take), so that its value is still completed. And the way
- * to the value of a field in the Code view, by its name.
+ * write the field under that name, or under a placeholder when the writer refuses it (a header
+ * name HTTP would not take), so that its value is still completed. And the way to the value of a
+ * field in the Code view, by its name.
  */
-const fieldsPlaced = ({ completeAt, showAt }: ValuePlaces, part: PartAt, where: FieldsIn) => ({
+export const fieldsPlaced = (
+  { completeAt, showAt }: ValuePlaces,
+  part: PartAt,
+  where: FieldsIn,
+) => ({
   completeFor:
     completeAt &&
     ((name: string) =>
       completeAt(
-        (value) => ({ kind: "field", ...part, in: where, name: name || ANY_FIELD, value }),
+        (value) => ({ kind: "field", ...part, in: where, name, value }),
         (value) => ({ kind: "field", ...part, in: where, name: ANY_FIELD, value }),
       )),
   showFor:
     showAt &&
     ((name: string) => showAt((value) => ({ kind: "field", ...part, in: where, name, value }))),
 });
+
+/**
+ * Where an HTTP call goes (G30): another application of the project and a path in it, its address
+ * given by each environment, or an address written whole, for a service outside.
+ */
+function AddressValue({
+  request,
+  part,
+  applications,
+  disabled,
+  onEdit,
+  address,
+}: {
+  request: HttpRequest;
+  part: PartAt;
+  applications: readonly KnownApplication[];
+  disabled: boolean;
+  onEdit: MakeEdit;
+  /** The field of an address written whole. */
+  address: ReactNode;
+}) {
+  const { t } = useTranslation("parts");
+  const { application, url } = request;
+  const unset =
+    !application && (!url || (url.kind === "fixed" && /^(https?:\/\/)?$/.test(String(url.fixed))));
+  // Picked, an address outside is still to type: the code says nothing of it yet.
+  const [outside, setOutside] = useState(false);
+  // With no other application, there is only an address to give.
+  if (applications.length === 0 && !application) return address;
+  const labelOf = (one: KnownApplication) =>
+    one.framework ? `${one.name} · ${one.framework}` : one.name;
+  const elsewhere = t("request.outside");
+  const chosen = application && applications.find((one) => one.slug === application.slug);
+  const external = !application && (!unset || outside);
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <ChoiceSelect
+          label={t("request.application")}
+          value={
+            application
+              ? chosen
+                ? labelOf(chosen)
+                : application.slug
+              : external
+                ? elsewhere
+                : undefined
+          }
+          options={[...applications.map(labelOf), elsewhere]}
+          disabled={disabled}
+          rootClassName="w-full"
+          className="w-full"
+          onChoose={async (label) => {
+            const next = applications.find((one) => labelOf(one) === label);
+            setOutside(!next);
+            if (next) {
+              return onEdit({
+                kind: "request",
+                ...part,
+                application: { slug: next.slug, path: application?.path ?? "/" },
+              });
+            }
+            return application
+              ? onEdit({ kind: "request", ...part, url: { fixed: "https://" } })
+              : undefined;
+          }}
+        />
+        {unset && !outside && (
+          <p className="text-xs text-muted-foreground">{t("request.applicationRequired")}</p>
+        )}
+      </div>
+      {application ? (
+        <SettingField
+          label={t("request.path")}
+          value={application.path}
+          mono
+          disabled={disabled}
+          hint={t("request.applicationHint", {
+            variable: `APP_URL_${application.slug.toUpperCase().replaceAll("-", "_")}`,
+          })}
+          onCommit={(path) =>
+            onEdit({ kind: "request", ...part, application: { slug: application.slug, path } })
+          }
+        />
+      ) : (
+        external && address
+      )}
+    </>
+  );
+}
 
 /** The method, the address, the headers and the body of an HTTP step. */
 function RequestValues({
@@ -1600,8 +2018,10 @@ function RequestValues({
   readOnly,
   disabled,
   places,
+  applications = [],
   onEdit,
 }: {
+  applications?: readonly KnownApplication[] | undefined;
   request: HttpRequest;
   part: PartAt;
   names: readonly ScopeName[];
@@ -1645,14 +2065,23 @@ function RequestValues({
           onChoose={(method) => onEdit({ kind: "request", ...part, method })}
         />
       )}
-      <ValueEditor
-        label={t("request.address")}
-        value={request.url}
-        names={names}
-        inputFields={inputFields}
+      <AddressValue
+        request={request}
+        part={part}
+        applications={applications}
         disabled={disabled}
-        {...placed(places, (url) => ({ kind: "request", ...part, url }))}
-        onCommit={(url) => onEdit({ kind: "request", ...part, url })}
+        onEdit={onEdit}
+        address={
+          <ValueEditor
+            label={t("request.address")}
+            value={request.url}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(places, (url) => ({ kind: "request", ...part, url }))}
+            onCommit={(url) => onEdit({ kind: "request", ...part, url })}
+          />
+        }
       />
       <FieldsOrJson
         label={t("request.headers")}
@@ -1733,6 +2162,9 @@ const WHOLE_WORDS = {
   match: wordsOf(["sides", "notFields", "takes", "empty"], (word) =>
     i18n.t(`parts:whole.match.${word}`),
   ),
+  returned: wordsOf(["sides", "notFields", "takes", "empty"], (word) =>
+    i18n.t(`parts:whole.returned.${word}`),
+  ),
 } satisfies Record<string, WholeWords>;
 
 /** A group of fields as the reader gives it: field by field, in code, or as one value. */
@@ -1784,7 +2216,7 @@ function FieldsOrJson({
   written: Written;
   words: WholeWords;
   /** The fields side, as the editor of fields takes it. */
-  editor: Omit<ComponentProps<typeof FieldsEditor>, "label" | "fields" | "action">;
+  editor: Omit<ComponentProps<typeof FieldsEditor>, "label" | "fields" | "switcher">;
   complete: Complete | undefined;
   /** Writes the whole group, or takes it off (`null`). */
   onWrite: (value: ValueInput | null) => Promise<string | undefined>;
@@ -1794,11 +2226,11 @@ function FieldsOrJson({
   const [side, setSide] = useState<Side>(() =>
     written === undefined || "fields" in written ? "fields" : "json",
   );
-  const action = (
-    <Segmented size="sm" label={words.sides} value={side} options={SIDES} onChange={setSide} />
+  const switcher = (
+    <Segmented fill size="sm" label={words.sides} value={side} options={SIDES} onChange={setSide} />
   );
   if (side === "fields" && (written === undefined || "fields" in written)) {
-    return <FieldsEditor {...editor} label={label} fields={written} action={action} />;
+    return <FieldsEditor {...editor} label={label} fields={written} switcher={switcher} />;
   }
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
@@ -1806,8 +2238,8 @@ function FieldsOrJson({
         <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
           {label}
         </h3>
-        {action}
       </div>
+      {switcher}
       {side === "fields" ? (
         <p className="text-xs text-muted-foreground">{words.notFields}</p>
       ) : (
@@ -1853,7 +2285,8 @@ function WholeCode({
     current,
     disabled,
     onCommit: onWrite,
-    onSync: () => setDraft(current),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now) ? now : current)),
   });
   const field = fieldProps(id, !disabled);
   // The key of a write is the code itself, as `current` is.
@@ -1924,8 +2357,7 @@ function inputHint(input: StepInput): ReactNode {
     <Trans
       ns="parts"
       i18nKey="inputs.type"
-      values={{ type: input.type }}
-      components={{ code: <code className="font-mono" /> }}
+      components={{ type: <TypeBadge type={input.type} /> }}
     />
   );
 }
@@ -1935,6 +2367,20 @@ function inputHint(input: StepInput): ReactNode {
  * its method, each with the control of its type when it is written as one (P15). A function's
  * are in its own file: named when the index knows them, by their place else.
  */
+/** Scrolls by what `added` takes, when it came in above the focused field of its panel. */
+function keepInPlace(added: HTMLElement | null) {
+  const next = added?.nextElementSibling;
+  const focused = document.activeElement;
+  if (!added || !next || !focused) return;
+  if (!(added.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+  let panel = added.parentElement;
+  while (panel && !/auto|scroll/.test(getComputedStyle(panel).overflowY)) {
+    panel = panel.parentElement;
+  }
+  if (!panel?.contains(focused)) return;
+  panel.scrollTop += next.getBoundingClientRect().top - added.getBoundingClientRect().top;
+}
+
 function CallInputs({
   inputs,
   ofFunction,
@@ -1958,8 +2404,12 @@ function CallInputs({
   const { t } = useTranslation("parts");
   const id = useId();
   const [open, toggle] = useGroupOpen("inputs");
+  const section = useRef<HTMLElement>(null);
+  // The group appears above the field being filled, once its value reads a name the step is not
+  // given yet: the panel scrolls by as much, so that the field stays where it is (C8).
+  useLayoutEffect(() => keepInPlace(section.current), []);
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
+    <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("inputs.title")}
       </GroupHeading>
@@ -2066,15 +2516,19 @@ const OTHER: Record<DbConnective, DbConnective> = { and: "or", or: "and" };
 interface Adding {
   column: string;
   operator: DbOperator;
-  /** The group it goes in, by its place among the conditions; `"new"`: a group of its own. */
-  into?: number | "new";
+  /** The group it goes in, by the places of the groups from the `where` down; none: the `where`. */
+  into?: number[];
+  /** It starts a group of its own, at the end of that level, instead of joining its conditions. */
+  newGroup?: boolean;
 }
 
 /**
  * The conditions of a read, an update or a delete (« Où »): each a column of its table, a
  * comparison and a value, none for « est vide » and « n'est pas vide ». Those of a level are all
- * joined by « et » or all by « ou », as one `and(…)` or `or(…)` of Drizzle holds them; a group, in
- * parentheses, joins its own the other way. A new condition is given its column and its
+ * joined by « et » or all by « ou », as one `and(…)` or `or(…)` of Drizzle holds them, chosen once
+ * at the top of the level; a group, in parentheses, has its own, and groups nest to
+ * `MAX_GROUP_DEPTH` (#517). A condition or a group is dragged by its grip to another place, in
+ * another group or out of it. A new condition is given its column and its
  * comparison, then its value, and written then; so is a condition « est vide » given a comparison
  * with a value. An update and a delete keep their last one: without it, they would change or
  * delete every row.
@@ -2114,17 +2568,18 @@ function WhereEditor({
   // A condition with no value given a comparison that takes one: written once its value is.
   const [choosing, setChoosing] = useState<{
     index: number;
-    group?: number;
+    path: number[];
     operator: DbOperator;
   }>();
+  // What is dragged, by its place; and the place it would drop to, as « level:index ».
+  const [dragged, setDragged] = useState<number[]>();
+  const [over, setOver] = useState<string>();
+  const press = usePressToDrag();
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string>();
   const items = "conditions" in where ? where.conditions : [];
-  const connective = "conditions" in where ? where.connective : "and";
-  const count = items.reduce(
-    (sum, item) => sum + ("conditions" in item ? item.conditions.length : 1),
-    0,
-  );
+  const root: Level = "conditions" in where ? where : { connective: "and", conditions: [] };
+  const count = flatConditions(items).length;
   // The number of conditions before one was added, until the code is read again with it: its
   // form stays until then, or the condition would vanish from the drawer and come back.
   const [added, setAdded] = useState<number>();
@@ -2133,14 +2588,10 @@ function WhereEditor({
     setAdding(undefined);
   }
   const busy = writing || added !== undefined;
-  // « Groupe 1 » is the first group, whatever its place among the conditions.
-  const groupNumbers = items.map(
-    (_, at) => items.slice(0, at + 1).filter((item) => "connective" in item).length,
-  );
   // An update's only condition, or the only one of its only group, stays: the writer refuses it.
   // So does a delete's.
   const writes = operation === "update" || operation === "delete";
-  const lastOne = writes && items.length === 1;
+  const lastOne = writes && count === 1;
   const [first] = items;
   // The condition a delete added from the menu starts with: « id est dans [] », which no row holds.
   const holdsNoRow =
@@ -2157,13 +2608,12 @@ function WhereEditor({
       addButton.current.focus();
     }
   });
-  /** Where a condition goes: among the others, in the group `group`, or in a group of its own. */
-  const placeOf = (into: Adding["into"]): { group?: number; index: number } => {
-    if (into === undefined) return { index: items.length };
-    if (into === "new") return { group: items.length, index: 0 };
-    const group = items[into];
-    return { group: into, index: group && "conditions" in group ? group.conditions.length : 0 };
-  };
+  /** Where a condition goes: at the end of its level, or first in a group of its own there. */
+  const placeOf = ({ into = [], newGroup }: Adding) => ({
+    ...(into.length === 0 ? {} : { path: into }),
+    ...(newGroup ? { newGroup: true } : {}),
+    index: newGroup ? 0 : (levelAt(root, into)?.conditions.length ?? 0),
+  });
   // One edit of the conditions at a time, in the order they are asked. A change of one writes it
   // whole, from what it is by then: started from what the drawer shows, it would undo the change
   // before it, whose code is not read again yet.
@@ -2185,43 +2635,49 @@ function WhereEditor({
     }
     return written.current.conditions;
   };
-  const edit = (index: number, condition: DbConditionInput | undefined, group?: number) =>
-    onEdit({ kind: "where", ...part, ...(group === undefined ? {} : { group }), index, condition });
+  const edit = (index: number, condition: DbConditionInput | undefined, path: number[] = []) =>
+    onEdit({
+      kind: "where",
+      ...part,
+      ...(path.length === 0 ? {} : { path }),
+      index,
+      condition,
+    });
   /** Changes a condition, from what the code holds of it when its turn comes. */
   const change = (
     shown: DbCondition,
     index: number,
-    group: number | undefined,
+    path: number[],
     next: (now: DbConditionInput) => DbConditionInput | undefined,
   ) =>
     inTurn(async () => {
-      const place = `${group ?? ""}:${index}`;
-      const level = group === undefined ? { conditions: latest.current } : latest.current[group];
-      const read = level && "conditions" in level ? level.conditions[index] : undefined;
+      const place = `${path.join(".")}:${index}`;
+      const level = levelAt({ connective: "and", conditions: latest.current }, path);
+      const read = level?.conditions[index];
       const condition = next(
         unread().get(place) ?? inputOfCondition(read && !("conditions" in read) ? read : shown),
       );
       if (!condition) return undefined;
-      const why = await edit(index, condition, group);
+      const why = await edit(index, condition, path);
       if (why === undefined) unread().set(place, condition);
       return why;
     });
-  const link = (next: DbConnective, group?: number) =>
+  const link = (next: DbConnective, path: number[]) =>
     inTurn(() =>
       onEdit({
         kind: "connective",
         ...part,
-        ...(group === undefined ? {} : { group }),
+        ...(path.length === 0 ? {} : { path }),
         connective: next,
       }),
     );
-  const takeOff = async (index: number, group?: number) => {
+  const takeOff = async (index: number, path: number[] = []) => {
     // The places of the conditions after it change: one on its way would be another's.
     setChoosing(undefined);
     setWriting(true);
     setError(undefined);
     try {
-      const why = await inTurn(() => edit(index, undefined, group));
+      const why = await inTurn(() => edit(index, undefined, path));
       setError(why);
       if (why === undefined) refocus.current = true;
     } catch (failure) {
@@ -2231,153 +2687,250 @@ function WhereEditor({
       setWriting(false);
     }
   };
-  const start = (into?: number | "new") => {
+  const start = (into: number[] = [], newGroup = false) => {
     setChoosing(undefined);
     setAdding({
       column: columns[0] ?? "",
       operator: "eq",
-      ...(into === undefined ? {} : { into }),
+      ...(into.length === 0 ? {} : { into }),
+      ...(newGroup ? { newGroup } : {}),
     });
     setError(undefined);
   };
-  const joiner = (label: string, held: DbConnective, group?: number) => (
-    <ChoiceSelect
-      label={label}
-      hideLabel
-      value={DB_CONNECTIVES[held]}
-      options={CONNECTIVES.map((connective) => DB_CONNECTIVES[connective])}
-      disabled={disabled || busy}
-      className="w-20"
-      title={t("filter.linkHint")}
-      onChoose={(word) => link(connectiveOf(word) ?? held, group)}
-    />
+  /** Writes the conditions with the dragged item at its new place, as the drop says. */
+  const drop = async (to: number[], index: number) => {
+    const from = dragged;
+    setDragged(undefined);
+    setOver(undefined);
+    if (!from) return;
+    const layout = moved(root, from, to, index);
+    if (!layout) return;
+    setWriting(true);
+    setError(undefined);
+    setChoosing(undefined);
+    try {
+      setError(await inTurn(() => onEdit({ kind: "arrange", ...part, layout })));
+    } catch (failure) {
+      console.error(failure);
+      setError(writeFailed());
+    } finally {
+      setWriting(false);
+    }
+  };
+  const joiner = (level: Level, path: number[]) => (
+    <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+      <span aria-hidden>{t("filter.connective")}</span>
+      <ChoiceSelect
+        label={t("filter.connective")}
+        hideLabel
+        value={DB_CONNECTIVES[level.connective]}
+        options={CONNECTIVES.map((connective) => DB_CONNECTIVES[connective])}
+        disabled={disabled || busy}
+        className="w-20"
+        title={t("filter.linkHint")}
+        onChoose={(word) => link(connectiveOf(word) ?? level.connective, path)}
+      />
+    </div>
   );
+  /** The grip a condition or a group is dragged by; the item it belongs to follows the pointer. */
+  const grip = (here: number[]) =>
+    !readOnly && (
+      <span
+        draggable={!(disabled || busy)}
+        aria-label={t("filter.drag")}
+        className="mt-1.5 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+        onPointerDown={press.onPointerDown}
+        onDragStart={(event) => {
+          event.stopPropagation();
+          // A click that slips is no drag: it starts after a short press (interface guide).
+          if (!press.allows(event)) return;
+          event.dataTransfer.effectAllowed = "move";
+          const item = event.currentTarget.closest("[data-where-item]");
+          if (item) event.dataTransfer.setDragImage(item, 12, 12);
+          setDragged(here);
+        }}
+        onDragEnd={() => {
+          setDragged(undefined);
+          setOver(undefined);
+        }}
+      >
+        <GripVertical aria-hidden className="size-4" />
+      </span>
+    );
+  /**
+   * What a place of the conditions does with a dragged item over it: an item takes it before or
+   * after itself, by the half the pointer is over; the body of a group, at its end.
+   */
+  const target = (to: number[], index: (half: "before" | "after") => number) => ({
+    onDragOver: (event: DragEvent) => {
+      if (!dragged) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      const at = index(event.clientY < box.top + box.height / 2 ? "before" : "after");
+      event.stopPropagation();
+      if (!moved(root, dragged, to, at)) {
+        setOver(undefined);
+        return;
+      }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setOver(`${to.join(".")}:${at}`);
+    },
+    onDrop: (event: DragEvent) => {
+      if (!dragged) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      const at = index(event.clientY < box.top + box.height / 2 ? "before" : "after");
+      event.preventDefault();
+      event.stopPropagation();
+      void drop(to, at);
+    },
+  });
+  /** The place an item takes among those of its level, by the half it is dropped on. */
+  const itemTarget = (path: number[], index: number) =>
+    target(path, (half) => (half === "before" ? index : index + 1));
+  /** The line that says where the dragged item would land: above this item, or below the last. */
+  const marks = (path: number[], index: number) => {
+    const last = (levelAt(root, path)?.conditions.length ?? 0) - 1;
+    const line = (key: string, edge: string) =>
+      over === `${path.join(".")}:${key}` && (
+        <span
+          aria-hidden
+          data-where-line
+          className={cn("pointer-events-none absolute inset-x-0 h-0.5 rounded bg-primary", edge)}
+        />
+      );
+    return (
+      <>
+        {line(String(index), "-top-1.5")}
+        {index === last && line(String(index + 1), "-bottom-1.5")}
+      </>
+    );
+  };
   const conditionRow = (
     condition: DbCondition,
     index: number,
-    group: number | undefined,
+    path: number[],
     removable: boolean,
   ) => {
     const { column } = condition;
     const here =
-      choosing?.index === index && choosing.group === group ? choosing.operator : undefined;
+      choosing?.index === index && samePath(choosing.path, path) ? choosing.operator : undefined;
     const operator = here ?? condition.operator;
     const symbol = DB_SYMBOLS[operator];
     const expected = OF_THE_COLUMN.has(operator) ? columnType?.(column) : undefined;
     const list = operator === "inArray" ? listOfColumn(columnType?.(column)) : undefined;
     /** Another comparison: with no value, or the value kept; « est vide » waits for one. */
     const compare = (next: DbOperator) =>
-      change(condition, index, group, (now) => {
+      change(condition, index, path, (now) => {
         setChoosing(undefined);
         if (next === now.operator) return undefined;
         if (NO_VALUE.has(next)) return { column: now.column, operator: next };
         if (!now.value) {
-          setChoosing({ index, operator: next, ...(group === undefined ? {} : { group }) });
+          setChoosing({ index, operator: next, path });
           return undefined;
         }
         return { ...now, operator: next, value: valueAcross(now.operator, next, now.value) };
       });
     return (
-      <div data-condition={index} className="flex flex-col gap-2 rounded-md border p-2">
-        <div className="flex items-start gap-2">
-          <ChoiceSelect
-            label={t("column")}
-            hideLabel
-            value={column}
-            options={columns}
-            disabled={disabled || busy}
-            // The column takes the room the comparison and the trash can leave.
-            rootClassName="min-w-0 flex-1"
-            className="w-full"
-            onChoose={(next) =>
-              change(condition, index, group, (now) => ({ ...now, column: next }))
-            }
-          />
-          <ChoiceSelect
-            label={t("comparison")}
-            hideLabel
-            value={symbol}
-            options={symbols()}
-            disabled={disabled || busy}
-            rootClassName="shrink-0"
-            className="w-28"
-            onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
-          />
-          {!readOnly && removable && (
-            <RemoveButton
-              label={t("filter.remove", { column })}
+      <div
+        data-condition={index}
+        data-where-item
+        className="relative flex items-start gap-2 rounded-md border p-2"
+        {...itemTarget(path, index)}
+      >
+        {marks(path, index)}
+        {grip([...path, index])}
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-start gap-2">
+            <ChoiceSelect
+              searchable
+              label={t("column")}
+              hideLabel
+              value={column}
+              options={columns}
               disabled={disabled || busy}
-              onClick={() => void takeOff(index, group)}
+              // The column takes the room the comparison and the trash can leave.
+              rootClassName="min-w-0 flex-1"
+              className="w-full"
+              onChoose={(next) =>
+                change(condition, index, path, (now) => ({ ...now, column: next }))
+              }
+            />
+            <ChoiceSelect
+              label={t("comparison")}
+              hideLabel
+              value={symbol}
+              options={symbols()}
+              disabled={disabled || busy}
+              rootClassName="shrink-0"
+              className="w-28"
+              onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
+            />
+            {!readOnly && removable && (
+              <RemoveButton
+                label={t("filter.remove", { column })}
+                disabled={disabled || busy}
+                onClick={() => void takeOff(index, path)}
+              />
+            )}
+          </div>
+          {!NO_VALUE.has(operator) && (
+            <ValueEditor
+              // Another column, another control: a yes or no, a list, a moment.
+              key={keyOfControl(expected, list)}
+              label={`${column} ${symbol}`}
+              value={here ? undefined : condition.value}
+              expected={expected}
+              list={list}
+              names={names}
+              inputFields={inputFields}
+              hint={VALUE_HINTS[operator]}
+              disabled={disabled || busy}
+              {...placed(places, (typed) => ({
+                kind: "where",
+                ...part,
+                ...(path.length === 0 ? {} : { path }),
+                index,
+                condition: { column, operator, value: typed },
+              }))}
+              onCommit={async (typed) => {
+                const why = await change(condition, index, path, (now) => {
+                  // Typed for the comparison shown; another chosen just before takes it as its own.
+                  const to = here || NO_VALUE.has(now.operator) ? operator : now.operator;
+                  return {
+                    column: now.column,
+                    operator: to,
+                    value: valueAcross(operator, to, typed),
+                  };
+                });
+                if (why === undefined && here) setChoosing(undefined);
+                return why;
+              }}
             />
           )}
         </div>
-        {!NO_VALUE.has(operator) && (
-          <ValueEditor
-            // Another column, another control: a yes or no, a list, a moment.
-            key={keyOfControl(expected, list)}
-            label={`${column} ${symbol}`}
-            value={here ? undefined : condition.value}
-            expected={expected}
-            list={list}
-            names={names}
-            inputFields={inputFields}
-            hint={VALUE_HINTS[operator]}
-            disabled={disabled || busy}
-            {...placed(places, (typed) => ({
-              kind: "where",
-              ...part,
-              ...(group === undefined ? {} : { group }),
-              index,
-              condition: { column, operator, value: typed },
-            }))}
-            onCommit={async (typed) => {
-              const why = await change(condition, index, group, (now) => {
-                // Typed for the comparison shown; another chosen just before takes it as its own.
-                const to = here || NO_VALUE.has(now.operator) ? operator : now.operator;
-                return {
-                  column: now.column,
-                  operator: to,
-                  value: valueAcross(operator, to, typed),
-                };
-              });
-              if (why === undefined && here) setChoosing(undefined);
-              return why;
-            }}
-          />
-        )}
-        {here && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            disabled={busy}
-            onClick={() => setChoosing(undefined)}
-          >
-            {t("common:actions.cancel")}
-          </Button>
-        )}
       </div>
     );
   };
   const addForm = (state: Adding) => {
-    const place = placeOf(state.into);
+    const place = placeOf(state);
     const expected = OF_THE_COLUMN.has(state.operator)
       ? columnType?.(state.column.trim())
       : undefined;
     const list =
       state.operator === "inArray" ? listOfColumn(columnType?.(state.column.trim())) : undefined;
-    const condition = (typed?: ValueInput): DbConditionInput => ({
-      column: state.column.trim(),
-      operator: state.operator,
+    // `at` is the condition as chosen by the change that writes it, before the state shows it.
+    const condition = (typed?: ValueInput, at: Adding = state): DbConditionInput => ({
+      column: at.column.trim(),
+      operator: at.operator,
       ...(typed === undefined ? {} : { value: typed }),
     });
     /** Writes the condition, with its value or none; says why it could not be. */
-    const write = async (typed?: ValueInput) => {
-      if (state.column.trim() === "") return t("chooseColumn");
+    const write = async (typed?: ValueInput, at: Adding = state) => {
+      if (at.column.trim() === "") return t("chooseColumn");
       setWriting(true);
       try {
         const why = await inTurn(() =>
-          onEdit({ kind: "where", ...part, ...place, condition: condition(typed) }),
+          onEdit({ kind: "where", ...part, ...place, condition: condition(typed, at) }),
         );
         if (why === undefined) {
           setAdded(count);
@@ -2388,72 +2941,96 @@ function WhereEditor({
         setWriting(false);
       }
     };
+    const writeNoValue = async (at: Adding) => {
+      setError(undefined);
+      try {
+        setError(await write(undefined, at));
+      } catch (failure) {
+        console.error(failure);
+        setError(writeFailed());
+      }
+    };
     return (
       <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
-        {state.into === "new" && (
+        {state.newGroup && (
           <p className="text-xs text-muted-foreground">
-            {t("filter.newGroup", { word: DB_CONNECTIVES[OTHER[connective]] })}
+            {t("filter.newGroup", {
+              word: DB_CONNECTIVES[OTHER[levelAt(root, state.into ?? [])?.connective ?? "and"]],
+            })}
           </p>
         )}
         <div className="flex items-center gap-2">
           {columns.length > 0 ? (
-            <Select
+            <Combobox
               aria-label={t("column")}
               value={state.column}
-              disabled={busy}
-              wrapperClassName="w-full"
-              onChange={(event) => setAdding({ ...state, column: event.target.value })}
-            >
-              {columns.map((column) => (
-                <option key={column}>{column}</option>
-              ))}
-            </Select>
+              mono
+              disabled={disabled || busy}
+              // The column takes the room the comparison and the trash leave, as in a written one.
+              wrapperClassName="min-w-0 flex-1"
+              options={columns.map((column) => ({ value: column }))}
+              onValueChange={(column) => {
+                const next = { ...state, column };
+                setAdding(next);
+                // Another column for a whole condition writes it too, or tries it again.
+                if (NO_VALUE.has(next.operator)) void writeNoValue(next);
+              }}
+            />
           ) : (
             <Input
               aria-label={t("column")}
               placeholder={t("column")}
               value={state.column}
               readOnly={busy}
-              className="font-mono"
+              disabled={disabled}
+              className="min-w-0 flex-1 font-mono"
               onChange={(event) => setAdding({ ...state, column: event.target.value })}
+              // A column typed after a comparison with no value makes the condition whole: written
+              // when the field is left, or on Enter, not at each letter.
+              // While the condition is written, and until its code is read again, the field stays
+              // with the focus: another Enter or leaving it would write it twice.
+              onBlur={() => {
+                if (busy) return;
+                if (NO_VALUE.has(state.operator) && state.column.trim() !== "") {
+                  void writeNoValue(state);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && NO_VALUE.has(state.operator)) {
+                  event.preventDefault();
+                  if (busy) return;
+                  void writeNoValue(state);
+                }
+              }}
             />
           )}
           <Select
             aria-label={t("comparison")}
             value={DB_SYMBOLS[state.operator]}
-            disabled={busy}
-            wrapperClassName="w-36"
-            onChange={(event) =>
-              setAdding({
-                ...state,
-                operator: operatorOf(event.target.value) ?? state.operator,
-              })
-            }
+            disabled={disabled || busy}
+            wrapperClassName="w-28 shrink-0"
+            onChange={(event) => {
+              const operator = operatorOf(event.target.value) ?? state.operator;
+              setAdding({ ...state, operator });
+              // A comparison with no value to give is a whole condition: written at once, with no
+              // button to confirm it (feedback p. 13).
+              if (NO_VALUE.has(operator)) void writeNoValue({ ...state, operator });
+            }}
           >
             {symbols().map((symbol) => (
               <option key={symbol}>{symbol}</option>
             ))}
           </Select>
-        </div>
-        {NO_VALUE.has(state.operator) ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            disabled={disabled || busy}
-            onClick={async () => {
-              setError(undefined);
-              try {
-                setError(await write());
-              } catch (failure) {
-                console.error(failure);
-                setError(writeFailed());
-              }
+          <RemoveButton
+            label={t("filter.giveUp")}
+            disabled={busy}
+            onClick={() => {
+              setAdding(undefined);
+              refocus.current = true;
             }}
-          >
-            {t("filter.addThis")}
-          </Button>
-        ) : (
+          />
+        </div>
+        {!NO_VALUE.has(state.operator) && (
           <ValueEditor
             // It opens on the control of the column chosen, whatever was typed for another.
             key={keyOfControl(expected, list)}
@@ -2471,21 +3048,87 @@ function WhereEditor({
               ...place,
               condition: condition(typed),
             }))}
-            onCommit={write}
+            onCommit={(typed) => write(typed)}
           />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          disabled={busy}
-          onClick={() => {
-            setAdding(undefined);
-            refocus.current = true;
-          }}
-        >
-          {t("common:actions.cancel")}
-        </Button>
+      </div>
+    );
+  };
+  // A border per level of group, so that a group in a group reads as one.
+  const BORDERS = ["border-sky-500/60", "border-amber-500/60", "border-emerald-500/60"];
+  const groupView = (group: DbConditionGroup, here: number[]) => (
+    <div
+      role="group"
+      aria-label={t("filter.group")}
+      data-where-item
+      data-where-group
+      className={cn(
+        "relative flex flex-col gap-2 rounded-md border-2 p-2",
+        BORDERS[(here.length - 1) % BORDERS.length],
+      )}
+      // Over its body, a dragged item goes last in it; over its top line, before or after it.
+      {...target(here, () => group.conditions.length)}
+    >
+      {marks(here.slice(0, -1), here.at(-1) as number)}
+      <div
+        className="flex items-center gap-2"
+        {...target(here.slice(0, -1), () => here.at(-1) as number)}
+      >
+        {grip(here)}
+        {/* Above its conditions, one switch for them all (« et » or « ou »). */}
+        <span className="mr-auto">{joiner(group, here)}</span>
+        {!readOnly && !(writes && flatConditions(group.conditions).length === count) && (
+          <RemoveButton
+            label={t("filter.removeGroup")}
+            disabled={disabled || busy}
+            onClick={() => void takeOff(here.at(-1) as number, here.slice(0, -1))}
+          />
+        )}
+      </div>
+      {levelView(group, here)}
+    </div>
+  );
+  /** The conditions and groups of a level, then what adds to it. */
+  const levelView = (level: Level, path: number[]): ReactNode => {
+    const adder = adding && samePath(adding.into, path) ? adding : undefined;
+    return (
+      <div className="flex flex-col gap-2">
+        {level.conditions.map((item, index) => {
+          const here = [...path, index];
+          return (
+            <Fragment key={index}>
+              {"connective" in item
+                ? groupView(item, here)
+                : conditionRow(item, index, path, !lastOne)}
+            </Fragment>
+          );
+        })}
+        {adder
+          ? addForm(adder)
+          : canAdd && (
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  ref={path.length === 0 ? addButton : undefined}
+                  variant="ghost"
+                  size="sm"
+                  disabled={disabled || busy}
+                  onClick={() => start(path)}
+                >
+                  <Plus aria-hidden /> {t("filter.add")}
+                </Button>
+                {level.conditions.length > 0 && path.length < MAX_GROUP_DEPTH && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[level.connective]] })}
+                    disabled={disabled || busy}
+                    onClick={() => start(path, true)}
+                  >
+                    <Plus aria-hidden /> {t("filter.addGroup")}
+                  </Button>
+                )}
+              </div>
+            )}
       </div>
     );
   };
@@ -2508,7 +3151,6 @@ function WhereEditor({
                 : operation === "sum"
                   ? t("filter.sum")
                   : t("filter.read")}
-          {items.length > 1 && ` ${t("filter.levels")}`}
         </p>
         {/* An update added from the menu starts so: it changes no row before a column is given. */}
         {writes && items.length === 0 && "conditions" in where && (
@@ -2526,83 +3168,11 @@ function WhereEditor({
           <InCode code={where.code} then={t("inCode.them")} />
         ) : (
           <>
-            {items.map((item, at) => (
-              <Fragment key={at}>
-                {at > 0 && joiner(t("filter.link", { first: at, second: at + 1 }), connective)}
-                {"connective" in item ? (
-                  <div
-                    role="group"
-                    aria-label={t("filter.group", { number: groupNumbers[at] })}
-                    className="flex flex-col gap-2 rounded-md border border-l-4 border-l-primary/40 p-2"
-                  >
-                    <span aria-hidden className="text-xs font-medium text-muted-foreground">
-                      {t("filter.group", { number: groupNumbers[at] })}
-                    </span>
-                    {item.conditions.map((condition, index) => (
-                      <Fragment key={index}>
-                        {index > 0 &&
-                          joiner(
-                            t("filter.linkInGroup", {
-                              first: index,
-                              second: index + 1,
-                              group: groupNumbers[at],
-                            }),
-                            item.connective,
-                            at,
-                          )}
-                        {conditionRow(
-                          condition,
-                          index,
-                          at,
-                          !(lastOne && item.conditions.length === 1),
-                        )}
-                      </Fragment>
-                    ))}
-                    {adding?.into === at
-                      ? addForm(adding)
-                      : canAdd && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="self-start"
-                            disabled={disabled || busy}
-                            onClick={() => start(at)}
-                          >
-                            <Plus aria-hidden /> {t("filter.addToGroup")}
-                          </Button>
-                        )}
-                  </div>
-                ) : (
-                  conditionRow(item, at, undefined, !lastOne)
-                )}
-              </Fragment>
-            ))}
-            {adding && (adding.into === undefined || adding.into === "new")
-              ? addForm(adding)
-              : canAdd && (
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      ref={addButton}
-                      variant="ghost"
-                      size="sm"
-                      disabled={disabled || busy}
-                      onClick={() => start()}
-                    >
-                      <Plus aria-hidden /> {t("filter.add")}
-                    </Button>
-                    {items.length > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[connective]] })}
-                        disabled={disabled || busy}
-                        onClick={() => start("new")}
-                      >
-                        <Plus aria-hidden /> {t("filter.addGroup")}
-                      </Button>
-                    )}
-                  </div>
-                )}
+            {/* One « et » or « ou » at the top of the level, as one `and(…)` or `or(…)` holds it. */}
+            {items.length > 1 && <div>{joiner(root, [])}</div>}
+            <div className="flex flex-col gap-2" {...target([], () => root.conditions.length)}>
+              {levelView(root, [])}
+            </div>
           </>
         )}
         <FieldError className="text-xs">{error}</FieldError>
@@ -2614,7 +3184,8 @@ function WhereEditor({
 /**
  * What a read, an update or a delete does when no row comes back: the run goes on, or fails with
  * a status and a message, as a Échouer does. Chosen, the failure starts with a status that says
- * it: 404 for a row not found or none to delete, 409 for a row an update could not change.
+ * it: 404 for a row not found, none to delete or none with the id to update, 409 for a row an
+ * update could not change.
  */
 function NoRowSettings({
   database,
@@ -2637,7 +3208,9 @@ function NoRowSettings({
       ? {
           label: t("noRow.update"),
           go: t("noRow.goOn"),
-          status: 409,
+          // Sought by its id alone, no row changed means the row is not there. With another
+          // condition (a stock high enough, a state), it may be there and refuse the change.
+          status: soughtById(database) ? 404 : 409,
           message: t("noRow.updateMessage", { table }),
         }
       : operation === "delete"
@@ -2654,7 +3227,7 @@ function NoRowSettings({
             message: t("noRow.readMessage", { table }),
           };
   return (
-    <div className="flex flex-col gap-4">
+    <ParameterGroup group="noRow" title={t("groups.noRow")}>
       <SettingChoice
         label={label}
         value={noRow ? "fail" : "go"}
@@ -2693,7 +3266,7 @@ function NoRowSettings({
           />
         </>
       )}
-    </div>
+    </ParameterGroup>
   );
 }
 
@@ -2775,14 +3348,16 @@ function VirtualColumns({
               <span>
                 {each.name} <span className="text-muted-foreground">= {each.expression}</span>
               </span>
-              <RemoveButton
-                type="button"
-                label={t("virtual.remove", { name: each.name })}
-                disabled={locked}
-                onClick={() =>
-                  void onEdit({ kind: "virtual-remove", ...part, name: each.name }).then(setError)
-                }
-              />
+              <WritersOnly>
+                <RemoveButton
+                  type="button"
+                  label={t("virtual.remove", { name: each.name })}
+                  disabled={locked}
+                  onClick={() =>
+                    void onEdit({ kind: "virtual-remove", ...part, name: each.name }).then(setError)
+                  }
+                />
+              </WritersOnly>
             </li>
           ))}
         </ul>
@@ -2865,17 +3440,13 @@ function VirtualColumns({
                 ))}
               </Select>
               {DATE_KINDS[dateKind] === "column" && (
-                <Select
+                <Combobox
                   aria-label={t("virtual.dateTo")}
                   value={pieces[1]?.value ?? ""}
-                  onChange={(event) => setPiece(1, { kind: "column", value: event.target.value })}
-                >
-                  {columns.map((column) => (
-                    <option key={column} value={column}>
-                      {column}
-                    </option>
-                  ))}
-                </Select>
+                  mono
+                  options={columns.map((column) => ({ value: column }))}
+                  onValueChange={(column) => setPiece(1, { kind: "column", value: column })}
+                />
               )}
               {DATE_KINDS[dateKind] === "number" && (
                 <Input
@@ -2941,20 +3512,14 @@ function VirtualColumns({
                     </option>
                   </Select>
                   {piece.kind === "column" ? (
-                    <Select
+                    <Combobox
                       wrapperClassName="w-full"
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
-                      onChange={(event) =>
-                        setPiece(place, { kind: "column", value: event.target.value })
-                      }
-                    >
-                      {columns.map((column) => (
-                        <option key={column} value={column}>
-                          {column}
-                        </option>
-                      ))}
-                    </Select>
+                      mono
+                      options={columns.map((column) => ({ value: column }))}
+                      onValueChange={(column) => setPiece(place, { kind: "column", value: column })}
+                    />
                   ) : (
                     <Input
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
@@ -2991,9 +3556,7 @@ function VirtualColumns({
             </div>
           )}
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              {t("common:actions.cancel")}
-            </Button>
+            <TrashButton label={t("virtual.discard")} onClick={() => setAdding(false)} />
             <Button
               type="button"
               size="sm"
@@ -3005,15 +3568,17 @@ function VirtualColumns({
           </div>
         </fieldset>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={locked}
-          onClick={() => setAdding(true)}
-        >
-          <Plus aria-hidden /> {t("virtual.add")}
-        </Button>
+        <WritersOnly>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={locked}
+            onClick={() => setAdding(true)}
+          >
+            <Plus aria-hidden /> {t("virtual.add")}
+          </Button>
+        </WritersOnly>
       )}
       {error && <FieldError>{error}</FieldError>}
     </div>
@@ -3021,13 +3586,14 @@ function VirtualColumns({
 }
 
 /**
- * The columns a read keeps of its row (F-tiroirs-donnees, « Champs gardés »): a box each, in the
- * order of its table, all of them by default (`select()`), each box written as it is checked.
- * A read keeps one at least: « Aucun » unchecks them here only, until one is checked again.
+ * The columns a read keeps of its row (F-tiroirs-donnees, « Champs gardés »): chips in a searchable
+ * list, in the order of its table, all of them by default (`select()`), each pick written at once.
+ * A read keeps one at least: « Aucun » empties them here only, until one is picked again.
  */
 function KeptFields({
   many,
   write: writes = false,
+  off = false,
   kept,
   virtual = [],
   columns,
@@ -3044,6 +3610,8 @@ function KeptFields({
    * its `returning` (ADR 0019).
    */
   write?: boolean;
+  /** A write with no `returning`: nothing is picked, and picking writes one. */
+  off?: boolean;
   kept: DbOperation["kept"];
   /** The columns the read computes (#519): none for a write, which gives back its own. */
   virtual?: DbOperation["virtual"];
@@ -3063,7 +3631,7 @@ function KeptFields({
   // « Aucun »: nothing checked, nothing written yet.
   const [none, setNone] = useState(false);
   // What is being written, shown until the code is read again with it: no box flashes back.
-  const key = JSON.stringify(kept ?? null);
+  const key = JSON.stringify(off ? false : (kept ?? null));
   const [pending, setPending] = useState<readonly string[]>();
   const [seen, setSeen] = useState(key);
   if (seen !== key) {
@@ -3083,7 +3651,7 @@ function KeptFields({
   }
   // The columns the code keeps that the index does not know are shown too, after the others.
   const shown = [...columns, ...(kept ?? []).filter((column) => !columns.includes(column))];
-  const checked = new Set(pending ?? (none ? [] : (kept ?? columns)));
+  const checked = new Set(pending ?? (off || none ? [] : (kept ?? columns)));
   const locked = readOnly || disabled || pending !== undefined;
   const write = async (next: readonly string[]) => {
     // All the columns of the table: `select()`, as the generator writes it.
@@ -3095,7 +3663,7 @@ function KeptFields({
     const current = kept ?? columns;
     const same =
       next.length === current.length && next.every((column, at) => current[at] === column);
-    if (same || (all && kept === undefined)) {
+    if (!off && (same || (all && kept === undefined))) {
       setNone(false);
       return;
     }
@@ -3112,17 +3680,10 @@ function KeptFields({
       setError(why);
     }
   };
-  const toggle = (column: string, on: boolean) => {
-    const next = shown.filter((other) => (other === column ? on : checked.has(other)));
-    if (next.length === 0) {
-      setNone(true);
-      return;
-    }
-    void write(next);
-  };
-  const shape = shown
-    .filter((column) => checked.has(column))
-    .map((column) => (types[column] ? `${column}: ${types[column]}` : column));
+  const keptColumns = shown.filter((column) => checked.has(column));
+  const shape = keptColumns.map((column) =>
+    types[column] ? `${column}: ${types[column]}` : column,
+  );
   return (
     <div
       role="group"
@@ -3140,7 +3701,7 @@ function KeptFields({
               <Button
                 variant="link"
                 size="xs"
-                disabled={locked || (kept === undefined && !none)}
+                disabled={locked || (!off && kept === undefined && !none)}
                 onClick={() => void write(columns)}
               >
                 {t("kept.all")}
@@ -3148,8 +3709,9 @@ function KeptFields({
               <Button
                 variant="link"
                 size="xs"
-                disabled={locked || none}
-                onClick={() => setNone(true)}
+                disabled={locked || off || none}
+                // A read keeps one field at least: a write may give nothing back.
+                onClick={() => (writes ? void write([]) : setNone(true))}
               >
                 {t("kept.none")}
               </Button>
@@ -3161,32 +3723,27 @@ function KeptFields({
       </GroupHeading>
       <GroupBody id={id} open={groupOpen}>
         {shown.length > 0 ? (
-          // Drawn as the object the step gives back: its braces around the columns kept (#519).
-          <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
-            <span aria-hidden className="text-muted-foreground">
-              {"{"}
-            </span>
-            <ul className="flex flex-col border-l pl-3">
-              {shown.map((column) => (
-                <li key={column}>
-                  <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                    <Checkbox
-                      checked={checked.has(column)}
-                      disabled={locked}
-                      onChange={(event) => toggle(column, event.target.checked)}
-                    />
-                    {column}
-                    {types[column] && (
-                      <span className="text-xs text-muted-foreground">{types[column]}</span>
-                    )}
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <span aria-hidden className="text-muted-foreground">
-              {"}"}
-            </span>
-          </div>
+          // The columns kept are chips in a searchable list (R22); the object they make is said under
+          // it. A read keeps one at least: taking the last chip off is said, and nothing is written.
+          <MultiCombobox
+            mono
+            aria-label={writes ? t("kept.returned") : t("kept.kept")}
+            aria-describedby={`${id}-shape`}
+            placeholder={t("kept.pick")}
+            disabled={locked}
+            readOnly={readOnly}
+            options={shown.map((column) => ({
+              value: column,
+              ...(types[column] ? { hint: types[column] } : {}),
+            }))}
+            value={keptColumns}
+            onValueChange={(next) => {
+              // In the order of the table, whatever the order they were picked in.
+              const wanted = new Set(next);
+              if (wanted.size === 0 && !writes) setNone(true);
+              else void write(shown.filter((column) => wanted.has(column)));
+            }}
+          />
         ) : (
           <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
         )}
@@ -3199,11 +3756,7 @@ function KeptFields({
             onEdit={onEdit}
           />
         )}
-        {/* Drawn above as the object itself: said again in words only to a screen reader. */}
-        <p
-          id={`${id}-shape`}
-          className={cn("text-xs text-muted-foreground", shape.length > 0 && "sr-only")}
-        >
+        <p id={`${id}-shape`} className="text-xs text-muted-foreground">
           {shape.length > 0 ? (
             <>
               <Trans
@@ -3226,8 +3779,63 @@ function KeptFields({
 }
 
 /**
- * What a step that reads or writes the database does (F-tiroirs-donnees): its table, the
- * conditions a row must meet, the columns it writes, what it does when no row comes back, and
+ * The table of a database step, first in its drawer and as wide as it (feedback p. 16): picked
+ * among those of the project and written at once, its query naming it, the old one no longer
+ * imported when nothing reads it. One the index does not know stays as the code names it.
+ */
+function TableChoice({
+  database,
+  tables,
+  part,
+  disabled,
+  onEdit,
+}: {
+  database: DbOperation;
+  tables: readonly KnownTable[] | undefined;
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const table = tableOfStep(database);
+  const choices = tables?.some((known) => known.local === database.table.local)
+    ? tables
+    : undefined;
+  if (!choices) {
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-muted-foreground">{t("table")}</span>
+        <span className="font-mono text-sm">{table}</span>
+      </div>
+    );
+  }
+  return (
+    <ChoiceSelect
+      searchable
+      label={t("table")}
+      value={table}
+      options={choices.map((choice) => choice.name)}
+      disabled={disabled}
+      className="w-full"
+      tone={() => "font-mono"}
+      onChoose={(name) => {
+        const next = choices.find((choice) => choice.name === name);
+        if (!next) return Promise.resolve(undefined);
+        return onEdit({
+          kind: "table",
+          ...part,
+          table: { local: next.local, from: next.from },
+          name: next.name,
+          columns: next.columns,
+        });
+      }}
+    />
+  );
+}
+
+/**
+ * What a step that reads or writes the database does (F-tiroirs-donnees), under its table
+ * (`TableChoice`): the conditions a row must meet, the columns it writes, what it does when no row comes back, and
  * the columns a read keeps.
  */
 function DatabaseValues({
@@ -3279,55 +3887,21 @@ function DatabaseValues({
   const missing = insert
     ? columns.filter((column) => facts[column]?.required && !written.includes(column))
     : [];
-  // Its own table among them, or none: one the index does not know stays as the code names it.
-  const choices =
-    tables && tables.length > 1 && tables.some((known) => known.local === database.table.local)
-      ? tables
-      : undefined;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        {choices ? (
-          // Picked in the list, written at once: its query names it, the old one is no longer
-          // imported when nothing reads it.
-          <ChoiceSelect
-            label={t("table")}
-            value={table}
-            options={choices.map((choice) => choice.name)}
-            disabled={disabled}
-            className="w-full"
-            tone={() => "font-mono"}
-            onChoose={(name) => {
-              const next = choices.find((choice) => choice.name === name);
-              if (!next) return Promise.resolve(undefined);
-              return onEdit({
-                kind: "table",
-                ...part,
-                table: { local: next.local, from: next.from },
-                name: next.name,
-                columns: next.columns,
-              });
-            }}
-          />
-        ) : (
-          <>
-            <span className="text-xs font-medium text-muted-foreground">{t("table")}</span>
-            <span className="font-mono text-sm">{table}</span>
-          </>
-        )}
-        {transaction && writes && (
-          <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
-        )}
-      </div>
+      {transaction && writes && (
+        <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
+      )}
       {database.operation === "sum" && (
-        // The function of Drizzle the total calls, under its name in the code.
+        // The function of Drizzle the step calls, in words: sum, average, minimum, maximum
+        // (feedback p. 20).
         <ChoiceSelect
           label={t("calculation")}
           value={database.aggregate ?? "sum"}
           options={AGGREGATES}
+          labelOf={(choice) => t(`aggregates.${choice as (typeof AGGREGATES)[number]}`)}
           disabled={disabled || readOnly}
           className="w-48"
-          tone={() => "font-mono"}
           onChoose={(next) =>
             onEdit({ kind: "aggregate", ...part, function: next as (typeof AGGREGATES)[number] })
           }
@@ -3336,6 +3910,7 @@ function DatabaseValues({
       {database.operation === "sum" && (
         // The columns of numbers of its table; one written otherwise shows as the code names it.
         <ChoiceSelect
+          searchable
           label={t("summed")}
           value={database.summed}
           options={tables?.find((known) => known.local === database.table.local)?.numbers ?? []}
@@ -3365,7 +3940,6 @@ function DatabaseValues({
           label={t("columnValues")}
           fields={database.values}
           known={columns}
-          startEmpty
           suggest={insert ? insertSuggestions(facts) : undefined}
           // Written, a column its table does not have failed only in the Code view.
           refuse={
@@ -3419,11 +3993,37 @@ function DatabaseValues({
           {database.operation === "count" ? t("givesCount") : t("givesTotal")}
         </p>
       )}
-      {database.returned !== undefined && (
-        <KeptFields
+      {database.conflict?.key !== undefined && database.conflict.columns && (
+        <ConflictForm
           key={part.at}
+          keyColumn={database.conflict.key}
+          updated={database.conflict.columns}
+          written={written}
+          known={columns}
+          keys={columns.filter((column) => facts[column]?.key === true)}
+          part={part}
+          disabled={disabled || readOnly}
+          onEdit={onEdit}
+        />
+      )}
+      {database.conflict && database.conflict.key === undefined && (
+        <SettingField
+          label={t("conflict.label")}
+          value={database.conflict.code}
+          mono
+          hint={t("conflict.hint")}
+          disabled={disabled || readOnly}
+          onCommit={(code) => onEdit({ kind: "conflict", ...part, code })}
+        />
+      )}
+      {/* A write that gives nothing back yet: nothing picked, when its table is known. */}
+      {writes && (database.returned !== undefined || (!readOnly && columns.length > 0)) && (
+        <KeptFields
+          // Its own key: the conflict form of an upsert, a sibling, takes that of the part.
+          key={`returned-${part.at}`}
           many={database.operation !== "insert"}
           write
+          off={database.returned === undefined}
           kept={database.returned === "all" ? undefined : database.returned}
           columns={columns}
           types={types}
@@ -3469,7 +4069,12 @@ const placeOfValues = (node: OutlineNode) =>
  */
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
+  (node.kind === "for" && (node.test !== undefined || node.list !== undefined) && !node.calls) ||
+  (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
+  node.kind === "launch" ||
+  (node.kind === "lock" && node.value !== undefined) ||
+  (node.kind === "return" && node.payload !== undefined) ||
   node.kind === "wait" ||
   (node.kind === "step" &&
     ((node.request !== undefined && !node.calls) ||
@@ -3511,11 +4116,16 @@ export function PartValues({
     [context, names, call, offset],
   );
   const { inputFields } = context;
+  const notice =
+    "missing" in node && node.missing && !readOnly ? (
+      <MissingRowNotice missing={node.missing} disabled={disabled} onEdit={onEdit} />
+    ) : undefined;
   if (!hasValues(node)) return null;
   switch (node.kind) {
     case "if":
       return node.test ? (
         <IfCondition
+          notice={notice}
           test={node.test}
           disabled={disabled}
           editor={
@@ -3530,8 +4140,69 @@ export function PartValues({
               onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
             />
           }
+          names={names}
+          inputFields={inputFields}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
+      ) : null;
+    case "for":
+      if (node.list) {
+        return (
+          <ValueEditor
+            label={t("drawer.loopList")}
+            // The empty list of a new loop is a list still to choose.
+            value={node.list.code === "[]" ? undefined : node.list}
+            // A list written in place would be no list of the run: it is named or computed.
+            modes={LIST_MODES}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(context, (value) => ({ kind: "over", ...part, value }))}
+            onCommit={(value) => onEdit({ kind: "over", ...part, value })}
+          />
+        );
+      }
+      return node.test ? (
+        <IfCondition
+          loop
+          notice={notice}
+          test={node.test}
+          disabled={disabled}
+          editor={
+            <ValueEditor
+              label={t("drawer.repeatWhile")}
+              value={node.test}
+              names={names}
+              inputFields={inputFields}
+              hint={t("loopHint")}
+              disabled={disabled}
+              {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+              onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+            />
+          }
+          names={names}
+          inputFields={inputFields}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+          onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
+        />
+      ) : null;
+    // What a switch looks at is a value, not a condition: the form that builds a condition does
+    // not fit it.
+    case "switch":
+      return node.test ? (
+        <div className="flex flex-col gap-2">
+          {notice}
+          <ValueEditor
+            label={t("drawer.switchOn")}
+            value={node.test}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+            onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+          />
+        </div>
       ) : null;
     case "emit":
       return (
@@ -3578,35 +4249,140 @@ export function PartValues({
           />
         </div>
       );
-    case "wait":
+    case "lock":
+      return node.value ? (
+        <ValueEditor
+          label={t("lock.value")}
+          value={node.value}
+          names={names}
+          inputFields={inputFields}
+          hint={t("lock.valueHint")}
+          disabled={disabled}
+          {...placed(context, (value) => ({ kind: "lock-value", ...part, value }))}
+          onCommit={(value) => onEdit({ kind: "lock-value", ...part, value })}
+        />
+      ) : null;
+    case "launch":
       return (
+        <div className="flex flex-col gap-4">
+          {/* Its workflow, among those of the application; one the code gives otherwise stays as
+              the code has it. */}
+          {node.workflow !== undefined && context.workflows && context.workflows.length > 0 && (
+            <LaunchedChoice
+              workflow={node.workflow}
+              workflows={context.workflows}
+              disabled={disabled || readOnly}
+              onChoose={(workflow) =>
+                onEdit({ kind: "launch-workflow", ...part, workflow: workflow.slug })
+              }
+            />
+          )}
+          <FieldsOrJson
+            label={t("launchInput")}
+            written={node.payload}
+            words={WHOLE_WORDS.payload}
+            editor={{
+              known: context.eventFields(node),
+              fieldOf: (name) => context.eventField?.(node, name),
+              names,
+              inputFields,
+              readOnly,
+              disabled,
+              ...fieldsPlaced(context, part, "payload"),
+              onSet: (name, value) =>
+                onEdit({ kind: "field", ...part, in: "payload", name, value }),
+            }}
+            complete={context.completeAt?.((value) => ({
+              kind: "whole",
+              ...part,
+              in: "payload",
+              value,
+            }))}
+            onWrite={(value) => onEdit({ kind: "whole", ...part, in: "payload", value })}
+          />
+        </div>
+      );
+    case "return":
+      return node.payload ? (
         <FieldsOrJson
-          label={t("match.label")}
-          written={node.match}
-          words={WHOLE_WORDS.match}
+          label={t("returned")}
+          written={node.payload}
+          words={WHOLE_WORDS.returned}
           editor={{
-            known: context.eventFields(node),
-            fieldOf: (name) => context.eventField?.(node, name),
+            known: [],
             names,
             inputFields,
-            hint: t("match.hint"),
             readOnly,
             disabled,
-            ...fieldsPlaced(context, part, "match"),
-            onSet: (name, value) => onEdit({ kind: "field", ...part, in: "match", name, value }),
+            ...fieldsPlaced(context, part, "payload"),
+            onSet: (name, value) => onEdit({ kind: "field", ...part, in: "payload", name, value }),
           }}
           complete={context.completeAt?.((value) => ({
             kind: "whole",
             ...part,
-            in: "match",
+            in: "payload",
             value,
           }))}
-          onWrite={(value) => onEdit({ kind: "whole", ...part, in: "match", value })}
+          onWrite={(value) => onEdit({ kind: "whole", ...part, in: "payload", value })}
         />
+      ) : null;
+    case "wait":
+      return (
+        <div className="flex flex-col gap-4">
+          {/* Its event, among those of the application, as an emission's; one the code gives
+              otherwise stays as the code has it. */}
+          {node.event !== undefined && context.events && context.events.length > 0 && (
+            <EmittedChoice
+              event={node.event}
+              events={context.events}
+              disabled={disabled || readOnly}
+              onChoose={(event) =>
+                onEdit({
+                  kind: "wait-event",
+                  ...part,
+                  event: { local: event.local, from: event.from },
+                  name: event.name,
+                })
+              }
+            />
+          )}
+          <FieldsOrJson
+            label={t("match.label")}
+            written={node.match}
+            words={WHOLE_WORDS.match}
+            editor={{
+              known: context.eventFields(node),
+              fieldOf: (name) => context.eventField?.(node, name),
+              names,
+              inputFields,
+              hint: t("match.hint"),
+              readOnly,
+              disabled,
+              ...fieldsPlaced(context, part, "match"),
+              onSet: (name, value) => onEdit({ kind: "field", ...part, in: "match", name, value }),
+            }}
+            complete={context.completeAt?.((value) => ({
+              kind: "whole",
+              ...part,
+              in: "match",
+              value,
+            }))}
+            onWrite={(value) => onEdit({ kind: "whole", ...part, in: "match", value })}
+          />
+        </div>
       );
     case "step":
       return (
         <>
+          {node.database && (
+            <TableChoice
+              database={node.database}
+              tables={context.tables}
+              part={part}
+              disabled={disabled || readOnly}
+              onEdit={onEdit}
+            />
+          )}
           {node.inputs && (
             <CallInputs
               inputs={node.inputs}
@@ -3628,6 +4404,7 @@ export function PartValues({
               readOnly={readOnly}
               disabled={disabled}
               places={context}
+              applications={context.applications}
               onEdit={onEdit}
             />
           )}
@@ -3657,6 +4434,35 @@ export function PartValues({
   }
 }
 
+/** The workflow a « Lancer un workflow » launches, among those of the application (ST-13). */
+function LaunchedChoice({
+  workflow,
+  workflows,
+  disabled,
+  onChoose,
+}: {
+  workflow: string;
+  workflows: readonly KnownWorkflow[];
+  disabled: boolean;
+  onChoose: (workflow: KnownWorkflow) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation("parts");
+  return (
+    <ChoiceSelect
+      searchable
+      label={t("choice.workflow")}
+      value={workflow}
+      options={workflows.map((known) => known.slug)}
+      disabled={disabled}
+      className="w-80 max-w-full font-mono"
+      onChoose={(slug) => {
+        const known = workflows.find((candidate) => candidate.slug === slug);
+        return known ? onChoose(known) : Promise.resolve(t("workflow.unknownWorkflow"));
+      }}
+    />
+  );
+}
+
 /** The event an « Émettre » sends, changed among those of its application (#525). */
 function EmittedChoice({
   event,
@@ -3672,6 +4478,7 @@ function EmittedChoice({
   const { t } = useTranslation("parts");
   return (
     <ChoiceSelect
+      searchable
       label={t("choice.event")}
       value={event}
       options={events.map((known) => known.name)}

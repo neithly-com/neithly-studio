@@ -1,6 +1,10 @@
 export { conditionInWords, type ConditionWords, type Words } from "./condition";
+export { codeOf } from "./edit-values";
+export { Refusal } from "./edit-writer";
+export { valueOfCode } from "./values";
 export {
   COMPARISONS,
+  comparesTwo,
   type Comparison,
   type ConditionGroup,
   type ConditionLeaf,
@@ -8,6 +12,8 @@ export {
   conditionTree,
   MAX_CONDITION_DEPTH,
   moveCondition,
+  TESTS,
+  type Test,
   writeCondition,
 } from "./condition-tree";
 export { type Constant, constantsOf, type ImportedName, importedNames } from "./constants";
@@ -29,6 +35,8 @@ export {
   isSqlName,
   NEW_COLUMN_TYPES,
   NEW_DEFAULTS,
+  ON_DELETE,
+  type OnDelete,
   NEW_FIELD_TYPES,
   type NewColumn,
   type NewColumnType,
@@ -44,6 +52,8 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export { hiddenEffects } from "./helper-effects";
+export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
 export {
   afterDeletion,
@@ -57,6 +67,7 @@ export {
   controllerOf,
   type Creation,
   createWorkflow,
+  ENGINE_REGISTRY_PATH,
   decoratorPathOf,
   defaultStatusOf,
   guardPathOf,
@@ -71,14 +82,28 @@ export {
   type NewWorkflow,
   namesOf,
   servesKey,
+  servesSchedules,
   servesOperations,
+  servesCaller,
   pathParametersOf,
   slugOf,
+  userGuardPathOf,
   workflowPathOf,
+  workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
-export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
+export { editRoute } from "./edit-route";
+export { changeStart, type StartChange } from "./edit-start";
+export type { WorkflowRoute } from "./edit-route-setting";
+export {
+  type RouteAccess,
+  routeAccessOf,
+  routeRolesOf,
+  withRouteAccess,
+  withRouteRoles,
+} from "./route-access";
+export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
   applyChanges,
@@ -97,6 +122,7 @@ export {
   type TextChange,
   type ValueEdit,
   type ValueInput,
+  type WhereLayout,
   type WorkflowEdit,
 } from "./edit";
 export { blockCode, methodCode } from "./edit-code";
@@ -109,6 +135,7 @@ export {
   type ColumnConstraints,
   type ConstraintKind,
   constraintKeysOf,
+  canIgnoreCase,
   constraintKindOf,
   type TableCheck,
 } from "./table-checks";
@@ -165,6 +192,7 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
+export { extensionCalls, type ExtensionCall, withTypedNodeCalls } from "./node-calls";
 export { kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,
@@ -176,7 +204,9 @@ export {
 export { inputOf, turnFields, turnProblems } from "./one-at-a-time";
 export { type KnownElement, resolveWorkflow, tableOf } from "./resolve";
 export { UNIQUE_TYPES } from "./schema-fields";
-export { namesAt, toolNames } from "./scope";
+export { rowNames } from "./row-names";
+export { namesAt, startingName, toolNames } from "./scope";
 export type * from "./types";
+export { flatConditions, MAX_GROUP_DEPTH } from "./types";
 export { walkOutline } from "./workflow";
 export { inEnglish, say, type Said, type SayKey, type SayValues, speakWith } from "./say";

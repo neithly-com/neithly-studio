@@ -16,8 +16,6 @@
   "applicationUnknown": "{{name}} (no application with this name)",
   "shown_one": "{{count, number}} workflow shown",
   "shown_other": "{{count, number}} workflows shown",
-  "none": "No workflows in {{name}}.",
-  "noneDeployedByTool": "No workflows in {{name}}. A workflow created in the editor arrives here once committed, at the next deployment.",
   "activity": {
     "runsOf_one": "{{count, number}} run of {{workflow}} in {{hours}} h",
     "runsOf_other": "{{count, number}} runs of {{workflow}} in {{hours}} h",
@@ -27,7 +25,12 @@
     "calls_other": "{{count, number}} calls",
     "failures_one": "{{count, number}} failure",
     "failures_other": "{{count, number}} failures",
-    "byHour": "Runs of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}."
+    "byHour": "Runs of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}.",
+    "byHourWithCalls": "Runs and calls of {{workflow}} per hour over 24 h: {{completed}}, {{refused}}, {{failed}}.",
+    "refusals_one": "{{count, number}} refused",
+    "refusals_other": "{{count, number}} refused",
+    "refusalsOf_one": "{{count, number}} call of {{workflow}} refused in {{hours}} h",
+    "refusalsOf_other": "{{count, number}} calls of {{workflow}} refused in {{hours}} h"
   },
   "otherVersions": "Other versions: {{versions}}",
   "otherVersionsAside": "other versions: {{versions}}",
@@ -38,7 +41,7 @@
   "stale": "The workflows could not be refreshed: they are shown as they were.",
   "descriptionsUnread": "The descriptions of the APIs could not be read: the workflows of the database are shown without their application, and their trigger without its detail.",
   "allApplications": "All applications",
-  "which": "Which workflows",
+  "facetState": "State",
   "noMatch": "No workflow matches these filters.",
   "hoursUnread": "The runs per hour could not be read: each workflow shows its counts without them.",
   "inRequest": "in the request",
@@ -74,8 +77,7 @@
     "together": "No, they run together",
     "whole": "Yes, for the whole workflow",
     "byField": "Yes, by {{field}}",
-    "hint": "By a field, the runs that have the same value in it go one after the other, the others run together. Choose it when the workflow reads a table, decides, then writes to it: otherwise, two requests at the same time both go through.",
-    "engineTooOld": "The engine of this project does not have this setting yet: update the tool's code, in the project's settings.",
+    "hint": "By a field, the runs that have the same value in it go one after the other, the others run together. It is kept for workflows that already use it; for a new one, a conditional write or a row lock answers two requests at the same time.",
     "inCode": "Change it in the Code view.",
     "open": "Open its settings"
   },
@@ -91,6 +93,8 @@
     "route": "Started by an HTTP request: {{route}}",
     "http": "Started by an HTTP request",
     "manual": "Started by hand",
-    "manualShort": "manual"
+    "manualShort": "manual",
+    "cron": "Started on a schedule",
+    "cronShort": "scheduled"
   }
 }

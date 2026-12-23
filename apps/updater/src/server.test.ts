@@ -1,4 +1,7 @@
+import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -75,5 +78,59 @@ describe("the server of the updater", () => {
         reason: "unexpected",
         detail: "boom",
       });
+  });
+
+  it("settles a cut update as it starts, and refuses another meanwhile", async () => {
+    let finish: (value: object) => void = () => {};
+    const call = await start({
+      run: async () => ({}),
+      resume: () => new Promise((resolve) => (finish = resolve)),
+    });
+
+    expect((await call("POST", "/update")).status).toBe(409);
+    finish({ outcome: "rolled_back", reason: "interrupted" });
+    await expect
+      .poll(async () => (await (await call("GET", "/status")).json()) as unknown)
+      .toMatchObject({ state: "finished", outcome: "rolled_back" });
+  });
+
+  it("says nothing ran when no update was cut", async () => {
+    const call = await start({ run: async () => ({}), resume: async () => undefined });
+
+    await expect
+      .poll(async () => (await (await call("GET", "/status")).json()) as unknown)
+      .toEqual({ state: "idle" });
+  });
+});
+
+describe("the health of the updater", () => {
+  it("answers without the secret, and says nothing else", async () => {
+    const call = await start({ run: async () => ({}) });
+
+    const response = await call("GET", "/health", null);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+
+  // The updater runs the tool's image, so Docker asks it the health check of that image.
+  it("passes the health check of the image, which fails when neither it nor the tool answers", async () => {
+    const dockerfile = readFileSync(new URL("../../../Dockerfile", import.meta.url), "utf8");
+    const [, command] = /HEALTHCHECK [^\n]*\\\n\s*CMD (\[.*\])/.exec(dockerfile) ?? [];
+    const [, , script] = JSON.parse(command ?? "[]") as string[];
+    const server = updaterServer(SECRET, { run: async () => ({}) });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    // No tool in the container of the updater: port 1 stands for the closed port 3000.
+    const check = () =>
+      promisify(execFile)(process.execPath, ["-e", script!.replace("ok(3000)", "ok(1)")], {
+        env: { PORT: String(port) },
+      });
+
+    await expect(check()).resolves.toBeDefined();
+    server.close();
+    server.closeAllConnections();
+    await expect(check()).rejects.toMatchObject({ code: 1 });
   });
 });

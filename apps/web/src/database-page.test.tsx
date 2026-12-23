@@ -15,6 +15,8 @@ import {
   getReadEnvironmentTablesMockHandler,
   getUpdateEnvironmentRowMockHandler,
 } from "#src/api/generated/api.msw";
+import { setPreferences } from "#src/lib/preferences";
+import { absolute } from "#src/lib/time";
 import {
   engine,
   health,
@@ -143,7 +145,6 @@ function shop() {
     }),
   );
 }
-const engineTab = `${base}?tab=engine`;
 
 describe("the database of an environment", () => {
   beforeEach(() => {
@@ -155,90 +156,6 @@ describe("the database of an environment", () => {
     focusManager.setFocused(undefined);
   });
 
-  it("names the APIs that read it, each a link to its page, in the tab Moteur", async () => {
-    const screen = await renderApp(engineTab);
-    const usedBy = screen.getByRole("region", { name: "Lue par" });
-
-    await expect
-      .element(usedBy.getByRole("link", { name: "API principale : Répond" }))
-      .toHaveAttribute("href", "/projects/boutique/environments/local/apps/api");
-  });
-
-  it("shows how its engine is doing", async () => {
-    const screen = await renderApp(engineTab);
-
-    await expect
-      .element(screen.getByRole("region", { name: "Moteur" }).getByText("worker-1"))
-      .toBeVisible();
-  });
-
-  it("says how far its clock is from this browser's, which the dates are read by, past 5 s", async () => {
-    worker.use(
-      getReadEnvironmentEngineMockHandler({
-        ...engine,
-        now: new Date(Date.now() + 12_000).toISOString(),
-      }),
-    );
-    const screen = await renderApp(engineTab);
-
-    await expect
-      .element(
-        screen.getByText(/^L'horloge de la base avance de 1\d(,\d)? s sur celle de ce navigateur/),
-      )
-      .toBeVisible();
-  });
-
-  it("says nothing of a clock within 5 s of this browser's", async () => {
-    worker.use(getReadEnvironmentEngineMockHandler({ ...engine, now: new Date().toISOString() }));
-    const screen = await renderApp(engineTab);
-
-    await expect
-      .element(screen.getByRole("region", { name: "Moteur" }).getByText("worker-1"))
-      .toBeVisible();
-    expect(screen.getByText(/^L'horloge de la base/).elements()).toEqual([]);
-  });
-
-  it("keeps its engine when a later check of the environment fails, and says so", async () => {
-    let down = false;
-    worker.use(
-      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
-        down
-          ? HttpResponse.json({ statusCode: 500, message: "down" }, { status: 500 })
-          : HttpResponse.json(health),
-      ),
-    );
-    const screen = await renderApp(engineTab);
-    const panel = screen.getByRole("region", { name: "Moteur" });
-    await expect.element(panel.getByText("worker-1")).toBeVisible();
-
-    down = true;
-    // Back to the tab: the environment is checked again.
-    focusManager.setFocused(true);
-
-    await expect
-      .element(
-        screen.getByText(/^L'état de l'environnement n'a pas pu être relu : la page le montre/),
-      )
-      .toBeVisible();
-    await expect.element(panel.getByText("worker-1")).toBeVisible();
-    expect(screen.getByRole("alert").elements()).toEqual([]);
-  });
-
-  it("says it cannot be read when no API answers", async () => {
-    worker.use(
-      getReadEnvironmentHealthMockHandler(
-        healthFrom({ state: "unreachable", message: "no answer within 5 s" }),
-      ),
-    );
-    const screen = await renderApp(engineTab);
-
-    await expect
-      .element(
-        screen.getByText("Aucune API ne répond dans Local : la base ne se lit pas par elles."),
-      )
-      .toBeVisible();
-    expect(screen.getByRole("region", { name: "Moteur" }).elements()).toEqual([]);
-  });
   it("opens on its data: the rows of its first table, each column said with its type and its key", async () => {
     const screen = await renderApp(page);
     const grid = screen.getByRole("table", { name: "Lignes de orders" });
@@ -247,7 +164,8 @@ describe("the database of an environment", () => {
     await expect
       .element(screen.getByRole("tab", { name: "Données" }))
       .toHaveAttribute("aria-selected", "true");
-    await expect.element(screen.getByRole("combobox", { name: "Table" })).toHaveValue("orders");
+    // The table is changed from the home of the tables, not from a list in the toolbar.
+    expect(screen.getByRole("combobox", { name: "Table" }).elements()).toEqual([]);
     await expect.element(grid.getByText("uuid · clé primaire")).toBeVisible();
     await expect.element(grid.getByText("uuid · → products.id")).toBeVisible();
     await expect.element(grid.getByText(PRODUCT).first()).toBeVisible();
@@ -255,6 +173,35 @@ describe("the database of an environment", () => {
     await expect.element(grid.getByText("null")).toBeVisible();
     await expect.element(screen.getByText(/^1\s204 lignes · page 1 sur 25$/)).toBeVisible();
     expect(asked).toEqual([{ table: "orders", query: { limit: "50", offset: "0" } }]);
+  });
+
+  it("hides the columns its code marks private until the panel of the columns shows them (revision 23)", async () => {
+    worker.use(
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        tables: tables.tables.map((table) =>
+          table.name === "orders"
+            ? {
+                ...table,
+                columns: table.columns.map((column) =>
+                  column.name === "status" ? { ...column, private: true } : column,
+                ),
+              }
+            : table,
+        ),
+      }),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    await expect.element(grid.getByText(ORDER)).toBeVisible();
+
+    // Hidden from the first read, the others stay.
+    expect(grid.getByRole("columnheader", { name: /status/ }).elements()).toEqual([]);
+    await expect.element(grid.getByRole("columnheader", { name: /quantity/ })).toBeVisible();
+
+    await screen.getByRole("button", { name: /^Colonnes/ }).click();
+    await screen.getByRole("button", { name: /^status/, pressed: false }).click();
+    await expect.element(grid.getByRole("columnheader", { name: /status/ })).toBeVisible();
   });
 
   it("reads a page, a sort, filters and another table as the address keeps them", async () => {
@@ -270,10 +217,10 @@ describe("the database of an environment", () => {
     await screen.getByRole("button", { name: "Trier par quantity" }).click();
     await screen.getByRole("button", { name: /^Filtrer/ }).click();
     const filters = screen.getByRole("dialog", { name: "Filtres de orders" });
+    await filters.getByRole("button", { name: "Ajouter une condition" }).click();
     await filters.getByRole("combobox", { name: "Colonne" }).selectOptions("status");
     await filters.getByRole("textbox", { name: "Valeur" }).fill("paid");
-    await filters.getByRole("button", { name: "Ajouter le filtre" }).click();
-    await expect.element(filters.getByText("status est égal à paid")).toBeVisible();
+    await expect.element(filters.getByRole("group", { name: "Filtre 1" })).toBeVisible();
 
     const filter = JSON.stringify([{ column: "status", op: "eq", value: "paid" }]);
     await expect
@@ -291,7 +238,8 @@ describe("the database of an environment", () => {
     });
 
     await userEvent.keyboard("{Escape}");
-    await screen.getByRole("combobox", { name: "Table" }).selectOptions("products");
+    await screen.getByRole("button", { name: "Toutes les tables" }).click();
+    await screen.getByRole("button", { name: /^products/ }).click();
     await expect.element(screen.getByText("La table products n'a aucune ligne.")).toBeVisible();
     expect(asked.at(-1)).toEqual({ table: "products", query: { limit: "50", offset: "0" } });
   });
@@ -412,11 +360,36 @@ describe("the database of an environment", () => {
     const screen = await renderApp(page);
 
     await expect
+      .element(screen.getByRole("heading", { name: "Local ne répond pas" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    expect(screen.getByRole("table").elements()).toEqual([]);
+  });
+
+  it("keeps its rows when a later check of the environment fails, and says so", async () => {
+    let down = false;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        down
+          ? HttpResponse.json({ statusCode: 500, message: "down" }, { status: 500 })
+          : HttpResponse.json(health),
+      ),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    await expect.element(grid.getByText(ORDER)).toBeVisible();
+
+    down = true;
+    // Back to the tab: the environment is checked again.
+    focusManager.setFocused(true);
+
+    await expect
       .element(
-        screen.getByText("Aucune API ne répond dans Local : la base ne se lit pas par elles."),
+        screen.getByText(/^L'état de l'environnement n'a pas pu être relu : la page le montre/),
       )
       .toBeVisible();
-    expect(screen.getByRole("table").elements()).toEqual([]);
+    await expect.element(grid.getByText(ORDER)).toBeVisible();
+    expect(screen.getByRole("alert").elements()).toEqual([]);
   });
 });
 
@@ -614,7 +587,7 @@ describe("the rows of a table, written from the tab Données", () => {
       .toHaveAttribute("aria-pressed", "true");
     await expect.element(panel).toMatchTextContent('"status": "pending"');
 
-    await panel.getByRole("button", { name: "Modifier le JSON" }).click();
+    // Written at once: no button to press first.
     const json = panel.getByRole("textbox", { name: "La ligne en JSON" });
     await json.fill('{ "quantity": ');
     await expect
@@ -911,7 +884,7 @@ describe("the menu of a column of the rows", () => {
     const filters = screen.getByRole("dialog", { name: "Filtres de orders" });
     await expect.element(filters.getByRole("combobox", { name: "Colonne" })).toHaveValue("status");
     await expect.element(filters.getByRole("textbox", { name: "Valeur" })).toHaveFocus();
-    await userEvent.keyboard("paid{Enter}");
+    await userEvent.keyboard("paid");
     await expect
       .poll(() => asked.at(-1)?.query)
       .toEqual({
@@ -1023,6 +996,24 @@ describe("the fields of a row, each by the type of its column", () => {
     );
   });
 
+  it("lists a moment at the hour of the other screens, in UTC on hover, and what has no zone as written", async () => {
+    const screen = await renderApp(`${base}?table=deliveries`);
+    const iso = "2026-12-08T09:30:00.123Z";
+
+    const shipped = screen.getByTitle(
+      "08/12/2026 09:30:00.123 UTC · 2026-12-08 09:30:00.123456+00",
+    );
+    await expect.element(shipped).toHaveTextContent(absolute(iso, "local"));
+    await expect.element(shipped).toHaveAttribute("datetime", iso);
+    // No zone to move it from, or no moment at all: as Postgres writes them.
+    await expect.element(screen.getByText("2026-12-09 08:00:00", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("infinity", { exact: true })).toBeVisible();
+
+    // The zone the viewer reads the other screens in.
+    setPreferences({ timeZone: "utc" });
+    await expect.element(shipped).toHaveTextContent("08/12/2026 09:30:00 UTC");
+  });
+
   it("shows a boolean as a switch, a date, a moment and a time in the browser's fields", async () => {
     const screen = await renderApp(`${base}?table=deliveries`);
 
@@ -1057,41 +1048,66 @@ describe("the fields of a row, each by the type of its column", () => {
     await expect.element(slot).toHaveValue("14:30");
     // What no field of the browser shows keeps its text.
     await expect.element(panel.getByLabelText("until", { exact: true })).toHaveValue("infinity");
-    // An enum, a list of its values; a value out of it, its text.
-    const state = panel.getByRole("combobox", { name: "state" });
-    await expect.element(state).toHaveValue("out");
+    // An enum, its values as chips, the row's lit; a value out of it, its text.
+    const state = panel.getByRole("group", { name: "state" });
+    await expect
+      .element(state.getByRole("button", { name: "Out" }))
+      .toHaveAttribute("aria-pressed", "true");
     expect(
-      [...(state.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["waiting", "out", "delivered"]);
+      state
+        .getByRole("button")
+        .elements()
+        .map((chip) => chip.textContent),
+    ).toEqual(["Waiting", "Out", "Delivered"]);
     await expect.element(panel.getByRole("textbox", { name: "carrier" })).toHaveValue("bike");
   });
 
-  it("filters a column by the field of its type, and says its value in words", async () => {
+  it("filters a column by the field of its type, a filter asking nothing until it has its value", async () => {
+    worker.use(
+      getListEnvironmentRowsMockHandler(({ request, params }) => {
+        asked.push({
+          table: params.table as string,
+          query: Object.fromEntries(new URL(request.url).searchParams),
+        });
+        return { rows: [delivery], total: 1 };
+      }),
+    );
     const screen = await renderApp(`${base}?table=deliveries`);
     await screen.getByRole("button", { name: /^Filtrer/ }).click();
     const filters = screen.getByRole("dialog", { name: "Filtres de deliveries" });
-    const column = filters.getByRole("combobox", { name: "Colonne" });
-    const add = filters.getByRole("button", { name: "Ajouter le filtre" });
+    const add = filters.getByRole("button", { name: "Ajouter une condition" });
+    const line = (number: number) => filters.getByRole("group", { name: `Filtre ${number}` });
+    const kept = () =>
+      JSON.parse(
+        (screen.router.state.location.search.filters ?? []).length === 0
+          ? "[]"
+          : JSON.stringify(screen.router.state.location.search.filters),
+      );
 
     // A boolean: a switch, « Non » until it is turned on.
-    await column.selectOptions("paid");
-    const yes = filters.getByRole("switch", { name: "Valeur" });
+    await add.click();
+    await line(1).getByRole("combobox", { name: "Colonne" }).selectOptions("paid");
+    const yes = line(1).getByRole("switch", { name: "Valeur" });
     await expect.element(yes).toHaveAttribute("aria-checked", "false");
     await yes.click();
-    await add.click();
-    await expect.element(filters.getByText("paid est égal à Oui")).toBeVisible();
 
-    // An enum: its values, one to choose before the filter is added.
-    await column.selectOptions("state");
-    await expect.element(add).toBeDisabled();
-    await filters.getByRole("combobox", { name: "Valeur" }).selectOptions("out");
+    // An enum: its values, one to choose before the filter asks anything of the rows.
     await add.click();
-    await expect.element(filters.getByText("state est égal à out")).toBeVisible();
+    await line(2).getByRole("combobox", { name: "Colonne" }).selectOptions("state");
+    await expect.poll(() => kept().at(-1)).toEqual({ column: "state", op: "eq" });
+    expect(asked.at(-1)?.query.filter).toBe(
+      JSON.stringify([{ column: "paid", op: "eq", value: "true" }]),
+    );
+    await line(2)
+      .getByRole("group", { name: "Valeur" })
+      .getByRole("button", { name: "out" })
+      .click();
 
-    // A moment, typed at this browser's hour, sent in UTC and said as typed.
-    await column.selectOptions("shipped_at");
-    await filters.getByRole("combobox", { name: "Comparaison" }).selectOptions("gt");
-    const moment = filters.getByLabelText("Valeur", { exact: true });
+    // A moment, typed at this browser's hour, sent in UTC.
+    await add.click();
+    await line(3).getByRole("combobox", { name: "Colonne" }).selectOptions("shipped_at");
+    await line(3).getByRole("combobox", { name: "Comparaison" }).selectOptions("gt");
+    const moment = line(3).getByLabelText("Valeur", { exact: true });
     await expect.element(moment).toHaveAttribute("type", "datetime-local");
     await expect
       .element(moment)
@@ -1099,30 +1115,84 @@ describe("the fields of a row, each by the type of its column", () => {
         `À l'heure de ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
       );
     await moment.fill("2026-12-10T07:15");
-    await add.click();
-    await expect
-      .element(filters.getByText("shipped_at est supérieur à 2026-12-10 07:15"))
-      .toBeVisible();
 
     // « contient » searches the text of any column: its value is text.
     // Which starts again from nothing: a value chosen in the list is not kept as text.
-    await column.selectOptions("state");
-    await filters.getByRole("combobox", { name: "Comparaison" }).selectOptions("eq");
-    await filters.getByRole("combobox", { name: "Valeur" }).selectOptions("delivered");
-    await filters.getByRole("combobox", { name: "Comparaison" }).selectOptions("contains");
-    const text = filters.getByRole("textbox", { name: "Valeur" });
+    await add.click();
+    await line(4).getByRole("combobox", { name: "Colonne" }).selectOptions("state");
+    await line(4)
+      .getByRole("group", { name: "Valeur" })
+      .getByRole("button", { name: "delivered" })
+      .click();
+    await line(4).getByRole("combobox", { name: "Comparaison" }).selectOptions("contains");
+    const text = line(4).getByRole("textbox", { name: "Valeur" });
     await expect.element(text).toHaveValue("");
     await text.fill("ou");
-    await add.click();
 
+    await expect.poll(kept).toEqual([
+      { column: "paid", op: "eq", value: "true" },
+      { column: "state", op: "eq", value: "out" },
+      { column: "shipped_at", op: "gt", value: new Date("2026-12-10T07:15").toISOString() },
+      { column: "state", op: "contains", value: "ou" },
+    ]);
+  });
+
+  it("groups the filters as the condition of an If is, all of them or any of them", async () => {
+    worker.use(
+      getListEnvironmentRowsMockHandler(({ request, params }) => {
+        asked.push({
+          table: params.table as string,
+          query: Object.fromEntries(new URL(request.url).searchParams),
+        });
+        return { rows: [delivery], total: 1 };
+      }),
+    );
+    const screen = await renderApp(`${base}?table=deliveries`);
+    await screen.getByRole("button", { name: /^Filtrer/ }).click();
+    const filters = screen.getByRole("dialog", { name: "Filtres de deliveries" });
+    await filters.getByRole("button", { name: "Ajouter une condition" }).click();
+    await filters.getByRole("combobox", { name: "Colonne" }).selectOptions("paid");
+    await filters.getByRole("switch", { name: "Valeur" }).click();
+
+    // A group of two filters joined by « ou », which asks nothing until their values are given.
+    await filters.getByRole("button", { name: "Ajouter un groupe" }).click();
+    const group = filters.getByRole("group", { name: "Groupe" });
+    await expect.element(group.getByRole("combobox", { name: "Reliées par" })).toHaveValue("or");
+    await expect.element(group.getByRole("group", { name: "Filtre 1" })).toBeVisible();
+    await group
+      .getByRole("group", { name: "Filtre 1" })
+      .getByRole("combobox", { name: "Colonne" })
+      .selectOptions("state");
+    await group
+      .getByRole("group", { name: "Filtre 1" })
+      .getByRole("group", { name: "Valeur" })
+      .getByRole("button", { name: "out" })
+      .click();
+    const second = group.getByRole("group", { name: "Filtre 2" });
+    await second.getByRole("combobox", { name: "Colonne" }).selectOptions("carrier");
+    await second
+      .getByRole("group", { name: "Valeur" })
+      .getByRole("button", { name: "courier" })
+      .click();
+
+    const sent = JSON.stringify([
+      { column: "paid", op: "eq", value: "true" },
+      {
+        any: [
+          { column: "state", op: "eq", value: "out" },
+          { column: "carrier", op: "eq", value: "courier" },
+        ],
+      },
+    ]);
+    await expect.poll(() => asked.at(-1)?.query.filter).toBe(sent);
+    // The address keeps the groups, so that a link, a reload or Back lands on the same rows.
+    expect(screen.router.state.location.search.filters).toEqual(JSON.parse(sent));
+
+    // Taking the group off leaves the first filter alone.
+    await group.getByRole("button", { name: "Retirer le groupe" }).click();
     await expect
-      .poll(() => screen.router.state.location.search.filters)
-      .toEqual([
-        { column: "paid", op: "eq", value: "true" },
-        { column: "state", op: "eq", value: "out" },
-        { column: "shipped_at", op: "gt", value: new Date("2026-12-10T07:15").toISOString() },
-        { column: "state", op: "contains", value: "ou" },
-      ]);
+      .poll(() => asked.at(-1)?.query.filter)
+      .toBe(JSON.stringify([{ column: "paid", op: "eq", value: "true" }]));
   });
 
   it("opens the filters of a boolean column on its switch", async () => {
@@ -1175,7 +1245,10 @@ describe("the fields of a row, each by the type of its column", () => {
     await panel.getByLabelText("due_on", { exact: true }).fill("2026-12-31");
     await panel.getByLabelText("shipped_at", { exact: true }).fill("2026-12-10T07:15");
     await panel.getByLabelText("slot", { exact: true }).fill("09:05");
-    await panel.getByRole("combobox", { name: "state" }).selectOptions("delivered");
+    await panel
+      .getByRole("group", { name: "state" })
+      .getByRole("button", { name: "Delivered" })
+      .click();
     await panel.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(panel.getByRole("status")).toHaveTextContent("Ligne enregistrée.");
@@ -1221,11 +1294,14 @@ describe("the fields of a row, each by the type of its column", () => {
     await expect.element(paid).toHaveAttribute("aria-checked", "false");
 
     // An enum chosen, then left to its default again.
-    const state = panel.getByRole("combobox", { name: "state" });
-    await expect.element(state).toHaveValue("");
-    await state.selectOptions("waiting");
-    await state.selectOptions("Valeur par défaut");
-    await expect.element(state).toHaveValue("");
+    const state = panel.getByRole("group", { name: "state" });
+    const waiting = state.getByRole("button", { name: "Waiting" });
+    await expect.element(waiting).toHaveAttribute("aria-pressed", "false");
+    await waiting.click();
+    await expect.element(waiting).toHaveAttribute("aria-pressed", "true");
+    // The chip pressed again gives the choice back.
+    await waiting.click();
+    await expect.element(waiting).toHaveAttribute("aria-pressed", "false");
 
     await panel.getByRole("switch", { name: "gift" }).click();
     await panel.getByRole("button", { name: "Ajouter la ligne" }).click();
@@ -1269,16 +1345,18 @@ describe("the fields of a row, each by the type of its column", () => {
 
     await screen.getByRole("button", { name: "Ajouter une ligne" }).click();
     const panel = screen.getByRole("region", { name: "Nouvelle ligne de works" });
-    const stage = panel.getByRole("combobox", { name: "stage" });
+    const stage = panel.getByRole("group", { name: "stage" });
     await expect.element(stage).toBeVisible();
     expect(
-      panel
-        .getByRole("option")
+      stage
+        .getByRole("button")
         .elements()
-        .map((option) => option.textContent),
-    ).toEqual(["Valeur par défaut", "A faire", "En cours", "Termine"]);
-    await stage.selectOptions("En cours");
-    await expect.element(stage).toHaveValue("en_cours");
+        .map((chip) => chip.textContent),
+    ).toEqual(["A faire", "En cours", "Termine"]);
+    await stage.getByRole("button", { name: "En cours" }).click();
+    await expect
+      .element(stage.getByRole("button", { name: "En cours" }))
+      .toHaveAttribute("aria-pressed", "true");
     await expect.element(stage).toHaveAccessibleDescription("text · en base : en_cours");
     await panel.getByRole("button", { name: "Ajouter la ligne" }).click();
 
@@ -1446,8 +1524,22 @@ describe("the relations of a row", () => {
       { table: "products", query: { limit: "100", filter } },
     ]);
 
+    // A click opens the row in a drawer, where the table is still the orders.
     await desk.first().click();
-    await expect.element(screen.getByRole("combobox", { name: "Table" })).toHaveValue("products");
+    const drawer = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
+    await expect.element(drawer.getByText("Bureau en chêne")).toBeVisible();
+    expect(asked).toContainEqual({
+      table: "products",
+      query: {
+        limit: "1",
+        filter: JSON.stringify([{ column: "id", op: "eq", value: PRODUCT }]),
+      },
+    });
+    expect(screen.router.state.location.search).toEqual({ table: "orders" });
+
+    // « Ouvrir products » leads to the rows of its table, this one filtered.
+    await drawer.getByRole("button", { name: "Ouvrir products" }).click();
+    await expect.element(drawer).not.toBeInTheDocument();
     expect(screen.router.state.location.search).toEqual({
       table: "products",
       filters: [{ column: "id", op: "eq", value: PRODUCT }],
@@ -1457,13 +1549,117 @@ describe("the relations of a row", () => {
     await expect.element(rows.getByText("Banc de jardin")).not.toBeInTheDocument();
   });
 
+  it("leaves the private columns of a related row out of its drawer (revision 23)", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(healthAt(23)),
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        tables: tables.tables.map((table) =>
+          table.name === "products"
+            ? {
+                ...table,
+                columns: table.columns.map((column) =>
+                  column.name === "spec" ? { ...column, private: true } : column,
+                ),
+              }
+            : table,
+        ),
+      }),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    await grid.getByRole("button", { name: "Bureau en chêne" }).first().click();
+    const drawer = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
+
+    await expect.element(drawer.getByText("Bureau en chêne")).toBeVisible();
+    expect(drawer.getByText(/^spec\b/).elements()).toEqual([]);
+    await expect.element(drawer.getByText(/^name\b/)).toBeVisible();
+  });
+
+  it("opens the row a value points at from the drawer of another, and goes back through them", async () => {
+    const CATEGORY = "019e4b20-7c13-7d4a-8e52-1f6a3c9d0c01";
+    worker.use(
+      getReadEnvironmentHealthMockHandler(healthAt(15)),
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        tables: tables.tables
+          .map((table) =>
+            table.name === "products"
+              ? {
+                  ...table,
+                  columns: [
+                    ...table.columns,
+                    {
+                      name: "category_id",
+                      type: "uuid",
+                      notNull: false,
+                      hasDefault: false,
+                      primaryKey: false,
+                    },
+                  ],
+                  foreignKeys: [
+                    {
+                      columns: ["category_id"],
+                      table: "categories",
+                      foreignColumns: ["id"],
+                      onDelete: "no action" as const,
+                    },
+                  ],
+                }
+              : table,
+          )
+          .concat({
+            name: "categories",
+            columns: [
+              { name: "id", type: "uuid", notNull: true, hasDefault: true, primaryKey: true },
+              { name: "kind", type: "text", notNull: true, hasDefault: false, primaryKey: false },
+            ],
+            primaryKey: ["id"],
+            foreignKeys: [],
+          }),
+      }),
+      getListEnvironmentRowsMockHandler(({ request, params }) => {
+        const query = Object.fromEntries(new URL(request.url).searchParams);
+        asked.push({ table: params.table as string, query });
+        if (params.table === "orders") return orderRows;
+        if (params.table === "products") {
+          return { rows: [{ ...products[0]!, category_id: CATEGORY }], total: 1 };
+        }
+        return { rows: [{ id: CATEGORY, kind: "Mobilier" }], total: 1 };
+      }),
+    );
+    const screen = await renderApp(page);
+    await screen
+      .getByRole("table", { name: "Lignes de orders" })
+      .getByRole("button", { name: /^Bureau|^019e4b20/ })
+      .first()
+      .click();
+
+    const product = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
+    // Named by its kind, as the grid names what it points at; its key is in its tooltip. A kind
+    // does not tell rows apart: the start of the key is beside it.
+    await product.getByRole("button", { name: `${CATEGORY.slice(0, 8)} · Mobilier` }).click();
+    const category = screen.getByRole("region", { name: new RegExp(`^categories · ${CATEGORY}`) });
+    await expect.element(category.getByText("Mobilier")).toBeVisible();
+
+    // Back returns to the product; closing leaves the table where it was.
+    await category.getByRole("button", { name: "Revenir à la ligne précédente" }).click();
+    await expect.element(product).toBeVisible();
+    await expect.element(category).not.toBeInTheDocument();
+    await product.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(product).not.toBeInTheDocument();
+    expect(screen.router.state.location.search).toEqual({ table: "orders" });
+  });
+
   it("keeps the keys in the grid of a project before revision 15, each leading to its row", async () => {
     worker.use(getReadEnvironmentHealthMockHandler(healthAt(14)));
     const screen = await renderApp(page);
     const grid = screen.getByRole("table", { name: "Lignes de orders" });
 
     await grid.getByRole("button", { name: PRODUCT }).first().click();
-    await expect.element(screen.getByRole("combobox", { name: "Table" })).toHaveValue("products");
+    await expect
+      .element(screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) }))
+      .toBeVisible();
     expect(asked.some((call) => call.query.filter?.includes('"op":"in"'))).toBe(false);
   });
 });
@@ -1533,7 +1729,8 @@ describe("what deleting a row does to the rows that point at it", () => {
       table: "orders",
       filters: [{ column: "product_id", op: "eq", value: PRODUCT }],
     });
-    await expect.element(screen.getByRole("combobox", { name: "Table" })).toHaveValue("orders");
+    // The table is changed from the home of the tables, not from a list in the toolbar.
+    expect(screen.getByRole("combobox", { name: "Table" }).elements()).toEqual([]);
     expect(sent).toEqual([]);
   });
 
@@ -1631,8 +1828,20 @@ describe("the views of a table", () => {
 
     await screen.getByRole("button", { name: /^Vues/ }).click();
     const views = screen.getByRole("dialog", { name: "Vues de orders" });
-    await views.getByRole("textbox", { name: "Nom de la vue" }).fill("Par quantité");
-    await views.getByRole("button", { name: "Enregistrer la vue" }).click();
+    const name = views.getByRole("textbox", { name: "Nom de la vue" });
+    // R50: no title in sight (the page says where it is), one « + » beside a name that takes the
+    // free width.
+    expect(views.getByText("Vues de orders", { exact: true }).element().className).toContain(
+      "sr-only",
+    );
+    expect(views.getByText("Enregistrer la vue", { exact: true }).elements()).toEqual([]);
+    const save = views.getByRole("button", { name: "Enregistrer la vue" });
+    const room = (views.element() as HTMLElement).getBoundingClientRect().width - 24;
+    expect((name.element() as HTMLElement).getBoundingClientRect().width).toBeGreaterThan(
+      room - 60,
+    );
+    await name.fill("Par quantité");
+    await save.click();
     await expect.element(views.getByRole("button", { name: "Par quantité" })).toBeVisible();
 
     // Another sort, then the view: back to the sort it kept.
@@ -1643,7 +1852,10 @@ describe("the views of a table", () => {
     await views.getByRole("button", { name: "Par quantité" }).click();
     await expect.element(quantity).toHaveAttribute("aria-sort", "ascending");
 
-    await views.getByRole("button", { name: "Retirer la vue Par quantité" }).click();
+    // Removed by a red trash, not a cross.
+    const remove = views.getByRole("button", { name: "Retirer la vue Par quantité" });
+    expect(remove.element().className).toContain("text-destructive");
+    await remove.click();
     await expect.element(views.getByText("Aucune vue enregistrée", { exact: false })).toBeVisible();
   });
 });
@@ -1749,6 +1961,31 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect.poll(() => asked.filter((call) => call.table === "orders").length).toBe(2);
   });
 
+  it("shows the value that is no number in the preview, and imports nothing", async () => {
+    const { dialog, field } = await openBulk();
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\tabc\n`);
+    await expect
+      .element(
+        dialog.getByText(
+          /« abc » n'est pas un nombre entier\. Corrigez-la pour ajouter les lignes\./,
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("cell", { name: "abc" }))
+      .toHaveAttribute("data-invalid", "true");
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeDisabled();
+    expect(sent).toEqual([]);
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\t1\n`);
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeEnabled();
+  });
+
   it("imports the inserts of a SQL file for the table, read as rows", async () => {
     const { dialog, field } = await openBulk();
 
@@ -1810,7 +2047,10 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
   it("shows the dates of a French spreadsheet as they will be sent (K17)", async () => {
     const { dialog, field } = await openBulk();
 
-    await field.fill("quantity;created_at\n2;05/12/2026 14:30\n3;06/12/2026 14:30");
+    // product_id is there: a column that needs a value is refused by the preview (G35).
+    await field.fill(
+      `product_id;quantity;created_at\n${PRODUCT};2;05/12/2026 14:30\n${PRODUCT};3;06/12/2026 14:30`,
+    );
     await expect
       .element(
         dialog.getByText(/^2 valeurs converties : « 05\/12\/2026 14:30 » devient 2026-12-05T14:30/),
@@ -1819,7 +2059,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     const preview = dialog.getByRole("table", { name: "Aperçu des lignes à ajouter" });
     await expect.element(preview.getByText(/^2026-12-05T14:30/)).toBeVisible();
 
-    await field.fill("quantity;created_at\n2;14/2026");
+    await field.fill(`product_id;quantity;created_at\n${PRODUCT};2;14/2026`);
     await expect
       .element(dialog.getByText(/^Ligne 1, colonne created_at : « 14\/2026 » n'est pas une date\./))
       .toBeVisible();
@@ -1864,7 +2104,9 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     );
     const { dialog, field } = await openBulk();
 
-    const pasted = `product_id,quantity\n${PRODUCT},2\n${BENCH},\n`;
+    // The preview already refuses an empty quantity (G35): the project's own refusal is what this
+    // test is about, so both rows are complete and the project answers as it would.
+    const pasted = `product_id,quantity\n${PRODUCT},2\n${BENCH},1\n`;
     await field.fill(pasted);
     await dialog.getByRole("button", { name: "Importer les 2 lignes" }).click();
 
@@ -2024,5 +2266,125 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect.element(dialog.getByRole("textbox")).not.toBeInTheDocument();
     await dialog.getByRole("button", { name: "Fermer" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
+  });
+});
+
+describe("the screens of the database, as the owner asked them in the 21 Dec feedback", () => {
+  it("has no list of tables in the toolbar (R48) and no tab for the engine (R57)", async () => {
+    const screen = await renderApp(`${base}?tab=engine&table=orders`);
+
+    // An address of the old tab reads as the data: no tab is left for it.
+    await expect
+      .element(screen.getByRole("tab", { name: "Données" }))
+      .toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Moteur" }).elements()).toEqual([]);
+    expect(screen.getByRole("combobox", { name: "Table" }).elements()).toEqual([]);
+    // The table is still named, by its heading.
+    await expect.element(screen.getByRole("heading", { name: "orders", level: 2 })).toBeVisible();
+  });
+
+  it("centres the box of the header between the name and the type of the columns (R59)", async () => {
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    const box = grid.getByRole("checkbox", { name: "Choisir les lignes de la page" });
+    await expect.element(box).toBeVisible();
+    const cell = (box.element() as HTMLElement).closest("th")!.getBoundingClientRect();
+    const input = (box.element() as HTMLElement).getBoundingClientRect();
+    const type = grid.getByText("uuid · clé primaire").element().getBoundingClientRect();
+    const name = grid
+      .getByRole("button", { name: "Trier par id" })
+      .element()
+      .getBoundingClientRect();
+    // Its middle is the middle of what the other headers write on two lines.
+    const middle = (name.top + type.bottom) / 2;
+    expect(Math.abs((input.top + input.bottom) / 2 - middle)).toBeLessThanOrEqual(3);
+    expect(cell.height).toBeGreaterThan(input.height);
+  });
+
+  it("gives the panel of a row a switch of its whole width, and a red trash to delete it (R58)", async () => {
+    const screen = await renderApp(page);
+    await screen
+      .getByRole("button", { name: /^Ouvrir la ligne/ })
+      .first()
+      .click();
+    const panel = screen.getByRole("region", { name: new RegExp(`^Ligne ${ORDER}`) });
+    const view = panel.getByRole("group", { name: "Vue de la ligne" });
+    await expect.element(view).toBeVisible();
+    const wide = (view.element() as HTMLElement).getBoundingClientRect().width;
+    const whole = (panel.element() as HTMLElement).getBoundingClientRect().width;
+    expect(wide).toBeGreaterThan(whole - 40);
+    expect(panel.getByRole("button", { name: "Supprimer" }).element().className).toContain(
+      "text-destructive",
+    );
+  });
+
+  it("tells a table an extension brought from the project's own (R56)", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment) => ({
+              ...environment,
+              branch: "dev",
+            })),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "dev",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: {},
+              tables: ["products"],
+              routes: [],
+              providers: [],
+              overrides: {},
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(base);
+
+    const cards = screen.getByRole("list", { name: "Tables" });
+    await expect
+      .element(cards.getByRole("button", { name: /^products/ }).getByText("basic-auth"))
+      .toBeVisible();
+    expect(
+      cards
+        .getByRole("button", { name: /^orders/ })
+        .getByText("basic-auth")
+        .elements(),
+    ).toEqual([]);
+
+    // On its rows, beside its name.
+    await cards.getByRole("button", { name: /^products/ }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: /products/, level: 2 }).getByText("basic-auth"))
+      .toBeVisible();
+  });
+
+  it("goes Back from a table to the list of tables, and from a tab to the one before (R55)", async () => {
+    const screen = await renderApp(base);
+    await screen.getByRole("button", { name: /^orders/ }).click();
+    await expect.element(screen.getByRole("table", { name: "Lignes de orders" })).toBeVisible();
+
+    screen.router.history.back();
+    await expect.element(screen.getByRole("list", { name: "Tables" })).toBeVisible();
+
+    await screen.getByRole("tab", { name: "MCD" }).click();
+    await expect
+      .element(screen.getByRole("tab", { name: "MCD" }))
+      .toHaveAttribute("aria-selected", "true");
+    screen.router.history.back();
+    await expect
+      .element(screen.getByRole("tab", { name: "Données" }))
+      .toHaveAttribute("aria-selected", "true");
   });
 });

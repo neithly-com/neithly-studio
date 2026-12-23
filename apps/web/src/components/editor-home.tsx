@@ -37,11 +37,13 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Kbd } from "#src/components/ui/kbd";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
 import { overviewLink, projectEditorLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
@@ -184,15 +186,17 @@ function DocPages({
           ))}
         </ul>
       )}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        disabled={creationRefused}
-        onClick={onNewPage}
-      >
-        <BookOpen aria-hidden /> {t("home.docs.new")}
-      </Button>
+      <WritersOnly>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={creationRefused}
+          onClick={onNewPage}
+        >
+          <BookOpen aria-hidden /> {t("home.docs.new")}
+        </Button>
+      </WritersOnly>
     </>
   );
 }
@@ -360,6 +364,7 @@ function DevState({
  */
 function ChecksState({ projectId, branch }: { projectId: string; branch: string }) {
   const { t } = useTranslation("editor");
+  const canWrite = useCanWrite();
   const jobs = useListJobs(projectId, { branch });
   const latest = jobs.data?.jobs[0];
   return (
@@ -383,7 +388,7 @@ function ChecksState({ projectId, branch }: { projectId: string; branch: string 
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
         ) : latest === undefined ? (
-          <Quiet>{t("home.checks.none")}</Quiet>
+          <Quiet>{t(canWrite ? "home.checks.none" : "home.checks.noneRead")}</Quiet>
         ) : (
           <JobLine
             job={latest}
@@ -438,6 +443,7 @@ export function EditorHome({
   onRetire?: (path: string) => void;
 }) {
   const { t } = useTranslation(["editor", "common"]);
+  const canWrite = useCanWrite();
   const writeProject = useWriteProject();
   const [creatingApplication, setCreatingApplication] = useState(false);
   const opened = usePreference((preferences) => preferences.recentFiles[project.id]) ?? NO_FILES;
@@ -448,7 +454,7 @@ export function EditorHome({
   const notes = [
     branch === workspace.defaultBranch ? t("branch.repositoryDefault") : undefined,
     following.length > 0 ? t("branch.followed", { environments: listOf(following) }) : undefined,
-    protectedBy ? t("branch.locked") : undefined,
+    protectedBy && canWrite ? t("branch.locked") : undefined,
   ].filter((note) => note !== undefined);
   const note = notes.join(" · ");
   const branchId = useId();
@@ -464,7 +470,7 @@ export function EditorHome({
           <p className="text-sm text-muted-foreground">{t("home.hint")}</p>
         </div>
 
-        {project.applications.length === 0 && (
+        {project.applications.length === 0 && canWrite && (
           <Card title={t("home.noApplication.title")}>
             <p className="text-sm text-muted-foreground">{t("home.noApplication.body")}</p>
             <Button
@@ -518,8 +524,17 @@ export function EditorHome({
           />
         </section>
 
-        <div className="grid items-start gap-4 @2xl/home:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-4">
+        <WritersOnly>
+          <GoneBranchDrafts
+            project={project}
+            branches={workspace.branches.map((known) => known.name)}
+            onBranch={onBranch}
+          />
+        </WritersOnly>
+
+        {/* Cards side by side share a height: the two columns stay level. */}
+        <div className="grid gap-4 @2xl/home:grid-cols-2">
+          {(canWrite || drafts === undefined || drafts.length > 0) && (
             <Card
               title={
                 drafts === undefined
@@ -579,78 +594,74 @@ export function EditorHome({
                       </li>
                     ))}
                   </ul>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="self-start"
-                    disabled={protectedBy !== undefined}
-                    onClick={onChanges}
-                  >
-                    <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
-                  </Button>
+                  <WritersOnly>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="self-start"
+                      disabled={protectedBy !== undefined}
+                      onClick={onChanges}
+                    >
+                      <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
+                    </Button>
+                  </WritersOnly>
                 </>
               )}
             </Card>
+          )}
 
-            <GoneBranchDrafts
-              project={project}
-              branches={workspace.branches.map((known) => known.name)}
-              onBranch={onBranch}
-            />
+          <Card title={t("common:fields.state")}>
+            <dl className="flex flex-col gap-3 text-sm">
+              {dev && <DevState project={project} environment={dev} />}
+              <ChecksState projectId={project.id} branch={branch} />
+            </dl>
+          </Card>
 
-            <Card title={t("home.recent.title")}>
-              {recent.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("home.recent.none")}</p>
-              ) : (
-                <ul className="-mx-2 flex flex-col gap-0.5">
-                  {recent.map((file) => {
-                    const kind = kindOfPath(file);
-                    return (
-                      <li key={file}>
-                        <Link
-                          {...projectEditorLink(project.slug, { branch, path: file })}
-                          title={file}
-                          className={cn(ROW_LINK, "items-center gap-2")}
-                        >
-                          {iconOf(file)}
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate font-mono text-sm">{fileName(file)}</span>
-                            <span className="truncate font-mono text-xs text-muted-foreground">
-                              {placeOf(file)}
-                            </span>
+          <Card title={t("home.recent.title")}>
+            {recent.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("home.recent.none")}</p>
+            ) : (
+              <ul className="-mx-2 flex flex-col gap-0.5">
+                {recent.map((file) => {
+                  const kind = kindOfPath(file);
+                  return (
+                    <li key={file}>
+                      <Link
+                        {...projectEditorLink(project.slug, { branch, path: file })}
+                        title={file}
+                        className={cn(ROW_LINK, "items-center gap-2")}
+                      >
+                        {iconOf(file)}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate font-mono text-sm">{fileName(file)}</span>
+                          <span className="truncate font-mono text-xs text-muted-foreground">
+                            {placeOf(file)}
                           </span>
-                          {kind !== undefined && kind !== "module" && (
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {KIND_WORDS[kind]}
-                            </span>
-                          )}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Card>
-          </div>
+                        </span>
+                        {kind !== undefined && kind !== "module" && (
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {KIND_WORDS[kind]}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <Card title={t("common:fields.state")}>
-              <dl className="flex flex-col gap-3 text-sm">
-                {dev && <DevState project={project} environment={dev} />}
-                <ChecksState projectId={project.id} branch={branch} />
-              </dl>
-            </Card>
+          <Card title={t("home.docs.title")}>
+            <DocPages
+              project={project}
+              branch={branch}
+              drafts={drafts}
+              creationRefused={creationRefused}
+              onNewPage={onNewPage}
+            />
+          </Card>
 
-            <Card title={t("home.docs.title")}>
-              <DocPages
-                project={project}
-                branch={branch}
-                drafts={drafts}
-                creationRefused={creationRefused}
-                onNewPage={onNewPage}
-              />
-            </Card>
-
+          <WritersOnly>
             <Card title={t("home.create.title")}>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -678,30 +689,30 @@ export function EditorHome({
               </div>
               <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
             </Card>
+          </WritersOnly>
 
-            {/* A touch screen has no keyboard to learn. */}
-            <Card title={t("home.shortcuts")} className="pointer-coarse:hidden">
-              <dl className="flex flex-col gap-2 text-sm">
-                {KEYS.map(({ shortcut, name }) => (
-                  <div
-                    key={shortcut.keys}
-                    className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
-                  >
-                    <dt>
-                      <Kbd>{keyLabel(shortcut.keys)}</Kbd>
-                    </dt>
-                    <dd>{t(`home.keys.${name}`)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Card>
-          </div>
+          {/* A touch screen has no keyboard to learn. */}
+          <Card title={t("home.shortcuts")} className="pointer-coarse:hidden">
+            <dl className="flex flex-col gap-2 text-sm">
+              {KEYS.filter(({ name }) => canWrite || name !== "save").map(({ shortcut, name }) => (
+                <div
+                  key={shortcut.keys}
+                  className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
+                >
+                  <dt>
+                    <Kbd>{keyLabel(shortcut.keys)}</Kbd>
+                  </dt>
+                  <dd>{t(`home.keys.${name}`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
         </div>
 
         <ElementIndexPanel
           project={project}
           branch={branch}
-          readOnly={protectedBy !== undefined}
+          readOnly={protectedBy !== undefined || !canWrite}
           onRetire={onRetire}
         />
       </div>

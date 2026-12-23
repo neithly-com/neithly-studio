@@ -56,23 +56,45 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
 - `ci`: the format, then lint, typecheck, test and build of every workspace but the tests of the
   console;
 - `web-tests`: the tests of the console, in three parts (`--shard`);
-- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image;
+- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image.
+  The three wait for `ci`;
+- `generated-project`: a generated project, installed and typechecked;
+- `check-project`: the whole check of the generated projects, with the tests of the workflow engine;
 - `gate`: waits for all of the above and fails if one failed or was cancelled (a skipped one is
   fine). It is the check the merge queue of `dev` requires: requiring `ci` alone let a pull request
   through while the other jobs were still running or red.
 
-In the merge queue of `dev`, only `ci` and `web-tests` run: `e2e`, `bootstrap` and `images` already ran
-on the pull request, and repeating them for every entry saturated the runners.
+The queue also requires `reviewer-approval`, which is not a job of the CI but a status that
+`.github/workflows/review.yml` writes: green when the reviewer approved the last commit of the pull
+request (ADR 0063). A commit pushed after the review has none, and waits for a second pass.
+`.github/workflows/sign-review.yml` then posts that verdict again as the GitHub App of the agents,
+`eunbi-the-ferret[bot]`, so that GitHub shows an approval by another account than the author (ADR 0073).
+It runs from `main` only, with the key of the environment `eunbi`.
+
+In the merge queue of `dev`, only `ci`, `web-tests` and `generated-project` run: `e2e`, `bootstrap`,
+`images` and `check-project` already ran on the pull request, and repeating them for every entry
+saturated the runners.
 
 Each job keeps the cache of turbo (`.turbo/cache`) between the runs of a pull request, and starts a
 new pull request from that of `dev`: a task whose inputs did not change replays its logs instead of
 running. Before it is saved, the cache keeps only what the job used (`scripts/turbo-cache.ts`).
 
 A first job, `changes` (`scripts/ci-changes.ts`), asks turbo which tasks the pull request affects:
-`web-tests` and `e2e` run only when they can see the change, `bootstrap` and `images` whenever
-something other than documentation changes. A change of the CI, of `package.json`, of the catalog
-or of the lockfile runs everything. On `dev`, only `ci` and `web-tests` run, to fill the cache;
-on `main`, everything runs.
+`web-tests` and `e2e` run only when they can see the change. `images` runs when something the image is
+made of changes: the API, the console or the executor and their packages (tests apart), the supervisor,
+the updater, the user guide, the `Dockerfile` and the files it copies. `bootstrap` runs when
+`pnpm bootstrap` can see the change: its script, `docker/`, an `.env.example`, or `@repo/db`,
+`@repo/queue` and their packages. A new `COPY` of the `Dockerfile`, or a new file that the bootstrap
+reads, goes in the lists of the script. `generated-project` and `check-project` run when the generator,
+the definition, the extensions (`packages/extensions`, `packages/extension-sdk`) or the contract of
+the admin API (`packages/schemas/src/admin.ts`) changes. A change of
+the CI, of `package.json`, of the catalog or of the lockfile runs everything. On `dev`, `ci` and
+`web-tests` run, to fill the cache, and `generated-project` and `check-project`, to check together the
+pull requests that passed apart; on `main`, everything runs.
+
+The browsers of `web-tests` and `e2e` come with `.github/actions/install-browsers`. Their system
+libraries are Ubuntu packages: when the mirror of the runner does not bring them in 5 minutes, the
+action takes them from `archive.ubuntu.com` and says so in a warning on the run.
 
 ## The test plan
 

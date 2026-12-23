@@ -1,10 +1,10 @@
-import type { Db } from "@repo/db";
+import { type Db, isPrivateColumn } from "@repo/db";
 import { is, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 // The data of the project (revision 6 of the admin API): its tables, as its code declares them in
 // `@repo/db`, described, read a page at a time, and written, for the page « Base de données » of
-// the no-code tool or any client of the project's own. The tables of the schema `public` only:
+// Neithly Studio or any client of the project's own. The tables of the schema `public` only:
 // those of the engine (`wf`) are read through the runs, never as rows.
 //
 // The statements are written here, with the names of the code quoted as identifiers and every
@@ -46,6 +46,19 @@ export interface Filter {
   value?: unknown;
 }
 
+/**
+ * Revision 24: filters grouped. A group keeps the rows that meet all (`all`) or any (`any`) of its
+ * items, which are filters or groups in their turn, as the condition of an If is built. The list
+ * of a request is an `all`.
+ */
+export type FilterNode = Filter | { all: readonly FilterNode[] } | { any: readonly FilterNode[] };
+
+/**
+ * At most this many levels of groups in a request: the 4 of the conditions of an If, and one more
+ * for the group that holds a list the console joins by "or" (`[{ any: [...] }]`).
+ */
+export const MAX_FILTER_DEPTH = 5;
+
 /** What Postgres does to the rows that point at a row deleted: the `ON DELETE` of their key. */
 export const DELETE_ACTIONS = [
   "no action",
@@ -62,7 +75,7 @@ export interface RowsQuery {
   /** The column the rows are sorted by; then by their primary key, so that pages hold. */
   sort?: string | undefined;
   order?: "asc" | "desc" | undefined;
-  filters?: readonly Filter[] | undefined;
+  filters?: readonly FilterNode[] | undefined;
 }
 
 export interface TableColumn {
@@ -78,6 +91,8 @@ export interface TableColumn {
    * for the first: for the second, the code alone knows it, and does not check it on a write.
    */
   values?: string[];
+  /** Revision 23: marked `privateColumn(…)` in its table. */
+  private?: true;
 }
 
 export interface TableDescription {
@@ -132,6 +147,8 @@ export function describeTable(table: PgTable): TableDescription {
       primaryKey: primaryKey.includes(column.name),
       ...(column.enumValues !== undefined &&
         column.enumValues.length > 0 && { values: [...column.enumValues] }),
+      // Revision 23: `privateColumn(…)` marks the builder, and its column keeps the mark.
+      ...(isPrivateColumn(column) && { private: true }),
     })),
     primaryKey,
     foreignKeys: config.foreignKeys.map((key) => {
@@ -254,6 +271,24 @@ function condition(column: TableColumn, { op, value }: Filter): SQL {
   return sql`${name} ${sql.raw(operator)} ${param(column, value)}`;
 }
 
+/** The condition of a filter or of a group, on the columns of `table`. */
+function conditionOf(
+  table: TableDescription,
+  node: FilterNode,
+  columnOf: (table: TableDescription, name: string) => TableColumn,
+  depth = 1,
+): SQL {
+  if (!("all" in node) && !("any" in node)) return condition(columnOf(table, node.column), node);
+  if (depth > MAX_FILTER_DEPTH) {
+    throw new DataRefusal(400, `Filters grouped over ${MAX_FILTER_DEPTH} levels deep`);
+  }
+  const all = "all" in node;
+  const items = all ? node.all : node.any;
+  if (items.length === 0) throw new DataRefusal(400, "A group of filters needs a filter");
+  const parts = items.map((item) => conditionOf(table, item, columnOf, depth + 1));
+  return sql`(${sql.join(parts, all ? sql` and ` : sql` or `)})`;
+}
+
 /**
  * The data of the project as the admin API serves it: `read` is its pool in read only, `write` a
  * pool that may write, or none where writing is closed (in production, unless opened).
@@ -340,7 +375,7 @@ export function createData(tables: PgTable[], { read, write }: { read: Db; write
       { limit = DEFAULT_ROWS, offset = 0, sort, order = "asc", filters = [] }: RowsQuery = {},
     ) {
       const table = tableOf(name);
-      const conditions = filters.map((filter) => condition(columnOf(table, filter.column), filter));
+      const conditions = filters.map((filter) => conditionOf(table, filter, columnOf));
       const where =
         conditions.length === 0 ? sql`` : sql` where ${sql.join(conditions, sql` and `)}`;
       const sorted = sort === undefined ? undefined : columnOf(table, sort).name;

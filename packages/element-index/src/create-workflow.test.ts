@@ -10,9 +10,13 @@ import {
   decoratorPathOf,
   guardPathOf,
   type NewWorkflow,
+  servesCaller,
   servesKey,
+  servesSchedules,
   servesOperations,
   slugOf,
+  userGuardPathOf,
+  workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
 import { applyChanges, editWorkflow } from "./edit";
@@ -251,7 +255,7 @@ export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
       listed,
     );
     expect(workflow!.text).toContain(
-      "export const notifyCarrierInput = z.object({ id: z.string() });",
+      "export const notifyCarrierInput = z.object({ id: z.uuid() });",
     );
     expect(workflow!.text).toContain('route: { method: "POST", path: "/orders/:id/ship" },');
     expect(controller!.text).toContain(`  @Post("/orders/:id/ship")
@@ -303,7 +307,7 @@ export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
       listed,
     );
     expect(workflow!.text).toContain(
-      "export const notifyCarrierInput = z.object({ orderId: z.string(), line: z.string() });",
+      "export const notifyCarrierInput = z.object({ orderId: z.uuid(), line: z.string() });",
     );
     expect(controller!.text).toContain(`  @Get("/orders/:orderId/lines/:line")
   async notifyCarrier(
@@ -622,6 +626,70 @@ export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
   });
 });
 
+describe("a new scheduled workflow (ADR 0077)", () => {
+  const cron = (schedule: string, timezone = "Europe/Paris"): NewWorkflow["trigger"] => ({
+    type: "cron",
+    schedule,
+    timezone,
+  });
+
+  it("writes its schedule and its zone, an empty input, and is only provided by its module", () => {
+    const files = written(
+      notify(cron(" 0 6 * * * ")),
+      { path: ORDERS, text: ordersModule },
+      undefined,
+      { scheduled: true },
+    );
+    expect(files.map((file) => file.path)).toEqual([
+      "apps/api/src/orders/workflows/notify-carrier.workflow.ts",
+      ORDERS,
+    ]);
+    expect(files[0]!.text).toBe(`import { z } from "zod";
+
+import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
+
+const notifyCarrierInput = z.object({});
+type Input = z.output<typeof notifyCarrierInput>;
+
+@Workflow({
+  slug: "notify-carrier",
+  name: "Prévenir le transporteur",
+  trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+  input: notifyCarrierInput,
+})
+export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
+  async run() {}
+}
+`);
+    expect(readFile(files[0]!.path, files[0]!.text).problems).toEqual([]);
+  });
+
+  it.each(["", "0 6 * *", "0 0 6 * * *"])("refuses %j, which is not five fields", (schedule) => {
+    expect(
+      refusal(notify(cron(schedule)), { path: ORDERS, text: ordersModule }, undefined, {
+        scheduled: true,
+      }),
+    ).toContain("five fields");
+  });
+
+  it("refuses a time zone that does not exist", () => {
+    expect(
+      refusal(notify(cron("0 6 * * *", "Europe/Nowhere")), { path: ORDERS, text: ordersModule }),
+    ).toContain("Europe/Nowhere");
+  });
+
+  it("is refused where the engine does not start workflows on a schedule", () => {
+    expect(refusal(notify(cron("0 6 * * *")), { path: ORDERS, text: ordersModule })).toContain(
+      "Update the code of the tool",
+    );
+  });
+
+  it("knows an engine that starts workflows on a schedule", () => {
+    expect(servesSchedules('| { type: "cron"; schedule?: string; timezone?: string }')).toBe(true);
+    expect(servesSchedules('| { type: "http" | "cron" | "table" | "discord" };')).toBe(false);
+  });
+});
+
 describe("the controller that serves a new route", () => {
   const module = (controllers: string, imports = "") => ({
     path: ORDERS,
@@ -816,5 +884,39 @@ describe("the access of a new HTTP route (ADR 0041)", () => {
     expect(servesKey("export const ForKey = () => applyDecorators();")).toBe(true);
     expect(servesKey("export class ApiKeyGuard {}")).toBe(false);
     expect(guardPathOf("apps/api/src/orders/workflows")).toBe("apps/api/src/apps/api-key.guard.ts");
+  });
+});
+
+describe("a new HTTP route that asks for a signed-in user (ADR 0069)", () => {
+  const forUser: NewWorkflow["trigger"] = {
+    ...(POST as Extract<NewWorkflow["trigger"], { type: "http" }>),
+    access: "user",
+  };
+  const module = { path: ORDERS, text: ordersModule };
+
+  it("gives the caller of the route to its workflow, which says it can take it", () => {
+    const [workflow, , controller] = written(notify(forUser), module, listed, { users: true });
+
+    expect(workflow!.text).toContain(
+      "class NotifyCarrierWorkflow implements WorkflowRun<Input, unknown, CurrentUser> {",
+    );
+    expect(controller!.text).toMatch(/@Post\("\/notify-carrier"\)\n\s+@ForUser\(\)/);
+    expect(controller!.text).toContain("@Caller() currentUser: CurrentUser)");
+    expect(controller!.text).toContain("run(NotifyCarrierWorkflow, body, currentUser)");
+  });
+
+  it("is refused where nothing guards such a route", () => {
+    expect(refusal(notify(forUser), module, listed)).toContain("no signed-in users yet");
+  });
+
+  it("knows the code that gives a workflow its caller, and where the guard is", () => {
+    expect(servesCaller("...[caller]: CallerOf<Run>")).toBe(true);
+    expect(servesCaller("async run(workflow, input) {}")).toBe(false);
+    expect(userGuardPathOf("apps/api/src/orders/workflows")).toBe(
+      "apps/api/src/apps/user.guard.ts",
+    );
+    expect(workflowsModulePathOf("apps/api/src/orders")).toBe(
+      "apps/api/src/workflows/workflows.module.ts",
+    );
   });
 });

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
-import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -16,7 +15,7 @@ const [local] = project.environments;
 const withProduction: Project = {
   ...project,
   environments: [
-    { ...local!, branch: "dev" },
+    { ...local!, branch: "dev", deployedByTool: true },
     {
       ...local!,
       id: "0198f0b2-0000-7000-8000-0000000000b2",
@@ -48,7 +47,20 @@ const comparison = (
   migrations: [],
 });
 
+let devReads = 0;
+
 const worker = mockApi(
+  http.get("*/projects/:projectId/environments/:environmentId/dev", () => {
+    devReads += 1;
+    return HttpResponse.json({
+      branch: "dev",
+      head: HEAD,
+      commit: HEAD,
+      deployedAt: "2026-11-15T10:00:00.000Z",
+      job: null,
+      applications: [],
+    });
+  }),
   getListProjectsMockHandler({ projects: [withProduction] }),
   http.get("*/projects/:projectId/repository", () =>
     HttpResponse.json({
@@ -135,6 +147,56 @@ async function openDialog(screen: Screen) {
 }
 
 describe("merging the branch worked on from its menu", () => {
+  // From "bug/other": "bug/another", another work branch, is listed before the default "dev".
+  it.each([
+    { wanted: "the default branch", environments: [], proposed: "dev" },
+    { wanted: "Staging's branch", environments: [["staging", "main"]], proposed: "main" },
+    {
+      wanted: "Dev's branch",
+      environments: [
+        ["staging", "main"],
+        ["dev", "release"],
+      ],
+      proposed: "release",
+    },
+  ])("proposes $wanted, not another work branch listed before it", async (given) => {
+    reset("fast_forward");
+    const environments = given.environments.map(([slug, branch]) => ({
+      ...local!,
+      id: `0198f0b2-0000-7000-8000-${slug!.length.toString().padStart(12, "0")}`,
+      slug: slug!,
+      name: slug!,
+      branch: branch!,
+    }));
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, environments: [local!, ...environments] }],
+      }),
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...linkedRepository,
+          workspace: {
+            defaultBranch: "dev",
+            branches: ["bug/another", "bug/other", "dev", "main", "release"].map((name) => ({
+              name,
+              head: HEAD,
+            })),
+          },
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/editor?branch=bug%2Fother");
+    await screen.getByRole("button", { name: "Branche : bug/other" }).click();
+    await screen
+      .getByRole("listbox", { name: "Branches" })
+      .getByRole("option", { name: "Fusionner dans une autre branche…" })
+      .click();
+
+    await expect
+      .element(screen.getByRole("button", { name: "Dans la branche" }))
+      .toHaveTextContent(given.proposed);
+  });
+
   it("compares the two branches, asks the name of a protected environment, and merges on the heads read", async () => {
     reset("fast_forward");
     const screen = await renderApp("/projects/boutique/editor");
@@ -142,8 +204,8 @@ describe("merging the branch worked on from its menu", () => {
 
     // The first other branch is the target; it is main, Production's.
     await expect
-      .element(dialog.getByRole("combobox", { name: "Dans la branche" }))
-      .toHaveValue("main");
+      .element(dialog.getByRole("button", { name: "Dans la branche" }))
+      .toHaveTextContent("main");
     await expect.element(dialog.getByText(/avance jusqu'au dernier commit/)).toBeVisible();
     expect(asked.at(-1)?.get("source")).toBe("dev");
     expect(asked.at(-1)?.get("target")).toBe("main");
@@ -151,15 +213,20 @@ describe("merging the branch worked on from its menu", () => {
     const merge = dialog.getByRole("button", { name: "Fusionner", exact: true });
     await expect.element(merge).toBeDisabled();
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada Lovelace");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.test");
+    const read = devReads;
     await merge.click();
+    // Dev deploys what the merge brought: read again, not at its next turn.
+    await expect.poll(() => devReads, { timeout: 5000 }).toBeGreaterThan(read);
 
     await expect.element(dialog).not.toBeInTheDocument();
+    // Nothing said it was done (demo apps).
+    await expect.element(screen.getByText("dev fusionnée dans main.")).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0]!.query.get("source")).toBe("dev");
     expect(sent[0]!.query.get("target")).toBe("main");
     expect(sent[0]!.body).toMatchObject({ expected: { source: HEAD, target: OTHER } });
+    // The account signs the merge: the dialog asks no name, and sends none.
+    expect(sent[0]!.body).not.toHaveProperty("author");
   });
 
   it("lists the files in conflict and merges nothing", async () => {
@@ -177,8 +244,7 @@ describe("merging the branch worked on from its menu", () => {
 
   it("settles the files in conflict on the source, then lets the merge go", async () => {
     reset("conflicts", [ORDERS]);
-    setPreferences({ author: { name: "Ada Lovelace", email: "ada@example.test" } });
-    const screen = await renderApp("/projects/boutique/editor", { keepPreferences: true });
+    const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
     await dialog.getByRole("button", { name: "Régler les conflits" }).click();
     const settle = screen.getByRole("dialog", { name: "Régler les conflits entre dev et main" });

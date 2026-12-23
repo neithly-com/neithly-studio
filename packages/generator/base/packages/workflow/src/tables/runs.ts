@@ -129,6 +129,10 @@ export const wfRuns = wf.table(
     index()
       .on(table.workflowId, table.finishedAt)
       .where(sql`${table.status} = 'failed'`),
+    // The run of an emission, which the purge of the old ones reads and sets to null.
+    index()
+      .on(table.triggerOccurrenceId)
+      .where(sql`${table.triggerOccurrenceId} is not null`),
     // The runs that relaunch a run, in the admin API; and its own deletion, that sets theirs to
     // null. Few runs are relaunched.
     index()

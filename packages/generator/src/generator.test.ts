@@ -40,11 +40,13 @@ import {
 import { BASE_OPERATIONS } from "./layout";
 import { baseFiles, testsAfter } from "./monorepo";
 import { compareText } from "./names";
+import { ALL_PIECES, type Piece } from "./pieces";
 
 // What the generated code does is tested by running it in a project apart: check-project.ts.
 // Here, what surrounds it: the files, the versions and the documents.
 
 // The documents are edited as loose JSON, to break them.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 
 const BOUTIQUE = join(import.meta.dirname, "../../definition/src/fixtures/boutique");
@@ -445,6 +447,22 @@ describe("generate", () => {
     expect(protectedRoute).toContain("env: { API_KEY: KEY }");
   });
 
+  it("imports no client in the test of a public route that has nothing to break", () => {
+    const documents = boutique();
+    const refuse = join(
+      import.meta.dirname,
+      "../fixtures/operations/workflows/refuse-plainly.json",
+    );
+    documents.workflows.push(JSON.parse(readFileSync(refuse, "utf8")) as Workflow);
+    const test = generate(documents).files.find(({ path }) =>
+      path.endsWith("/refuse-plainly.workflow.test.ts"),
+    );
+
+    expect(test?.content).toContain("is registered by the app");
+    // The lint of the project refuses an import that nothing uses.
+    expect(test?.content).not.toContain("supertest");
+  });
+
   it("writes a test beside each module with routes, that checks they are served", () => {
     const { files } = generate(boutique());
     const modules = files
@@ -452,7 +470,9 @@ describe("generate", () => {
       .filter((path) => path.endsWith(".module.test.ts"));
     expect(modules.length).toBeGreaterThan(0);
     const test = contentOf(files, modules[0]!);
-    expect(test).toContain("expect(status).not.toBe(404)");
+    // The 404 of a workflow that finds no row is an answer: only the one of Nest is a failure.
+    expect(test).toMatch(/expect\(text\)\.not\.toContain\("Cannot [A-Z]+ \/"\)/);
+    expect(test).not.toContain("toBe(404)");
     expect(test).toContain("serves ");
     // A module with no route has no such test: its workflows' tests say enough.
     expect(modules).not.toContain(`${ORDERS}/shipping/shipping.module.test.ts`);
@@ -1519,7 +1539,6 @@ describe("generateMonorepo", () => {
         "turbo.json",
         "scripts/bootstrap.ts",
         "oxlint.config.ts",
-        ".github/workflows/ci.yml",
         "apps/api/src/main.ts",
         "packages/workflow/src/engine.ts",
         "tooling/tsconfig/base.json",
@@ -1641,15 +1660,22 @@ describe("generateMonorepo", () => {
     expect(readme.split("\n")[0]).toBe("# Prix $& $$ $' $`");
   });
 
-  // A project made by the tool has no remote: « La CI de GitHub fait la même chose à chaque push »
-  // promised a CI it does not have (test of 2026-12-13).
-  it("says in the README that the CI runs once the repository is on GitHub", () => {
+  // A project made by the tool has no CI unless one is asked for: its README promises none.
+  it("says in the README what a CI does, without promising one", () => {
     const readme = contentOf(generateMonorepo(boutique()).files, "README.md");
 
-    expect(readme).toContain(
-      "Once on GitHub, the repository does the same at each push (`.github/workflows/ci.yml`).",
-    );
-    expect(readme).not.toContain("GitHub CI does the same");
+    expect(readme).toContain("A CI, when the repository has one, does the same at each push.");
+    expect(readme).not.toContain("GitHub");
+  });
+
+  it("adds the CI of a host only when its piece is asked for", () => {
+    const paths = (pieces?: Set<Piece>) =>
+      generateMonorepo(boutique(), undefined, pieces && { pieces }).files.map(({ path }) => path);
+
+    expect(paths()).not.toContain(".github/workflows/ci.yml");
+    expect(paths()).not.toContain(".gitlab-ci.yml");
+    expect(paths(new Set([...ALL_PIECES, "github"]))).toContain(".github/workflows/ci.yml");
+    expect(paths(new Set([...ALL_PIECES, "gitlab"]))).toContain(".gitlab-ci.yml");
   });
 
   // The editor writes the binding of a read step before the step that uses it: committed in
@@ -1772,7 +1798,7 @@ describe("generateMonorepo", () => {
     return JSON.parse(jsonc.replaceAll(/^\s*\/\/.*$/gm, "").replaceAll(/,(\s*[\]}])/g, "$1")).tasks
       .test.dependsOn;
   }
-  const migrated = ["transit", "@repo/db#db:migrate:test"];
+  const migrated = ["transit", "@repo/db#test", "@repo/db#db:migrate:test"];
   const checked = () => generateMonorepo(withShipping(), undefined, { engineTests: true }).files;
 
   it("runs the tests of the apps one after the other: they share the database of the tests", () => {
@@ -1791,6 +1817,12 @@ describe("generateMonorepo", () => {
       "@repo/workflow#test",
       "api#test",
     ]);
+  });
+
+  it("runs the tests of the engine after those of the database: both empty its tables", () => {
+    const turbo = JSON.parse(contentOf(checked(), "packages/workflow/turbo.json"));
+
+    expect(turbo.tasks.test.dependsOn).toEqual(migrated);
   });
 
   it("keeps through the formatter the comments that say why the tests wait", async () => {

@@ -66,6 +66,11 @@ export interface WorkflowContext {
   /** The payload of the emission that released the wait, or `null` once the timeout has passed. */
   waitFor<T>(id: string, event: string, opts: WaitOptions): Promise<T | null>;
   emit(event: string, payload: unknown): Promise<void>;
+  /**
+   * Starts a run of another workflow, whatever starts it otherwise, and goes on without waiting for
+   * its end. Done once, however many times this run is replayed.
+   */
+  launch(workflow: string, input: unknown): Promise<void>;
   /** A context whose keys are under `path`: one per iteration of a loop, one per branch. */
   scope(path: string): WorkflowContext;
   /** A `try`/`catch`/`finally` that knows a failure from a pause. Its keys are under `id`. */

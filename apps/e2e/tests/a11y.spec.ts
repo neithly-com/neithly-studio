@@ -35,15 +35,14 @@ const CHECKED: PageName[] = [
   "project with long names",
   "monitoring",
   "project settings",
-  "project editor settings",
   "project repository settings",
+  "project update settings",
   "environment settings",
   "overview",
   "overview of a refused key",
   "overview of an unreachable environment",
   "workflows",
   "database",
-  "database engine",
   "database tables",
   "database rows",
   "database mcd",
@@ -62,6 +61,7 @@ const CHECKED: PageName[] = [
   "runs with one chosen",
   "failed run",
   "settings",
+  "account",
   "page not found",
 ];
 
@@ -160,7 +160,6 @@ const OPENED: Opened[] = [
     open: async (page) => {
       await press(page, `Ouvrir la ligne ${FIRST_ORDER}`);
       await press(page, "JSON");
-      await press(page, "Modifier le JSON");
       await expect(page.getByRole("textbox", { name: "La ligne en JSON" })).toBeVisible();
     },
   },

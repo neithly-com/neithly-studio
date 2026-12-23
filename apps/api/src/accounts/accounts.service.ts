@@ -1,29 +1,37 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { ConflictException, HttpException, Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, sessionsTable } from "@repo/db";
-import type { Account, firstAccountSchema, Role, signInSchema } from "@repo/schemas";
-import { and, eq, gt, lte, sql } from "drizzle-orm";
+import type { firstAccountSchema, signInSchema } from "@repo/schemas";
+import { and, eq, gt, isNull, lte, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 
-import { hashPassword, noAccountHashOf, verifyPassword } from "#src/accounts/passwords";
+import { accountOf } from "#src/accounts/account-row";
+import { checkPassword } from "#src/accounts/password-rules";
+import {
+  hashPassword,
+  NO_PASSWORD,
+  noAccountHashOf,
+  verifyPassword,
+} from "#src/accounts/passwords";
+import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_DAYS } from "#src/accounts/session-cookie";
-import { SignInLimit } from "#src/accounts/sign-in-limit";
+import { MAX_FAILURES_OF_ALL, SignInLimit } from "#src/accounts/sign-in-limit";
 import { DB } from "#src/database";
-
-function accountOf(row: typeof accountsTable.$inferSelect): Account {
-  return { id: row.id, email: row.email, name: row.name, role: row.role as Role };
-}
+import { refuse } from "#src/refusals";
 
 /** What the table keeps of a token: its SHA-256, so that a copy of the table opens nothing. */
-function sessionIdOf(token: string) {
+export function sessionIdOf(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
 /** A wrong address or password: one answer for both, so that it tells no address apart. */
 export class WrongSignIn extends HttpException {
   constructor() {
-    super("Wrong email or password", 401);
+    super(
+      { statusCode: 401, problem: "wrong_credentials", message: "Wrong email or password" },
+      401,
+    );
   }
 }
 
@@ -35,20 +43,38 @@ export class WrongSignIn extends HttpException {
 export class AccountsService {
   private readonly limit = new SignInLimit();
 
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(SecurityLog) private readonly log: SecurityLog,
+  ) {}
 
   async hasAccounts() {
     const [row] = await this.db.select({ id: accountsTable.id }).from(accountsTable).limit(1);
     return row !== undefined;
   }
 
-  async openSession(accountId: string) {
+  /**
+   * Opens a session, whatever way the person proved who they are (password, passkey, GitHub,
+   * invitation). An account an admin disabled gets none, here, so that no way in forgets it.
+   */
+  async openSession(accountId: string, userAgent?: string | null) {
+    const [who] = await this.db
+      .select({ email: accountsTable.email, disabledAt: accountsTable.disabledAt })
+      .from(accountsTable)
+      .where(eq(accountsTable.id, accountId));
+    if (!who) throw refuse.unauthorized("sign_in_first", "Sign in first");
+    if (who.disabledAt) {
+      await this.log.note({ accountId, email: who.email, kind: "sign_in_refused", userAgent });
+      throw refuse.forbidden("account_disabled", "This account is disabled: ask an admin");
+    }
     const token = randomBytes(32).toString("base64url");
     await this.db.insert(sessionsTable).values({
       id: sessionIdOf(token),
       accountId,
+      userAgent: userAgent?.slice(0, 300),
       expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000),
     });
+    await this.log.note({ accountId, email: who.email, kind: "sign_in", userAgent });
     // Each sign-in is a good moment to forget the sessions that ended.
     await this.db.delete(sessionsTable).where(lte(sessionsTable.expiresAt, sql`now()`));
     return token;
@@ -58,13 +84,14 @@ export class AccountsService {
    * The first account, an admin, and its session. Under a lock, so that of two people who open
    * the tool at once, one makes it and the other gets 409.
    */
-  async createFirst(body: z.output<typeof firstAccountSchema>) {
+  async createFirst(body: z.output<typeof firstAccountSchema>, userAgent?: string | null) {
+    checkPassword(body.password, body);
     const passwordHash = await hashPassword(body.password);
     const account = await this.db.transaction(async (tx) => {
       await tx.execute(sql`lock table ${accountsTable} in exclusive mode`);
       const [existing] = await tx.select({ id: accountsTable.id }).from(accountsTable).limit(1);
       if (existing) {
-        throw new ConflictException("The tool has an account already: sign in");
+        throw refuse.conflict("account_exists", "The tool has an account already: sign in");
       }
       const [row] = await tx
         .insert(accountsTable)
@@ -72,25 +99,72 @@ export class AccountsService {
         .returning();
       return accountOf(row!);
     });
-    return { account, token: await this.openSession(account.id) };
+    return { account, token: await this.openSession(account.id, userAgent) };
   }
 
-  async signIn({ email, password }: z.output<typeof signInSchema>) {
-    const wait = this.limit.waitFor(email);
+  async signIn(
+    { email, password }: z.output<typeof signInSchema>,
+    userAgent?: string | null,
+    client = "",
+  ) {
+    const own = `${client} ${email}`;
+    const wait = Math.max(this.limit.waitFor(own), this.limit.waitFor(email, MAX_FAILURES_OF_ALL));
     if (wait > 0) {
-      throw new HttpException(
+      throw refuse.tooMany(
+        "too_many_sign_ins",
         `Too many failed sign-ins: try again in ${Math.ceil(wait / 60_000)} minutes`,
-        429,
+        { minutes: Math.ceil(wait / 60_000) },
       );
     }
     const [row] = await this.db.select().from(accountsTable).where(eq(accountsTable.email, email));
     const right = await verifyPassword(password, row?.passwordHash ?? (await noAccountHashOf()));
     if (!row || !right) {
+      this.limit.failed(own);
       this.limit.failed(email);
+      if (row)
+        await this.log.note({ accountId: row.id, email, kind: "sign_in_refused", userAgent });
       throw new WrongSignIn();
     }
-    this.limit.succeeded(email);
-    return { account: accountOf(row), token: await this.openSession(row.id) };
+    this.limit.succeeded(own);
+    return { account: accountOf(row), token: await this.openSession(row.id, userAgent) };
+  }
+
+  /**
+   * Checks the password an account must give again before a sensitive change, counted as a
+   * sign-in is: five wrong in 15 minutes and it waits. An account with no password (GitHub made
+   * it) has none to give, and the session is enough.
+   */
+  async checkCurrentPassword(
+    row: Pick<typeof accountsTable.$inferSelect, "id" | "passwordHash">,
+    password: string | undefined,
+  ) {
+    if (row.passwordHash === NO_PASSWORD) return;
+    const key = `account:${row.id}`;
+    const wait = this.limit.waitFor(key);
+    if (wait > 0) {
+      throw refuse.tooMany(
+        "too_many_sign_ins",
+        `Too many failed attempts: try again in ${Math.ceil(wait / 60_000)} minutes`,
+        { minutes: Math.ceil(wait / 60_000) },
+      );
+    }
+    if (password === undefined || !(await verifyPassword(password, row.passwordHash))) {
+      this.limit.failed(key);
+      throw refuse.forbidden("wrong_current_password", "The current password is wrong");
+    }
+    this.limit.succeeded(key);
+  }
+
+  /** Signs an account out of every session but the one given (none given: all of them). */
+  async closeSessions(accountId: string, keepToken?: string) {
+    await this.db
+      .delete(sessionsTable)
+      .where(
+        and(
+          eq(sessionsTable.accountId, accountId),
+          keepToken === undefined ? undefined : ne(sessionsTable.id, sessionIdOf(keepToken)),
+        ),
+      );
   }
 
   async accountById(id: string) {
@@ -106,9 +180,24 @@ export class AccountsService {
       .from(sessionsTable)
       .innerJoin(accountsTable, eq(accountsTable.id, sessionsTable.accountId))
       .where(
-        and(eq(sessionsTable.id, sessionIdOf(token)), gt(sessionsTable.expiresAt, sql`now()`)),
+        and(
+          eq(sessionsTable.id, sessionIdOf(token)),
+          gt(sessionsTable.expiresAt, sql`now()`),
+          isNull(accountsTable.disabledAt),
+        ),
       );
-    return row ? accountOf(row.account) : undefined;
+    if (!row) return undefined;
+    // The date of the last use, at the minute, as for the API keys.
+    await this.db
+      .update(sessionsTable)
+      .set({ lastUsedAt: sql`now()` })
+      .where(
+        and(
+          eq(sessionsTable.id, sessionIdOf(token)),
+          sql`(${sessionsTable.lastUsedAt} is null or ${sessionsTable.lastUsedAt} < now() - interval '1 minute')`,
+        ),
+      );
+    return accountOf(row.account);
   }
 
   async signOut(token: string | undefined) {

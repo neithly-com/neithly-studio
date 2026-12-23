@@ -3,7 +3,7 @@
 // Generates the whole monorepo of the test definitions, in a folder next to the platform, and
 // runs it as its user would: install, bootstrap, then the full check with the tests of fixtures/.
 // Before it, the small projects (ADR 0025): the core alone, then the core and the database, then
-// an API alone.
+// an API alone, to which it adds an extension, then removes it (ADR 0076).
 // Two APIs: the boutique, and shipping, which serves orders/shipping and shares with it events
 // and a block through packages.
 // Nothing of it touches the platform: the project has its own containers, on ports of its own.
@@ -22,10 +22,14 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
+import { type Change, planInstall, planRemove } from "@repo/extensions/apply";
+import { buildPlans } from "@repo/extensions/build";
+import { extensionSchema } from "@repo/extensions/extension";
+import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
 import { projectName } from "./monorepo";
-import type { Piece } from "./pieces";
+import { ALL_PIECES, type Piece } from "./pieces";
 import { generateInto } from "./project";
 import { readDefinition } from "./read";
 import { projectFiles } from "./starter";
@@ -33,10 +37,10 @@ import { projectFiles } from "./starter";
 const PLATFORM = resolve(import.meta.dirname, "../../..");
 const FIXTURES = resolve(import.meta.dirname, "../fixtures");
 const BOUTIQUE = resolve(PLATFORM, "packages/definition/src/fixtures/boutique");
-const PROJECT = resolve(PLATFORM, "..", "nocode-check-project");
+const PROJECT = resolve(PLATFORM, "..", "neithly-studio-check-project");
 /** The small projects, one after the other: a Docker project of their own, on the same ports. */
-const SMALL = resolve(PLATFORM, "..", "nocode-check-small");
-const SMALL_TITLE = "Nocode check small";
+const SMALL = resolve(PLATFORM, "..", "neithly-studio-check-small");
+const SMALL_TITLE = "Neithly Studio check small";
 /**
  * Where the user writes the block by hand: in the package of its module, as both apps call it.
  * The generator tests say so: a block that is not there fails the typecheck.
@@ -107,7 +111,7 @@ function running(pid: number) {
  * Returns what releases it.
  */
 function lock(name: string) {
-  const path = join(tmpdir(), `nocode-check-project-${name}.lock`);
+  const path = join(tmpdir(), `neithly-studio-check-project-${name}.lock`);
   const ownerFile = join(path, "owner.json");
   for (let attempt = 0; ; attempt++) {
     try {
@@ -284,6 +288,20 @@ ${before}`,
   }
 }
 
+/**
+ * A column the user marks private by hand, as the definition has no word for it: the contract
+ * test reads it marked in the answer of the route.
+ */
+function markPrivate() {
+  const file = join(PROJECT, "packages/db/src/tables/gadgets.table.ts");
+  const content = readFileSync(file, "utf8");
+  const marked = content.replace(/^( +weight: )(.+),$/m, "$1privateColumn($2),");
+  if (marked === content) {
+    throw new Error("gadgets.table.ts no longer has the column weight, marked private here");
+  }
+  writeFileSync(file, `import { privateColumn } from "../private-column";\n${marked}`);
+}
+
 /** The edits by hand are still there, next to what the generation changed. */
 function checkEditsKept() {
   for (const { path, note, generated } of HAND_EDITS) {
@@ -337,9 +355,13 @@ async function main() {
   try {
     refuseOthersContainers(name);
     refuseOthersContainers(projectName(SMALL_TITLE), SMALL);
+    // What a failed check, or --keep, left: its containers hold the ports the small ones take.
+    removeProject();
     await checkSmall([]);
     await checkSmall(["database"]);
     await checkSmall([], true);
+    // An API on a database that has no table yet: nothing to migrate, and it still builds.
+    await checkSmall(["database"], true, false);
     await check(keep);
   } finally {
     release();
@@ -356,7 +378,7 @@ export const notesTable = snakeCase.table("notes", {
 `;
 
 /** A project with no application, as its user would run it: its own check passes. */
-async function checkSmall(pieces: Piece[], api = false) {
+async function checkSmall(pieces: Piece[], api = false, table = true) {
   console.log(
     `\nA project with ${[...pieces, ...(api ? ["an API alone"] : [])].join(", ") || "no piece"}.`,
   );
@@ -367,13 +389,15 @@ async function checkSmall(pieces: Piece[], api = false) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
   }
-  if (pieces.includes("database")) {
+  if (pieces.includes("database") && table) {
     mkdirSync(join(SMALL, "packages/db/src/tables"), { recursive: true });
     writeFileSync(join(SMALL, "packages/db/src/tables/notes.table.ts"), FIRST_TABLE);
     writeFileSync(
       join(SMALL, "packages/db/src/schema.ts"),
       'export * from "./tables/notes.table";\n',
     );
+  }
+  if (pieces.includes("database")) {
     moveToOwnPorts(SMALL);
   }
   run("pnpm install", SMALL);
@@ -383,7 +407,69 @@ async function checkSmall(pieces: Piece[], api = false) {
   }
   run("pnpm format:check", SMALL);
   run("pnpm turbo run lint typecheck test build", SMALL);
+  if (api && pieces.length === 0) checkExtension();
   removeProject(SMALL);
+}
+
+/** The files of the witness extension, by their path in it. */
+const witnessFile = (path: string) =>
+  readFileSync(join(FIXTURES, "witness", path.replace(/^src\//, "")), "utf8");
+
+/**
+ * An extension that hooks into the API of the small project (ADR 0076), added then removed by what
+ * the tool uses for it: the code it writes passes the check of the project, and its hooks run.
+ */
+function checkExtension() {
+  console.log("\nThe same API, with an extension that hooks into it.");
+  const projectFile = (path: string) => {
+    const file = join(SMALL, path);
+    return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  };
+  const write = ({ changes, problems }: { changes: Change[]; problems: string[] }) => {
+    if (problems.length > 0) throw new Error(`The witness extension: ${problems.join(", ")}`);
+    for (const { path, content } of changes) {
+      const file = join(SMALL, path);
+      mkdirSync(dirname(file), { recursive: true });
+      if (content === null) rmSync(file, { force: true });
+      else writeFileSync(file, content);
+    }
+    run("pnpm install --no-frozen-lockfile", SMALL);
+    // As the tool does before it commits them.
+    run("pnpm format", SMALL);
+  };
+  const extension = extensionSchema.parse({
+    manifest: 2,
+    kind: "module",
+    id: "nocode/witness",
+    name: "Witness",
+    version: "1.0.0",
+    targets: ["nestjs"],
+  });
+  const paths = ["src/stop.hook.ts", "src/witness.hook.ts", "src/witness.module.ts"];
+  const built = buildPlans(
+    { id: extension.id, targets: ["nestjs"] },
+    Object.fromEntries(paths.map((path) => [path, witnessFile(path)])),
+  );
+  const sdkFiles = runtimeFiles(join(PLATFORM, "packages/extension-sdk"));
+  const added = planInstall({
+    extension,
+    plan: built.plans[0]!.plan,
+    settings: {},
+    apps: [{ folder: "api", kind: "nestjs" }],
+    source: { repository: "nocode/witness", folder: "", commit: "0".repeat(40) },
+    extensionFile: witnessFile,
+    projectFile,
+    sdkFiles,
+  });
+  write({ ...added, problems: [...built.problems, ...added.problems] });
+  const test = join(SMALL, "apps/api/src/witness.test.ts");
+  writeFileSync(test, witnessFile("witness.test.ts"));
+  run("pnpm format:check", SMALL);
+  run("pnpm turbo run lint typecheck test build", SMALL);
+
+  rmSync(test);
+  write(planRemove({ slug: extension.key, deleteTables: false, projectFile, sdkFiles }));
+  run("pnpm turbo run typecheck", SMALL);
 }
 
 async function check(keep: boolean) {
@@ -393,7 +479,8 @@ async function check(keep: boolean) {
   // Two generations, with edits by hand between them, and the second breaks job-versioned;
   // then a third, which must change nothing. With the tests of the engine: the copy the base
   // holds is checked here.
-  const options = { engineTests: true };
+  // And with the people who sign in, which no route of the fixtures asks for.
+  const options = { engineTests: true, pieces: new Set([...ALL_PIECES, "users" as const]) };
   const before = await generateInto(PROJECT, readFixtures("before"), undefined, options);
   noConflicts(before.conflicts);
   editByHand();
@@ -433,6 +520,9 @@ async function check(keep: boolean) {
 
   // As the README of the project says.
   run("pnpm install");
+  // By hand too, once the formatter is there to put the import in its place.
+  markPrivate();
+  run("pnpm exec oxfmt packages/db/src/tables/gadgets.table.ts");
   await checkBlock(readFixtures("after"));
   run("pnpm bootstrap");
   run("pnpm format:check");

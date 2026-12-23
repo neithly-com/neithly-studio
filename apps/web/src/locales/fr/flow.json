@@ -18,8 +18,7 @@
     "label": "Filtrer les chaînes",
     "hint": "Filtrer par workflow ou événement",
     "allApplications": "Toutes",
-    "none": "Aucune chaîne ne correspond.",
-    "clear": "Tout afficher"
+    "none": "Aucune chaîne ne correspond."
   },
   "group": {
     "unread": "{{problem}} : le flux la montre telle qu'elle s'est décrite à sa dernière lecture (<date/>).",
@@ -88,12 +87,35 @@
     "comesFromOutside": "vient de l'extérieur",
     "unread": "Pas lus dans la base de l'environnement.",
     "lastFailure": "Dernier échec",
-    "seeRuns": "Voir les runs"
+    "seeRuns": "Voir les runs",
+    "refusals_one": "{{count, number}} refusé",
+    "refusals_many": "{{count, number}} refusés",
+    "refusals_other": "{{count, number}} refusés"
   },
-  "noApplication": "Aucune application n'est déployée dans {{name}}.",
-  "noApi": "Aucune API n'est déployée dans {{name}} : le flux suit les workflows des API.",
   "unfoldAll": "Tout déplier",
   "foldAll": "Tout replier",
   "loadFailed": "Le flux n'a pas pu se charger.",
-  "stale": "L'état de l'environnement n'a pas pu être relu : le flux est montré tel qu'il était."
+  "stale": "L'état de l'environnement n'a pas pu être relu : le flux est montré tel qu'il était.",
+  "views": {
+    "label": "Vue",
+    "graph": "Graphe",
+    "chains": "Chaînes"
+  },
+  "graph": {
+    "label": "Graphe du flux : les flèches disent ce qui lance quoi",
+    "zoomIn": "Zoomer",
+    "zoomOut": "Dézoomer",
+    "zoomReset": "Revenir à 100 %",
+    "fit": "Ajuster",
+    "fitLabel": "Ajuster le graphe à son cadre",
+    "unblocks": "débloque l'attente",
+    "start": "{{start}}, lance {{name}}",
+    "found_one": "{{count, number}} workflow ou événement correspond.",
+    "found_many": "{{count, number}} workflows ou événements correspondent.",
+    "found_other": "{{count, number}} workflows ou événements correspondent.",
+    "legendStarts": "lance ou émet",
+    "legendUnblocks": "débloque une attente",
+    "hint": "Glissez le fond pour vous déplacer, + et − pour zoomer. Un clic sur un workflow ou un événement ouvre son détail.",
+    "filter": "Filtrer le graphe"
+  }
 }

@@ -1,13 +1,14 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitBranch, Route } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useDeferredValue, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   addProjectExtension,
   previewProjectExtension,
+  useGetRepository,
   useListProjectExtensions,
 } from "#src/api/generated/api";
 import type {
@@ -17,21 +18,43 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
+import { BranchSelect } from "#src/components/branch-select";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
-import { DialogShell } from "#src/components/ui/dialog";
+import { CutText } from "#src/components/ui/cut-text";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
+import { Input } from "#src/components/ui/input";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
+import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
+/** What the person renamed of the tables, by the name the module gives them. */
+type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
+
+/**
+ * What each hook point lets an extension do, and what to know of it before accepting it (ADR 0076).
+ * One that is not here, of a newer API, is said by its name.
+ */
+const HOOK_POINT_TEXTS = {
+  "nestjs.imports@1": {
+    label: "add.hookPoints.nestjsModule",
+    note: "add.hookPoints.nestjsModuleNote",
+  },
+  "api.request@1": { label: "add.hookPoints.apiRequest", note: undefined },
+} as const;
+
+const textsOf = (at: string) =>
+  at in HOOK_POINT_TEXTS ? HOOK_POINT_TEXTS[at as keyof typeof HOOK_POINT_TEXTS] : undefined;
 
 /** The settings of a module at their defaults: what the plan is before the person picks. */
 const defaultsOf = (extension: ExtensionItem): Settings =>
@@ -75,17 +98,20 @@ export function AddModuleDialog({
       }}
       className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        {pane === undefined
-          ? t("add.title", { name: extension.name, project: project.name })
-          : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
-      </Dialog.Title>
+      {/* The removal form draws its own heading, with its risk and what it concerns. */}
+      {(added || pane?.kind !== "remove") && (
+        <Dialog.Title className="text-base font-semibold">
+          {pane === undefined
+            ? t("add.title", { name: extension.name, project: project.name })
+            : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
+        </Dialog.Title>
+      )}
       {added ? (
         <>
           <p role="status" className="text-sm">
             {t(`${added.done}.done`, { name: extension.name, branch: added.branch })}
           </p>
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogActions>
             <Dialog.Close render={<Button variant="ghost" />}>
               {t("common:actions.close")}
             </Dialog.Close>
@@ -95,7 +121,7 @@ export function AddModuleDialog({
               <GitBranch aria-hidden />
               {t("add.openBranch")}
             </Button>
-          </div>
+          </DialogActions>
         </>
       ) : pane?.kind === "remove" ? (
         <RemoveModuleForm
@@ -147,7 +173,12 @@ type FormProps = {
   project: Project;
   busy: boolean;
   failure: string | undefined;
-  onAdd: (body: { branch: string; apps: string[]; settings: Settings }) => Promise<void>;
+  onAdd: (body: {
+    branch: string;
+    apps: string[];
+    settings: Settings;
+    tables?: Renames;
+  }) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
 };
@@ -161,39 +192,89 @@ type Pane =
  * a module already there starts from its applications and settings, and is updated.
  */
 function AddForm(props: FormProps) {
-  const { t } = useTranslation("extensions");
+  const { t } = useTranslation(["extensions", "common"]);
+  const id = useId();
   const read = useApplicationsRead(props.project.id);
-  const branch = read.data?.branch ?? undefined;
+  const repository = useGetRepository(props.project.id);
+  const workspace = repository.data?.workspace ?? null;
+  const [chosen, setChosen] = useState<string>();
+  const names = workspace?.branches.map((known) => known.name) ?? [];
+  // The branch the editor opens on (Local's), where the work of the person is: the module goes
+  // there, not on the default branch, which holds none of it (test of 2026-12-21, R17).
+  const start = workspace === null ? undefined : startBranchOf(props.project, workspace);
+  const branch = chosen !== undefined && names.includes(chosen) ? chosen : start;
   const there = useListProjectExtensions(
     props.project.id,
     { branch: branch ?? "" },
     { query: { enabled: branch !== undefined, retry: false } },
   );
-  if (read.data === undefined) {
+  if (read.data === undefined || (repository.data === undefined && !repository.isError)) {
     return (
       <p className="text-sm text-muted-foreground">
-        {read.isError ? t("add.unread") : t("add.reading")}
+        {read.isError || repository.isError ? t("add.unread") : t("add.reading")}
       </p>
     );
   }
-  if (read.data.branch === null) {
+  if (workspace === null || branch === undefined) {
     return <p className="text-sm text-muted-foreground">{t("add.noRepository")}</p>;
   }
+  const field = (
+    <Field>
+      <FieldLabel htmlFor={`${id}-branch`}>{t("add.branch")}</FieldLabel>
+      <BranchSelect
+        id={`${id}-branch`}
+        value={branch}
+        names={names}
+        project={props.project}
+        defaultBranch={workspace.defaultBranch}
+        disabled={props.busy}
+        aria-describedby={`${id}-branch-hint`}
+        onValueChange={setChosen}
+      />
+      <FieldDescription id={`${id}-branch-hint`}>
+        {t("add.branchHint", { branch })}
+      </FieldDescription>
+    </Field>
+  );
   if (there.data === undefined && !there.isError) {
-    return <p className="text-sm text-muted-foreground">{t("add.reading")}</p>;
+    return (
+      <>
+        {field}
+        <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
+      </>
+    );
   }
   // A lock file that cannot be read is no reason to refuse: the preview says what it finds.
   const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
-    <Choices
-      {...props}
-      branch={read.data.branch}
-      read={read.data}
-      installed={installed}
-      initialApps={installed?.apps ?? []}
-      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
-    />
+    <>
+      {field}
+      <Choices
+        // What is installed, and so the starting choices, are those of the branch.
+        key={branch}
+        {...props}
+        branch={branch}
+        read={read.data}
+        installed={installed}
+        initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
+        initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+      />
+    </>
   );
+}
+
+/**
+ * A first add to a project with a single application the module fits: nothing else to choose, so it
+ * starts checked. With several, or none that fits, nothing is checked.
+ */
+function onlyFitting(
+  read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>,
+  extension: FormProps["extension"],
+): string[] {
+  if (read.applications.length !== 1) return [];
+  const [only] = read.applications;
+  const kind = only ? read.kinds[only.id] : undefined;
+  return only && kind !== undefined && extension.targets.includes(kind) ? [only.slug] : [];
 }
 
 function Choices({
@@ -219,13 +300,20 @@ function Choices({
   const { t, i18n } = useTranslation(["extensions", "common"]);
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
-  const body = { branch, apps, settings };
+  const [renames, setRenames] = useState<Renames>({});
+  // Only a first add takes names: an update keeps the ones the project's files have.
+  const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
+  const asked = { branch, apps, settings, ...(tables === undefined ? {} : { tables }) };
+  // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
+  const body = useDeferredValue(asked);
   const preview = useQuery({
     queryKey: ["extension-preview", project.id, extension.id, body],
     queryFn: () => previewProjectExtension(project.id, extension.id, body),
     enabled: apps.length > 0,
     retry: false,
     staleTime: 30_000,
+    // The names being typed stay on the screen while the preview follows them.
+    placeholderData: keepPreviousData,
   });
   const french = i18n.language.startsWith("fr");
 
@@ -238,7 +326,7 @@ function Choices({
       className="flex min-h-0 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready) void onAdd({ branch, apps, settings });
+        if (ready) void onAdd(asked);
       }}
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
@@ -246,43 +334,24 @@ function Choices({
           {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
-            <ul className="flex flex-col gap-1.5">
-              {read.applications.map((application) => {
+            <MultiCombobox
+              aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
+              placeholder={t("add.pickApps")}
+              disabled={busy}
+              options={read.applications.map((application) => {
                 const kind = kinds[application.id];
                 const fits = kind !== undefined && extension.targets.includes(kind);
-                return (
-                  <li key={application.id}>
-                    <label
-                      className={cn(
-                        "flex items-center gap-2 text-sm",
-                        !fits && "text-muted-foreground",
-                      )}
-                    >
-                      <Checkbox
-                        checked={apps.includes(application.slug)}
-                        disabled={!fits || busy}
-                        onChange={(event) =>
-                          setApps((now) =>
-                            event.target.checked
-                              ? [...now, application.slug]
-                              : now.filter((slug) => slug !== application.slug),
-                          )
-                        }
-                      />
-                      <span className="truncate">{application.name}</span>
-                      <span className="truncate font-mono text-xs text-muted-foreground">
-                        apps/{application.slug}
-                      </span>
-                      {!fits && (
-                        <span className="ml-auto shrink-0 text-xs">
-                          {t("add.otherKind", { kind: kind ?? "?" })}
-                        </span>
-                      )}
-                    </label>
-                  </li>
-                );
+                return {
+                  value: application.slug,
+                  label: application.name,
+                  description: `apps/${application.slug}`,
+                  disabled: !fits,
+                  ...(fits ? {} : { hint: t("add.otherKind", { kind: kind ?? "?" }) }),
+                };
               })}
-            </ul>
+              value={apps}
+              onValueChange={setApps}
+            />
           )}
         </Group>
 
@@ -346,7 +415,13 @@ function Choices({
                 : t("add.previewing")}
             </p>
           ) : (
-            <Preview preview={shown} branch={branch} version={extension.version} />
+            <Preview
+              preview={shown}
+              branch={branch}
+              version={extension.version}
+              renames={installed === undefined ? renames : undefined}
+              onRename={setRenames}
+            />
           )}
         </Group>
       </div>
@@ -394,19 +469,34 @@ function Preview({
   preview,
   branch,
   version,
+  renames,
+  onRename,
 }: {
   preview: ExtensionPreview;
   branch: string;
   version: string;
+  /** The names given to the tables, when they can be (a first add); none for an update. */
+  renames: Renames | undefined;
+  onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
+  // A plan with problems lists no table, but the names stay on the screen to be corrected: the
+  // last list the plan gave is kept, with the problems below it.
+  const [known, setKnown] = useState(preview.renamable);
+  if (preview.renamable.length > 0 && preview.renamable !== known) setKnown(preview.renamable);
+  const names = { ...preview, renamable: known };
   if (preview.problems.length > 0) {
     return (
-      <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-        {preview.problems.map((problem) => (
-          <li key={problem}>{problem}</li>
-        ))}
-      </ul>
+      <div className="flex flex-col gap-2 text-sm">
+        {renames !== undefined && names.renamable.length > 0 && (
+          <TableNames preview={names} renames={renames} onRename={onRename} />
+        )}
+        <ul role="alert" className="flex flex-col gap-1 text-destructive">
+          {preview.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      </div>
     );
   }
   const counted = (change: "added" | "changed" | "removed") =>
@@ -443,7 +533,26 @@ function Preview({
           branch,
         })}
       </p>
-      <Listed title={t("add.tables")} items={preview.tables} />
+      <Listed
+        title={t("add.hooks")}
+        words
+        items={preview.hooks.map(({ at, before, after }) => {
+          const texts = textsOf(at);
+          const hook = texts ? t(texts.label) : at;
+          const details = [
+            ...(texts?.note ? [t(texts.note)] : []),
+            // Those that run before it: it comes after them.
+            ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
+            ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),
+          ].join(", ");
+          return details === "" ? hook : t("add.hookDetails", { hook, details });
+        })}
+      />
+      {renames !== undefined && preview.renamable.length > 0 ? (
+        <TableNames preview={preview} renames={renames} onRename={onRename} />
+      ) : (
+        <Listed title={t("add.tables")} items={preview.tables} />
+      )}
       <Listed
         title={t("add.routes")}
         items={preview.routes.map((route) => `${route.method} ${route.path}`)}
@@ -471,12 +580,97 @@ function Preview({
   );
 }
 
-function Listed({ title, items }: { title: string; items: string[] }) {
+/**
+ * The tables it brings, each with its name in the database and its columns as inputs (R17): the
+ * names are written into the files before they are added. The code of the module keeps its own names.
+ */
+function TableNames({
+  preview,
+  renames,
+  onRename,
+}: {
+  preview: ExtensionPreview;
+  renames: Renames;
+  onRename: (renames: Renames) => void;
+}) {
+  const { t } = useTranslation("extensions");
+  const id = useId();
+  const change = (original: string, patch: Renames[string]) =>
+    onRename({ ...renames, [original]: { ...renames[original], ...patch } });
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-muted-foreground">{t("add.tables")}</span>
+      <p className="text-xs text-muted-foreground">{t("add.tablesHint")}</p>
+      <ul className="flex flex-col gap-2">
+        {preview.renamable.map((table) => (
+          <li key={table.original} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
+            <label htmlFor={`${id}-${table.original}`} className="text-xs text-muted-foreground">
+              {t("add.tableName")}
+            </label>
+            <Input
+              id={`${id}-${table.original}`}
+              value={renames[table.original]?.name ?? table.name}
+              autoComplete="off"
+              spellCheck={false}
+              className="font-mono"
+              onChange={(event) => change(table.original, { name: event.target.value })}
+            />
+            <details className="text-xs">
+              <summary className={cn(textLink, "cursor-pointer")}>
+                {t("add.columns", { count: table.columns.length })}
+              </summary>
+              <ul className="mt-1.5 flex flex-col gap-1.5">
+                {table.columns.map((column) => (
+                  <li key={column.key} className="flex items-center gap-2">
+                    <CutText
+                      as="label"
+                      htmlFor={`${id}-${table.original}-${column.key}`}
+                      className="w-32 shrink-0 truncate font-mono text-muted-foreground"
+                      title={column.key}
+                    >
+                      {column.key}
+                    </CutText>
+                    <Input
+                      id={`${id}-${table.original}-${column.key}`}
+                      value={renames[table.original]?.columns?.[column.key] ?? column.name}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-7 font-mono"
+                      onChange={(event) =>
+                        change(table.original, {
+                          columns: {
+                            ...renames[table.original]?.columns,
+                            [column.key]: event.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Listed({
+  title,
+  items,
+  words = false,
+}: {
+  title: string;
+  items: string[];
+  /** Read as a sentence, not as code. */
+  words?: boolean;
+}) {
   if (items.length === 0) return null;
   return (
     <p>
       <span className="text-muted-foreground">{title} </span>
-      <span className="font-mono text-xs">{items.join(", ")}</span>
+      <span className={words ? undefined : "font-mono text-xs"}>{items.join(", ")}</span>
     </p>
   );
 }

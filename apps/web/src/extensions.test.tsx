@@ -1,11 +1,13 @@
 // The extensions of the instance (ADR 0036): the page at the bottom of the sidebar, in cards, and the
-// same seen from a project, its own first; the panel of one, with the applications that use it, its
+// same seen from a project, its own first; the page of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import {
+  getGetRepositoryMockHandler,
   getListExtensionsMockHandler,
   getListProjectsMockHandler,
 } from "#src/api/generated/api.msw";
@@ -15,7 +17,14 @@ import type {
   ExtensionSources,
   Marketplace,
 } from "#src/api/generated/api.schemas";
-import { MAIN_API, PROJECT, project } from "#src/test-fixtures";
+import {
+  localRepository,
+  MAIN_API,
+  noRepository,
+  PROJECT,
+  project,
+  signedIn,
+} from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const fastapi: ExtensionItem = {
@@ -143,7 +152,11 @@ const listedVersion = (version: string, more: object = {}) => ({
   revoked: false,
   verified: true,
   targets: ["nestjs"],
-  permissions: { tables: ["basic_auth_users"], routes: ["POST /auth/login"] },
+  permissions: {
+    hooks: ["nestjs.imports@1"],
+    tables: ["basic_auth_users"],
+    routes: ["POST /auth/login"],
+  },
   engines: { plan: "1" },
   docs: {
     icon: null,
@@ -218,6 +231,9 @@ describe("the extensions page", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Extensions", level: 1 }))
       .toBeVisible();
+    // A line of 30 px, as the controls of a list: the title is where every page has it.
+    const title = screen.getByRole("heading", { name: "Extensions", level: 1 }).element();
+    expect(title.getBoundingClientRect().height).toBeCloseTo(30, 0);
     // No project open: all of them at once, in no section.
     await expect
       .element(screen.getByRole("region", { name: "Utilisées par Boutique" }))
@@ -238,41 +254,112 @@ describe("the extensions page", () => {
 
     await expect.element(screen.getByText(/neithly-com\/nocode-platform-extensions/)).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune extension installée" }))
+      .toBeVisible();
+    // Nothing to filter yet: the search and the import stay, the chips do not.
+    await expect
+      .element(screen.getByRole("button", { name: "Origine tous" }))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Découvrir" }).click();
+    await expect
+      .element(screen.getByRole("tab", { name: "Découvrir" }))
+      .toHaveAttribute("aria-selected", "true");
   });
 
   it("filters the cards by who stands behind them", async () => {
     const screen = await renderApp("/extensions");
-    await screen.getByRole("button", { name: "Communautaires" }).click();
+    await screen.getByRole("button", { name: "Origine tous" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Communautaires" }).click();
 
     await expect.element(screen.getByRole("link", { name: "Django" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
   });
 
-  it("puts the extensions of the project open first, from the same link", async () => {
+  it("keeps one order under a project, and says on the card which extensions it uses", async () => {
     const screen = await renderApp("/projects/boutique");
     await screen.getByRole("link", { name: "Extensions", exact: true }).click();
 
-    const own = screen.getByRole("region", { name: "Utilisées par Boutique" });
-    await expect.element(own.getByRole("link", { name: "FastAPI" })).toBeVisible();
-    const others = screen.getByRole("region", { name: "Autres extensions de l'instance" });
-    await expect.element(others.getByRole("link", { name: "Django" })).toBeVisible();
+    // By name, as with no project: no section of its own, nothing moves.
+    await expect.element(screen.getByRole("link", { name: "FastAPI" })).toBeVisible();
+    const names = screen
+      .getByRole("heading", { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent);
+    expect(names.indexOf("Django")).toBeLessThan(names.indexOf("FastAPI"));
+    expect(screen.getByText("Utilisée par ce projet").elements()).toHaveLength(1);
     expect(screen.router.state.location.search).toMatchObject({ project: "boutique" });
   });
 });
 
-describe("the panel of an extension", () => {
-  it("lists the applications that use it, and refuses to uninstall it then", async () => {
+describe("the page of an extension", () => {
+  it("opens from its card on a page of its own, with an address and tabs", async () => {
     const screen = await renderApp("/extensions");
     await screen.getByRole("link", { name: "FastAPI" }).click();
 
-    const panel = screen.getByRole("region", { name: "FastAPI" });
-    await expect.element(panel.getByRole("link", { name: "Ouvrir Boutique" })).toBeVisible();
-    await expect.element(panel.getByText("API principale", { exact: true })).toBeVisible();
-    await expect.element(panel.getByText("apps/api", { exact: true })).toBeVisible();
-    await expect.element(panel.getByText("3.13.18", { exact: true })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 1, name: "FastAPI" })).toBeVisible();
+    expect(screen.router.state.location.pathname).toBe("/extensions/fastapi");
+    // No side panel over the list: the page holds everything.
+    await expect.element(screen.getByRole("region", { name: "FastAPI" })).not.toBeInTheDocument();
+    await screen.getByRole("tab", { name: /Versions/ }).click();
+    expect(screen.router.state.location.search).toMatchObject({ tab: "versions" });
+    // Back goes to the list it came from.
+    await screen.getByRole("link", { name: "Extensions" }).first().click();
+    expect(screen.router.state.location.pathname).toBe("/extensions");
+  });
+
+  it("keeps an old link with ?extension= by redirecting to the page", async () => {
+    const screen = await renderApp("/extensions?extension=django");
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Django" })).toBeVisible();
+    expect(screen.router.state.location.pathname).toBe("/extensions/django");
+  });
+
+  it("says an extension that is not installed nor listed is not there", async () => {
+    const screen = await renderApp("/extensions/nothing");
+    await expect.element(screen.getByRole("link", { name: "Retour aux extensions" })).toBeVisible();
+  });
+
+  it("lists the applications that use it, and refuses to uninstall it then", async () => {
+    const screen = await renderApp("/extensions/fastapi?tab=uses");
+
+    await expect.element(screen.getByRole("link", { name: "Ouvrir Boutique" })).toBeVisible();
+    await expect.element(screen.getByText("API principale", { exact: true }).first()).toBeVisible();
+    await expect.element(screen.getByText("apps/api", { exact: true })).toBeVisible();
+    await screen.getByRole("tab", { name: "Ce qu'elle apporte" }).click();
+    await expect.element(screen.getByText("3.13.18", { exact: true })).toBeVisible();
+    await screen.getByRole("tab", { name: "Source" }).click();
     await expect
-      .element(panel.getByRole("button", { name: "Désinstaller FastAPI" }))
+      .element(screen.getByRole("button", { name: "Désinstaller FastAPI" }))
       .toBeDisabled();
+  });
+
+  it("leaves the import and the removal of an extension to the admins", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/extensions");
+
+    await expect.element(screen.getByRole("link", { name: "FastAPI", exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Importer une extension" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("gives every application type the same colour, whatever its language", async () => {
+    const go: ExtensionItem = { ...django, id: "go", name: "Go", language: "go" };
+    worker.use(getListExtensionsMockHandler({ extensions: [fastapi, django, go], unread: 0 }));
+    const screen = await renderApp("/extensions");
+    await expect.element(screen.getByRole("link", { name: "Go", exact: true })).toBeVisible();
+    const band = (name: string) =>
+      screen
+        .getByRole("link", { name, exact: true })
+        .element()
+        .closest("li")!
+        .querySelector("div[aria-hidden]")!.className;
+    expect(band("Go")).toBe(band("FastAPI"));
+    expect(band("Django")).toBe(band("FastAPI"));
   });
 
   it("offers the newer version of its repository, and installs it", async () => {
@@ -284,14 +371,28 @@ describe("the panel of an extension", () => {
         return HttpResponse.json({ ...django, version: "1.2.0" });
       }),
     );
-    const screen = await renderApp("/extensions?extension=django");
+    const screen = await renderApp("/extensions/django?tab=versions");
 
-    const panel = screen.getByRole("region", { name: "Django" });
-    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
-    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    await screen.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(screen.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
     ]);
+  });
+
+  it("says an update that the instance does not read is not applied, instead of done", async () => {
+    // The answer is still 1.0.0: what the user saw as « update, then nothing » (R14, 21 Dec).
+    worker.use(
+      http.get("*/extensions/sources", () => HttpResponse.json(sources("1.0.1"))),
+      http.post("*/extensions", () => HttpResponse.json(django)),
+    );
+    const screen = await renderApp("/extensions/django?tab=versions");
+
+    await screen.getByRole("button", { name: "Mettre à jour vers 1.0.1" }).click();
+    await expect
+      .element(screen.getByRole("alert").filter({ hasText: "n'a pas été appliquée" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Mise à jour vers 1.0.0.")).not.toBeInTheDocument();
   });
 
   it("offers the latest version this tool accepts when the newest needs a newer tool", async () => {
@@ -310,16 +411,17 @@ describe("the panel of an extension", () => {
         return HttpResponse.json({ ...django, version: "1.2.0" });
       }),
     );
-    const screen = await renderApp("/extensions?extension=django");
+    const screen = await renderApp("/extensions/django?tab=versions");
 
-    const panel = screen.getByRole("region", { name: "Django" });
     await expect
       .element(
-        panel.getByText("La 1.3.0, dernière version, demande une version plus récente de l'outil."),
+        screen.getByText(
+          "La 1.3.0, dernière version, demande une version plus récente de l'outil.",
+        ),
       )
       .toBeVisible();
-    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
-    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    await screen.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(screen.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
     ]);
@@ -333,15 +435,19 @@ describe("the panel of an extension", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const screen = await renderApp("/extensions?extension=django");
+    const screen = await renderApp("/extensions/django?tab=source");
 
     await screen.getByRole("button", { name: "Désinstaller Django" }).click();
-    await screen.getByRole("alertdialog").getByRole("button", { name: "Désinstaller" }).click();
+    const confirmation = screen.getByRole("alertdialog");
+    await expect.element(confirmation.getByText("Ce qui est perdu")).toBeVisible();
+    await expect.element(confirmation.getByText("Ce qui reste")).toBeVisible();
+    await confirmation.getByRole("button", { name: "Désinstaller" }).click();
     // The open dialog hides the page from the tree of roles: the region is looked for once it
     // has closed, which it does only when the request is answered.
     await expect.poll(() => removed).toEqual(["django"]);
     await expect.element(screen.getByRole("alertdialog")).not.toBeInTheDocument();
-    await expect.element(screen.getByRole("region", { name: "Django" })).not.toBeInTheDocument();
+    // Gone: back to the list.
+    await expect.poll(() => screen.router.state.location.pathname).toBe("/extensions");
   });
 });
 
@@ -373,7 +479,7 @@ describe("the import of an extension", () => {
     expect(asked).toEqual(["someone/extensions"]);
 
     await dialog.getByRole("button", { name: "Mettre à jour" }).click();
-    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Django" })).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
     ]);
@@ -463,14 +569,31 @@ describe("the import of an extension", () => {
     expect(asked).toEqual([null, "v1.0.0"]);
 
     await dialog.getByRole("button", { name: "Mettre à jour" }).click();
-    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Django" })).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
     ]);
   });
 });
 
+describe("what an extension asks for", () => {
+  it("names its hook points before its tables and its routes", async () => {
+    const screen = await renderApp("/extensions/neithly-com--basic-auth?tab=brings");
+    await expect.element(screen.getByText("nestjs.imports@1")).toBeVisible();
+    const asks = [...document.querySelectorAll("li:has(> code)")].map((row) => row.textContent);
+    expect(asks).toEqual([
+      "Prisenestjs.imports@1",
+      "Tablebasic_auth_users",
+      "RoutePOST /auth/login",
+    ]);
+  });
+});
+
 describe("adding a module to a project", () => {
+  // A repository with its branches: the dialog asks on which one the module goes.
+  beforeEach(() => {
+    worker.use(getGetRepositoryMockHandler(localRepository));
+  });
   const WEB = "0198f0b2-0000-7000-8000-0000000000aa";
   const read = {
     branch: "main",
@@ -502,9 +625,11 @@ describe("adding a module to a project", () => {
       { path: "apps/api/src/app.module.ts", change: "changed" },
     ],
     tables: ["basic_auth_users"],
+    renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],
+    hooks: [],
     dependencies: [],
     problems: [],
     warnings: [],
@@ -532,18 +657,24 @@ describe("adding a module to a project", () => {
       }),
       getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
     );
-    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
 
-    const panel = screen.getByRole("region", { name: "Basic Auth" });
-    await panel.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
     // A Vite site is not what the module is made for.
-    await expect.element(dialog.getByRole("checkbox", { name: /Site/ })).toBeDisabled();
+    const apps = dialog.getByRole("combobox", { name: /^Applications/ });
+    await apps.click();
+    await expect
+      .element(screen.getByRole("option", { name: /Site/ }))
+      .toHaveAttribute("aria-disabled", "true");
+    await userEvent.keyboard("{Escape}");
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
       .toBeDisabled();
 
-    await dialog.getByRole("checkbox", { name: /API principale/ }).click();
+    await apps.click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
     await dialog.getByRole("switch", { name: "Inscription" }).click();
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
     await expect.element(dialog.getByText("POST /auth/login")).toBeVisible();
@@ -559,7 +690,9 @@ describe("adding a module to a project", () => {
       });
 
     await dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }).click();
-    await expect.element(dialog.getByText(/est sur la branche ext\/basic-auth/)).toBeVisible();
+    await expect
+      .element(dialog.getByText(/est sur la nouvelle branche ext\/basic-auth/))
+      .toBeVisible();
     expect(added).toEqual([
       {
         id: "basic-auth",
@@ -573,6 +706,233 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByRole("link", { name: "Ouvrir la branche dans l'éditeur" }))
       .toBeVisible();
+  });
+
+  const withOneApplication = (kinds: Record<string, string>) => {
+    const only = { ...read, applications: read.applications.slice(0, 1), kinds };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(only)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+  };
+
+  it("starts with the only application checked when the module fits it", async () => {
+    withOneApplication({ [MAIN_API]: "nestjs" });
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    // Nothing else to choose: checked, so the add is open at once.
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .toBeEnabled();
+  });
+
+  it("starts with none checked when the only application is of a kind the module is not for", async () => {
+    withOneApplication({ [MAIN_API]: "vite" });
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .toBeDisabled();
+  });
+
+  it("says what it plugs into, and among which extensions of the application", async () => {
+    const hooks = [
+      { at: "api.request@1", before: [], after: ["Stripe", "GitHub Auth"] },
+      { at: "nestjs.imports@1", before: ["Basic Auth"], after: ["Stripe"] },
+      // Of an API newer than the console.
+      { at: "api.later@1", before: [], after: [] },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, hooks }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(
+        dialog.getByText(
+          "chaque requête de l'API (avant Stripe, GitHub Auth), module NestJS (peut tout modifier dans l'API, après Basic Auth, avant Stripe), api.later@1",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(dialog.getByText(/^Se branche sur/)).toBeVisible();
+  });
+
+  it("asks the branch the module goes on, the one the editor opens on by default", async () => {
+    const asked: { branch: string }[] = [];
+    worker.use(
+      // Local follows dev: the editor opens there, and the module is added from it.
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment, index) =>
+              index === 0 ? { ...environment, readByBrowser: true, branch: "dev" } : environment,
+            ),
+          },
+        ],
+      }),
+      getGetRepositoryMockHandler({
+        ...localRepository,
+        workspace: {
+          defaultBranch: "main",
+          branches: [
+            { name: "main", head: "1".repeat(40) },
+            { name: "dev", head: "2".repeat(40) },
+          ],
+        },
+      }),
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", ({ request }) => {
+        const branch = new URL(request.url).searchParams.get("branch") ?? "";
+        asked.push({ branch });
+        return HttpResponse.json({ branch, extensions: [] });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+
+    const field = dialog.getByRole("button", { name: /Branche/ });
+    await expect.element(field).toHaveTextContent("dev");
+    await expect
+      .element(dialog.getByText(/Écrit sur une nouvelle branche créée depuis dev/))
+      .toBeVisible();
+
+    await field.click();
+    await screen.getByRole("option", { name: /^main/ }).click();
+    await expect.element(field).toHaveTextContent("main");
+    await expect.poll(() => asked.map((each) => each.branch)).toContain("main");
+  });
+
+  it("lets the table and its columns be renamed before the module is added, and sends the names", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const added: Record<string, unknown>[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        asked.push(body);
+        const named = (body.tables as Record<string, { name?: string }> | undefined)?.[
+          "basic_auth_users"
+        ]?.name;
+        return HttpResponse.json({
+          ...preview,
+          tables: [named ?? "basic_auth_users"],
+          renamable: [
+            {
+              original: "basic_auth_users",
+              name: named ?? "basic_auth_users",
+              columns: [
+                { key: "id", name: "id" },
+                { key: "email", name: "email" },
+              ],
+            },
+          ],
+        });
+      }),
+      http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
+        added.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(
+          { branch: "ext/basic-auth", commit: "d".repeat(40) },
+          { status: 201 },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    const name = dialog.getByRole("textbox", { name: "Nom dans la base" });
+    await expect.element(name).toHaveValue("basic_auth_users");
+    await name.fill("members");
+    await dialog.getByText("2 colonnes").click();
+    await dialog.getByRole("textbox", { name: "email" }).fill("mail");
+    await expect
+      .poll(() => asked.at(-1)?.tables)
+      .toEqual({ basic_auth_users: { name: "members", columns: { email: "mail" } } });
+
+    await dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }).click();
+    await expect.poll(() => added.length).toBe(1);
+    expect(added[0]?.tables).toEqual({
+      basic_auth_users: { name: "members", columns: { email: "mail" } },
+    });
+  });
+
+  it("keeps the names on the screen when one is refused, so that it can be corrected", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as {
+          tables?: Record<string, { name?: string }>;
+        };
+        const named = body.tables?.["basic_auth_users"]?.name;
+        if (named !== undefined && named !== "members") {
+          return HttpResponse.json({
+            ...preview,
+            tables: [],
+            renamable: [],
+            problems: [`${named} is not a table name: lower-case letters, digits and _`],
+          });
+        }
+        return HttpResponse.json({
+          ...preview,
+          tables: [named ?? "basic_auth_users"],
+          renamable: [
+            {
+              original: "basic_auth_users",
+              name: named ?? "basic_auth_users",
+              columns: [{ key: "id", name: "id" }],
+            },
+          ],
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    const name = dialog.getByRole("textbox", { name: "Nom dans la base" });
+    await name.fill("Members");
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Members is not a table name: lower-case letters, digits and _");
+    // The field is still there, with what was typed, and can be corrected.
+    await expect.element(name).toHaveValue("Members");
+    await name.fill("members");
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await expect.element(name).toHaveValue("members");
   });
 
   it("does not add it while its plan has a problem, and says the problem", async () => {
@@ -593,7 +953,9 @@ describe("adding a module to a project", () => {
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
-    await dialog.getByRole("checkbox", { name: /API principale/ }).click();
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
     await expect.element(dialog.getByText("packages/basic-auth is already taken")).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
@@ -634,7 +996,10 @@ describe("adding a module to a project", () => {
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
-    await expect.element(dialog.getByRole("checkbox", { name: /API principale/ })).toBeChecked();
+    // Picked already: its chip is in the field.
+    await expect
+      .element(dialog.getByRole("button", { name: "Retirer API principale" }))
+      .toBeVisible();
     await expect
       .element(dialog.getByText(/La version 0.9.0 est sur main : ceci la met à jour en 1.0.0/))
       .toBeVisible();
@@ -680,7 +1045,7 @@ describe("adding a module to a project", () => {
           files: [
             { path: "packages/basic-auth/src/login.route.ts", change: "removed" },
             { path: "packages/basic-auth/package.json", change: "removed" },
-            { path: "nocode.extensions.json", change: "changed" },
+            { path: "neithly-studio.extensions.json", change: "changed" },
           ],
           tables: [{ name: "basic_auth_users", kept: !deleteTables }],
           problems: [],
@@ -700,7 +1065,7 @@ describe("adding a module to a project", () => {
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Retirer de Boutique" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique" });
+    const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique ?" });
     await expect.element(dialog.getByText(/Ses tables restent, avec leurs lignes/)).toBeVisible();
     await expect.element(dialog.getByText(/2 fichiers du module partent/)).toBeVisible();
 
@@ -715,8 +1080,13 @@ describe("adding a module to a project", () => {
       .fill("basic-auth");
     await confirm.click();
 
+    // Done, the dialog is titled by what happened, no longer by the question.
     await expect
-      .element(dialog.getByText(/est retiré sur la branche ext\/basic-auth-removal/))
+      .element(
+        screen
+          .getByRole("dialog", { name: "Retirer Basic Auth de Boutique" })
+          .getByText(/est retiré sur la branche ext\/basic-auth-removal/),
+      )
       .toBeVisible();
     expect(removals).toEqual([{ branch: "main", deleteTables: true, confirm: "basic-auth" }]);
   });
@@ -786,17 +1156,38 @@ describe("adding a module to a project", () => {
     ]);
   });
 
-  it("asks to open a project first, and a repository for the project", async () => {
-    worker.use(getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }));
-    const outside = await renderApp("/extensions?extension=basic-auth");
+  it("asks to open a project first when there is none, and a repository for the project", async () => {
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      getGetRepositoryMockHandler(noRepository),
+    );
+    // With no project at all: with one, the page is about the project of the sidebar (G21).
+    worker.use(getListProjectsMockHandler({ projects: [] }));
+    const outside = await renderApp("/extensions/basic-auth");
     await expect
       .element(outside.getByText("Ouvrez un projet pour ajouter ce module à ses applications."))
       .toBeVisible();
     await outside.unmount();
 
-    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+    worker.use(getListProjectsMockHandler({ projects: [project] }));
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
+  });
+
+  it("asks to open a project when its address names none, whatever was visited before (G21)", async () => {
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      getGetRepositoryMockHandler(noRepository),
+    );
+    const screen = await renderApp("/extensions/basic-auth");
+    // The sidebar is about no project there: the one to add to is chosen first.
+    await expect
+      .element(screen.getByText("Ouvrez un projet pour ajouter ce module à ses applications."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }))
+      .not.toBeInTheDocument();
   });
 });
 
@@ -827,12 +1218,15 @@ describe("the marketplace", () => {
     const card = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
     await expect.element(card.getByText("Vérifiée", { exact: true })).toBeVisible();
     await expect.element(card.getByText("Par neithly-com")).toBeVisible();
-    await card.getByRole("button", { name: "Basic Auth" }).click();
+    await card.getByRole("link", { name: "Basic Auth" }).click();
 
-    const page = screen.getByRole("region", { name: "Basic Auth" });
+    // Its own page: the README first, in the language of the console.
+    expect(screen.router.state.location.pathname).toBe("/extensions/neithly-com--basic-auth");
+    const page = screen;
     await expect
       .element(page.getByText("Une table d'utilisateurs et des routes de connexion."))
       .toBeVisible();
+    await page.getByRole("tab", { name: "Ce qu'elle apporte" }).click();
     await expect.element(page.getByText("basic_auth_users", { exact: true })).toBeVisible();
     // The newest needs a newer tool: the one this tool accepts is offered.
     await expect
@@ -845,9 +1239,7 @@ describe("the marketplace", () => {
     expect(docs).toEqual(["neithly-com--basic-auth 1.1.0 fr"]);
 
     await page.getByRole("button", { name: "Installer la 1.1.0" }).click();
-    await expect
-      .element(screen.getByRole("tab", { name: /Installées/ }))
-      .toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => installed.length).toBe(1);
     expect(installed).toEqual([
       {
         repository: "neithly-com/nocode-platform-extensions",
@@ -861,10 +1253,11 @@ describe("the marketplace", () => {
     const screen = await renderApp("/extensions");
     await screen.getByRole("tab", { name: "Découvrir" }).click();
     await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("password");
-    await expect.element(screen.getByRole("button", { name: "Basic Auth" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "FastAPI" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("link", { name: "Basic Auth" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
     await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("");
-    await screen.getByRole("button", { name: "Communauté" }).click();
+    await screen.getByRole("button", { name: "Rayon tous" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Communauté" }).click();
     await expect
       .element(screen.getByText("Aucune extension de la marketplace ne correspond."))
       .toBeVisible();
@@ -878,9 +1271,8 @@ describe("the marketplace", () => {
     await expect.element(fastapi.getByText("Version retirée", { exact: true })).toBeVisible();
 
     await screen.getByRole("link", { name: "FastAPI" }).click();
-    const panel = screen.getByRole("region", { name: "FastAPI" });
     await expect
-      .element(panel.getByRole("alert"))
+      .element(screen.getByRole("alert").filter({ hasText: "a retiré la version" }))
       .toHaveTextContent(
         "La marketplace a retiré la version 1.1.0, qu'utilise 1 application : mettez-la à jour.",
       );
@@ -894,7 +1286,10 @@ describe("the marketplace", () => {
     await expect.element(django.getByText("someone/extensions")).toBeVisible();
     await expect.element(django.getByText("Non listée")).not.toBeInTheDocument();
     await screen.getByRole("tab", { name: "Découvrir" }).click();
-    await expect.element(screen.getByText(/La marketplace n'a pas pu être lue/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Le catalogue est injoignable" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Réessayer" })).toBeVisible();
     await screen.getByRole("button", { name: "Importer depuis GitHub" }).click();
     await expect.element(screen.getByRole("dialog")).toBeVisible();
   });

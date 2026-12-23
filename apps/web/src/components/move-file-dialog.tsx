@@ -6,7 +6,7 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { Input } from "#src/components/ui/input";
@@ -157,14 +157,14 @@ export function MoveFileDialog({
             {failure}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+        <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || problem !== undefined}>
             <FolderInput aria-hidden /> {sending ? t("move.moving") : t("move.action")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

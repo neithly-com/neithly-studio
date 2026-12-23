@@ -7,6 +7,9 @@ import {
   type ColumnCode,
   isSqlName,
   NEW_DEFAULTS,
+  ON_DELETE,
+  type OnDelete,
+  referenceCall,
   newDefault,
   type NewColumn,
   type NewColumnType,
@@ -17,7 +20,7 @@ import { ensureImport, syncImports } from "./edit-imports";
 import { rebased } from "./edit-schema";
 import { indentOf, quoted, refuse, type Writer } from "./edit-writer";
 import { relativeTo, SCRIPT } from "./move-imports";
-import { constants, readFile } from "./read-file";
+import { constants, PRIVATE_COLUMN, readFile, unwrapPrivate } from "./read-file";
 import { rowCheckSql } from "./row-check";
 import { say } from "./say";
 import { argumentsOf, children, nextCode } from "./syntax";
@@ -27,6 +30,9 @@ import {
   constraintKindOf,
   constraintsRefusal,
   extrasOf,
+  canIgnoreCase,
+  ignoreCaseCode,
+  readIndexes,
   readChecks,
   rulesOf,
 } from "./table-checks";
@@ -73,7 +79,7 @@ export type TableEdit =
   | {
       kind: "index-add";
       table: number;
-      index: { kind: "unique" | "index"; columns: string[]; name?: string };
+      index: { kind: "unique" | "index"; columns: string[]; name?: string; ignoreCase?: boolean };
     }
   /** One of them taken off, by where it is. */
   | { kind: "index-remove"; table: number; at: number }
@@ -81,8 +87,22 @@ export type TableEdit =
   | { kind: "check-add"; table: number; name: string; expression: string }
   /** One of the checks of the table the form does not read for a column, taken off by where it is. */
   | { kind: "check-remove"; table: number; at: number }
+  /**
+   * Its name, in this file only: the key of its property. What reads the column elsewhere is not
+   * followed: TypeScript renames it where it is ready (the console asks it first).
+   */
+  | { kind: "column-name"; at: number; name: string }
   /** Whether no two rows may hold the same value: `.unique()` written or taken off. */
-  | { kind: "column-unique"; table: number; column: string; unique: boolean }
+  | {
+      kind: "column-unique";
+      table: number;
+      column: string;
+      unique: boolean;
+      /** With `unique`, on a text: `Ann` and `ann` are the same value. */
+      ignoreCase?: boolean;
+    }
+  /** Whether the console hides it by default: `privateColumn(…)` written around it or taken off. */
+  | { kind: "column-private"; table: number; column: string; private: boolean }
   /** What a row takes when it gives none (K9), as typed; left out, none any more. */
   | { kind: "column-default"; table: number; column: string; default?: string | boolean }
   /**
@@ -97,6 +117,7 @@ export type TableEdit =
       type: NewColumnType;
       values?: string[];
       references?: TableReference;
+      onDelete?: OnDelete;
     };
 
 const PG_CORE = "drizzle-orm/pg-core";
@@ -130,14 +151,24 @@ type Table = ReturnType<typeof tablesIn>[number];
 function columnsOf(writer: Writer, table: Table) {
   return (table.shape?.getChildren("Property") ?? []).flatMap((property) => {
     const entry = writer.source.entry(property);
-    return entry?.value ? [{ property, name: entry.key, definition: entry.value }] : [];
+    // Under `privateColumn(…)` the edits work on the builder it wraps, `at` stays that of the column.
+    return entry?.value
+      ? [
+          {
+            property,
+            name: entry.key,
+            at: entry.value.from,
+            definition: unwrapPrivate(entry.value, writer.source).node,
+          },
+        ]
+      : [];
   });
 }
 
 /** The column whose definition starts at `at`, and its table. */
 function columnAt(writer: Writer, at: number) {
   for (const table of tablesIn(writer)) {
-    const column = columnsOf(writer, table).find((each) => each.definition.from === at);
+    const column = columnsOf(writer, table).find((each) => each.at === at);
     if (column) return { table, ...column };
   }
   return refuse(say("table.columnMoved"));
@@ -176,6 +207,18 @@ const isKey = (writer: Writer, definition: SyntaxNode) =>
 
 const KEY = () => say("table.keyInCode");
 
+/** The options a relation is written with, as code: `onDelete: "cascade"`; none without one. */
+function referenceOptions(writer: Writer, definition: SyntaxNode) {
+  const [reference] = callsOf(writer, definition, "references");
+  const object = reference && argumentsOf(reference.call)[1];
+  if (object?.name !== "ObjectExpression") return [];
+  return object.getChildren("Property").map((property) => ({
+    key: writer.source.entry(property)?.key,
+    code: writer.source.of(property),
+    value: writer.source.string(writer.source.entry(property)?.value),
+  }));
+}
+
 function setOptional(writer: Writer, at: number, optional: boolean) {
   const { definition } = columnAt(writer, at);
   if (isKey(writer, definition)) refuse(KEY());
@@ -188,13 +231,36 @@ function setOptional(writer: Writer, at: number, optional: boolean) {
     }
     return;
   }
+  // Required, it could not be emptied: every delete of the row it points at would fail.
+  if (referenceOptions(writer, definition).some((option) => option.value === "set null")) {
+    refuse(say("table.emptiedOnDelete", { name: columnAt(writer, at).name }));
+  }
   // At the end of its chain: wherever it is, Drizzle reads it the same.
   if (notNull.length === 0) writer.change(definition.to, definition.to, ".notNull()");
 }
 
-function removeColumn(writer: Writer, at: number) {
-  const { table, property, definition } = columnAt(writer, at);
+function setName(writer: Writer, at: number, given: string) {
+  const { table, property, definition, name: was } = columnAt(writer, at);
   if (isKey(writer, definition)) refuse(KEY());
+  const name = given.trim();
+  if (name === was) return;
+  if (!isSqlName(name)) refuse(say("create.columnName", { name }));
+  if (columnsOf(writer, table).some((each) => each.name === name)) {
+    refuse(say("create.columnExists", { name }));
+  }
+  // A key between quotes is not read as an identifier: left to the Code view.
+  const key = property.getChild("PropertyDefinition");
+  if (!key) refuse(say("table.inCode"));
+  writer.change(key.from, key.to, name);
+}
+
+function removeColumn(writer: Writer, at: number) {
+  const { table, property, definition, name: column } = columnAt(writer, at);
+  if (isKey(writer, definition)) refuse(KEY());
+  // A uniqueness that ignores case goes with its column, as `.unique()` does.
+  const lowered = readIndexes(table.extras, writer.source).filter(
+    (index) => index.ignoreCase && index.columns.includes(column),
+  );
   const { text } = writer;
   // With the comma after it, and the line it leaves blank.
   const after = nextCode(property);
@@ -218,7 +284,12 @@ function removeColumn(writer: Writer, at: number) {
   writer.change(range.from, range.to, "");
   // Its function, its enum or the table it points at: no longer imported when nothing else reads
   // them; an enum of the file stays, which other files may read.
-  syncImports(writer, [range], [], PG_CORE);
+  if (lowered.length === 0) syncImports(writer, [range], [], PG_CORE);
+  // Read once with what the third argument loses, so that the imports are written once.
+  else {
+    const gone = lowered.map((index) => index.at.from);
+    rewriteExtras(writer, table, gone, { removed: [range] });
+  }
 }
 
 /** A column of the file as the index reads it: its type, what it holds. */
@@ -296,15 +367,124 @@ function setConstraints(writer: Writer, edit: Extract<TableEdit, { kind: "column
   }
 }
 
-function setUnique(writer: Writer, place: number, name: string, unique: boolean) {
-  const { definition } = columnNamed(writer, place, name);
+function setUnique(
+  writer: Writer,
+  place: number,
+  name: string,
+  unique: boolean,
+  ignoreCase: boolean,
+) {
+  const { table, definition } = columnNamed(writer, place, name);
   if (isKey(writer, definition)) refuse(KEY());
+  const lowered = unique && ignoreCase;
+  if (lowered && !canIgnoreCase(indexedColumn(writer, place, name).column)) {
+    refuse(say("table.ignoreCaseColumn", { name }));
+  }
   const calls = callsOf(writer, definition, "unique");
-  if (!unique) {
+  if (!unique || lowered) {
     for (const { call, member } of calls) writer.change(member!.firstChild!.to, call.to, "");
+  } else if (calls.length === 0) {
+    writer.change(definition.to, definition.to, ".unique()");
+  }
+  // Its uniqueness that ignores case, over it alone: added, or taken off.
+  const own = readIndexes(table.extras, writer.source).filter(
+    (index) => index.ignoreCase && index.columns.length === 1 && index.columns[0] === name,
+  );
+  if (lowered && own.length === 0) {
+    const index = `${table.name ?? "table"}_${name}_lower_unique`;
+    rewriteExtras(writer, table, [], {
+      added: (parameter) => ignoreCaseCode(index, parameter, [{ name, lowered: true }]),
+    });
+  } else if (!lowered && own.length > 0) {
+    rewriteExtras(
+      writer,
+      table,
+      own.map((index) => index.at.from),
+    );
+  }
+}
+
+/**
+ * The third argument of a table with elements of its list taken off, by where they start, and one
+ * added: what was taken off and what was written, for the imports.
+ */
+function writeExtras(
+  writer: Writer,
+  table: ReturnType<typeof tablesIn>[number],
+  gone: readonly number[],
+  added?: (parameter: string) => string,
+) {
+  const { source } = writer;
+  const { shape, extras } = table;
+  const form = extrasOf(extras, source);
+  if (!shape || (extras && !form)) refuse(OTHER_EXTRAS());
+  const parameter = form?.parameter ?? "table";
+  const elements = form ? children(form.list) : [];
+  const dropped = elements.filter((element) => gone.includes(element.from));
+  if (dropped.length !== gone.length) refuse(say("table.columnMoved"));
+  const code = added?.(parameter);
+  const list = [
+    ...elements.filter((element) => !dropped.includes(element)).map((each) => source.of(each)),
+    ...(code === undefined ? [] : [code]),
+  ];
+  const indent = indentOf(writer.lineAt(table.call.from).text);
+  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
+  if (!form) writer.change(shape.to, shape.to, `, (${parameter}) => ${written}`);
+  else if (list.length === 0) writer.change(shape.to, extras!.to, "");
+  else writer.change(form.list.from, form.list.to, written);
+  return { dropped: dropped.map(({ from, to }) => ({ from, to })), code };
+}
+
+/** `writeExtras`, with the imports that go with it. */
+function rewriteExtras(
+  writer: Writer,
+  table: ReturnType<typeof tablesIn>[number],
+  gone: readonly number[],
+  {
+    added,
+    addedName = "uniqueIndex",
+    removed = [],
+  }: {
+    added?: (parameter: string) => string;
+    addedName?: string;
+    /** What else of the file is taken off, whose imports may go. */
+    removed?: readonly { from: number; to: number }[];
+  } = {},
+) {
+  const { dropped, code } = writeExtras(writer, table, gone, added);
+  syncImports(writer, [...removed, ...dropped], code === undefined ? [] : [addedName], PG_CORE);
+  if (code?.includes("sql`")) ensureImport(writer, "sql", "drizzle-orm");
+}
+
+/**
+ * Where `privateColumn` is imported from, by the file that uses it: the tables of `@repo/db` read
+ * it beside them, those of a module (`packages/<owner>--<name>/`, ADR 0051) take it from the SDK.
+ */
+function privateColumnModule(path: string) {
+  if (path.startsWith("packages/db/src/")) {
+    return relativeTo(path.slice(0, path.lastIndexOf("/")), "packages/db/src/private-column");
+  }
+  return /^packages\/[^/]+--[^/]+\//.test(path) ? "@repo/extension-sdk" : "@repo/db";
+}
+
+function setPrivate(writer: Writer, place: number, name: string, wanted: boolean) {
+  const { property } = columnNamed(writer, place, name);
+  const value = writer.source.entry(property)?.value;
+  if (!value) refuse(say("table.columnGone", { name }));
+  const wrapped = unwrapPrivate(value, writer.source);
+  if (wrapped.private === wanted) return;
+  const module = privateColumnModule(writer.path);
+  if (wanted) {
+    writer.change(value.from, value.from, `${PRIVATE_COLUMN}(`);
+    writer.change(value.to, value.to, ")");
+    ensureImport(writer, PRIVATE_COLUMN, module);
     return;
   }
-  if (calls.length === 0) writer.change(definition.to, definition.to, ".unique()");
+  // The call and its parenthesis go; its import too, when nothing else reads it.
+  const opening = { from: value.from, to: wrapped.node.from };
+  writer.change(opening.from, opening.to, "");
+  writer.change(wrapped.node.to, value.to, "");
+  syncImports(writer, [opening], [], module);
 }
 
 function setDefault(writer: Writer, edit: Extract<TableEdit, { kind: "column-default" }>) {
@@ -382,6 +562,15 @@ function addColumn(writer: Writer, place: number, column: NewColumn) {
     }
   }
 
+  // Ignoring letter case, its uniqueness is an index of the table.
+  if (column.unique && column.ignoreCase) {
+    const index = `${tableName}_${name}_lower_unique`;
+    writeExtras(writer, table, [], (parameter) =>
+      ignoreCaseCode(index, parameter, [{ name, lowered: true }]),
+    );
+    code.pg.push("uniqueIndex");
+    ensureImport(writer, "sql", "drizzle-orm");
+  }
   writeAround(writer, code, []);
 }
 
@@ -451,6 +640,11 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
   const { column } = indexedColumn(writer, edit.table, edit.column);
   if (isKey(writer, definition)) refuse(KEY());
   if (table.name === undefined) refuse(say("table.inCode"));
+  // `lower()` is of a text: the migration would fail on another type.
+  const lowered = readIndexes(table.extras, writer.source).some(
+    (index) => index.ignoreCase && index.columns.includes(name),
+  );
+  if (lowered && edit.type !== "string") refuse(say("table.ignoreCaseKept", { name }));
   // A list of choices that stays one: its values are those of its `pgEnum`, rewritten where it is
   // declared. Other columns that name the same type take them too, as Postgres holds them to it.
   if (
@@ -467,16 +661,37 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
     optional: true,
     ...(edit.values ? { values: edit.values } : {}),
     ...(edit.references ? { references: edit.references } : {}),
+    ...(edit.onDelete ? { onDelete: edit.onDelete } : {}),
   };
   const refused = checkNewColumn(wanted);
   if (refused !== undefined) refuse(refused);
+  // Checked apart: `wanted` is optional whatever the column is, which keeps its `notNull()`.
+  if (edit.onDelete === "set null" && column.notNull) {
+    refuse(say("create.onDeleteNull", { name }));
+  }
   const code = columnCode(wanted, table.name);
   enumFree(writer, code);
   const chain = chainOf(definition);
   const start = chain.at(-1)!.call;
   // What its chain starts from, without what columnCode writes after it for a relation.
-  const reference = code.references ? `.references(() => ${code.references.declaredAs}.id)` : "";
-  const call = code.call.slice(0, code.call.length - reference.length);
+  // What the code says of the relation and the form does not offer stays: `onUpdate`, and an
+  // `onDelete` of another kind unless one is picked.
+  const others = referenceOptions(writer, definition).filter(
+    ({ key, value }) =>
+      key !== "onDelete" ||
+      (edit.onDelete === undefined &&
+        !(ON_DELETE as readonly (string | undefined)[]).includes(value)),
+  );
+  const options = [
+    ...(edit.onDelete ? [`onDelete: ${quoted(edit.onDelete)}`] : []),
+    ...others.map((option) => option.code),
+  ];
+  const wantedReference = code.references ? referenceCall(code.references, edit.onDelete) : "";
+  const reference =
+    code.references && options.length > 0
+      ? `.references(() => ${code.references.declaredAs}.id, { ${options.join(", ")} })`
+      : wantedReference;
+  const call = code.call.slice(0, code.call.length - wantedReference.length);
   const replaced = [{ from: start.from, to: start.to }];
   writer.change(start.from, start.to, call);
 
@@ -514,47 +729,44 @@ function setIndexes(
 ) {
   const table = tablesIn(writer)[edit.table];
   if (!table?.shape) refuse(OTHER_EXTRAS());
-  const { source } = writer;
-  const { shape, extras } = table;
-  const form = extrasOf(extras, source);
-  if (extras && !form) refuse(OTHER_EXTRAS());
-  const parameter = form?.parameter ?? "table";
-  const elements = form ? children(form.list) : [];
-  let gone: SyntaxNode | undefined;
-  let added: { code: string; name: "unique" | "index" } | undefined;
   if (edit.kind === "index-remove") {
-    gone = elements.find((element) => element.from === edit.at);
-    if (!gone) refuse(say("table.columnMoved"));
-  } else {
-    const { index } = edit;
-    const names = columnsOf(writer, table).map((column) => column.name);
-    if (index.columns.length === 0) refuse(say("table.indexNoColumn"));
-    for (const column of index.columns) {
-      if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
-    }
-    if (index.name !== undefined && !/^[a-z_][a-z0-9_]*$/i.test(index.name)) {
-      refuse(say("table.indexName", { name: index.name }));
-    }
-    const name =
-      index.name ??
-      (index.kind === "index"
-        ? `${table.name ?? "table"}_${index.columns.join("_")}_idx`
-        : undefined);
-    const on = index.columns.map((column) => `${parameter}.${column}`).join(", ");
-    added = {
-      name: index.kind,
-      code: `${index.kind}(${name === undefined ? "" : quoted(name)}).on(${on})`,
-    };
+    rewriteExtras(writer, table, [edit.at]);
+    return;
   }
-  const kept = elements.filter((element) => element !== gone).map((element) => source.of(element));
-  const list = [...kept, ...(added ? [added.code] : [])];
-  const indent = indentOf(writer.lineAt(table.call.from).text);
-  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
-  if (!form) writer.change(shape!.to, shape!.to, `, (${parameter}) => ${written}`);
-  else if (list.length === 0) writer.change(shape!.to, extras!.to, "");
-  else writer.change(form.list.from, form.list.to, written);
-  if (added) syncImports(writer, [], [added.name], PG_CORE);
-  else if (gone) syncImports(writer, [{ from: gone.from, to: gone.to }], [], PG_CORE);
+  const { index } = edit;
+  const names = columnsOf(writer, table).map((column) => column.name);
+  if (index.columns.length === 0) refuse(say("table.indexNoColumn"));
+  for (const column of index.columns) {
+    if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
+  }
+  if (index.name !== undefined && !/^[a-z_][a-z0-9_]*$/i.test(index.name)) {
+    refuse(say("table.indexName", { name: index.name }));
+  }
+  const prefix = `${table.name ?? "table"}_${index.columns.join("_")}`;
+  if (index.kind === "unique" && index.ignoreCase) {
+    const over = index.columns.map((name) => ({
+      name,
+      lowered: canIgnoreCase(indexedColumn(writer, edit.table, name).column),
+    }));
+    if (!over.some((column) => column.lowered)) refuse(say("table.ignoreCaseNoText"));
+    const name = index.name ?? `${prefix}_lower_unique`;
+    // Twice under one name, the migration would fail.
+    if (readIndexes(table.extras, writer.source).some((each) => each.name === name)) {
+      refuse(say("table.indexExists", { name }));
+    }
+    rewriteExtras(writer, table, [], {
+      added: (parameter) => ignoreCaseCode(name, parameter, over),
+    });
+    return;
+  }
+  const name = index.name ?? (index.kind === "index" ? `${prefix}_idx` : undefined);
+  rewriteExtras(writer, table, [], {
+    added: (parameter) => {
+      const on = index.columns.map((column) => `${parameter}.${column}`).join(", ");
+      return `${index.kind}(${name === undefined ? "" : quoted(name)}).on(${on})`;
+    },
+    addedName: index.kind,
+  });
 }
 
 /** The comment lines above a table or a column replaced by its name and documentation. */
@@ -631,6 +843,9 @@ export function editTable(writer: Writer, edit: TableEdit) {
     case "column-remove":
       removeColumn(writer, edit.at);
       break;
+    case "column-name":
+      setName(writer, edit.at, edit.name);
+      break;
     case "documentation":
       setDocumentation(writer, edit);
       break;
@@ -638,7 +853,10 @@ export function editTable(writer: Writer, edit: TableEdit) {
       setConstraints(writer, edit);
       break;
     case "column-unique":
-      setUnique(writer, edit.table, edit.column, edit.unique);
+      setUnique(writer, edit.table, edit.column, edit.unique, edit.ignoreCase === true);
+      break;
+    case "column-private":
+      setPrivate(writer, edit.table, edit.column, edit.private);
       break;
     case "column-default":
       setDefault(writer, edit);

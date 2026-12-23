@@ -22,9 +22,19 @@ import type {
   EnvironmentPlan,
   Project,
 } from "#src/api/generated/api.schemas";
-import { databaseLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
-import { engine, health, LOCAL, MAIN_API, project, run, runs, workflows } from "#src/test-fixtures";
+import {
+  engine,
+  health,
+  LOCAL,
+  MAIN_API,
+  onTheTool,
+  PRODUCTION,
+  project,
+  run,
+  runs,
+  workflows,
+} from "#src/test-fixtures";
 import { mockApi, pollingClock, renderApp } from "#src/testing";
 
 const SHIPPING = "0198f0b2-0000-7000-8000-0000000000e1";
@@ -191,11 +201,64 @@ const worker = mockApi(
 const page = "/projects/boutique/environments/local";
 
 describe("the dashboard of an environment", () => {
+  // Web apps alone have no API: their state is on the dashboard, not a card in its place.
+  it("shows web apps alone while they answer, and the card once they do not", async () => {
+    const clock = pollingClock();
+    let site: object = { state: "up", http: { status: 200 } };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...boutique,
+            environments: boutique.environments.map((environment) =>
+              environment.id === PRODUCTION
+                ? {
+                    ...environment,
+                    deployments: [
+                      {
+                        applicationId: SITE,
+                        url: "https://boutique.example",
+                        connected: true,
+                        keySetAt: null,
+                      },
+                    ],
+                  }
+                : environment,
+            ),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({
+          ...health,
+          applications: [
+            { applicationId: SITE, self: null, revision: null, figures: null, ...site },
+          ],
+          environment: { state: "none" },
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/production");
+
+    await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Production/, level: 2 }).elements()).toEqual([]);
+
+    site = { state: "unreachable", http: null };
+    clock.advance(POLL_MS.environment);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Production ne répond pas" }))
+      .toBeVisible();
+  });
+
   it("says how the environment does: its applications, its failures and the workflows that failed, what is late", async () => {
     const screen = await renderApp(page);
     const band = screen.getByRole("region", { name: "Santé" });
 
     await expect.element(band.getByText("1 sur 2 répondent")).toBeVisible();
+    // Its title on a line of 30 px: it stays put from page to page.
+    const title = screen.getByRole("heading", { name: "Tableau de bord", level: 1 }).element();
+    expect(title.getBoundingClientRect().height).toBeCloseTo(30, 0);
     await expect.element(band.getByText("2 en 24 h")).toBeVisible();
     await expect.element(band.getByText("1 run en retard")).toBeVisible();
     await expect.element(band.getByText("send-invoice")).toBeVisible();
@@ -294,7 +357,7 @@ describe("the dashboard of an environment", () => {
     await expect.element(api.getByText("Répond")).toBeVisible();
     await expect.element(api.getByText("http://localhost:3000")).toBeVisible();
     await expect.element(api.getByText("12")).toBeVisible();
-    await expect.element(shipping.getByText("Clé refusée", { exact: true })).toBeVisible();
+    await expect.element(shipping.getByText("Illisible", { exact: true })).toBeVisible();
     await expect
       .element(shipping.getByRole("link", { name: "Remplacer la clé d'Expéditions" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/settings#shipping");
@@ -302,6 +365,15 @@ describe("the dashboard of an environment", () => {
     await expect
       .element(cards.getByRole("listitem").nth(2).getByText("Non déployée dans Local."))
       .toBeVisible();
+  });
+
+  it("gives no address for an application of Dev, which only the tool reaches (ADR 0020)", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onTheTool(boutique)] }));
+    const screen = await renderApp(page);
+    const cards = screen.getByRole("region", { name: "Applications" });
+
+    await expect.element(cards.getByRole("listitem").nth(0).getByText("Répond")).toBeVisible();
+    await expect.element(cards.getByText(/127\.0\.0\.1/)).not.toBeInTheDocument();
   });
 
   it("breaks the runs down by application, in a section that opens", async () => {
@@ -542,7 +614,7 @@ describe("the dashboard of an environment", () => {
     ).toEqual([]);
   });
 
-  it("tells the outbox late from the same wait as the page of the database: not at 20 s", async () => {
+  it("does not tell the outbox late at 20 s: the wait is 30 s", async () => {
     const up = health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>;
     worker.use(
       getReadEnvironmentHealthMockHandler({
@@ -552,51 +624,12 @@ describe("the dashboard of an environment", () => {
           outbox: { pending: 2, oldest: new Date(Date.now() - 20_000).toISOString() },
         },
       }),
-      // The engine's own clock, which its panel reads its delays by.
-      getReadEnvironmentEngineMockHandler({
-        ...engine,
-        now: "2026-11-10T12:00:00.000Z",
-        outbox: { pending: 2, oldest: "2026-11-10T11:59:40.000Z" },
-      }),
     );
     const screen = await renderApp(page);
 
     await expect
       .element(screen.getByRole("region", { name: "Santé" }).getByText("rien en retard"))
       .toBeVisible();
-
-    await screen.router.navigate(
-      databaseLink({ project: "boutique", environment: "local" }, "engine"),
-    );
-    const engineRegion = screen.getByRole("region", { name: "Moteur" });
-    await expect
-      .element(engineRegion.getByText("la plus vieille il y a 20 secondes"))
-      .toBeVisible();
-    expect(engineRegion.getByText("en retard", { exact: true }).elements()).toEqual([]);
-  });
-
-  it("leads from an outbox that waits to the engine, on its tab of the database page", async () => {
-    const up = health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>;
-    worker.use(
-      getReadEnvironmentHealthMockHandler({
-        ...health,
-        environment: {
-          ...up,
-          outbox: { pending: 2, oldest: new Date(Date.now() - 3 * 60_000).toISOString() },
-        },
-      }),
-    );
-    const screen = await renderApp(page);
-
-    await screen
-      .getByRole("region", { name: "Santé" })
-      .getByRole("link", { name: "La base de données" })
-      .click();
-
-    await expect.element(screen.getByRole("region", { name: "Moteur" })).toBeVisible();
-    await expect
-      .element(screen.getByRole("tab", { name: "Moteur" }))
-      .toHaveAttribute("aria-selected", "true");
   });
 
   it("keeps the dashboard when the environment could not be checked again, and says so", async () => {
@@ -679,7 +712,27 @@ describe("the dashboard of an environment", () => {
       .toBeVisible();
   });
 
-  it("says nothing of runs where no API is deployed", async () => {
+  it("says that the developer hosts Production, and leads to the guide", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page.replace("/environments/local", "/environments/production"));
+
+    await expect
+      .element(
+        screen.getByText("Hébergez-la de votre côté, puis reliez son adresse et sa clé d'admin."),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("main").getByRole("link", { name: "Guide" }))
+      .toHaveAttribute("href", "/help/environments#staging-and-production");
+  });
+
+  it("says in the middle of the page that no API is deployed, and where to connect one", async () => {
     worker.use(
       getReadEnvironmentHealthMockHandler({
         ...health,
@@ -688,10 +741,17 @@ describe("the dashboard of an environment", () => {
       }),
     );
     const screen = await renderApp(page);
-    const band = screen.getByRole("region", { name: "Santé" });
 
-    await expect.element(band.getByText("Applications")).toBeVisible();
-    expect(band.getByText("Échecs").elements()).toEqual([]);
+    await expect
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
+      .toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
+      .toHaveAttribute("href", expect.stringMatching(/\/environments\/[^/]+\/settings$/));
+    // Nothing of what an API gives: no health band, no runs.
+    expect(screen.getByRole("region", { name: "Santé" }).elements()).toEqual([]);
     expect(screen.getByRole("region", { name: "Runs" }).elements()).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import { Zap } from "lucide-react";
 import { type ReactNode, useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { cn } from "#src/lib/utils";
@@ -87,6 +88,7 @@ type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string }
   | { type: "manual" }
+  | { type: "cron" }
   | { type: "unknown"; kind?: string };
 
 /**
@@ -127,7 +129,7 @@ export function TriggerChip({
     return trigger.event === undefined
       ? null
       : fits(
-          <span
+          <CutText
             // Its floor: its icon, its padding and its border.
             className={cn(chip, shrinks && "flex-[1_1_calc(0.75rem+14px)]")}
             title={t("trigger.event", { event: trigger.event })}
@@ -137,7 +139,7 @@ export function TriggerChip({
             <span className={cn("truncate", shrinks && "min-w-[3ch] flex-[1_1_3ch]")}>
               {trigger.event}
             </span>
-          </span>,
+          </CutText>,
         );
   }
   // Its floor: three letters, its padding and its border.
@@ -145,16 +147,23 @@ export function TriggerChip({
   if (trigger.type === "http") {
     const route = [trigger.method, trigger.path].filter(Boolean).join(" ");
     return fits(
-      <span className={words} title={route ? t("trigger.route", { route }) : t("trigger.http")}>
+      <CutText className={words} title={route ? t("trigger.route", { route }) : t("trigger.http")}>
         <span className="truncate">{route || "HTTP"}</span>
-      </span>,
+      </CutText>,
+    );
+  }
+  if (trigger.type === "cron") {
+    return fits(
+      <CutText className={words} title={t("trigger.cron")}>
+        <span className="truncate">{t("trigger.cronShort")}</span>
+      </CutText>,
     );
   }
   return trigger.type === "manual"
     ? fits(
-        <span className={words} title={t("trigger.manual")}>
+        <CutText className={words} title={t("trigger.manual")}>
           <span className="truncate">{t("trigger.manualShort")}</span>
-        </span>,
+        </CutText>,
       )
     : null;
 }
@@ -165,7 +174,9 @@ export function TriggerChip({
  */
 export function ElementHeading({ element }: { element: IndexedElement }) {
   return (
-    <span className="flex min-w-0 items-center gap-2" data-element={element.kind}>
+    // Centred on the line, not set on its baseline: the chip hides its second line by overflow, and
+    // a box that clips has no text baseline of its own, so it sat five pixels over the name (R34).
+    <span className="flex min-w-0 items-center gap-2 self-center" data-element={element.kind}>
       <TriggerChip element={element} shrinks />
     </span>
   );

@@ -12,33 +12,35 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
-import { EditorDefaults } from "#src/components/editor-defaults";
 import { FormError } from "#src/components/form";
+import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
 import {
   refusalOf,
   useWriteProject,
   type WriteProject as Write,
 } from "#src/components/project-writes";
 import { RepositorySection } from "#src/components/repository-settings";
+import { useTakenName } from "#src/components/taken-name";
+import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
-import { Select } from "#src/components/ui/select";
 import { TagField } from "#src/components/ui/tag-field";
 import { Textarea } from "#src/components/ui/textarea";
 import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
+import { WritersOnly } from "#src/components/writers-only";
+import { type ProjectSettingsTab } from "#src/lib/address/tabs";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
-
-/** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository"] as const;
-export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
+import { projectImageUrl } from "#src/lib/project-images";
+import { useCanWrite, useIsAdmin } from "#src/lib/rights";
 
 /**
  * The settings of a project, in tabs: « Général » (the project, its deletion),
- * « Éditeur » and « Dépôt ». The tabs of the mockup with nothing behind them yet (Variables, IA,
+ * « Dépôt » and « Mise à jour ». The tabs of the mockup with nothing behind them yet (Variables, IA,
  * Journal) are left out.
  */
 export function ProjectSettings({
@@ -55,6 +57,7 @@ export function ProjectSettings({
   const write = useWriteProject();
   const navigate = useNavigate();
   const read = useApplicationsRead(project.id);
+  const isAdmin = useIsAdmin();
   const keys = project.environments.flatMap((environment) =>
     environment.deployments.filter((deployment) => deployment.keySetAt !== null),
   );
@@ -69,85 +72,96 @@ export function ProjectSettings({
 
       <UnrecognisedFolders project={project} read={read.data} />
 
-      <section
-        aria-labelledby={`${id}-danger`}
-        className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4"
-      >
-        <h2 id={`${id}-danger`} className="text-base font-semibold">
-          {t("settings.danger")}
-        </h2>
-        <p className="text-sm">
-          {t(hasRepository ? "settings.deleteHint" : "settings.deleteHintNoRepository", {
-            name: project.name,
-          })}
-        </p>
-        <div>
-          <ConfirmDeletion
-            kind="project"
-            name={project.name}
-            label={t("settings.delete")}
-            deletes={
-              hasRepository
-                ? [
-                    repository?.remote
-                      ? t("settings.deletes.copy", { url: repository.remote.url })
-                      : onlyHere
-                        ? t("settings.deletes.onlyRepository")
-                        : t("settings.deletes.repository"),
-                    t("settings.deletes.drafts"),
-                    ...(dev ? [t("settings.deletes.dev", { name: dev.name })] : []),
-                  ]
-                : []
-            }
-            forgets={[
-              ...(project.environments.length > 0
-                ? [
-                    t("settings.forgets.environments", {
-                      count: project.environments.length,
-                      names: project.environments.map((environment) => environment.name).join(", "),
-                    }),
-                  ]
-                : []),
-              ...(keys.length > 0 ? [t("settings.forgets.keys", { count: keys.length })] : []),
-              ...(project.applications.length > 0
-                ? [
-                    t("settings.forgets.applications", {
-                      count: project.applications.length,
-                      names: project.applications.map((application) => application.name).join(", "),
-                    }),
-                  ]
-                : []),
-              t("settings.forgets.read"),
-            ]}
-            keeps={
-              <>
-                {t(hasRepository && dev ? "settings.keepsOthers" : "settings.keeps")}
-                {onlyHere && <> {t("settings.downloadFirst")}</>}
-              </>
-            }
-            again={keys.length > 0 ? t("settings.again") : undefined}
-            onDelete={async () => {
-              // Already gone (another tab): deleted all the same.
-              await deleteProject(project.id).catch((error: unknown) => {
-                if ((error as { status?: number }).status !== 404) {
-                  throw error;
-                }
-              });
-              write(project.id, () => undefined);
-              await navigate(homeLink());
-            }}
-          />
-        </div>
-      </section>
+      {isAdmin && (
+        <section
+          aria-labelledby={`${id}-danger`}
+          className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4"
+        >
+          <h2 id={`${id}-danger`} className="text-base font-semibold">
+            {t("settings.danger")}
+          </h2>
+          <p className="text-sm">
+            {t(hasRepository ? "settings.deleteHint" : "settings.deleteHintNoRepository", {
+              name: project.name,
+            })}
+          </p>
+          <div>
+            <ConfirmDeletion
+              kind="project"
+              name={project.name}
+              label={t("settings.delete")}
+              deletes={
+                hasRepository
+                  ? [
+                      repository?.remote
+                        ? t("settings.deletes.copy", { url: repository.remote.url })
+                        : onlyHere
+                          ? t("settings.deletes.onlyRepository")
+                          : t("settings.deletes.repository"),
+                      t("settings.deletes.drafts"),
+                      ...(dev ? [t("settings.deletes.dev", { name: dev.name })] : []),
+                    ]
+                  : []
+              }
+              forgets={[
+                ...(project.environments.length > 0
+                  ? [
+                      t("settings.forgets.environments", {
+                        count: project.environments.length,
+                        names: project.environments
+                          .map((environment) => environment.name)
+                          .join(", "),
+                      }),
+                    ]
+                  : []),
+                ...(keys.length > 0 ? [t("settings.forgets.keys", { count: keys.length })] : []),
+                ...(project.applications.length > 0
+                  ? [
+                      t("settings.forgets.applications", {
+                        count: project.applications.length,
+                        names: project.applications
+                          .map((application) => application.name)
+                          .join(", "),
+                      }),
+                    ]
+                  : []),
+                t("settings.forgets.read"),
+              ]}
+              keeps={
+                <>
+                  {t(hasRepository && dev ? "settings.keepsOthers" : "settings.keeps")}
+                  {onlyHere && <> {t("settings.downloadFirst")}</>}
+                </>
+              }
+              again={keys.length > 0 ? t("settings.again") : undefined}
+              onDelete={async () => {
+                // Already gone (another tab): deleted all the same.
+                await deleteProject(project.id).catch((error: unknown) => {
+                  if ((error as { status?: number }).status !== 404) {
+                    throw error;
+                  }
+                });
+                write(project.id, () => undefined);
+                await navigate(homeLink());
+              }}
+            />
+          </div>
+        </section>
+      )}
     </>
   );
   const tabs: PageTab<ProjectSettingsTab>[] = [
     { value: "general", label: t("settings.tabs.general"), content: general },
-    { value: "editor", label: t("settings.tabs.editor"), content: <EditorDefaults /> },
     {
       value: "repository",
       label: t("settings.tabs.repository"),
       content: <RepositorySection project={project} />,
+    },
+    // The code the tool wrote in the project, brought up to date: a tab of its own (RG-4).
+    {
+      value: "update",
+      label: t("settings.tabs.update"),
+      content: <ToolCodeSection project={project} />,
     },
   ];
   return <PageTabs label={t("settings.tabs.label")} value={tab} onChange={onTab} tabs={tabs} />;
@@ -183,6 +197,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const { t } = useTranslation(["projects", "common"]);
   const id = useId();
   const projects = useListProjects();
+  const canWrite = useCanWrite();
   const [name, setName] = useState(project.name);
   const [look, setLook] = useState({ icon: project.icon, color: project.color });
   const [description, setDescription] = useState(project.description);
@@ -195,6 +210,8 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const taken = useTakenName(name, project);
+  const nameError = taken.message ?? errors.name;
   const suggestions = otherTagsOf(projects.data?.projects ?? [], project.id);
   // The group of this project stays in the list when no other project holds it.
   const groups = projectGroupsOf([...(projects.data?.projects ?? []), project]);
@@ -214,8 +231,8 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   return (
     <form
       noValidate
-      aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+      aria-label={t("common:words.project")}
+      className="flex flex-col gap-4"
       onSubmit={async (event) => {
         event.preventDefault();
         setFailure(undefined);
@@ -255,132 +272,181 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           setNaming(false);
           setSaved(true);
         } catch (failed) {
-          setFailure(refusalOf(failed as Error & { status?: number }));
+          if (taken.refused(failed)) {
+            field.current?.focus();
+          } else {
+            setFailure(refusalOf(failed as Error & { status?: number }));
+          }
         } finally {
           setSending(false);
         }
       }}
     >
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {t("common:words.project")}
-      </h2>
-      <div className="grid gap-4 @lg/page:grid-cols-2">
-        <Field data-invalid={errors.name !== undefined}>
-          <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
-          <Input
-            ref={field}
-            id={`${id}-name`}
-            value={name}
-            autoComplete="off"
-            aria-invalid={errors.name !== undefined}
-            onChange={(event) => typed(setName)(event.target.value)}
-          />
-          {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
-        </Field>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{t("settings.slug")}</span>
-          <code className="py-1 font-mono text-sm">{project.slug}</code>
-          <p className="text-sm text-muted-foreground">{t("settings.slugHint")}</p>
-        </div>
-      </div>
-      <AppearanceFields
-        of="project"
-        icon={look.icon}
-        color={look.color}
-        onChange={(value) => {
-          setLook(value);
-          setSaved(false);
-        }}
-      />
-      <Field data-invalid={errors.description !== undefined}>
-        <FieldLabel htmlFor={`${id}-description`}>{t("common:fields.description")}</FieldLabel>
-        <Textarea
-          id={`${id}-description`}
-          value={description}
-          rows={2}
-          maxLength={PROJECT_DESCRIPTION_MAX}
-          placeholder={t("settings.descriptionPlaceholder")}
-          aria-invalid={errors.description !== undefined}
-          aria-describedby={`${id}-description-help`}
-          onChange={(event) => typed(setDescription)(event.target.value)}
-        />
-        <FieldDescription id={`${id}-description-help`}>
-          {t("settings.descriptionHint")}
-        </FieldDescription>
-        {errors.description !== undefined && (
-          <FieldError errors={[{ message: errors.description }]} />
-        )}
-      </Field>
-      <div className="grid gap-4 @lg/page:grid-cols-2">
-        <Field data-invalid={errors.tags !== undefined}>
-          <FieldLabel htmlFor={`${id}-tags`}>{t("settings.tags")}</FieldLabel>
-          <TagField
-            id={`${id}-tags`}
-            value={tags}
-            known={suggestions}
-            max={MAX_PROJECT_TAGS}
-            invalid={errors.tags !== undefined}
-            placeholder={t("settings.tagsPlaceholder")}
-            describedBy={`${id}-tags-help`}
-            words={{
-              remove: (tag) => t("settings.removeTag", { tag }),
-              propositions: t("settings.tagSuggestions"),
-            }}
-            onChange={typed(setTags)}
-          />
-          <FieldDescription id={`${id}-tags-help`}>
-            {t("settings.tagsHint", { max: MAX_PROJECT_TAGS })}
-          </FieldDescription>
-          {errors.tags !== undefined && <FieldError errors={[{ message: errors.tags }]} />}
-        </Field>
-        <Field data-invalid={errors.group !== undefined}>
-          <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
-          <Select
-            id={`${id}-group`}
-            value={naming ? NEW_GROUP : group}
-            aria-invalid={errors.group !== undefined}
-            aria-describedby={`${id}-group-help`}
-            onChange={(event) => {
-              const next = event.target.value;
+      {/* A reader reads the fields, which take nothing (`docs/dev/interface.md`). */}
+      <fieldset disabled={!canWrite} className="contents">
+        <section
+          aria-labelledby={`${id}-title`}
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+        >
+          <h2 id={`${id}-title`} className="text-base font-semibold">
+            {t("settings.sections.identity")}
+          </h2>
+          <div className="flex flex-col gap-3">
+            <Field data-invalid={nameError !== undefined}>
+              <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
+              <Input
+                ref={field}
+                id={`${id}-name`}
+                value={name}
+                autoComplete="off"
+                aria-invalid={nameError !== undefined}
+                onChange={(event) => typed(setName)(event.target.value)}
+              />
+              {nameError !== undefined && <FieldError errors={[{ message: nameError }]} />}
+            </Field>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-sm font-medium">{t("settings.slug")}</span>
+              <code className="font-mono text-sm break-all">{project.slug}</code>
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby={`${id}-look`}
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+        >
+          <h2 id={`${id}-look`} className="text-base font-semibold">
+            {t("settings.sections.appearance")}
+          </h2>
+          <WritersOnly>
+            <ProjectBannerField project={project} />
+          </WritersOnly>
+          <AppearanceFields
+            of="project"
+            name={name}
+            image={projectImageUrl(project, "icon")}
+            icon={look.icon}
+            color={look.color}
+            onChange={(value) => {
+              setLook(value);
               setSaved(false);
-              setNaming(next === NEW_GROUP);
-              setGroup(next === NEW_GROUP ? "" : next);
             }}
-          >
-            <option value="">{t("settings.noGroup")}</option>
-            {groups.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-            <option value={NEW_GROUP}>{t("settings.newGroup")}</option>
-          </Select>
-          {naming && (
-            <Input
-              aria-label={t("settings.newGroupName")}
-              value={group}
-              autoComplete="off"
-              // The field was opened to be typed in.
-              // oxlint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              aria-invalid={errors.group !== undefined}
-              aria-describedby={`${id}-group-help`}
-              onChange={(event) => typed(setGroup)(event.target.value)}
+          />
+          <WritersOnly>
+            <ProjectIconImageField project={project} />
+          </WritersOnly>
+        </section>
+
+        <section
+          aria-labelledby={`${id}-about`}
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+        >
+          <h2 id={`${id}-about`} className="text-base font-semibold">
+            {t("settings.sections.about")}
+          </h2>
+          <Field data-invalid={errors.description !== undefined}>
+            <FieldLabel htmlFor={`${id}-description`}>{t("common:fields.description")}</FieldLabel>
+            <Textarea
+              id={`${id}-description`}
+              value={description}
+              rows={2}
+              maxLength={PROJECT_DESCRIPTION_MAX}
+              placeholder={canWrite ? t("settings.descriptionPlaceholder") : undefined}
+              aria-invalid={errors.description !== undefined}
+              aria-describedby={canWrite ? `${id}-description-help` : undefined}
+              onChange={(event) => typed(setDescription)(event.target.value)}
             />
-          )}
-          <FieldDescription id={`${id}-group-help`}>{t("settings.groupHint")}</FieldDescription>
-          {errors.group !== undefined && <FieldError errors={[{ message: errors.group }]} />}
-        </Field>
-      </div>
-      <FormError message={failure} />
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <p role="status" className="text-sm text-muted-foreground">
-          {saved ? t("common:saved") : ""}
-        </p>
-        <Button type="submit" variant="outline" disabled={sending || !changed}>
-          {t("common:actions.save")}
-        </Button>
-      </div>
+            <WritersOnly>
+              <FieldDescription id={`${id}-description-help`}>
+                {t("settings.descriptionHint")}
+              </FieldDescription>
+            </WritersOnly>
+            {errors.description !== undefined && (
+              <FieldError errors={[{ message: errors.description }]} />
+            )}
+          </Field>
+          <div className="grid gap-4 @lg/page:grid-cols-2">
+            <Field data-invalid={errors.tags !== undefined}>
+              <FieldLabel htmlFor={`${id}-tags`}>{t("settings.tags")}</FieldLabel>
+              <TagField
+                id={`${id}-tags`}
+                value={tags}
+                known={suggestions}
+                max={MAX_PROJECT_TAGS}
+                invalid={errors.tags !== undefined}
+                placeholder={canWrite ? t("settings.tagsPlaceholder") : undefined}
+                disabled={!canWrite}
+                describedBy={canWrite ? `${id}-tags-help` : undefined}
+                words={{
+                  remove: (tag) => t("settings.removeTag", { tag }),
+                  propositions: t("settings.tagSuggestions"),
+                }}
+                onChange={typed(setTags)}
+              />
+              <WritersOnly>
+                <FieldDescription id={`${id}-tags-help`}>
+                  {t("settings.tagsHint", { max: MAX_PROJECT_TAGS })}
+                </FieldDescription>
+              </WritersOnly>
+              {errors.tags !== undefined && <FieldError errors={[{ message: errors.tags }]} />}
+            </Field>
+            <Field data-invalid={errors.group !== undefined}>
+              <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
+              <Combobox
+                id={`${id}-group`}
+                value={naming ? NEW_GROUP : group}
+                disabled={!canWrite}
+                aria-invalid={errors.group !== undefined}
+                aria-describedby={canWrite ? `${id}-group-help` : undefined}
+                options={[
+                  { value: "", label: t("settings.noGroup") },
+                  ...groups.map((name) => ({ value: name })),
+                  { value: NEW_GROUP, label: t("settings.newGroup") },
+                ]}
+                onValueChange={(next) => {
+                  setSaved(false);
+                  setNaming(next === NEW_GROUP);
+                  setGroup(next === NEW_GROUP ? "" : next);
+                }}
+              />
+              {naming && (
+                <Input
+                  aria-label={t("settings.newGroupName")}
+                  value={group}
+                  autoComplete="off"
+                  // The field was opened to be typed in.
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus
+                  autoFocus
+                  aria-invalid={errors.group !== undefined}
+                  aria-describedby={canWrite ? `${id}-group-help` : undefined}
+                  onChange={(event) => typed(setGroup)(event.target.value)}
+                />
+              )}
+              <WritersOnly>
+                <FieldDescription id={`${id}-group-help`}>
+                  {t("settings.groupHint")}
+                </FieldDescription>
+              </WritersOnly>
+              {errors.group !== undefined && <FieldError errors={[{ message: errors.group }]} />}
+            </Field>
+          </div>
+        </section>
+      </fieldset>
+      <WritersOnly>
+        <FormError message={failure} />
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            {saved ? t("common:saved") : ""}
+          </p>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={sending || !changed || taken.message !== undefined}
+          >
+            {t("common:actions.save")}
+          </Button>
+        </div>
+      </WritersOnly>
     </form>
   );
 }

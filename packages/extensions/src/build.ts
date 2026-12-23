@@ -1,9 +1,9 @@
 import { matchesGlob } from "node:path";
 
-import { type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
 
 /**
- * What `nocode extension build` makes of the sources of a module (ADR 0051): a plan per combination
+ * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
  * of its boolean and choice settings, found as the SDK says. The files are its sources, read
  * without running them, but for `extension.ts`, whose conditions are functions: its caller
  * evaluates it and gives what `defineExtension` returned.
@@ -31,7 +31,10 @@ export interface BuiltPlan {
   plan: Plan;
 }
 
-/** The files of a module that are not code to copy: its manifest, its plans, its docs, its assets. */
+/**
+ * The files of a module that are not code to copy: its manifest, its plans, its docs, its assets.
+ * Its licence files are copied, `.md` or not: most licences ask to go with the code.
+ */
 const NOT_COPIED = [
   "extension.ts",
   "extension.json",
@@ -39,7 +42,6 @@ const NOT_COPIED = [
   "docs/**",
   "assets/**",
   "*.md",
-  "LICENSE*",
   "package.json",
   "tsconfig.json",
 ];
@@ -83,9 +85,31 @@ function given(text: string, key: string) {
   return new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(text)?.[1];
 }
 
+/**
+ * What the object given to `call` says itself: neither what is written before it, nor what its
+ * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
+ */
+function ownKeys(text: string, call: string) {
+  const tokens =
+    /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[^]/g;
+  let depth = 0;
+  let own = "";
+  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(tokens)) {
+    if (/^[)\]}]$/.test(token)) depth -= 1;
+    // Inside the parenthesis of the call, then the brace of its object.
+    if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
+    if (/^[([{]$/.test(token)) depth += 1;
+    if (depth === 0 && own !== "") break;
+  }
+  return own;
+}
+
 /** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
 const tableName = (text: string) =>
   /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
+
+/** A licence file at the root of a module, whatever its extension. */
+const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
 const byPath = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -97,7 +121,9 @@ export function buildPlans(
   const problems: string[] = [];
   const target = definition.targets?.[0] ?? "";
   const sources = Object.keys(files)
-    .filter((path) => !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)))
+    .filter(
+      (path) => LICENCE.test(path) || !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)),
+    )
     .filter((path) => !(definition.exclude ?? []).some((pattern) => matchesGlob(path, pattern)))
     .sort(byPath);
   for (const pattern of Object.keys(definition.include ?? {})) {
@@ -151,6 +177,21 @@ export function buildPlans(
         problems.push(`${file}: its method and its path are not written as strings`);
       } else {
         operations.push({ op: "route", method: method as "GET", path, file });
+      }
+    }
+    for (const file of of(".hook.ts")) {
+      const text = ownKeys(files[file]!, "defineHook(");
+      const at = given(text, "at");
+      const order = given(text, "order");
+      if (at === undefined || !HOOK_POINT.test(at)) {
+        problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);
+      } else {
+        operations.push({
+          op: "hook",
+          at,
+          file,
+          ...(order === "first" || order === "last" ? { order } : {}),
+        });
       }
     }
     return {

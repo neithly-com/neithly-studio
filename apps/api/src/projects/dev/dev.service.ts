@@ -1,6 +1,6 @@
 import { randomBytes, randomUUIDv7 } from "node:crypto";
 
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
@@ -16,6 +16,7 @@ import { and, asc, eq, isNull, TransactionRollbackError } from "drizzle-orm";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { bestEffort, inBackground } from "#src/projects/background";
+import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
   type EnvironmentKey,
   environmentKey,
@@ -30,6 +31,7 @@ import {
 } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -45,6 +47,8 @@ interface DevPlan {
   apis: { id: string; slug: string }[];
   key: string;
   keySetAt: Date;
+  /** The variables given to it (ADR 0084). */
+  variables: Record<string, string>;
 }
 
 /**
@@ -89,7 +93,8 @@ export class DevService {
       .from(repositoriesTable)
       .where(eq(repositoriesTable.projectId, projectId));
     if (!repository) {
-      throw new ConflictException(
+      throw refuse.conflict(
+        "dev_needs_repository",
         "Dev needs the repository of the project: give it its code first",
       );
     }
@@ -117,6 +122,7 @@ export class DevService {
       apis,
       key: kept?.key ?? randomBytes(32).toString("hex"),
       keySetAt: kept?.setAt ?? new Date(),
+      variables: await storedVariables(tx, this.vault, environment.id),
     };
   }
 
@@ -166,27 +172,40 @@ export class DevService {
     {
       change,
       anyway = false,
-    }: { change?: (tx: Tx) => Promise<unknown>; anyway?: boolean | undefined } = {},
+      again = false,
+    }: {
+      change?: (tx: Tx) => Promise<unknown>;
+      anyway?: boolean | undefined;
+      /** This deploy already makes up for one that was not written: it asks for no other. */
+      again?: boolean | undefined;
+    } = {},
   ) {
     const plan = { ...asked, apis: await this.onItsBranch(asked) };
     const { projectId } = plan.environment;
+    const branch = plan.environment.branch ?? DEV_BRANCH;
+    // Queued before the deploy, whose build then finds what it writes.
+    await bestEffort(this.logger, `First migration of ${projectId} not started again`, () =>
+      this.repositories.retryFirstMigration(projectId, branch),
+    );
     const { apps, job } = await this.executor.deployDev(projectId, {
-      branch: plan.environment.branch ?? DEV_BRANCH,
+      branch,
       apps: plan.apis.map((app) => ({ id: app.slug, adminKey: plan.key })),
+      variables: plan.variables,
       token: await this.repositories.remoteToken(projectId),
       anyway,
     });
     try {
       await this.db.transaction(async (tx) => {
         if (!(await this.lockProject(tx, projectId))) {
-          throw new NotFoundException("No such project");
+          throw refuse.notFound("no_such_project", "No such project");
         }
         await change?.(tx);
         await this.write(tx, plan, new Map(apps.map((app) => [app.id, app.port])));
       });
     } catch (error) {
-      // The executor runs what is not written: it is asked again for what is.
-      this.inBackground(projectId, () => this.redeploy(projectId));
+      // The executor runs what is not written: it is asked again for what is. Once only: a write
+      // that keeps failing would deploy without end.
+      if (!again) this.inBackground(projectId, () => this.redeploy(projectId, { again: true }));
       throw error;
     }
     return job;
@@ -274,7 +293,7 @@ export class DevService {
    */
   async redeploy(
     projectId: string,
-    { branch, anyway }: { branch?: string; anyway?: boolean } = {},
+    { branch, anyway, again }: { branch?: string; anyway?: boolean; again?: boolean } = {},
   ) {
     return this.deploys.run(projectId, async () => {
       const plan = await this.db.transaction(async (tx) => {
@@ -297,7 +316,7 @@ export class DevService {
         if (branch !== undefined && (environment.branch ?? DEV_BRANCH) !== branch) return undefined;
         return this.plan(tx, environment);
       });
-      return plan && this.deploy(plan, { anyway });
+      return plan && this.deploy(plan, { anyway, again });
     });
   }
 
@@ -353,9 +372,10 @@ export class DevService {
       .where(
         and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
       );
-    if (!environment) throw new NotFoundException("No such environment in this project");
+    if (!environment)
+      throw refuse.notFound("no_such_environment", "No such environment in this project");
     if (!environment.deployedByTool) {
-      throw new NotFoundException("The tool does not deploy this environment");
+      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
     }
     return environment;
   }
@@ -424,7 +444,8 @@ export class DevService {
   async deployNow(projectId: string, environmentId: string, { anyway }: { anyway: boolean }) {
     await this.devEnvironment(projectId, environmentId);
     const job = await this.redeploy(projectId, { anyway });
-    if (!job) throw new NotFoundException("The tool does not deploy this environment");
+    if (!job)
+      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
     return job;
   }
 

@@ -1,4 +1,6 @@
 {
+  "readOnly": "Lecture seule",
+  "readOnlyHint": "Votre rôle, Lecteur, voit tout de ce projet et n'y change rien.",
   "productHome": "{{name}}, accueil",
   "nav": {
     "label": "Navigation",
@@ -62,12 +64,11 @@
       "file": "Fichier",
       "page": "Page",
       "project": "Projet",
-      "overview": "Vue d'ensemble",
       "openRun": "Ouvrir ce run ici",
       "noEnvironment": "Ouvrez d'abord un environnement"
     },
     "placeholderWithRun": "Projet, action, id de run…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Éléments",
@@ -105,9 +106,13 @@
       "home": "Aller à l'accueil",
       "overview": "Aller au tableau de bord de l'environnement",
       "flux": "Aller au flux de l'environnement",
+      "monitoring": "Aller au monitoring",
+      "database": "Aller à la base de données",
+      "events": "Aller aux événements de l'environnement",
       "workflows": "Aller aux workflows de l'environnement",
       "runs": "Aller aux runs de l'environnement",
       "settings": "Aller aux préférences",
+      "account": "Aller au compte",
       "next": "Run suivant de la liste",
       "previous": "Run précédent de la liste",
       "open": "Ouvrir le run choisi en pleine page",
@@ -127,7 +132,8 @@
       "rename": "Renommer le symbole",
       "cut": "Couper",
       "copyCode": "Copier",
-      "paste": "Coller"
+      "paste": "Coller",
+      "guideSearch": "Chercher dans le guide, sur une de ses pages"
     }
   },
   "keys": {
@@ -161,14 +167,35 @@
       "field": "Nom de l'application"
     }
   },
+  "confirmation": {
+    "lost": "Ce qui est perdu",
+    "warning": "À vérifier",
+    "kept": "Ce qui reste"
+  },
   "breadcrumb": "Fil d'Ariane",
   "help": {
     "title": "Aide",
     "versions": {
-      "name": "Versions",
       "title": "Comment marchent les versions"
     },
-    "open": "Ouvrir l'aide de cette page"
+    "open": "Ouvrir l'aide de cette page",
+    "home": "Accueil",
+    "contents": "Sommaire du guide",
+    "onThisPage": "Sur cette page",
+    "previous": "← Précédent",
+    "next": "Suivant →",
+    "groups": {
+      "start": "Démarrer",
+      "build": "Construire",
+      "run": "Faire tourner",
+      "more": "Aller plus loin"
+    },
+    "search": {
+      "button": "Rechercher…",
+      "label": "Rechercher dans le guide",
+      "placeholder": "Rechercher dans le guide…",
+      "none": "Aucune section du guide ne contient ces mots."
+    }
   },
   "account": {
     "unreadable": "L'outil ne parvient pas à dire si vous êtes connecté.",
@@ -177,7 +204,7 @@
     "password": "Mot de passe",
     "first": {
       "title": "Créer le premier compte",
-      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'admin : ensuite, chacun se connecte.",
+      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'administrateur : ensuite, chacun se connecte.",
       "passwordHint": "{{min}} caractères au moins.",
       "create": "Créer le compte"
     },
@@ -191,14 +218,19 @@
       "passkeyCancelled": "La clé d'accès n'a pas été utilisée.",
       "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
       "passkeyFailed": "La clé d'accès n'a pas pu servir.",
-      "github": "Se connecter avec GitHub"
+      "github": "Se connecter avec GitHub",
+      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un administrateur."
     },
-    "signOut": "Se déconnecter du compte de {{name}}",
     "signOutShort": "Se déconnecter",
     "signOutFailed": "La déconnexion a échoué : réessayez.",
     "githubResults": {
-      "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans les préférences.",
-      "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe."
+      "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
+      "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe.",
+      "disabled": "Ce compte est désactivé. Demandez à un administrateur."
     }
+  },
+  "desktop": {
+    "download": "Télécharger l'application bureau",
+    "short": "Application bureau"
   }
 }

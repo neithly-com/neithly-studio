@@ -21,7 +21,7 @@ extension (ADR 0036):
   An extension is known by its `key`, `owner--name` (`keyOf`, `ownedBy` for a manifest 1, whose
   owner is that of its repository): its folder, its id in the API, its package in a project. Its
   `slug`, the last segment of its id, prefixes its tables and variables and names the kind it
-  brings. `toolAccepts` says whether the tool is new enough for its `engines.nocode`.
+  brings. `toolAccepts` says whether the tool is new enough for its `engines.neithly-studio`.
 - `@repo/extensions/plan`: the format of a plan (`planSchema`), what is wrong with one beyond its
   shape (`problemsOfPlan`), and the name of the plan of some settings (`planKey`), ADR 0051.
 - `@repo/extensions/store`: `ExtensionStore`, the extensions imported into a folder, Node only.
@@ -29,20 +29,30 @@ extension (ADR 0036):
   (`planInstall`), from its plan and the files of the project, without writing them: its package
   `packages/<key>` (named `@repo/<key>`, which the apps bundle), the runtime
   `packages/extension-sdk`, its tables in `packages/db/src/extensions.ts`, its variables, the
-  catalog, the lock file `nocode.extensions.json` and the list `src/extensions.ts` of each app,
+  catalog, the lock file `neithly-studio.extensions.json` and the list `src/extensions.ts` of each app,
   which `app.module.ts` imports once. The API commits it on a branch `ext/<key>`. Installed
   again, a file the person changed is kept or listed in `merges`, which the API merges from the
-  version installed before (`baseFile`).
+  version installed before (`baseFile`). The runtime is the tool's: each of these writes it again
+  when the project has an older one.
+  An extension that has nodes is also an object of typed functions in that list,
+  `BasicAuth.hashPassword({ … })` (ADR 0068); `node-names.ts` makes their names.
   `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<key>/` unless
   asked, so that the next migration drops nothing.
-  `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps
-  only.
+  `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps,
+  never in its package.
+  An operation needs a hook point of the application, or of the project, that takes it (ADR 0076):
+  `hookPoints` of its kind and `PROJECT_HOOK_POINTS`; without one the install is refused
+  (`missingHookPoints`), never the operation ignored. What an application gets is written by the
+  socket of its kind (`sockets/`): a kind with points needs one. Two extensions of an application
+  cannot answer the same route. A hook gives its extension what the point asks of the project: the
+  packages of the framework and a `tsconfig.json`. `pluggedHooks` says who runs before and after it.
+- `@repo/extensions/runtime-files`: the files of `packages/extension-sdk` a project receives, Node only.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 - `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
   boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
-  manifest, plans, docs and assets, and what `exclude` or a false `include` condition leaves out;
-  each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts` read for what its operation needs.
-- `@repo/extensions/check`: the first level of `nocode extension check` (`checkExtension`): the
+  manifest, plans, docs and assets (its `LICENSE` is copied), and what `exclude` or a false `include` condition leaves out;
+  each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.hook.ts` read for what its operation needs.
+- `@repo/extensions/check`: the first level of `neithly-studio extension check` (`checkExtension`): the
   manifest, what presents it (description, license, README, a 256 × 256 icon, a 1280 × 320
   banner), and for a module its plans against those `buildPlans` gives and its permissions.
 

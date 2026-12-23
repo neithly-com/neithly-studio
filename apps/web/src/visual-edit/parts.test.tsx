@@ -3,13 +3,13 @@
 import "../styles.css";
 import * as elementIndex from "@repo/element-index";
 import { http } from "msw";
-import { describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { setPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
-import { renderApp } from "#src/testing";
+import { optionsOf, pick, renderApp } from "#src/testing";
 import {
   AT,
   CHARGE,
@@ -33,21 +33,11 @@ import {
 vi.mock("@repo/element-index", { spy: true });
 
 describe("adding, removing and renaming parts", () => {
-  it("removes a part from its drawer once asked, with what nothing reads any more", async () => {
+  it("removes a part from its drawer at once, with what nothing reads any more", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     await drawer.getByRole("button", { name: "Supprimer" }).click();
-    const asked = drawer.getByRole("group", { name: "Supprimer ce nœud" });
-    await expect.element(asked).toBeVisible();
-    expect(asked.element().textContent).toContain(
-      "Les méthodes et les imports que plus rien n'utilise partent avec.",
-    );
-    // Annuler keeps it.
-    await asked.getByRole("button", { name: "Annuler" }).click();
-    expect(served.formatRequests).toBe(0);
-    await drawer.getByRole("button", { name: "Supprimer" }).click();
-    await drawer.getByRole("button", { name: "Oui, supprimer" }).click();
 
     await expect.poll(code, SOON).not.toContain("this.label()");
     expect(code()).not.toContain("async label()");
@@ -105,6 +95,144 @@ describe("adding, removing and renaming parts", () => {
       .toBeVisible();
   });
 
+  it("adds a Rendre from the menu, its form open on what it returns (R35)", async () => {
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    await menu.getByRole("option", { name: "Rendre", exact: true }).click();
+
+    await expect.element(menu, SOON).not.toBeInTheDocument();
+    await expect.poll(code, SOON).toContain("return {};");
+    const drawer = screen.getByRole("complementary", { name: "Rendre · Rendre" });
+    await expect.element(drawer, SOON).toBeVisible();
+    await expect.element(drawer.getByRole("region", { name: "Rendu" })).toBeVisible();
+  });
+
+  it("puts the node whose name is typed first, before those that only hold the word", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    const field = menu.getByRole("combobox");
+    for (const [typed, first] of [
+      ["si", "Si"],
+      ["rendre", "Rendre"],
+    ] as const) {
+      await field.fill(typed);
+      await expect
+        .poll(() => menu.getByRole("option").elements()[0]?.textContent?.startsWith(first))
+        .toBe(true);
+      await expect
+        .element(menu.getByRole("option", { name: first, exact: true }))
+        .toHaveAttribute("aria-selected", "true");
+    }
+  });
+
+  it("keeps the whole menu of nodes in the window, opened from the middle of it", async () => {
+    await page.viewport(1024, 600);
+    onTestFinished(() => page.viewport(1280, 800));
+    const screen = await open();
+    await expect.element(screen.getByRole("button", { name: /^label Appel HTTP/ })).toBeVisible();
+    const add = screen.getByRole("button", {
+      name: "Ajouter un nœud après label",
+      includeHidden: true,
+    });
+    add.element().scrollIntoView({ block: "center" });
+    await add.click({ force: true });
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("combobox").fill("e");
+    await expect
+      .poll(() => {
+        const box = menu.element().getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      })
+      .toBe(true);
+  });
+
+  it("adds a loop that repeats while a condition holds, then changes its condition in the drawer", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Tant que", exact: true }).click();
+
+    await expect.element(menu, SOON).not.toBeInTheDocument();
+    // Never true to start with: a loop that holds from the first turn would never end.
+    await expect.poll(code, SOON).toContain("while (false) {");
+    const drawer = screen.getByRole("complementary", { name: /· Répéter$/ });
+    await expect.element(drawer, SOON).toBeVisible();
+    const condition = drawer.getByRole("group", { name: "Répéter tant que", exact: true });
+    await condition.getByRole("button", { name: "Expression" }).click();
+    await condition.getByRole("textbox").fill("input.order_id === null");
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(code, SOON).toContain("while (input.order_id === null) {");
+  });
+
+  it("adds a switch with its default case, puts a part in that case, and changes what it looks at", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Selon", exact: true }).click();
+
+    await expect.element(menu, SOON).not.toBeInTheDocument();
+    await expect.poll(code, SOON).toContain("switch (true) {\n          default:\n        }");
+    const drawer = screen.getByRole("complementary", { name: /· Selon$/ });
+    await expect.element(drawer, SOON).toBeVisible();
+    // A part with no name of its own says its kind once in the heading, both in its label.
+    expect(drawer.element().querySelector("h2")?.textContent?.trim()).toBe("Selon");
+    expect(drawer.element().getAttribute("aria-label")).toBe("Selon · Selon");
+    const subject = drawer.getByRole("group", { name: "Selon", exact: true });
+    await subject.getByRole("button", { name: "Expression" }).click();
+    await subject.getByRole("textbox").fill("input.kind");
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(code, SOON).toContain("switch (input.kind) {");
+
+    await drawer.getByRole("button", { name: "Dans par défaut" }).click();
+    await screen
+      .getByRole("dialog", { name: /^Ajouter dans par défaut de Selon/ })
+      .getByRole("option", { name: "Dormir", exact: true })
+      .click();
+    await expect
+      .poll(code, SOON)
+      .toContain('default:\n            await sleep("1h", { key: "pause" });');
+  });
+
+  it("adds, renames and removes the cases of a switch from its drawer", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Selon", exact: true }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Selon$/ });
+    await expect.element(drawer, SOON).toBeVisible();
+
+    // The default case alone: nothing to rename, and it may go while it holds no part.
+    const add = drawer.getByRole("textbox", { name: "Ajouter un cas" });
+    await add.fill('"paid"');
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(code, SOON).toContain('case "paid":\n            break;\n          default:');
+    await expect.element(drawer.getByRole("textbox", { name: "Cas 1" })).toHaveValue('"paid"');
+    // The field starts empty again, for the next case.
+    await expect.element(drawer.getByRole("textbox", { name: "Ajouter un cas" })).toHaveValue("");
+
+    await drawer.getByRole("textbox", { name: "Cas 1" }).fill('"shipped"');
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(code, SOON).toContain('case "shipped":');
+
+    // A twin is refused, and says why.
+    await drawer.getByRole("textbox", { name: "Ajouter un cas" }).fill('"shipped"');
+    await userEvent.keyboard("{Enter}");
+    await expect.element(drawer.getByText(/déjà un cas pour cette valeur/)).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    await drawer.getByRole("button", { name: "Retirer le cas 1" }).click();
+    await expect.poll(code, SOON).not.toContain('case "shipped"');
+    expect(code()).toContain("default:");
+  });
+
   it("offers the kinds in groups under its button, and previews the one highlighted", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
@@ -121,15 +249,31 @@ describe("adding, removing and renaming parts", () => {
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
-    expect(offered("Contrôle")).toEqual(["Si", "Pour chaque", "Essayer", "Groupe", "Dormir"]);
-    expect(offered("Appels")).toEqual(["Appel HTTP", "Étape de code", "Appeler une fonction"]);
+    expect(offered("Contrôle")).toEqual([
+      "Si",
+      "Selon",
+      "Pour chaque",
+      "Tant que",
+      "Essayer",
+      "Transaction",
+      "Groupe",
+      "Dormir",
+    ]);
+    // « Lancer un workflow » is there: charge-order, which a route starts, can be launched.
+    expect(offered("Appels")).toEqual([
+      "Appel HTTP",
+      "Étape de code",
+      "Lancer un workflow",
+      "Appeler une fonction",
+    ]);
     expect(offered("Événements")).toEqual(["Émettre", "Attendre un événement"]);
-    expect(offered("Fin")).toEqual(["Échouer"]);
+    expect(offered("Fin")).toEqual(["Rendre", "Échouer"]);
     // At its button: under it, or over it when the page has no room below.
     const button = opener.element().getBoundingClientRect();
     const box = menu.element().getBoundingClientRect();
@@ -191,6 +335,28 @@ describe("adding, removing and renaming parts", () => {
     await expect.element(menu.getByText("Aucun nœud ne répond à « zzz ».")).toBeVisible();
   });
 
+  it("reads a short word in the names only, so that « si » does not offer Selon or Essayer", async () => {
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    const offered = () => menu.getByRole("option").elements().map(label);
+    // « si » is in what Selon, Essayer and Transaction do (« comme plusieurs Si », « si l'une échoue »).
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("si");
+    expect(offered()).toEqual(["Si"]);
+  });
+
+  it("adds a failure with the code 400, the refusal of an input", async () => {
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    await menu.getByRole("option", { name: "Échouer", exact: true }).click();
+    await expect.poll(code, SOON).toContain('throw new WorkflowError(400, "Failed");');
+  });
+
   it("moves with the arrows, adds with Entrée, and gives the focus back on Échap", async () => {
     const screen = await open();
     const end = screen.getByRole("button", {
@@ -203,9 +369,9 @@ describe("adding, removing and renaming parts", () => {
     await expect
       .element(menu.getByRole("option", { name: "Échouer", exact: true }))
       .toHaveAttribute("aria-selected", "true");
-    // Round to the first, then down the seven rows of Données to Si and Pour chaque.
+    // Round to the first, then down the eight rows of Données to Si, Selon and Pour chaque.
     await userEvent.keyboard(
-      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
     );
     await expect.element(menu.getByRole("region", { name: "Aperçu : Pour chaque" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
@@ -215,7 +381,8 @@ describe("adding, removing and renaming parts", () => {
 
     await end.click();
     await userEvent.keyboard(
-      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}",
+      // Past « Selon » and « Tant que », to Essayer.
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}",
     );
     await expect
       .poll(code, SOON)
@@ -264,10 +431,8 @@ describe("adding, removing and renaming parts", () => {
     await menu.getByRole("option", { name: "Émettre", exact: true }).hover();
     const event = menu.getByRole("combobox", { name: "Événement" });
     // Only the events of its application: one of a shared package is not offered yet.
-    expect(
-      [...(event.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["order.paid", "order.shipped"]);
-    await event.selectOptions("order.shipped");
+    expect(await optionsOf(event)).toEqual(["order.paid", "order.shipped"]);
+    await pick(event, "order.shipped");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Émettre" })))
       .toBe("await emit(orderShippedEvent, {});");
@@ -288,7 +453,7 @@ describe("adding, removing and renaming parts", () => {
       .click();
     const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
     await menu.getByRole("option", { name: "Émettre", exact: true }).hover();
-    await menu.getByRole("combobox", { name: "Événement" }).selectOptions("order.shipped");
+    await pick(menu.getByRole("combobox", { name: "Événement" }), "order.shipped");
     await menu.getByRole("option", { name: "Émettre", exact: true }).click();
 
     await expect.poll(code, SOON).toContain("await emit(orderShippedEvent, {});\n  }");
@@ -314,14 +479,15 @@ describe("adding, removing and renaming parts", () => {
     waits: [],
   });
 
-  it("launches another workflow of its application by emitting the event it starts on (V3-ajouter-etape)", async () => {
+  it("launches another workflow of its application directly, whatever starts it (V3-ajouter-etape, ST-13)", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
         indexOf([
           ...INDEXED,
           startedOn("notify-carrier", "order.shipped"),
           startedOn("invoice-order", "order.paid"),
-          // Started by an event of a package, by hand, or written in a package: not offered.
+          // Started by an event nobody here declares, or by hand: offered all the same, a launch
+          // starts it directly. Written in a package: not offered.
           startedOn("remind", "invoice.sent"),
           { ...startedOn("by-hand", "order.paid"), trigger: { type: "manual" } },
           startedOn("bill", "order.paid", [], "packages/billing/src/bill.workflow.ts"),
@@ -340,31 +506,32 @@ describe("adding, removing and renaming parts", () => {
 
     // « Lancer un workflow » chooses it in its preview.
     const chosen = menu.getByRole("combobox", { name: "Workflow" });
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["invoice-order", "notify-carrier"]);
-    await chosen.selectOptions("notify-carrier");
+    expect(await optionsOf(chosen)).toEqual([
+      "by-hand",
+      "charge-order",
+      "invoice-order",
+      "notify-carrier",
+      "remind",
+    ]);
+    await pick(chosen, "notify-carrier");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Lancer un workflow" })))
-      .toBe("await emit(orderShippedEvent, {});");
+      .toBe('await launch("notify-carrier", {});');
 
-    // Each one of the project in one click once its name is typed, its event said.
+    // Each one of the project in one click once its name is typed.
     await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("invoice");
     await expect.element(project).toBeVisible();
     expect(project.getByRole("option").elements().map(label)).toEqual(["invoice-order"]);
     const invoice = project.getByRole("option", { name: "invoice-order", exact: true });
     await invoice.hover();
     const preview = menu.getByRole("region", { name: "Aperçu : invoice-order" });
-    await expect.element(preview).toMatchTextContent("en émettant order.paid,");
-    await expect.poll(() => codeIn(preview)).toBe("await emit(orderPaidEvent, {});");
+    await expect.poll(() => codeIn(preview)).toBe('await launch("invoice-order", {});');
     await invoice.click();
-    await expect.poll(code, SOON).toContain("await emit(orderPaidEvent, {});\n  }");
-    expect(code()).toContain(
-      'import { orderPaidEvent } from "#src/orders/events/order-paid.event";',
-    );
+    await expect.poll(code, SOON).toContain('await launch("invoice-order", {});\n  }');
+    expect(code()).toMatch(/import \{[^}]*\blaunch\b[^}]*\} from "@repo\/workflow";/);
   });
 
-  it("leaves out a workflow whose event would start this one again, at any depth", async () => {
+  it("leaves out a workflow that would launch this one again, at any depth, by an event or by a launch", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
         indexOf([
@@ -379,10 +546,17 @@ describe("adding, removing and renaming parts", () => {
           },
           // This one, as the index knows it: order.shipped starts it.
           startedOn("ship-order", "order.shipped", [], SHIP_ORDER),
+          // Launched directly, it does not start this one: offered, though order.shipped would.
           startedOn("notify-carrier", "order.shipped"),
           // order.paid starts it, which emits order.shipped: back to this one.
           startedOn("invoice-order", "order.paid", ["order.shipped"]),
           startedOn("archive-order", "order.archived"),
+          // Launches this one directly: back to it, as an event would.
+          {
+            ...startedOn("by-hand", "order.paid"),
+            trigger: { type: "manual" },
+            launches: ["ship-order"],
+          },
           // A loop of its own, which never comes back here: offered, and the search ends.
           startedOn("sweep", "order.archived", ["order.archived"]),
         ]),
@@ -396,12 +570,20 @@ describe("adding, removing and renaming parts", () => {
     await menu.getByRole("option", { name: "Lancer un workflow", exact: true }).hover();
     const chosen = menu.getByRole("combobox", { name: "Workflow" });
     await expect.element(chosen).toBeVisible();
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["archive-order", "sweep"]);
+    expect(await optionsOf(chosen)).toEqual([
+      "archive-order",
+      "charge-order",
+      "notify-carrier",
+      "sweep",
+    ]);
   });
 
-  it("leaves out launching a workflow when none starts on an event of its application, without a word", async () => {
+  it("leaves out launching a workflow when the application has no other, without a word", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf(INDEXED.filter((element) => element.kind !== "workflow")),
+      ),
+    );
     const screen = await open();
     await screen
       .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
@@ -469,6 +651,50 @@ describe("adding, removing and renaming parts", () => {
     expect(code()).toContain('import { runExtensionNode } from "#src/extensions";');
   });
 
+  it("adds a node by its function in an application that has it", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            kind: "node" as const,
+            path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+            at: AT,
+            extension: "neithly-com--basic-auth",
+            slug: "hash-password",
+            label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+            calledAs: [
+              { app: "other", object: "Other", function: "hash" },
+              { app: "api", object: "BasicAuth", function: "hashPassword" },
+            ],
+            schema: {
+              fields: [
+                { name: "password", type: "text", code: "z.string()", at: AT },
+                {
+                  name: "cost",
+                  type: "number",
+                  optional: true,
+                  code: "z.number().optional()",
+                  at: AT,
+                },
+              ],
+            },
+          },
+        ]),
+      ),
+    );
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    await screen
+      .getByRole("dialog", { name: "Ajouter à la fin du workflow" })
+      .getByRole("option", { name: "Chiffrer un mot de passe", exact: true })
+      .click();
+    await expect.poll(code, SOON).toContain('return BasicAuth.hashPassword({ password: "" });');
+    expect(code()).toContain('import { BasicAuth } from "#src/extensions";');
+  });
+
   /** A function of the index, its steps by method and parameters, provided by `modules`. */
   const provided = (
     slug: string,
@@ -528,15 +754,17 @@ describe("adding, removing and renaming parts", () => {
     expect(project.query()).toBeNull();
     const chosen = menu.getByRole("combobox", { name: "Fonction" });
     await expect.element(chosen).toHaveValue("carrier-labels.print");
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["carrier-labels.print", "invoices.remind", "invoices.send"]);
+    expect(await optionsOf(chosen)).toEqual([
+      "carrier-labels.print",
+      "invoices.remind",
+      "invoices.send",
+    ]);
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Appeler une fonction" })))
       .toBe(
         "constructor(private readonly carrierLabels: CarrierLabels) {}\n\nawait this.carrierLabels.print();",
       );
-    await chosen.selectOptions("invoices.remind");
+    await pick(chosen, "invoices.remind");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Appeler une fonction" })))
       .toBe("constructor(private readonly invoices: Invoices) {}\n\nawait this.invoices.remind();");
@@ -900,33 +1128,17 @@ describe("adding, removing and renaming parts", () => {
       .toContain('await this.print();\n        await sleep("1h", { key: "pause" });');
   });
 
-  it("moves the focus into the confirmation of a removal, and back when it is not made", async () => {
+  it("keeps the focus on Supprimer when a removal is refused", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     const remove = () => drawer.getByRole("button", { name: "Supprimer", exact: true });
-    await remove().click();
-    const asked = drawer.getByRole("group", { name: "Supprimer ce nœud" });
-    // The safe choice first.
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(asked.getByRole("button", { name: "Annuler" }).element());
-    // Échap there cancels it, and leaves the drawer open.
-    await userEvent.keyboard("{Escape}");
-    await expect.element(asked).not.toBeInTheDocument();
-    await expect.element(drawer).toBeVisible();
-    await expect.poll(() => document.activeElement).toBe(remove().element());
-
-    await remove().click();
-    await asked.getByRole("button", { name: "Annuler" }).click();
-    await expect.poll(() => document.activeElement).toBe(remove().element());
 
     // Refused: said, and the focus back on Supprimer.
     vi.mocked(elementIndex.editWorkflow).mockImplementationOnce(() => ({
       refused: "Cette partie ne se supprime pas ici.",
     }));
     await remove().click();
-    await drawer.getByRole("button", { name: "Oui, supprimer" }).click();
     await expect
       .element(drawer.getByRole("alert"), SOON)
       .toHaveTextContent("Cette partie ne se supprime pas ici.");

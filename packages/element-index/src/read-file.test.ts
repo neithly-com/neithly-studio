@@ -418,6 +418,34 @@ export class OddWorkflow {}`,
     });
   });
 
+  it("reads the table of a module, wrapped in defineTable, without a warning", () => {
+    const read = readFile(
+      "packages/neithly-com--basic-auth/src/users.table.ts",
+      `import { defineTable } from "@repo/extension-sdk";
+import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const basicAuthUsers = defineTable(
+  snakeCase.table("basic_auth_users", {
+    id: uuid().primaryKey().defaultRandom(),
+    email: text().notNull().unique(),
+  }),
+);`,
+    );
+
+    expect(read.elements).toMatchObject([
+      {
+        kind: "table",
+        name: "basic_auth_users",
+        declaredAs: "basicAuthUsers",
+        columns: [
+          { name: "id", type: "uuid" },
+          { name: "email", type: "text" },
+        ],
+      },
+    ]);
+    expect(read.problems).toEqual([]);
+  });
+
   it("reads the values a text column lists, the mode and the size a column is given (P15)", () => {
     const [table] = readFile(
       "packages/db/src/tables/orders.table.ts",
@@ -494,7 +522,11 @@ export const ordersTable = snakeCase.table("orders", {
         ),
     ).toEqual([
       { name: "id", primaryKey: true, default: "sql`uuidv7()`" },
-      { name: "client_id", notNull: true, references: { table: "clientsTable", column: "id" } },
+      {
+        name: "client_id",
+        notNull: true,
+        references: { table: "clientsTable", column: "id", onDelete: "cascade" },
+      },
       { name: "parent_id", references: { table: "sitesTable", column: "id" } },
       { name: "urgent", notNull: true, default: "false" },
       { name: "note", default: '"aucune"' },

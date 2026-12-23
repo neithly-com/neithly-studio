@@ -7,20 +7,22 @@ import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/ge
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
+import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { NoWorkflowState } from "#src/components/no-workflow-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
-import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
+import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { statusClass } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
-import { Segmented } from "#src/components/ui/segmented";
-import { Select } from "#src/components/ui/select";
+import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { byGroup, filedBy } from "#src/lib/application-groups";
+import { filedBy } from "#src/lib/application-groups";
 import { barWords, plain } from "#src/lib/data/query-words";
 import {
   connectedDeployments,
@@ -32,6 +34,7 @@ import {
 import { countOf, formatCount } from "#src/lib/format";
 import { type EnvironmentPlace, projectEditorLink, runsLink, workflowLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import {
   parseWorkflowQuery,
@@ -49,6 +52,8 @@ import {
 import { cn } from "#src/lib/utils";
 
 const FILTERS = ["all", "failing", "late", "disabled"] as const satisfies WorkflowFilter[];
+/** What the state menu offers: every filter, « all » being its « Tous ». */
+const SHOWN = FILTERS.filter((value) => value !== "all");
 
 /**
  * The words of the bar of the page: an application, by its identifier (its name beside it), a
@@ -101,7 +106,7 @@ export function WorkflowsList({
 }) {
   const { t } = useTranslation(["workflows", "common"]);
   const id = useId();
-  const health = useEnvironmentHealth(place);
+  const { health, outage } = useOutage(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });
@@ -110,10 +115,12 @@ export function WorkflowsList({
   });
   const { starting } = usePlanFollowsDev(place, environment);
   const days = useWorkflowDays(place, health.data);
+  const calls = useCalls(place, lastUpOf(health.data)?.revision);
   const groups = workflowGroups({
     applications: project.applications,
     plan: plan.data,
     workflows: workflows.data,
+    calls: calls.data,
     health: health.data,
   });
   const all = groups.flatMap((group) => group.rows);
@@ -151,6 +158,55 @@ export function WorkflowsList({
       : undefined;
   const unlistedName = project.applications.find((item) => item.slug === unlisted)?.name;
 
+  // The menus of the conditions, once the list is there: they and the chips of the bar say the
+  // same query.
+  const listed =
+    health.data !== undefined &&
+    lastUpOf(health.data) !== undefined &&
+    workflows.data !== undefined &&
+    !plan.isPending;
+  const menus = listed ? (
+    <>
+      {(described || search.app !== undefined) && (
+        <FacetMenu
+          single
+          label={t("common:words.application")}
+          empty={t("allApplications")}
+          values={search.app === undefined ? [] : [search.app]}
+          options={[
+            ...(unlisted !== undefined
+              ? [
+                  {
+                    value: unlisted,
+                    label: unlistedName
+                      ? t("applicationUndescribed", { name: unlistedName })
+                      : t("applicationUnknown", { name: unlisted }),
+                  },
+                ]
+              : []),
+            ...applications.map((application) => ({
+              value: application.slug,
+              label: application.name,
+            })),
+          ]}
+          onChange={([next]) => onSearch({ app: next })}
+        />
+      )}
+      <FacetMenu
+        single
+        label={t("facetState")}
+        empty={t("filters.all")}
+        values={filter === "all" ? [] : [filter]}
+        options={SHOWN.map((value) => ({
+          value,
+          label: t(`filters.${value}`),
+          count: all.filter(keepsRow[value]).length,
+        }))}
+        onChange={([next]) => onSearch({ show: SHOWN.find((value) => value === next) })}
+      />
+    </>
+  ) : undefined;
+
   return (
     <div className="flex flex-col gap-4">
       <ListHead
@@ -165,6 +221,7 @@ export function WorkflowsList({
             onApply={(next) => onSearch({ app: next.app, show: next.show, q: next.q })}
           />
         }
+        filters={menus}
       />
       {content()}
     </div>
@@ -172,6 +229,17 @@ export function WorkflowsList({
 
   /** Below the head: what the environment lets the page say. */
   function content() {
+    if (outage) {
+      return (
+        <OutageCard
+          outage={outage}
+          project={project}
+          environment={environment}
+          place={place}
+          onRetry={health.refetch}
+        />
+      );
+    }
     if (!health.data) {
       return health.isError ? (
         <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
@@ -184,21 +252,12 @@ export function WorkflowsList({
         {staleHealth()}
       </StaleNotice>
     );
-    if (health.data.environment.state === "none") {
-      return (
-        <>
-          {stale}
-          <p className="text-sm text-muted-foreground">
-            {t("common:noApiIn", { name: environment.name })}
-          </p>
-        </>
-      );
-    }
     if (!lastUpOf(health.data)) {
       // Dev deploys: its applications start, and do not answer yet (test of 2026-12-13, J18).
       if (starting) {
         return <Loading>{startingWords(starting)}</Loading>;
       }
+      // Its APIs answer, their runs do not read.
       return (
         <>
           {stale}
@@ -235,64 +294,22 @@ export function WorkflowsList({
             </p>
           )
         )}
-        {/* The menus of the conditions: they and the chips of the bar say the same query. */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(described || search.app !== undefined) && (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="sr-only">{t("common:words.application")}</span>
-              <Select
-                value={search.app ?? ""}
-                onChange={(event) => onSearch({ app: event.target.value || undefined })}
-              >
-                <option value="">{t("allApplications")}</option>
-                {unlisted !== undefined && (
-                  <option value={unlisted}>
-                    {unlistedName
-                      ? t("applicationUndescribed", { name: unlistedName })
-                      : t("applicationUnknown", { name: unlisted })}
-                  </option>
-                )}
-                {byGroup(applications).map(({ group, applications: grouped }) => {
-                  const options = grouped.map((application) => (
-                    <option key={application.id} value={application.slug}>
-                      {application.name}
-                    </option>
-                  ));
-                  return group === null ? (
-                    options
-                  ) : (
-                    <optgroup key={group} label={group}>
-                      {options}
-                    </optgroup>
-                  );
-                })}
-              </Select>
-            </label>
-          )}
-          <Segmented
-            label={t("which")}
-            value={filter}
-            options={FILTERS.map((value) => ({
-              value,
-              label: `${t(`filters.${value}`)} ${all.filter(keepsRow[value]).length}`,
-            }))}
-            onChange={(value) => onSearch({ show: value === "all" ? undefined : value })}
-          />
-        </div>
         <p id={`${id}-count`} role="status" className="sr-only">
           {t("shown", { count })}
         </p>
         <DaysUnread days={days} />
         {all.length === 0 && starting ? (
           // What answers while Dev deploys is the version before, or none: the list is not there
-          // yet, which « Aucun workflow » would deny (test of 2026-12-13, J18).
+          // yet, which « Aucun workflow » would deny (test of 2026-12-13, J18). With the
+          // descriptions unread, which is said above, none is not claimed either.
           <Loading>{startingWords(starting)}</Loading>
-        ) : all.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t(environment.deployedByTool ? "noneDeployedByTool" : "none", {
-              name: environment.name,
-            })}
-          </p>
+        ) : all.length === 0 && plan.isError && !plan.data ? null : all.length === 0 ? (
+          <NoWorkflowState
+            tab="workflows"
+            environment={environment.name}
+            project={project.slug}
+            deployedByTool={environment.deployedByTool}
+          />
         ) : count === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noMatch")}</p>
         ) : (
@@ -455,7 +472,9 @@ function Activity({ row, place }: { row: WorkflowRow; place: EnvironmentPlace })
 /** The runs of the last 24 hours of the workflows of an environment, by the hour (revision 8). */
 export interface WorkflowDays {
   /** Each workflow's runs by bucket; none for a workflow with no run in the window. */
-  of: (slug: string) => { completed: number[]; failed: number[] } | undefined;
+  of: (
+    slug: string,
+  ) => { completed: number[]; refused?: number[] | undefined; failed: number[] } | undefined;
   /** How the buckets are named, and how many they are; empty while they are read. */
   labels: string[];
   /** The tallest bucket of any workflow: the bars of every row on one scale. */
@@ -489,7 +508,9 @@ export function useWorkflowDays(
     max: Math.max(
       0,
       ...workflows.flatMap((workflow) =>
-        workflow.completed.map((n, index) => n + (workflow.failed[index] ?? 0)),
+        workflow.completed.map(
+          (n, index) => n + (workflow.refused?.[index] ?? 0) + (workflow.failed[index] ?? 0),
+        ),
       ),
     ),
     failed: day.isError && !day.data,
@@ -522,6 +543,8 @@ function DayActivity({
   const completed = series?.completed ?? zeros;
   const failed = series?.failed ?? zeros;
   const done = completed.reduce((sum, n) => sum + n, 0);
+  const refused = series?.refused;
+  const turned = refused?.reduce((sum, n) => sum + n, 0) ?? 0;
   const lost = failed.reduce((sum, n) => sum + n, 0);
   const recent = row.recent;
   const hours = recent?.hours ?? 24;
@@ -532,11 +555,13 @@ function DayActivity({
         {days.labels.length > 0 && (
           <MiniBars
             completed={completed}
+            refused={refused}
             failed={failed}
             buckets={days.labels}
             max={days.max}
-            label={t("activity.byHour", {
+            label={t(refused ? "activity.byHourWithCalls" : "activity.byHour", {
               workflow: row.slug,
+              refused: t("common:runCounts.refused", { count: turned }),
               completed: t("common:runCounts.completed", { count: done }),
               failed: t("common:runCounts.failed", { count: lost }),
             })}
@@ -544,7 +569,45 @@ function DayActivity({
           />
         )}
       </span>
-      {row.inRequest ? (
+      {row.inRequest && recent?.calls ? (
+        // The figures of its page, where it says why its last calls went wrong.
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {t("activity.calls", { count: recent.calls.total })}
+          {recent.calls.refused > 0 && (
+            <>
+              {" · "}
+              <Link
+                {...workflowLink(place, row.slug, "runs")}
+                aria-label={t("activity.refusalsOf", {
+                  count: recent.calls.refused,
+                  workflow: row.slug,
+                  hours,
+                })}
+                className={cn("hit-area", textLink, "text-status-waiting")}
+              >
+                {t("activity.refusals", { count: recent.calls.refused })}
+              </Link>
+            </>
+          )}
+          {" · "}
+          {recent.calls.failed > 0 ? (
+            <Link
+              {...workflowLink(place, row.slug, "runs")}
+              aria-label={t("activity.failuresOf", {
+                count: recent.calls.failed,
+                workflow: row.slug,
+                hours,
+              })}
+              className={cn("hit-area", textLink, "text-status-failed")}
+            >
+              {t("activity.failures", { count: recent.calls.failed })}
+            </Link>
+          ) : (
+            t("activity.failures", { count: 0 })
+          )}
+          <span> · {t("inRequest")}</span>
+        </span>
+      ) : row.inRequest ? (
         // No run of its own to open: its calls are only counted.
         <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
           {t("activity.calls", { count: done + lost })}
@@ -605,13 +668,13 @@ function Version({ row }: { row: WorkflowRow }) {
     <>
       v{row.version}
       {row.older > 0 && (
-        <span
+        <CutText
           title={t("otherVersions", { versions: others })}
           className="ml-1 cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-2"
         >
           <span aria-hidden>+{row.older}</span>
           <span className="sr-only"> ({t("otherVersionsAside", { versions: others })})</span>
-        </span>
+        </CutText>
       )}
     </>
   );

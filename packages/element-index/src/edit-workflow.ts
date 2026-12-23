@@ -5,10 +5,13 @@ import { declareEvent } from "./edit-declared";
 import { swapImport } from "./edit-imports";
 import { visibleNames } from "./edit-names";
 import { setProperty } from "./edit-options";
+import { setRoute } from "./edit-route-setting";
+import { rewriteStart } from "./edit-start";
 import { quoted, refuse, type Writer, written } from "./edit-writer";
 import { builtOn, schemaOf, typesOn } from "./event-schema";
 import { resolveImport } from "./places";
 import { givenBefore, importsOf, settingOf, startingEvent, type WorkflowIn } from "./read-file";
+import { takeCaller } from "./route-caller";
 import { say } from "./say";
 import { findAll, readsName, within } from "./syntax";
 import type { WorkflowCodeSetting } from "./types";
@@ -16,8 +19,8 @@ import type { WorkflowCodeSetting } from "./types";
 // The settings of a workflow (maquette V2-workflow-reglages), in its `@Workflow({ … })` or the
 // object `defineWorkflow` is given: its name, its documentation, whether a run that fails undoes
 // what its steps did, the event that starts it. Its slug stays: the runs under way and the
-// journal know the workflow by it. Its route too: in a generated app, the controller of its
-// module serves it, and `route` only says it to the admin API.
+// journal know the workflow by it. In a generated app, the controller of its
+// module serves its route, and `route` only says it to the admin API: both change together.
 
 const OTHER_WORKFLOW = () => say("workflow.eventAlsoRead");
 const OTHER_BUILT = () => say("workflow.readElsewhere");
@@ -31,6 +34,11 @@ const GIVEN_BEFORE = () => say("workflow.settingBefore");
 export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
   const workflow = writer.workflows[edit.workflow];
   if (!workflow) refuse(say("workflow.goneFromFile"));
+  if (edit.kind === "workflow-caller") {
+    // In its class, not in its settings: `defineWorkflow` has none.
+    takeCaller(writer, workflow.indexed.declaredAs ?? "", edit.takes);
+    return;
+  }
   const settings = settingsOf(workflow);
   switch (edit.kind) {
     case "workflow-name": {
@@ -73,11 +81,14 @@ export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
       );
       return;
     }
+    case "workflow-route":
+      setRoute(writer, edit.workflow, edit.route);
+      return;
     case "workflow-event":
       setEvent(writer, workflow, settings, edit.event);
       return;
-    case "workflow-trigger":
-      setTrigger(writer, settings, edit.trigger);
+    case "workflow-start":
+      rewriteStart(writer, workflow.indexed.declaredAs!, edit.trigger);
       return;
     case "workflow-declares":
       declareEvent(writer, workflow, edit.field, edit.event);
@@ -172,19 +183,6 @@ function setEvent(
   writer.change(current.from, current.to, `${event.local}.name`);
   for (const name of reads) writer.change(name.from, name.to, event.local);
   swapImport(writer, old, event.local, event.from, [current, ...reads]);
-}
-
-/** The kind of start, written over the `type` of its trigger: one that carries nothing more. */
-function setTrigger(writer: Writer, settings: SyntaxNode, trigger: string) {
-  const { source } = writer;
-  const object = settingOf(source, settings, "trigger");
-  const type = object?.name === "ObjectExpression" ? settingOf(source, object, "type") : undefined;
-  if (type?.name !== "String") refuse(say("workflow.triggerInCode"));
-  const current = source.string(type);
-  // An event brings its own event and the schema of its input: those are the event's edit.
-  if (current === "event" || trigger === "event") refuse(say("workflow.triggerEvent"));
-  if (current === trigger) return;
-  writer.change(type.from, type.to, quoted(trigger));
 }
 
 /** The new event's name, when the file imports one by it already: refused from another file. */

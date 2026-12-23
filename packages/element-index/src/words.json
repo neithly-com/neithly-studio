@@ -9,6 +9,13 @@
     "functionNeedsClass": "A function is called from a workflow written as a class, not from defineWorkflow.",
     "httpSleep": "An HTTP workflow runs inside the request: it does not pause. Do it in a workflow started by an event.",
     "httpWait": "An HTTP workflow runs inside the request: it does not wait for an event. Wait for it in a workflow started by an event.",
+    "transactionSleep": "A transaction cannot pause: the database would stay blocked meanwhile. Add the pause before or after it.",
+    "transactionWait": "A transaction cannot wait for an event: the database would stay blocked meanwhile. Wait before or after it.",
+    "transactionLaunch": "A transaction launches no workflow: it would run even if the transaction is undone. Emit an event, or launch it after.",
+    "lockOutsideTransaction": "A lock is let go as soon as it is taken, outside of a transaction. Add it inside a Transaction block.",
+    "lockScope": "{{name}} is not a name for what the value is of: use letters and digits, as items or members.",
+    "transactionNested": "A transaction holds no other: add the steps to this one.",
+    "notWorkflow": "“{{name}}” is not the slug of a workflow.",
     "notFunctionStep": "“{{function}}.{{method}}” is not a step of a function.",
     "afterEnd": "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
     "holdsNone": "This node holds no other nodes.",
@@ -20,6 +27,20 @@
     "otherwiseIsIf": "Its Otherwise is another If: add the node to that one.",
     "removeUndo": "This step undoes another one: remove it in the Code view.",
     "usedLater": "{{name}} is used further on: first remove what uses it."
+  },
+  "move": {
+    "usedBy": "Not possible: {{reader}} uses the result of {{part}}. Move them together.",
+    "usedAfter": "Not possible: what follows uses the result of {{part}}. Move them together.",
+    "notKnown": "Not possible: {{name}} is not known at this place.",
+    "inItself": "A block does not go inside itself.",
+    "endsBlock": "Nothing runs after a return, a failure, a break or a continue: it stays last in its block.",
+    "hidesError": "Not possible: a return or a failure that always runs hides the error of its Try.",
+    "leaves": "Not possible: a return, a break or a continue in it would no longer leave the same thing.",
+    "apart": "These nodes do not follow each other in the same block.",
+    "notBlock": "Only a Transaction, a Try or a Group is taken off its nodes.",
+    "comment": "A comment beside this block would be lost: take the block off in the Code view.",
+    "resultUsed": "The result of this block is used: change it in the Code view.",
+    "hasCatch": "This Try has nodes for when it fails, or always: take them out first."
   },
   "undo": {
     "none": "No step undoes this one.",
@@ -45,8 +66,6 @@
     "documentation": "A workflow written with defineWorkflow takes no documentation: write it as a @Workflow class in the Code view.",
     "oneAtATime": "One run at a time is set by the name of a field of the input.",
     "settingsInCode": "The settings of this workflow are not written as they are: change them in the Code view.",
-    "triggerInCode": "The kind of start of this workflow is not written as it is: change it in the Code view.",
-    "triggerEvent": "A start by an event is chosen with its event: change it in the Code view.",
     "notByEvent": "This workflow is not started by an event.",
     "eventInCode": "The event of this workflow is not written as it is: change it in the Code view.",
     "inputNotEvent": "The input of this workflow does not come from its event: change it in the Code view.",
@@ -80,7 +99,7 @@
   },
   "key": {
     "text": "A key is a text, without quotation marks or backslashes.",
-    "dots": "A key has no dot and does not end with a number (#2): the engine adds them itself."
+    "dots": "A key cannot hold a dot or end with a number such as #2: the engine uses them in its own keys. Write the words apart with _ or -."
   },
   "http": {
     "method": "{{method}} is not an HTTP method.",
@@ -161,10 +180,28 @@
     "optionalCall": "This field is written z.optional(…): its constraints are changed in the Code view.",
     "typeBounds": "z.{{head}}() also bounds the number: change it in the Code view."
   },
+  "route": {
+    "gone": "No method of the controller runs the workflow {{workflow}}: change its route in the Code view.",
+    "byHand": "The method that serves the route was changed by hand: change the route in the Code view.",
+    "differs": "The workflow and its controller do not say the same route: change it in the Code view.",
+    "taken": "The controller already serves {{method}} {{path}}."
+  },
+  "start": {
+    "inCode": "The start of this workflow is not written as the tool writes it: change it in the Code view.",
+    "inputElsewhere": "The input of this workflow is declared elsewhere: change its start in the Code view.",
+    "inputRead": "The code still reads {{name}}: change the start in the Code view.",
+    "same": "This workflow already starts this way.",
+    "otherNames": "A route is written on the names {{className}} and {{input}}: rename them, or add the route in the Code view."
+  },
   "access": {
-    "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view."
+    "rolesInCode": "The roles of the project are not written as a list of names in packages/db/src/roles.ts: change them in the Code view.",
+    "routeRolesInCode": "The roles of this route are written in code: change them in the Code view.",
+    "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view.",
+    "callerRead": "{{name}} is read in the code: remove what reads the signed-in user before the route stops asking for one.",
+    "noContract": "The class {{workflow}} does not say that it implements WorkflowRun: give it the signed-in user in the Code view."
   },
   "create": {
+    "noUsers": "This application has no signed-in users yet: choose this access in the editor, which adds them.",
     "modulePlace": "A module is created in a folder under the src of an application (apps/<application>/src/…).",
     "moduleName": "The name of the module comes from the folders under src, which are then written in lowercase letters, digits and hyphens: orders/shipping.",
     "eventPlace": "An event is created in the src folder of an application (apps/<application>/src).",
@@ -185,6 +222,7 @@
     "columnExists": "The table already has its column {{name}}.",
     "columnTwice": "Two columns are called {{name}}.",
     "choiceTooLong": "The value {{value}} of {{name}} is longer than the {{bytes}} bytes that Postgres accepts.",
+    "onDeleteNull": "The column {{name}} is required: it cannot be emptied when the row it points at is deleted. Make it optional.",
     "relationNoTable": "The relation {{name}} does not say to which table.",
     "arrayOfRelation": "The column {{name}} points at another table: it cannot also be a list.",
     "arrayDefault": "The column {{name}} is a list: it has no default.",
@@ -200,6 +238,9 @@
     "pathTwice": "The parameter :{{name}} is in the path twice.",
     "pathCharacters": "The path only takes letters without accents, digits, hyphens, dots, ~ and /.",
     "eventElsewhere": "The event {{name}} belongs to another application.",
+    "schedule": "A schedule is a cron expression of five fields: minute, hour, day of the month, month, day of the week.",
+    "timezone": "No time zone is called {{timezone}}.",
+    "noSchedules": "The workflow engine of this project does not start workflows on a schedule yet. Update the code of the tool, in the settings of the project, then try again.",
     "controllerNotImported": "The controller {{name}} is not imported from a file of the project: add the route in the Code view.",
     "noClassIn": "The file {{path}} has no class {{name}}.",
     "controllerMethod": "The controller {{name}} already has a method {{method}}.",
@@ -223,6 +264,10 @@
     "skip": "The value the run continues with",
     "list": "The list",
     "condition": "The condition",
+    "subject": "What the switch looks at",
+    "lockValue": "The value to wait for",
+    "conflict": "What to do when the row exists",
+    "caseLabel": "The value of the case",
     "ofColumn": "The value of {{column}}",
     "column": "The column {{name}}",
     "rule": "This rule",
@@ -237,13 +282,24 @@
     "durationOf": "A duration is that of a Sleep.",
     "noDuration": "This Sleep has no duration to change."
   },
+  "lock": {
+    "settingOf": "A scope and a value to lock are those of a Wait for its turn.",
+    "noScope": "This lock has no scope to change.",
+    "noValue": "This lock has no value to change."
+  },
   "wait": {
-    "timeoutOf": "A timeout is that of a Wait."
+    "timeoutOf": "A timeout is that of a Wait.",
+    "eventOf": "An event to wait for is that of a Wait.",
+    "eventInCode": "This Wait gives its event in code: change it in the Code view."
   },
   "emit": {
     "eventOf": "An event to send is that of an Emit.",
     "notEvent": "“{{name}}” is not the name of an event.",
     "eventInCode": "This Emit gives its event in code: change it in the Code view."
+  },
+  "launch": {
+    "workflowOf": "A workflow to launch is that of a Launch.",
+    "workflowInCode": "This Launch gives its workflow in code: change it in the Code view."
   },
   "database": {
     "notTable": "“{{name}}” is not the name of a table.",
@@ -260,7 +316,8 @@
     "virtualTaken": "A column of this read is already named {{name}}.",
     "virtualExpression": "A computed column is written over the columns (first || ' ' || last), with text, numbers, + - * / %, || and lower, upper, concat, coalesce, length, abs, round: « {{text}} » is not read.",
     "keepsOne": "A read keeps at least one field.",
-    "returnsOne": "A write returns at least one field.",
+    "ownReturn": "This step returns something of its own: change it in the code.",
+    "returnedRead": "What this step returns is read elsewhere: take that off first.",
     "tableOf": "A table is that of a database step.",
     "tableLacks": "The table {{table}} does not have the column {{column}}: first remove it from the step.",
     "gone": "This step is no longer a database operation: its code has changed since.",
@@ -277,6 +334,8 @@
     "conditionsInCode": "These conditions are not written one by one: change them in the Code view.",
     "groupOneByOne": "The conditions of a group are changed one by one.",
     "groupAmongOthers": "A group goes among other conditions: add one first.",
+    "groupTooDeep": "A group goes no deeper than {{depth}} levels.",
+    "arrangement": "The conditions do not match what the step has: change them again.",
     "noGroup": "This step does not have this group.",
     "connective": "{{connective}} does not join conditions: “and” and “or” do.",
     "aloneNotJoined": "A condition on its own is joined to nothing: add another one.",
@@ -287,6 +346,8 @@
     "valuesInCode": "These values are not written column by column: change them in the Code view.",
     "updateChangesOne": "An update changes at least one column.",
     "missingOf": "A failure for want of a row is that of a read, an update or a deletion.",
+    "conflictColumn": "The column {{name}} is not one this step writes: give it a value first.",
+    "noConflict": "This step does not update a row that exists.",
     "insertReturnsRow": "An insertion always returns its row: it does not fail for want of one.",
     "countReturnsNumber": "A count or a total always returns a number: it does not fail for want of a row.",
     "missingShared": "This failure shares its rows with other code: remove it in the Code view.",
@@ -339,6 +400,7 @@
     "messageInCode": "Its message is written in code: it is changed in the Code view."
   },
   "table": {
+    "emptiedOnDelete": "The column {{name}} is emptied when the row it points at is deleted: it stays optional. Change what a delete does first.",
     "columnMoved": "This column is no longer where the index read it: read the file again.",
     "keyInCode": "The key of the table is changed in the Code view.",
     "columnGone": "The column {{name}} is no longer in this table: read the file again.",
@@ -347,6 +409,10 @@
     "checkExpression": "A constraint is written over value (value.price >= 0), with numbers, text, + - * / %, comparisons, && || and !: « {{text}} » is not read.",
     "indexNoColumn": "A uniqueness or an index covers at least one column.",
     "indexColumn": "The column {{name}} is not in this table.",
+    "indexExists": "The table already has {{name}}.",
+    "ignoreCaseColumn": "Only a text column can ignore letter case: {{name}} is not one.",
+    "ignoreCaseNoText": "Ignoring letter case takes at least one text column.",
+    "ignoreCaseKept": "A uniqueness over {{name}} ignores letter case: remove it before changing its type.",
     "indexName": "{{name}} is not a name an index can have: letters, digits and underscores.",
     "defaultInCode": "The default value of {{name}} is changed in the Code view.",
     "gone": "This table is no longer in the file: read it again.",
@@ -354,9 +420,18 @@
     "columnNoName": "The name of the column is empty.",
     "enumExists": "The file already declares {{name}}."
   },
+  "case": {
+    "notSwitch": "Only a Switch has cases.",
+    "duplicate": "This switch already has a case for this value.",
+    "notEmpty": "This case has parts in it: take them out first.",
+    "noLabel": "This case has no such value to change.",
+    "gone": "This case is gone."
+  },
   "value": {
     "callsStep": "This value calls a step: change it in the Code view.",
-    "conditionOf": "A condition is that of an If.",
+    "conditionOf": "A condition is that of an If, a While or a Switch.",
+    "listOf": "A list to go over is that of a For each.",
+    "listCallsStep": "This list calls a step: change it in the Code view.",
     "noCondition": "This If has no condition to change.",
     "conditionCallsStep": "This condition calls a step: change it in the Code view.",
     "requestOne": "Give this request a method, an address or a body.",
@@ -366,19 +441,22 @@
     "inputMissing": "This step does not have this input.",
     "inputsBefore": "First give the inputs before it.",
     "fieldName": "A field has a name, on one line.",
-    "payloadOf": "This payload is that of an Emit.",
-    "emitNoEvent": "This Emit has no event.",
+    "payloadOf": "This payload is that of an Emit, a Launch or a Return.",
+    "emitNoEvent": "This part has no event or workflow to send to.",
     "matchOf": "A match is that of a Wait.",
     "payloadInCode": "This payload is not written field by field: change it in the Code view.",
     "matchInCode": "This match is not written field by field: change it in the Code view.",
     "headersInCode": "These headers are not written field by field: change them in the Code view.",
     "bodyInCode": "This body is not written field by field: change it in the Code view.",
+    "notNode": "This step does not run a node of an extension.",
+    "nodeInputInCode": "The input of this node is not written field by field: change it in the Code view.",
     "requestOf": "A request is that of an HTTP step.",
     "notHttp": "This step is not an HTTP call.",
     "requestInCode": "This request is not written option by option: change it in the Code view.",
     "reference": "{{field}}: a reference is a name followed by its fields, like input.order_id.",
     "unknownName": "{{field}}: {{name}} is not a name known at this place.",
-    "number": "{{field}}: this number cannot be written."
+    "number": "{{field}}: this number cannot be written.",
+    "path": "A path is the end of an address: no backquote nor backslash in it."
   },
   "type": {
     "integer": "whole number",
@@ -406,6 +484,9 @@
     "itemsMinOverMax": "The minimum number of items is greater than the maximum."
   },
   "problem": {
+    "callerNoRoute": "{{name}} takes the signed-in user, and only a route has one: started otherwise, it fails. Give it the id of the person in its input.",
+    "callerLaunched": "{{name}} takes the signed-in user of its route, which a workflow that launches it does not have: give it the id of the person in its input.",
+    "usersWritten": "Only the tool writes the signed-in users and their role: a role is given from the Database page.",
     "newDate": "In run, new Date() gives another date at each resumption: put it in a step, step(\"now\", () => new Date()).",
     "databaseInRun": "In run, {{name}} reads or writes the database at each resumption: do it in a step.",
     "effectInRun": "In run, {{name}} is done again at each resumption, with another result: put it in a step.",
@@ -416,10 +497,19 @@
     "throwInRun": "In run, a throw other than new WorkflowError(…) is replayed with the code: put it in a step, or throw a WorkflowError.",
     "instanceof": "On replay, a replayed error is no longer a {{type}}: compare error.name, or the status of a WorkflowError.",
     "undoUnknown": "The undo of {{step}} names {{undo}}, which is not a method of {{class}}.",
-    "primitiveInStep": "{{step}} calls {{name}}(): a step makes no step of its own, no sleep, no wait, no group and no rollback.",
+    "primitiveInStep": "{{step}} calls {{name}}(): a step makes no step of its own, no sleep, no wait, no group, no transaction and no rollback.",
     "stepInStep": "{{step}} calls the step {{name}}: it becomes part of {{step}}, and its attempts and what undoes it do not apply.",
     "notTransactional": "{{step}} writes to the database without being transactional: a crash just after does the write again. Add transactional: true.",
     "httpInTransaction": "{{step}} makes an HTTP call in its transaction, which stays open during the call.",
+    "pauseInTransaction": "A transaction cannot pause: the database would stay blocked meanwhile. Move the pause out of the block.",
+    "waitInTransaction": "A transaction cannot wait for an event: the database would stay blocked meanwhile. Move the wait out of the block.",
+    "lockOutsideTransaction": "A lock lasts until the end of its transaction: outside of one it is let go at once. Put the lock in a Transaction block.",
+    "launchInTransaction": "A transaction launches no workflow: it would run even if the transaction is undone. Emit an event, or launch it after the block.",
+    "rollbackInTransaction": "No rollback() in a transaction: a step that fails already undoes the whole block.",
+    "nestedTransaction": "A transaction holds no other: put its steps directly in the first one.",
+    "httpInBlock": "{{step}} makes an HTTP call in a transaction: it stays open during the call, and undoing it does not undo the call.",
+    "attemptsInBlock": "{{step}} is tried once in a transaction: its attempts do not count there.",
+    "assignedInTransaction": "{{name}} is declared outside the transaction and changed in it: if the block fails, a resumed run no longer has this value. Return it from the transaction instead.",
     "stepPlace": "@Step goes on a method of the class, neither static nor private with #, and not on a property.",
     "thisWritten": "{{class}} writes to {{name}}: the class serves all its runs, and their data goes through arguments and results.",
     "slug": "The slug of a workflow is written as it is, between quotation marks: the tool does not read it otherwise.",
@@ -443,22 +533,34 @@
     "twoEvents": "Two events are called {{name}}: {{files}}.",
     "twoTables": "Two tables are called {{name}}: {{files}}.",
     "inNoModule": "{{class}} is in the providers of no module: its application does not start it.",
+    "routeNotServed": "No method of a controller serves the route {{route}} of this workflow: it answers 404.",
     "routeTwice": "The route {{route}} never receives a request: {{other}}, declared before it in this controller, is the same route, as the name of a parameter does not count. Give it another path.",
     "routeCaptured": "The route {{route}} never receives a request: {{other}}, declared before it in this controller, takes them all. Declare {{route}} before it.",
     "routeMaybeCaptured": "The route {{route}} may never receive a request: {{other}}, in {{file}}, takes them all if its module is declared before. Give them paths that do not overlap.",
     "turnField": "{{name}} runs one at a time by {{field}}, which is not a field of its input: they all wait behind one another. Choose a field in its settings.",
     "readThenWrite": {
-      "insert": "{{name}} reads {{table}}, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
-      "update": "{{name}} reads {{table}}, decides, then changes a row in it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
-      "delete": "{{name}} reads {{table}}, decides, then deletes a row from it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”."
+      "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}.",
+      "update": "Two requests to {{name}} at the same time can both succeed, and both change {{table}}.",
+      "delete": "Two requests to {{name}} at the same time can both succeed, and both delete from {{table}}."
     },
     "readThenWriteUnique": {
-      "insert": "{{name}} reads {{table}}, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”, or make {{column}} unique in the table.",
-      "update": "{{name}} reads {{table}}, decides, then changes a row in it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”, or make {{column}} unique in the table.",
-      "delete": "{{name}} reads {{table}}, decides, then deletes a row from it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”, or make {{column}} unique in the table."
+      "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
-    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}."
+    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}.",
+    "loop": {
+      "always": "This condition is always true: this loop never ends.",
+      "alwaysCut": "This condition is always true: this loop never ends. The run would be cut at 10,000 steps.",
+      "unchanged": "Nothing in the loop changes this condition: once started, it never ends.",
+      "unchangedCut": "Nothing in the loop changes this condition: once started, it never ends. The run would be cut at 10,000 steps."
+    },
+    "noAddress": "This call has no address: fill in the URL before committing.",
+    "noCondition": "No condition: this step reads the first row of the table, with no filter.",
+    "readThenWriteAdvice": {
+      "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”.",
+      "update": "Two requests to {{name}} at the same time can both succeed, and both change {{table}}. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”.",
+      "delete": "Two requests to {{name}} at the same time can both succeed, and both delete from {{table}}. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+    }
   },
   "change": {
     "step": {
@@ -485,7 +587,15 @@
       "removed": "group {{name}} removed",
       "moved": "group {{name}} moved to another block",
       "addedBefore": "group {{name}} added before the end",
-      "addedInBlock": "group {{name}} added in a block"
+      "addedInBlock": "group {{name}} added in a block",
+      "changed": "{{name}} is now a group"
+    },
+    "transaction": {
+      "removed": "transaction {{name}} removed",
+      "moved": "transaction {{name}} moved to another block",
+      "addedBefore": "transaction {{name}} added before the end",
+      "addedInBlock": "transaction {{name}} added in a block",
+      "changed": "{{name}} is now a transaction"
     },
     "emit": {
       "removed": "emission of {{name}} removed",
@@ -494,20 +604,41 @@
       "addedInBlock": "emission of {{name}} added in a block",
       "changed": "event emitted changed ({{name}})"
     },
+    "launch": {
+      "removed": "launch of {{name}} removed",
+      "moved": "launch of {{name}} moved to another block",
+      "addedBefore": "launch of {{name}} added before the end",
+      "addedInBlock": "launch of {{name}} added in a block",
+      "changed": "workflow launched changed ({{name}})"
+    },
+    "lock": {
+      "removed": "wait for a turn on {{name}} removed",
+      "moved": "wait for a turn on {{name}} moved to another block",
+      "addedBefore": "wait for a turn on {{name}} added before the end",
+      "addedInBlock": "wait for a turn on {{name}} added in a block",
+      "changed": "value of the wait for a turn on {{name}} changed"
+    },
     "if": {
       "removed": "an If removed",
       "moved": "an If moved to another block",
       "addedBefore": "an If added before the end",
       "addedInBlock": "an If added in a block",
-      "changed": "condition of an If changed ({{condition}})"
+      "changed": "condition of an If changed"
     },
     "for": {
       "removed": "a loop removed",
       "moved": "a loop moved to another block",
       "addedBefore": "a loop added before the end",
       "addedInBlock": "a loop added in a block",
-      "changed": "items of a loop changed ({{list}})",
-      "whileChanged": "condition of a loop changed ({{condition}})"
+      "changed": "items of a loop changed",
+      "whileChanged": "condition of a loop changed"
+    },
+    "switch": {
+      "removed": "a switch removed",
+      "moved": "a switch moved to another block",
+      "addedBefore": "a switch added before the end",
+      "addedInBlock": "a switch added in a block",
+      "changed": "what a switch looks at changed"
     },
     "trigger": "trigger changed",
     "reordered": "steps reordered"

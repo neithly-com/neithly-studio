@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookOpen } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { getListDraftsQueryKey, getReadDraftQueryKey, saveDrafts } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
@@ -10,9 +10,10 @@ import { pagePathOf, pageTextOf } from "#src/components/documentation/pages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Field } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 
 /**
  * « Nouvelle page » of the documentation (#566): a title, which names its file in `docs/` and is
@@ -98,9 +99,6 @@ export function NewPageDialog({
         <BookOpen aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col gap-1">
           <Dialog.Title className="text-base font-semibold">{t("page.title")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            {t("asDraft")}
-          </Dialog.Description>
         </div>
       </div>
       <form
@@ -109,37 +107,25 @@ export function NewPageDialog({
         className="flex flex-col gap-4"
       >
         <Field>
-          <FieldLabel htmlFor={id}>{t("page.label")}</FieldLabel>
+          <RequiredLabel htmlFor={id}>{t("page.label")}</RequiredLabel>
           <Input
             id={id}
             value={title}
+            required
             autoFocus
-            aria-describedby={`${id}-hint`}
             aria-invalid={tried && refusal !== undefined}
             onChange={(event) => setTitle(event.target.value)}
           />
-          <FieldDescription id={`${id}-hint`}>
-            {path === undefined ? (
-              t("page.hint")
-            ) : (
-              <Trans
-                t={t}
-                i18nKey="page.file"
-                values={{ path }}
-                components={{ code: <code className="font-mono break-all" /> }}
-              />
-            )}
-          </FieldDescription>
         </Field>
         <FormError message={(tried ? refusal : undefined) ?? failure} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending}>
             {sending ? t("common:creating") : t("page.create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

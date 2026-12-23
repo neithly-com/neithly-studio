@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
@@ -14,6 +14,8 @@ import {
   applicationFiles,
   DefinitionError,
   guestApplicationFiles,
+  CI_FILES,
+  ciFile,
   type Piece,
   pieceFiles,
   formatOptionsOf,
@@ -30,6 +32,7 @@ import type {
   deleteBranchSchema,
   newBranchSchema,
   Repository,
+  RepositoryConnection,
   RepositoryHost,
   repositoryHostChoiceSchema,
   remoteSchema,
@@ -42,6 +45,7 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
+import type { ReadShown } from "#src/projects/branches/shown-files";
 import { OneAtATime } from "#src/projects/one-at-a-time";
 import {
   ExecutorClient,
@@ -53,8 +57,10 @@ import {
   type ExecutorWorkspace,
 } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
+import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
+import { refuse } from "#src/refusals";
 
 /**
  * The base of the generator, which the bundled API ships next to itself (rspack.config.ts). From
@@ -68,11 +74,43 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 )!.branch;
 
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
-export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
+export const PLATFORM_AUTHOR = { name: "Neithly Studio", email: "neithly-studio@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
+const CI_MESSAGE = "ci: check the code of the project";
+/** The commit of what the tool writes: the next update is known by it in the history. */
+export const TOOL_MESSAGE = "chore: code of the tool";
+
+/**
+ * The subjects that tell the code of the tool in the history of a project: the French ones are
+ * those of the projects made before the tool spoke English.
+ */
+export const TOOL_SUBJECTS = [
+  TOOL_MESSAGE,
+  STARTER_MESSAGE,
+  "chore: code de l'outil",
+  "chore: monorepo de départ",
+];
 const MIGRATION_MESSAGE = "chore: first database migration";
+const LOCKFILE_MESSAGE = "chore: package versions";
+
+/** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
+const isFormatted = (path: string) =>
+  /\.([cm]?[tj]sx?|json[c5]?|s?css|less|html|vue|md|ya?ml|toml|graphql|gql)$/.test(path) &&
+  !path.startsWith("packages/db/migrations/") &&
+  !/(^|\/)pnpm-lock\.yaml$/.test(path);
+
+type FormatSettings = { options: FormatConfig; ignored: string[] };
 
 type Row = typeof repositoriesTable.$inferSelect;
+
+export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
+  ["api", "tooling/rspack-config/package.json"],
+  ["database", "packages/db/package.json"],
+  ["engine", "packages/workflow/package.json"],
+  ["users", "packages/db/src/roles.ts"],
+  ["github", CI_FILES.github],
+  ["gitlab", CI_FILES.gitlab],
+];
 
 /** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */
 const conventionOf = (row: Row): CommitConvention =>
@@ -93,6 +131,29 @@ const hostOf = (row: Row) =>
  * token, sealed. Every action goes through the executor's closed list; the token goes with the
  * one request that needs it.
  */
+/** A file a new application writes, as a draft holds it: on the head unless said otherwise. */
+interface ApplicationFile {
+  path: string;
+  content: string;
+  base?: string;
+  baseSha: string | null;
+  previous?: string | null;
+}
+
+const created = ({ path, content }: { path: string; content: string }): ApplicationFile => ({
+  path,
+  content,
+  baseSha: null,
+});
+
+async function piecesShown(read: ReadShown) {
+  const found: Piece[] = [];
+  for (const [piece, path] of PIECE_MARKS) {
+    if (await read(path)) found.push(piece);
+  }
+  return found;
+}
+
 @Injectable()
 export class RepositoryService {
   private readonly logger = new Logger(RepositoryService.name);
@@ -114,7 +175,7 @@ export class RepositoryService {
       .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId));
-    if (!project) throw new NotFoundException("No such project");
+    if (!project) throw refuse.notFound("no_such_project", "No such project");
     return project;
   }
 
@@ -252,7 +313,7 @@ export class RepositoryService {
     projectId: string,
     app: { id: string; port: number; kind: string },
     others: readonly string[],
-    branch?: string,
+    on?: { branch: string; read: ReadShown },
   ) {
     try {
       // As the starter names the monorepo: the project's name, or its identifier when that gives none.
@@ -263,17 +324,25 @@ export class RepositoryService {
         if (model === undefined) {
           throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
         }
-        return guestApplicationFiles(title, model, app).map((file) => ({ ...file, baseSha: null }));
+        return guestApplicationFiles(title, model, app).map((file) => created(file));
       }
-      const piece =
-        branch === undefined ? undefined : await this.apiPieceFiles(projectId, branch, title, app);
-      return (
-        piece ??
-        (await applicationFiles(title, app, others, { base: this.base })).map((file) => ({
-          ...file,
-          baseSha: null,
-        }))
-      );
+      // As the branch is shown: a piece still in drafts is there.
+      const pieces = on === undefined ? undefined : await piecesShown(on.read);
+      if (on !== undefined && pieces !== undefined && !pieces.includes("api")) {
+        return await this.apiPieceFiles(projectId, on, title, app, pieces);
+      }
+      const files = await applicationFiles(title, app, others, { base: this.base }, pieces);
+      if (on !== undefined) {
+        // As an update writes them: without the order of the tests, which is the project's.
+        const own = await this.toolFiles(title, [app], pieces);
+        const folder = `apps/${app.id}/`;
+        await this.recordToolAdditions(
+          projectId,
+          on.branch,
+          own.filter((file) => file.path.startsWith(folder)),
+        );
+      }
+      return files.map((file) => created(file));
     } catch (error) {
       if (error instanceof DefinitionError) {
         throw new ExecutorError(400, "invalid", error.message);
@@ -283,53 +352,114 @@ export class RepositoryService {
   }
 
   /**
+   * Keeps what the tool adds to a branch, as it wrote it, for the next update of its code (ADR
+   * 0030). Without it the update only asks about more files, so its failure stops nothing.
+   */
+  async recordToolAdditions(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string; before?: string | undefined }[],
+  ) {
+    if (files.length === 0) return;
+    await bestEffort(this.logger, `Code added to ${projectId} not recorded`, () =>
+      this.executor.recordToolAdditions(projectId, {
+        branch,
+        email: PLATFORM_AUTHOR.email,
+        subjects: TOOL_SUBJECTS,
+        author: PLATFORM_AUTHOR,
+        files: files.map(({ path, content, before }) => ({
+          path,
+          content,
+          ...(before === undefined ? {} : { before }),
+        })),
+      }),
+    );
+  }
+
+  /** The pieces a branch has (ADR 0025), each known by a file it always brings. */
+  async piecesOn(projectId: string, branch: string): Promise<Piece[]> {
+    const found = await Promise.all(
+      PIECE_MARKS.map(async ([piece, path]) => {
+        try {
+          await this.executor.file(projectId, branch, path);
+          return [piece];
+        } catch (error) {
+          if (error instanceof ExecutorError && error.problem === "not_found") return [];
+          throw error;
+        }
+      }),
+    );
+    return found.flat();
+  }
+
+  /**
    * The first application of a project whose branch has no API piece (a core alone, ADR 0025) also
    * brings the files of that piece: those the project lacks, and the shared ones it has not
-   * changed. One changed by hand is not merged yet: a 409 names it. Undefined where the branch has
-   * the piece already.
+   * changed. One changed by hand is not merged yet: a 409 names it.
    */
   private async apiPieceFiles(
     projectId: string,
-    branch: string,
+    { branch, read }: { branch: string; read: ReadShown },
     title: string,
     app: { id: string; port: number },
-  ) {
-    const exists = async (path: string) => {
-      try {
-        await this.executor.file(projectId, branch, path);
-        return true;
-      } catch (error) {
-        if (error instanceof ExecutorError && error.problem === "not_found") return false;
-        throw error;
-      }
-    };
-    if (await exists("tooling/rspack-config/package.json")) return undefined;
-    const pieces: Piece[] = [];
-    if (await exists("packages/db/package.json")) pieces.push("database");
-    if (await exists("packages/workflow/package.json")) pieces.push("engine");
+    pieces: readonly Piece[],
+  ): Promise<ApplicationFile[]> {
     const files = await pieceFiles(title, "api", { pieces }, [app], { base: this.base });
-    const written: { path: string; content: string; baseSha: string | null }[] = [];
-    for (const file of files) {
-      let baseSha: string | null = null;
-      if (file.before !== undefined) {
-        const now = await this.executor.file(projectId, branch, file.path);
-        baseSha = now.sha;
-        if (now.content !== file.before) {
-          throw new ExecutorError(
-            409,
-            "file_exists",
-            `${file.path} was changed since the project was made: the API piece cannot be added to it`,
-          );
-        }
+    const written: ApplicationFile[] = [];
+    for (const { path, content, before } of files) {
+      if (before === undefined) {
+        written.push(created({ path, content }));
+        continue;
       }
-      written.push({ path: file.path, content: file.content, baseSha });
+      const now = await read(path);
+      if (now?.content !== before) {
+        throw new ExecutorError(
+          409,
+          "file_exists",
+          `${path} was changed since the project was made: the API piece cannot be added to it`,
+          undefined,
+          path,
+        );
+      }
+      written.push({ ...now, path, content });
     }
+    await this.recordToolAdditions(projectId, branch, files);
     return written;
   }
 
-  /** What the tool writes today for a monorepo it named `title`, with these applications (K2). */
-  toolFiles(title: string, apps: readonly { id: string; port: number }[]) {
-    return toolFiles(title, apps, { base: this.base });
+  /**
+   * The files of a monorepo with these applications and these pieces, by path: each application
+   * as `applicationFiles` writes it, its tests after those of the ones before.
+   */
+  async filesOf(
+    title: string,
+    apps: readonly { id: string; port: number }[],
+    pieces: readonly Piece[],
+  ) {
+    const options = { base: this.base };
+    const [first, ...others] = apps;
+    const files = await toolFiles(title, first ? [first] : [], options, pieces);
+    const all = new Map(files.map((file) => [file.path, file.content]));
+    const before = first ? [first.id] : [];
+    for (const app of others) {
+      for (const file of await applicationFiles(title, app, before, options, pieces)) {
+        all.set(file.path, file.content);
+      }
+      before.push(app.id);
+    }
+    return all;
+  }
+
+  /**
+   * What the tool writes today for a monorepo it named `title`, with these applications and these
+   * pieces (K2).
+   */
+  toolFiles(
+    title: string,
+    apps: readonly { id: string; port: number }[],
+    pieces?: readonly Piece[],
+  ) {
+    return toolFiles(title, apps, { base: this.base }, pieces);
   }
 
   /**
@@ -364,10 +494,11 @@ export class RepositoryService {
           // application brings the API piece with it.
           const app = await this.starterApp(projectId);
           coreOnly = app === undefined;
+          const ci = body.remote?.ci ? [body.remote.ci] : [];
           files =
             app === undefined
-              ? await projectFiles(title, { pieces: [] }, { base: this.base })
-              : await starterFiles(title, app, { base: this.base });
+              ? await projectFiles(title, { pieces: ci }, { base: this.base })
+              : await starterFiles(title, app, { base: this.base }, ci);
         } catch (error) {
           if (error instanceof DefinitionError) {
             throw new ExecutorError(400, "invalid", error.message);
@@ -428,19 +559,25 @@ export class RepositoryService {
         }
         return made!;
       });
+      if (body.start === "empty") {
+        // Its lockfile, which the Dockerfile of its applications and its CI need (ADR 0072):
+        // written first, so that the migration below is committed on top of it.
+        await bestEffort(this.logger, `Lockfile of ${projectId} not started`, () =>
+          this.executor.startLockfile(projectId, {
+            branch: body.defaultBranch,
+            message: LOCKFILE_MESSAGE,
+            author: PLATFORM_AUTHOR,
+            token: body.remote?.token,
+          }),
+        );
+      }
       if (body.start === "empty" && !coreOnly) {
         // The first migration of its tables, as pnpm bootstrap writes it on a developer's
         // machine: the executor writes it with the project's own drizzle-kit, and commits it
         // after the starter, in the background. Dev needs it to build. Answered once the job
         // is started, not done: the page that made the project follows its install at once.
         await bestEffort(this.logger, `First migration of ${projectId} not started`, () =>
-          this.executor.startMigrations(projectId, {
-            branch: body.defaultBranch,
-            name: "init",
-            message: MIGRATION_MESSAGE,
-            author: PLATFORM_AUTHOR,
-            token: body.remote?.token,
-          }),
+          this.startFirstMigration(projectId, body.defaultBranch, body.remote?.token),
         );
       }
       return this.view(await this.recognizeQuietly(row), workspace);
@@ -452,7 +589,7 @@ export class RepositoryService {
       }
       await this.executor.deleteWorkspace(projectId).catch(() => undefined);
       // The project went meanwhile, and its workspace with it.
-      if (isForeignKeyViolation(error)) throw new NotFoundException("No such project");
+      if (isForeignKeyViolation(error)) throw refuse.notFound("no_such_project", "No such project");
       throw error;
     }
   }
@@ -463,7 +600,11 @@ export class RepositoryService {
     if (row.remoteUrl !== null) {
       throw new ExecutorError(409, "has_remote", "The project has a remote repository already");
     }
-    const workspace = await this.executor.linkRemote(projectId, remote);
+    const { ci, ...address } = remote;
+    const workspace = await this.executor.linkRemote(projectId, {
+      ...address,
+      ...(ci && (await this.ciCommit(projectId, ci))),
+    });
     const [updated] = await this.db
       .update(repositoriesTable)
       .set({
@@ -474,6 +615,38 @@ export class RepositoryService {
       .where(eq(repositoriesTable.projectId, projectId))
       .returning();
     return this.view(await this.recognizeQuietly(updated!), workspace);
+  }
+
+  /**
+   * The commit that gives the main branch the CI asked for, none if it has one. The executor makes
+   * it with the push of the link, and drops it if the remote turns that push down.
+   */
+  private async ciCommit(projectId: string, ci: keyof typeof CI_FILES) {
+    const { defaultBranch } = await this.executor.describeWorkspace(projectId);
+    const pieces = await this.piecesOn(projectId, defaultBranch);
+    if (pieces.includes(ci)) return undefined;
+    const { path, content } = ciFile(ci, pieces, { base: this.base });
+    return {
+      commit: { message: CI_MESSAGE, author: PLATFORM_AUTHOR, changes: [{ path, content }] },
+    };
+  }
+
+  /** Forgets the remote of a project: its address, its token and its host. The code stays. */
+  async unlinkRemote(projectId: string) {
+    this.withRemote(await this.existing(projectId));
+    const workspace = await this.executor.unlinkRemote(projectId);
+    const [updated] = await this.db
+      .update(repositoriesTable)
+      .set({
+        remoteUrl: null,
+        ...this.sealed(projectId, "", undefined),
+        fetchedAt: null,
+        host: null,
+        hostChosen: false,
+      })
+      .where(eq(repositoriesTable.projectId, projectId))
+      .returning();
+    return this.view(updated!, workspace);
   }
 
   /**
@@ -621,6 +794,28 @@ export class RepositoryService {
     return this.view(updated, workspace);
   }
 
+  /**
+   * Whether the remote answers with the token kept, asked now: a refusal of the remote is a state
+   * to show, not a failure of the request. The executor down still fails it.
+   */
+  async connection(projectId: string): Promise<RepositoryConnection> {
+    const row = this.withRemote(await this.existing(projectId));
+    const checkedAt = new Date().toISOString();
+    try {
+      await this.executor.checkRemote(projectId, this.token(row));
+      return { state: "connected", checkedAt };
+    } catch (error) {
+      if (!(error instanceof ExecutorError)) throw error;
+      // A token that no longer opens is one to replace, as one the remote refuses.
+      if (error.problem === "remote_auth") return { state: "auth", checkedAt };
+      if (error.problem === "remote_unreachable") return { state: "unreachable", checkedAt };
+      if (error.problem === "remote_failed" || error.problem === "remote_refused") {
+        return { state: "failed", checkedAt };
+      }
+      throw error;
+    }
+  }
+
   /** Commits changes on a branch, and pushes them with the token kept. */
   async commit(projectId: string, input: ExecutorCommit) {
     const row = await this.existing(projectId);
@@ -656,6 +851,56 @@ export class RepositoryService {
       ...(hints.length > 0 ? { hints } : {}),
       ...(repair ? { repair } : {}),
       ...(remove ? { remove } : {}),
+    });
+  }
+
+  /**
+   * Writes the first migration of a project again before Dev deploys `devBranch`: its build needs
+   * one, and no commit of a table may come to write it (#1154). Nothing while a job runs, once one
+   * passed, or once the branch has a migration. With no job kept, as after a restart of the
+   * executor (#1192), only for a database in a repository the tool made.
+   */
+  async retryFirstMigration(projectId: string, devBranch: string) {
+    const { branches, defaultBranch } = await this.executor.describeWorkspace(projectId);
+    // Dev's own branch is made from the default one by its first deploy, built or not.
+    const branch = branches.some((known) => known.name === devBranch) ? devBranch : defaultBranch;
+    const { jobs } = await this.executor.jobs(projectId, undefined, "migrations");
+    const tried = jobs.filter((job) => job.branch === branch || job.branch === defaultBranch);
+    if (tried.some((job) => job.status !== "failed")) return;
+    if (await this.has(projectId, branch, "packages/db/migrations")) return;
+    if (tried.length === 0 && !(await this.toolMadeDatabase(projectId, branch))) return;
+    await this.startFirstMigration(projectId, branch, this.token(await this.existing(projectId)));
+  }
+
+  /** Whether the branch has the database of the tool, in a repository the tool wrote. */
+  private async toolMadeDatabase(projectId: string, branch: string) {
+    if (!(await this.piecesOn(projectId, branch)).includes("database")) return false;
+    const { commit } = await this.executor.toolCode(projectId, {
+      branch,
+      email: PLATFORM_AUTHOR.email,
+      subjects: TOOL_SUBJECTS,
+    });
+    return commit !== null;
+  }
+
+  /** Whether a folder is on a branch. */
+  private async has(projectId: string, branch: string, folder: string) {
+    try {
+      await this.executor.tree(projectId, branch, folder);
+      return true;
+    } catch (error) {
+      if (error instanceof ExecutorError && error.statusCode === 404) return false;
+      throw error;
+    }
+  }
+
+  private startFirstMigration(projectId: string, branch: string, token: string | undefined) {
+    return this.executor.startMigrations(projectId, {
+      branch,
+      name: "init",
+      message: MIGRATION_MESSAGE,
+      author: PLATFORM_AUTHOR,
+      token,
     });
   }
 
@@ -723,6 +968,11 @@ export class RepositoryService {
     return this.executor.index(projectId, branch);
   }
 
+  async commitDates(projectId: string, shas: string[]) {
+    await this.existing(projectId);
+    return this.executor.commitDates(projectId, shas);
+  }
+
   async versionHistory(projectId: string, branch: string, slug: string) {
     await this.existing(projectId);
     return this.executor.versionHistory(projectId, branch, slug);
@@ -740,7 +990,7 @@ export class RepositoryService {
    */
   async format(projectId: string, body: z.output<typeof formatFileSchema>) {
     await this.existing(projectId);
-    const options = await this.formatOptions(projectId, body.branch);
+    const { options } = await this.formatSettings(projectId, body.branch);
     let { code, errors } = await this.formatter.format(body.path, body.content, options);
     if (errors[0]?.startsWith("Failed to parse configuration")) {
       // Settings the formatter refuses: its own, as for settings that are not JSON.
@@ -759,20 +1009,56 @@ export class RepositoryService {
     return { content: code };
   }
 
-  /** The settings of the formatter on a branch, those that say how to write a file. */
-  private async formatOptions(projectId: string, branch: string): Promise<FormatConfig> {
+  /**
+   * The changes as the project's formatter leaves them, so that the branch passes the
+   * `format:check` of its CI, whoever wrote them: the editor, the API or the tool. A file that
+   * cannot be formatted is committed as it is, and so is what the formatter does not read: bytes,
+   * the lockfile and the migrations, which the project's settings leave out.
+   */
+  async formatChanges<Change extends { path: string; content: string | null; encoding?: string }>(
+    projectId: string,
+    branch: string,
+    changes: Change[],
+  ): Promise<Change[]> {
+    let settings: Promise<FormatSettings> | undefined;
+    return Promise.all(
+      changes.map(async (change) => {
+        const { path, content, encoding } = change;
+        if (content === null || encoding === "base64" || !isFormatted(path)) return change;
+        try {
+          settings ??= this.formatSettings(projectId, branch);
+          const { options, ignored } = await settings;
+          if (isIgnored(path, ignored)) return change;
+          const { code, errors } = await this.formatter.format(path, content, options);
+          return errors.length > 0 ? change : { ...change, content: code };
+        } catch (error) {
+          this.logger.warn(`${path} of ${projectId} not formatted: ${messageOf(error)}`);
+          return change;
+        }
+      }),
+    );
+  }
+
+  /**
+   * The settings of the formatter on a branch: those that say how to write a file, and the paths
+   * it leaves out.
+   */
+  private async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
     let text: string | null;
     try {
       text = (await this.executor.file(projectId, branch, ".oxfmtrc.json")).content;
     } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") return {};
+      if (error instanceof ExecutorError && error.problem === "not_found") {
+        return { options: {}, ignored: [] };
+      }
       throw error;
     }
+    const ignored = ignorePatternsOf(text ?? undefined);
     try {
-      return formatOptionsOf(text ?? undefined);
+      return { options: formatOptionsOf(text ?? undefined), ignored };
     } catch {
       // Settings that do not read: the formatter's own, rather than no formatting at all.
-      return {};
+      return { options: {}, ignored };
     }
   }
 

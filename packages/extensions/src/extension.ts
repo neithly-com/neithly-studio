@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
+import { HOOK_POINT } from "./plan";
 
 /**
  * An extension (ADR 0036, 0051): a folder whose `extension.json` says its kind, then what that kind
@@ -101,6 +102,7 @@ const label = z.object({ en: z.string().min(1).max(80), fr: z.string().min(1).ma
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 /** The oldest version of the tool an extension needs: the tool's versions are dates. */
 const ENGINE = /^>=\s*v?(\d{4})\.(\d{2})\.(\d{2})$/;
+const engine = z.string().regex(ENGINE, "A version of the tool, as >=YYYY.MM.DD");
 
 /**
  * A setting asked at install (ADR 0051). Only a boolean or a choice changes the plan; a string, a
@@ -195,7 +197,9 @@ const common = {
   engines: z
     .object({
       /** The oldest version of the tool that can install it: `>=2026.12.20` (versions are dates). */
-      nocode: z.string().regex(ENGINE, "A version of the tool, as >=YYYY.MM.DD").optional(),
+      "neithly-studio": engine.optional(),
+      /** The key before the rename: still read, by `toolEngine`. */
+      nocode: engine.optional(),
       /** The version of the plan format its plans follow. */
       plan: z
         .string()
@@ -213,6 +217,8 @@ const common = {
       routes: z.array(z.string().regex(/^(GET|POST|PUT|PATCH|DELETE) \/\S*$/)).optional(),
       env: z.array(z.string().regex(ENV_NAME)).optional(),
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
+      /** The hook points it plugs into, by name (ADR 0076). */
+      hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
     })
     .optional(),
 };
@@ -332,7 +338,7 @@ export type Extension = z.infer<typeof extensionSchema>;
 
 /**
  * The kind an extension of kind `app-kind` brings. It is never told by its dependencies: a folder
- * is of it only when its `package.json` names it (`"nocode": { "kind": "<id>" }`).
+ * is of it only when its `package.json` names it (`"neithly-studio": { "kind": "<id>" }`).
  */
 export function kindOfExtension(extension: Extension): AppKind {
   if (extension.kind !== "app-kind")
@@ -358,3 +364,11 @@ export function issuesOf(error: z.ZodError): string {
     )
     .join("; ");
 }
+
+/** The version of the tool `engines` asks for, under its key or the one before the rename. */
+export const toolEngine = (
+  engines: { "neithly-studio"?: string | undefined; nocode?: string | undefined } | undefined,
+) => {
+  const OLD_engine = engines?.nocode;
+  return engines?.["neithly-studio"] ?? OLD_engine;
+};

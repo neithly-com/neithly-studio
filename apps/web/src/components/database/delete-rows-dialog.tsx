@@ -3,11 +3,17 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { type Pointing, pointingSaid, refuses } from "#src/components/database/pointing-rows";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DialogShell } from "#src/components/ui/dialog";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { cn } from "#src/lib/utils";
 
 /**
  * The red of a destructive button on a dialog, a little lighter in the dark theme, as the other
@@ -47,7 +53,7 @@ export function DeleteRowsDialog({
   /** Shows the rows that point at the one deleted, in their table. */
   onShow: (pointing: Pointing) => void;
 }) {
-  const { t } = useTranslation(["database", "common"]);
+  const { t } = useTranslation(["database", "common", "shell"]);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [wasOpen, setWasOpen] = useState(open);
@@ -77,34 +83,42 @@ export function DeleteRowsDialog({
       onOpenChange={(next) => {
         if (!sending) onOpenChange(next);
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-3 p-5"
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        <Trans
-          t={t}
-          i18nKey="delete.title"
-          values={{ count, table }}
-          components={{ code: <span className="font-mono" /> }}
-        />
-      </Dialog.Title>
-      <Dialog.Description render={<div />} className="flex flex-col gap-2 text-sm">
-        <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
-          {keys.slice(0, NAMED).map((key) => (
-            <li key={key} className="truncate" title={key}>
-              {key}
-            </li>
-          ))}
-          {count > NAMED && (
-            <li className="font-sans">{t("delete.more", { count: count - NAMED })}</li>
-          )}
-        </ul>
+      <ConfirmHeading
+        title={
+          <Trans
+            t={t}
+            i18nKey="delete.title"
+            values={{ count, table }}
+            components={{ code: <span className="font-mono" /> }}
+          />
+        }
+      />
+      <Consequences>
+        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+          {[
+            <span key="keys" className="flex flex-col gap-0.5 font-mono text-xs">
+              {keys.slice(0, NAMED).map((key) => (
+                <CutText key={key} className="truncate" title={key}>
+                  {key}
+                </CutText>
+              ))}
+              {count > NAMED && (
+                <span className="font-sans">{t("delete.more", { count: count - NAMED })}</span>
+              )}
+            </span>,
+            t("delete.forGood", { count, environment }),
+          ]}
+        </Consequence>
         {pointing === undefined ? (
-          <p className="text-muted-foreground">{t("delete.looking", { count })}</p>
+          <p className="px-1 text-sm text-muted-foreground">{t("delete.looking", { count })}</p>
         ) : (
           pointing.map((item) => (
-            <p
+            <Consequence
               key={`${item.table}:${item.columns.join(",")}`}
-              className={cn(refuses(item) && "text-destructive")}
+              tone={refuses(item) ? "lost" : "warning"}
+              alert={refuses(item)}
             >
               {pointingSaid(item, count)}
               {item.value !== undefined && (
@@ -115,17 +129,16 @@ export function DeleteRowsDialog({
                   </button>
                 </>
               )}
-            </p>
+            </Consequence>
           ))
         )}
-        <p>{t("delete.forGood", { count, environment })}</p>
-      </Dialog.Description>
+      </Consequences>
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -137,7 +150,7 @@ export function DeleteRowsDialog({
         >
           <Trash2 aria-hidden /> {sending ? t("delete.deleting") : t("delete.confirm", { count })}
         </Button>
-      </div>
+      </ConfirmActions>
     </DialogShell>
   );
 }

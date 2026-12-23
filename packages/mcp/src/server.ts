@@ -5,6 +5,8 @@ import type { Api, Query } from "#src/api";
 import { registerCodeTools } from "#src/code-tools";
 import { registerElementTools } from "#src/element-tools";
 import { buildGuide } from "#src/guide";
+import { registerOperateTools } from "#src/operate-tools";
+import { registerProjectTools } from "#src/project-tools";
 import { respond } from "#src/respond";
 
 const id = z.uuid();
@@ -20,6 +22,9 @@ type Input = Record<string, string | number | undefined>;
 /** A required argument: the schema of the tool already made sure it is there. */
 const at = (input: Input, key: string) => String(input[key]);
 
+/** The steps of a run `get_run` reads in full: a loop can make thousands. */
+const STEPS_READ = 50;
+
 const projectPath = (project: string) => `/projects/${project}`;
 const environmentPath = (project: string, environment: string) =>
   `${projectPath(project)}/environments/${environment}`;
@@ -27,11 +32,11 @@ const environmentPath = (project: string, environment: string) =>
 /**
  * The tools of the server (ADR 0050): each one reads one route of the API and gives its answer
  * as JSON. The read tools say so to the client (`readOnlyHint`); the account of its API key
- * sets what they may read. The write tools exist only with `writes` (NOCODE_ALLOW_WRITES), and
+ * sets what they may read. The write tools exist only with `writes` (NEITHLY_STUDIO_ALLOW_WRITES), and
  * the API still refuses them to a reader.
  */
 export function createServer(api: Api, { writes = false }: { writes?: boolean } = {}) {
-  const server = new McpServer({ name: "nocode", version: "0.1.0" });
+  const server = new McpServer({ name: "neithly-studio", version: "0.1.0" });
 
   function read(
     name: string,
@@ -94,13 +99,27 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
     { projectId, environmentId },
     (input) => [`${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/workflows`],
   );
-  read(
+  server.registerTool(
     "list_routes",
-    "Lists the routes an API of an environment serves: what each takes, gives and is for. Example: {projectId, environmentId, applicationId}.",
-    { projectId, environmentId, applicationId },
-    (input) => [
-      `${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/applications/${at(input, "applicationId")}/routes`,
-    ],
+    {
+      description:
+        "Lists the routes an API of an environment serves: what each takes, gives and is for. Those of the application only, unless `system` is true (the admin and health routes every API has). Example: {projectId, environmentId, applicationId}.",
+      inputSchema: {
+        projectId,
+        environmentId,
+        applicationId,
+        system: z.boolean().optional().describe("Also the routes every API of the tool has"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) =>
+      respond(async () => {
+        const answer = (await api.get(
+          `${environmentPath(input.projectId, input.environmentId)}/applications/${input.applicationId}/routes`,
+        )) as { routes?: { system?: boolean }[] };
+        if (input.system === true || !answer.routes) return answer;
+        return { ...answer, routes: answer.routes.filter((route) => route.system !== true) };
+      }),
   );
   read(
     "list_runs",
@@ -122,13 +141,33 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
       return [`${environmentPath(String(projectId), String(environmentId))}/runs`, query];
     },
   );
-  read(
+  server.registerTool(
     "get_run",
-    "Reads one run: its workflow, its status, and its steps with their results or their error. Example: {projectId, environmentId, runId}.",
-    { projectId, environmentId, runId: id.describe("The id of the run, from list_runs") },
-    (input) => [
-      `${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/runs/${at(input, "runId")}`,
-    ],
+    {
+      description: `Reads one run: its workflow, its status, and its steps, each with what it was given, what it returned or its error (the first ${STEPS_READ} steps). Example: {projectId, environmentId, runId}.`,
+      inputSchema: {
+        projectId,
+        environmentId,
+        runId: id.describe("The id of the run, from list_runs"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) =>
+      respond(async () => {
+        const path = `${environmentPath(input.projectId, input.environmentId)}/runs/${input.runId}`;
+        const answer = (await api.get(path)) as { steps?: { key: string }[] };
+        if (!answer.steps) return answer;
+        // The run lists its steps without what they hold: each is read by its key.
+        const steps = await Promise.all(
+          answer.steps.map((step, index) =>
+            index < STEPS_READ
+              ? // A step that cannot be read stays as the run lists it: the others are still wanted.
+                api.get(`${path}/steps/${encodeURIComponent(step.key)}`).catch(() => step)
+              : Promise.resolve(step),
+          ),
+        );
+        return { ...answer, steps };
+      }),
   );
   read(
     "read_logs",
@@ -213,9 +252,9 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   const guide = buildGuide();
   server.registerResource(
     "build-an-app-guide",
-    "nocode://guide/build-an-app",
+    "neithly-studio://guide/build-an-app",
     {
-      title: "Building an app with nocode",
+      title: "Building an app with Neithly Studio",
       description:
         "How a project is laid out, the loop to follow, the conventions of workflows and tables, and what the editor's checks reject. Read it before writing code.",
       mimeType: "text/markdown",
@@ -227,7 +266,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
     "get_guide",
     {
       description:
-        "Returns the guide to build an app with this tool (also the resource nocode://guide/build-an-app): the project layout, the loop to follow, the conventions of workflows and tables with examples, and what the editor's checks reject. Read it first, before writing any code.",
+        "Returns the guide to build an app with this tool (also the resource neithly-studio://guide/build-an-app): the project layout, the loop to follow, the conventions of workflows and tables with examples, and what the editor's checks reject. Read it first, before writing any code.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => ({ content: [{ type: "text" as const, text: guide }] }),
@@ -235,6 +274,8 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
 
   registerCodeTools(server, api, { writes });
   registerElementTools(server, api, { writes });
+  registerProjectTools(server, api, { writes });
+  registerOperateTools(server, api, { writes });
 
   return server;
 }

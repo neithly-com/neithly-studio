@@ -13,6 +13,13 @@ import {
 const deps = (...names: string[]) => new Set(names);
 
 describe("detectKind", () => {
+  // As the tool writes it while the project has no engine: `vite` comes with its tests.
+  it("reads an API of the tool with no engine as an API, not as a site", () => {
+    expect(detectKind("package.json", deps("@nestjs/core", "@repo/env", "vite"))?.id).toBe(
+      "nestjs",
+    );
+  });
+
   it("recognises an API of the tool by NestJS and the engine", () => {
     expect(detectKind("package.json", deps("@nestjs/core", "@repo/workflow", "zod"))?.id).toBe(
       "nestjs",
@@ -97,10 +104,12 @@ const kinds = [...APP_KINDS, fastapi];
 describe("kindOfManifest", () => {
   it("takes the kind a manifest names, before its dependencies", () => {
     expect(
-      kindOfManifest({ nocode: { kind: "fastapi" }, scripts: { dev: "uv run" } }, kinds)?.id,
+      kindOfManifest({ "neithly-studio": { kind: "fastapi" }, scripts: { dev: "uv run" } }, kinds)
+        ?.id,
     ).toBe("fastapi");
     expect(
-      kindOfManifest({ nocode: { kind: "vite" }, dependencies: { "@nestjs/core": "12" } })?.id,
+      kindOfManifest({ "neithly-studio": { kind: "vite" }, dependencies: { "@nestjs/core": "12" } })
+        ?.id,
     ).toBe("vite");
   });
 
@@ -110,8 +119,8 @@ describe("kindOfManifest", () => {
       devDependencies: { "@repo/workflow": "*" },
     };
     expect(kindOfManifest(nest)?.id).toBe("nestjs");
-    expect(kindOfManifest({ ...nest, nocode: { kind: "flutter" } })?.id).toBe("nestjs");
-    expect(kindOfManifest({ ...nest, nocode: "fastapi" })?.id).toBe("nestjs");
+    expect(kindOfManifest({ ...nest, "neithly-studio": { kind: "flutter" } })?.id).toBe("nestjs");
+    expect(kindOfManifest({ ...nest, "neithly-studio": "fastapi" })?.id).toBe("nestjs");
   });
 
   it("never takes a guest by its dependencies alone", () => {
@@ -119,6 +128,13 @@ describe("kindOfManifest", () => {
   });
 
   it("knows only the guests of the extensions it is given", () => {
-    expect(kindOfManifest({ nocode: { kind: "fastapi" } })).toBeUndefined();
+    expect(kindOfManifest({ "neithly-studio": { kind: "fastapi" } })).toBeUndefined();
+  });
+});
+
+describe("an app made before the rename to Neithly Studio", () => {
+  it("is of the kind its package.json names under the old key", () => {
+    const OLD_manifest = { nocode: { kind: "fastapi" }, scripts: { dev: "uv run" } };
+    expect(kindOfManifest(OLD_manifest, kinds)?.id).toBe("fastapi");
   });
 });

@@ -8,8 +8,9 @@ import { page as browser, userEvent } from "vitest/browser";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { setPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
-import { giveUpDraft, renderApp } from "#src/testing";
+import { giveUpDraft, pick, renderApp } from "#src/testing";
 import {
+  asCode,
   AT,
   BILL_ORDER,
   CHARGE,
@@ -58,7 +59,7 @@ describe("the settings and the documentation of a workflow (V2-workflow-reglages
       [...fields.element().querySelectorAll("tbody tr")].map((row) => row.textContent);
     await expect.poll(names, SOON).toEqual(["order_id", "amount"]);
 
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('trigger: { type: "event", event: orderShippedEvent.name },');
@@ -494,32 +495,44 @@ ${shape}
     const popover = screen.getByRole("dialog", { name: "Contraintes · gift" });
     const add = popover.getByRole("button", { name: "Contrainte en code" });
     // Échap gives the new rule up, and only it: the popover stays, nothing is written.
+    // One click makes the block with its two fields (R25): no field to open first.
     await add.click();
-    const check = popover.getByRole("textbox", { name: "Nouvelle contrainte en code" });
+    const block = popover.getByRole("group", { name: "Nouvelle contrainte en code" });
+    const check = block.getByRole("textbox", { name: "Vérification" });
     await expect.element(check).toHaveFocus();
+    await expect.element(block.getByRole("textbox", { name: "Message" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    await expect.element(check).not.toBeInTheDocument();
+    await expect.element(block).not.toBeInTheDocument();
     await expect.element(add).toHaveFocus();
     expect(served.formatRequests).toBe(0);
 
-    // Written on Entrée, before how the field is given; the focus back on the button.
+    // A block left empty writes nothing: the code stays as it is.
     await add.click();
-    await check.fill("(gift) => gift");
+    await block.getByRole("textbox", { name: "Message" }).fill("Seul");
+    await userEvent.keyboard("{Enter}");
+    expect(served.formatRequests).toBe(0);
+    await block.getByRole("button", { name: "Abandonner la nouvelle contrainte" }).click();
+    await expect.element(block).not.toBeInTheDocument();
+
+    // Written on Entrée, as the body of a function of value; the focus back on the button.
+    await add.click();
+    await check.fill("value");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("gift: z.boolean().refine((gift) => gift),");
+      .toContain("gift: z.boolean().refine((value) => value),");
     const rule = popover.getByRole("group", { name: "Contrainte 1 · refine" });
+    // Shown without its `(value) =>`.
     await expect
       .element(rule.getByRole("textbox", { name: "Vérification" }), SOON)
-      .toHaveValue("(gift) => gift");
+      .toHaveValue("value");
     await expect.element(add).toHaveFocus();
     // Its message, given after.
     await rule.getByRole("textbox", { name: "Message" }).fill("Un cadeau seulement");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('gift: z.boolean().refine((gift) => gift, "Un cadeau seulement"),');
+      .toContain('gift: z.boolean().refine((value) => value, "Un cadeau seulement"),');
     await expect.element(fields.getByText("code : refine"), SOON).toBeVisible();
     // Read again, the message is what the code says: Échap closes the popover. Before, it would put
     // the message back.
@@ -530,13 +543,17 @@ ${shape}
     // On all the fields: under the table, after the schema.
     const whole = screen.getByRole("group", { name: "Contraintes sur l'ensemble" });
     await whole.getByRole("button", { name: "Contrainte sur l'ensemble" }).click();
-    await whole
-      .getByRole("textbox", { name: "Nouvelle contrainte sur l'ensemble" })
-      .fill("(input) => input.to > input.from");
+    const all = whole.getByRole("group", { name: "Nouvelle contrainte sur l'ensemble" });
+    // Its check completes value, then the fields of the schema.
+    await all.getByRole("textbox", { name: "Vérification" }).fill("value.");
+    await expect.element(screen.getByRole("option", { name: "from", exact: true })).toBeVisible();
+    await screen.getByRole("option", { name: "to", exact: true }).click();
+    await all.getByRole("textbox", { name: "Vérification" }).fill("value.to > value.from");
+    await all.getByRole("textbox", { name: "Message" }).fill("La fin suit le début");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("}).refine((input) => input.to > input.from);");
+      .toContain('}).refine((value) => value.to > value.from, "La fin suit le début");');
     await expect
       .element(
         screen
@@ -544,7 +561,7 @@ ${shape}
           .getByRole("textbox", { name: "Vérification" }),
         SOON,
       )
-      .toHaveValue("(input) => input.to > input.from");
+      .toHaveValue("value.to > value.from");
   });
 
   it("says why a rule in code cannot be written, and writes nothing (G3)", async () => {
@@ -572,7 +589,9 @@ ${shape}
 
     // A new rule that is no expression: said, its field kept to be corrected.
     await popover.getByRole("button", { name: "Contrainte en code" }).click();
-    const added = popover.getByRole("textbox", { name: "Nouvelle contrainte en code" });
+    const added = popover
+      .getByRole("group", { name: "Nouvelle contrainte en code" })
+      .getByRole("textbox", { name: "Vérification" });
     await added.fill("a; b");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -822,18 +841,18 @@ ${shape}
     expect(popover.getByRole("textbox").query()).toBeNull();
   });
 
-  // Under Windows, a select changes at each arrow: the event was written at each one.
-  it("writes an event browsed with the arrows once the list is left, in one write", async () => {
+  // The list of events is a search bar: the arrows move over its rows, and nothing is written
+  // until a row is picked, with Entrée, in one write.
+  it("writes an event browsed with the arrows once a row is picked, in one write", async () => {
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
     await expect.element(event).toHaveValue("order.paid");
     await event.click();
-    await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{ArrowDown}");
-    await expect.element(event).toHaveValue("order.shipped");
     expect(served.formatRequests).toBe(0);
-    await userEvent.keyboard("{Tab}");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(event).toHaveValue("order.shipped");
     await expect.poll(() => formats.at(-1), SOON).toContain("event: orderShippedEvent.name");
     expect(formats).toHaveLength(1);
     await expect.poll(() => saves.at(-1), SOON).toContain("orderShippedEvent.schema");
@@ -843,7 +862,7 @@ ${shape}
     served.formatter = "down";
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
-    await screen.getByRole("combobox", { name: "Événement" }).selectOptions("order.shipped");
+    await pick(screen.getByRole("combobox", { name: "Événement" }), "order.shipped");
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
     expect(code()).not.toContain("// formatted");
     // A formatter that cannot be had says nothing.
@@ -867,7 +886,7 @@ ${shape}
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     const lost = screen.getByText(
       "order.shipped n'a pas le champ amount de order.paid : le code de ce workflow qui le lit ne se compilera plus. Corrigez-le dans la vue Code.",
     );
@@ -875,7 +894,7 @@ ${shape}
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
 
     // Back to an event that has them all: nothing to say.
-    await event.selectOptions("order.paid");
+    await pick(event, "order.paid");
     await expect.poll(code, SOON).toContain("event: orderPaidEvent.name");
     await expect.poll(() => lost.query(), SOON).toBeNull();
     // Its save landed: left waiting, the pane gone would send it in the test after.
@@ -902,20 +921,20 @@ ${shape}
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     await expect
       .element(screen.getByText(/^order\.shipped n'a pas le champ amount de order\.paid/), SOON)
       .toBeVisible();
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
 
     // The code still reads amount: what it was written for is said, not what it names now.
-    await event.selectOptions("order.cancelled");
+    await pick(event, "order.cancelled");
     await expect.poll(code, SOON).toContain("event: orderCancelledEvent.name");
     const lost = screen.getByText(/^order\.cancelled n'a pas le champ amount de order\.paid/);
     await expect.element(lost, SOON).toBeVisible();
 
     // Back to the event it was written for: nothing to say.
-    await event.selectOptions("order.paid");
+    await pick(event, "order.paid");
     await expect.poll(code, SOON).toContain("event: orderPaidEvent.name");
     await expect.poll(() => lost.query(), SOON).toBeNull();
     // Its save landed: left waiting, the pane gone would send it in the test after.
@@ -927,7 +946,7 @@ ${shape}
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     const lost = screen.getByText(/^order\.shipped n'a pas le champ amount/);
     await expect.element(lost, SOON).toBeVisible();
     await expect.poll(() => saves.at(-1), SOON).toContain("event: orderShippedEvent.name");
@@ -943,7 +962,7 @@ ${shape}
     keepDrafts();
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
-    await screen.getByRole("combobox", { name: "Événement" }).selectOptions("order.shipped");
+    await pick(screen.getByRole("combobox", { name: "Événement" }), "order.shipped");
     const lost = screen.getByText(/^order\.shipped n'a pas le champ amount/);
     await expect.element(lost, SOON).toBeVisible();
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
@@ -1044,7 +1063,7 @@ ${shape}
       expect(getComputedStyle(region!).display).not.toBe("none");
     }
     // Each says what comes in that same region.
-    await choice.selectOptions("order.shipped");
+    await pick(choice, "order.shipped");
     await expect.poll(() => lacks!.textContent, SOON).toContain("n'a pas le champ amount");
     served.formatter = "invalid";
     await screen.getByRole("textbox", { name: "Nom" }).fill("Payer");
@@ -1080,9 +1099,10 @@ ${shape}
   });
 
   it("says why a field of a step's drawer left for another tab was refused, back on its steps", async () => {
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await attempts.fill("0");
     // Left for another tab: the field writes what is typed in it, which the writer refuses.
@@ -1633,11 +1653,12 @@ ${shape}
   });
 
   it("writes a setting of a step typed as « Fusionner » starts before the server merges", async () => {
-    const text = TEXT.replace('slug: "ship-order",', 'slug: "ship-order", version: 1,');
+    const text = asCode(TEXT).replace('slug: "ship-order",', 'slug: "ship-order", version: 1,');
     const draft = staleDraft(1500, { path: SHIP_ORDER, text });
+    served.shipOrder = text;
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     await drawer.getByRole("textbox", { name: "Essais" }).fill("5");
     // Leaving Essais for the button writes it, held: typed in the next field meanwhile.
     const release = holdFormat();
@@ -1659,6 +1680,8 @@ ${shape}
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const condition = drawer.getByRole("group", { name: "Condition", exact: true });
     await condition.getByRole("button", { name: "Référence" }).click();
     const reference = condition.getByRole("combobox");
@@ -1899,13 +1922,14 @@ ${shape}
     await expect.element(route).toHaveAccessibleDescription(/pas lue en entier/);
     await screen.unmount();
 
-    // A kind of start the console does not write (cron, a table…) is no code of its own.
+    // A schedule written in code leaves its fields out.
     served.shipOrder = TEXT.replace('trigger: { type: "manual" }', 'trigger: { type: "cron" }');
     screen = await open();
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const trigger = screen.getByRole("region", { name: "Déclencheur" });
-    await expect.poll(() => trigger.query()?.textContent).toContain("Une autre sorte de départ");
-    expect(trigger.element().textContent).not.toContain("Écrit en code");
+    await expect
+      .poll(() => trigger.query()?.textContent)
+      .toContain("Son horaire est écrit en code");
     await screen.unmount();
 
     // A trigger written in code is no kind the reader reads: the same words say it may be code.
@@ -1918,18 +1942,6 @@ ${shape}
     await expect
       .poll(() => screen.getByRole("region", { name: "Déclencheur" }).query()?.textContent)
       .toContain("ou écrit en code : il se lit dans la vue Code");
-  });
-
-  it("changes the kind of start of a workflow that no event starts, rewritten in its trigger (ED-18)", async () => {
-    served.shipOrder = TEXT.replace('trigger: { type: "manual" }', 'trigger: { type: "cron" }');
-    const screen = await open();
-    await screen.getByRole("tab", { name: "Réglages" }).click();
-    const kind = screen.getByRole("combobox", { name: "Type de départ" });
-    await expect.element(kind).toHaveValue("cron");
-    await kind.selectOptions("table");
-    await expect.poll(() => formats.at(-1), SOON).toContain('trigger: { type: "table" }');
-    // The code read again says it.
-    await expect.element(kind).toHaveValue("table");
   });
 
   it("leaves a setting written in code to the Code view", async () => {
@@ -2046,7 +2058,9 @@ ${shape}
       .poll(() => formats.at(-1), SOON)
       .toContain("description: `# Payer\n\nVoir [order.shipped](event:order.shipped) ensuite.`,");
     // The preview draws the element, not an address; its headings come under « Aperçu ».
-    await expect.element(screen.getByTitle("Événement order.shipped")).toBeVisible();
+    await expect
+      .element(screen.getByText("Événement order.shipped", { exact: true }))
+      .toBeVisible();
     await expect.element(screen.getByRole("heading", { name: "Payer", level: 3 })).toBeVisible();
     // A route of the branch is offered too.
     await screen.getByRole("button", { name: "Lien" }).click();

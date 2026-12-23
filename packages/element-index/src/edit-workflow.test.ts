@@ -999,33 +999,3 @@ export class PayInTwoWorkflow {
     }
   });
 });
-
-describe("the kind of start of a workflow", () => {
-  const cron = (
-    trigger: string,
-  ) => `@Workflow({ slug: "nightly", trigger: ${trigger}, input: schema })
-export class Nightly {
-  async run() {}
-}
-`;
-  const toTable = { kind: "workflow-trigger", workflow: 0, trigger: "table" } as const;
-
-  it("rewrites the type of its trigger and nothing else", () => {
-    expect(apply(PAY, toTable, cron('{ type: "cron" }'))).toBe(cron('{ type: "table" }'));
-    expect(apply(PAY, { ...toTable, trigger: "http" }, cron("{ type: 'cron', every: 1 }"))).toBe(
-      cron('{ type: "http", every: 1 }'),
-    );
-    // Already there: nothing to write.
-    expect(apply(PAY, toTable, cron('{ type: "table" }'))).toBe(cron('{ type: "table" }'));
-  });
-
-  it("leaves a start by an event to its event, and one written in code to the Code view", () => {
-    expect(apply(PAY, toTable, payOrder(PAID_SETTINGS))).toEqual({
-      refused: "A start by an event is chosen with its event: change it in the Code view.",
-    });
-    expect(apply(PAY, toTable, cron("TRIGGER"))).toEqual({
-      refused:
-        "The kind of start of this workflow is not written as it is: change it in the Code view.",
-    });
-  });
-});

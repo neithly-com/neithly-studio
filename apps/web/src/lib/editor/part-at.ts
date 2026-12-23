@@ -17,6 +17,7 @@ export function partAtLine(nodes: readonly OutlineNode[], line: number): Outline
     }
     switch (node.kind) {
       case "group":
+      case "transaction":
       case "for":
         node.body.forEach(visit);
         break;
@@ -25,6 +26,9 @@ export function partAtLine(nodes: readonly OutlineNode[], line: number): Outline
         break;
       case "if":
         [...node.checks, ...node.whenTrue, ...node.whenFalse].forEach(visit);
+        break;
+      case "switch":
+        node.cases.forEach((one) => one.body.forEach(visit));
         break;
       default:
         break;

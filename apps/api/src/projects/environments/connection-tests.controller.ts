@@ -1,13 +1,10 @@
+import { Body, Controller, HttpCode, Inject, Post, Req, SerializeOptions } from "@nestjs/common";
 import {
-  BadRequestException,
-  Body,
-  Controller,
-  HttpCode,
-  Inject,
-  Post,
-  SerializeOptions,
-} from "@nestjs/common";
-import { ApiBadRequestResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   type ConnectionResult,
   connectionResultSchema,
@@ -16,8 +13,11 @@ import {
 } from "@repo/schemas";
 import type { z } from "zod";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { AdminClient, EnvironmentError } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
+import { refuse } from "#src/refusals";
 
 /**
  * Tests an address before a form saves it: the admin API of an API, which says which application
@@ -29,11 +29,13 @@ export class ConnectionTestsController {
   constructor(
     @Inject(ProjectsService) private readonly projects: ProjectsService,
     @Inject(AdminClient) private readonly admin: AdminClient,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
   ) {}
 
   /**
    * The key travels in the body, never in the address. Without one, the key the platform keeps
-   * for this application in this environment is used, at its own address only.
+   * for this application in this environment is used, at its own address only,
+   * for who reaches its project: the guard, which reads the address, does not see it in the body.
    */
   @Post()
   @HttpCode(200)
@@ -43,9 +45,14 @@ export class ConnectionTestsController {
     description:
       "A body that is invalid, or no key to send: none given, none kept for this address",
   })
+  @ApiNotFoundResponse({ description: "No such project, for the key it keeps" })
   async testConnection(
+    @Req() request: SignedInRequest,
     @Body({ schema: connectionTestSchema }) body: z.output<typeof connectionTestSchema>,
   ): Promise<ConnectionResult> {
+    if (body.stored && !(await this.access.reaches(request.account, body.stored.projectId))) {
+      throw refuse.notFound("no_such_project", "No such project");
+    }
     const started = performance.now();
     const ms = () => Math.round(performance.now() - started);
     try {
@@ -63,7 +70,7 @@ export class ConnectionTestsController {
       const key =
         body.key ?? (body.stored ? await this.projects.keptKey(body.stored, body.url) : undefined);
       if (key === undefined) {
-        throw new BadRequestException("Give the ADMIN_API_KEY of this API");
+        throw refuse.badRequest("give_admin_key", "Give the ADMIN_API_KEY of this API");
       }
       const meta = await this.admin.meta({ url: body.url, key }, { fresh: true });
       return { state: "up", self: meta.app?.id ?? null, revision: meta.revision, ms: ms() };

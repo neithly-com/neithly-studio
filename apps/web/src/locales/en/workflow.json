@@ -19,7 +19,14 @@
     "stale": "Its figures could not be refreshed: they are shown as they were.",
     "unfinished": "Unfinished",
     "lastRun": "Last run",
-    "lastFailure": "Last failure"
+    "lastFailure": "Last failure",
+    "callsNotCounted": "Its calls are not counted: the application serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
+    "callsLoading": "Reading its calls…",
+    "calledIn": "Calls in {{hours}} h",
+    "callsByHour": "Calls of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}.",
+    "endedCalls_one": "{{count, number}} ended well",
+    "endedCalls_other": "{{count, number}} ended well",
+    "callsByHourWithRefusals": "Calls of {{workflow}} per hour over 24 h: {{completed}}, {{refused}}, {{failed}}."
   },
   "versions": {
     "codeGone_one": "The code of v{{version}} is no longer in {{environment}}: an unfinished run cannot go on.",
@@ -43,7 +50,7 @@
   },
   "module": "module {{module}}",
   "parts": "Parts of {{workflow}}",
-  "unknown": "No API of {{environment}} describes this workflow, and the database does not know it.",
+  "unknown": "No API of {{environment}} describes the workflow “{{workflow}}”.",
   "documentation": {
     "undocumented": "The API does not document the route <code>{{route}}</code>: how to call it is read from its OpenAPI (<code>/docs-json</code>), which generated projects serve.",
     "title": "Documentation",
@@ -59,7 +66,9 @@
     "view": "View of the steps",
     "flowchart": "Flowchart",
     "stack": "Stack",
-    "readOnly": "Read only: deployed code."
+    "readOnly": "Read only: deployed code.",
+    "code": "Code",
+    "codeOf": "Code of {{workflow}}"
   },
   "does": {
     "title": "What it does",
@@ -100,5 +109,29 @@
   "loadFailed": "The workflow could not be loaded.",
   "options": {
     "title": "Options"
+  },
+  "seeAll": "See workflows",
+  "calls": {
+    "title": "Last calls refused or failed",
+    "counted": "{{calls}}, {{failures}} in {{hours}} h",
+    "countedWithRefusals": "{{calls}}, {{failures}}, {{refusals}} in {{hours}} h",
+    "failures_one": "{{count, number}} failure",
+    "failures_other": "{{count, number}} failures",
+    "refusals_one": "{{count, number}} refusal",
+    "refusals_other": "{{count, number}} refusals",
+    "loading": "Reading its last calls…",
+    "stale": "Its calls could not be refreshed: they are shown as they were.",
+    "none": "No call was refused or failed.",
+    "columns": {
+      "outcome": "Result",
+      "when": "When",
+      "code": "Code",
+      "cause": "Cause",
+      "trace": "Trace"
+    },
+    "refused": "Refused",
+    "failed": "Failed",
+    "seeLogs": "See the logs",
+    "kept": "It answers in the request, so it leaves no run. The last 20 calls refused or failed are kept, without what they were sent, which may hold personal data."
   }
 }

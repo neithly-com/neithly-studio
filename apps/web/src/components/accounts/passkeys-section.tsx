@@ -1,17 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useId, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { getListPasskeysQueryKey, useListPasskeys, useRemovePasskey } from "#src/api/generated/api";
 import { failureOf, makeAPasskey, passkeysAvailable } from "#src/components/accounts/passkeys";
 import { errorMessage } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { Section } from "#src/components/settings-rows";
+import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { Label } from "#src/components/ui/label";
 import { usePreference } from "#src/lib/preferences";
-import { absolute } from "#src/lib/time";
 import { announce } from "#src/lib/ui/announce";
 
 /**
@@ -23,7 +24,8 @@ export function PasskeysSection() {
   const queryClient = useQueryClient();
   const query = useListPasskeys();
   const remove = useRemovePasskey();
-  const timeZone = usePreference((preferences) => preferences.timeZone);
+  const dates = usePreference((preferences) => preferences.dates);
+  const nameId = useId();
   const [name, setName] = useState("");
   const [making, setMaking] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -62,10 +64,23 @@ export function PasskeysSection() {
                   <div className="flex min-w-0 grow flex-col">
                     <span className="truncate text-sm font-medium">{passkey.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {t("passkeys.created", { date: absolute(passkey.createdAt, timeZone) })} ·{" "}
-                      {passkey.lastUsedAt
-                        ? t("passkeys.used", { date: absolute(passkey.lastUsedAt, timeZone) })
-                        : t("passkeys.neverUsed")}
+                      <Trans
+                        t={t}
+                        i18nKey="passkeys.created"
+                        context={dates}
+                        components={{ date: <Time value={passkey.createdAt} /> }}
+                      />{" "}
+                      ·{" "}
+                      {passkey.lastUsedAt ? (
+                        <Trans
+                          t={t}
+                          i18nKey="passkeys.used"
+                          context={dates}
+                          components={{ date: <Time value={passkey.lastUsedAt} /> }}
+                        />
+                      ) : (
+                        t("passkeys.neverUsed")
+                      )}
                     </span>
                   </div>
                   <RemoveButton
@@ -98,23 +113,29 @@ export function PasskeysSection() {
       <div className="flex flex-col gap-2 px-4 py-3">
         {passkeysAvailable() ? (
           <form
-            className="flex flex-wrap items-end gap-2"
+            className="flex flex-col"
             onSubmit={(event) => {
               event.preventDefault();
               void make();
             }}
           >
-            <Input
-              aria-label={t("passkeys.name")}
-              placeholder={t("passkeys.namePlaceholder")}
-              value={name}
-              maxLength={100}
-              onChange={(event) => setName(event.target.value)}
-              className="w-56 max-sm:w-full"
-            />
-            <Button type="submit" disabled={making || name.trim() === ""}>
-              {t("passkeys.make")}
-            </Button>
+            <Label htmlFor={nameId}>{t("passkeys.name")}</Label>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Input
+                id={nameId}
+                aria-describedby={`${nameId}-hint`}
+                value={name}
+                maxLength={100}
+                onChange={(event) => setName(event.target.value)}
+                className="min-w-0 flex-1 max-sm:basis-full"
+              />
+              <Button type="submit" disabled={making || name.trim() === ""}>
+                {t("passkeys.make")}
+              </Button>
+            </div>
+            <p id={`${nameId}-hint`} className="mt-2 text-sm text-muted-foreground">
+              {t("passkeys.nameHint")}
+            </p>
           </form>
         ) : (
           <p className="text-sm text-muted-foreground">{t("passkeys.unavailable")}</p>

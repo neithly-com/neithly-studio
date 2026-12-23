@@ -54,7 +54,8 @@ export class EnvironmentErrorFilter implements ExceptionFilter {
 
 /**
  * A refusal of the reader as Nest answers it, with its status and its message; another error as
- * it is.
+ * it is. Its message is the environment's own, in the words of the project running there: it
+ * carries no code of ours to translate, and the console shows it as the project said it.
  */
 export function httpErrorOf(error: unknown) {
   if (error instanceof RelayRefusal) {

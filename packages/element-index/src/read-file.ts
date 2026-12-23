@@ -1,15 +1,18 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { checkClass, checkDefinedRun } from "./checks";
+import { usersWritten } from "./caller-checks";
+import { takesCaller } from "./caller-type";
+import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
-import { CONTROLLER_FILE, readRouteFlows, readRoutes } from "./routes";
+import { CONTROLLER_FILE, hasUnreadRoute, readRouteFlows, readRoutes } from "./routes";
 import { said } from "./say";
 import { shapeOf } from "./schema-fields";
 import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
+  EmptyAnswer,
   CodeFlow,
   ElementKind,
   FunctionStep,
@@ -20,6 +23,8 @@ import type {
   IndexedNode,
   IndexedTable,
   IndexedWorkflow,
+  NodeFunction,
+  OutlineNode,
   Problem,
   TableColumn,
   WorkflowCodeSetting,
@@ -237,6 +242,24 @@ function runMethod(body: SyntaxNode | null, source: Source) {
   });
 }
 
+/** What an HTTP workflow answers when no `return` of `run` gives anything. */
+function emptyAnswerOf(run: SyntaxNode, source: Source): EmptyAnswer | undefined {
+  const body = run.getChild("Block");
+  if (!body || /\breturn\s+[^\s;}]/.test(source.of(body))) return undefined;
+  // Nothing is added after a last statement that leaves `run`: a Return there would not be reached.
+  let node = body.lastChild?.prevSibling;
+  while (node?.name.endsWith("Comment")) node = node.prevSibling;
+  const last = source.of(node ?? body);
+  if (last.startsWith("throw")) return undefined;
+  if (last.startsWith("return")) return {};
+  // The last result `run` itself keeps of a step: what it most likely means to give back.
+  let give: string | undefined;
+  for (let child = body.firstChild; child; child = child.nextSibling) {
+    give = /^const (\w+) = await this\./.exec(source.of(child))?.[1] ?? give;
+  }
+  return give === undefined ? {} : { give };
+}
+
 /** A workflow from its settings (a decorator's, or those of `defineWorkflow`) and its `run`. */
 function workflowFrom(
   found: {
@@ -247,6 +270,7 @@ function workflowFrom(
     settingsAt: SyntaxNode;
     declaredAs?: string;
     run?: SyntaxNode;
+    takesCaller?: boolean;
     klass?: ClassInfo;
   },
   path: string,
@@ -268,9 +292,12 @@ function workflowFrom(
   const version = source.literal(settings.get("version"));
   const outline = found.run ? outlineOf(found.run, source, found.klass, imports) : [];
   const emits = new Set<string>();
+  const launches = new Set<string>();
   const waits = new Set<string>();
+  problems.push(...readsOfAnyRow(outline).map((problem) => ({ ...problem, path })));
   walkOutline(outline, (node) => {
     if (node.kind === "emit" && node.event) emits.add(node.event);
+    if (node.kind === "launch" && node.workflow) launches.add(node.workflow);
     if (node.kind === "step") for (const event of node.emits ?? []) emits.add(event);
     if (node.kind === "wait" && node.event) waits.add(node.event);
   });
@@ -288,11 +315,22 @@ function workflowFrom(
   const oneAtATime = typeof turns === "number" ? undefined : turns;
   const writes =
     found.run && found.klass ? decidedWrites(found.run, outline, found.klass, source) : [];
+  const blocked =
+    found.run && found.klass
+      ? blockCalls(found.run, {
+          path,
+          source,
+          imports: importsOf(source),
+          klass: found.klass,
+        })
+      : [];
   // A whole property: neither the reader nor the writer reads it after a colon.
   const inCodeOnly = (Object.keys(nodes) as WorkflowCodeSetting[]).filter(
     (key) => nodes[key]?.name === "Property",
   );
   const trigger = triggerOf(settings, source, imports);
+  const emptyAnswer =
+    trigger.type === "http" && found.run ? emptyAnswerOf(found.run, source) : undefined;
   // A workflow HTTP runs in the request (design, section 4): a pause there would hold it.
   if (trigger.type === "http") {
     walkOutline(outline, (node) => {
@@ -341,10 +379,13 @@ function workflowFrom(
     ...(name === undefined ? {} : { name }),
     version: typeof version === "number" ? version : 1,
     trigger,
+    ...(emptyAnswer ? { emptyAnswer } : {}),
+    ...(found.takesCaller ? { takesCaller: true as const } : {}),
     ...(description === undefined ? {} : { description }),
     ...(rollbackOnFailure === undefined ? {} : { rollbackOnFailure }),
     ...(oneAtATime === undefined ? {} : { oneAtATime }),
     ...(writes.length > 0 ? { decidedWrites: writes } : {}),
+    ...(blocked.length > 0 ? { blockCalls: blocked } : {}),
     // What is there, but not as the literal the reader reads.
     ...asCodeOf<WorkflowCodeSetting>(source, {
       name: name === undefined ? nodes.name : undefined,
@@ -357,6 +398,7 @@ function workflowFrom(
     ...(ownInput ? { input: ownInput } : {}),
     declared: declaredIn(settings, source, imports),
     emits: [...emits],
+    launches: [...launches],
     waits: [...waits],
     outline,
   };
@@ -415,6 +457,33 @@ export interface WorkflowIn {
   object?: SyntaxNode;
 }
 
+/** The reads of one row with nothing to say which: no condition, no order (#519, G24). */
+function readsOfAnyRow(outline: OutlineNode[]) {
+  const found: Omit<Problem, "path">[] = [];
+  walkOutline(outline, (node) => {
+    if (node.kind !== "step") return;
+    const queries = [
+      ...(node.database ? [node.database] : []),
+      ...(node.actions ?? []).flatMap((action) =>
+        action.kind === "database" ? [action.database] : [],
+      ),
+    ];
+    // A step of one query says it twice: as its own, and as its one action.
+    const once = new Map(queries.map((query) => [query.at.from, query]));
+    for (const { operation, where, order, at } of once.values()) {
+      const unfiltered = !where || ("conditions" in where && where.conditions.length === 0);
+      if (operation !== "read" || !unfiltered || order) continue;
+      found.push({
+        severity: "warning",
+        code: "read-no-condition",
+        ...said("problem.noCondition"),
+        at,
+      });
+    }
+  });
+  return found;
+}
+
 const NO_CLASS = (): ClassInfo => ({ steps: new Map(), fields: new Map(), methods: new Map() });
 
 /**
@@ -452,6 +521,7 @@ export function workflowsIn(
         ...(declared.name ? { declaredAs: declared.name } : {}),
         ...(run ? { run } : {}),
         klass,
+        takesCaller: takesCaller(declared.node, source),
       },
       path,
       source,
@@ -581,6 +651,31 @@ function labelOf(node: SyntaxNode | undefined, source: Source) {
   return en === undefined || fr === undefined ? undefined : { en, fr };
 }
 
+/** What the tool lists of the extensions in an application: how its code calls their nodes. */
+export const EXTENSIONS_FILE = /^apps\/([^/]+)\/src\/extensions\.ts$/;
+
+/**
+ * The functions of the nodes in a `src/extensions.ts` the tool wrote (ADR 0068):
+ * `export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", { hashPassword: x })`,
+ * `x` the default import of `@repo/neithly-com--basic-auth/src/hash-password.node`.
+ */
+function readNodeFunctions(path: string, source: Source): NodeFunction[] {
+  const app = EXTENSIONS_FILE.exec(path)?.[1];
+  if (app === undefined) return [];
+  const imports = importsOf(source);
+  return constants(source).flatMap(({ name: object, value }) => {
+    if (value.name !== "CallExpression") return [];
+    if (source.path(calleeOf(value))?.join(".") !== "nodeCalls") return [];
+    const [, key, functions] = argumentsOf(value);
+    const extension = source.string(key);
+    if (extension === undefined) return [];
+    return [...source.properties(functions)].flatMap(([name, node]) => {
+      const file = /([^/]+)\.node$/.exec(imports[source.of(node)] ?? "")?.[1];
+      return file === undefined ? [] : [{ app, object, function: name, extension, node: file }];
+    });
+  });
+}
+
 /** The node of a `*.node.ts`, `export default defineNode({ … })`: none when written otherwise. */
 function readNodes(path: string, source: Source): IndexedNode[] {
   const exported = source.top
@@ -594,6 +689,10 @@ function readNodes(path: string, source: Source): IndexedNode[] {
   const category = source.string(settings.get("category"));
   const icon = source.string(settings.get("icon"));
   const schema = shapeOf(settings.get("input"), source);
+  const fieldLabels = [...source.properties(settings.get("fields"))].flatMap(([name, field]) => {
+    const label = labelOf(source.properties(field).get("label"), source);
+    return label ? [[name, label] as const] : [];
+  });
   return [
     {
       kind: "node",
@@ -608,6 +707,8 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       ...(category === undefined ? {} : { category }),
       ...(icon === undefined ? {} : { icon }),
       ...(schema ? { schema } : {}),
+      ...(callsHttp(source.top, source) ? { http: true as const } : {}),
+      ...(fieldLabels.length === 0 ? {} : { fieldLabels: Object.fromEntries(fieldLabels) }),
     },
   ];
 }
@@ -639,6 +740,20 @@ const FILLS = new Set([
 /** Column types the database numbers itself. */
 const SERIALS = new Set(["serial", "smallserial", "bigserial"]);
 
+/** The helper of the generated `@repo/db` that marks a column private: `privateColumn(text("x"))`. */
+export const PRIVATE_COLUMN = "privateColumn";
+
+/**
+ * What a column is made of, under `privateColumn(…)` when it is private: the builder it wraps, or
+ * the node itself. The edits of a column work on that builder.
+ */
+export function unwrapPrivate(node: SyntaxNode, source: Source) {
+  if (node.name !== "CallExpression") return { node, private: false };
+  if (source.path(calleeOf(node))?.join(".") !== PRIVATE_COLUMN) return { node, private: false };
+  const inner = argumentsOf(node)[0];
+  return inner ? { node: inner, private: true } : { node, private: false };
+}
+
 /**
  * A column as its definition says it: the function it starts from (`uuid().primaryKey()` is a
  * `uuid`), the values of a text that lists them, of its own or by a `pgEnum` of the file, and its
@@ -651,12 +766,14 @@ function columnOf(
   source: Source,
   enums: ReadonlyMap<string, string[]>,
 ): Omit<TableColumn, "name" | "at"> {
-  let head: SyntaxNode | null = node;
+  const wrapped = unwrapPrivate(node, source);
+  let head: SyntaxNode | null = wrapped.node;
   let call: SyntaxNode | null = null;
   let array = false;
   const methods = new Set<string>();
   // What its methods are given: `.default(…)`, `.references(…)`.
   const given = new Map<string, SyntaxNode | undefined>();
+  let referenceOptions: SyntaxNode | undefined;
   while (head && (head.name === "CallExpression" || head.name === "MemberExpression")) {
     if (head.name === "CallExpression") call = head;
     else if (head.lastChild?.name === "PropertyName") {
@@ -666,6 +783,7 @@ function columnOf(
       // The call just above calls this method: Lezer gives a new node at each read.
       if (call && call.firstChild?.from === head.from && call.firstChild.to === head.to) {
         given.set(method, argumentsOf(call)[0]);
+        if (method === "references") referenceOptions = argumentsOf(call)[1];
       }
     }
     head = head.firstChild;
@@ -686,9 +804,12 @@ function columnOf(
   const filled = SERIALS.has(type) || [...methods].some((method) => FILLS.has(method));
   const required = !filled && (methods.has("notNull") || methods.has("primaryKey"));
   const fallback = given.get("default");
-  const references = referenceOf(given.get("references"), source);
+  const target = referenceOf(given.get("references"), source);
+  const onDelete = source.string(source.properties(referenceOptions).get("onDelete"));
+  const references = target && onDelete ? { ...target, onDelete } : target;
   return {
     type,
+    ...(wrapped.private ? { private: true as const } : {}),
     ...(values === undefined ? {} : { values }),
     ...(mode === undefined ? {} : { mode }),
     ...(Object.keys(size).length === 0 ? {} : { size }),
@@ -724,15 +845,29 @@ function enumsOf(source: Source) {
   return enums;
 }
 
-/** `snakeCase.table("orders", { … })`, or `pgTable("orders", { … })`. */
+/**
+ * The call that declares a table: `snakeCase.table("orders", { … })` or `pgTable("orders", { … })`,
+ * alone or wrapped in `defineTable(…)`, which an extension's `*.table.ts` writes (ADR 0051).
+ */
+function tableCallOf(value: SyntaxNode, source: Source): SyntaxNode | undefined {
+  if (value.name !== "CallExpression") return undefined;
+  const callee = source.path(calleeOf(value));
+  if (!callee) return undefined;
+  if (callee.join(".") === "defineTable") {
+    const [inner] = argumentsOf(value);
+    return inner ? tableCallOf(inner, source) : undefined;
+  }
+  return callee.at(-1) === "table" || callee.join(".") === "pgTable" ? value : undefined;
+}
+
+/** The tables of a file, read with `tableCallOf`. */
 function readTables(path: string, source: Source, problems: Problem[]) {
   const tables: IndexedTable[] = [];
   const enums = enumsOf(source);
   for (const { name, value, node } of constants(source)) {
-    if (value.name !== "CallExpression") continue;
-    const callee = source.path(calleeOf(value));
-    if (!callee || (callee.at(-1) !== "table" && callee.join(".") !== "pgTable")) continue;
-    const [id, shape, extras] = argumentsOf(value);
+    const call = tableCallOf(value, source);
+    if (!call) continue;
+    const [id, shape, extras] = argumentsOf(call);
     const tableName = source.string(id);
     const columns: TableColumn[] = [...source.properties(shape)].map(([column, definition]) => ({
       name: column,
@@ -747,6 +882,14 @@ function readTables(path: string, source: Source, problems: Problem[]) {
     for (const column of columns) {
       const constraints = constraintsOfColumn(checks.read, column.name);
       if (Object.keys(constraints).length > 0) column.constraints = constraints;
+    }
+    // A column unique whatever its letter case says it itself, as `.unique()` does; its index
+    // stays listed, where the list says that case is ignored.
+    const overOne = indexes.filter((index) => index.ignoreCase && index.columns.length === 1);
+    for (const index of overOne) {
+      const column = columns.find((each) => each.name === index.columns[0])!;
+      column.unique = true;
+      column.ignoreCase = true;
     }
     tables.push({
       kind: "table",
@@ -793,10 +936,15 @@ function readFunctions(
     const name = source.string(decorator.settings.get("name"));
     const steps = [...klass.steps.values()].map((step): FunctionStep => {
       const parameters = parametersOf(step.node, source);
+      const attempts = step.settings.get("attempts");
+      const nodes = step.body ? nodeCallsIn(step.body, source, imports) : [];
       return {
         method: step.name,
         at: source.at(step.node),
         ...(parameters ? { parameters } : {}),
+        ...(step.body && callsHttp(step.body, source) ? { http: true as const } : {}),
+        ...(attempts && source.literal(attempts) !== 1 ? { retried: true as const } : {}),
+        ...(nodes.length > 0 ? { nodes } : {}),
       };
     });
     return [
@@ -864,6 +1012,7 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && CONTROLLER_FILE.test(path)) {
     // Its routes only: the order of its methods is what Express matches in (step 9).
     const source = sourceOf(text);
+    problems.push(...usersWritten(path, source));
     return {
       path,
       elements: [],
@@ -871,12 +1020,19 @@ export function readFile(path: string, text: string): IndexedFile {
       imports: importsOf(source),
       problems,
       routes: readRoutes(path, source),
+      unreadRoute: hasUnreadRoute(source),
       flows: readRouteFlows(path, source, importsOf(source)),
     };
+  }
+  if (kind === undefined && EXTENSIONS_FILE.test(path)) {
+    const source = sourceOf(text);
+    const nodeFunctions = readNodeFunctions(path, source);
+    return { path, elements: [], modules: [], imports: importsOf(source), problems, nodeFunctions };
   }
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);
   const imports = importsOf(source);
+  problems.push(...usersWritten(path, source));
   let elements: IndexedElement[] = [];
   switch (kind) {
     case "workflow":

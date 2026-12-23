@@ -1,9 +1,13 @@
 import type { CodeFlow, IndexedWorkflow, OutlineNode } from "@repo/element-index";
+import { ArrowUpRight, Footprints, Globe, Play, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
+import { MethodPill } from "#src/components/routes";
+import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -23,37 +27,80 @@ function asWorkflow(path: string, flow: CodeFlow): IndexedWorkflow {
   } as IndexedWorkflow;
 }
 
+/** The width of the list of flows, before the viewer sizes it. */
+const LIST_WIDTH = 240;
+
+/** A flow in the list: what starts it, with its colour and its icon, then its name. */
+function FlowLabel({ flow }: { flow: CodeFlow }) {
+  const { trigger } = flow;
+  if (trigger.type === "http") {
+    return (
+      <>
+        <Globe aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        {trigger.method && <MethodPill method={trigger.method} />}
+        <span className="min-w-0 truncate font-mono text-xs">{trigger.path}</span>
+      </>
+    );
+  }
+  const Icon = trigger.type === "event" ? Zap : trigger.type === "manual" ? Play : Footprints;
+  return (
+    <>
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate font-mono text-xs">{flow.name}</span>
+    </>
+  );
+}
+
 /**
  * The methods of a function (its steps) or of a controller (its routes), as the flowchart or the
- * stack of a workflow draws them, one at a time. Read only: a part opens its place in the code.
+ * stack of a workflow draws them, one at a time: the list of them on the left (R26), and over the
+ * chart what documents the one shown, the workflow a route runs. Read only: a part opens its
+ * place in the code.
  */
 export function FlowCharts({
   path,
   text,
   flows,
   view,
+  workflows,
   onShowCode,
+  onOpen,
 }: {
   path: string;
   text: string;
   flows: CodeFlow[];
   view: "organigram" | "pile";
+  /** The workflows of the branch: the one a route runs documents it. */
+  workflows?: readonly IndexedWorkflow[];
   onShowCode: (line: number, character?: number) => void;
+  /** Opens the file of a workflow. */
+  onOpen?: (path: string) => void;
 }) {
   const { t } = useTranslation("editor");
   const [chosen, setChosen] = useState(0);
+  const size = useDrawerWidth("flows");
   const flow = flows[Math.min(chosen, flows.length - 1)];
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
+  // The workflow a route runs: `this.workflows.run(Name, …)` in its method. A heuristic on the
+  // text: it misses `run<T>(Name` and a name held in a variable, and then says there is none.
+  const documented = useMemo(() => {
+    if (!flow || flow.trigger.type !== "http") return undefined;
+    const name = /\.run\(\s*([A-Za-z_$][\w$]*)/.exec(text.slice(flow.at.from, flow.at.to))?.[1];
+    return name === undefined
+      ? undefined
+      : workflows?.find((candidate) => candidate.declaredAs === name);
+  }, [flow, text, workflows]);
   if (!flow || !workflow) return null;
   const onSelect = (node: OutlineNode) => onShowCode(node.at.line);
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0">
       {flows.length > 1 && (
-        <div
-          role="group"
+        <nav
           aria-label={t("flows.pick")}
-          className="flex shrink-0 flex-wrap gap-1 border-b px-2 py-1.5"
+          style={{ width: size.width ?? LIST_WIDTH }}
+          className="relative flex max-w-[50%] min-w-40 shrink-0 flex-col gap-0.5 overflow-auto border-r p-2"
         >
+          <DrawerEdge label={t("flows.width")} size={size} side="right" min={160} />
           {flows.map((each, place) => (
             <button
               key={each.name}
@@ -61,33 +108,69 @@ export function FlowCharts({
               aria-pressed={each === flow}
               onClick={() => setChosen(place)}
               className={cn(
-                "rounded-md px-2 py-1 font-mono text-xs hover:bg-accent",
-                each === flow && "bg-accent font-medium",
+                "flex items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
+                each === flow && "bg-accent",
               )}
             >
-              {each.name}
+              <FlowLabel flow={each} />
             </button>
           ))}
-        </div>
+        </nav>
       )}
-      <div className="min-h-0 flex-1">
-        {view === "organigram" ? (
-          <Organigram
-            key={flow.name}
-            workflow={workflow}
-            text={text}
-            selected={undefined}
-            onSelect={onSelect}
-          />
-        ) : (
-          <Pile
-            key={flow.name}
-            workflow={workflow}
-            text={text}
-            selected={undefined}
-            onSelect={onSelect}
-          />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {flow.trigger.type === "http" && (
+          <header className="flex shrink-0 flex-col gap-1.5 border-b px-4 py-3">
+            <h2 className="flex min-w-0 items-center gap-2">
+              {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
+              <span className="min-w-0 truncate font-mono text-sm font-semibold">
+                {flow.trigger.path}
+              </span>
+            </h2>
+            {documented ? (
+              <>
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  {t("flows.runs")}
+                  <button
+                    type="button"
+                    onClick={() => onOpen?.(documented.path)}
+                    className="inline-flex items-center gap-1 rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {documented.name ?? documented.slug ?? documented.declaredAs}
+                    <ArrowUpRight aria-hidden className="size-3.5" />
+                  </button>
+                </p>
+                {documented.description ? (
+                  <div className="max-h-32 overflow-auto text-sm" data-scroll="">
+                    <Markdown source={documented.description} level={3} />
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("flows.undocumented")}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("flows.noWorkflow")}</p>
+            )}
+          </header>
         )}
+        <div className="min-h-0 flex-1">
+          {view === "organigram" ? (
+            <Organigram
+              key={flow.name}
+              workflow={workflow}
+              text={text}
+              selected={undefined}
+              onSelect={onSelect}
+            />
+          ) : (
+            <Pile
+              key={flow.name}
+              workflow={workflow}
+              text={text}
+              selected={undefined}
+              onSelect={onSelect}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

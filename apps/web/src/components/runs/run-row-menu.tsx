@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
 import { ACTION_ICONS, actionable, type OperatorActions } from "#src/components/run/run-actions";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { ACTIONS, actionsOf } from "#src/lib/runs/run-actions";
@@ -33,6 +34,10 @@ export function openRowMenu(event: MouseEvent<HTMLElement>) {
     return;
   }
   event.preventDefault();
+  // Base UI drops the click that follows a press on the trigger. A press held with a mouse sends
+  // none (the backdrop is under the pointer at the release), so it would drop this one: a key
+  // makes it forget the press. Shift does nothing else. Remove once @base-ui/react forgets it.
+  trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
   trigger.click();
 }
 
@@ -130,12 +135,12 @@ export function RowMenu({
             <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.Item className={item} onClick={() => onFilterWorkflow(run.workflow)}>
               <Filter aria-hidden />
-              <span
+              <CutText
                 title={t("rowMenu.only", { workflow: run.workflow })}
                 className="min-w-0 truncate"
               >
                 {t("rowMenu.only", { workflow: run.workflow })}
-              </span>
+              </CutText>
             </Menu.Item>
             {actions.length > 0 && <Menu.Separator className="my-1 h-px bg-border" />}
             {actions.map((action) => {

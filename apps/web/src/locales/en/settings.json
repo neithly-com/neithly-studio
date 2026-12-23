@@ -104,13 +104,28 @@
           "preview": "Preview"
         }
       }
+    },
+    "options": {
+      "formatOnSave": "Format when saving",
+      "formatOnSaveHint": "Ctrl S formats a TypeScript file with the project's formatter, then saves it.",
+      "lint": "Show the linter's errors",
+      "lintHint": "The errors of the project's linter are drawn in the code, with the type errors.",
+      "wrap": "Wrap long lines",
+      "wrapHint": "A line longer than the editor goes on under itself instead of scrolling.",
+      "size": "Size of the code",
+      "sizeHint": "The size of the text in the code editor.",
+      "sizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "colors": "Colours of the code",
+      "colorsHint": "As the theme of the console, or always dark, even in the light theme.",
+      "colorChoices": {
+        "console": "As the console",
+        "dark": "Always dark"
+      }
     }
-  },
-  "commits": {
-    "title": "Commits",
-    "name": "Your name",
-    "nameHint": "Commits made in the editor carry this name and email. They stay in this browser until the tool has accounts.",
-    "email": "Your email"
   },
   "keyboard": {
     "title": "Keyboard",
@@ -160,7 +175,13 @@
         "failed": "The update stopped before replacing the tool, which runs as it did.",
         "broken": "The tool is down: the new version failed and the previous one could not be started again. Start it by hand (see the installation guide)."
       },
-      "backup": "Backup: {{backup}}"
+      "backup": "Backup: {{backup}}",
+      "noButton": {
+        "source": "There is no update button because this tool runs from its source and does not know its version. Update it from its source: pull the new code, then start it again.",
+        "updater": "There is no update button because no updater is installed beside the tool. Add one to update from here (<guide>installation guide</guide>), or update by hand with the commands of the guide.",
+        "admin": "Only an admin can update the tool from here.",
+        "nothing": "No newer version is known: there is nothing to update to."
+      }
     },
     "checks": {
       "off": "The check is turned off on this instance.",
@@ -178,11 +199,13 @@
     "loading": "Reading the passkeys…",
     "loadError": "The passkeys could not be read.",
     "none": "No passkey yet.",
-    "created": "Made on {{date}}",
-    "used": "last used on {{date}}",
+    "created_absolute": "Made on <date/>",
+    "created_relative": "Made <date/>",
+    "used_absolute": "last used on <date/>",
+    "used_relative": "last used <date/>",
     "neverUsed": "never used",
-    "name": "Name of the passkey",
-    "namePlaceholder": "My phone",
+    "name": "Name of the key",
+    "nameHint": "Used to recognize it in this list, for example the device where it is saved.",
     "make": "Make a passkey",
     "made": "The passkey {{name}} is made.",
     "remove": "Remove the passkey {{name}}",
@@ -193,25 +216,30 @@
   },
   "apiKeys": {
     "title": "API keys",
-    "hint": "A key lets a program, such as an AI assistant through the MCP server, use the tool with your rights. Its text is shown once, when it is made.",
+    "hint": "A key opens the whole API of the tool, not only the MCP server: a program that holds it acts with your rights, or only reads when the key is read only. It cannot make or revoke keys. Its text is shown once, when it is made.",
     "loading": "Reading the API keys…",
     "loadError": "The API keys could not be read.",
     "none": "No API key yet.",
-    "created": "Made on {{date}}",
-    "used": "last used on {{date}}",
+    "created_absolute": "Made on <date/>",
+    "created_relative": "Made <date/>",
+    "used_absolute": "last used on <date/>",
+    "used_relative": "last used <date/>",
     "neverUsed": "never used",
     "readOnlyBadge": "read only",
     "name": "Name of the API key",
     "namePlaceholder": "My assistant",
-    "readOnly": "Read only",
     "make": "Make an API key",
     "made": "The API key {{name}} is made.",
-    "shownOnce": "The key {{name}} is shown only now: copy it, the tool keeps no copy of it.",
+    "shownOnce": "The key {{name}} is shown only now: copy it, the tool keeps no copy of it. Closing this box hides it for good.",
     "copy": "Copy the API key",
     "revoke": "Revoke the API key {{name}}",
     "revoked": "The API key {{name}} is revoked.",
     "revokeFailed": "The API key could not be revoked: {{reason}}",
-    "failed": "The API key could not be made: {{reason}}"
+    "failed": "The API key could not be made: {{reason}}",
+    "access": "What the key may do",
+    "accessWrite": "Read and write",
+    "accessRead": "Read only",
+    "keyText": "Text of the API key"
   },
   "github": {
     "title": "GitHub",
@@ -228,13 +256,15 @@
     "results": {
       "linked": "GitHub is linked.",
       "taken": "This GitHub account is linked to another account.",
-      "refused": "GitHub did not complete. Try again."
+      "refused": "GitHub did not complete. Try again.",
+      "disabled": "This account is disabled."
     }
   },
   "desktop": {
     "title": "Desktop application",
     "download": "Download the desktop app",
     "hint": "The same console in a window of its own. It is also where Local, your project on your computer, runs. The installers are not signed yet: your system warns the first time.",
+    "none": "No installer is published for this version yet. Try again once its build has finished.",
     "releases": "All releases",
     "systems": {
       "windows": "Windows",

@@ -1,4 +1,4 @@
-import type { TableColumn, TableIndex } from "@repo/element-index";
+import { canIgnoreCase, type TableColumn, type TableIndex } from "@repo/element-index";
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
+import { WritersOnly } from "#src/components/writers-only";
+import { useCanWrite } from "#src/lib/rights";
 
 // The uniqueness over several columns and the indexes of a table (#532): listed with a trash
 // each, and added by their columns. They are the third argument of the table in the code.
@@ -23,23 +26,40 @@ export function TableIndexes({
   indexes: readonly TableIndex[];
   columns: readonly TableColumn[];
   disabled: boolean;
-  onAdd: (index: { kind: Kind; columns: string[] }) => Promise<string | undefined>;
+  onAdd: (index: {
+    kind: Kind;
+    columns: string[];
+    ignoreCase?: boolean;
+  }) => Promise<string | undefined>;
   onRemove: (index: TableIndex) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation(["fields", "common"]);
+  const canWrite = useCanWrite();
   const titleId = useId();
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Kind>("unique");
   const [chosen, setChosen] = useState<string[]>([]);
+  const [ignoreCase, setIgnoreCase] = useState(false);
   const [error, setError] = useState<string>();
+  // Offered for a uniqueness over at least one text column.
+  const offered =
+    kind === "unique" &&
+    columns.some((column) => chosen.includes(column.name) && canIgnoreCase(column));
   const submit = async () => {
-    const why = await onAdd({ kind, columns: chosen });
+    const why = await onAdd({
+      kind,
+      columns: chosen,
+      ...(offered && ignoreCase ? { ignoreCase: true } : {}),
+    });
     setError(why);
     if (why === undefined) {
       setAdding(false);
       setChosen([]);
+      setIgnoreCase(false);
     }
   };
+  // A reader reads the indexes there are: with none, nothing to say.
+  if (!canWrite && indexes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <h3 id={titleId} className="text-xs font-medium text-muted-foreground">
@@ -55,13 +75,18 @@ export function TableIndexes({
               <span>
                 {t(`indexes.${index.kind}`)}{" "}
                 <span className="font-mono">{index.columns.join(", ")}</span>
+                {index.ignoreCase && (
+                  <span className="text-muted-foreground"> · {t("indexes.ignoresCase")}</span>
+                )}
               </span>
-              <RemoveButton
-                type="button"
-                label={t("indexes.remove", { columns: index.columns.join(", ") })}
-                disabled={disabled}
-                onClick={() => void onRemove(index).then(setError)}
-              />
+              <WritersOnly>
+                <RemoveButton
+                  type="button"
+                  label={t("indexes.remove", { columns: index.columns.join(", ") })}
+                  disabled={disabled}
+                  onClick={() => void onRemove(index).then(setError)}
+                />
+              </WritersOnly>
             </li>
           ))}
         </ul>
@@ -76,27 +101,32 @@ export function TableIndexes({
             <option value="unique">{t("indexes.unique")}</option>
             <option value="index">{t("indexes.index")}</option>
           </Select>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {columns.map((column) => (
-              <label key={column.name} className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox
-                  checked={chosen.includes(column.name)}
-                  onChange={(event) =>
-                    setChosen(
-                      event.target.checked
-                        ? [...chosen, column.name]
-                        : chosen.filter((name) => name !== column.name),
-                    )
-                  }
-                />
-                <span className="font-mono">{column.name}</span>
-              </label>
-            ))}
-          </div>
+          {/* The order of the columns is the order of the index: the chips move. */}
+          <MultiCombobox
+            mono
+            orderable
+            aria-label={t("indexes.columns")}
+            placeholder={t("indexes.columnsPlaceholder")}
+            options={columns.map((column) => ({ value: column.name }))}
+            value={chosen}
+            onValueChange={setChosen}
+          />
+          <p className="text-xs text-muted-foreground">{t("indexes.columnsHint")}</p>
+          {offered && (
+            <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm">
+              <Checkbox
+                checked={ignoreCase}
+                onChange={(event) => setIgnoreCase(event.target.checked)}
+              />
+              {t("constraints.ignoreCase")}
+            </label>
+          )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              {t("common:actions.cancel")}
-            </Button>
+            <RemoveButton
+              type="button"
+              label={t("indexes.discard")}
+              onClick={() => setAdding(false)}
+            />
             <Button
               type="button"
               size="sm"
@@ -107,7 +137,7 @@ export function TableIndexes({
             </Button>
           </div>
         </fieldset>
-      ) : (
+      ) : canWrite ? (
         <Button
           variant="outline"
           size="sm"
@@ -117,7 +147,7 @@ export function TableIndexes({
         >
           <Plus aria-hidden /> {t("indexes.add")}
         </Button>
-      )}
+      ) : null}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );

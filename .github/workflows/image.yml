@@ -3,11 +3,15 @@ name: Image
 # The image of the tool, published at ghcr.io/neithly-com/nocode-platform (ADR 0040), so that an
 # instance updates with `docker pull` instead of building on its server:
 # - each release of main (called by release.yml with its tag): `:<tag>` and `:latest`;
-# - each push to staging or dev: `:staging`, `:dev`, for whoever follows those branches.
+# - each push to staging or dev: `:staging`, `:dev`, for whoever follows those branches. The CI of dev
+#   starts it by name on staging: its own push there starts nothing (scripts/promote.ts).
 # The image carries its version, commit and channel, which the API compares with GitHub.
+# It is built for amd64 and arm64, each on a runner of its own architecture (an emulated build
+# takes many times longer), pushed by digest, then tagged once both are there.
 on:
   push:
     branches: [staging, dev]
+  workflow_dispatch:
   workflow_call:
     inputs:
       tag:
@@ -25,11 +29,20 @@ concurrency:
   cancel-in-progress: ${{ !inputs.tag }}
 
 jobs:
-  publish:
+  meta:
     # A fork publishes nothing under this name.
-    if: github.repository == 'neithly-com/nocode-platform'
+    # By name, on staging only: the tag of the image is the name of the branch.
+    if: >-
+      github.repository == 'neithly-com/nocode-platform' &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      commit: ${{ steps.meta.outputs.commit }}
+      channel: ${{ steps.meta.outputs.channel }}
+      version: ${{ steps.meta.outputs.version }}
+      tags: ${{ steps.meta.outputs.tags }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,18 +59,35 @@ jobs:
           if [ -n "$TAG" ]; then
             channel=main
             version=$TAG
-            tags="$image:$TAG,$image:latest"
+            tags="$image:$TAG $image:latest"
           else
             channel=$BRANCH
             version=${commit:0:7}
             tags="$image:$BRANCH"
           fi
           {
+            echo "image=$image"
             echo "commit=$commit"
             echo "channel=$channel"
             echo "version=$version"
             echo "tags=$tags"
           } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: meta
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.meta.outputs.commit }}
 
       - uses: docker/setup-buildx-action@v4
 
@@ -68,14 +98,59 @@ jobs:
           password: ${{ github.token }}
 
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ needs.meta.outputs.image }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
-            TOOL_VERSION=${{ steps.meta.outputs.version }}
-            TOOL_COMMIT=${{ steps.meta.outputs.commit }}
-            TOOL_CHANNEL=${{ steps.meta.outputs.channel }}
+            TOOL_VERSION=${{ needs.meta.outputs.version }}
+            TOOL_COMMIT=${{ needs.meta.outputs.commit }}
+            TOOL_CHANNEL=${{ needs.meta.outputs.channel }}
           # The layers of the dependencies change only with the lockfile: kept between runs.
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # The amd64 ones keep the default name, which the CI reads.
+          cache-from: type=gha${{ matrix.arch == 'arm64' && ',scope=arm64' || '' }}
+          cache-to: type=gha,mode=max${{ matrix.arch == 'arm64' && ',scope=arm64' || '' }}
+
+      - name: Keep the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag the two images as one
+        env:
+          IMAGE: ${{ needs.meta.outputs.image }}
+          TAGS: ${{ needs.meta.outputs.tags }}
+        working-directory: digests
+        run: |
+          args=()
+          for tag in $TAGS; do args+=(--tag "$tag"); done
+          sources=()
+          for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}" "${sources[@]}"

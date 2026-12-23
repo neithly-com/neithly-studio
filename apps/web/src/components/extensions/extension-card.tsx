@@ -10,28 +10,30 @@ import {
   TierBadge,
 } from "#src/components/extensions/extension-look";
 import type { listingOf } from "#src/components/extensions/listing";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 /**
- * The card of an extension, as the projects have theirs: a band of its language's colour, its mark,
+ * The card of an extension, as the projects have theirs: a band of its type's colour, its mark,
  * its name and where it comes from, who stands behind it, what it is for, what it brings, and how
- * many applications use it, with its version. Its name opens its panel (`link`).
+ * many applications use it, with its version. Its name opens its page (`link`).
  */
 export function ExtensionCard({
   extension,
   link,
-  current,
   heading: Heading = "h2",
   listing,
+  inProject = false,
 }: {
   extension: ExtensionItem;
   link: LinkProps;
-  /** Its panel is the one open. */
-  current: boolean;
   heading?: "h2" | "h3";
   /** What the marketplace says of it, once read. */
   listing?: ReturnType<typeof listingOf>;
+  /** Used by an application of the project the page is about: said on the card, not by its place. */
+  inProject?: boolean;
 }) {
   const { t } = useTranslation("extensions");
   const color = colorOf(extension);
@@ -40,7 +42,6 @@ export function ExtensionCard({
     <li
       className={cn(
         "relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30",
-        current && "border-primary/60 ring-2 ring-primary/30",
       )}
     >
       {/* A thin band of its colour, as a project's banner, lower: an extension is no place. */}
@@ -53,7 +54,6 @@ export function ExtensionCard({
               {/* The whole card is its target, its name what a screen reader hears. */}
               <Link
                 {...link}
-                aria-current={current || undefined}
                 className={cn(
                   textLink,
                   "outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring",
@@ -62,22 +62,23 @@ export function ExtensionCard({
                 {extension.name}
               </Link>
             </Heading>
-            <span
+            <CutText
               className="truncate font-mono text-xs text-muted-foreground"
               title={extension.source.repository}
             >
               {extension.source.repository}
-            </span>
+            </CutText>
           </div>
           <TierBadge tier={extension.tier} />
         </div>
         {/* Two lines kept even when it has none: the chips of the cards of a row stay level. */}
-        <p
+        <CutText
+          as="p"
           className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground"
           title={extension.description ?? undefined}
         >
           {extension.description}
-        </p>
+        </CutText>
         <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
           <li className={cn("rounded-md px-1.5 leading-5 font-medium", color.tint, color.text)}>
             {t(`type.${extension.type}`)}
@@ -97,25 +98,30 @@ export function ExtensionCard({
             </li>
           )}
           {listing?.listed === false && (
-            <li
-              className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground"
-              title={t("market.unlistedHint")}
-            >
-              <Link2 aria-hidden className="size-3" />
-              {t("market.unlisted")}
-            </li>
+            <Tooltip content={t("market.unlistedHint")}>
+              <li className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground">
+                <Link2 aria-hidden className="size-3" />
+                {t("market.unlisted")}
+              </li>
+            </Tooltip>
           )}
           {extension.tools.length > 0 && (
-            <li
-              className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5"
-              title={extension.tools.map((tool) => `${tool.name} ${tool.version}`).join(" · ")}
+            <Tooltip
+              content={extension.tools.map((tool) => `${tool.name} ${tool.version}`).join(" · ")}
             >
-              <Wrench aria-hidden className="size-3 text-muted-foreground" />
-              {extension.tools.map((tool) => tool.name).join(", ")}
-            </li>
+              <li className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5">
+                <Wrench aria-hidden className="size-3 text-muted-foreground" />
+                {extension.tools.map((tool) => tool.name).join(", ")}
+              </li>
+            </Tooltip>
           )}
         </ul>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
+          {inProject && (
+            <span className="rounded-md bg-primary/10 px-1.5 leading-5 text-foreground">
+              {t("card.inProject")}
+            </span>
+          )}
           {extension.uses.length === 0 ? (
             <span className="flex-1">{t("card.unused")}</span>
           ) : (

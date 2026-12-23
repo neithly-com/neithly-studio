@@ -50,7 +50,6 @@
     "takesDefault": "{{name}} prend sa valeur par défaut",
     "byDefault": "Par défaut",
     "isNull": "{{name}} vaut null",
-    "editJson": "Modifier le JSON",
     "inJson": "La ligne en JSON",
     "notObject": "Une ligne s'écrit en objet : { \"colonne\": valeur }.",
     "notJson": "Ce n'est pas du JSON : la ligne garde sa dernière forme valide.",
@@ -104,11 +103,9 @@
     "choose": "Choisir une valeur",
     "open": "Filtrer",
     "none": "Toutes les lignes, sans filtre.",
-    "remove": "Retirer le filtre {{filter}}",
     "column": "Colonne",
     "comparison": "Comparaison",
     "removeAll": "Tout retirer",
-    "add": "Ajouter le filtre",
     "ops": {
       "eq": "est égal à",
       "ne": "est différent de",
@@ -121,14 +118,14 @@
       "notNull": "n'est pas vide"
     },
     "zone": "À l'heure de {{zone}}",
-    "title": "Filtres de {{name}}"
+    "title": "Filtres de {{name}}",
+    "filter": "Filtre {{number}}"
   },
   "readOnly": {
     "protected": "Lecture seule : environnement protégé. Les données se modifient en Local et dans les environnements non protégés.",
     "closed": "Lecture seule : l'API de ce projet n'écrit pas ses données ici. En production, ADMIN_DATA_WRITES=on les ouvre.",
     "noKey": "Lecture seule : la table {{name}} n'a pas de clé primaire, qui nommerait ses lignes."
   },
-  "table": "Table",
   "rows": {
     "add": "Ajouter une ligne",
     "import": "Importer",
@@ -159,20 +156,15 @@
   },
   "loading": "Lecture des tables…",
   "stale": "Les tables n'ont pas pu être relues : la page les montre telles qu'elles étaient.",
-  "engine": {
-    "readBy": "Lue par",
-    "noApi": "Aucune API n'est déployée ici.",
-    "clockAhead": "L'horloge de la base avance de {{by}} sur celle de ce navigateur : les dates des runs et des réveils peuvent sembler décalées d'autant.",
-    "clockBehind": "L'horloge de la base retarde de {{by}} sur celle de ce navigateur : les dates des runs et des réveils peuvent sembler décalées d'autant."
-  },
   "failed": "La base n'a pas pu se charger.",
   "tabs": {
     "label": "Parties de la base de données",
     "data": "Données",
-    "engine": "Moteur",
     "schema": "MCD"
   },
   "bulk": {
+    "notWhole": "Ligne {{row, number}}, colonne <code>{{column}}</code> : « {{value}} » n'est pas un nombre entier. Corrigez-la pour ajouter les lignes.",
+    "notNumber": "Ligne {{row, number}}, colonne <code>{{column}}</code> : « {{value}} » n'est pas un nombre. Corrigez-la pour ajouter les lignes.",
     "left_one": "L'autre y reste.",
     "left_many": "Les {{count, number}} autres y restent.",
     "left_other": "Les {{count, number}} autres y restent.",
@@ -226,7 +218,12 @@
     "unknown_many": "Colonnes inconnues de {{table}} : {{names}}.",
     "unknown_other": "Colonnes inconnues de {{table}} : {{names}}.",
     "sqlColumns": "Les INSERT du fichier ne nomment pas les mêmes colonnes.",
-    "sqlNone": "Aucun INSERT INTO {{table}} (colonnes) VALUES trouvé dans ce fichier."
+    "sqlNone": "Aucun INSERT INTO {{table}} (colonnes) VALUES trouvé dans ce fichier.",
+    "unclosed": "Un guillemet ouvert à la ligne {{line}} n'est jamais fermé : le reste du texte serait lu comme une seule valeur.",
+    "otherSeparator": "La ligne {{row}} est séparée par « {{found}} », la première ligne par « {{expected}} » : ses valeurs tiendraient dans une seule colonne. Gardez le même séparateur partout.",
+    "tab": "une tabulation",
+    "required": "La ligne {{row}} n'a pas de valeur pour {{column}}, qui en demande une.",
+    "notChoice": "Ligne {{row}}, colonne {{column}} : « {{value}} » n'est pas l'une de ses valeurs : {{values}}."
   },
   "notANumber": {
     "integer": "Un nombre entier : 25.",
@@ -318,5 +315,25 @@
     "back": "Toutes les tables",
     "columns_many": "{{count, number}} colonnes",
     "relations_many": "{{count, number}} relations"
+  },
+  "related": {
+    "title": "{{table}} · {{key}}",
+    "loading": "Lecture de la ligne…",
+    "gone": "Aucune ligne de {{table}} n'a {{column}} {{value}}.",
+    "back": "Revenir à la ligne précédente",
+    "openTable": "Ouvrir {{table}}",
+    "width": "Largeur du panneau de la ligne"
+  },
+  "access": {
+    "open": "Modifier l'accès",
+    "title": "Modifier l'accès en {{environment}} ?",
+    "role": "Rôle",
+    "none": "aucun",
+    "block": "Bloquer cette personne",
+    "when": "Dès son prochain appel",
+    "roleBecomes": "Rôle : {{before}} devient {{after}}",
+    "blocked": "Accès bloqué",
+    "unblocked": "Accès rétabli",
+    "typeName": "Pour confirmer, tapez le nom de l'environnement : <strong>{{name}}</strong>"
   }
 }

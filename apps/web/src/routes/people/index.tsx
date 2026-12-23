@@ -7,6 +7,7 @@ import { Missing } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { InviteButton } from "#src/components/people/invite-dialog";
 
 export const Route = createFileRoute("/people/")({
   component: PeoplePage,
@@ -25,8 +26,11 @@ function PeoplePage() {
     <>
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
-      <PageBody width="form">
-        <PageHeading>{title}</PageHeading>
+      <PageBody width="form" className="gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageHeading>{title}</PageHeading>
+          {admin && <InviteButton />}
+        </div>
         {admin ? <PeopleView /> : <Missing>{t("accounts:onlyAdmins")}</Missing>}
       </PageBody>
     </>

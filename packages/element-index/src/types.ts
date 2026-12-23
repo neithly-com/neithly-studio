@@ -22,6 +22,8 @@ export type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string; reference?: Reference }
   | { type: "manual" }
+  /** Started by the clock (ADR 0077): a cron of five fields, read in an IANA time zone. */
+  | { type: "cron"; schedule?: string; timezone?: string }
   /** Another kind of start, with the `type` the code writes for it when it is a string. */
   | { type: "unknown"; kind?: string };
 
@@ -45,14 +47,23 @@ export type Value =
   | { kind: "fixed"; code: string; fixed: string | number | boolean | null }
   | { kind: "expression"; code: string };
 
+/** The result of a read that goes on without a row: its name, and where its step is. */
+export interface MissingRow {
+  name: string;
+  read: number;
+  /** The table read, as the database names it, else as the file does. */
+  table: string;
+}
+
 /**
- * A name a value can refer to at a place: the input of `run`, a parameter of the function the
+ * A name a value can refer to at a place: the input of `run`, the signed-in user of its route
+ * (`user`, ADR 0069), a parameter of the function the
  * place is in, the result of a step, an event waited for, the item of a loop, or another variable.
  */
 export interface ScopeName {
   name: string;
   /** `module`: a name the file imports or declares at its top level, known to all of it. */
-  origin: "input" | "parameter" | "step" | "wait" | "loop" | "variable" | "module";
+  origin: "input" | "user" | "parameter" | "step" | "wait" | "loop" | "variable" | "module";
   /** Its type, when the code writes it: `Input`, `string`. */
   type?: string;
   /**
@@ -94,8 +105,27 @@ export interface HttpRequest {
   /** The method as written, when it is not a string the reader reads (a variable). */
   methodCode?: string;
   url?: Value;
+  /** The application of the project the address names, and the path in it. */
+  application?: { slug: string; path: string };
   headers?: Fields;
   body?: Fields | { value: Value };
+}
+
+/**
+ * What a step that runs a node of an extension calls (ADR 0068): the function of the node,
+ * `BasicAuth.hashPassword({ password })`, or `runExtensionNode("…", "…", { password })`. Only of a
+ * step that does nothing else: any other is code.
+ */
+export interface NodeCall {
+  /** Where the call is: its values read the names there ({@link ScopeName}). */
+  at: Location;
+  /** The names of the function: the project says which node it is (`src/extensions.ts`). */
+  calls?: { object: string; function: string };
+  /** The package of its extension and the name of the node; none until the project names them. */
+  extension?: string;
+  node?: string;
+  /** What it is given; its code when it is no object of plain properties. */
+  input?: Fields;
 }
 
 /** An argument of a call to a step written as a method, under the parameter it fills. */
@@ -147,15 +177,26 @@ export interface DbCondition {
 /** How conditions hold together: all of them (`and`), or one at least (`or`). */
 export type DbConnective = "and" | "or";
 
+/**
+ * How deep groups nest in a `where`: a group in a group in a group (#517). More would be code no
+ * one reads at a glance, and the console draws no further.
+ */
+export const MAX_GROUP_DEPTH = 3;
+
 /** `or(eq(…), eq(…))` among the conditions of a `where`: conditions in parentheses. */
 export interface DbConditionGroup {
   connective: DbConnective;
-  conditions: DbCondition[];
+  conditions: (DbCondition | DbConditionGroup)[];
+}
+
+/** Every condition among those of a `where`, groups opened, in their order. */
+export function flatConditions(items: readonly (DbCondition | DbConditionGroup)[]): DbCondition[] {
+  return items.flatMap((item) => ("conditions" in item ? flatConditions(item.conditions) : [item]));
 }
 
 /**
  * The conditions of a `where`: one alone, or those of the `and(…)` or `or(…)` it is, each a
- * condition or a group of conditions (one level of parentheses).
+ * condition or a group of conditions, groups nesting up to `MAX_GROUP_DEPTH` deep.
  */
 export interface DbWhere {
   connective: DbConnective;
@@ -182,6 +223,14 @@ export interface DbOperation {
   where?: DbWhere | { code: string };
   /** Insert and update: the columns it writes, `.values({ … })` or `.set({ … })`. */
   values?: Fields;
+  /**
+   * An insert that updates the row already there (an upsert, #921): what its
+   * `onConflictDoUpdate(…)` says, as code (`{ target: t.id, set: { … } }`). Written in the shape of
+   * the drawer's form (`target` a column of the table, `set` the columns `values` writes, each
+   * with the same value, or the key alone, which changes nothing), it also gives `key` and the
+   * `columns` it updates; the drawer then shows the form, else the code.
+   */
+  conflict?: { code: string; key?: string; columns?: string[] };
   /**
    * A read, of a row or of rows: the columns of each row it gives, each under its own name
    * (`select({ id: t.id })`); none for all of them (`select()`). Its code when written otherwise
@@ -235,6 +284,8 @@ export type StepAction = {
     | { kind: "emit"; event?: string; reference?: Reference }
     /** What the step returns, when the value only reads names. */
     | { kind: "return"; value: string }
+    /** A refusal: `throw new ConflictException("…")`, alone or behind an `if`. */
+    | { kind: "fail"; status?: number; message?: string; when?: string }
     /** Statements one after the other that the reader does not know. */
     | { kind: "code" }
   );
@@ -255,6 +306,16 @@ export type OutlineNode =
       /** What it sends: `emit(event, { order_id: input.order_id })`. */
       payload?: Fields;
     }
+  /**
+   * `launch("ship-order", { order_id: input.order_id })`: a run of another workflow, started
+   * directly. `payload` is the input it is given.
+   */
+  | { kind: "launch"; at: Location; workflow?: string; payload?: Fields }
+  /**
+   * `await lock("items", input.item_id)`: waits for its turn on a value, in a transaction block
+   * (ADR 0078). `scope` says what the value is of; the lock is held until the block ends.
+   */
+  | { kind: "lock"; at: Location; scope?: string; value?: Value }
   | { kind: "rollback"; at: Location; scope: "block" | "run" }
   /**
    * An ordinary `try` has no key: the keys of its steps are those of the place it is in, and a
@@ -279,6 +340,8 @@ export type OutlineNode =
        * away: the editor shows it read only.
        */
       calls?: true;
+      /** A read whose row may be missing, its field read by the condition: it does not compile. */
+      missing?: MissingRow;
       checks: OutlineNode[];
       whenTrue: OutlineNode[];
       whenFalse: OutlineNode[];
@@ -287,11 +350,61 @@ export type OutlineNode =
    * A loop: over a list (`for…of`, `for…in`: `over`), or while a condition holds (a `for` with
    * its three parts, `while`, `do…while`: `while`, and `over` empty).
    */
-  | { kind: "for"; at: Location; over: string; while?: string; body: OutlineNode[] }
+  | {
+      kind: "for";
+      at: Location;
+      over: string;
+      /** The list of a `for…of` as a value, for the editor; not the object of a `for…in`. */
+      list?: Value;
+      while?: string;
+      /** A read whose row may be missing, its field read by the condition of a `while`. */
+      missing?: MissingRow;
+      /** The condition of a `while` as a value, for the editor; not a `for` with three parts. */
+      test?: Value;
+      /** Whether that condition calls a step or the engine: the editor shows it read only. */
+      calls?: true;
+      body: OutlineNode[];
+    }
+  /**
+   * A `switch`: one branch per group of labels. Labels with nothing between them (`case "a":
+   * case "b":`) are one case. The `break` that ends a case is not a part.
+   */
+  | {
+      kind: "switch";
+      at: Location;
+      /** What is switched on, as written: `input.kind`. */
+      subject: string;
+      /** The subject as a value, for the editor. */
+      test?: Value;
+      /** Whether the subject calls a step or the engine: the editor shows it read only. */
+      calls?: true;
+      /** A read whose row may be missing, its field read by the subject. */
+      missing?: MissingRow;
+      cases: SwitchCase[];
+    }
   | { kind: "fail"; at: Location; status?: number; message?: string; asCode?: AsCode }
-  /** `leaves`: the key of the group a return in its function leaves; the run goes on after it. */
-  | { kind: "return"; at: Location; value: string; leaves?: string }
+  /** `leaves`: the key of the group or transaction a return in its function leaves; the run goes on after it. */
+  | {
+      kind: "return";
+      at: Location;
+      value: string;
+      payload?: Fields;
+      leaves?: string;
+      /** What it leaves is a transaction, which then commits; not a group. */
+      leavesTransaction?: true;
+    }
   | { kind: "code"; at: Location };
+
+/** A case of a `switch`: its labels as written (`"a"`), `default` among them or not. */
+export interface SwitchCase {
+  /** The expressions of its `case` labels, as written. */
+  labels: string[];
+  /** Whether a `default:` label is one of its labels. */
+  isDefault: boolean;
+  /** From its first label to its last statement. */
+  at: Location;
+  body: OutlineNode[];
+}
 
 export type KeyedNode = {
   /** Its key in the call, as written: `label`. */
@@ -317,6 +430,8 @@ export type KeyedNode = {
       skipWith?: string;
       /** What an HTTP step sends. */
       request?: HttpRequest;
+      /** The node of an extension it runs, and what it gives it. */
+      node?: NodeCall;
       /**
        * What the call of a step written as a method gives it (`this.label(input.order_id)`); none
        * when it takes nothing, and for a step that undoes, which the engine calls.
@@ -349,6 +464,8 @@ export type KeyedNode = {
     }
   /** `group(name, …)`: its name prefixes the keys of what it holds, and bounds `rollback()`. */
   | { kind: "group"; body: OutlineNode[] }
+  /** `transaction(name, …)`: a group whose steps commit together, or not at all (ADR 0062). */
+  | { kind: "transaction"; body: OutlineNode[] }
 );
 
 /** A setting of a workflow the reader reads as a literal. */
@@ -370,7 +487,14 @@ export interface DecidedWrite {
   absentBy?: string[];
 }
 
+/** An HTTP workflow whose `run` gives nothing back: what it could give, if a step keeps one. */
+export interface EmptyAnswer {
+  give?: string;
+}
+
 export interface IndexedWorkflow {
+  /** The steps its blocks call whose code is in another file. */
+  blockCalls?: BlockCall[];
   kind: "workflow";
   path: string;
   at: Location;
@@ -384,7 +508,10 @@ export interface IndexedWorkflow {
   slug?: string;
   name?: string;
   version: number;
+  emptyAnswer?: EmptyAnswer;
   trigger: Trigger;
+  /** Whether its class says it takes the signed-in user of its route (ADR 0069). */
+  takesCaller?: true;
   /** In Markdown: a string, or a template with no `${}` (on several lines). */
   description?: string;
   /** Whether a run that fails undoes what its steps did; absent, the engine's default: yes. */
@@ -435,6 +562,8 @@ export interface IndexedWorkflow {
   };
   /** What its code emits and waits for. */
   emits: string[];
+  /** The slugs of the workflows its code launches directly; absent, none. */
+  launches?: string[];
   waits: string[];
   outline: OutlineNode[];
   /**
@@ -466,6 +595,20 @@ export interface FunctionStep {
    * none when one is a rest parameter, which takes any number of arguments.
    */
   parameters?: StepParameter[];
+  /** What a block that runs it is told: it calls a service itself, or has several `attempts`. */
+  http?: true;
+  retried?: true;
+  /** The nodes of extensions it runs. */
+  nodes?: NodeCall[];
+}
+
+/** A step a `transaction(…)` block calls, whose code is in part in another file (ADR 0062). */
+export interface BlockCall {
+  at: Location;
+  /** As the sentences name it: `charge`, or `invoices.send` for a step of a function. */
+  step: string;
+  function?: { reference: Reference; method: string };
+  node?: NodeCall;
 }
 
 export interface StepParameter {
@@ -606,6 +749,8 @@ export interface IndexedTable {
 /** `unique("name").on(table.a, table.b)` or `index("name").on(table.a)`, over columns of its table. */
 export interface TableIndex {
   kind: "unique" | "index";
+  /** Its text columns compared whatever their letter case. */
+  ignoreCase?: true;
   columns: string[];
   name?: string;
   at: Location;
@@ -638,6 +783,8 @@ export interface TableColumn {
   /** What its type is held to: `varchar({ length: 8 })`, `numeric({ precision: 12, scale: 2 })`. */
   size?: ColumnSize;
   array?: true;
+  /** Wrapped in `privateColumn(…)`: the console hides it by default (a secret, a password). */
+  private?: true;
   required?: true;
   filled?: true;
   /** `.notNull()` written on it: a row cannot leave it empty (J3, its form). */
@@ -649,9 +796,11 @@ export interface TableColumn {
   /** `.defaultNow()` written on it. */
   defaultNow?: true;
   /** What `.references(() => clientsTable.id)` points at: the variable of the table, its column. */
-  references?: { table: string; column: string };
-  /** `.unique()` written on it: no two rows hold the same value. */
+  references?: { table: string; column: string; onDelete?: string };
+  /** No two rows hold the same value: `.unique()` on it, or a uniqueness over it alone. */
   unique?: true;
+  /** That uniqueness takes `Ann` and `ann` for the same value. */
+  ignoreCase?: true;
   /** What the checks of its table the form writes say of it (J23): its bounds, its pattern… */
   constraints?: ColumnConstraints;
 }
@@ -678,6 +827,21 @@ export interface IndexedNode {
   icon?: string;
   /** The fields of its input, read as an event's schema. */
   schema?: SchemaShape;
+  /** What its extension calls these fields, by name: those it labels. */
+  fieldLabels?: Record<string, { en: string; fr: string }>;
+  /** The function each application calls it by; none in one written before ADR 0068. */
+  calledAs?: { app: string; object: string; function: string }[];
+  /** Its file calls a service over HTTP itself. */
+  http?: true;
+}
+
+/** A function an application calls a node by, as its `src/extensions.ts` exports it. */
+export interface NodeFunction {
+  app: string;
+  object: string;
+  function: string;
+  extension: string;
+  node: string;
 }
 
 export type IndexedElement =
@@ -709,6 +873,11 @@ export interface Problem extends Said {
   since?: string;
   /** `breaking-without-version`: what changed, each to say in the language shown. */
   reasons?: Said[];
+  /**
+   * `read-then-write`: the edit that mends it, a `wrap` of the parts from `at` to `last` in a
+   * Transaction block that waits for its turn on `value` (ADR 0078).
+   */
+  protect?: { at: number; last: number; scope: string; value: string };
 }
 
 /** What one file holds. */
@@ -730,6 +899,10 @@ export interface IndexedFile {
   flows?: CodeFlow[];
   /** A controller's routes, in the order Nest registers them; none in another file. */
   routes?: IndexedRoute[];
+  /** A controller of the file writes a path as code: not all its routes are in `routes`. */
+  unreadRoute?: boolean;
+  /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
+  nodeFunctions?: NodeFunction[];
   modules: IndexedModule[];
   /** The names this file imports, and where from. */
   imports: Record<string, string>;

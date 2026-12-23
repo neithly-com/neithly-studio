@@ -17,13 +17,14 @@ agree on the idea before you write it. Everyone here follows the
 ## Issues
 
 Issues have a type. An **Epic** is a goal of the [roadmap](https://github.com/orgs/neithly-com/projects),
-made of **Features**, its sub-issues; a Feature is made of **Tasks**, one pull request each. A
-**Bug** stands alone or under any of them. The forms of _New issue_ ask what each one needs.
+made of **Features**, its sub-issues. A small Feature is one pull request; a larger one is made of
+**Tasks**, one pull request each. A **Bug** stands alone or under any of them. The forms of _New issue_ ask what each one needs.
 
-Every Feature has its Tasks as sub-issues before work starts on it. While you work, comment on the
-issue each time you meet a particularity: a choice you made alone, a trap, a deviation from the
-plan, a limit. The trail stays in the issue; non-obvious code is explained in the body of the commit
-that adds it.
+A Feature too large for one pull request has its Tasks as sub-issues before work starts on it.
+While you work, comment on the issue each time you meet a particularity: a choice you made alone, a
+trap, a deviation from the plan, a limit. What is left for later, minor
+remarks aside, also gets an issue of its own, linked in the pull request. The trail stays in the
+issue; non-obvious code is explained in the body of the commit that adds it.
 
 The status of each issue follows its code through the branches, by itself: _In review_ when its pull
 request is open, then _On dev_, _On staging_ and _Released_ as its code reaches those branches. An

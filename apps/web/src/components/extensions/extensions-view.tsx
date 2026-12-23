@@ -1,36 +1,26 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
-import type { LinkProps } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { PackagePlus, Puzzle } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { z } from "zod";
 
 import { useListExtensions, useListMarketplace } from "#src/api/generated/api";
 import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
 import { ExtensionCard } from "#src/components/extensions/extension-card";
-import { ExtensionPanel } from "#src/components/extensions/extension-panel";
 import { ImportExtensionDialog } from "#src/components/extensions/import-extension-dialog";
 import { listingOf } from "#src/components/extensions/listing";
 import { MarketplaceView } from "#src/components/extensions/marketplace";
-import { SearchField } from "#src/components/list-head";
-import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
+import { FacetMenu } from "#src/components/facet-menu";
+import { ListHead, SearchField } from "#src/components/list-head";
+import { QueryState, StaleNotice, StateBlock, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { AdminsOnly } from "#src/components/writers-only";
+import { type ExtensionsSearch } from "#src/lib/address/extensions-search";
+import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
-
-/** The filters of an extensions page and the extension open beside it, in its address. */
-export const extensionsSearch = z.object({
-  q: z.string().optional().catch(undefined),
-  tier: z.array(z.enum(EXTENSION_TIERS)).optional().catch(undefined),
-  type: z.literal("app-kind").optional().catch(undefined),
-  extension: z.string().optional().catch(undefined),
-  /** The project open in the sidebar: the extensions its applications use come first. */
-  project: z.string().optional().catch(undefined),
-});
-export type ExtensionsSearch = z.infer<typeof extensionsSearch>;
 
 /** Without its accents and its case: « Écrit » is found by « ecrit ». */
 function plain(text: string) {
@@ -52,7 +42,7 @@ function matches(extension: ExtensionItem, words: string[]) {
 
 /**
  * The extensions of the instance (ADR 0032), in cards: a search, the import right of it, chips by
- * who stands behind them and what they bring, then the cards; the detail of one in a side panel.
+ * who stands behind them and what they bring, then the cards; one opens its own page.
  * Under a project (`project`), those its applications use come first, in a section of their own.
  * A second tab, « Découvrir », is the marketplace (ADR 0051): each installed extension it does not
  * list is marked « non listée », and one whose version it revoked says so.
@@ -61,22 +51,20 @@ export function ExtensionsView({
   project,
   filters,
   onFilters,
-  linkTo,
 }: {
   project?: Project;
   filters: ExtensionsSearch;
   /** Changes the address, replacing the entry: the filters are no step back. */
   onFilters: (change: Partial<ExtensionsSearch>) => void;
-  /** The address of the page with `extension` open. */
-  linkTo: (extension: string) => LinkProps;
 }) {
+  const navigate = useNavigate();
   const { t } = useTranslation(["extensions", "common"]);
   const extensions = useListExtensions();
   // Read once for both tabs; a registry that does not answer leaves the installed ones as they are.
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const [tab, setTab] = useState<"installed" | "discover">("installed");
+  // In the address, so that coming back from the page of an extension lands on the same tab.
+  const tab = filters.view ?? "installed";
   const [importing, setImporting] = useState(false);
-  const opened = filters.extension;
   const count = extensions.data?.extensions.length;
 
   return (
@@ -86,7 +74,9 @@ export function ExtensionsView({
       </StaleNotice>
       <Tabs.Root
         value={tab}
-        onValueChange={(value) => setTab(value as typeof tab)}
+        onValueChange={(value) =>
+          onFilters({ view: value === "discover" ? "discover" : undefined })
+        }
         className="flex min-w-0 flex-col gap-4"
       >
         <TabList
@@ -107,39 +97,24 @@ export function ExtensionsView({
                   project={project}
                   filters={filters}
                   onFilters={onFilters}
-                  linkTo={linkTo}
                   onImport={() => setImporting(true)}
+                  onDiscover={() => onFilters({ view: "discover" })}
                 />
               )}
             </QueryState>
           </div>
         </Tabs.Panel>
         <Tabs.Panel value="discover" className="outline-none">
-          <MarketplaceView
-            onImport={() => setImporting(true)}
-            onInstalled={(extension) => {
-              setTab("installed");
-              onFilters({ extension: extension.id });
-            }}
-          />
+          <MarketplaceView project={project} onImport={() => setImporting(true)} />
         </Tabs.Panel>
       </Tabs.Root>
       <ImportExtensionDialog
         open={importing}
         onOpenChange={setImporting}
-        onInstalled={(extension) => {
-          setTab("installed");
-          onFilters({ extension: extension.id });
-        }}
+        onInstalled={(extension) =>
+          void navigate(extensionLink(extension.id, { project: project?.slug }))
+        }
       />
-      {opened !== undefined && extensions.data !== undefined && (
-        <ExtensionPanel
-          extension={extensions.data.extensions.find((each) => each.id === opened)}
-          marketplace={marketplace.data}
-          project={project}
-          onClose={() => onFilters({ extension: undefined })}
-        />
-      )}
     </>
   );
 }
@@ -151,8 +126,8 @@ function Installed({
   project,
   filters,
   onFilters,
-  linkTo,
   onImport,
+  onDiscover,
 }: {
   extensions: ExtensionItem[];
   unread: number;
@@ -160,10 +135,10 @@ function Installed({
   project: Project | undefined;
   filters: ExtensionsSearch;
   onFilters: (change: Partial<ExtensionsSearch>) => void;
-  linkTo: (extension: string) => LinkProps;
   onImport: () => void;
+  onDiscover: () => void;
 }) {
-  const { t } = useTranslation(["extensions", "common"]);
+  const { t, i18n } = useTranslation(["extensions", "common"]);
   // What is typed, at once: the address follows it.
   const [query, setQuery] = useState(filters.q ?? "");
   const tiers = filters.tier ?? [];
@@ -174,30 +149,24 @@ function Installed({
       (tiers.length === 0 || tiers.includes(extension.tier)) &&
       (filters.type === undefined || extension.type === filters.type),
   );
-  const toggleTier = (tier: ExtensionItem["tier"], pressed: boolean) => {
-    const next = pressed ? [...tiers, tier] : tiers.filter((other) => other !== tier);
-    onFilters({ tier: next.length > 0 ? next : undefined });
-  };
-  const filtered = words.length > 0 || tiers.length > 0 || filters.type !== undefined;
   const clear = () => {
     setQuery("");
     onFilters({ q: undefined, tier: undefined, type: undefined });
   };
 
-  // Under a project, those its applications use first.
-  const ofProject = project
-    ? shown.filter((extension) => extension.uses.some((use) => use.projectId === project.id))
-    : [];
-  const others = project ? shown.filter((extension) => !ofProject.includes(extension)) : shown;
-  const grid = (items: ExtensionItem[], heading: "h2" | "h3") => (
+  // One order, the same under every project: by name. What a project uses is said on the card.
+  const ordered = [...shown].sort((a, b) => a.name.localeCompare(b.name, i18n.language));
+  const grid = (items: ExtensionItem[]) => (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
       {items.map((extension) => (
         <ExtensionCard
           key={extension.id}
           extension={extension}
-          link={linkTo(extension.id)}
-          current={filters.extension === extension.id}
-          heading={heading}
+          link={extensionLink(extension.id, { project: project?.slug, view: "installed" })}
+          heading="h2"
+          inProject={
+            project !== undefined && extension.uses.some((use) => use.projectId === project.id)
+          }
           listing={listingOf(extension, marketplace)}
         />
       ))}
@@ -206,48 +175,78 @@ function Installed({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <SearchField
-          label={t("search")}
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            onFilters({ q: value === "" ? undefined : value });
-          }}
-        />
-        <Button className="ml-auto" onClick={onImport}>
-          <PackagePlus aria-hidden /> {t("import")}
-        </Button>
-      </div>
-      <div
-        role="group"
-        aria-label={t("filters.label")}
-        className="flex min-w-0 flex-wrap items-center gap-2"
-      >
-        <ToggleChip
-          pressed={filters.type === "app-kind"}
-          onPressedChange={(pressed) => onFilters({ type: pressed ? "app-kind" : undefined })}
-        >
-          <Puzzle aria-hidden className="size-3" />
-          {t("filters.appKinds")}
-        </ToggleChip>
-        {EXTENSION_TIERS.map((tier) => (
-          <ToggleChip
-            key={tier}
-            pressed={tiers.includes(tier)}
-            onPressedChange={(pressed) => toggleTier(tier, pressed)}
-          >
-            {t(`filters.${tier}`)}
-          </ToggleChip>
-        ))}
-      </div>
+      <ListHead
+        search={
+          <SearchField
+            label={t("search")}
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              onFilters({ q: value === "" ? undefined : value });
+            }}
+          />
+        }
+        aside={
+          <AdminsOnly>
+            <Button onClick={onImport}>
+              <PackagePlus aria-hidden /> {t("import")}
+            </Button>
+          </AdminsOnly>
+        }
+        // Nothing to filter before the first extension.
+        filters={
+          extensions.length > 0 && (
+            <>
+              <FacetMenu
+                single
+                label={t("filters.type")}
+                values={filters.type === undefined ? [] : [filters.type]}
+                options={[{ value: "app-kind", label: t("filters.appKinds") }]}
+                onChange={([type]) => onFilters({ type: type === "app-kind" ? type : undefined })}
+              />
+              <FacetMenu
+                label={t("filters.tier")}
+                values={tiers}
+                options={EXTENSION_TIERS.map((tier) => ({
+                  value: tier,
+                  label: t(`filters.${tier}`),
+                }))}
+                onChange={(values) =>
+                  onFilters({
+                    tier:
+                      values.length > 0
+                        ? EXTENSION_TIERS.filter((tier) => values.includes(tier))
+                        : undefined,
+                  })
+                }
+              />
+            </>
+          )
+        }
+      />
       {unread > 0 && (
         <p role="note" className="text-sm text-muted-foreground">
           {t("unread", { count: unread })}
         </p>
       )}
       {extensions.length === 0 ? (
-        <p className="text-muted-foreground">{t("none")}</p>
+        <StateBlock
+          className="py-10"
+          icon={Puzzle}
+          heading={<h2 className="text-base font-semibold">{t("none.title")}</h2>}
+          actions={
+            <>
+              <AdminsOnly>
+                <Button onClick={onImport}>{t("import")}</Button>
+              </AdminsOnly>
+              <Button variant="outline" onClick={onDiscover}>
+                {t("tabs.discover")}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm">{t("none.text")}</p>
+        </StateBlock>
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground">
           <Trans
@@ -258,38 +257,9 @@ function Installed({
             }}
           />
         </p>
-      ) : project ? (
-        <>
-          <Section title={t("sections.project", { name: project.name })}>
-            {ofProject.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {filtered
-                  ? t("sections.projectNoMatch", { name: project.name })
-                  : t("sections.projectNone", { name: project.name })}
-              </p>
-            ) : (
-              grid(ofProject, "h3")
-            )}
-          </Section>
-          {others.length > 0 && (
-            <Section title={t("sections.others")}>{grid(others, "h3")}</Section>
-          )}
-        </>
       ) : (
-        grid(shown, "h2")
+        grid(ordered)
       )}
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
-      <h2 id={id} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h2>
-      {children}
-    </section>
   );
 }

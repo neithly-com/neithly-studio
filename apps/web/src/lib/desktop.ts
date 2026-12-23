@@ -31,20 +31,50 @@ export function desktopLocal(): DesktopLocal | undefined {
 /** Whether the console runs in the desktop application: Local is there and nowhere else. */
 export const inDesktop = () => desktopLocal() !== undefined;
 
-/** Where the installers are: the last release of the tool. */
-export const DESKTOP_APP_URL = "https://github.com/neithly-com/nocode-platform/releases/latest";
+const REPOSITORY = "neithly-com/nocode-platform";
+
+/** The last release of the tool: where the installers are for an instance that follows `main`. */
+export const DESKTOP_APP_URL = `https://github.com/${REPOSITORY}/releases/latest`;
 
 export type InstallerSystem = "windows" | "macos" | "linux";
 
-/** The installer of each system, at a link that follows the last release (`electron-builder.yml`). */
-export const INSTALLERS: Record<InstallerSystem, { file: string }> = {
-  windows: { file: "nocode-windows.exe" },
-  macos: { file: "nocode-macos.dmg" },
-  linux: { file: "nocode-linux.AppImage" },
+/** The installer of each system, at a name that never changes (`electron-builder.yml`). */
+export const INSTALLERS: Record<InstallerSystem, { file: string; OLD_file: string }> = {
+  windows: { file: "neithly-studio-windows.exe", OLD_file: "nocode-windows.exe" },
+  macos: { file: "neithly-studio-macos.dmg", OLD_file: "nocode-macos.dmg" },
+  linux: { file: "neithly-studio-linux.AppImage", OLD_file: "nocode-linux.AppImage" },
 };
 
-export const installerUrl = (system: InstallerSystem) =>
-  `${DESKTOP_APP_URL}/download/${INSTALLERS[system].file}`;
+/**
+ * The tag of the pre-release that `desktop.yml` keeps up to date for a branch, for an instance
+ * that follows it; none for `main` (its releases are the stable ones) or for a branch that has no
+ * installers, which are then the stable ones too.
+ */
+export const installerTag = (channel: string) =>
+  channel === "dev" || channel === "staging" ? `desktop-${channel}` : null;
+
+/** The page of the release the installers of a channel are on. */
+export function releaseUrl(channel = "main") {
+  const tag = installerTag(channel);
+  return tag === null ? DESKTOP_APP_URL : `https://github.com/${REPOSITORY}/releases/tag/${tag}`;
+}
+
+/** What GitHub says of that release (read from the browser, without a token). */
+export function releaseApiUrl(channel = "main") {
+  const tag = installerTag(channel);
+  return `https://api.github.com/repos/${REPOSITORY}/releases/${tag === null ? "latest" : `tags/${tag}`}`;
+}
+
+/** The installer of a system, on the release of the channel the instance follows. */
+export function installerUrl(
+  system: InstallerSystem,
+  channel = "main",
+  file = INSTALLERS[system].file,
+) {
+  const tag = installerTag(channel);
+  const base = `https://github.com/${REPOSITORY}/releases`;
+  return `${base}/${tag === null ? "latest/download" : `download/${tag}`}/${file}`;
+}
 
 /** The system a browser runs on, from its user agent; none for a phone or an unknown system. */
 export function systemOf(userAgent: string): InstallerSystem | undefined {

@@ -1,7 +1,9 @@
+import { sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { Duration, StepInfo, StepOptions, WaitOptions, WorkflowContext } from "./context";
 import { currentPlace, currentStep, type EngineContext, inPlace, type Place } from "./current";
+import { WorkflowBusy } from "./errors";
 import type { EventDefinition } from "./registry";
 
 // A workflow written as plain code: its steps are methods decorated `@Step`, and the
@@ -55,7 +57,7 @@ const nameOf = (event: EventRef) => (typeof event === "string" ? event : event.n
 
 /**
  * Waits for an event: its payload, or `null` once the timeout has passed. Its key is
- * `wait:<event>`, unless one is given.
+ * `wait:<event>` with the dots of the event name written `_`, unless one is given.
  */
 export function waitFor<Event extends EventRef>(
   event: Event,
@@ -63,7 +65,11 @@ export function waitFor<Event extends EventRef>(
 ): Promise<PayloadOf<Event> | null> {
   const place = here("waitFor");
   const name = nameOf(event);
-  return place.ctx.waitFor<PayloadOf<Event>>(numbered(place, key ?? `wait:${name}`), name, options);
+  return place.ctx.waitFor<PayloadOf<Event>>(
+    numbered(place, key ?? `wait:${name.replaceAll(".", "_")}`),
+    name,
+    options,
+  );
 }
 
 /** Emits an event: with the step it is in, or on its own, once. */
@@ -75,6 +81,15 @@ export function emit<Event extends EventRef>(
 }
 
 /**
+ * Launches another workflow of the application, by its slug, with its input: its run starts on
+ * its own and this one goes on without waiting. It starts whatever starts that workflow otherwise
+ * (an event, a route, a schedule), once even if this run is replayed.
+ */
+export function launch(workflow: string, input: unknown): Promise<void> {
+  return here("launch").ctx.launch(workflow, input);
+}
+
+/**
  * A named block: the keys of what it holds are under its name, and `rollback()` in it undoes
  * only its own steps. A name that comes back is numbered, as a key is.
  */
@@ -82,6 +97,71 @@ export function group<T>(name: string, work: () => Promise<T>): Promise<T> {
   const place = here("group");
   const ctx = place.ctx.scope(numbered(place, name)) as EngineContext;
   return currentPlace.run({ ctx, counts: new Map(), undosFrom: place.ctx.undoMark() }, work);
+}
+
+/**
+ * A block whose steps write together: their writes, their rows in the journal and the events it
+ * emits commit at its end, or none does if it fails. The keys of what it holds are under its name,
+ * as for a group. It cannot pause, wait, launch a workflow, roll back or hold another one, and a
+ * step is tried once in it, whatever its `attempts`.
+ */
+export function transaction<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const place = here("transaction");
+  const undosFrom = place.ctx.undoMark();
+  return place.ctx.transaction(numbered(place, name), (ctx) =>
+    currentPlace.run({ ctx, counts: new Map(), undosFrom }, work),
+  );
+}
+
+/** How long a request waits for its turn on a value before it is told to come back. */
+const LOCK_WAIT_MS = 10_000;
+
+/** How often it asks again: a lock that is free is taken at once, so this is only the busy case. */
+const LOCK_POLL_MS = 15;
+
+/**
+ * Waits for its turn on a value, in a transaction block: only one transaction holds the lock of
+ * `scope` and `value` at a time, until the block commits or rolls back. A request on another value
+ * does not wait. It is the answer to two requests that read the same thing, decide, then both
+ * write: lock the value that decides (`item_id`, not the whole workflow) before reading.
+ *
+ * `scope` names what the value is of (`items`), and is shared by every workflow that locks the
+ * same kind of value: two workflows that change the same item exclude each other. A request that
+ * waits more than 10 seconds is refused with a 409, a refusal that asks to try again.
+ */
+export function lock(scope: string, value: unknown): Promise<void> {
+  const place = here("lock");
+  if (value === undefined || value === null || value === "") {
+    throw new Error(`lock("${scope}") needs a value to lock: it got ${String(value)}`);
+  }
+  // A text or a number is its own name; anything else (an object) by its JSON.
+  const written =
+    typeof value === "string" || typeof value === "number" || typeof value === "bigint"
+      ? String(value)
+      : JSON.stringify(value);
+  const name = `${scope}:${written}`;
+  return place.ctx.step(numbered(place, `lock:${scope}`), async () => {
+    const tx = currentStep.getStore()?.tx;
+    if (!tx) {
+      throw new Error(
+        `lock("${scope}") belongs in a transaction block: outside of one it would be let go at once`,
+      );
+    }
+    // A polled try, not a blocking wait: `lock_timeout` is a setting of the whole transaction.
+    const deadline = performance.now() + LOCK_WAIT_MS;
+    for (;;) {
+      const result = await tx.execute<{ taken: boolean }>(
+        sql`select pg_try_advisory_xact_lock(hashtextextended(${name}, 0)) as taken`,
+      );
+      if (result.rows[0]?.taken) {
+        return;
+      }
+      if (performance.now() > deadline) {
+        throw new WorkflowBusy(409, `Another request is working on ${name}: try again.`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+    }
+  });
 }
 
 /**
@@ -105,7 +185,8 @@ export function stepInfo(): StepInfo {
 /** What a key that says a secret shows in the journal. */
 export const MASK = "••••";
 
-const SECRET = /token|password|passwd|secret|api[-_]?key|authorization|cookie/i;
+export const SECRET_KEYS = "token|password|passwd|secret|api[-_]?key|authorization|cookie";
+const SECRET = new RegExp(SECRET_KEYS, "i");
 
 const ADDRESS = /^https?:\/\//i;
 

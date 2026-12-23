@@ -22,7 +22,14 @@ describe("the menu of a right click on a part", () => {
     await row.click({ button: "right" });
 
     await expect.element(page.getByRole("menu", { name: "Actions sur cool_down" })).toBeVisible();
-    expect(menuItems()).toEqual(["Ouvrir", "Renommer", "Voir dans le code", "Supprimer"]);
+    expect(menuItems()).toEqual([
+      "Ouvrir",
+      "Renommer",
+      "Voir dans le code",
+      "Mettre dans un bloc",
+      "Sortir du bloc",
+      "Supprimer",
+    ]);
     // The menu does not choose the part: its drawer opens only from an item.
     expect(screen.getByRole("complementary").query()).toBeNull();
 
@@ -44,21 +51,11 @@ describe("the menu of a right click on a part", () => {
     await expect.poll(code, SOON).toContain('key: "pause"');
   });
 
-  it("opens the drawer on the question of its deletion, which still asks first", async () => {
+  it("deletes the part at once, with no question", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Supprimer" }).click();
 
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
-    const asked = drawer.getByRole("group", { name: "Supprimer ce nœud" });
-    await expect.element(asked).toBeVisible();
-    // On its safe answer: nothing is deleted by a second Entrée.
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(asked.getByRole("button", { name: "Annuler" }).element());
-    expect(code()).toContain("this.label()");
-
-    await asked.getByRole("button", { name: "Oui, supprimer" }).click();
     await expect.poll(code, SOON).not.toContain("this.label()");
   });
 
@@ -94,7 +91,14 @@ describe("the menu of a right click on a part", () => {
 
     await screen.getByRole("button", { name: /cool_down Dormir/ }).click({ button: "right" });
     await expect.element(page.getByRole("menu", { name: "Actions sur cool_down" })).toBeVisible();
-    expect(menuItems()).toEqual(["Ouvrir", "Renommer", "Voir dans le code", "Supprimer"]);
+    expect(menuItems()).toEqual([
+      "Ouvrir",
+      "Renommer",
+      "Voir dans le code",
+      "Mettre dans un bloc",
+      "Sortir du bloc",
+      "Supprimer",
+    ]);
     await page.getByRole("menuitem", { name: "Ouvrir" }).click();
     await expect
       .element(screen.getByRole("complementary", { name: "cool_down · Dormir" }))

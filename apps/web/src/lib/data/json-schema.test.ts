@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
-import { exampleOf, fieldsOf, matching, typeOf } from "#src/lib/data/json-schema";
+import { exampleOf, fieldsOf, matching, rulesOf, typeOf } from "#src/lib/data/json-schema";
 
 const order = {
   type: "object",
@@ -95,8 +96,16 @@ describe("a JSON Schema, read by the console", () => {
     });
     expect(exampleOf({ type: "string", example: "ABC-1" })).toBe("ABC-1");
     expect(exampleOf({ type: "array", items: { type: "string", format: "uuid" } })).toEqual([
-      "00000000-0000-0000-0000-000000000000",
+      "00000000-0000-4000-8000-000000000000",
     ]);
+  });
+});
+
+describe("the example of a UUID", () => {
+  it("is taken by a route that asks for a UUID, of version 4 too", () => {
+    const example = exampleOf({ type: "string", format: "uuid" });
+    expect(z.uuid().safeParse(example).success).toBe(true);
+    expect(z.uuidv4().safeParse(example).success).toBe(true);
   });
 });
 
@@ -120,5 +129,24 @@ describe("matching", () => {
     expect(matching({ customer: "texte" }, { customer: { id: 1 } })).toEqual({
       customer: { id: 1 },
     });
+  });
+});
+
+describe("an integer with no bound of its own", () => {
+  // As `z.int()` writes it in the OpenAPI document.
+  const integer = {
+    type: "integer",
+    minimum: Number.MIN_SAFE_INTEGER,
+    maximum: Number.MAX_SAFE_INTEGER,
+  };
+
+  it("starts its example at 1, and names no bound", () => {
+    expect(exampleOf(integer)).toBe(1);
+    expect(rulesOf(integer)).toEqual([]);
+  });
+
+  it("starts below the highest value the schema takes", () => {
+    expect(exampleOf({ ...integer, maximum: -5 })).toBe(-5);
+    expect(exampleOf({ type: "integer", exclusiveMaximum: 0 })).toBe(-1);
   });
 });

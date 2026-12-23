@@ -41,8 +41,13 @@ export type AppKind = {
    * How its folder is recognised without saying it: by the dependencies of its manifest, all of
    * them needed. The kinds are tried in their order in `APP_KINDS`: the more specific first. A
    * kind without it is recognised only when the manifest names it (`kindOfManifest`).
+   * `or`: another set of dependencies, all of them needed too, that tells the kind as well.
    */
-  detect?: { manifest: "package.json"; dependencies: readonly string[] };
+  detect?: {
+    manifest: "package.json";
+    dependencies: readonly string[];
+    or?: readonly string[] | undefined;
+  };
   /**
    * How Dev runs it from its folder, once the project is built: none, Dev does not run it. A
    * command is its program then its arguments; `node` is the executor's own Node.
@@ -65,6 +70,27 @@ export type AppKind = {
    * its environment (`.venv/bin` first on the PATH, where there is one) and its toolchain.
    */
   languageServer?: LanguageServer;
+  /** Where an extension can plug into its applications (ADR 0076): none, it takes no extension. */
+  hookPoints?: readonly HookPoint[];
+};
+
+/**
+ * A place of an application, or of the project, where an extension plugs in (ADR 0076): its name
+ * and version, `api.routes@1`, and the operation of a plan that reaches it. What an extension relies
+ * on there may gain an option; anything that could break one takes the next version, beside this.
+ * The console says what each one for `hook` lets an extension do (`add-module-dialog.tsx`).
+ */
+export type HookPoint = {
+  id: `${string}@${number}`;
+  operation: "route" | "provider" | "node" | "table" | "hook";
+  /** For the operation `provider`, the kind of provider it takes. */
+  provider?: string;
+  /** The first version of the tool that has it: what an extension that needs it asks for. */
+  since?: string;
+  /** What a file that hooks into it imports from the framework, in the catalog of the project. */
+  dependencies?: readonly string[];
+  /** The TypeScript configuration of the project those files need, such as for their decorators. */
+  tsconfig?: string;
 };
 
 /**
@@ -100,13 +126,36 @@ const nestjs: AppKind = {
   family: "api",
   language: "typescript",
   capabilities: ["admin"],
-  detect: { manifest: "package.json", dependencies: ["@nestjs/core", "@repo/workflow"] },
+  detect: {
+    manifest: "package.json",
+    dependencies: ["@nestjs/core", "@repo/workflow"],
+    // An API of a project with no engine (ADR 0025): it lists `vite`, for its tests, and would
+    // be read as a site.
+    or: ["@nestjs/core", "@repo/env"],
+  },
   run: {
     built: "dist/main.js",
     start: ["node", "dist/main.js"],
     // Generated APIs since 2026-12-14; they share the migrations of @repo/db.
     migrate: { requires: "dist/migrate.js", command: ["node", "dist/migrate.js"] },
   },
+  hookPoints: [
+    { id: "api.routes@1", operation: "route" },
+    { id: "api.auth@1", operation: "provider", provider: "auth" },
+    { id: "workflow.nodes@1", operation: "node" },
+    {
+      id: "nestjs.imports@1",
+      operation: "hook",
+      since: "2026.12.23",
+      dependencies: ["@nestjs/common", "@nestjs/core"],
+      tsconfig: "@repo/tsconfig/nest.json",
+    },
+    {
+      id: "api.request@1",
+      operation: "hook",
+      since: "2026.12.23",
+    },
+  ],
 };
 
 /** A site, built by Vite. */
@@ -121,6 +170,17 @@ const vite: AppKind = {
 
 /** The built-in kinds, those of TypeScript, in the order they are tried on a folder. */
 export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
+
+/** The hook points of a project whatever its applications: those of the base of the generator. */
+export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
+  { id: "db.tables@1", operation: "table" },
+];
+
+/** The hook point of this name, whatever declares it. */
+export const hookPoint = (id: string): HookPoint | undefined =>
+  [...PROJECT_HOOK_POINTS, ...APP_KINDS.flatMap((kind) => kind.hookPoints ?? [])].find(
+    (point) => point.id === id,
+  );
 
 /** The dependencies a `package.json`, parsed, lists: those of development too. */
 export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {
@@ -142,12 +202,14 @@ export function detectKind(
     (kind) =>
       kind.detect !== undefined &&
       kind.detect.manifest === manifest &&
-      kind.detect.dependencies.every((name) => dependencies.has(name)),
+      [kind.detect.dependencies, kind.detect.or].some((names) =>
+        names?.every((name) => dependencies.has(name)),
+      ),
   );
 }
 
 /**
- * The kind of a folder by its `package.json`, parsed: the one its `nocode.kind` names, which the
+ * The kind of a folder by its `package.json`, parsed: the one its `neithly-studio.kind` names, which the
  * tool writes in the folders it makes, else the one its dependencies tell, among `kinds`: the
  * built-in ones and those of the extensions installed. A name no kind has tells nothing: an
  * extension removed, say.
@@ -156,7 +218,8 @@ export function kindOfManifest(
   manifest: Record<string, unknown>,
   kinds: readonly AppKind[] = APP_KINDS,
 ): AppKind | undefined {
-  const declared = manifest["nocode"];
+  const OLD_declared = manifest["nocode"];
+  const declared = manifest["neithly-studio"] ?? OLD_declared;
   if (typeof declared === "object" && declared !== null && !Array.isArray(declared)) {
     const named = kinds.find((kind) => kind.id === (declared as Record<string, unknown>)["kind"]);
     if (named) return named;

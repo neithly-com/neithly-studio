@@ -54,7 +54,7 @@ const basicAuth = {
   latest: "1.2.0",
   versions: [
     version("1.3.0", { revoked: true }),
-    version("1.2.0", { engines: { plan: "1", nocode: ">=2027.01.01" } }),
+    version("1.2.0", { engines: { plan: "1", "neithly-studio": ">=2027.01.01" } }),
     version("1.1.0"),
   ],
 };
@@ -222,5 +222,14 @@ describe("the page of an extension", () => {
     await expect(
       marketplace(get).docs("neithly-com--basic-auth", "9.9.9", undefined),
     ).rejects.toThrow("No version 9.9.9");
+    // The console says it in its language from the code and its values.
+    await expect(
+      marketplace(get).docs("neithly-com--basic-auth", "9.9.9", undefined),
+    ).rejects.toMatchObject({
+      response: {
+        problem: "no_such_version",
+        values: { version: "9.9.9", key: "neithly-com--basic-auth" },
+      },
+    });
   });
 });

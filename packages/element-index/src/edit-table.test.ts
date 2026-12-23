@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NewColumnType, TableReference } from "./create-elements";
+import { createTable, SCHEMA_PATH } from "./create-elements";
 import { applyChanges, type Edit, editWorkflow } from "./edit";
 import { readFile } from "./read-file";
 import type { IndexedTable } from "./types";
@@ -442,5 +443,289 @@ export const tagsTable = snakeCase.table("tags", { id: integer().primaryKey(), n
       'export const chantiersStatutEnum = pgEnum("chantiers_statut", ["prévu"]);',
     );
     expect(without).toContain("import { pgEnum, snakeCase, text, timestamp, uuid }");
+  });
+});
+
+describe("a private column (#953, R52)", () => {
+  const privateEdit = (text: string, privateColumn: boolean) =>
+    edited(text, { kind: "column-private", table: 0, column: "adresse", private: privateColumn });
+
+  it("wraps the column in privateColumn(…) and imports it beside the tables", () => {
+    const text = privateEdit(chantiers, true);
+
+    expect(text).toContain("  adresse: privateColumn(text()),");
+    expect(text).toContain('import { privateColumn } from "../private-column";');
+    const column = (readFile(PATH, text).elements[0] as IndexedTable).columns.find(
+      (each) => each.name === "adresse",
+    );
+    expect(column?.private).toBe(true);
+  });
+
+  it("takes it off, and its import with it", () => {
+    const text = privateEdit(privateEdit(chantiers, true), false);
+
+    expect(text).not.toContain("privateColumn");
+    expect(text).toContain("  adresse: text(),");
+  });
+
+  it("keeps the other edits of the column working under it", () => {
+    const wrapped = privateEdit(chantiers, true);
+    const text = edited(wrapped, {
+      kind: "column-optional",
+      at: at(wrapped, "adresse"),
+      optional: false,
+    });
+
+    expect(text).toContain("adresse: privateColumn(text().notNull()),");
+  });
+
+  it("asks nothing of a column already as wanted", () => {
+    expect(privateEdit(chantiers, false)).toBe(chantiers);
+  });
+
+  it("imports it from the SDK in the table of a module", () => {
+    const path = "packages/neithly-com--basic-auth/src/users.table.ts";
+    const result = editWorkflow(path, chantiers, {
+      kind: "column-private",
+      table: 0,
+      column: "adresse",
+      private: true,
+    });
+    if ("refused" in result) throw new Error(result.refused);
+
+    expect(applyChanges(chantiers, result.changes)).toContain(
+      'import { privateColumn } from "@repo/extension-sdk";',
+    );
+  });
+});
+
+// A column renamed where TypeScript does not answer (not installed, not responding): the key of
+// its property alone, which is all a column added a moment ago has to rename.
+describe("a column renamed in its file only", () => {
+  it("changes the key of its property and nothing else", () => {
+    const withNew = edited(chantiers, {
+      kind: "column-add",
+      table: 0,
+      column: { name: "column_1", type: "string" },
+    });
+    expect(
+      edited(withNew, { kind: "column-name", at: at(withNew, "column_1"), name: "location" }),
+    ).toBe(withNew.replace("column_1:", "location:"));
+  });
+
+  it("refuses a name another column has, a name SQL cannot take, and the key", () => {
+    expect(
+      refusal(chantiers, { kind: "column-name", at: at(chantiers, "adresse"), name: "nom" }),
+    ).toBe("The table already has its column nom.");
+    expect(
+      refusal(chantiers, { kind: "column-name", at: at(chantiers, "adresse"), name: "a b" }),
+    ).toContain("a b");
+    expect(refusal(chantiers, { kind: "column-name", at: at(chantiers, "id"), name: "uid" })).toBe(
+      "The key of the table is changed in the Code view.",
+    );
+  });
+});
+
+describe("a relation and what a delete does", () => {
+  const added = (more: object) =>
+    edited(chantiers, {
+      kind: "column-add",
+      table: 0,
+      column: { name: "client_id", type: "relation", references: clients, ...more },
+    });
+
+  it.each([
+    [
+      { onDelete: "cascade" as const },
+      '.references(() => clientsTable.id, { onDelete: "cascade" })',
+    ],
+    [{ onDelete: "set null" as const, optional: true }, '{ onDelete: "set null" }'],
+    [{ unique: true }, "uuid().notNull().unique().references(() => clientsTable.id),"],
+  ])("writes %o in the column", (more, code) => {
+    expect(added(more)).toContain(code);
+  });
+
+  it("changes what a delete does, the table it points at unchanged, and reads it back", () => {
+    const text = added({ onDelete: "cascade" });
+    const change = { kind: "column-type" as const, table: 0, column: "client_id" };
+    const after = edited(text, { ...change, type: "relation", references: clients });
+    expect(after).toContain("client_id: uuid().notNull().references(() => clientsTable.id),");
+    const [table] = readFile(PATH, text).elements as IndexedTable[];
+    expect(table!.columns.find((column) => column.name === "client_id")!.references).toEqual({
+      table: "clientsTable",
+      column: "id",
+      onDelete: "cascade",
+    });
+  });
+
+  it("keeps an optional column that a delete empties from being required", () => {
+    const text = added({ onDelete: "set null", optional: true });
+    expect(
+      refusal(text, { kind: "column-optional", at: at(text, "client_id"), optional: false }),
+    ).toContain("it stays optional");
+  });
+
+  it("keeps what the code says of a relation beside what a delete does", () => {
+    const text = added({}).replace(
+      "clientsTable.id)",
+      'clientsTable.id, { onUpdate: "cascade", onDelete: "restrict" })',
+    );
+    const change = { kind: "column-type" as const, table: 0, column: "client_id" };
+    const relation = { ...change, type: "relation" as const, references: clients };
+    expect(edited(text, relation)).toContain('{ onUpdate: "cascade", onDelete: "restrict" })');
+    expect(edited(text, { ...relation, onDelete: "cascade" })).toContain(
+      '{ onDelete: "cascade", onUpdate: "cascade" })',
+    );
+  });
+
+  it("refuses to empty a column that is required, when it is added or changed", () => {
+    const column = { name: "client_id", type: "relation" as const, references: clients };
+    expect(
+      refusal(chantiers, {
+        kind: "column-add",
+        table: 0,
+        column: { ...column, onDelete: "set null" },
+      }),
+    ).toContain("is required");
+    expect(
+      refusal(added({}), {
+        kind: "column-type",
+        table: 0,
+        column: "client_id",
+        type: "relation",
+        references: clients,
+        onDelete: "set null",
+      }),
+    ).toContain("is required");
+  });
+});
+
+describe("a uniqueness that ignores letter case (#1173)", () => {
+  const unique = (text: string, column: string, more: { unique?: boolean; ignoreCase?: boolean }) =>
+    edited(text, {
+      kind: "column-unique",
+      table: 0,
+      column,
+      unique: true,
+      ignoreCase: true,
+      ...more,
+    });
+  const read = (text: string) => (readFile(PATH, text).elements as IndexedTable[])[0]!;
+  const column = (text: string, name: string) =>
+    read(text).columns.find((each) => each.name === name)!;
+  const index = 'uniqueIndex("chantiers_nom_lower_unique").on(sql`lower(${table.nom})`),';
+
+  it("writes an index on lower() of the column, and reads it back on the column", () => {
+    const after = unique(chantiers, "nom", {});
+    expect(after).toContain(index);
+    expect(after).toContain("nom: text().notNull(),");
+    expect(after).toMatch(/import \{[^}]*uniqueIndex[^}]*\} from "drizzle-orm\/pg-core";/);
+    expect(column(after, "nom")).toMatchObject({ unique: true, ignoreCase: true });
+    expect(read(after).indexes).toEqual([
+      expect.objectContaining({ kind: "unique", ignoreCase: true, columns: ["nom"] }),
+    ]);
+    expect(unique(after, "nom", {})).toBe(after);
+  });
+
+  it("goes back to .unique() without it, and takes both off with the uniqueness", () => {
+    const exact = unique(unique(chantiers, "nom", {}), "nom", { ignoreCase: false });
+    expect(exact).toContain("nom: text().notNull().unique(),");
+    expect(exact).not.toContain("uniqueIndex");
+    expect(unique(unique(chantiers, "nom", {}), "nom", { unique: false })).toBe(chantiers);
+    // From `.unique()`, it takes its place.
+    expect(unique(exact, "nom", {})).toBe(unique(chantiers, "nom", {}));
+  });
+
+  it("refuses a column that is not a text, and a change of type while it holds", () => {
+    expect(
+      refusal(chantiers, {
+        kind: "column-unique",
+        table: 0,
+        column: "created_at",
+        unique: true,
+        ignoreCase: true,
+      }),
+    ).toContain("is not one");
+    expect(
+      refusal(unique(chantiers, "nom", {}), {
+        kind: "column-type",
+        table: 0,
+        column: "nom",
+        type: "int",
+      }),
+    ).toContain("ignores letter case");
+  });
+
+  it("goes with its column when the column is removed", () => {
+    const after = unique(chantiers, "nom", {});
+    const removed = edited(after, { kind: "column-remove", at: at(after, "nom") });
+    expect(removed).not.toContain("lower(");
+    expect(removed).not.toContain("uniqueIndex");
+    expect(removed).not.toContain("nom:");
+  });
+
+  it("is written over several columns, lower() on the texts only, then listed", () => {
+    const after = edited(chantiers, {
+      kind: "index-add",
+      table: 0,
+      index: { kind: "unique", columns: ["nom", "created_at"], ignoreCase: true },
+    });
+    expect(after).toContain(
+      'uniqueIndex("chantiers_nom_created_at_lower_unique").on(sql`lower(${table.nom})`, table.created_at),',
+    );
+    expect(read(after).indexes).toEqual([
+      expect.objectContaining({
+        kind: "unique",
+        ignoreCase: true,
+        columns: ["nom", "created_at"],
+      }),
+    ]);
+    expect(
+      edited(after, { kind: "index-remove", table: 0, at: read(after).indexes![0]!.at.from }),
+    ).toBe(chantiers);
+    expect(
+      refusal(chantiers, {
+        kind: "index-add",
+        table: 0,
+        index: { kind: "unique", columns: ["created_at"], ignoreCase: true },
+      }),
+    ).toContain("at least one text column");
+  });
+
+  it("is not added twice over the same columns", () => {
+    const index = { kind: "unique" as const, columns: ["nom"], ignoreCase: true };
+    const after = edited(chantiers, { kind: "index-add", table: 0, index });
+    expect(refusal(after, { kind: "index-add", table: 0, index })).toBe(
+      "The table already has chantiers_nom_lower_unique.",
+    );
+  });
+
+  it("is written in a new table", () => {
+    const created = createTable(
+      {
+        name: "contacts",
+        columns: [{ name: "email", type: "string", unique: true, ignoreCase: true }],
+      },
+      { path: SCHEMA_PATH, text: "" },
+    );
+    const source = "files" in created ? created.files[0]!.text : "";
+    expect(source).toContain(
+      'uniqueIndex("contacts_email_lower_unique").on(sql`lower(${table.email})`),',
+    );
+    expect(source).toContain("email: text().notNull(),");
+    expect(column(source, "email")).toMatchObject({ unique: true, ignoreCase: true });
+  });
+
+  it("is written with a column added to a table, and refused on another type", () => {
+    const column = { name: "courriel", type: "string" as const, unique: true, ignoreCase: true };
+    const after = edited(chantiers, { kind: "column-add", table: 0, column });
+    expect(after).toContain("courriel: text().notNull(),");
+    expect(after).toContain(
+      'uniqueIndex("chantiers_courriel_lower_unique").on(sql`lower(${table.courriel})`),',
+    );
+    expect(after).toMatch(/import \{[^}]*uniqueIndex[^}]*\} from "drizzle-orm\/pg-core";/);
+    expect(
+      refusal(chantiers, { kind: "column-add", table: 0, column: { ...column, type: "int" } }),
+    ).toContain("is not one");
   });
 });

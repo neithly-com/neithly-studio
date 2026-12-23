@@ -110,6 +110,7 @@ describe("ExecutorClient", () => {
     for (const [reason, problem] of [
       ["auth", "remote_auth"],
       ["unreachable", "remote_unreachable"],
+      ["workflows", "remote_workflows"],
       ["other", "remote_failed"],
     ] as const) {
       answer = { status: 502, body: { status: 502, title: "Remote", reason } };

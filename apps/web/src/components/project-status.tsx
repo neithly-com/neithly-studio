@@ -16,9 +16,12 @@ import { useGetRepository, useListProjects } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { useLocalKey } from "#src/components/local-link";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { CutText } from "#src/components/ui/cut-text";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { inDesktop } from "#src/lib/desktop";
 import { connectedDeployments } from "#src/lib/environment";
 import { overviewLink, placeOf, projectSettingsLink } from "#src/lib/links";
 import { ago, useNow } from "#src/lib/time";
@@ -271,7 +274,9 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
   const phone = usePhone();
   const badges = [
     ...(repository.data ? repositoryBadges(project, repository.data, now) : []),
-    ...localBadges(localState),
+    // Local is read from the desktop application only (ADR 0054): a browser says nothing of it
+    // (the environment is greyed in its switch), which would be a badge nothing could clear.
+    ...(inDesktop() ? localBadges(localState) : []),
   ];
   const shown = phone ? badges.filter((badge) => badge.tone !== "ok") : badges;
   if (shown.length === 0) {
@@ -290,21 +295,21 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
           return <FactsBadge key={badge.key} badge={badge} worded={worded} />;
         }
         return (
-          <Link
-            key={badge.key}
-            {...badge.link}
-            title={badge.message}
-            // Its name starts with the word it shows (WCAG 2.5.3), then says the whole message.
-            aria-label={
-              badge.word
-                ? t("common:labelled", { label: badge.word, text: badge.message })
-                : badge.message
-            }
-            className={badgeClassName(badge.tone, worded)}
-          >
-            {badge.icon}
-            {worded && <span>{badge.word}</span>}
-          </Link>
+          <Tooltip key={badge.key} content={badge.message}>
+            <Link
+              {...badge.link}
+              // Its name starts with the word it shows (WCAG 2.5.3), then says the whole message.
+              aria-label={
+                badge.word
+                  ? t("common:labelled", { label: badge.word, text: badge.message })
+                  : badge.message
+              }
+              className={badgeClassName(badge.tone, worded)}
+            >
+              {badge.icon}
+              {worded && <span>{badge.word}</span>}
+            </Link>
+          </Tooltip>
         );
       })}
     </div>
@@ -319,18 +324,19 @@ function FactsBadge({ badge, worded }: { badge: Badge; worded: boolean }) {
   const { t } = useTranslation(["projects", "common"]);
   return (
     <PopoverRoot>
-      <Popover.Trigger
-        title={badge.message}
-        aria-label={
-          badge.word
-            ? t("common:labelled", { label: badge.word, text: badge.message })
-            : badge.message
-        }
-        className={badgeClassName(badge.tone, worded)}
-      >
-        {badge.icon}
-        {worded && <span>{badge.word}</span>}
-      </Popover.Trigger>
+      <Tooltip content={badge.message}>
+        <Popover.Trigger
+          aria-label={
+            badge.word
+              ? t("common:labelled", { label: badge.word, text: badge.message })
+              : badge.message
+          }
+          className={badgeClassName(badge.tone, worded)}
+        >
+          {badge.icon}
+          {worded && <span>{badge.word}</span>}
+        </Popover.Trigger>
+      </Tooltip>
       <PopoverPopup
         label={badge.message}
         align="end"
@@ -341,9 +347,13 @@ function FactsBadge({ badge, worded }: { badge: Badge; worded: boolean }) {
           {badge.facts?.map((fact) => (
             <div key={fact.term} className="contents">
               <dt className="text-muted-foreground">{fact.term}</dt>
-              <dd title={fact.value} className={cn("truncate", fact.mono && "font-mono")}>
+              <CutText
+                as="dd"
+                title={fact.value}
+                className={cn("truncate", fact.mono && "font-mono")}
+              >
                 {fact.value}
-              </dd>
+              </CutText>
             </div>
           ))}
         </dl>

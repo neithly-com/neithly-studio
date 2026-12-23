@@ -1,6 +1,6 @@
 import { type IndexedWorkflow, type OutlineNode, readFile } from "@repo/element-index";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Ban, CodeXml, FlaskConical, Hourglass } from "lucide-react";
+import { Ban, CodeXml, FlaskConical, Hourglass, Workflow } from "lucide-react";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -19,12 +19,20 @@ import type {
   Project,
   VersionHistory,
 } from "#src/api/generated/api.schemas";
+import { CallProblems } from "#src/components/calls/call-problems";
+import { useBucketLabels } from "#src/components/charts/buckets";
+import { MiniBars } from "#src/components/charts/mini-bars";
+import { CodeTokens } from "#src/components/code-text";
+import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import { type FluxRow, fluxGraph } from "#src/components/flux/graph";
-import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { LoadError, Loading, PageState, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
+import { REQUESTS_REVISION } from "#src/components/overview/run-charts";
+import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeading } from "#src/components/page-heading";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RouteDoc, routeOf } from "#src/components/routes";
 import { RestoreVersion } from "#src/components/run/restore-version";
 import {
@@ -36,6 +44,7 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { STATUS_TEXT, TONE_SURFACE } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { Fact } from "#src/components/ui/fact";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
@@ -43,7 +52,10 @@ import { Segmented } from "#src/components/ui/segmented";
 import { Shown } from "#src/components/ui/shown";
 import { Switch } from "#src/components/ui/switch";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { type WorkflowTab } from "#src/lib/address/tabs";
+import { languageOf } from "#src/lib/editor/files";
 import {
   connectedDeployments,
   lastUpOf,
@@ -58,8 +70,12 @@ import {
   projectEditorLink,
   runsLink,
   workflowLink,
+  workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
+import { CALLS_REVISION, recentOf, useCalls } from "#src/lib/runs/calls";
+import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/runs/hidden-stats";
 import { problemOf } from "#src/lib/runs/runs";
 import { testable } from "#src/lib/runs/test-mode";
@@ -116,10 +132,6 @@ function Heard({
   );
 }
 
-/** The parts of the page of a workflow. */
-export const WORKFLOW_TABS = ["overview", "documentation", "versions", "options"] as const;
-export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
-
 /** The check of the environment, as the page reads it. */
 type HealthCheck = ReturnType<typeof useEnvironmentHealth>;
 
@@ -132,15 +144,12 @@ interface PlanRead {
   refetch: () => unknown;
 }
 
-/** A workflow and its application, linked: « ship-order (Expéditions) ». */
+/** A workflow and its application, linked: « Expédier la commande (Expéditions) ». */
 function RowLink({ row, place }: { row: FluxRow; place: EnvironmentPlace }) {
   return (
     <span>
-      <Link
-        {...workflowLink(place, row.slug)}
-        className={cn("hit-area font-mono text-[0.8rem]", textLink)}
-      >
-        {row.slug}
+      <Link {...workflowLink(place, row.slug)} className={cn("hit-area", textLink)}>
+        {row.name}
       </Link>{" "}
       <span className="text-muted-foreground">({row.application.name})</span>
     </span>
@@ -169,6 +178,113 @@ function Kpi({ term, children }: { term: string; children: ReactNode }) {
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="min-w-0 text-base [&_time]:whitespace-normal">{children}</dd>
     </div>
+  );
+}
+
+/**
+ * What a workflow run in the request did in the last 24 hours (#540): it leaves no run, but from
+ * revision 22 its app counts its calls by the hour (ADR 0048), so its page draws them as the list
+ * of the workflows does, with how many failed. A project before that revision says which one it
+ * needs: nothing else can count its calls.
+ */
+function RequestActivity({
+  slug,
+  place,
+  health,
+  environment,
+}: {
+  slug: string;
+  place: EnvironmentPlace;
+  health: HealthCheck;
+  environment: Environment;
+}) {
+  const { t } = useTranslation(["workflow", "workflows", "common", "dashboard"]);
+  const up = lastUpOf(health.data);
+  const counted = up !== undefined && up.revision >= REQUESTS_REVISION;
+  const { day } = useRunsOfTheDay(place, counted);
+  const calls = useCalls(place, up?.revision);
+  const labels = useBucketLabels(day.data);
+  let body: ReactNode;
+  if (!up) {
+    body = <Unreachable health={health} environment={environment} />;
+  } else if (!counted) {
+    body = (
+      <p className="text-sm text-muted-foreground">
+        {t("activity.callsNotCounted", { revision: up.revision, needed: REQUESTS_REVISION })}
+      </p>
+    );
+  } else if (!day.data) {
+    body = day.isError ? (
+      <LoadError onRetry={day.refetch}>{t("activity.unread")}</LoadError>
+    ) : (
+      <Loading>{t("activity.callsLoading")}</Loading>
+    );
+  } else {
+    const series = day.data.workflows.find((workflow) => workflow.slug === slug);
+    const zeros = labels.map(() => 0);
+    const completed = series?.completed ?? zeros;
+    const failed = series?.failed ?? zeros;
+    const ended = completed.reduce((sum, n) => sum + n, 0);
+    const refused = series?.refused;
+    const turned = refused?.reduce((sum, n) => sum + n, 0) ?? 0;
+    const lost = failed.reduce((sum, n) => sum + n, 0);
+    // The figures every other screen gives once the app counts its calls apart; the bars start on
+    // the hour, so their sum may hold a few more.
+    const recent = recentOf(slug, null, calls.data, true)?.calls;
+    body = (
+      <>
+        <StaleNotice query={day}>{t("activity.stale")}</StaleNotice>
+        <dl
+          className={cn(
+            "grid grid-cols-2 gap-3 text-sm",
+            recent ? "sm:max-w-2xl sm:grid-cols-3" : "sm:max-w-md",
+          )}
+        >
+          <Kpi term={t("activity.calledIn", { hours: 24 })}>
+            <span className="font-mono">{formatCount(recent?.total ?? ended + turned + lost)}</span>
+          </Kpi>
+          <Kpi term={t("dashboard:tiles.failedIn", { hours: 24 })}>
+            <span className={cn("font-mono", (recent?.failed ?? lost) > 0 && STATUS_TEXT.failed)}>
+              {formatCount(recent?.failed ?? lost)}
+            </span>
+          </Kpi>
+          {recent && (
+            <Kpi term={t("dashboard:tiles.refusedIn", { hours: 24 })}>
+              <span className={cn("font-mono", recent.refused > 0 && STATUS_TEXT.waiting)}>
+                {formatCount(recent.refused)}
+              </span>
+            </Kpi>
+          )}
+        </dl>
+        <div className="rounded-lg border bg-card px-3 py-2">
+          <MiniBars
+            completed={completed}
+            refused={refused}
+            failed={failed}
+            buckets={labels}
+            label={t(refused ? "activity.callsByHourWithRefusals" : "activity.callsByHour", {
+              workflow: slug,
+              refused: t("common:runCounts.refused", { count: turned }),
+              completed: t("activity.endedCalls", { count: ended }),
+              failed: t("common:runCounts.failed", { count: lost }),
+            })}
+            className="h-16"
+          />
+          <div className="flex justify-between font-mono text-xs text-muted-foreground">
+            <span>{labels[0]}</span>
+            <span>{labels.at(-1)}</span>
+          </div>
+        </div>
+      </>
+    );
+  }
+  return (
+    <section aria-labelledby="activity" className="flex flex-col gap-2">
+      <h2 id="activity" className="text-base font-semibold">
+        {t("activity.title")}
+      </h2>
+      {body}
+    </section>
   );
 }
 
@@ -220,11 +336,13 @@ export function WorkflowView({
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
   });
+  usePlanFollowsDev(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });
   // What the page draws: the last check that answered, kept when the next one fails.
   const up = lastUpOf(health.data);
+  const calls = useCalls(place, up?.revision);
   const graph = fluxGraph({
     applications: project.applications,
     environment,
@@ -237,7 +355,9 @@ export function WorkflowView({
   const described = describedOf(plan.data, slug);
   const durable = row ? !row.inRequest : read !== undefined;
   const operator = useOperatorActions({ ids: place, project, environment });
+  const canWrite = useCanWrite();
   const history = useVersionHistory(project, environment, slug, durable);
+  const title = <PageTitle parts={[slug, environment.name, project.name]} />;
   const stale = (
     <StaleNotice query={health} why={unverified()}>
       {staleHealth()}
@@ -245,11 +365,40 @@ export function WorkflowView({
   );
 
   if (!row && !read) {
+    // Said not there only once the check, the descriptions and the workflows of the database were
+    // read; else what could not be read, under its slug.
+    const unknown =
+      !plan.isPending &&
+      !(plan.isError && !plan.data) &&
+      health.data?.environment.state === "up" &&
+      workflows.data !== undefined;
+    if (unknown) {
+      return (
+        <>
+          <PageTitle parts={[t("common:missing.workflow"), environment.name, project.name]} />
+          <PageState
+            icon={Workflow}
+            heading={<PageHeading>{t("common:missing.workflow")}</PageHeading>}
+            actions={
+              <Link {...workflowsLink(place)} className={buttonVariants()}>
+                {t("seeAll")}
+              </Link>
+            }
+          >
+            <p>{t("unknown", { environment: environment.name, workflow: slug })}</p>
+            {stale}
+          </PageState>
+        </>
+      );
+    }
     return (
       <>
-        <PageHeading className="font-mono">{slug}</PageHeading>
-        {stale}
-        <NotFound health={health} plan={plan} workflows={workflows} environment={environment} />
+        {title}
+        <PageBody className="gap-6">
+          <PageHeading className="font-mono">{slug}</PageHeading>
+          {stale}
+          <NotFound health={health} plan={plan} workflows={workflows} environment={environment} />
+        </PageBody>
       </>
     );
   }
@@ -331,6 +480,9 @@ export function WorkflowView({
             </dl>
             <WorkflowSteps project={project} environment={environment} slug={slug} />
           </section>
+          {!durable && (
+            <RequestActivity slug={slug} place={place} health={health} environment={environment} />
+          )}
           {durable && (
             <section aria-labelledby="activity" className="flex flex-col gap-2">
               <h2 id="activity" className="text-base font-semibold">
@@ -409,6 +561,25 @@ export function WorkflowView({
       ),
     },
   ];
+  // One that runs in the request leaves no run: its tab says why its last calls went wrong, once
+  // the app keeps it.
+  if (!durable && up !== undefined && up.revision >= CALLS_REVISION) {
+    const route = described && httpTriggerOf(currentVersionOf(described));
+    tabs.push({
+      value: "runs",
+      label: t("common:nav.runs"),
+      content: (
+        <CallProblems
+          place={place}
+          slug={slug}
+          name={name}
+          route={route && `${route.method} ${route.path}`}
+          recent={recentOf(slug, null, calls.data, true)}
+          application={row?.application.slug}
+        />
+      ),
+    });
+  }
   // Only a workflow that has some: a written description, or a route to call.
   const documented =
     described?.description || httpTriggerOf(described && currentVersionOf(described));
@@ -476,26 +647,35 @@ export function WorkflowView({
   const shown = tabs.some((item) => item.value === tab) ? tab : "overview";
 
   return (
-    <>
+    <PageBody className="gap-6">
+      {title}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-          <PageHeading className="font-mono">{slug}</PageHeading>
-          {name !== slug && <p className="text-muted-foreground">{name}</p>}
+          {name === slug ? (
+            <PageHeading className="font-mono">{slug}</PageHeading>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <PageHeading className="min-w-0 wrap-anywhere">{name}</PageHeading>
+              <code className="rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                {slug}
+              </code>
+            </div>
+          )}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {durable && current !== undefined && (
               // The commit that created the version (ADR 0022): its id, unique where the number
               // is not, once the history of its branch is read.
-              <span className="font-mono" title={t("currentVersion")}>
+              <CutText className="font-mono" title={t("currentVersion")}>
                 v{current}
                 {started && (
                   <>
                     {" · "}
-                    <abbr title={started.commit} className="no-underline">
-                      {started.commit.slice(0, 7)}
-                    </abbr>
+                    <Tooltip content={started.commit}>
+                      <abbr className="no-underline">{started.commit.slice(0, 7)}</abbr>
+                    </Tooltip>
                   </>
                 )}
-              </span>
+              </CutText>
             )}
             {row && (
               <Link
@@ -537,7 +717,7 @@ export function WorkflowView({
           </Link>
           {/* Where the environment has a test mode, Local or Dev: tried from its page, with no
               guess that « Tester » is in the editor (test of 2026-12-13, J19). */}
-          {testable(environment) && (
+          {testable(environment) && canWrite && (
             <Link
               {...projectEditorLink(project.slug, {
                 branch: environment.branch ?? undefined,
@@ -562,13 +742,13 @@ export function WorkflowView({
       {stale}
       <StaleNotice query={plan}>{t("descriptionsStale")}</StaleNotice>
       <PageTabs label={t("parts", { workflow: slug })} value={shown} onChange={onTab} tabs={tabs} />
-    </>
+    </PageBody>
   );
 }
 
 /**
- * A slug that neither a description nor the database gives: said so only once the check, the
- * descriptions and the workflows of the database were read; else what could not be read.
+ * Why a slug that neither a description nor the database gives cannot yet be said not to be
+ * there: what is still read, or could not be.
  */
 function NotFound({
   health,
@@ -602,17 +782,15 @@ function NotFound({
       </LoadError>
     );
   }
-  if (!workflows.data) {
-    return workflows.isError ? (
-      <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
-    ) : health.isError ? (
-      // Not read while the check fails: the check is what to try again.
-      <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
-    ) : (
-      <Loading>{t("loading")}</Loading>
-    );
-  }
-  return <p className="text-sm">{t("unknown", { environment: environment.name })}</p>;
+  // What is left: the workflows of the database, not read yet or not at all.
+  return workflows.isError ? (
+    <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
+  ) : health.isError ? (
+    // Not read while the check fails: the check is what to try again.
+    <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
+  ) : (
+    <Loading>{t("loading")}</Loading>
+  );
 }
 
 /**
@@ -683,7 +861,7 @@ function WorkflowDocumentation({
                 {route && deployment ? (
                   <RouteDoc
                     route={route}
-                    base={deployment.url}
+                    base={environment.deployedByTool ? undefined : deployment.url}
                     place={place}
                     described={!described?.description}
                   />
@@ -724,6 +902,7 @@ function describedOf(plan: EnvironmentPlan | undefined, slug: string) {
 function StatisticsSetting({ projectId, slug }: { projectId: string; slug: string }) {
   const { t } = useTranslation("workflow");
   const hidden = useHiddenStats(projectId);
+  const canWrite = useCanWrite();
   const toggle = useToggleHiddenStats(projectId);
   const label = useId();
   return (
@@ -736,7 +915,7 @@ function StatisticsSetting({ projectId, slug }: { projectId: string; slug: strin
           aria-labelledby={label}
           aria-describedby={`${label}-help`}
           checked={hidden?.has(slug) ?? false}
-          disabled={hidden === undefined || toggle.pending}
+          disabled={hidden === undefined || toggle.pending || !canWrite}
           onCheckedChange={(checked) => toggle.set(slug, checked)}
         />
         <span id={label}>{t("statistics.hide")}</span>
@@ -754,8 +933,38 @@ function StatisticsSetting({ projectId, slug }: { projectId: string; slug: strin
 }
 
 /**
+ * The file of a workflow as its code reads, in the colours of the editor, its lines numbered: the
+ * third view of its steps (#540). Read only; « Ouvrir dans l'éditeur », at the top of the page, is
+ * where it is changed. As tall as the organigramme, it scrolls inside.
+ */
+function ReadOnlyCode({ path, text, label }: { path: string; text: string; label: string }) {
+  const lines = text.endsWith("\n") ? text.slice(0, -1) : text;
+  const count = lines.split("\n").length;
+  return (
+    <figure
+      aria-label={label}
+      className="max-h-[28rem] overflow-auto rounded-lg border bg-card font-mono text-xs leading-5"
+    >
+      <div className="flex min-w-max py-2">
+        <pre
+          aria-hidden
+          className="sticky left-0 shrink-0 bg-card pr-3 pl-3 text-right text-muted-foreground select-none"
+        >
+          {Array.from({ length: count }, (_, index) => index + 1).join("\n")}
+        </pre>
+        <pre className="pr-4">
+          <code>
+            <CodeTokens code={lines} language={languageOf(path)} />
+          </code>
+        </pre>
+      </div>
+    </figure>
+  );
+}
+
+/**
  * The steps of a workflow, as the branch of the environment has its code, read only (ADR 0020):
- * its organigramme, or its pile on a phone, where a chart is too wide; each part opens the editor
+ * its organigramme, or its pile on a phone, where a chart is too wide, or its code; each part opens the editor
  * at its line (test of 2026-12-13, J19). What the environment runs
  * may be a commit behind its branch, while it deploys: the heading names the branch. Nothing
  * where the project has no repository, or where the branch has not its file; a read that fails
@@ -773,7 +982,7 @@ function WorkflowSteps({
   const { t } = useTranslation("workflow");
   const navigate = useNavigate();
   const phone = usePhone();
-  const [view, setView] = useState<"organigram" | "pile">();
+  const [view, setView] = useState<"organigram" | "pile" | "code">();
   const shown = view ?? (phone ? "pile" : "organigram");
   const repository = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } });
   const branch = repository.data?.workspace
@@ -816,6 +1025,7 @@ function WorkflowSteps({
           ),
     [path, content, slug],
   );
+  const nodes = useNodesOf(index.data?.elements, path);
   if (branch === undefined) return null;
   if (index.isError || file.isError) {
     return (
@@ -832,7 +1042,7 @@ function WorkflowSteps({
   if (index.isPending || (path !== undefined && file.isPending)) {
     return <Loading>{t("steps.loading")}</Loading>;
   }
-  if (!workflow || path === undefined) return null;
+  if (!workflow || path === undefined || content === undefined) return null;
   const openAt = (node: OutlineNode) =>
     void navigate(projectEditorLink(project.slug, { branch, path, line: node.at.line }));
   return (
@@ -857,27 +1067,32 @@ function WorkflowSteps({
           options={[
             { value: "organigram", label: t("steps.flowchart") },
             { value: "pile", label: t("steps.stack") },
+            { value: "code", label: t("steps.code") },
           ]}
           onChange={setView}
         />
       </div>
       {/* « Ouvrir dans l'éditeur » is the main button of the page, at its top. */}
       <p className="text-sm text-muted-foreground">{t("steps.readOnly")}</p>
-      {shown === "organigram" ? (
-        // As tall as a chart reads well in a page; it scrolls inside, as in the editor.
-        <div className="h-[28rem] overflow-hidden rounded-lg border">
-          <Organigram workflow={workflow} text={content} selected={undefined} onSelect={openAt} />
-        </div>
-      ) : (
-        <Pile
-          workflow={workflow}
-          text={content}
-          label={t("steps.of", { workflow: slug })}
-          inPage
-          selected={undefined}
-          onSelect={openAt}
-        />
-      )}
+      <KnownNodes nodes={nodes}>
+        {shown === "organigram" ? (
+          // As tall as a chart reads well in a page; it scrolls inside, as in the editor.
+          <div className="h-[28rem] overflow-hidden rounded-lg border">
+            <Organigram workflow={workflow} text={content} selected={undefined} onSelect={openAt} />
+          </div>
+        ) : shown === "code" ? (
+          <ReadOnlyCode path={path} text={content} label={t("steps.codeOf", { workflow: slug })} />
+        ) : (
+          <Pile
+            workflow={workflow}
+            text={content}
+            label={t("steps.of", { workflow: slug })}
+            inPage
+            selected={undefined}
+            onSelect={openAt}
+          />
+        )}
+      </KnownNodes>
     </div>
   );
 }
@@ -1003,9 +1218,11 @@ function Versions({
                 <td className="px-3 py-2 whitespace-nowrap">
                   {started ? (
                     <>
-                      <abbr title={started.commit} className="font-mono text-xs no-underline">
-                        {started.commit.slice(0, 7)}
-                      </abbr>{" "}
+                      <Tooltip content={started.commit}>
+                        <abbr className="font-mono text-xs no-underline">
+                          {started.commit.slice(0, 7)}
+                        </abbr>
+                      </Tooltip>{" "}
                       <span className="text-muted-foreground">
                         · <Time value={started.at} />
                       </span>

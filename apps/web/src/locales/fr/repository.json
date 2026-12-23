@@ -35,9 +35,12 @@
     "tooLarge": "Ce fichier est trop gros pour un brouillon : plus de 2 Mo.",
     "unformatted": "Ce code ne se formate pas : {{said}}",
     "tooNested": "Ce code est trop imbriqué pour être formaté.",
-    "formatterUnavailable": "Le formateur ne répond pas : réessayez dans un instant."
+    "formatterUnavailable": "Le formateur ne répond pas : réessayez dans un instant.",
+    "remoteWorkflows": "GitHub a refusé le fichier de workflow du projet : ajoutez « Workflows » (lecture et écriture) au jeton, puis réessayez."
   },
+  "noneRead": "Ce projet n'a pas encore de dépôt.",
   "remote": {
+    "none": "Ce dépôt n'est relié à aucun dépôt distant.",
     "urlOptional": "Adresse du dépôt<optional> (facultatif)</optional>",
     "hostChosen": "{{host}} · choisi",
     "hostRecognised": "{{host}} · reconnu",
@@ -49,32 +52,49 @@
     "link": "Relier le dépôt",
     "address": "Adresse",
     "host": "Hébergeur",
-    "hostUnknown": "Pas encore reconnu : il le sera à sa première demande de fusion.",
-    "heldByTool": "L'outil tient ses demandes de fusion, puis pousse la branche fusionnée.",
-    "heldByHost": "Ses demandes de fusion sont celles de {{host}} : l'outil les lit, les ouvre et les fusionne là-bas.",
+    "hostUnknown": "Pas encore reconnu : corrigez-le à la main.",
     "lastFetch": "Dernière récupération",
     "fetching": "Récupération…",
     "fetch": "Récupérer maintenant",
     "correctHost": "Corriger l'hébergeur",
     "recogniseHost": "Le reconnaître depuis l'adresse",
-    "recogniseHint": "Le reconnaître interroge l'adresse du dépôt, avec son jeton. Un hébergeur inconnu se choisit comme un serveur git sans interface."
+    "recogniseHint": "Le reconnaître interroge l'adresse du dépôt, avec son jeton. Un hébergeur inconnu se choisit comme un serveur git sans interface.",
+    "unlink": "Délier le dépôt",
+    "unlinkTitle": "Délier le dépôt ?",
+    "unlinkKept": "L'outil garde le code et toutes les branches, et oublie l'adresse et le jeton. Rien n'est modifié ni supprimé chez l'hébergeur. Vous pourrez relier un dépôt vide plus tard.",
+    "unlinkConfirm": "Délier"
   },
   "token": {
     "label": "Jeton d'accès",
     "hidden": "Il est chiffré, et ne revient jamais à la page.",
     "masked": "Masqué, se terminant par <code>{{end}}</code> · ajouté <date/>",
     "rights": {
-      "github": "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur GitHub, un jeton à grain fin avec « Contents » et « Pull requests » en lecture et écriture, rien d'autre.",
-      "gitlab": "Droits nécessaires : lire et pousser sur ce dépôt, et ses merge requests. Sur GitLab, un jeton avec la portée « api » ; un jeton de projet la limite à ce dépôt, avec un rôle qui peut fusionner dans ses branches protégées.",
-      "gitea": "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur {{host}}, un jeton avec la portée « repository » en lecture et écriture, rien d'autre.",
-      "other": "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre."
+      "github": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » en lecture et écriture, rien d'autre.",
+      "gitlab": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitLab, un jeton avec les portées « read_api » et « write_repository ».",
+      "gitea": "Droits nécessaires : lire et pousser sur ce dépôt. Sur {{host}}, un jeton avec la portée « repository » en lecture et écriture, rien d'autre.",
+      "other": "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre.",
+      "githubCi": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » et « Workflows » en lecture et écriture, rien d'autre."
     },
     "short": "Jeton",
     "none": "Aucun : le dépôt se lit sans jeton, et l'outil ne peut pas y pousser.",
-    "give": "Donner un jeton",
+    "give": "Indiquer le jeton",
     "replace": "Remplacer le jeton",
-    "new": "Nouveau jeton",
-    "checkHint": "L'outil récupère le dépôt avec ce jeton avant de le garder : un jeton refusé n'est jamais enregistré."
+    "checkHint": "L'outil récupère le dépôt avec ce jeton avant de le garder : un jeton refusé n'est jamais enregistré.",
+    "given": "Jeton indiqué : il ne sera plus affiché.",
+    "notGiven": "Aucun jeton indiqué.",
+    "change": "Changer le jeton",
+    "giveTitle": "Indiquer le jeton d'accès",
+    "confirm": "Valider"
+  },
+  "connection": {
+    "label": "Connexion",
+    "checking": "Vérification de la connexion…",
+    "connected": "Connecté : le dépôt répond avec ce jeton.",
+    "auth": "Le dépôt refuse le jeton : remplacez-le.",
+    "unreachable": "Le dépôt ne répond pas : vérifiez son adresse, ou réessayez plus tard.",
+    "failed": "Le dépôt a refusé la vérification.",
+    "unknown": "La connexion n'a pas pu être vérifiée : le serveur d'exécution ne répond pas.",
+    "checkAgain": "Vérifier la connexion à nouveau"
   },
   "branches": {
     "edit": "Modifier<hidden> {{name}}</hidden>",
@@ -107,7 +127,8 @@
     "hostUnknown": "Hébergeur : non lue",
     "hostProtected": "Protégée chez l'hébergeur",
     "hostUnprotected": "Non protégée chez l'hébergeur",
-    "hostOpen": "L'hébergeur ne la protège pas : un push n'y est pas refusé."
+    "hostOpen": "L'hébergeur ne la protège pas : un push n'y est pas refusé.",
+    "main": "Branche principale : {{branch}}"
   },
   "conflicts": {
     "open": "Régler les conflits",
@@ -147,8 +168,6 @@
     "elsewhere_one": "{{files}} ne se règle pas ici : un dossier a pris la place d'un fichier, ou le fichier a été renommé des deux côtés. Changez-le sur l'une des deux branches, puis revenez.",
     "elsewhere_many": "{{files}} ne se règlent pas ici : un dossier a pris la place d'un fichier, ou le fichier a été renommé des deux côtés. Changez-les sur l'une des deux branches, puis revenez.",
     "elsewhere_other": "{{files}} ne se règlent pas ici : un dossier a pris la place d'un fichier, ou le fichier a été renommé des deux côtés. Changez-les sur l'une des deux branches, puis revenez.",
-    "author": "Auteur",
-    "email": "E-mail de l'auteur",
     "progress": "Réglés : {{done, number}} sur {{total, number}}",
     "save": "Enregistrer sur {{source}}",
     "saving": "Enregistrement…",
@@ -158,8 +177,9 @@
   "toolCode": {
     "title": "Code de l'outil",
     "hint": "L'outil a écrit le moteur des workflows, l'API d'administration et la configuration du projet. Quand il les fait évoluer, une branche apporte le nouveau code en gardant vos changements.",
-    "open": "Mettre à jour le code de l'outil",
     "description": "L'outil compare ce qu'il avait écrit, ce qu'il écrit aujourd'hui et ce que vous en avez fait. Le résultat va sur une branche à part, que vous relisez et fusionnez : rien ne change avant.",
+    "howItWorks": "Comment ça marche",
+    "conflictsTitle": "À régler",
     "branch": "Branche à mettre à jour",
     "reading": "Comparaison avec le code d'aujourd'hui…",
     "unreadable": "Le code de l'outil n'a pas pu se comparer. {{reason}}",
@@ -188,6 +208,7 @@
     "stakes": {
       "title": "Ce que cette mise à jour touche",
       "since": "L'outil a écrit son code pour la dernière fois dans <code>{{branch}}</code> <when/>.",
+      "riskTitle": "Risque plus élevé",
       "take": "Si vous la prenez :",
       "leave": "Si vous ne la prenez pas :",
       "engine": {
@@ -225,14 +246,17 @@
         "leave": "ils restent comme ils sont.",
         "name_many": "Autres de fichiers : {{count, number}} de fichiers"
       },
-      "riskConflicts_one": "Risque plus élevé : {{count, number}} fichier a été changé par vous et par l'outil. Réglez-le ci-dessous ; la branche n'est faite qu'ensuite.",
-      "riskConflicts_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
-      "riskMigrations": "Risque plus élevé : une migration de la base l'accompagne. Relisez-la dans l'éditeur avant de fusionner.",
-      "riskBoth_one": "Risque plus élevé : {{count, number}} fichier a été changé par vous et par l'outil, et une migration de la base l'accompagne. Réglez le fichier ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
-      "riskBoth_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
-      "riskConflicts_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
-      "riskBoth_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner."
-    }
+      "riskConflicts_one": "{{count, number}} fichier a été changé par vous et par l'outil. Réglez-le ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskConflicts_other": "{{count, number}} fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskMigrations": "Une migration de la base l'accompagne. Relisez-la dans l'éditeur avant de fusionner.",
+      "riskBoth_one": "{{count, number}} fichier a été changé par vous et par l'outil, et une migration de la base l'accompagne. Réglez le fichier ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
+      "riskBoth_other": "{{count, number}} fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
+      "riskConflicts_many": "{{count, number}} de fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskBoth_many": "{{count, number}} de fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner."
+    },
+    "noRepository": "Le projet n'a pas encore de dépôt : le code de l'outil s'écrit avec lui.",
+    "noBranch": "Le dépôt n'a pas encore de branche.",
+    "again": "Comparer à nouveau"
   },
   "convention": {
     "kinds": {
@@ -259,5 +283,15 @@
   "loading": "Chargement du dépôt…",
   "failed": "Le dépôt n'a pas pu se lire : le serveur de l'outil n'a pas répondu.",
   "none": "Ce projet n'a pas encore de dépôt.",
-  "creating": "Création du dépôt…"
+  "creating": "Création du dépôt…",
+  "ci": {
+    "github": {
+      "label": "Ajouter une CI (GitHub Actions)",
+      "hint": "Ajoute .github/workflows/ci.yml : elle vérifie le code à chaque push sur main et à chaque pull request."
+    },
+    "gitlab": {
+      "label": "Ajouter une CI (GitLab CI)",
+      "hint": "Ajoute .gitlab-ci.yml : elle vérifie le code à chaque push sur main et à chaque merge request."
+    }
+  }
 }

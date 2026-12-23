@@ -1,7 +1,5 @@
 {
   "createRepository": "Créer le dépôt",
-  "author": "Auteur",
-  "email": "E-mail de l'auteur",
   "merge": {
     "action": "Fusionner",
     "merging": "Fusion…",
@@ -13,7 +11,8 @@
     "commits_one": "{{count, number}} commit entre dans {{target}}.",
     "commits_many": "{{count, number}} de commits entrent dans {{target}}.",
     "commits_other": "{{count, number}} commits entrent dans {{target}}.",
-    "confirm": "{{target}} est la branche de {{environment}}. Pour confirmer, tapez le nom de l'environnement : <b>{{environment}}</b>"
+    "confirm": "{{target}} est la branche de {{environment}}. Pour confirmer, tapez le nom de l'environnement : <b>{{environment}}</b>",
+    "done": "{{source}} fusionnée dans {{target}}."
   },
   "compare": {
     "loading": "Lecture des deux branches…",

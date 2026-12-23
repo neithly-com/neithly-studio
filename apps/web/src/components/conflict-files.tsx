@@ -1,5 +1,6 @@
 import { hasConflictMarks } from "@repo/schemas";
 import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import { Check, CircleAlert } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,8 +12,6 @@ import type {
 import { DiffTable } from "#src/components/diff-table";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
-import { Field, FieldLabel } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { diffLines } from "#src/lib/editor/diff";
 import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
@@ -124,49 +123,64 @@ export function ConflictFiles({
           ? t("conflicts.kind.added")
           : t("conflicts.kind.modified");
 
+  // Laid out by the room it has, not the screen: wide in the dialog of a merge, a column in the tab
+  // of the update.
   return (
     <>
-      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)]">
-        <ul aria-label={t("conflicts.files")} className="flex min-h-0 flex-col gap-1 overflow-auto">
-          {files.map((file) => (
-            <li key={file.path}>
-              <button
-                type="button"
-                aria-pressed={file.path === shown?.path}
-                onClick={() => setSelected(file.path)}
-                className={cn(
-                  "flex w-full min-w-0 flex-col items-start rounded-lg border p-2 text-left",
-                  file.path === shown?.path && "border-primary",
-                )}
-              >
-                <span className="w-full truncate text-sm font-medium">{fileName(file.path)}</span>
-                <span className="w-full truncate font-mono text-xs text-muted-foreground">
-                  {folderOf(file.path) || t("conflicts.root")}
-                </span>
-                <span className="text-xs">{kindOf(file)}</span>
-                <span
+      <div className="@container/conflicts flex min-h-0 flex-1 flex-col">
+        <div className="grid min-h-0 flex-1 gap-4 @3xl/conflicts:grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)]">
+          <ul
+            aria-label={t("conflicts.files")}
+            className="flex min-h-0 flex-col gap-1 overflow-auto"
+          >
+            {files.map((file) => (
+              <li key={file.path}>
+                <button
+                  type="button"
+                  aria-pressed={file.path === shown?.path}
+                  onClick={() => setSelected(file.path)}
                   className={cn(
-                    "text-xs font-medium",
-                    isSettled(file, choices, sides) ? "text-status-completed" : "text-destructive",
+                    "flex w-full min-w-0 flex-col items-start rounded-lg border p-3 text-left hover:bg-accent/50",
+                    file.path === shown?.path &&
+                      "border-primary bg-primary/5 inset-ring-1 inset-ring-primary",
                   )}
                 >
-                  {statusOf(file)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {shown && (
-          <ConflictPane
-            key={keyOf(shown)}
-            file={shown}
-            sides={sides}
-            texts={texts}
-            choice={choices.get(keyOf(shown))}
-            locked={locked}
-            onChoose={(choice) => onChoose(shown, choice)}
-          />
-        )}
+                  <span className="w-full truncate text-sm font-medium">{fileName(file.path)}</span>
+                  <span className="w-full truncate font-mono text-xs text-muted-foreground">
+                    {folderOf(file.path) || t("conflicts.root")}
+                  </span>
+                  <span className="mt-1 text-xs text-muted-foreground">{kindOf(file)}</span>
+                  <span
+                    className={cn(
+                      "mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                      isSettled(file, choices, sides)
+                        ? "border-status-completed/30 bg-status-completed/10 text-status-completed"
+                        : "border-status-failed/30 bg-status-failed/10 text-status-failed",
+                    )}
+                  >
+                    {isSettled(file, choices, sides) ? (
+                      <Check aria-hidden className="size-3" />
+                    ) : (
+                      <CircleAlert aria-hidden className="size-3" />
+                    )}
+                    {statusOf(file)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shown && (
+            <ConflictPane
+              key={keyOf(shown)}
+              file={shown}
+              sides={sides}
+              texts={texts}
+              choice={choices.get(keyOf(shown))}
+              locked={locked}
+              onChoose={(choice) => onChoose(shown, choice)}
+            />
+          )}
+        </div>
       </div>
       {elsewhere.length > 0 && (
         <p className="text-sm">
@@ -216,7 +230,10 @@ function ConflictPane({
         : t("conflicts.keep", { branch: sides[side].name }),
   });
   return (
-    <section aria-labelledby={title} className="flex min-h-0 min-w-0 flex-col rounded-lg border">
+    <section
+      aria-labelledby={title}
+      className="@container/versions flex min-h-0 min-w-0 flex-col rounded-lg border"
+    >
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <h3 id={title} className="min-w-0 flex-1 font-mono text-xs break-all">
           {file.path}
@@ -291,7 +308,7 @@ function ConflictPane({
           </div>
         </>
       ) : (
-        <div className="grid min-h-0 flex-1 overflow-auto lg:grid-cols-2 lg:divide-x">
+        <div className="grid min-h-0 flex-1 overflow-auto @2xl/versions:grid-cols-2 @2xl/versions:divide-x">
           {(["source", "target"] as const).map((side) => (
             <Version
               key={side}
@@ -344,49 +361,5 @@ function Version({
         <p className="p-3 text-sm">{t("conflicts.tooLarge")}</p>
       )}
     </section>
-  );
-}
-
-/** Who signs a commit. */
-export interface CommitAuthor {
-  name: string;
-  email: string;
-}
-
-export const isSigned = (author: CommitAuthor) =>
-  author.name.trim() !== "" && author.email.trim() !== "";
-
-/** Who signs the commit, asked where nobody said it yet. */
-export function CommitAuthorFields({
-  author,
-  onChange,
-}: {
-  author: CommitAuthor;
-  onChange: (author: CommitAuthor) => void;
-}) {
-  const { t } = useTranslation("repository");
-  const id = useId();
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field>
-        <FieldLabel htmlFor={`${id}-name`}>{t("conflicts.author")}</FieldLabel>
-        <Input
-          id={`${id}-name`}
-          value={author.name}
-          autoComplete="name"
-          onChange={(event) => onChange({ ...author, name: event.target.value })}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${id}-email`}>{t("conflicts.email")}</FieldLabel>
-        <Input
-          id={`${id}-email`}
-          type="email"
-          value={author.email}
-          autoComplete="email"
-          onChange={(event) => onChange({ ...author, email: event.target.value })}
-        />
-      </Field>
-    </div>
   );
 }

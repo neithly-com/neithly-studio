@@ -11,7 +11,8 @@ let focusPending = false;
  * moves to the new one instead of falling to the document. On a touch screen, a line of it is as
  * tall as the controls of 44 px that some headings have beside them (the live mode of the runs,
  * the copy of a run id, the reset of the settings), which their row centres it on: alone or not,
- * every heading starts at one height from page to page.
+ * every heading starts at one height from page to page. With a mouse a line of it is 30 px, as the
+ * controls of a list, so that the title keeps its middle line on a page without them.
  */
 export function PageHeading({ children, className }: { children: ReactNode; className?: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -29,7 +30,11 @@ export function PageHeading({ children, className }: { children: ReactNode; clas
     };
   }, []);
   return (
-    <h1 ref={heading} tabIndex={-1} className={cn("outline-none pointer-coarse:py-2", className)}>
+    <h1
+      ref={heading}
+      tabIndex={-1}
+      className={cn("outline-none pointer-coarse:py-2 pointer-fine:leading-8", className)}
+    >
       {children}
     </h1>
   );

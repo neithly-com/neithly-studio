@@ -91,3 +91,23 @@ describe("a field drawn inline", () => {
     });
   }
 });
+
+describe("the autofill of a field", () => {
+  it("is off unless the field says what it holds, so a browser never puts a phone in a name", async () => {
+    const screen = await render(
+      <div>
+        <Input aria-label="name of the key" />
+        <Input aria-label="own email" type="email" />
+        <Input aria-label="secret" type="password" />
+        <Input aria-label="commit author" autoComplete="name" />
+      </div>,
+    );
+    const attribute = (label: string) =>
+      screen.getByLabelText(label).element().getAttribute("autocomplete");
+    expect(attribute("name of the key")).toBe("off");
+    expect(attribute("own email")).toBeNull();
+    expect(attribute("secret")).toBeNull();
+    expect(attribute("commit author")).toBe("name");
+    await screen.unmount();
+  });
+});

@@ -1,17 +1,20 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { classes, classInfoOf, decoratorSettings, kindOfPath } from "./read-file";
+import { classes, classInfoOf, decoratorSettings, EXTENSIONS_FILE, kindOfPath } from "./read-file";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
-import type { CodeFlow, Location, Problem } from "./types";
+import type { CodeFlow, Location, Problem, Trigger } from "./types";
 import { outlineOf } from "./workflow";
 
 /** A controller file: the routes Nest registers, in the order of its methods. */
 export const CONTROLLER_FILE = /\.controller\.ts$/;
 
-/** The files the index reads: element files, modules, and controllers for their routes. */
+/**
+ * The files the index reads: element files, modules, controllers for their routes, and what the
+ * tool lists of the extensions in each application.
+ */
 export const isIndexSource = (path: string) =>
-  kindOfPath(path) !== undefined || CONTROLLER_FILE.test(path);
+  kindOfPath(path) !== undefined || CONTROLLER_FILE.test(path) || EXTENSIONS_FILE.test(path);
 
 const METHODS = ["Get", "Post", "Put", "Patch", "Delete", "All"] as const;
 
@@ -93,6 +96,27 @@ export function readRoutes(path: string, source: Source): IndexedRoute[] {
   return handledRoutes(path, source).map((handled) => handled.route);
 }
 
+/**
+ * Whether a controller of the file writes the path of a route as code (a constant, an array): its
+ * routes are then not all known.
+ */
+export function hasUnreadRoute(source: Source): boolean {
+  return classes(source).some((declared) => {
+    const controller = decoratorSettings(declared.decorators, "Controller", source);
+    if (!controller || !declared.body) return false;
+    const calls = declared.body
+      .getChildren("MethodDeclaration")
+      .flatMap((member) => member.getChildren("Decorator"))
+      .flatMap((decorator) => {
+        const call = decorator.getChild("CallExpression");
+        const callee = call?.firstChild;
+        const name = callee?.name === "VariableName" ? source.of(callee) : undefined;
+        return call && METHODS.includes(name as (typeof METHODS)[number]) ? [call] : [];
+      });
+    return [controller.call, ...calls].some((call) => pathOf(call, source) === undefined);
+  });
+}
+
 /** What each route does, as the outline of the method that handles it (#510). */
 export function readRouteFlows(
   path: string,
@@ -147,6 +171,41 @@ const applicationOf = (path: string) => /^apps\/([^/]+)\//.exec(path)?.[1];
 
 /** A route as a sentence names it: « GET /orders/:id ». */
 const nameOf = (route: IndexedRoute) => `${route.method} ${route.route}`;
+
+/**
+ * The HTTP workflows that declare a route no controller of their application serves: the code
+ * compiles, and the route answers 404. The method of the controller is what Nest registers.
+ */
+export function unservedRoutes(
+  workflows: readonly { path: string; at: Location; trigger: Trigger }[],
+  routes: readonly IndexedRoute[],
+): Problem[] {
+  return workflows.flatMap(({ path, at, trigger }): Problem[] => {
+    const app = applicationOf(path);
+    if (app === undefined || trigger.type !== "http") return [];
+    const { method, path: declared } = trigger;
+    if (method === undefined || declared === undefined) return [];
+    // With no controller read in the application, its routes may be served in another way.
+    if (!routes.some((route) => applicationOf(route.path) === app)) return [];
+    const served = routes.some(
+      (route) =>
+        applicationOf(route.path) === app &&
+        (route.method === method.toUpperCase() || route.method === "ALL") &&
+        sameRoute(route.route, declared),
+    );
+    if (served) return [];
+    const route = `${method.toUpperCase()} ${normalRoute(declared)}`;
+    return [
+      {
+        severity: "warning",
+        code: "route-not-served",
+        ...said("problem.routeNotServed", { route }),
+        path,
+        at,
+      },
+    ];
+  });
+}
 
 /**
  * A route another one takes, which never gets a request (step 9 of the design): an error when

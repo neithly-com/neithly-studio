@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { isGuidePage } from "#src/components/guide/guide";
+import { isGuidePage } from "#src/components/guide/guide-pages";
 import { GuideText } from "#src/components/guide/guide-text";
 
 // In `$page/index.tsx` and not `$page.tsx`: a route file whose name starts with `$` reloads the

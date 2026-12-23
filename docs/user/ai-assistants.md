@@ -1,6 +1,6 @@
 # Working with an AI assistant
 
-The tool has an MCP server, `nocode-mcp`, that lets an AI assistant (Claude, the agent of your
+The tool has an MCP server, `neithly-studio-mcp`, that lets an AI assistant (Claude, the agent of your
 editor) read your projects: their applications, workflows, routes, runs and logs. It only reads,
 with the rights of the account you give it. By default it writes nothing.
 
@@ -11,26 +11,28 @@ with the rights of the account you give it. By default it writes nothing.
 | `list_projects`     | The projects, with their applications and their environments        |
 | `list_applications` | The applications of a project                                       |
 | `list_workflows`    | The workflows an environment runs, and how many runs are active     |
-| `list_routes`       | The routes an API of an environment serves                          |
+| `list_routes`       | The routes of the application (the system ones when asked)          |
 | `list_runs`         | The runs of an environment, by workflow or status, a page at a time |
-| `get_run`           | One run, with its steps and its error                               |
+| `get_run`           | One run, with its steps, what each returned, and its error          |
 | `read_logs`         | The last lines an API wrote, by level, words or run                 |
 
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.
-2. In **Preferences > API keys**, make a key: give it a name, check **Read only** if the assistant
-   should only read, and copy its text: it is shown once, and the tool keeps no copy.
+2. In **Account > API keys**, make a key: give it a name, choose **Read and write** (the default)
+   or **Read only** if the assistant should only read, and copy its text: it is shown once, and the
+   tool keeps no copy. Close the box once it is copied. A key opens the whole API of the tool with
+   your rights, not only the MCP server, so keep it as secret as a password.
 3. Tell your assistant to start it. For Claude Code:
 
 ```bash
-claude mcp add nocode \
-  --env NOCODE_URL=http://localhost:3000 \
-  --env NOCODE_API_KEY=nck_… \
-  -- node /path/to/repository/packages/mcp/dist/nocode-mcp.js
+claude mcp add neithly-studio \
+  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_API_KEY=nsk_… \
+  -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NOCODE_URL` is the address of the API of the tool. The key has the rights of your account, or
+`NEITHLY_STUDIO_URL` is the address of the API of the tool. The key has the rights of your account, or
 those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
 same menu when you stop using it: it stops working at once. The menu shows when each key was last
 used.
@@ -39,8 +41,9 @@ Keep the key out of files you commit.
 
 ## Letting it act
 
-By default the assistant only reads. Set `NOCODE_ALLOW_WRITES=true` in the same environment to give
-it the tools that act on runs and workflows, the same actions as the buttons of a run:
+By default the assistant only reads. Set `NEITHLY_STUDIO_ALLOW_WRITES=true` in the same environment to give
+it the tools that act. Those on runs and workflows are the same actions as the buttons of a run (the
+others are below):
 
 | Tool                   | What it does                                            |
 | ---------------------- | ------------------------------------------------------- |
@@ -72,7 +75,8 @@ environment, which the tool refuses.
 
 Each `write_file` is read again by the checks of the editor and answers with their problems, with
 the place and the sentence you would see: the assistant can correct them. Code that cannot even be
-parsed is refused with the formatter's message, and nothing is saved.
+parsed is refused with the formatter's message, and nothing is saved. `read_index` also warns about a
+module that nothing imports. Neither checks types or imports: run the checks of the branch for that.
 
 ## Creating elements
 
@@ -85,13 +89,45 @@ the files together as drafts, and answer with the editor's problems, if any.
 | `create_table`    | A table, its columns and relations (by the name of the other table) |
 | `create_event`    | An event and its payload                                            |
 | `create_function` | A function, for steps that several workflows share                  |
-| `create_workflow` | A workflow started by a request (with its route) or by an event     |
+| `create_workflow` | A workflow started by a request (with its route), an event or time  |
 
 Then the assistant fills the steps of a workflow with `write_file` and commits.
 
+## Building, checking and trying a project
+
+With writes allowed, a project can be built without the console. These act with the rights of the
+key, and the test mode runs on Dev alone, never on Staging, Production or a protected environment.
+`call_route` and `send_event` act for real on the data of Dev.
+
+| Tool                       | What it does                                                         |
+| -------------------------- | -------------------------------------------------------------------- |
+| `create_project`           | A project, its applications, its environments and its repository     |
+| `create_application`       | One more API, as drafts of a branch                                  |
+| `create_module`            | A module for a folder, imported by the one above                     |
+| `run_checks`, `run_tests`  | Starts the checks or the tests of a branch                           |
+| `list_jobs`, `get_job`     | The jobs, and one with what each step wrote (also when reading only) |
+| `get_dev`                  | What Dev runs and how its applications are (also when reading only)  |
+| `deploy_dev`               | Deploys Dev again                                                    |
+| `call_route`, `send_event` | Calls a route or emits an event on Dev, with its test mode           |
+| `read_rows`                | Rows of a table (also when reading only)                             |
+
+`create_table` also takes `unique` on a column and `indexes` over several; `edit_table` adds a
+column, a uniqueness or an index to a table that exists, and `create_workflows` creates several
+workflows in one call.
+
+`write_file` does not check types unless asked: with `check: true` it runs the checks of the branch
+with its drafts and gives their output. It also reports a workflow that reads the clock or draws a
+random value through a helper.
+
+## Behind a proxy
+
+When a proxy guards the tool (Cloudflare Access, for one), give the headers it asks for in
+`NEITHLY_STUDIO_HEADERS`, a JSON object: `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
+The server sends them with every call and never prints them. Keep them as secret as the key.
+
 ## The guide
 
-Ask your assistant to read the guide first: the MCP resource `nocode://guide/build-an-app`, or the
+Ask your assistant to read the guide first: the MCP resource `neithly-studio://guide/build-an-app`, or the
 tool `get_guide` for assistants that show tools only. It holds the layout of a project, the steps to
 follow, the conventions of workflows and tables with examples, and what the checks of the editor
 reject.

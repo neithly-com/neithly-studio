@@ -14,16 +14,16 @@ import {
 import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { MethodPill } from "#src/components/routes";
 import { STATUS_TEXT } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Select } from "#src/components/ui/select";
 import { Shown } from "#src/components/ui/shown";
+import { outageKindOf, outageWord } from "#src/lib/environment";
 import { formatCount, listOfNodes } from "#src/lib/format";
 import { setFluxFolded, usePreference } from "#src/lib/preferences";
-import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 import {
@@ -60,7 +60,7 @@ function useView() {
 }
 
 /** The colour of an event, as the legend draws it. */
-const EVENT_ICON = "size-3.5 shrink-0 text-amber-600 dark:text-amber-400";
+export const EVENT_ICON = "size-3.5 shrink-0 text-amber-600 dark:text-amber-400";
 
 /** The key a group is folded by: its application's id, which a new slug does not change. */
 const groupKey = (group: ChainGroup) => `group:${group.application.id}`;
@@ -82,6 +82,7 @@ export function FluxChainsView({
   onSelect,
   title,
   summary,
+  views,
 }: {
   model: FluxChains;
   /** The project whose folded chains this browser keeps. */
@@ -96,6 +97,8 @@ export function FluxChainsView({
   /** The heading of the page, and what it holds in a few words: its head is drawn here. */
   title: string;
   summary: string;
+  /** The switch between the views of the Flux. */
+  views?: ReactNode;
 }) {
   const { t } = useTranslation(["flow", "common"]);
   const [hovered, setHovered] = useState<string | undefined>();
@@ -166,49 +169,36 @@ export function FluxChainsView({
             />
           }
           aside={
-            model.chains.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                // Every chain folded, a group folded staying so; or everything open again.
-                onClick={() =>
-                  setFluxFolded(
-                    projectId,
-                    allFolded
-                      ? []
-                      : [...new Set([...folded, ...model.chains.map((chain) => chain.key)])],
-                  )
-                }
-              >
-                {allFolded ? (
-                  <>
-                    <ChevronsUpDown aria-hidden /> {t("unfoldAll")}
-                  </>
-                ) : (
-                  <>
-                    <ChevronsDownUp aria-hidden /> {t("foldAll")}
-                  </>
-                )}
-              </Button>
-            )
+            <>
+              {views}
+              {model.chains.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  // Every chain folded, a group folded staying so; or everything open again.
+                  onClick={() =>
+                    setFluxFolded(
+                      projectId,
+                      allFolded
+                        ? []
+                        : [...new Set([...folded, ...model.chains.map((chain) => chain.key)])],
+                    )
+                  }
+                >
+                  {allFolded ? (
+                    <>
+                      <ChevronsUpDown aria-hidden /> {t("unfoldAll")}
+                    </>
+                  ) : (
+                    <>
+                      <ChevronsDownUp aria-hidden /> {t("foldAll")}
+                    </>
+                  )}
+                </Button>
+              )}
+            </>
           }
-          filters={
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">{t("common:words.application")}</span>
-              <Select
-                value={application ?? ""}
-                onChange={(event) => onApplication(event.target.value || undefined)}
-              >
-                <option value="">{t("filter.allApplications")}</option>
-                {model.groups.map((group) => (
-                  <option key={group.application.id} value={group.application.slug}>
-                    {group.application.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          }
+          filters={<ApplicationFacet model={model} value={application} onChange={onApplication} />}
           note={summary}
         />
         <Legend />
@@ -224,17 +214,7 @@ export function FluxChainsView({
                 values={{ total: model.chains.length, workflow: namedRow?.slug }}
                 components={{ slug: <span className="font-mono text-foreground" /> }}
               />
-            )}{" "}
-            <button
-              type="button"
-              className="hit-area font-medium text-primary underline-offset-4 hover:underline"
-              onClick={() => {
-                onWords("");
-                onApplication(undefined);
-              }}
-            >
-              {t("filter.clear")}
-            </button>
+            )}
           </p>
         )}
         {groups.map((group) => {
@@ -323,7 +303,7 @@ function GroupView({
           <Trans
             t={t}
             i18nKey="group.unread"
-            values={{ problem: PROBLEM_SHORT[group.box.unread.problem] }}
+            values={{ problem: outageWord(outageKindOf(group.box.unread.problem)) }}
             components={{ date: <Time value={group.box.unread.readAt} /> }}
           />
         </p>
@@ -359,9 +339,9 @@ function Elsewhere({ group }: { group: ChainGroup }) {
   } else {
     const slugs = listOfNodes(
       box.rows.map((row) => (
-        <code key={row.key} className="font-mono text-foreground">
-          {row.slug}
-        </code>
+        <span key={row.key} className="text-foreground">
+          {row.name}
+        </span>
       )),
     );
     const holders = listOfNodes(
@@ -432,7 +412,7 @@ function ChainView({
         <p className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <StartPill start={chain.start} />{" "}
           <ArrowRight aria-hidden className="size-3 text-muted-foreground" />{" "}
-          {first && <span className="font-mono text-[0.8rem] font-semibold">{first.slug}</span>}{" "}
+          {first && <span className="text-[0.8rem] font-semibold">{first.name}</span>}{" "}
           {more > 0 && (
             <span className="text-muted-foreground">
               {t(chain.emitted.length > 0 ? "thenWithEvents" : "then", {
@@ -481,13 +461,20 @@ function NodeView({ node, chain }: { node: ChainNode; chain: Chain }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-start">
-        <Card
-          row={node.row}
-          repeat={node.repeat}
-          elsewhere={
-            node.row.application.id === chain.application.id ? undefined : node.row.application.name
-          }
-        />
+        {/* The card, and the line of its branches down to the first: its main line may be taller
+            than the card, when a workflow after it has branches of its own. */}
+        <div className="flex flex-col self-stretch">
+          <Card
+            row={node.row}
+            repeat={node.repeat}
+            elsewhere={
+              node.row.application.id === chain.application.id
+                ? undefined
+                : node.row.application.name
+            }
+          />
+          {branches.length > 0 && <span aria-hidden className="ml-5 flex-1 border-l" />}
+        </div>
         {main && <LinkView link={main} chain={chain} />}
       </div>
       {branches.length > 0 && (
@@ -575,7 +562,7 @@ function EventPill({ link }: { link: ChainLink }) {
                   what={across.map((row, index) => (
                     <span key={row.key}>
                       {index > 0 && ", "}
-                      <span className="font-mono">{row.slug}</span>
+                      <span>{row.name}</span>
                     </span>
                   ))}
                 />
@@ -598,7 +585,7 @@ function StartPill({ start }: { start: ChainStart }) {
 }
 
 /** What starts a chain, in a sentence or in its pill. */
-function StartLabel({ start }: { start: ChainStart }) {
+export function StartLabel({ start }: { start: ChainStart }) {
   const { t } = useTranslation("flow");
   if (start.kind === "event") {
     return (
@@ -660,23 +647,27 @@ function Card({
         data-flux-card={row.key}
         data-lit={lit || undefined}
         aria-pressed={chosen}
-        // The slug and the name whole, which a narrow card cuts.
-        title={named ? `${row.slug} · ${row.name}` : row.slug}
         onClick={() => view.onSelect(row.key)}
         onMouseEnter={() => view.onHover(row.key)}
         onMouseLeave={() => view.onHover(undefined)}
         onFocus={() => view.onHover(row.key)}
         onBlur={() => view.onHover(undefined)}
         className={cn(
-          "flex w-44 flex-col gap-0.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11",
+          "flex w-max max-w-72 min-w-48 flex-col gap-1 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11",
           lit && "ring-2 ring-primary/60",
           // A ring, not a tint: the grey of the name would fall under 4.5:1 on a tinted card.
           chosen && "border-primary ring-1 ring-primary",
         )}
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          <Workflow aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate font-mono text-[0.8rem] font-semibold">{row.slug}</span>{" "}
+          <Workflow
+            aria-hidden
+            className="mt-0.5 size-3.5 shrink-0 self-start text-muted-foreground"
+          />
+          {/* Its name first, as the list of the workflows and the editor show it; its slug, what
+              the code and the runs call it, under it. Both whole: they wrap, the card stops at
+              18 rem. */}
+          <span className="min-w-0 text-sm font-semibold wrap-break-word">{row.name}</span>{" "}
           {count > 1 && (
             <span className="ml-auto shrink-0 rounded border px-1 font-mono text-[0.7rem] text-muted-foreground">
               ×{count}
@@ -685,13 +676,13 @@ function Card({
           )}
         </span>
         {(named || row.disabled || row.failed > 0 || row.late) && (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 pl-5.5 text-xs text-muted-foreground">
             {row.disabled && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded border px-1 text-[0.7rem]">
                 <Ban aria-hidden className="size-3" /> {t("card.disabled")}
               </span>
             )}
-            {named && <span className="min-w-0 truncate">{row.name}</span>}{" "}
+            {named && <span className="min-w-0 font-mono wrap-break-word">{row.slug}</span>}{" "}
             {row.failed > 0 && (
               <span
                 className={cn(
@@ -718,5 +709,34 @@ function Card({
         )}
       </button>
     </div>
+  );
+}
+
+/**
+ * The application the Flux is kept to, as the compact menu of Runs: the graph and the chains share
+ * it, so that both views filter the same way.
+ */
+export function ApplicationFacet({
+  model,
+  value,
+  onChange,
+}: {
+  model: FluxChains;
+  value: string | undefined;
+  onChange: (slug: string | undefined) => void;
+}) {
+  const { t } = useTranslation(["flow", "common"]);
+  return (
+    <FacetMenu
+      single
+      label={t("common:words.application")}
+      empty={t("filter.allApplications")}
+      values={value === undefined ? [] : [value]}
+      options={model.groups.map((group) => ({
+        value: group.application.slug,
+        label: group.application.name,
+      }))}
+      onChange={([next]) => onChange(next)}
+    />
   );
 }

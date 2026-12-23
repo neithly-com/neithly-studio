@@ -53,6 +53,19 @@ describe("the colours of the files that are not code (lot 6)", () => {
     expect(styleIn(text, "dockerfile", '"node"')).toEqual(TOKEN_STYLES.string);
   });
 
+  it("colours a shell command, as the example of a call of a route: the command, its flags, its strings", () => {
+    const text = "curl -X POST 'http://localhost:3000/orders' \\\n  -H 'content-type: json'\n";
+    expect(styleIn(text, "shell", "'http://localhost:3000/orders'")).toEqual(TOKEN_STYLES.string);
+    // The command is coloured, not left plain as in a text.
+    expect(
+      highlightLines(text, "shell")
+        .flat()
+        .find((token) => token.text === "curl")?.classes,
+    ).not.toBe("");
+    expect(languageOfFence("bash")).toBe("shell");
+    expect(languageOfFence("curl")).toBe("shell");
+  });
+
   it("colours a migration: its keywords, its strings, its comments (test of 2026-12-14, J33)", () => {
     const text =
       '-- reference\nALTER TABLE "chantiers" ADD COLUMN "reference" text DEFAULT \'C-0001\' NOT NULL;\n';

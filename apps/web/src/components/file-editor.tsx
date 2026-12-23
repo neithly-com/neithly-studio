@@ -1,4 +1,11 @@
-import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  isolateHistory,
+  redo,
+  undo,
+} from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -31,18 +38,22 @@ import {
   offsetOf,
   positionOf,
 } from "#src/components/language-server";
+import type { CodeError } from "#src/components/problems/listed";
 import { openRename, type RenameRequest, renameFields } from "#src/components/rename-field";
 import { changeBetween } from "#src/lib/editor/change-between";
 import type { Position } from "#src/lib/editor/completion-items";
 import { type FileLanguage, lineEndings } from "#src/lib/editor/files";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import type { LanguageId } from "#src/lib/editor/open-files";
+import { usePreference } from "#src/lib/preferences";
 import {
   dockerfileLanguage,
+  shellLanguage,
   envLanguage,
   pythonLanguage,
   sqlLanguage,
 } from "#src/lib/stream-languages";
+import { cn } from "#src/lib/utils";
 
 /** The language server of a file: its client, the path it names it by, its language. */
 interface FileLanguageServer {
@@ -84,6 +95,8 @@ function languageOf(language: FileLanguage): Extension {
       return sqlLanguage;
     case "python":
       return pythonLanguage;
+    case "shell":
+      return shellLanguage;
     // A CSV is read as a table beside its source (V3-fichier-ordinaire); its source is text.
     case "csv":
     case "text":
@@ -123,11 +136,16 @@ export interface FileEditorHandle {
    * Ctrl Z takes back as it does typing.
    */
   replace: (text: string) => void;
+  /** Takes back the last change, or makes it again, from a view that hides the editor. */
+  undo: () => void;
+  redo: () => void;
   /**
    * Puts the caret on a line, at a character of it (its start by default), in the middle of the
    * view.
    */
-  goTo: (line: number, character?: number) => void;
+  goTo: (line: number, character?: number, endLine?: number) => void;
+  /** The first and last line, from 1, of the selection, or of the line the caret is on. */
+  selectedLines: () => { from: number; to: number };
   /** Puts the caret on the first error TypeScript found, in the middle of the view. */
   goToError: () => void;
   /** Measures the editor again: it was hidden, and draws only the lines it thought it showed. */
@@ -160,6 +178,13 @@ export interface FileEditorHandle {
 
 /** What the keys of the code ask of the pane (F-raccourcis): the pane knows the files and drafts. */
 export type CodeCommand = "definition" | "references" | "rename" | "format";
+
+/** The size of the code, an option of the editor: the variable the look of CodeMirror reads. */
+const CODE_SIZES = {
+  small: "[--code-size:0.72rem]",
+  medium: "",
+  large: "[--code-size:0.9rem]",
+} as const;
 
 /** The keys of the code commands, as CodeMirror names them. */
 const COMMAND_KEYS: Record<CodeCommand, string> = {
@@ -195,6 +220,7 @@ export default function FileEditor({
   onErrors,
   onReady,
   onCommand,
+  onLineLink,
 }: {
   text: string;
   language: FileLanguage;
@@ -206,10 +232,12 @@ export default function FileEditor({
   onChange: (text: string) => void;
   onCursor: (cursor: Cursor) => void;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
-  onErrors?: ((errors: number) => void) | undefined;
+  onErrors?: ((errors: CodeError[]) => void) | undefined;
   onReady: (handle: FileEditorHandle) => void;
   /** A command asked by its key, or by Ctrl and a click on a name (its definition). */
   onCommand?: ((command: CodeCommand) => void) | undefined;
+  /** A click on a line number (shift: up to it from the line before): the lines to link to. */
+  onLineLink?: ((lines: { from: number; to: number }) => void) | undefined;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -220,6 +248,11 @@ export default function FileEditor({
   const lock = useRef(new Compartment());
   // The history too: a text set from outside starts it afresh.
   const past = useRef(new Compartment());
+  // Long lines wrapped or not, an option of the editor (Project settings › Editor).
+  const wrapping = useRef(new Compartment());
+  const wrap = usePreference((preferences) => preferences.codeWrap);
+  const size = usePreference((preferences) => preferences.codeSize);
+  const colors = usePreference((preferences) => preferences.codeColors);
   /** The client and path the compartment holds: the state is made with those of the mount. */
   const configured = useRef<{
     client: LanguageServerClient | undefined;
@@ -227,6 +260,7 @@ export default function FileEditor({
     lint: LanguageServerClient | undefined;
   }>({ client: undefined, path: undefined, lint: undefined });
   const latest = useRef({
+    wrap,
     text,
     language,
     readOnly,
@@ -237,9 +271,11 @@ export default function FileEditor({
     onErrors,
     onReady,
     onCommand,
+    onLineLink,
   });
   useEffect(() => {
     latest.current = {
+      wrap,
       text,
       language,
       readOnly,
@@ -250,6 +286,7 @@ export default function FileEditor({
       onErrors,
       onReady,
       onCommand,
+      onLineLink,
     };
   });
 
@@ -259,8 +296,26 @@ export default function FileEditor({
       doc,
       extensions: [
         lock.current.of(lockOf(options.readOnly)),
+        wrapping.current.of(options.wrap ? EditorView.lineWrapping : []),
         editorWords(),
-        lineNumbers(),
+        lineNumbers({
+          domEventHandlers: {
+            // A click on a number selects its line and gives its link, shift up to it from the
+            // line the caret was on: a link to a line, or to several (R49).
+            click: (editor, block, event) => {
+              const { doc, selection } = editor.state;
+              const line = doc.lineAt(block.from).number;
+              const before = doc.lineAt(selection.main.anchor).number;
+              const first = (event as MouseEvent).shiftKey ? Math.min(before, line) : line;
+              const last = (event as MouseEvent).shiftKey ? Math.max(before, line) : line;
+              editor.dispatch({
+                selection: { anchor: doc.line(first).from, head: doc.line(last).to },
+              });
+              latest.current.onLineLink?.({ from: first, to: last });
+              return true;
+            },
+          },
+        }),
         foldGutter({
           markerDOM: (open) => {
             const marker = document.createElement("span");
@@ -343,7 +398,17 @@ export default function FileEditor({
           const linted = update.transactions.some((transaction) =>
             transaction.effects.some((effect) => effect.is(setDiagnosticsEffect)),
           );
-          if (linted) latest.current.onErrors?.(errorsIn(update.state).length);
+          if (linted) {
+            const found: CodeError[] = [];
+            forEachDiagnostic(update.state, (diagnostic, from) => {
+              if (diagnostic.severity !== "error") return;
+              found.push({
+                line: update.state.doc.lineAt(from).number,
+                message: diagnostic.message,
+              });
+            });
+            latest.current.onErrors?.(found);
+          }
         }),
         EditorView.contentAttributes.of({ "aria-labelledby": options.labelledBy }),
       ],
@@ -373,16 +438,30 @@ export default function FileEditor({
           userEvent: "input.visual",
         });
       },
+      undo: () => void undo(editor),
+      redo: () => void redo(editor),
       measure: () => editor.requestMeasure(),
-      goTo: (line, character = 0) => {
+      goTo: (line, character = 0, endLine) => {
         const { doc } = editor.state;
         const target = doc.line(Math.min(Math.max(1, line), doc.lines));
         const at = Math.min(target.from + Math.max(0, character), target.to);
+        // A link to several lines selects them whole.
+        const last =
+          endLine !== undefined && endLine > line
+            ? doc.line(Math.min(endLine, doc.lines))
+            : undefined;
         editor.dispatch({
-          selection: { anchor: at },
+          selection: last ? { anchor: target.from, head: last.to } : { anchor: at },
           effects: EditorView.scrollIntoView(at, { y: "center" }),
         });
         editor.focus();
+      },
+      selectedLines: () => {
+        const { doc, selection } = editor.state;
+        const { from, to, empty } = selection.main;
+        // A selection that ends at the start of a line does not take that line.
+        const end = !empty && to > from && to === doc.lineAt(to).from ? to - 1 : to;
+        return { from: doc.lineAt(from).number, to: doc.lineAt(end).number };
       },
       goToError: () => {
         const [first] = errorsIn(editor.state);
@@ -487,5 +566,21 @@ export default function FileEditor({
     });
   }, [client, path, lint]);
 
-  return <div ref={host} className="h-full min-h-0" />;
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: wrapping.current.reconfigure(wrap ? EditorView.lineWrapping : []),
+    });
+  }, [wrap]);
+
+  return (
+    <div
+      ref={host}
+      // « Always dark »: the variables of the dark theme for the code alone, in a light console.
+      className={cn(
+        "h-full min-h-0",
+        colors === "dark" && "dark bg-background text-foreground",
+        CODE_SIZES[size],
+      )}
+    />
+  );
 }

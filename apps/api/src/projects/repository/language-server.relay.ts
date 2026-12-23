@@ -10,6 +10,7 @@ import {
 import { HttpAdapterHost } from "@nestjs/core";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
 
+import { ProjectAccess } from "#src/accounts/project-access";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
@@ -18,7 +19,8 @@ import { RepositoryService } from "#src/projects/repository/repository.service";
 /**
  * The path of the language server of a branch: `/projects/<id>/repository/lsp?branch=<name>`,
  * with `&app=<folder>` for the one a guest's kind brings (ADR 0032), or `&server=lint` for the
- * project's own linter instead of its type checker.
+ * project's own linter instead of its type checker. With `&install=1` (`retry` after a failure) the
+ * executor installs a branch that has no dependencies yet; a reader's is left out.
  */
 const PATH = /^\/projects\/([0-9a-f-]{36})\/repository\/lsp$/;
 
@@ -49,6 +51,19 @@ function sameOrigin(request: IncomingMessage) {
   }
 }
 
+/**
+ * Whether the editor may have the branch installed: it asks with `install=1`, or `install=retry`
+ * after a failure. An install writes in the project's folders and costs the executor its time, as
+ * the checks do: a reader, who only looks, never starts one, whatever the address says.
+ */
+export function installAsked(
+  value: string | null,
+  who: Awaited<ReturnType<SessionReader["read"]>>,
+): "1" | "retry" | undefined {
+  if (value !== "1" && value !== "retry") return undefined;
+  return who === "none yet" || (who !== undefined && who.role !== "reader") ? value : undefined;
+}
+
 function refuse(socket: Duplex, status: number, title: string) {
   socket.end(`HTTP/1.1 ${status} ${title}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
@@ -67,6 +82,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     @Inject(ENV) private readonly env: ApiEnv,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(SessionReader) private readonly sessions: SessionReader,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
   ) {}
 
   onApplicationBootstrap() {
@@ -88,11 +104,12 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
         refuse(socket, 403, "Forbidden");
         return;
       }
-      // As every route: a session, once the tool has accounts (ADR 0039).
-      this.sessions.read(request).then(
-        (who) => {
-          if (who === undefined) {
-            refuse(socket, 401, "Unauthorized");
+      // As every route: a session, once the tool has accounts (ADR 0039), and a project the
+      // account reaches (ADR 0066). No guard sees an upgrade.
+      this.refusalOf(request, match[1]!).then(
+        ({ refusal, who }) => {
+          if (refusal) {
+            refuse(socket, refusal.status, refusal.title);
             return;
           }
           this.sockets.handleUpgrade(request, socket, head, (ws) =>
@@ -102,6 +119,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
               url.searchParams.get("branch") ?? "",
               url.searchParams.get("app") ?? undefined,
               url.searchParams.get("server") === "lint",
+              installAsked(url.searchParams.get("install"), who),
             ),
           );
         },
@@ -110,12 +128,20 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     });
   }
 
+  private async refusalOf(request: IncomingMessage, projectId: string) {
+    const who = await this.sessions.read(request);
+    if (who === undefined) return { who, refusal: { status: 401, title: "Unauthorized" } };
+    const reached = await this.access.reaches(who === "none yet" ? undefined : who, projectId);
+    return { who, refusal: reached ? undefined : { status: 404, title: "Not Found" } };
+  }
+
   private relay(
     client: WebSocket,
     projectId: string,
     branch: string,
     app: string | undefined,
     lint: boolean,
+    install: "1" | "retry" | undefined,
   ) {
     // What the console sends while the executor is being reached waits for it.
     const waiting: string[] = [];
@@ -152,6 +178,8 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
       if (app !== undefined) target.searchParams.set("app", app);
       // The linter of the project instead of its type checker.
       if (lint) target.searchParams.set("server", "lint");
+      // Installing the branch when it has no dependencies yet (C14).
+      if (install !== undefined) target.searchParams.set("install", install);
       const executor = new WebSocket(target, {
         headers: { authorization: `Bearer ${this.env.EXECUTOR_SECRET}` },
         maxPayload: MAX_MESSAGE,

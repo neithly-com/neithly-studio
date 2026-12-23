@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BARE_NAME, ConstantsContext } from "#src/components/organigram/constants";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { styleOf } from "#src/lib/editor/code-tokens";
 import type { FileLanguage } from "#src/lib/editor/files";
 import type { Token } from "#src/lib/editor/highlight-code";
@@ -81,26 +82,27 @@ export function CodeChip({ code, className }: { code: string; className?: string
     line: constant.line,
   });
   return (
-    <code
-      // A name and its value are read together: never cut between them.
-      className={cn(
-        pill,
-        "whitespace-nowrap",
-        open && "cursor-pointer hover:underline hover:decoration-dotted",
-      )}
-      title={[constant.comment, where].filter(Boolean).join(" · ")}
-      onClick={
-        open &&
-        ((event) => {
-          // The pill, not the row it is in.
-          event.stopPropagation();
-          open(constant);
-        })
-      }
-    >
-      <CodeTokens code={code} expression />
-      <span className="text-muted-foreground"> = {constant.value}</span>
-    </code>
+    <Tooltip content={[constant.comment, where].filter(Boolean).join(" · ")}>
+      <code
+        // A name and its value are read together: never cut between them.
+        className={cn(
+          pill,
+          "whitespace-nowrap",
+          open && "cursor-pointer hover:underline hover:decoration-dotted",
+        )}
+        onClick={
+          open &&
+          ((event) => {
+            // The pill, not the row it is in.
+            event.stopPropagation();
+            open(constant);
+          })
+        }
+      >
+        <CodeTokens code={code} expression />
+        <span className="text-muted-foreground"> = {constant.value}</span>
+      </code>
+    </Tooltip>
   );
 }
 
@@ -123,5 +125,56 @@ export function CodeText({
     >
       <CodeTokens code={code} expression={expression} />
     </code>
+  );
+}
+
+/**
+ * An object or a list written on one line, one entry a line, as the formatter writes a long one:
+ * `{ id: row.id, cost: input.hours * rate }` reads better entry by entry in a block than cut
+ * anywhere by the width. Anything else, or one with a single entry, stays as it is.
+ */
+export function spreadEntries(code: string): string {
+  const text = code.trim();
+  const close = text.startsWith("{") ? "}" : text.startsWith("[") ? "]" : undefined;
+  if (!close || !text.endsWith(close) || text.includes("\n")) return code;
+  const entries: string[] = [];
+  let depth = 0;
+  let quote: string | undefined;
+  let start = 1;
+  for (let index = 1; index < text.length - 1; index += 1) {
+    const char = text[index]!;
+    if (quote) {
+      if (char === "\\") index += 1;
+      else if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'" || char === "`") quote = char;
+    else if ("([{".includes(char)) depth += 1;
+    else if (")]}".includes(char)) {
+      depth -= 1;
+      // The first bracket closed before the end: two objects joined, not one.
+      if (depth < 0) return code;
+    } else if (char === "," && depth === 0) {
+      entries.push(text.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  // Brackets that do not close where the text ends: not one object, left as it is.
+  if (depth !== 0 || quote) return code;
+  const last = text.slice(start, -1).trim();
+  if (last !== "") entries.push(last);
+  if (entries.length < 2) return code;
+  return `${text[0]}\n${entries.map((entry) => `  ${entry},`).join("\n")}\n${close}`;
+}
+
+/**
+ * Some TypeScript in a block of its own, as an editor shows it: in its colours, an object one
+ * entry a line, scrolled sideways rather than cut (feedback PDF p. 18, #524).
+ */
+export function CodeBlock({ code, expression = false }: { code: string; expression?: boolean }) {
+  return (
+    <pre className="overflow-x-auto rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs leading-relaxed">
+      <code>
+        <CodeTokens code={expression ? spreadEntries(code) : code} expression={expression} />
+      </code>
+    </pre>
   );
 }

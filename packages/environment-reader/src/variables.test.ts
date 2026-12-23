@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AdminReader, type AdminTarget } from "./admin-reader";
-import { checkVariables, declaredVariables } from "./variables";
+import { checkVariables, declaredVariables, expectedVariables, moduleKeyRoutes } from "./variables";
 
 describe("declaredVariables", () => {
   it("keeps the names with a value, once, in the order of the file", () => {
@@ -112,5 +112,100 @@ describe("checkVariables", () => {
       state: "refused",
     });
     expect(await checkVariables(failing.reader, target, ["A"])).toMatchObject({ state: "failed" });
+  });
+});
+
+const lock = JSON.stringify({
+  version: 1,
+  extensions: {
+    "basic-auth": {
+      apps: ["api"],
+      env: [
+        { name: "BASIC_AUTH_SECRET", secret: true },
+        { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+      ],
+    },
+    "github-auth": { apps: ["admin"], env: [{ name: "GITHUB_AUTH_CLIENT_ID", secret: false }] },
+  },
+});
+
+describe("expectedVariables", () => {
+  const example = "BASIC_AUTH_SECRET=\nBASIC_AUTH_TOKEN_TTL=3600\nAPI_KEY=\n";
+  const none = { example, lock: null, slug: "api", asksKey: false };
+
+  it("expects the secrets of the modules of the application, though their line is empty", () => {
+    expect(expectedVariables({ ...none, lock })).toEqual(["BASIC_AUTH_SECRET"]);
+  });
+
+  // The value the install wrote is the default of the module: without it, the module still works.
+  it("leaves out a variable of a module that has a default", () => {
+    expect(expectedVariables({ ...none, lock })).not.toContain("BASIC_AUTH_TOKEN_TTL");
+  });
+
+  it("expects a variable of a module written with no default, only for its applications", () => {
+    const input = { ...none, lock, example: "GITHUB_AUTH_CLIENT_ID=\n" };
+
+    expect(expectedVariables({ ...input, slug: "admin" })).toEqual(["GITHUB_AUTH_CLIENT_ID"]);
+    expect(expectedVariables(input)).not.toContain("GITHUB_AUTH_CLIENT_ID");
+  });
+
+  it("expects a variable whose value was typed over its default, or that had none (#1177)", () => {
+    const recorded = JSON.stringify({
+      version: 1,
+      extensions: {
+        demo: {
+          apps: ["api"],
+          env: [
+            { name: "TTL", secret: false, default: "3600" },
+            { name: "CLIENT_ID", secret: false, default: null },
+          ],
+        },
+      },
+    });
+    const expected = (written: string) =>
+      expectedVariables({ ...none, lock: recorded, example: written });
+
+    expect(expected("TTL=3600\nCLIENT_ID=\n")).toEqual(["CLIENT_ID"]);
+    expect(expected("TTL=60\nCLIENT_ID=abc\n")).toEqual(["TTL", "CLIENT_ID"]);
+  });
+
+  it("expects API_KEY when a route of the application asks the key", () => {
+    expect(expectedVariables({ ...none, asksKey: true })).toEqual([
+      "BASIC_AUTH_TOKEN_TTL",
+      "API_KEY",
+    ]);
+  });
+
+  it("reads the example alone when the file of the modules is absent or unreadable", () => {
+    expect(expectedVariables(none)).toEqual(["BASIC_AUTH_TOKEN_TTL"]);
+    expect(expectedVariables({ ...none, lock: "{" })).toEqual(["BASIC_AUTH_TOKEN_TTL"]);
+  });
+});
+
+describe("moduleKeyRoutes", () => {
+  const route = { method: "GET", path: "/a", file: "src/a.route.ts" };
+  const locked = (overrides: object) =>
+    JSON.stringify({
+      version: 1,
+      extensions: { demo: { apps: ["api"], env: [], routes: [route], overrides } },
+    });
+
+  it("leaves to read the files of the routes of the modules of the application", () => {
+    expect(moduleKeyRoutes(locked({}), "api")).toEqual({
+      forced: false,
+      files: ["packages/demo/src/a.route.ts"],
+    });
+    expect(moduleKeyRoutes(locked({}), "admin")).toEqual({ forced: false, files: [] });
+  });
+
+  it("takes the access the person gave a route over that of its file", () => {
+    expect(moduleKeyRoutes(locked({ "GET /a": { access: "key" } }), "api")).toEqual({
+      forced: true,
+      files: [],
+    });
+    expect(moduleKeyRoutes(locked({ "GET /a": { access: "public" } }), "api")).toEqual({
+      forced: false,
+      files: [],
+    });
   });
 });

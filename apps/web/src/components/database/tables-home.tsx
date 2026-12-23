@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
+import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { Input } from "#src/components/ui/input";
+import { TypeBadge } from "#src/components/ui/type-badge";
 
 /** Whether a table answers a search: its name, or one of its columns, as typed anywhere in it. */
 function answers(table: AdminTablesTablesItem, search: string) {
@@ -22,9 +24,12 @@ function answers(table: AdminTablesTablesItem, search: string) {
  */
 export function TablesHome({
   tables,
+  extensionTables,
   onOpen,
 }: {
   tables: readonly AdminTablesTablesItem[];
+  /** The extension that brought each table it did, by table name. */
+  extensionTables: ReadonlyMap<string, string>;
   onOpen: (table: string) => void;
 }) {
   const { t } = useTranslation("database");
@@ -40,7 +45,7 @@ export function TablesHome({
           maxLength={200}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-7 min-w-48 flex-1 text-sm"
+          className="min-w-48 flex-1 text-sm"
         />
       </div>
       {shown.length === 0 ? (
@@ -52,7 +57,11 @@ export function TablesHome({
         >
           {shown.map((table) => (
             <li key={table.name}>
-              <TableCard table={table} onOpen={() => onOpen(table.name)} />
+              <TableCard
+                table={table}
+                extension={extensionTables.get(table.name)}
+                onOpen={() => onOpen(table.name)}
+              />
             </li>
           ))}
         </ul>
@@ -69,7 +78,15 @@ const SHOWN_COLUMNS = 8;
  * code colours, each column with its type, its key and the table it points to. Same height for all,
  * so the grid reads in rows; the rest of a long table is counted, and opens with the card.
  */
-function TableCard({ table, onOpen }: { table: AdminTablesTablesItem; onOpen: () => void }) {
+function TableCard({
+  table,
+  extension,
+  onOpen,
+}: {
+  table: AdminTablesTablesItem;
+  extension: string | undefined;
+  onOpen: () => void;
+}) {
   const { t } = useTranslation("database");
   const pointsTo = new Map(
     table.foreignKeys
@@ -87,6 +104,7 @@ function TableCard({ table, onOpen }: { table: AdminTablesTablesItem; onOpen: ()
       <span className="flex items-center gap-2 px-3 py-2.5">
         <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 font-mono text-sm font-medium break-all">{table.name}</span>
+        {extension !== undefined && <ExtensionTag id={extension} />}
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {t("home.columns", { count: table.columns.length })}
         </span>
@@ -106,7 +124,7 @@ function TableCard({ table, onOpen }: { table: AdminTablesTablesItem; onOpen: ()
                 {!column.notNull && <span className="text-code-punctuation">?</span>}
                 <span className="text-code-punctuation">:</span>
               </span>
-              <span className="shrink-0 text-code-literal">{shortType(column.type)}</span>
+              <TypeBadge type={shortType(column.type)} className="shrink-0" />
               {column.primaryKey && (
                 <span className="shrink-0 rounded-sm bg-primary/15 px-1 text-[0.625rem] leading-4 font-semibold text-primary">
                   {t("home.primary")}

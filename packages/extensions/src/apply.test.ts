@@ -5,14 +5,19 @@ import {
   catalogOf,
   type InstallInput,
   LOCK_FILE,
+  OLD_LOCK_FILE,
   planInstall,
   planOverrides,
   planRemove,
+  pluggedHooks,
   readLock,
   withExtensionsModule,
 } from "./apply";
 import { extensionSchema } from "./extension";
+import { APP_KINDS } from "./index";
+import { nodeFunction, nodesObject } from "./node-names";
 import { planSchema } from "./plan";
+import { SOCKETS } from "./sockets";
 
 const APP_MODULE = `import { Module } from "@nestjs/common";
 import { APP_PIPE } from "@nestjs/core";
@@ -85,6 +90,12 @@ const plan = (registration: boolean) =>
     ],
   });
 
+/** The runtime the tool gives. */
+const SDK_FILES = [
+  { path: "package.json", content: "{}\n" },
+  { path: "src/index.ts", content: "export {};\n" },
+];
+
 function install(project: Record<string, string>, more: Partial<InstallInput> = {}) {
   return planInstall({
     extension: basicAuth,
@@ -98,10 +109,7 @@ function install(project: Record<string, string>, more: Partial<InstallInput> = 
     },
     extensionFile: (path) => EXTENSION_FILES[path],
     projectFile: (path) => project[path],
-    sdkFiles: [
-      { path: "package.json", content: "{}\n" },
-      { path: "src/index.ts", content: "export {};\n" },
-    ],
+    sdkFiles: SDK_FILES,
     ...more,
   });
 }
@@ -168,6 +176,13 @@ describe("installing a module", () => {
     expect(after["apps/api/src/extensions.ts"]).toContain(
       "export const runExtensionNode = nodeRunner(EXTENSIONS);",
     );
+    // Its nodes as typed functions, under the name of the extension (ADR 0068).
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `import { type InstalledExtension, nodeCalls, nodeRunner } from "@repo/extension-sdk/nestjs";`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", {\n  hashPassword: neithlyComBasicAuth3,\n});\n`,
+    );
     expect(after["apps/api/src/app.module.ts"]).toContain(
       "imports: [ExtensionsModule.forRoot(EXTENSIONS, { services: EXTENSION_SERVICES }), EnvModule",
     );
@@ -182,6 +197,92 @@ describe("installing a module", () => {
         { method: "POST", path: "/auth/register", file: "src/register.route.ts" },
       ],
     });
+  });
+
+  it("says in the lock which secrets the project generates, and how long", () => {
+    const extension = extensionSchema.parse({
+      ...basicAuth,
+      settings: { secret: { type: "secret", env: "BASIC_AUTH_SECRET", generate: 32 } },
+    });
+    const { env } = readLock(applied(PROJECT, install(PROJECT, { extension }).changes)[LOCK_FILE])
+      .extensions["neithly-com--basic-auth"]!;
+    expect(env).toEqual([
+      { name: "BASIC_AUTH_SECRET", secret: true, generate: 32 },
+      { name: "BASIC_AUTH_TOKEN_TTL", secret: false, default: "3600" },
+    ]);
+  });
+
+  it("moves a variable left at its default to the default of the new version, not one typed over", () => {
+    const first = applied(PROJECT, install(PROJECT).changes);
+    const newer = plan(true);
+    const next = {
+      ...newer,
+      operations: newer.operations.map((each) =>
+        each.op === "env" && each.default !== undefined ? { ...each, default: "60" } : each,
+      ),
+    };
+    const example = (project: Record<string, string>) =>
+      applied(project, install(project, { plan: next }).changes)["apps/api/.env.example"];
+
+    expect(example(first)).toContain("\nBASIC_AUTH_TOKEN_TTL=60\n");
+    // Whatever ends the line.
+    const windows = first["apps/api/.env.example"]!.trimEnd().replaceAll("\n", "\r\n");
+    expect(example({ ...first, "apps/api/.env.example": windows })).toMatch(
+      /TOKEN_TTL=60(\r|\n|$)/,
+    );
+    const typed = {
+      ...first,
+      "apps/api/.env.example": first["apps/api/.env.example"]!.replace("=3600", "=120"),
+    };
+    expect(example(typed) ?? typed["apps/api/.env.example"]).toContain(
+      "BASIC_AUTH_TOKEN_TTL=120\n",
+    );
+  });
+
+  it("writes the table under the name and the column names the person gave, kept through an update", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const first = install(PROJECT, {
+      extensionFile: (path) => files[path],
+      renames: { basic_auth_users: { name: "members", columns: { email: "mail" } } },
+    });
+    expect(first.problems).toEqual([]);
+    expect(first.tables).toEqual([
+      {
+        original: "basic_auth_users",
+        name: "members",
+        columns: [
+          { key: "id", name: "id" },
+          { key: "email", name: "mail" },
+        ],
+      },
+    ]);
+    const after = applied(PROJECT, first.changes);
+    expect(after["packages/neithly-com--basic-auth/src/users.table.ts"]).toContain('"members"');
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.tables).toEqual([
+      { name: "members", file: "src/users.table.ts" },
+    ]);
+
+    // Installed again with the same files: the renamed file is the person's, nothing is written.
+    const again = install(after, {
+      extensionFile: (path) => files[path],
+      baseFile: (path) => files[path],
+    });
+    expect(again.tables[0]?.name).toBe("members");
+    expect(again.merges).toEqual([]);
+  });
+
+  it("refuses a table name that is not one, and a column the table does not have", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const refused = install(PROJECT, {
+      extensionFile: (path) => files[path],
+      renames: { basic_auth_users: { name: "Bad Name", columns: { nope: "x" } } },
+    });
+    expect(refused.problems).toEqual([
+      expect.stringContaining("is not a table name"),
+      "basic_auth_users: The table has no column nope",
+    ]);
   });
 
   it("writes nothing twice when installed again with the same settings", () => {
@@ -296,6 +397,242 @@ describe("installing a module", () => {
   });
 });
 
+describe("the hook points of an application (ADR 0076)", () => {
+  it("refuses what no point of the application takes, and writes nothing", () => {
+    const { operations } = plan(true);
+    const file = "src/password.ts";
+    const more = planSchema.parse({
+      plan: 1,
+      settings: { registration: true },
+      operations: [
+        ...operations,
+        { op: "workflow", file },
+        { op: "hook", at: "api.imports@1", file },
+        { op: "hook", at: "api.routes@1", file },
+        { op: "provider", kind: "mail", name: "smtp", file },
+      ],
+    });
+    const result = install(PROJECT, { plan: more });
+    expect(result.problems).toEqual([
+      "apps/api has no hook point for the workflow src/password.ts",
+      "apps/api has no hook point for the hook api.imports@1",
+      "api.routes@1 takes a route, not a hook",
+      "apps/api has no hook point for a provider of the kind mail",
+    ]);
+    expect(result.changes).toEqual([]);
+  });
+
+  it("refuses a kind that declares no point, though the extension names it as a target", () => {
+    const extension = extensionSchema.parse({ ...basicAuth, targets: ["nestjs", "vite"] });
+    const result = install(PROJECT, { extension, apps: [{ folder: "site", kind: "vite" }] });
+    expect(result.problems).toContain(
+      "apps/site has no hook point for the route src/login.route.ts",
+    );
+    expect(result.changes).toEqual([]);
+  });
+
+  it("links every kind that declares points, and only those", () => {
+    expect(Object.keys(SOCKETS)).toEqual(
+      APP_KINDS.filter((kind) => kind.hookPoints).map((kind) => kind.id),
+    );
+  });
+});
+
+describe("an extension that hooks into its application (ADR 0076)", () => {
+  const project = {
+    ...PROJECT,
+    "pnpm-workspace.yaml": PROJECT["pnpm-workspace.yaml"]!.replace(
+      "catalog:\n",
+      'catalog:\n  "@nestjs/core": ^12.3.2\n',
+    ),
+  };
+  /** Adds `alice/<name>`, whose only contribution is a hook, or none. */
+  const hooked = (
+    on: Record<string, string>,
+    name: string,
+    hook: { order?: "first" | "last" } | null = {},
+    folder = "api",
+  ) => {
+    const file = "src/audit.hook.ts";
+    return install(on, {
+      extension: extensionSchema.parse({
+        manifest: 2,
+        kind: "module",
+        id: `alice/${name}`,
+        name,
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+      plan: planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: [file] },
+          ...(hook ? [{ op: "hook", at: "nestjs.imports@1", file, ...hook }] : []),
+        ],
+      }),
+      settings: {},
+      apps: [{ folder, kind: "nestjs" }],
+      extensionFile: () => "export default 1;\n",
+    });
+  };
+
+  it("is listed with its hook, and gets the packages of the framework it imports", () => {
+    const result = hooked(project, "audit");
+    expect(result.problems).toEqual([]);
+    const after = applied(project, result.changes);
+    const list = after["apps/api/src/extensions.ts"];
+    expect(list).toContain(`import aliceAudit0 from "@repo/alice--audit/src/audit.hook";`);
+    expect(list).toContain("    hooks: [aliceAudit0],");
+    for (const manifest of ["packages/alice--audit/package.json", "apps/api/package.json"]) {
+      expect(JSON.parse(after[manifest]!).dependencies).toMatchObject({
+        "@nestjs/common": "catalog:",
+        "@nestjs/core": "catalog:",
+      });
+    }
+    // Without it, the decorators of its module do not compile in the tests of the application.
+    expect(JSON.parse(after["packages/alice--audit/tsconfig.json"]!)).toEqual({
+      extends: "@repo/tsconfig/nest.json",
+      include: ["src"],
+    });
+    expect(readLock(after[LOCK_FILE]).extensions["alice--audit"]!.hooks).toEqual([
+      { at: "nestjs.imports@1", file: "src/audit.hook.ts" },
+    ]);
+    expect(hooked(PROJECT, "audit").problems).toEqual([
+      "The catalog of pnpm-workspace.yaml has no @nestjs/core, which the extension needs",
+    ]);
+  });
+
+  it("makes the lock file one an older tool refuses, for as long as a hook is there", () => {
+    const version = (files: Record<string, string>) => JSON.parse(files[LOCK_FILE]!).version;
+    const without = applied(project, install(project).changes);
+    expect(version(without)).toBe(1);
+    const both = applied(without, hooked(without, "audit").changes);
+    expect(version(both)).toBe(2);
+    const removed = planRemove({
+      slug: "alice--audit",
+      deleteTables: false,
+      projectFile: (path) => both[path],
+      sdkFiles: SDK_FILES,
+    });
+    const after = applied(both, removed.changes);
+    // As if it had never been there.
+    expect(after[LOCK_FILE]).toBe(without[LOCK_FILE]);
+    expect(Object.keys(after).filter((path) => path.includes("alice--audit"))).toEqual([]);
+    expect(after["apps/api/src/extensions.ts"]).toBe(without["apps/api/src/extensions.ts"]);
+  });
+
+  it("says the point an update adds or takes away", () => {
+    const once = applied(project, hooked(project, "audit", null).changes);
+    const added = hooked(once, "audit");
+    expect(added.warnings).toEqual(["It now plugs into nestjs.imports@1"]);
+    const twice = applied(once, added.changes);
+    expect(hooked(twice, "audit").warnings).toEqual([]);
+    const gone = hooked(twice, "audit", null);
+    expect(gone.warnings).toEqual(["It no longer plugs into nestjs.imports@1"]);
+    const after = applied(twice, gone.changes);
+    expect(after["apps/api/src/extensions.ts"]).not.toContain("hooks");
+    expect(after).not.toHaveProperty(["packages/alice--audit/tsconfig.json"]);
+  });
+
+  it("comes among those of its application by what it asks, then by its key", () => {
+    let now: Record<string, string> = {
+      ...project,
+      "apps/other/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/other/src/app.module.ts": APP_MODULE,
+    };
+    const add = (...asked: Parameters<typeof hooked> extends [unknown, ...infer R] ? R : never) => {
+      const { changes, lock } = hooked(now, ...asked);
+      now = applied(now, changes);
+      return pluggedHooks(lock, `alice--${asked[0]}`);
+    };
+    const at = "nestjs.imports@1";
+    expect(add("b")).toEqual([{ at, before: [], after: [] }]);
+    expect(add("a", { order: "last" })).toEqual([{ at, before: ["alice--b"], after: [] }]);
+    expect(add("z", { order: "first" })).toEqual([
+      { at, before: [], after: ["alice--b", "alice--a"] },
+    ]);
+    expect(add("c")).toEqual([{ at, before: ["alice--z", "alice--b"], after: ["alice--a"] }]);
+    expect(add("d", {}, "other")).toEqual([{ at, before: [], after: [] }]);
+  });
+});
+
+describe("two extensions that answer the same route", () => {
+  const other = extensionSchema.parse({ ...basicAuth, id: "alice/passkeys", name: "Passkeys" });
+  const otherPlan = (path: string) =>
+    planSchema.parse({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: ["src/login.route.ts"] },
+        { op: "route", method: "POST", path, file: "src/login.route.ts" },
+      ],
+    });
+  const second = { extension: other, settings: {} };
+  const once = applied(PROJECT, install(PROJECT).changes);
+
+  it("are refused, whatever the case, the last slash and the names of the parameters, and not on another method or path", () => {
+    expect(install(once, { ...second, plan: otherPlan("/auth/login") }).problems).toEqual([
+      "alice--passkeys and neithly-com--basic-auth would both answer POST /auth/login: give that route of neithly-com--basic-auth another path first",
+    ]);
+    // Express answers these from `/auth/login` too.
+    for (const path of ["/Auth/Login", "/auth/login/"]) {
+      expect(install(once, { ...second, plan: otherPlan(path) }).problems).toEqual([
+        expect.stringContaining(`would both answer POST ${path}`),
+      ]);
+    }
+    expect(install(once, { ...second, plan: otherPlan("/auth/passkey") }).problems).toEqual([]);
+
+    const byId = applied(
+      PROJECT,
+      install(PROJECT, { ...second, plan: otherPlan("/u/:id") }).changes,
+    );
+    const bySlug = planSchema.parse({
+      ...plan(true),
+      operations: plan(true).operations.map((each) =>
+        each.op === "route" && each.path === "/auth/login" ? { ...each, path: "/u/:slug" } : each,
+      ),
+    });
+    expect(install(byId, { plan: bySlug }).problems).toEqual([
+      expect.stringContaining("would both answer POST /u/:slug"),
+    ]);
+  });
+
+  it("follow the paths the person gave: one moved leaves its place, and cannot take another's", () => {
+    const moved = applied(
+      once,
+      planOverrides({
+        slug: "neithly-com--basic-auth",
+        overrides: { "POST /auth/login": { path: "/login" } },
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+    const added = install(moved, { ...second, plan: otherPlan("/auth/login") });
+    expect(added.problems).toEqual([]);
+
+    const both = applied(moved, added.changes);
+    const back = planOverrides({
+      slug: "neithly-com--basic-auth",
+      overrides: {},
+      projectFile: (path) => both[path],
+      sdkFiles: SDK_FILES,
+    });
+    expect(back.problems).toEqual([expect.stringContaining("would both answer POST /auth/login")]);
+    expect(back.changes).toEqual([]);
+  });
+
+  it("may each be in an application of its own", () => {
+    const two = {
+      ...once,
+      "apps/shop/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/shop/src/app.module.ts": APP_MODULE,
+    };
+    const apps = [{ folder: "shop", kind: "nestjs" }];
+    expect(install(two, { ...second, plan: otherPlan("/auth/login"), apps }).problems).toEqual([]);
+  });
+});
+
 describe("the files the tool writes for the extensions", () => {
   it("imports the module once in app.module.ts, after its imports", () => {
     const once = withExtensionsModule(APP_MODULE)!;
@@ -313,6 +650,93 @@ describe("the files the tool writes for the extensions", () => {
   });
 });
 
+describe("the runtime of the extensions in a project (ADR 0068)", () => {
+  const SDK = "packages/extension-sdk";
+  /** A project an older tool wrote the runtime of, with a file of its own formatting. */
+  const older = (): Record<string, string> => ({
+    ...applied(PROJECT, install(PROJECT).changes),
+    [`${SDK}/src/index.ts`]: "export const old = 1;\n",
+  });
+
+  it("is brought up to date by an update, a removal and a change of a route", () => {
+    const project = older();
+    const projectFile = (path: string) => project[path];
+    const slug = "neithly-com--basic-auth";
+    for (const { changes } of [
+      install(project),
+      planRemove({ slug, deleteTables: false, projectFile, sdkFiles: SDK_FILES }),
+      planOverrides({
+        slug,
+        overrides: { "POST /auth/login": { path: "/login" } },
+        projectFile,
+        sdkFiles: SDK_FILES,
+      }),
+    ]) {
+      expect(changes).toContainEqual({ path: `${SDK}/src/index.ts`, content: "export {};\n" });
+      expect(changes.map((change) => change.path)).not.toContain(`${SDK}/package.json`);
+    }
+  });
+
+  it("leaves a manifest the formatter of the project wrote its own way", () => {
+    const manifest = { name: "@repo/extension-sdk", include: ["src"] };
+    const sdkFiles = [{ path: "package.json", content: JSON.stringify(manifest, null, 2) }];
+    const project = {
+      ...PROJECT,
+      [`${SDK}/package.json`]: `{ "include": ["src"], "name": "@repo/extension-sdk" }\n`,
+    };
+    expect(
+      install(project, { sdkFiles }).changes.filter((change) => change.path.startsWith(SDK)),
+    ).toEqual([]);
+  });
+});
+
+describe("the names of the nodes of an extension (ADR 0068)", () => {
+  it("are those of the extension and of its files, as code can write them", () => {
+    expect(nodesObject("neithly-com--basic-auth")).toBe("BasicAuth");
+    // JavaScript has it: importing it would hide the other.
+    expect(nodesObject("ada--date")).toBe("DateExtension");
+    expect(nodesObject("ada--crypto")).toBe("CryptoExtension");
+    // The type the file of an application imports beside the objects.
+    expect(nodesObject("ada--installed-extension")).toBe("InstalledExtensionExtension");
+    expect(nodesObject("ada--2fa")).toBe("_2fa");
+    expect(nodeFunction("src/deep/hash-password.node.ts")).toBe("hashPassword");
+    expect(nodeFunction("src/2fa.node.ts")).toBe("_2fa");
+  });
+
+  it("refuses two nodes of one name", () => {
+    const twice = plan(true);
+    const files = { ...EXTENSION_FILES, "src/other/hash_password.node.ts": "export default 5;\n" };
+    twice.operations.push(
+      { op: "files", paths: ["src/other/hash_password.node.ts"] },
+      { op: "node", file: "src/other/hash_password.node.ts", category: "auth" },
+    );
+    expect(
+      install(PROJECT, {
+        plan: twice,
+        extensionFile: (path) => files[path as keyof typeof files],
+      }).problems,
+    ).toEqual([
+      "src/other/hash_password.node.ts and src/hash-password.node.ts would both be called BasicAuth.hashPassword",
+    ]);
+  });
+
+  it("refuses two extensions of an application under one name", () => {
+    const project = applied(PROJECT, install(PROJECT).changes);
+    const other = extensionSchema.parse({ ...basicAuth, id: "ada/basic-auth" });
+    // The rule of the names refuses it first when the two have the same id.
+    expect(install(project, { extension: other }).problems.join()).toContain("has its name");
+
+    const lock = readLock(project[LOCK_FILE]);
+    const installed = lock.extensions["neithly-com--basic-auth"]!;
+    lock.extensions["ada--basic-2"] = { ...installed, tables: [] };
+    project[LOCK_FILE] = JSON.stringify(lock);
+    const same = extensionSchema.parse({ ...basicAuth, id: "ada/basic2" });
+    expect(install(project, { extension: same }).problems).toContain(
+      "The nodes of ada--basic2 and of ada--basic-2 would both be called Basic2",
+    );
+  });
+});
+
 describe("removing a module", () => {
   const installed = () => applied(PROJECT, install(PROJECT).changes);
 
@@ -322,6 +746,7 @@ describe("removing a module", () => {
       slug: "neithly-com--basic-auth",
       deleteTables: false,
       projectFile: (path) => once[path],
+      sdkFiles: SDK_FILES,
     });
     const after = applied(once, result.changes);
 
@@ -362,6 +787,7 @@ describe("removing a module", () => {
         slug: "neithly-com--basic-auth",
         deleteTables: false,
         projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
       }).changes,
     );
     const again = applied(removed, install(removed).changes);
@@ -377,6 +803,7 @@ describe("removing a module", () => {
       slug: "neithly-com--basic-auth",
       deleteTables: true,
       projectFile: (path) => once[path],
+      sdkFiles: SDK_FILES,
     });
     const after = applied(once, result.changes);
 
@@ -392,6 +819,7 @@ describe("removing a module", () => {
         slug: "neithly-com--basic-auth",
         deleteTables: false,
         projectFile: (path) => PROJECT[path],
+        sdkFiles: SDK_FILES,
       }).problems,
     ).toEqual(["The branch has no extension neithly-com--basic-auth"]);
   });
@@ -407,6 +835,7 @@ describe("overriding the routes of a module", () => {
         "POST /auth/register": {},
       },
       projectFile: (path) => once[path],
+      sdkFiles: SDK_FILES,
     });
     const after = applied(once, result.changes);
 
@@ -435,6 +864,7 @@ describe("overriding the routes of a module", () => {
         slug: "neithly-com--basic-auth",
         overrides: { "POST /auth/register": { access: "key" } },
         projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
       }).changes,
     );
     const result = install(after, { plan: plan(false), settings: { registration: false } });
@@ -451,6 +881,7 @@ describe("overriding the routes of a module", () => {
         slug: "neithly-com--basic-auth",
         overrides: value,
         projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
       }).problems;
     expect(overrides({ "GET /nowhere": { path: "/x" } })).toEqual([
       "neithly-com--basic-auth has no route GET /nowhere",
@@ -458,5 +889,53 @@ describe("overriding the routes of a module", () => {
     expect(overrides({ "POST /auth/register": { path: "/auth/login" } })).toEqual([
       "POST /auth/register and POST /auth/login would both answer POST /auth/login",
     ]);
+  });
+});
+
+describe("a project made before the rename to Neithly Studio", () => {
+  it("moves its lock to the new name at the next change, and tells its bootstrap script", () => {
+    const first = install(PROJECT);
+    const made = new Map(Object.entries(PROJECT));
+    for (const { path, content } of first.changes) {
+      if (content !== null) made.set(path, content);
+    }
+    made.set(OLD_LOCK_FILE, made.get(LOCK_FILE)!);
+    made.delete(LOCK_FILE);
+    made.set("scripts/bootstrap.ts", `join(root, "${OLD_LOCK_FILE}")`);
+
+    const removed = planRemove({
+      slug: Object.keys(first.lock.extensions)[0]!,
+      deleteTables: true,
+      projectFile: (path) => made.get(path),
+      sdkFiles: SDK_FILES,
+    });
+
+    const after = new Map(removed.changes.map(({ path, content }) => [path, content]));
+    expect(after.get(OLD_LOCK_FILE)).toBeNull();
+    expect(readLock(after.get(LOCK_FILE)!).extensions).toEqual({});
+    expect(after.get("scripts/bootstrap.ts")).toBe(`join(root, "${LOCK_FILE}")`);
+  });
+
+  it("leaves a bootstrap script that already reads both names", () => {
+    const first = install(PROJECT);
+    const made = new Map(Object.entries(PROJECT));
+    for (const { path, content } of first.changes) {
+      if (content !== null) made.set(path, content);
+    }
+    made.set(OLD_LOCK_FILE, made.get(LOCK_FILE)!);
+    made.delete(LOCK_FILE);
+    made.set("scripts/bootstrap.ts", `["${LOCK_FILE}", "${OLD_LOCK_FILE}"]`);
+
+    const removed = planRemove({
+      slug: Object.keys(first.lock.extensions)[0]!,
+      deleteTables: true,
+      projectFile: (path) => made.get(path),
+      sdkFiles: SDK_FILES,
+    });
+
+    const after = new Map(removed.changes.map(({ path, content }) => [path, content]));
+    expect(after.get(OLD_LOCK_FILE)).toBeNull();
+    expect(readLock(after.get(LOCK_FILE)!).extensions).toEqual({});
+    expect(after.has("scripts/bootstrap.ts")).toBe(false);
   });
 });

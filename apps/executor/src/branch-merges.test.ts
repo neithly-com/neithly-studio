@@ -13,6 +13,7 @@ import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { runCommand } from "#src/command";
 import { appEnv, ENV } from "#src/env";
+import { repositoryDir } from "#src/repository-home";
 
 // Comparing and merging two branches of a project (ADR 0029, step 1): what a merge request
 // shows before it merges, and the merge itself, in the bare repository; and deleting a branch,
@@ -142,7 +143,7 @@ function answered(response: { status: number; body: unknown }, status: number) {
 
 /** What git says of a commit of the project's bare repository. */
 function inRepository(id: string, args: string[]) {
-  return git(root, [`--git-dir=${join(root, "workspaces", id, "repo.git")}`, ...args]);
+  return git(root, [`--git-dir=${repositoryDir(join(root, "workspaces"), id)}`, ...args]);
 }
 
 const MIGRATION = "packages/db/migrations/20261215120000_heures/migration.sql";
@@ -301,7 +302,7 @@ describe("the comparison of two branches", { timeout: 20_000 }, () => {
     }
     await git(
       root,
-      [`--git-dir=${join(root, "workspaces", id, "repo.git")}`, "fast-import", "--quiet"],
+      [`--git-dir=${repositoryDir(join(root, "workspaces"), id)}`, "fast-import", "--quiet"],
       stream,
     );
 

@@ -7,11 +7,12 @@ import { page as browser, userEvent } from "vitest/browser";
 import { getListDraftsQueryKey } from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository, RepositoryTree } from "#src/api/generated/api.schemas";
+import { showLanguage } from "#src/i18n/i18n";
 import { sizeOf } from "#src/lib/format";
 import { setPreferences } from "#src/lib/preferences";
 import { TAB_ID } from "#src/lib/ui/tab-id";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { giveUpDraft, mockApi, renderApp } from "#src/testing";
+import { giveUpDraft, mockApi, openProblems, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 
@@ -77,6 +78,8 @@ interface FakeDraft {
   updatedAt?: string;
   /** The tab whose typing saved it last; none by default. */
   savedBy?: string;
+  savedByName?: string;
+  savedByMe?: boolean;
   /** The columns the tool renamed in it; none by default. */
   renames?: { table: string; from: string; to: string }[];
 }
@@ -116,6 +119,8 @@ const draftBody = (path: string, draft: FakeDraft) => ({
   baseSha: draft.kind === "added" ? null : SHA,
   updatedAt: draft.updatedAt ?? SAVED_AT,
   savedBy: draft.savedBy ?? null,
+  savedByName: draft.savedByName ?? null,
+  savedByMe: draft.savedByMe ?? false,
   renames: draft.renames ?? [],
 });
 
@@ -531,6 +536,19 @@ describe("the editor of a project", () => {
     expect(scroller.scrollTop).toBe(top);
   });
 
+  it("says why a file is read only in the language of the console", async () => {
+    const screen = await renderApp(`${editor}?path=pnpm-lock.yaml`);
+    setPreferences({ language: "en" });
+    await showLanguage("en");
+    onTestFinished(async () => {
+      setPreferences({ language: "fr" });
+      await showLanguage("fr");
+    });
+    await expect
+      .element(screen.getByText("Read-only: this file is written by pnpm."))
+      .toBeVisible();
+  });
+
   it("opens a file a tool writes read only", async () => {
     const screen = await renderApp(`${editor}?path=pnpm-lock.yaml`);
     await expect.poll(editorText).toContain("lockfileVersion");
@@ -654,6 +672,37 @@ describe("the editor of a project", () => {
     await expect
       .element(screen.getByRole("heading", { level: 1, name: "ship.workflow.ts" }))
       .toBeVisible();
+  });
+
+  it("warns of a clock read in a file the workflow imports (#1218)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const path = "apps/orders/src/book.workflow.ts";
+    const time: Record<string, string> = {
+      [path]:
+        'import { clinicDay } from "#src/clinic-time";\n\nexport class BookWorkflow {\n  async run() {\n    clinicDay();\n  }\n}\n',
+      "apps/orders/src/clinic-time.ts": "export const clinicDay = () => new Date();\n",
+    };
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) => {
+        const asked = new URL(request.url).searchParams.get("path")!;
+        const content = time[asked]!;
+        return HttpResponse.json({
+          branch: "main",
+          path: asked,
+          sha: "a".repeat(40),
+          commit: HEAD,
+          size: content.length,
+          encoding: "utf-8",
+          content,
+        });
+      }),
+    );
+    const screen = await renderApp(`${editor}?path=${encodeURIComponent(path)}`);
+
+    await expect.element(screen.getByText(/clinicDay\(\)/).last()).toBeVisible();
+    const list = await openProblems(screen);
+    await expect.element(list.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
   });
 
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
@@ -1188,14 +1237,20 @@ describe("the drafts of the editor", () => {
     serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
     await userEvent.keyboard(" encore");
     const told = screen.getByText(
-      /^Brouillon non enregistré : ce brouillon a été enregistré ailleurs/,
+      /^Brouillon non enregistré : ce fichier a été enregistré ailleurs/,
     );
     await expect.element(told).toBeVisible();
     expect(serverDrafts.get(path)?.content).toBe(theirs);
     expect(editorText()).toContain("// ici encore");
 
-    // « Garder ce texte » writes it over theirs.
-    await screen.getByRole("button", { name: "Garder ce texte" }).click();
+    // « Garder mon texte » says what theirs loses, and writes over it once that is asked again.
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
+    await expect
+      .element(asked.getByRole("list", { name: "Lignes de l'autre brouillon" }))
+      .toMatchTextContent(/\+ \/\/ ailleurs/);
+    expect(serverDrafts.get(path)?.content).toBe(theirs);
+    await asked.getByRole("button", { name: "Remplacer ce brouillon" }).click();
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// ici encore");
     expect(saves.at(-1)).not.toHaveProperty("previous");
     await expect.element(told).not.toBeInTheDocument();
@@ -1205,14 +1260,14 @@ describe("the drafts of the editor", () => {
     await screen.queryClient.invalidateQueries({
       queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
     });
-    await expect.element(screen.getByText(/^Ce brouillon a été enregistré ailleurs/)).toBeVisible();
-    // « Reprendre le brouillon enregistré » shows theirs, and drops what was typed here.
+    await expect.element(screen.getByText(/^Ce fichier a été enregistré ailleurs/)).toBeVisible();
+    // « Reprendre l'autre brouillon » shows theirs, and drops what was typed here.
     const before = saves.length;
-    await screen.getByRole("button", { name: "Reprendre le brouillon enregistré" }).click();
+    await screen.getByRole("button", { name: "Reprendre l'autre brouillon" }).click();
     await expect.poll(editorText).toContain("// ailleurs");
     expect(editorText()).not.toContain("// ici");
     await expect
-      .element(screen.getByText(/ce brouillon a été enregistré ailleurs/))
+      .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
       .not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(saves.length).toBe(before);
@@ -1249,6 +1304,124 @@ describe("the drafts of the editor", () => {
     expect(mergedOver[0]).toContain("// ici");
     await expect.poll(editorText).toContain("// ailleurs");
     expect(editorText()).toContain("// ici encore");
+  });
+
+  // « Garder ce texte » was the only way to keep one's lines, and dropped theirs (G3).
+  it.each([
+    ["written over this one, merged from this one", `${MODULE}// ici\n// ailleurs\n`, "// ici"],
+    ["written without this one, merged from the committed file", `// ailleurs\n${MODULE}`, ""],
+  ])("puts the two drafts together when asked: theirs %s", async (_, theirs, added) => {
+    resetDrafts();
+    mergedOver.length = 0;
+    mergeStaleSaves = true;
+    onTestFinished(() => {
+      mergeStaleSaves = false;
+    });
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await screen.getByRole("button", { name: "Fusionner les deux" }).click();
+    await expect.poll(() => mergedOver).toEqual([`${MODULE}${added}`]);
+    await expect.poll(editorText).toContain("// ailleurs");
+    await expect
+      .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
+      .not.toBeInTheDocument();
+  });
+
+  it("names who saved the draft elsewhere, in the notice and in what it asks", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+      savedByName: "Camille",
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await expect.element(screen.getByText(/^Camille a enregistré ce fichier/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Reprendre son brouillon" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    await expect
+      .element(screen.getByRole("alertdialog", { name: "Remplacer le brouillon de Camille ?" }))
+      .toBeVisible();
+  });
+
+  it("says a draft saved from another tab of the same account is the reader's own", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+      savedByName: "Camille",
+      savedByMe: true,
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await expect
+      .element(screen.getByText(/^Vous avez enregistré ce fichier dans un autre onglet/))
+      .toBeVisible();
+  });
+
+  it("replaces nothing while the other draft is not read, and reads it again when asked", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    let answers = false;
+    worker.use(
+      http.get("*/projects/:projectId/repository/drafts/file", () =>
+        answers ? undefined : new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
+    await expect.element(asked.getByRole("alert")).toMatchTextContent(/n'a pas pu être lu/);
+    await expect
+      .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
+      .toBeDisabled();
+
+    answers = true;
+    await asked.getByRole("button", { name: "Réessayer" }).click();
+    // Theirs added one line to the committed file: what was typed here is no loss of theirs.
+    await expect.element(asked.getByText(/^1 ligne ajoutée, 0 ligne supprimée/)).toBeVisible();
+    await expect
+      .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
+      .toBeEnabled();
   });
 
   it("says a file is being edited elsewhere before anything is typed here, not one this tab or long ago saved (ADR 0019)", async () => {
@@ -1420,8 +1593,6 @@ describe("the drafts of the editor", () => {
         await screen.getByRole("button", { name: "Changements · 1" }).click();
         const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
         await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: essai");
-        await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-        await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
         await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
         await expect.element(dialog).not.toBeInTheDocument();
       }
@@ -1795,6 +1966,10 @@ describe("the drafts of the editor", () => {
 
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    // No TypeScript has looked (a JSON file): the row never says there is no error.
+    await expect
+      .element(dialog.getByText("Aucun fichier TypeScript dans ce commit."))
+      .toBeVisible();
     await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
     // Asked once, as beside the tabs: nothing brings the change back.
     expect(discards).toEqual([]);
@@ -1856,6 +2031,8 @@ describe("the drafts of the editor", () => {
     await expect
       .element(dialog.getByText(/^Ce fichier n'est plus sur la branche main/))
       .toBeVisible();
+    // The files of the root are folded: nothing in them needs a look.
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await dialog.getByRole("button", { name: /logo\.png/ }).click();
     await expect
       .element(dialog.getByText("Fichier binaire (2 ko) : ses changements ne se montrent pas ici."))
@@ -1908,6 +2085,8 @@ describe("the drafts of the editor", () => {
       .element(dialog.getByRole("button", { name: "Commiter 4 fichiers", exact: true }))
       .toBeVisible();
 
+    // The root, folded, and the folder of the tables, shown open, then the root opened.
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     // A file nothing imports is left out without a word.
     await dialog.getByRole("checkbox", { name: "Commiter package.json" }).click();
     await expect
@@ -1968,8 +2147,6 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
 
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: sans horloge");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
 
@@ -2065,8 +2242,6 @@ describe("the drafts of the editor", () => {
       await screen.getByRole("button", { name: "Changements · 1" }).click();
       const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
       await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: tables");
-      await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-      await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
       return dialog;
     }
 
@@ -2427,8 +2602,6 @@ describe("the drafts of the editor", () => {
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: livraisons");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     expect(reads).toBe(1);
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
@@ -2436,7 +2609,7 @@ describe("the drafts of the editor", () => {
     await expect.poll(() => reads).toBe(2);
   });
 
-  it("commits the drafts checked, with a message and the author, and keeps the author", async () => {
+  it("commits the drafts checked, with a message, and never asks who signs", async () => {
     resetDrafts();
     serverDrafts.set("package.json", { content: '{\n  "name": "commité"\n}\n' });
     serverDrafts.set("apps/api/app.module.ts", { content: "behind\n", stale: true });
@@ -2449,21 +2622,19 @@ describe("the drafts of the editor", () => {
       .element(dialog.getByRole("checkbox", { name: "Commiter apps/api/app.module.ts" }))
       .toBeDisabled();
     await expect.element(dialog.getByText("À fusionner dans l'éditeur")).toBeVisible();
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await expect
       .element(dialog.getByRole("checkbox", { name: "Commiter package.json" }))
       .toBeChecked();
-    await dialog.getByRole("button", { name: /package\.json/ }).click();
+    await dialog.getByRole("button", { name: /^M.*package\.json/ }).click();
     await expect.element(dialog.getByText('  "name": "commité"')).toBeVisible();
-    await expect.element(dialog.getByText("+1 −1")).toBeVisible();
 
-    // Nothing is sent without a message and an author.
+    // Nothing is sent without a message.
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
     await expect.element(dialog.getByText("Écrivez un message de commit")).toBeVisible();
     expect(commits).toEqual([]);
 
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: le nom");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
@@ -2471,15 +2642,15 @@ describe("the drafts of the editor", () => {
       {
         branch: "main",
         message: "chore: le nom",
-        author: { name: "Ada", email: "ada@example.com" },
         paths: ["package.json"],
       },
     ]);
-    // The next commit starts from the same author.
+    // The account signs the commit: the dialog has no field for a name or an address.
     await screen.getByRole("button", { name: "Changements · 1" }).click();
-    await expect
-      .element(screen.getByRole("dialog").getByRole("textbox", { name: "Auteur" }))
-      .toHaveValue("Ada");
+    const next = screen.getByRole("dialog");
+    await expect.element(next.getByRole("textbox", { name: "Message du commit" })).toBeVisible();
+    expect(next.getByRole("textbox", { name: "Auteur" }).elements()).toHaveLength(0);
+    expect(next.getByRole("textbox", { name: "E-mail de l'auteur" }).elements()).toHaveLength(0);
   });
 
   it("keeps the old code of a workflow whose change breaks its runs, and says so (ADR 0022)", async () => {
@@ -2553,10 +2724,13 @@ export class OrdersModule {}
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
 
     const raised = dialog.getByRole("list", { name: "Nouvelles versions" });
+    // A short sentence, then what changed as a list in plain words, then where the old code is.
+    await expect.element(raised).toMatchTextContent("ship-order passe en version 2.");
+    await expect.element(raised).toMatchTextContent("étape label supprimée");
     await expect
       .element(raised)
-      .toHaveTextContent(
-        "ship-order passe en version 2 : étape label supprimée. Un run garde jusqu'au bout le code avec lequel il a démarré : l'ancien code reste dans ship-order.v1.workflow.ts pour les runs en cours.",
+      .toMatchTextContent(
+        "Les exécutions en cours finissent avec l'ancien code, gardé dans ship-order.v1.workflow.ts.",
       );
     // How the versions work, in a tab of its own: the dialog stays.
     await expect
@@ -2564,8 +2738,6 @@ export class OrdersModule {}
       .toHaveAttribute("target", "_blank");
 
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: sans étiquette");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
@@ -2597,8 +2769,6 @@ export class OrdersModule {}
         "Le projet suit Conventional Commits : type(portée): description.",
       );
     await message.fill("Met à jour le nom");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
     await expect.element(dialog.getByText(/^Le titre suit Conventional Commits/)).toBeVisible();
@@ -2618,8 +2788,6 @@ export class OrdersModule {}
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog");
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("m");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
     await expect
       .element(dialog.getByText(/^La branche a changé un de ces fichiers depuis votre brouillon/))
@@ -2688,9 +2856,105 @@ async function openBadge(screen: Screen, name: string | RegExp, popup: string) {
   await expect.element(opened).toBeVisible();
   return opened;
 }
+/**
+ * Opens the menu of the activity, then the row of a status that asks nothing, by the name of its
+ * popup; `name` is what the row says.
+ */
+async function openRow(screen: Screen, name: string | RegExp, popup: string) {
+  await branchState(screen)
+    .getByRole("button", { name: /^Activité/ })
+    .click();
+  const row = screen.getByRole("group", { name: popup });
+  const header = row.getByRole("button").first();
+  await expect.element(header, SOON).toHaveAccessibleName(name);
+  await header.click();
+  return row;
+}
 const SOON = { timeout: 5000 };
 const CHECKS = "Vérifications de la branche main";
 const MIGRATION = "Migration de la branche main";
+
+describe("the activity of the branch", () => {
+  const ended = (kind: string, status: string) => ({
+    id: "0198f0b2-0000-7000-8000-0000000000cc",
+    kind,
+    branch: "main",
+    commit: HEAD,
+    status,
+    createdAt: "2026-11-15T10:00:00.000Z",
+    startedAt: "2026-11-15T10:00:00.000Z",
+    endedAt: status === "running" ? null : "2026-11-15T10:01:00.000Z",
+    steps: [],
+  });
+  const serve = (statuses: Record<string, string>) =>
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) => {
+        const kind = new URL(request.url).searchParams.get("kind") ?? "checks";
+        const status = statuses[kind];
+        return HttpResponse.json({ jobs: status ? [ended(kind, status)] : [] });
+      }),
+    );
+
+  it("folds what asks nothing into one badge that counts what runs", async () => {
+    resetDrafts();
+    serve({ checks: "running", lockfile: "running" });
+    const screen = await renderApp(editor);
+    const badge = branchState(screen).getByRole("button", { name: "Activité · 2" });
+    await expect.element(badge, SOON).toBeVisible();
+    expect(branchState(screen).getByRole("button").all()).toHaveLength(1);
+    await badge.click();
+    const menu = screen.getByRole("dialog", { name: "Ce que fait l'outil sur cette branche" });
+    await expect.element(menu.getByRole("group", { name: CHECKS })).toBeVisible();
+    await expect
+      .element(menu.getByRole("group", { name: "Tests de la branche main" }))
+      .toBeVisible();
+    await expect
+      .element(menu.getByRole("group", { name: "Paquets de la branche main" }))
+      .toBeVisible();
+  });
+
+  it("keeps the menu open when the row that a red badge became is folded", async () => {
+    resetDrafts();
+    let status = "failed";
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) => {
+        const kind = new URL(request.url).searchParams.get("kind") ?? "checks";
+        return HttpResponse.json({ jobs: kind === "checks" ? [ended(kind, status)] : [] });
+      }),
+      http.post("*/projects/:projectId/repository/checks", () => {
+        status = "running";
+        return HttpResponse.json(ended("checks", status), { status: 202 });
+      }),
+    );
+    const screen = await renderApp(editor);
+    const failed = await openBadge(screen, /^Vérifications en échec/, CHECKS);
+    await failed.getByRole("button", { name: "Relancer" }).click();
+    const row = screen.getByRole("group", { name: CHECKS });
+    const header = row.getByRole("button").first();
+    await expect.element(header, SOON).toHaveAttribute("aria-expanded", "true");
+    await header.click();
+    await expect.element(header).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps each failure apart, as an icon once two would push the breadcrumb out", async () => {
+    await browser.viewport(1024, 768);
+    onTestFinished(() => browser.viewport(1280, 720));
+    resetDrafts();
+    serve({ checks: "failed", tests: "failed" });
+    const screen = await renderApp(editor);
+    const checks = branchState(screen).getByRole("button", { name: /^Vérifications en échec/ });
+    const tests = branchState(screen).getByRole("button", { name: /^Tests en échec/ });
+    await expect.element(checks, SOON).toBeVisible();
+    await expect.element(tests, SOON).toBeVisible();
+    await expect.poll(() => checks.element().getBoundingClientRect().width).toBeLessThan(40);
+    // The breadcrumb keeps its page whole, not squeezed to nothing.
+    const crumb = document.querySelector<HTMLElement>('header [aria-current="page"]')!;
+    expect(crumb.clientWidth).toBeGreaterThan(0);
+    expect(crumb.scrollWidth).toBeLessThanOrEqual(crumb.clientWidth);
+    const header = document.querySelector("header")!;
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  });
+});
 
 describe("the tests of the branch", () => {
   const testJob = (status: string, output = "") => ({
@@ -2729,11 +2993,7 @@ describe("the tests of the branch", () => {
       }),
     );
     const screen = await renderApp(editor);
-    const popup = await openBadge(
-      screen,
-      "Tests non lancés : aucun sur cette branche.",
-      "Tests de la branche main",
-    );
+    const popup = await openRow(screen, /^Tests non lancés/, "Tests de la branche main");
     await expect
       .element(popup.getByText(/ce qui est commité, pas sur les brouillons/))
       .toBeVisible();
@@ -2741,12 +3001,66 @@ describe("the tests of the branch", () => {
 
     // On the commit alone: no drafts are sent.
     await expect.poll(() => started).toEqual([{ branch: "main" }]);
-    await expect.element(popup.getByText("Tests en échec : tests"), SOON).toBeVisible();
+    // Failed, it leaves the menu for a badge of its own.
+    await expect
+      .element(branchState(screen).getByRole("button", { name: "Tests en échec : tests" }), SOON)
+      .toBeVisible();
+    await expect.element(popup).not.toBeInTheDocument();
     expect(queries).toContain("tests");
-    await popup.getByRole("button", { name: "Voir le détail" }).click();
+    await userEvent.keyboard("{Escape}");
+    const failed = await openBadge(screen, "Tests en échec : tests", "Tests de la branche main");
+    await failed.getByRole("button", { name: "Voir le détail" }).click();
     await expect
       .element(screen.getByText(/1 test en échec : refuse un corps invalide/))
       .toBeVisible();
+  });
+
+  it("opens its details on the step that failed, its errors first, the steps that passed folded", async () => {
+    resetDrafts();
+    const noise = Array.from({ length: 80 }, (_, line) => `progress line ${line}`).join("\n");
+    const job = testJob("failed");
+    job.steps = [
+      { ...job.steps[0]!, output: "" },
+      { ...job.steps[1]!, output: "Packages: +412 from the install" },
+      {
+        ...job.steps[2]!,
+        output: `${noise}\nsrc/app.module.ts(4,10): error TS2307: Cannot find module 'x'.\nDone in 3s`,
+      },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [job] })),
+    );
+    const screen = await renderApp(editor);
+    const popup = await openBadge(screen, /^Tests en échec/, "Tests de la branche main");
+    await popup.getByRole("button", { name: "Voir le détail" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Tests de main" });
+    await expect.element(dialog.getByText("échec : Tests")).toBeVisible();
+    // The error is shown at the top, with no scrolling through the log.
+    const errors = dialog.getByRole("group", { name: /^Erreurs de l’étape/ });
+    await expect.element(errors).toBeVisible();
+    expect(errors.element().textContent).toContain("error TS2307: Cannot find module 'x'.");
+    expect(errors.element().textContent).not.toContain("progress line 5");
+    // The step that passed is a line, its log one click away.
+    await expect.element(dialog.getByText("Packages: +412 from the install")).not.toBeVisible();
+    await dialog.getByText(/Installation/).click();
+    await expect.element(dialog.getByText("Packages: +412 from the install")).toBeVisible();
+  });
+
+  // « Tests en échec » on a project whose code was fine (demo apps): the tool gives no database.
+  it("says tests stopped for want of a database, not that they failed", async () => {
+    resetDrafts();
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () =>
+        HttpResponse.json({
+          jobs: [testJob("failed", "❌ Invalid environment variables: path: [ 'DATABASE_URL' ]")],
+        }),
+      ),
+    );
+    const screen = await renderApp(editor);
+
+    const popup = await openRow(screen, /^Tests sans base/, "Tests de la branche main");
+    await expect.element(popup.getByRole("button", { name: "Relancer" })).toBeEnabled();
+    expect(screen.getByText("Tests en échec").query()).toBeNull();
   });
 
   it("does not take the checks for the tests when the list is not filtered", async () => {
@@ -2757,14 +3071,8 @@ describe("the tests of the branch", () => {
       ),
     );
     const screen = await renderApp(editor);
-    await expect
-      .element(
-        branchState(screen).getByRole("button", {
-          name: "Tests non lancés : aucun sur cette branche.",
-        }),
-        SOON,
-      )
-      .toBeVisible();
+    const popup = await openRow(screen, /^Tests non lancés/, "Tests de la branche main");
+    await expect.element(popup.getByRole("button", { name: "Lancer les tests" })).toBeVisible();
   });
 });
 
@@ -2808,28 +3116,20 @@ describe("the checks of the branch", () => {
       }),
     );
     const screen = await renderApp(editor);
-    const popup = await openBadge(
-      screen,
-      "Non vérifiée : aucune vérification sur cette branche.",
-      CHECKS,
-    );
+    const popup = await openRow(screen, /^Branche non vérifiée/, CHECKS);
     await expect.element(popup.getByText("Aucune vérification sur cette branche.")).toBeVisible();
     await popup.getByRole("button", { name: "Vérifier" }).click();
 
     await expect
-      .element(popup.getByText("Vérifications en cours : installation (pnpm install)"))
-      .toBeVisible();
+      .element(popup.getByRole("button").first())
+      .toHaveAccessibleName("Vérifications en cours Installation (pnpm install)");
     // With the drafts of the branch, over its head (the owner, 2026-12-13).
     expect(started).toEqual([{ branch: "main", drafts: true }]);
     await expect.element(popup.getByRole("button", { name: "Relancer" })).toBeDisabled();
-    // Its badge says it, and a screen reader hears it, the popover closed too.
+    // The badge of the menu counts it, and a screen reader hears it, the popover closed too.
     await expect
-      .element(
-        branchState(screen).getByRole("button", {
-          name: "Vérifications en cours : installation (pnpm install)",
-        }),
-      )
-      .toHaveTextContent("Vérifications en cours");
+      .element(branchState(screen).getByRole("button", { name: /^Activité · \d/ }))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("status").filter({ hasText: "Vérifications en cours" }))
       .toHaveTextContent("Vérifications en cours : installation (pnpm install)");
@@ -2866,7 +3166,7 @@ describe("the checks of the branch", () => {
       }),
     );
     const screen = await renderApp(editor);
-    let popup = await openBadge(screen, "Vérifications réussies", CHECKS);
+    let popup = await openRow(screen, /^Vérifications réussies/, CHECKS);
     await expect
       .element(
         popup.getByText(
@@ -2893,7 +3193,7 @@ describe("the checks of the branch", () => {
     jobs = [drafted("2026-11-15T09:00:00.000Z")];
     await screen.unmount();
     const again = await renderApp(editor);
-    popup = await openBadge(again, "Vérifications réussies avec 2 brouillons", CHECKS);
+    popup = await openRow(again, /^Vérifications réussies avec 2 brouillons/, CHECKS);
     await expect
       .element(
         popup.getByText(
@@ -3020,7 +3320,7 @@ describe("the checks of the branch", () => {
     );
     const screen = await renderApp(editor);
     await expect
-      .element(branchState(screen).getByRole("button", { name: "Lecture des vérifications…" }))
+      .element(branchState(screen).getByRole("button", { name: /^Activité/ }))
       .toBeVisible();
     expect(document.body.textContent).not.toContain("Aucune vérification");
 
@@ -3057,10 +3357,11 @@ describe("the checks of the branch", () => {
       ),
     );
     const screen = await renderApp(editor);
-    // All is well: an icon alone, as the state of the project has it.
-    const badge = branchState(screen).getByRole("button", { name: "Vérifications réussies" });
-    await expect.element(badge, SOON).toHaveTextContent("");
-    const popup = await openBadge(screen, "Vérifications réussies", CHECKS);
+    // All is well: nothing but the badge of the menu, which counts nothing.
+    await expect
+      .element(branchState(screen).getByRole("button", { name: "Activité", exact: true }), SOON)
+      .toBeVisible();
+    const popup = await openRow(screen, /^Vérifications réussies/, CHECKS);
     await expect.element(popup.getByText(/^Vérifications réussies/)).toBeVisible();
     await expect.element(popup.getByRole("button", { name: "Relancer" })).toBeEnabled();
   });
@@ -3106,15 +3407,11 @@ describe("the migration of the tables", () => {
     let migrations: ReturnType<typeof migration>[] = [];
     worker.use(...jobsOf(() => migrations));
     const screen = await renderApp(editor);
-    await expect
-      .element(branchState(screen).getByRole("button", { name: /^Non vérifiée/ }), SOON)
-      .toBeVisible();
+    const unchecked = await openRow(screen, /^Branche non vérifiée/, CHECKS);
+    await expect.element(unchecked).toBeVisible();
     expect(document.body.textContent).not.toContain("Migration");
-    expect(
-      branchState(screen)
-        .getByRole("button", { name: /^(Migration|Base)/ })
-        .query(),
-    ).toBeNull();
+    expect(screen.getByRole("group", { name: MIGRATION }).query()).toBeNull();
+    await userEvent.keyboard("{Escape}");
 
     // As a commit that changed the tables starts it: read again while it runs.
     migrations = [
@@ -3125,18 +3422,14 @@ describe("the migration of the tables", () => {
         step("commit", "pending"),
       ]),
     ];
-    const checks = await openBadge(screen, /^Non vérifiée/, CHECKS);
+    const checks = await openRow(screen, /^Branche non vérifiée/, CHECKS);
     await checks.getByRole("button", { name: "Vérifier" }).click();
     await expect
       .element(screen.getByRole("status").filter({ hasText: "Migration de la base en cours" }))
       .toHaveTextContent("Migration de la base en cours : migrations (drizzle-kit)");
     await expect
-      .element(
-        branchState(screen).getByRole("button", {
-          name: "Migration en cours : migrations (drizzle-kit)",
-        }),
-      )
-      .toHaveTextContent("Migration en cours");
+      .element(screen.getByRole("group", { name: MIGRATION }).getByRole("button").first())
+      .toHaveAccessibleName("Migration en cours Migrations (drizzle-kit)");
     await userEvent.keyboard("{Escape}");
     migrations = [
       migration("passed", [
@@ -3150,7 +3443,7 @@ describe("the migration of the tables", () => {
         ),
       ]),
     ];
-    const popup = await openBadge(screen, "Migration de la base commitée : 4f5e6d7", MIGRATION);
+    const popup = await openRow(screen, /^Migration de la base commitée : 4f5e6d7/, MIGRATION);
     await expect.element(popup.getByText(/^Migration de la base commitée : 4f5e6d7/)).toBeVisible();
   });
 
@@ -3172,7 +3465,7 @@ describe("the migration of the tables", () => {
       ]),
     );
     const screen = await renderApp(editor);
-    const popup = await openBadge(screen, "Base à jour : aucune migration à écrire", MIGRATION);
+    const popup = await openRow(screen, /^Base à jour : aucune migration à écrire/, MIGRATION);
     await expect.element(popup.getByText("Base à jour : aucune migration à écrire")).toBeVisible();
     await expect.element(popup.getByText(/country/)).not.toBeInTheDocument();
   });
@@ -3323,7 +3616,9 @@ describe("the migration of the tables", () => {
       .toHaveTextContent("À supprimer, données comprises : la colonne shipments.note.");
 
     await form.getByRole("button", { name: "Écrire la migration" }).click();
-    await expect.element(popup.getByText(/^Migration de la base en cours/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("group", { name: MIGRATION }).getByRole("button").first())
+      .toHaveAccessibleName(/^Migration en cours/);
     expect(sent).toEqual([
       {
         branch: "main",
@@ -3440,7 +3735,9 @@ describe("the migration of the tables", () => {
       .element(popup.getByText(/^L'outil ne sait pas lire l'historique des migrations/))
       .toBeVisible();
     await repair.click();
-    await expect.element(popup.getByText(/^Migration de la base en cours/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("group", { name: MIGRATION }).getByRole("button").first())
+      .toHaveAccessibleName(/^Migration en cours/);
     expect(sent).toEqual([
       { branch: "main", repair: true },
       { branch: "main", repair: true },
@@ -3459,12 +3756,7 @@ describe("the migration of the tables", () => {
     ];
     worker.use(...jobsOf(() => migrations));
     const screen = await renderApp(editor);
-    // All is well: an icon alone.
-    const badge = branchState(screen).getByRole("button", {
-      name: "Base à jour : aucune migration à écrire",
-    });
-    await expect.element(badge, SOON).toHaveTextContent("");
-    const popup = await openBadge(screen, "Base à jour : aucune migration à écrire", MIGRATION);
+    const popup = await openRow(screen, /^Base à jour : aucune migration à écrire/, MIGRATION);
     await expect.element(popup.getByText(/^Base à jour : aucune migration à écrire/)).toBeVisible();
     await userEvent.keyboard("{Escape}");
 
@@ -3476,7 +3768,7 @@ describe("the migration of the tables", () => {
         step("commit", "skipped"),
       ]),
     ];
-    const checks = await openBadge(screen, /^Non vérifiée/, CHECKS);
+    const checks = await openRow(screen, /^Branche non vérifiée/, CHECKS);
     await checks.getByRole("button", { name: "Vérifier" }).click();
     await userEvent.keyboard("{Escape}");
     const failed = await openBadge(
@@ -3591,6 +3883,54 @@ describe("the migration of the tables", () => {
   });
 
   // The constraints of a column written from its popover (gardening test of 2026-12-13, J23).
+  it("drops « à vérifier » once Dev has applied the migration", async () => {
+    resetDrafts();
+    const path = "packages/db/migrations/20261214120000_reference/migration.sql";
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment, index) =>
+              index === 0
+                ? { ...environment, name: "Dev", slug: "dev", branch: "main", deployedByTool: true }
+                : environment,
+            ),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          commit: HEAD,
+          deployedAt: "2026-11-15T10:05:00.000Z",
+          job: {
+            id: "0198f0b2-0000-7000-8000-0000000000bc",
+            kind: "dev",
+            branch: "main",
+            commit: HEAD,
+            status: "passed",
+            createdAt: "2026-11-15T10:02:00.000Z",
+            startedAt: "2026-11-15T10:02:00.000Z",
+            endedAt: "2026-11-15T10:05:00.000Z",
+            steps: [],
+          },
+          applications: [],
+        }),
+      ),
+      ...jobsOf(() => [
+        {
+          ...migration("passed", [step("commit", "passed", `${path}\nCommit 4f5e6d7c8b9a\n`)]),
+          warnings: [{ kind: "drop_table", path, table: "brouillons" }],
+        },
+      ]),
+    );
+    const screen = await renderApp(editor);
+    await openRow(screen, /^Migration de la base commitée : 4f5e6d7(?!\d|,)/, MIGRATION);
+    expect(screen.getByText("Migration à vérifier").query()).toBeNull();
+  });
+
   it("says what a check or a unique column added may do to the rows there (J23)", async () => {
     resetDrafts();
     const path = "packages/db/migrations/20261215090000_heures/migration.sql";

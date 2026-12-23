@@ -17,10 +17,11 @@ import type { SavedView } from "#src/api/generated/api.schemas";
 import { errorMessage, FormError } from "#src/components/form";
 import { StaleNotice, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { isFiltered, queryText, type RunQuery } from "#src/lib/runs/run-query";
 import { statusOf } from "#src/lib/runs/runs";
@@ -111,25 +112,27 @@ export function ViewsMenu({
               </Menu.Item>
             ))
           )}
-          <Menu.Separator className="my-1 h-px bg-border" />
-          <Menu.Item
-            closeOnClick
-            disabled={!isFiltered(query) || current !== undefined}
-            className={menuItem}
-            onClick={() => setSaving(true)}
-          >
-            <span className="size-4" />
-            {t("views.saveQueryMore")}
-          </Menu.Item>
-          <Menu.Item
-            closeOnClick
-            disabled={!views.data || views.data.views.length === 0}
-            className={menuItem}
-            onClick={() => setManaging(true)}
-          >
-            <span className="size-4" />
-            {t("views.manage")}
-          </Menu.Item>
+          <WritersOnly>
+            <Menu.Separator className="my-1 h-px bg-border" />
+            <Menu.Item
+              closeOnClick
+              disabled={!isFiltered(query) || current !== undefined}
+              className={menuItem}
+              onClick={() => setSaving(true)}
+            >
+              <span className="size-4" />
+              {t("views.saveQueryMore")}
+            </Menu.Item>
+            <Menu.Item
+              closeOnClick
+              disabled={!views.data || views.data.views.length === 0}
+              className={menuItem}
+              onClick={() => setManaging(true)}
+            >
+              <span className="size-4" />
+              {t("views.manage")}
+            </Menu.Item>
+          </WritersOnly>
         </MenuPopup>
       </MenuRoot>
       <SaveDialog open={saving} onOpenChange={setSaving} projectId={projectId} query={query} />
@@ -206,14 +209,14 @@ function SaveDialog({
         </Field>
         <p className="text-xs text-muted-foreground">{t("views.scope")}</p>
         <FormError message={failure} />
-        <div className="flex justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button type="button" variant="ghost" />}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending}>
             {t("common:actions.save")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );
@@ -241,11 +244,11 @@ function ManageDialog({
             <ViewRow key={view.id} projectId={projectId} view={view} />
           ))}
         </ul>
-        <div className="flex justify-end">
+        <DialogActions>
           <Dialog.Close render={<Button type="button" variant="ghost" />}>
             {t("common:actions.close")}
           </Dialog.Close>
-        </div>
+        </DialogActions>
       </div>
     </DialogShell>
   );

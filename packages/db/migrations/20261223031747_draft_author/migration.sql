@@ -1,0 +1,2 @@
+ALTER TABLE "drafts" ADD COLUMN "saved_by_account" uuid;--> statement-breakpoint
+ALTER TABLE "drafts" ADD CONSTRAINT "drafts_saved_by_account_accounts_id_fkey" FOREIGN KEY ("saved_by_account") REFERENCES "accounts"("id") ON DELETE SET NULL;

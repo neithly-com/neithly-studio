@@ -69,6 +69,15 @@ const handWritten = (registration: boolean) =>
   });
 
 describe("building the plans of a module", () => {
+  it("copies the licence files of a module with its code, Markdown or not", () => {
+    const licences = ["LICENSE", "LICENSE.md", "NOTICE.txt", "COPYING"];
+    const files = Object.fromEntries(licences.map((path) => [path, "Some licence\n"]));
+    const built = buildPlans(definition, { ...BASIC_AUTH, ...files });
+    expect(built.plans.map(({ plan }) => plan.operations[0])).toEqual(
+      built.plans.map(() => expect.objectContaining({ paths: expect.arrayContaining(licences) })),
+    );
+  });
+
   it("gives the plans of Basic Auth as they were written by hand", () => {
     const built = buildPlans(definition, BASIC_AUTH);
     expect(built.problems).toEqual([]);
@@ -93,6 +102,26 @@ describe("building the plans of a module", () => {
       { admin: true, session: "cookie" },
     ]);
     expect(buildPlans({ id: "a/b" }, {}).plans.map((each) => each.key)).toEqual(["default"]);
+  });
+
+  it("reads the point of a hook, and its order when it asks for one", () => {
+    const { plans, problems } = buildPlans(
+      { id: "alice/audit" },
+      {
+        "src/audit.hook.ts": `const rows = { order: "last", at: "noon" };\nexport default defineHook({\n  at: "nestjs.imports@1",\n  module: AuditModule,\n});\n`,
+        "src/guard.hook.ts": `export default defineHook({ at: "nestjs.imports@1", order: "first", module: Guard });\n`,
+        "src/stop.hook.ts": `export default defineHook({\n  at: "api.request@1", // order: "first"\n  run: () => ({ status: 403, body: { order: "last" } }),\n});\n`,
+        "src/odd.hook.ts": `export default defineHook({ at: POINT, module: Odd });\n`,
+      },
+    );
+    expect(plans[0]!.plan.operations.slice(1)).toEqual([
+      { op: "hook", at: "nestjs.imports@1", file: "src/audit.hook.ts" },
+      { op: "hook", at: "nestjs.imports@1", file: "src/guard.hook.ts", order: "first" },
+      { op: "hook", at: "api.request@1", file: "src/stop.hook.ts" },
+    ]);
+    expect(problems).toEqual([
+      "src/odd.hook.ts: its hook point is not written as a string, as nestjs.imports@1",
+    ]);
   });
 
   it("says what it cannot read without running the code, and an include that names nothing", () => {

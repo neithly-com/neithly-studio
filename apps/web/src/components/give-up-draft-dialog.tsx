@@ -2,6 +2,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Undo2 } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 
@@ -28,24 +34,30 @@ export function GiveUpDraftDialog({
   onOpenChange: (open: boolean) => void;
   onGiveUp: () => void;
 }) {
-  const { t } = useTranslation("editor");
+  const { t } = useTranslation(["editor", "shell"]);
   return (
     <DialogShell
       alert
       open={open}
       onOpenChange={onOpenChange}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-3 p-5"
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        <Trans
-          t={t}
-          i18nKey="drafts.discardTitle"
-          values={{ file }}
-          components={{ code: <span className="font-mono" /> }}
-        />
-      </Dialog.Title>
-      <Dialog.Description className="text-sm">{t("drafts.discardHint")}</Dialog.Description>
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmHeading
+        title={
+          <Trans
+            t={t}
+            i18nKey="drafts.discardTitle"
+            values={{ file }}
+            components={{ code: <span className="font-mono" /> }}
+          />
+        }
+      />
+      <Consequences>
+        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+          {t("drafts.discardHint")}
+        </Consequence>
+      </Consequences>
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("drafts.keep")}</Dialog.Close>
         <Button
           variant="destructive"
@@ -57,7 +69,7 @@ export function GiveUpDraftDialog({
         >
           <Undo2 aria-hidden /> {t("drafts.discardOne")}
         </Button>
-      </div>
+      </ConfirmActions>
     </DialogShell>
   );
 }

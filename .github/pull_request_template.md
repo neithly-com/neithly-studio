@@ -12,6 +12,18 @@ Part of #
 <!-- Each point of the request as it was made (issue, feedback, screenshots): done or not done,
 and why, with a screenshot of the running app for each screen. -->
 
+## UI mockup
+
+<!-- "UI mockup approved by the owner on <date>.", its image, what it shows, why this one if a
+reason was given, the variant not kept. For a minor change: "Minor UI change, no mockup" and what
+changes. For one like those already there: "Follows an approved pattern, no mockup", the pattern and
+a screenshot. Remove the section if nothing changes on screen. -->
+
+## Decision diagram
+
+<!-- For a major technical decision: "Decision diagram approved by the owner on <date> (ADR <n>).",
+then the diagram as a Mermaid block. Remove the section otherwise. -->
+
 ## What changed
 
 <!-- By workspace: `apps/web`, `apps/api`, `packages/...`. -->
@@ -41,6 +53,6 @@ operationIds), dependencies, environment variables, features. -->
 
 - [ ] `pnpm check`
 - [ ] `pnpm turbo run e2e` (API contract, routing or app shell)
-- [ ] `pnpm --filter @repo/generator check-project` (`packages/generator`)
+- [ ] `pnpm --filter @repo/generator check-project` (`packages/generator`; the CI runs it too)
 
 <!-- How to try the change by hand. -->

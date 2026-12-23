@@ -1,10 +1,12 @@
 /**
  * What a project holds besides its core (ADR 0025): a piece comes with the first part that needs
  * it. `api`: an application, its admin module, `pnpm bootstrap`. `database`: `packages/db` and
- * Postgres. `engine`: the durable workflows and Valkey.
+ * Postgres. `engine`: the durable workflows and Valkey. `users`: the people who sign in to the APIs,
+ * and their roles (ADR 0069). `github`, `gitlab`: the CI of that host, only when asked for.
  */
-export type Piece = "api" | "database" | "engine";
+export type Piece = "api" | "database" | "engine" | "users" | "github" | "gitlab";
 
+/** What a project gets when nothing is said: not `users`, which a route asks for, nor a CI. */
 export const ALL_PIECES: ReadonlySet<Piece> = new Set<Piece>(["api", "database", "engine"]);
 
 /** What each piece cannot do without: the engine writes its runs, and an API runs them. */
@@ -14,6 +16,9 @@ const NEEDS: Record<Piece, readonly Piece[]> = {
   api: [],
   database: [],
   engine: ["api", "database"],
+  users: ["api", "database"],
+  github: [],
+  gitlab: [],
 };
 
 /** The pieces asked for, and those they bring. */
@@ -46,9 +51,14 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/data/data.ts", ["database"]],
   ["apps/api/src/admin/data/data.test.ts", ["engine"]],
   ["apps/api/src/admin/data/data.controller.ts", ["database"]],
+  ["apps/api/src/admin/data/private-columns.test.ts", ["database"]],
+  ["apps/api/src/admin/data/people.controller.ts", ["users"]],
+  ["apps/api/src/admin/data/people.test.ts", ["users"]],
   ["apps/api/src/admin/process/lean-admin.ts", ["!engine"]],
   ["apps/api/src/admin/process/lean-admin.test.ts", ["!engine"]],
   ["apps/api/src/telemetry.test.ts", ["engine"]],
+  ["apps/api/src/apps/user.guard.ts", ["users"]],
+  ["apps/api/src/apps/user.guard.test.ts", ["users"]],
   ["apps/api/src/valkey.ts", ["engine"]],
   ["apps/api/src/valkey.test.ts", ["engine"]],
   ["apps/api/src/workflows", ["engine"]],
@@ -58,9 +68,14 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/test-mode/test-mode.test.ts", ["engine"]],
   ["apps/api/src/admin/admin.test.ts", ["engine"]],
   ["apps/api/src/admin/app-description.test.ts", ["engine"]],
+  ["apps/api/development.env", ["database"]],
   [".dockerignore", ["api"]],
+  [".github", ["github"]],
+  [".gitlab-ci.yml", ["gitlab"]],
   ["apps", ["api"]],
   ["docker", ["database"]],
+  ["packages/db/src/roles.ts", ["users"]],
+  ["packages/db/src/tables/auth-users.table.ts", ["users"]],
   ["packages/db", ["database"]],
   ["packages/env", ["api", "database"]],
   ["packages/logger", ["api"]],
@@ -91,7 +106,7 @@ const MARKER = /^\s*(?:\/\/|#|<!--)\s*(end )?piece:([a-z|!]+)\s*(?:-->)?\s*$/;
 function holds(condition: string, pieces: ReadonlySet<Piece>, where: string) {
   return condition.split("|").some((term) => {
     const name = term.replace(/^!/, "");
-    if (!ALL_PIECES.has(name as Piece)) {
+    if (!(name in NEEDS)) {
       throw new Error(`${where}: no piece is named ${name}`);
     }
     return pieces.has(name as Piece) !== term.startsWith("!");
@@ -153,7 +168,7 @@ const JSON_SHARES: Record<string, (content: Json, pieces: ReadonlySet<Piece>) =>
         ...without(scripts, [
           ...(bootstrap ? [] : ["bootstrap"]),
           ...(pieces.has("api") ? [] : ["dev"]),
-          ...(pieces.has("database") ? [] : ["infra:down", "infra:up"]),
+          ...(pieces.has("database") ? [] : ["db:seed", "infra:down", "infra:up"]),
         ]),
         // oxlint fails on a folder that is not there.
         ...(bootstrap ? {} : { lint: scripts.lint!.replace(/ scripts$/, "") }),
@@ -164,6 +179,12 @@ const JSON_SHARES: Record<string, (content: Json, pieces: ReadonlySet<Piece>) =>
     ...(pieces.has("database") ? turbo : without(turbo, ["globalDependencies"])),
     tasks: without(turbo.tasks, pieces.has("api") ? [] : ["openapi", "dev"]),
   }),
+  // Beside what it opens (`env.ts`), so that a project the database is added to gets both.
+  "apps/api/package.json": (api, pieces) => {
+    const scripts = api.scripts as Record<string, string>;
+    const dev = scripts.dev!.replace(" --env-file development.env", "");
+    return pieces.has("database") ? api : { ...api, scripts: { ...scripts, dev } };
+  },
   "packages/db/package.json": (db, pieces) => ({
     ...db,
     dependencies: without(db.dependencies, pieces.has("engine") ? [] : ["@repo/workflow"]),
@@ -203,7 +224,8 @@ export function filesWith<File extends { path: string; content: string }>(
   pieces: ReadonlySet<Piece>,
 ): File[] {
   const mine = files.map((file) => {
-    const share = pieces.size === ALL_PIECES.size ? undefined : JSON_SHARES[file.path];
+    const whole = [...ALL_PIECES].every((piece) => pieces.has(piece));
+    const share = whole ? undefined : JSON_SHARES[file.path];
     const content = share
       ? `${JSON.stringify(share(JSON.parse(file.content) as Json, pieces), null, 2)}\n`
       : sharesOf(file.content, pieces, file.path);

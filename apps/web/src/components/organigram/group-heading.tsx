@@ -1,7 +1,8 @@
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
@@ -40,13 +41,16 @@ export function GroupHeading({
 }) {
   const { t } = useTranslation("parts");
   return (
-    <div className="flex min-h-6 items-center justify-between gap-2">
+    // A line above each group: the drawer goes from one to the next with a break, not straight
+    // from « Champs gardés » to « Essais » (feedback p. 16).
+    <div className="flex min-h-6 items-center justify-between gap-2 border-t pt-3">
       <h3 id={`${id}-title`} className="min-w-0 text-xs font-medium text-muted-foreground">
-        <button
+        <CutText
+          as="button"
+          title={open ? t("group.fold") : t("group.unfold")}
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
-          title={open ? t("group.fold") : t("group.unfold")}
           onClick={onToggle}
           className="group flex min-h-6 max-w-full items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
         >
@@ -58,7 +62,7 @@ export function GroupHeading({
             )}
           />
           <span className="truncate">{children}</span>
-        </button>
+        </CutText>
       </h3>
       {action}
     </div>
@@ -78,6 +82,36 @@ export function GroupBody({
   return (
     <div id={`${id}-body`} hidden={!open} className="flex flex-col gap-2">
       {children}
+    </div>
+  );
+}
+
+/**
+ * A group of parameters with nothing but its fields: its heading, and its body under it. `open`
+ * holds it open whatever was chosen: the drawer was opened on a field of it.
+ */
+export function ParameterGroup({
+  group,
+  title,
+  open: held = false,
+  children,
+}: {
+  /** What its folding is kept as. */
+  group: string;
+  title: ReactNode;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [open, toggle] = useGroupOpen(group);
+  return (
+    <div role="group" aria-labelledby={`${id}-title`} className="flex flex-col gap-1.5">
+      <GroupHeading id={id} open={open || held} onToggle={toggle}>
+        {title}
+      </GroupHeading>
+      <GroupBody id={id} open={open || held}>
+        <div className="flex flex-col gap-4">{children}</div>
+      </GroupBody>
     </div>
   );
 }

@@ -22,9 +22,11 @@
     "documentation": "Documentation",
     "remove": "Remove",
     "column": "Column",
-    "default": "Default"
+    "default": "Default",
+    "options": "Options"
   },
   "rules": {
+    "discard": "Discard the new constraint",
     "addOnAll": "Constraint on the whole",
     "inCode": "Constraints in code",
     "addInCode": "Constraint in code",
@@ -34,7 +36,7 @@
     "changeInCode": "It is changed in the Code view.",
     "superRefine": "A .superRefine says its messages in its code.",
     "message": "Message",
-    "checkHint": "A function of the value, true when the value is right. Enter writes it, Esc cancels it.",
+    "checkHint": "An expression over value, true when the value is right: value.length > 0. Enter writes it, Esc gives it up.",
     "allInCode": "They are changed in the Code view.",
     "onAll": "Constraints on the whole",
     "onAllCounted": "Constraints on the whole · {{count, number}}",
@@ -64,7 +66,7 @@
     "title": "Constraints · {{name}}",
     "code": "In the code: {{code}}",
     "datesIncluded": "Dates included.",
-    "uniqueRows": "Two rows never have the same value.",
+    "ignoreCase": "Ignore letter case",
     "byDatabase": "The database checks them at each write: neither a step, the Data tab nor the API can write a row that does not meet them.",
     "formats": {
       "email": "Email",
@@ -86,10 +88,10 @@
     "title": "Default value · {{name}}",
     "hint": "What a row takes when it does not give this column. The rows already there do not change.",
     "titleOf": "Default value · <name>{{name}}</name>",
-    "madeByDatabase": "made by the database",
+    "madeByDatabase": "automatic",
     "yes": "Yes",
     "no": "No",
-    "writeTime": "the time of the write",
+    "writeTime": "now",
     "filledByDatabase": "filled by the database",
     "for": "Default<hidden> for {{name}}</hidden>",
     "writeDay": "The day of the write",
@@ -97,10 +99,11 @@
     "done": "Done with the default of {{name}}"
   },
   "table": {
+    "actions": "Actions of {{name}}",
     "rules": "Rules written in the code",
     "rulesHint": "A rule written in the code can be taken off here; it is changed in the Code view.",
     "time": "time",
-    "relation": "relation to {{table}}",
+    "relation": "→ {{table}}",
     "arrayOf": "array of {{type}}",
     "readBy": "Read in the code by <code>{{name}}</code>",
     "columns": "Columns of the table",
@@ -110,11 +113,16 @@
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
   },
   "indexes": {
+    "ignoresCase": "ignoring letter case",
+    "discard": "Discard the new uniqueness or index",
     "title": "Uniqueness and indexes",
     "unique": "Unique over",
     "index": "Index on",
     "kind": "Kind",
     "add": "Add a uniqueness or an index",
+    "columns": "Columns",
+    "columnsPlaceholder": "Pick the columns",
+    "columnsHint": "The order of the columns is the order of the index: drag a column, or move it with Alt and the arrows.",
     "addThis": "Add",
     "remove": "Remove the one over {{columns}}"
   },
@@ -126,25 +134,26 @@
     "open": "Documentation of {{name}}"
   },
   "column": {
-    "array": "A list of values: {{name}}",
-    "newOne": "New column",
-    "addThis": "Add",
     "add": "Add a column",
     "key": "The key of the table is changed in the Code view.",
     "name": "Name of the column {{name}}",
-    "optional": "Optional: {{name}}",
     "remove": "Remove the column {{name}}",
     "title": "Columns",
-    "type": "Type of the column {{name}}",
     "noTarget": "No table of the project has an id key to point at.",
     "chooseTable": "Choose a table",
-    "byKey": "by its id key",
-    "new": "(new)",
-    "optionalOf": "Optional<hidden>: {{name}}</hidden>",
     "toTable": "To the table<hidden> for {{name}}</hidden>",
     "example": "order_id",
     "baseName": "column",
-    "describe": "Describe a new column"
+    "nameLabel": "Column name<hidden> {{name}}</hidden>",
+    "typeLabel": "Type<hidden> of the column {{name}}</hidden>",
+    "uniqueWord": "unique",
+    "unnamed": "Column {{position}}",
+    "onDelete": "On delete<hidden> for {{name}}</hidden>",
+    "onDeletes": {
+      "refuse": "Refuse",
+      "cascade": "Delete these rows too",
+      "empty": "Empty the field"
+    }
   },
   "values": {
     "of": "Values of {{name}}",
@@ -231,6 +240,7 @@
     "change": "Change the type"
   },
   "rowCheck": {
+    "discard": "Discard the new constraint",
     "add": "Add a constraint over the row",
     "title": "Constraint over the row",
     "name": "Name of the constraint",
@@ -238,5 +248,22 @@
     "hint": "Typed over value: value.maximum >= value.minimum * 2. Numbers, text, + - * / %, comparisons, && || and !.",
     "addThis": "Add",
     "remove": "Remove the constraint {{name}}"
+  },
+  "options": {
+    "of": "Options of {{name}}",
+    "add": "Add an option to {{name}}",
+    "remove": "Remove {{option}} from {{name}}",
+    "placeholder": "Add an option",
+    "optional": "Optional",
+    "unique": "Unique",
+    "ignoreCase": "Ignore letter case",
+    "onlyWithUnique": "only with Unique",
+    "private": "Private",
+    "array": "List of values",
+    "primaryKey": "Primary key",
+    "notWithList": "not with a list",
+    "notWithUnique": "not with Unique",
+    "label": "Options",
+    "privateHint": "The console hides it by default; the Columns panel shows it. A reader of the tool gets none of it."
   }
 }

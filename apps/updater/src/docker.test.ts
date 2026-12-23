@@ -35,12 +35,12 @@ async function engine(routes: Record<string, [number, string]>) {
 describe("the Docker Engine over its socket", () => {
   it("reads a container, and an image by its reference, which may be missing", async () => {
     const { docker } = await engine({
-      "GET /containers/nocode/json": [200, '{"Image":"sha256:old"}'],
+      "GET /containers/neithly-studio/json": [200, '{"Image":"sha256:old"}'],
       "GET /images/ghcr.io%2Fa%2Fb%3Alatest/json": [200, '{"Id":"sha256:new","Config":{"Env":[]}}'],
       "GET /images/gone/json": [404, '{"message":"no such image"}'],
     });
 
-    expect((await docker.inspect("nocode")).Image).toBe("sha256:old");
+    expect((await docker.inspect("neithly-studio")).Image).toBe("sha256:old");
     expect(await docker.image("ghcr.io/a/b:latest")).toEqual({
       id: "sha256:new",
       config: { Env: [] },
@@ -67,25 +67,31 @@ describe("the Docker Engine over its socket", () => {
 
   it("takes a stopped container for stopped, and a removed one for removed", async () => {
     const { docker } = await engine({
-      "POST /containers/nocode/stop?t=60": [304, ""],
-      "DELETE /containers/nocode-previous?force=true": [404, ""],
-      "POST /containers/nocode/rename?name=nocode-previous": [409, '{"message":"name in use"}'],
+      "POST /containers/neithly-studio/stop?t=60": [304, ""],
+      "DELETE /containers/neithly-studio-previous?force=true": [404, ""],
+      "POST /containers/neithly-studio/rename?name=neithly-studio-previous": [
+        409,
+        '{"message":"name in use"}',
+      ],
     });
 
-    await docker.stop("nocode", 60);
-    await docker.remove("nocode-previous");
-    await expect(docker.rename("nocode", "nocode-previous")).rejects.toBeInstanceOf(DockerError);
+    await docker.stop("neithly-studio", 60);
+    await docker.remove("neithly-studio-previous");
+    await expect(docker.rename("neithly-studio", "neithly-studio-previous")).rejects.toBeInstanceOf(
+      DockerError,
+    );
   });
 
   it("streams the archive of a path, and refuses one that is not there", async () => {
     const { docker } = await engine({
-      "GET /containers/nocode/archive?path=%2Fdata": [200, "TAR"],
-      "GET /containers/nocode/archive?path=%2Fnone": [404, "no such path"],
+      "GET /containers/neithly-studio/archive?path=%2Fdata": [200, "TAR"],
+      "GET /containers/neithly-studio/archive?path=%2Fnone": [404, "no such path"],
     });
 
     const chunks: Buffer[] = [];
-    for await (const chunk of await docker.archive("nocode", "/data")) chunks.push(chunk as Buffer);
+    for await (const chunk of await docker.archive("neithly-studio", "/data"))
+      chunks.push(chunk as Buffer);
     expect(Buffer.concat(chunks).toString()).toBe("TAR");
-    await expect(docker.archive("nocode", "/none")).rejects.toThrow("no such path");
+    await expect(docker.archive("neithly-studio", "/none")).rejects.toThrow("no such path");
   });
 });

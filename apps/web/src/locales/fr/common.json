@@ -17,9 +17,10 @@
     "preferences": "Préférences",
     "extensions": "Extensions",
     "guide": "Guide",
-    "people": "Personnes"
+    "people": "Personnes",
+    "account": "Compte"
   },
-  "appName": "Outil no-code",
+  "appName": "Neithly Studio",
   "upcoming": "À venir",
   "actions": {
     "close": "Fermer",
@@ -58,7 +59,8 @@
     "projectHint": "Ce projet n'existe pas, ou plus.",
     "environmentHint": "Cet environnement n'existe pas, ou plus.",
     "page": "Page introuvable",
-    "pageHint": "Il n'y a pas de page ici : le lien est peut-être ancien, ou l'adresse mal recopiée."
+    "pageHint": "Il n'y a pas de page ici : le lien est peut-être ancien, ou l'adresse mal recopiée.",
+    "workflow": "Workflow introuvable"
   },
   "words": {
     "project": "Projet",
@@ -96,7 +98,8 @@
     "branch": "Branche",
     "state": "État",
     "address": "Adresse",
-    "detail": "Détail"
+    "detail": "Détail",
+    "required": "Obligatoire"
   },
   "groupNamed": "Groupe {{name}}",
   "noGroup": "Sans groupe",
@@ -112,7 +115,6 @@
   "saved": "Enregistré.",
   "saving": "Enregistrement…",
   "defaultBranch": "par défaut",
-  "branchProtected": "{{branch}} (protégée)",
   "creating": "Création…",
   "labelled": "{{label}} : {{text}}",
   "afterLabel": " : {{text}}",
@@ -137,7 +139,10 @@
     "environment_other": "{{count, number}} environnements",
     "run_one": "{{count, number}} run",
     "run_many": "{{count, number}} runs",
-    "run_other": "{{count, number}} runs"
+    "run_other": "{{count, number}} runs",
+    "call_one": "{{count, number}} appel",
+    "call_many": "{{count, number}} appels",
+    "call_other": "{{count, number}} appels"
   },
   "yes": "oui",
   "no": "non",
@@ -168,7 +173,10 @@
     "cancelled_other": "{{count, number}} annulés",
     "unfinished_one": "{{count, number}} en cours",
     "unfinished_many": "{{count, number}} en cours",
-    "unfinished_other": "{{count, number}} en cours"
+    "unfinished_other": "{{count, number}} en cours",
+    "refused_one": "{{count, number}} refusé",
+    "refused_many": "{{count, number}} refusés",
+    "refused_other": "{{count, number}} refusés"
   },
   "live": {
     "stop": "Relue toutes les {{seconds}} s : cliquer pour arrêter",
@@ -189,6 +197,18 @@
     "notATime": "« {{value}} » : une durée (30m, 24h, 7j) ou une date (2026-11-01).",
     "notADuration": "« {{value}} » : une durée comme >5s, <1m ou 2s..10s.",
     "notAnOrder": "« {{value}} » : un tri parmi {{orders}}."
+  },
+  "noWorkflowState": {
+    "heading": "Aucun workflow dans {{name}}",
+    "needs": {
+      "workflows": "Les workflows disent ce que fait votre application, étape par étape.",
+      "runs": "Les runs viennent des workflows.",
+      "events": "Les événements sont émis et attendus par les workflows.",
+      "flow": "Le flux relie les workflows et leurs événements."
+    },
+    "first": "Le premier se crée dans l'éditeur, avec le moteur de workflows.",
+    "deployed": "Un workflow créé dans l'éditeur y arrive une fois commité, au déploiement qui suit.",
+    "open": "Ouvrir l'éditeur"
   },
   "noApiIn": "Aucune API n'est déployée dans {{name}}.",
   "table": {
@@ -214,5 +234,10 @@
     "of": "Différences de {{path}}",
     "added": "ajoutée",
     "removed": "retirée"
-  }
+  },
+  "combobox": {
+    "noMatch": "Rien ne correspond à « {{query}} ».",
+    "remove": "Retirer {{name}}"
+  },
+  "runsAndCalls": "{{runs}} · {{calls}}"
 }

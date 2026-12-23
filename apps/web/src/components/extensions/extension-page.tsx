@@ -1,0 +1,536 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Check,
+  GitBranch,
+  History,
+  Images,
+  KeyRound,
+  Package,
+  Plus,
+  Puzzle,
+  ShieldCheck,
+  Sparkles,
+  TriangleAlert,
+  Wrench,
+} from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  useListExtensions,
+  useListMarketplace,
+  useListProjects,
+  useReadMarketplaceDocs,
+} from "#src/api/generated/api";
+import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
+import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
+import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-look";
+import { Part, Row, Uninstall, Update, Uses } from "#src/components/extensions/extension-parts";
+import { Install } from "#src/components/extensions/listed-install";
+import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
+import { LoadError } from "#src/components/load-state";
+import { Markdown } from "#src/components/markdown";
+import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
+import { PageHeader } from "#src/components/page-header";
+import { PageHeading } from "#src/components/page-heading";
+import { useSidebarPlace } from "#src/components/sidebar-place";
+import { Time } from "#src/components/time";
+import { Button } from "#src/components/ui/button";
+import { PageTabs } from "#src/components/ui/page-tabs";
+import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
+import { type ExtensionPageTab } from "#src/lib/address/tabs";
+import { extensionsLink } from "#src/lib/links";
+import { cn } from "#src/lib/utils";
+
+/** The kinds of permission a manifest declares, in the order the page lists them. */
+const PERMISSIONS = ["hooks", "tables", "routes", "env", "network"] as const;
+
+/**
+ * The page of an extension (R15, 21 Dec feedback), in place of the two side panels it had: the one
+ * installed here, the one the marketplace lists, or both. A banner with what it is and what to do
+ * with it, then tabs: its documentation and screenshots, what it brings, its versions, the
+ * applications that use it, its source and removal. The part shown is in the address.
+ */
+export function ExtensionPage({
+  extensionKey,
+  search: asked,
+  onTab,
+}: {
+  extensionKey: string;
+  search: {
+    tab?: ExtensionPageTab | undefined;
+    view?: "installed" | "discover" | undefined;
+    project?: string | undefined;
+  };
+  onTab: (tab: ExtensionPageTab) => void;
+}) {
+  const { t } = useTranslation(["extensions", "common"]);
+  // Opened with no `project` (a link, a reload, the address typed): the project of the sidebar is
+  // the one it is about, as it is for the list (G21).
+  const place = useSidebarPlace();
+  const search = { ...asked, project: asked.project ?? place.project?.slug };
+  const extensions = useListExtensions();
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const projects = useListProjects({ query: { enabled: search.project !== undefined } });
+  const project =
+    search.project === undefined
+      ? undefined
+      : projects.data?.projects.find((candidate) => candidate.slug === search.project);
+
+  const installed = extensions.data?.extensions.find((each) => each.id === extensionKey);
+  const listed = marketplace.data?.extensions.find((each) => each.key === extensionKey);
+  const title = installed?.name ?? listed?.name ?? t("title");
+  const back = extensionsLink({ project: search.project, view: search.view });
+  const loading = extensions.isPending || (installed === undefined && marketplace.isPending);
+
+  return (
+    <>
+      <PageTitle parts={[installed?.name ?? listed?.name, t("common:nav.extensions")]} />
+      <PageHeader crumbs={[{ label: t("common:nav.extensions"), link: back }, { label: title }]} />
+      <PageBody>
+        {installed === undefined && listed === undefined ? (
+          loading ? (
+            <>
+              <PageHeading>{t("title")}</PageHeading>
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("loading")}
+              </p>
+            </>
+          ) : extensions.data === undefined ? (
+            <>
+              <PageHeading>{t("title")}</PageHeading>
+              <LoadError onRetry={() => void extensions.refetch()}>{t("failed")}</LoadError>
+            </>
+          ) : (
+            <>
+              <PageHeading>{t("title")}</PageHeading>
+              <p className="text-sm text-muted-foreground">
+                {t("panel.missing")}{" "}
+                <Link {...back} className={textLink}>
+                  {t("page.backToList")}
+                </Link>
+              </p>
+            </>
+          )
+        ) : (
+          <Loaded
+            extension={installed}
+            listed={listed}
+            project={project}
+            search={search}
+            onTab={onTab}
+            marketplace={marketplace.data}
+          />
+        )}
+      </PageBody>
+    </>
+  );
+}
+
+function Loaded({
+  extension,
+  listed,
+  project,
+  search,
+  onTab,
+  marketplace,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: MarketplaceItem | undefined;
+  project: Project | undefined;
+  search: {
+    tab?: ExtensionPageTab | undefined;
+    view?: "installed" | "discover" | undefined;
+    project?: string | undefined;
+  };
+  onTab: (tab: ExtensionPageTab) => void;
+  marketplace: Marketplace | undefined;
+}) {
+  const { t } = useTranslation(["extensions", "common"]);
+  const navigate = useNavigate();
+  const name = extension?.name ?? listed!.name;
+  const description = extension?.description ?? listed?.description ?? null;
+  const [adding, setAdding] = useState(false);
+  const listing = extension === undefined ? undefined : listingOf(extension, marketplace);
+
+  const tabs = [
+    {
+      value: "docs" as const,
+      label: t("page.tabs.docs"),
+      content: <Docs extension={extension} listed={listed} />,
+    },
+    {
+      value: "brings" as const,
+      label: t("page.tabs.brings"),
+      content: <Brings extension={extension} listed={listed} />,
+    },
+    {
+      value: "versions" as const,
+      label: t("page.tabs.versions"),
+      count: listed?.versions.length,
+      content: <Versions extension={extension} listed={listed} />,
+    },
+    ...(extension === undefined
+      ? []
+      : [
+          {
+            value: "uses" as const,
+            label: t("page.tabs.uses"),
+            count: extension.uses.length,
+            content: <Uses extension={extension} />,
+          },
+          {
+            value: "source" as const,
+            label: t("page.tabs.source"),
+            content: (
+              <Source
+                extension={extension}
+                onRemoved={() =>
+                  void navigate({
+                    ...extensionsLink({ project: search.project, view: "installed" }),
+                  })
+                }
+              />
+            ),
+          },
+        ]),
+  ];
+  const shown = tabs.some((tab) => tab.value === search.tab) ? search.tab! : "docs";
+
+  return (
+    <>
+      <header className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-wrap items-start gap-4">
+          {extension ? (
+            <ExtensionMark extension={extension} className="size-14 [&_svg]:size-7" />
+          ) : (
+            <ListedMark item={listed!} className="size-14 [&_svg]:size-7" />
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <PageHeading className="min-w-0 truncate">{name}</PageHeading>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-muted-foreground">
+                {listed?.id ?? extension!.id}
+              </span>
+              {extension && <span className="font-mono text-xs">{extension.version}</span>}
+              {extension ? <TierBadge tier={extension.tier} /> : <ListedBadges item={listed!} />}
+              {extension && (
+                <span className="rounded-md bg-muted px-1.5 text-xs leading-5 font-medium">
+                  {t(`type.${extension.type}`)}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        {extension && listing?.revoked && (
+          <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {extension.uses.length > 0
+              ? t("market.revokedUsed", {
+                  version: extension.version,
+                  count: extension.uses.length,
+                })
+              : t("market.revoked", { version: extension.version })}
+          </p>
+        )}
+        {listing?.listed === false && (
+          <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
+        )}
+        {description !== null && <p className="max-w-3xl text-sm">{description}</p>}
+        <WritersOnly>
+          <div className="flex flex-wrap items-start gap-3">
+            {listed && (
+              <AdminsOnly>
+                <Install
+                  item={listed}
+                  onInstalled={() => {
+                    // Installed or updated: the page now reads it as installed, on the same address.
+                  }}
+                />
+              </AdminsOnly>
+            )}
+            {extension?.type === "module" &&
+              (project ? (
+                <>
+                  <Button onClick={() => setAdding(true)}>
+                    <Plus aria-hidden />
+                    {t("add.open", { project: project.name })}
+                  </Button>
+                  <AddModuleDialog
+                    extension={extension}
+                    project={project}
+                    open={adding}
+                    onOpenChange={setAdding}
+                  />
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("add.openProject")}</p>
+              ))}
+          </div>
+        </WritersOnly>
+      </header>
+      <PageTabs label={t("page.tabs.label", { name })} value={shown} onChange={onTab} tabs={tabs} />
+    </>
+  );
+}
+
+/** The documentation: banner, README in the language of the console, screenshots, changelog. */
+function Docs({
+  extension,
+  listed,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: MarketplaceItem | undefined;
+}) {
+  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const offered = listed?.versions.find((version) => version.version === listed.offered);
+  const shown = offered ?? listed?.versions.find((version) => version.version === listed.latest);
+  const docs = useReadMarketplaceDocs(
+    listed?.key ?? "",
+    { version: shown?.version ?? "", language: i18n.language.slice(0, 2) },
+    { query: { enabled: listed !== undefined && shown !== undefined, retry: false } },
+  );
+  if (listed === undefined || shown === undefined) {
+    return (
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        {extension?.description ?? ""} {t("page.noDocs")}
+      </p>
+    );
+  }
+  return (
+    <div className="flex max-w-4xl min-w-0 flex-col gap-6">
+      {shown.docs.banner && (
+        <img
+          src={shown.docs.banner}
+          alt=""
+          className="aspect-[4/1] w-full rounded-lg border object-cover"
+        />
+      )}
+      {shown.docs.screenshots.length > 0 && (
+        <Part title={t("market.page.screenshots")} icon={Images}>
+          <ul className="flex snap-x gap-3 overflow-x-auto pb-1">
+            {shown.docs.screenshots.map((url, index) => (
+              <li key={url} className="shrink-0 snap-start">
+                <img
+                  src={url}
+                  alt={t("market.page.screenshot", { number: index + 1 })}
+                  loading="lazy"
+                  className="h-56 rounded-md border object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
+      {docs.data === undefined ? (
+        <p className="text-sm text-muted-foreground">
+          {docs.isError ? t("market.page.readmeFailed") : t("market.page.readmeLoading")}
+        </p>
+      ) : docs.data.readme === null ? (
+        <p className="text-sm text-muted-foreground">{t("market.page.noReadme")}</p>
+      ) : (
+        <div lang={docs.data.language ?? undefined}>
+          <Markdown source={docs.data.readme} level={2} />
+        </div>
+      )}
+      {docs.data?.changelog != null && (
+        <Part title={t("market.page.changelog")} icon={History}>
+          <Markdown source={docs.data.changelog} level={3} />
+        </Part>
+      )}
+    </div>
+  );
+}
+
+/** What it brings, what it asks for, the tools it downloads. */
+function Brings({
+  extension,
+  listed,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: MarketplaceItem | undefined;
+}) {
+  const { t } = useTranslation("extensions");
+  const version = listed?.versions.find(
+    (each) => each.version === (extension?.version ?? listed.offered ?? listed.latest),
+  );
+  const asks = PERMISSIONS.flatMap((kind) =>
+    (version?.permissions[kind] ?? []).map((value) => ({ kind, value })),
+  );
+  const tools = extension?.tools ?? [];
+  const module = (extension?.type ?? listed?.kind) === "module";
+  return (
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+      <Part title={t("panel.brings")} icon={Sparkles}>
+        <ul className="flex flex-col gap-1.5 text-sm">
+          <li className="flex items-center gap-2">
+            <Puzzle aria-hidden className="size-4 shrink-0 text-primary" />
+            {extension === undefined
+              ? t(module ? "page.bringsModule" : "page.bringsKind")
+              : extension.language !== null && extension.family !== null
+                ? t("panel.kind", {
+                    language: extension.language,
+                    family: t(`family.${extension.family}`),
+                  })
+                : t("panel.module", { targets: extension.targets.join(", ") })}
+          </li>
+          {extension !== undefined && (
+            <li className="flex items-center gap-2 text-muted-foreground">
+              <Check
+                aria-hidden
+                className={cn(
+                  "size-4 shrink-0",
+                  extension.model ? "text-status-success" : "opacity-0",
+                )}
+              />
+              {extension.model ? t("panel.model") : t("panel.noModel")}
+            </li>
+          )}
+        </ul>
+      </Part>
+      {listed && (
+        <Part title={t("market.page.asks")} icon={KeyRound}>
+          {asks.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("market.page.asksNothing")}</p>
+          ) : (
+            <ul className="flex flex-col gap-1 text-sm">
+              {asks.map(({ kind, value }) => (
+                <li key={`${kind}:${value}`} className="flex items-baseline gap-2">
+                  <span className="w-24 shrink-0 text-xs text-muted-foreground">
+                    {t(`market.page.permissions.${kind}`)}
+                  </span>
+                  <code className="min-w-0 font-mono text-xs break-all">{value}</code>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Part>
+      )}
+      {extension && (
+        <Part title={t("panel.tools")} icon={Wrench}>
+          {tools.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("panel.noTools")}</p>
+          ) : (
+            <>
+              <ul className="flex flex-wrap gap-1.5">
+                {tools.map((tool) => (
+                  <li
+                    key={tool.name}
+                    className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs"
+                  >
+                    <Package aria-hidden className="size-3.5 text-muted-foreground" />
+                    <span className="font-medium">{tool.name}</span>
+                    <span className="font-mono text-muted-foreground">{tool.version}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">{t("panel.toolsHint")}</p>
+            </>
+          )}
+        </Part>
+      )}
+    </div>
+  );
+}
+
+/** The versions the marketplace lists, with the one installed; the update of one it does not list. */
+function Versions({
+  extension,
+  listed,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: MarketplaceItem | undefined;
+}) {
+  const { t } = useTranslation("extensions");
+  return (
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+      {listed ? (
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {listed.versions.map((version) => (
+            <li key={version.version} className="flex flex-wrap items-center gap-2">
+              <span className={cn("font-mono", version.revoked && "line-through")}>
+                {version.version}
+              </span>
+              {version.published !== null && (
+                <Time value={version.published} className="text-xs text-muted-foreground" />
+              )}
+              {version.verified && (
+                <span className="text-status-success inline-flex items-center gap-1 text-xs">
+                  <ShieldCheck aria-hidden className="size-3.5" />
+                  {t("market.shelves.verified")}
+                </span>
+              )}
+              {version.revoked && (
+                <span className="inline-flex items-center gap-1 text-xs text-destructive">
+                  <TriangleAlert aria-hidden className="size-3.5" />
+                  {t("market.page.revoked")}
+                </span>
+              )}
+              {version.version === listed.installed && (
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <Check aria-hidden className="size-3.5" />
+                  {t("market.installed")}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        extension && (
+          <p className="text-sm">
+            {t("page.installedVersion")} <span className="font-mono">{extension.version}</span>
+          </p>
+        )
+      )}
+      {extension && listed === undefined && (
+        <AdminsOnly>
+          <Update extension={extension} source={extension.source} />
+        </AdminsOnly>
+      )}
+    </div>
+  );
+}
+
+/** Where it comes from, and its removal. */
+function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved: () => void }) {
+  const { t } = useTranslation("extensions");
+  const { source } = extension;
+  return (
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+      <Part title={t("panel.source")} icon={GitBranch}>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+          <Row label={t("panel.repository")}>
+            <a
+              href={`https://github.com/${source.repository}`}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(textLink, "font-mono")}
+            >
+              {source.repository}
+            </a>
+          </Row>
+          <Row label={t("panel.folder")}>
+            <span className="font-mono">{source.folder || t("panel.root")}</span>
+          </Row>
+          <Row label={t("panel.ref")}>
+            <span className="font-mono">{source.ref}</span>
+          </Row>
+          <Row label={t("panel.commit")}>
+            <Tooltip content={source.commit}>
+              <span className="font-mono">{source.commit.slice(0, 7)}</span>
+            </Tooltip>
+          </Row>
+          <Row label={t("panel.installedAt")}>
+            <Time value={source.installedAt} />
+          </Row>
+        </dl>
+      </Part>
+      <AdminsOnly>
+        <Uninstall extension={extension} onRemoved={onRemoved} />
+      </AdminsOnly>
+    </div>
+  );
+}

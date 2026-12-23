@@ -1,21 +1,22 @@
 import type { IncomingMessage } from "node:http";
 
 /** The cookie of the session: HttpOnly, so that no script of a page reads it. */
-export const SESSION_COOKIE = "nocode_session";
+export const SESSION_COOKIE = "neithly_studio_session";
+
+/** The name before the rename: a browser signed in then stays signed in. */
+const OLD_SESSION_COOKIE = "nocode_session";
 
 /** How long a session lasts without signing in again. */
 export const SESSION_DAYS = 30;
 
 /** The token of the session the request carries, if any. */
 export function sessionTokenOf(request: Pick<IncomingMessage, "headers">) {
+  const cookies = new Map<string, string>();
   for (const part of (request.headers.cookie ?? "").split(";")) {
     const at = part.indexOf("=");
-    if (at > 0 && part.slice(0, at).trim() === SESSION_COOKIE) {
-      const value = part.slice(at + 1).trim();
-      return value === "" ? undefined : value;
-    }
+    if (at > 0) cookies.set(part.slice(0, at).trim(), part.slice(at + 1).trim());
   }
-  return undefined;
+  return cookies.get(SESSION_COOKIE) || cookies.get(OLD_SESSION_COOKIE) || undefined;
 }
 
 /**
@@ -39,13 +40,22 @@ export function sessionCookie(request: Pick<IncomingMessage, "headers">, token: 
   ].join("; ");
 }
 
+/** Both names: a session left under the old one would be read again once the new one is gone. */
 export function clearedSessionCookie(request: Pick<IncomingMessage, "headers">) {
-  return [
-    `${SESSION_COOKIE}=`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    "Max-Age=0",
-    ...(secure(request) ? ["Secure"] : []),
-  ].join("; ");
+  return [SESSION_COOKIE, OLD_SESSION_COOKIE].map((name) =>
+    [
+      `${name}=`,
+      "Path=/",
+      "HttpOnly",
+      "SameSite=Lax",
+      "Max-Age=0",
+      ...(secure(request) ? ["Secure"] : []),
+    ].join("; "),
+  );
+}
+
+/** The browser, as it calls itself: kept beside a session and a log entry to tell devices apart. */
+export function agentOf(request: Pick<IncomingMessage, "headers">) {
+  const agent = request.headers["user-agent"];
+  return typeof agent === "string" && agent !== "" ? agent.slice(0, 300) : null;
 }

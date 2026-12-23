@@ -8,16 +8,14 @@
   },
   "unsaved": "The draft of {{path}} is not saved: nothing is created before it is.",
   "workflow": {
-    "parameterHint": "A parameter is written :name, between two /: /sites/:id/complete.",
+    "apiName": "API name",
+    "apiFolder": "API folder",
     "nothing": "nothing would provide the workflow",
     "noEvent": "This application has no event: choose HTTP request.",
     "slugTaken": "The slug {{slug}} is already that of {{path}}.",
     "fileExists": "{{file}} already exists in this folder.",
     "title": "New workflow",
     "example": "Notify the carrier",
-    "slug": "Slug",
-    "slugFromName": "Taken from the name; you can change it.",
-    "slugHint": "The runs and the log know the workflow by it.",
     "trigger": "Trigger",
     "request": "HTTP request",
     "event": "Event",
@@ -25,68 +23,61 @@
     "path": "Path",
     "response": "Response",
     "access": "Access",
-    "accesses": { "key": "Protected by the key", "public": "Public" },
+    "keyHelpName": "Where the key is",
+    "keyHelp": "The key is the API_KEY variable of the API. Dev: the test mode adds it. Local: the .env of the application. Staging and Production: the one you gave your host.",
+    "accesses": {
+      "key": "Protected by the key",
+      "user": "Signed-in user",
+      "public": "Public"
+    },
+    "roles": "Roles",
+    "rolesFailed": "The roles of the project could not be read.",
+    "allRoles": "All",
+    "createRole": "Create the role “{{role}}”",
+    "noSignIn": "No sign-in method",
+    "addSignIn": "Add",
+    "noEvents": "This application has no event.",
+    "readingEvents": "Reading the events…",
+    "routeTaken": "{{route}} is already the route of {{owner}}.",
+    "sameRoute": "{{route}} is already the route of {{owner}}, {{path}}: for the server, it is the same path, whatever the names of its parameters.",
+    "slugOf": "Already the slug of {{file}}",
     "accessHints": {
       "key": "A call needs the key of the API in the x-api-key header.",
       "public": "Anyone who knows the address can call it."
     },
-    "noContent": "What the workflow returns is not sent.",
-    "defaultStatus": "{{status}} by default for a {{method}}.",
-    "noEvents": "This application has no event.",
-    "readingEvents": "Reading the events…",
-    "receivesFields": "The workflow receives the payload of the event: {{fields}}.",
-    "receives": "The workflow receives the payload of the event.",
-    "folder": "Folder",
-    "parameters_one": "{{names}} becomes a text field of the input of the workflow, which the route reads in the path.",
-    "parameters_other": "{{names}} become text fields of the input of the workflow, which the route reads in the path.",
-    "routeTaken": "{{route}} is already the route of {{owner}}.",
-    "sameRoute": "{{route}} is already the route of {{owner}}, {{path}}: for the server, it is the same path, whatever the names of its parameters.",
-    "slugOf": "Already the slug of {{file}}",
-    "creates": "Creates <file>{{file}}</file> and adds it to the providers of <module>{{module}}</module>.",
-    "routeIn": "Its route goes in <file>{{file}}</file>.",
-    "newController": "Also creates <file>{{file}}</file>, which serves its route, and adds it to the controllers of the module."
+    "scheduled": "Schedule"
   },
   "gone": "{{path}} can no longer be read: nothing is created.",
   "failed": "Nothing is created: {{reason}}",
   "name": "Name",
-  "free": "Free in the project",
   "create": "Create",
   "event": {
     "nothing": "nothing would declare the event",
     "title": "New event",
-    "label": "Label",
     "labelExample": "Order shipped",
-    "labelHint": "What the console shows of it.",
-    "nameFromLabel": "Taken from the label; you can change it.",
-    "nameHint": "The workflows emit it and wait for it by this name.",
     "badName": "Lowercase letters, digits and _, separated by dots",
     "payload": "Payload",
     "fieldName": "Name of field {{place}} of the payload",
     "fieldType": "Type of the field {{row}}",
     "removeField": "Remove the field {{row}}",
     "addField": "Add a field",
-    "nameExample": "order.shipped",
-    "creates": "Creates <file>{{file}}</file> and declares it to the engine in <module>{{module}}</module>. As drafts, until the commit."
+    "nameExample": "order.shipped"
   },
   "nameTaken": "The name {{name}} is already that of {{path}}.",
   "fileExists": "{{file}} already exists.",
   "table": {
+    "noApi": "The project has no API: nothing reads this table yet.",
     "noSchema": "The project has no {{path}}: drizzle-kit would not see the table there.",
     "title": "New table",
     "badName": "Lowercase letters, digits and _, not starting with a digit",
-    "nameHint": "Its name in the database; the code reads it by <variable>{{variable}}</variable>.",
-    "variableExample": "deliveriesTable",
     "nameExample": "deliveries",
     "key": "key",
-    "onCreation": "when created",
-    "creates": "Creates <file>{{file}}</file> and exports it in <schema>{{schema}}</schema>. As drafts, until the commit; the tool then writes its migration with drizzle-kit, and commits it in turn."
+    "onCreation": "when created"
   },
   "function": {
     "nothing": "nothing would provide the function",
     "title": "New function",
-    "nameHint": "Its steps are called <step>{{step}}</step> in the runs.",
-    "nameExample": "compute-delivery",
-    "creates": "Creates <file>{{file}}</file>, with a first step <code>run</code>, and adds it to the providers of <code>{{module}}</code>. Its other steps are written in the code, as methods <code>@Step</code>. As drafts, until the commit."
+    "nameExample": "compute-delivery"
   },
   "module": {
     "nothing": "nothing would import the new one",
@@ -96,18 +87,61 @@
     "create": "Create the module",
     "added": "Added:",
     "modified": "Changed:",
+    "moves": "What the module above lists of this folder (workflows, functions, events, controllers) and the routes they serve move into the new module, with a controller made for the routes when it has none.",
     "creates": "Creates <file>{{file}}</file> and adds it to the imports of <file>{{parent}}</file>. As drafts, until the commit."
   },
-  "inRoot": "In the root of the repository",
-  "in": "In <path>{{path}}</path>",
   "nameOf": "Already the name of {{file}}",
-  "asDraft": "As drafts, until the commit.",
   "page": {
     "title": "New documentation page",
     "label": "Title of the page",
-    "hint": "Its file goes in docs/, named after its title.",
-    "file": "Its file: <code>{{path}}</code>.",
     "noName": "Give the page a title with a letter or a digit.",
     "create": "Create the page"
+  },
+  "pieces": {
+    "withApi": {
+      "both": "Also adds an API, the database and the workflow engine.",
+      "engine": "Also adds an API and the workflow engine.",
+      "database": "Also adds an API.",
+      "none": "Also adds an API."
+    },
+    "database": "Also adds the database.",
+    "engine": "Also adds the workflow engine.",
+    "both": "Also adds the database and the workflow engine.",
+    "changed": "{{file}} was changed by hand: the database or the engine cannot be added to it.",
+    "noApi": "The workflow engine needs an API: add one first.",
+    "usersChanged": "{{file}} was changed by hand: the signed-in users cannot be added to it."
+  },
+  "slug": "Slug",
+  "folder": "Folder",
+  "folderChoose": "Choose a folder",
+  "schedule": {
+    "frequency": "Frequency",
+    "minutes": "Minutes",
+    "weekday": "Day",
+    "date": "Date",
+    "time": "Time",
+    "expression": "Expression",
+    "timezone": "Time zone",
+    "frequencies": {
+      "minutes": "Every N minutes",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "custom": "Custom (cron)"
+    },
+    "summary": {
+      "minutes_one": "Every minute, {{zone}}.",
+      "minutes_other": "Every {{count}} minutes, {{zone}}.",
+      "hourly": "Every hour on the hour, {{zone}}.",
+      "daily": "Every day at {{time}}, {{zone}}.",
+      "weekly": "Every {{weekday}} at {{time}}, {{zone}}.",
+      "monthly": "Every month on day {{day}} at {{time}}, {{zone}}."
+    },
+    "utc": "UTC",
+    "zoneTime": "{{city}} time",
+    "next": "Next starts: {{starts}}",
+    "badTime": "A time is written from 00:00 to 23:59.",
+    "badExpression": "Unreadable, or never comes: five fields, minute first."
   }
 }

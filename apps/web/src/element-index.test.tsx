@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
 import { health, linkedRepository, project, workflows } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, openProblems, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const repository: Repository = {
@@ -196,6 +196,27 @@ describe("the element index", () => {
       .toEqual({ branch: "main", path: SHIP_ORDER });
   });
 
+  it("says there is no element on a branch that has only nodes, not an empty panel", async () => {
+    index = {
+      ...indexed,
+      elements: [
+        {
+          kind: "node",
+          path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+          at: at(1),
+          extension: "neithly-com--basic-auth",
+          slug: "hash-password",
+        },
+      ],
+      problems: [],
+    };
+    const screen = await renderApp(editor);
+    const elements = screen.getByRole("region", { name: "Éléments" });
+
+    await expect.element(elements.getByText(/Aucun élément/)).toBeVisible();
+    index = indexed;
+  });
+
   it("says why the index could not be read, and reads it again", async () => {
     index = "failed";
     const screen = await renderApp(editor);
@@ -221,13 +242,15 @@ describe("the element index", () => {
   it("tells what it cannot read in an element file", async () => {
     const screen = await renderApp(`${editor}?path=${ODD}`);
 
+    const list = await openProblems(screen);
     await expect
       .element(
-        screen.getByText(
+        list.getByText(
           "Le slug d'un workflow s'écrit tel quel, entre guillemets : l'outil ne le lit pas autrement.",
         ),
       )
       .toBeVisible();
+    await list.getByRole("button", { name: "Fermer" }).click();
     // In the header, and at the top of the organigramme.
     await expect.element(screen.getByText("POST /odd").first()).toBeVisible();
   });
@@ -239,7 +262,8 @@ describe("the problems of the file shown", () => {
     index = indexed;
     const said = /^ShipOrderWorkflow n'est dans les providers d'aucun module/;
     const screen = await renderApp(`${editor}?path=${SHIP_ORDER}`);
-    await expect.element(screen.getByText(said), SOON).toBeVisible();
+    const list = await openProblems(screen);
+    await expect.element(list.getByText(said), SOON).toBeVisible();
     await screen.unmount();
 
     worker.use(
@@ -270,7 +294,11 @@ describe("the problems of the file shown", () => {
     await expect
       .element(again.getByRole("heading", { name: "ship-order.workflow.ts", level: 1 }))
       .toBeVisible();
-    await expect.element(again.getByText(said)).not.toBeInTheDocument();
+    // Nothing left to count: the top bar says none.
+    await expect
+      .poll(() => again.getByRole("button", { name: /^Alertes et erreurs : / }).query())
+      .toBeNull();
+    expect(again.getByText(said).query()).toBeNull();
   });
 
   it("says that a version kept beside its workflow is an older one (K25)", async () => {

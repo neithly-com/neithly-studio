@@ -227,6 +227,41 @@ describe("the extensions of the instance", () => {
     expect((await install("1.1.0")).version).toBe("1.1.0");
   });
 
+  it("updates one imported before the key was its folder name in the folder it is in, so that the update is the one read", async () => {
+    const installed = temporary();
+    // The folder of an earlier import: named by the slug, not by the key.
+    const legacy = join(installed, "django");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, "extension.json"), JSON.stringify(django("1.0.0")));
+    writeFileSync(
+      join(legacy, ".source.json"),
+      JSON.stringify({
+        repository: "alice/extensions",
+        folder: "",
+        ref: "main",
+        commit: COMMIT,
+        installedAt: "2026-12-20T10:00:00.000Z",
+      }),
+    );
+    const { extensions, store } = service(
+      github({ "extension.json": JSON.stringify(django("1.0.1")) }).gitHub,
+      installed,
+    );
+    expect(store.find("alice--django")?.extension.version).toBe("1.0.0");
+
+    const item = await extensions.install({
+      repository: "alice/extensions",
+      folder: "",
+      ref: "v1.0.0",
+    });
+
+    expect(item.version).toBe("1.0.1");
+    expect(store.find("alice--django")?.extension.version).toBe("1.0.1");
+    // One folder holds it: no copy beside the old one that the store would leave out.
+    expect(existsSync(join(installed, "alice--django"))).toBe(false);
+    expect((await extensions.list()).extensions).toHaveLength(1);
+  });
+
   it("refuses the tool's own kinds, an id installed from another repository, a kind of the same name, and a folder with a link", async () => {
     const installed = temporary();
     const { gitHub } = github({
@@ -297,7 +332,7 @@ describe("the extensions of the instance", () => {
       name: "Basic Auth",
       version: "1.0.0",
       targets: ["nestjs"],
-      engines: { nocode: ">=2026.12.20" },
+      engines: { "neithly-studio": ">=2026.12.20" },
     });
     const install = (toolVersion?: string) =>
       service(
@@ -325,7 +360,7 @@ describe("the extensions of the instance", () => {
         name: "Basic Auth",
         version,
         targets: ["nestjs"],
-        ...(nocode === undefined ? {} : { engines: { nocode } }),
+        ...(nocode === undefined ? {} : { engines: { "neithly-studio": nocode } }),
       });
     const read = (toolVersion: string, earlier: Record<string, Record<string, string>>) => {
       const { asked, gitHub } = github(
@@ -419,7 +454,15 @@ describe("the extensions of the instance", () => {
     await used.install({ repository: "alice/extensions", folder: "", ref: "main" });
 
     await expect(used.remove("alice--django")).rejects.toMatchObject({ problem: "in_use" });
+    // A project the person does not reach holds it too, and is not named to them.
+    const refused = await used.remove("alice--django", new Set()).catch((error: Error) => error);
+    expect(refused).toMatchObject({ problem: "in_use" });
+    expect((refused as Error).message).toMatch(/not assigned to/);
+    expect((refused as Error).message).not.toContain(use.projectName);
     await expect(used.remove("nestjs")).rejects.toThrow(/No extension nestjs/);
+    await expect(used.remove("nestjs")).rejects.toMatchObject({
+      response: { problem: "no_such_extension", values: { slug: "nestjs" } },
+    });
 
     const { extensions, store, executor } = service(gitHub, installed);
     await extensions.remove("alice--django");

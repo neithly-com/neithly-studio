@@ -83,6 +83,21 @@ export function typeOf(schema: JsonSchema): string {
   return orOf(words);
 }
 
+/**
+ * A bound a schema asks for. `z.int()` writes those of a safe integer in the document, which say
+ * nothing of the value: an example started at -9007199254740991.
+ */
+function boundOf(schema: JsonSchema, key: string) {
+  const value = schema[key];
+  return typeof value === "number" && Math.abs(value) < Number.MAX_SAFE_INTEGER ? value : undefined;
+}
+
+/** The highest integer a schema takes, when it says one: `z.int().negative()` asks below 0. */
+function highestOf(schema: JsonSchema) {
+  const above = boundOf(schema, "exclusiveMaximum");
+  return boundOf(schema, "maximum") ?? (above === undefined ? undefined : above - 1);
+}
+
 /** What a schema asks of a value besides its type. */
 export function rulesOf(schema: JsonSchema): string[] {
   const rules: string[] = [];
@@ -94,8 +109,8 @@ export function rulesOf(schema: JsonSchema): string[] {
     );
   }
   const bound = (key: string, words: (value: number) => string) => {
-    const value = schema[key];
-    if (typeof value === "number") {
+    const value = boundOf(schema, key);
+    if (value !== undefined) {
       rules.push(words(value));
     }
   };
@@ -244,7 +259,8 @@ export function exampleOf(schema: JsonSchema, depth = 0): unknown {
     case "string":
       switch (schema.format) {
         case "uuid":
-          return "00000000-0000-0000-0000-000000000000";
+          // Of a version, not the nil one: a route that asks for a version refuses that.
+          return "00000000-0000-4000-8000-000000000000";
         case "date-time":
           return "2026-01-01T09:00:00Z";
         case "date":
@@ -259,7 +275,7 @@ export function exampleOf(schema: JsonSchema, depth = 0): unknown {
       }
     case "integer":
     case "number":
-      return typeof schema.minimum === "number" ? schema.minimum : 1;
+      return boundOf(schema, "minimum") ?? Math.min(1, highestOf(schema) ?? 1);
     case "boolean":
       return true;
     case "array":

@@ -1,4 +1,4 @@
-// The API keys of the preferences (ADR 0051): the list, the key shown once when it is made, and
+// The API keys of the account page (ADR 0051): the list, the key shown once when it is made, and
 // the revocation. The API's answers are those of MSW.
 import "./styles.css";
 import { http, HttpResponse } from "msw";
@@ -42,19 +42,36 @@ function keys() {
   return sent;
 }
 
-describe("the API keys of the preferences", () => {
-  it("lists them, makes a read only one and shows its text, and revokes one", async () => {
+describe("the API keys of the account", () => {
+  it("says that a key opens the whole API, and makes one that reads and writes by default", async () => {
     const sent = keys();
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
+    await expect
+      .element(screen.getByText(/ouvre toute l'API de l'outil, pas seulement le serveur MCP/))
+      .toBeVisible();
+    await screen.getByLabelText("Nom de la clé d'API").fill("Robot");
+    await screen.getByRole("button", { name: "Faire une clé d'API" }).click();
+    await expect.poll(() => sent).toEqual([{ name: "Robot", readOnly: false }]);
+  });
+
+  it("lists them, makes a read only one and shows its text until it is closed, and revokes one", async () => {
+    const sent = keys();
+    const screen = await renderApp("/account");
 
     await expect.element(screen.getByText("Laptop")).toBeVisible();
     await screen.getByLabelText("Nom de la clé d'API").fill("Assistant");
-    await screen.getByLabelText("Lecture seule").click();
+    // Read and write by default; the one other choice is read only.
+    await expect.element(screen.getByLabelText("Ce que la clé peut faire")).toHaveValue("write");
+    await screen.getByLabelText("Ce que la clé peut faire").selectOptions("read");
     await screen.getByRole("button", { name: "Faire une clé d'API" }).click();
 
     await expect.element(screen.getByText("nck_ghijklSECRET")).toBeVisible();
     expect(sent).toEqual([{ name: "Assistant", readOnly: true }]);
     await expect.element(screen.getByText("lecture seule")).toBeVisible();
+
+    // The box that shows the text closes by its cross, and the text does not come back.
+    await screen.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(screen.getByText("nck_ghijklSECRET")).not.toBeInTheDocument();
 
     await screen.getByRole("button", { name: "Révoquer la clé d'API Laptop" }).click();
     await expect.element(screen.getByText("Laptop")).not.toBeInTheDocument();

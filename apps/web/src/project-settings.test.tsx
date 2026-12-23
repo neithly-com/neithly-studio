@@ -11,10 +11,9 @@ import {
   getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
 import type { ApplicationsRead, Project, Repository } from "#src/api/generated/api.schemas";
-import { getPreferences } from "#src/lib/preferences";
 import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import { linkedRepository, LOCAL, localRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, optionsOf, pick, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000c1";
 
@@ -57,6 +56,118 @@ const worker = mockApi(getListProjectsMockHandler({ projects: [boutique] }));
 const settings = "/projects/boutique/settings";
 const repositoryTab = `${settings}?tab=repository`;
 
+/** The smallest PNG there is: 1 px, signature included. */
+const PNG_BYTES = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  ),
+  (character) => character.charCodeAt(0),
+);
+
+describe("the banner and the icon of a project, from its settings (R40)", () => {
+  /** The project as the server keeps it once an image is set or taken away. */
+  function serveImages() {
+    const sent: { kind: string; body: unknown }[] = [];
+    let state = { ...boutique };
+    worker.use(
+      getListProjectsMockHandler(() => ({ projects: [state] })),
+      http.put("*/projects/:projectId/images/:kind", async ({ request, params }) => {
+        sent.push({ kind: String(params.kind), body: await request.json() });
+        state = {
+          ...state,
+          [params.kind === "banner" ? "bannerImageAt" : "iconImageAt"]: "2026-12-21T10:00:00.000Z",
+        };
+        return HttpResponse.json(state);
+      }),
+      http.delete("*/projects/:projectId/images/:kind", ({ params }) => {
+        sent.push({ kind: String(params.kind), body: null });
+        state = {
+          ...state,
+          [params.kind === "banner" ? "bannerImageAt" : "iconImageAt"]: null,
+        };
+        return HttpResponse.json(state);
+      }),
+      // The bytes the address of the image gives: the page only needs it to answer.
+      http.get("*/projects/:projectId/images/:kind", () =>
+        HttpResponse.arrayBuffer(PNG_BYTES.buffer, { headers: { "content-type": "image/png" } }),
+      ),
+    );
+    return sent;
+  }
+  const png = () => new File([PNG_BYTES], "band.png", { type: "image/png" });
+
+  it("sets a banner image from the appearance, shows it, and takes it away", async () => {
+    const sent = serveImages();
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    await expect.element(card.getByText("Pas de bannière").first()).toBeVisible();
+
+    await card.getByLabelText("Choisir une image").first().upload(png());
+    await expect
+      .element(card.getByRole("img", { name: "Image de bannière du projet" }))
+      .toBeVisible();
+    expect(sent).toEqual([
+      {
+        kind: "banner",
+        body: { contentType: "image/png", data: btoa(String.fromCharCode(...PNG_BYTES)) },
+      },
+    ]);
+    // An image stands in for the colour: only its own actions remain.
+    expect(card.getByRole("group", { name: "Couleur de la bannière" }).elements()).toEqual([]);
+
+    await card.getByRole("button", { name: "Retirer l'image" }).click();
+    await expect.element(card.getByText("Pas de bannière").first()).toBeVisible();
+    expect(sent.at(-1)).toEqual({ kind: "banner", body: null });
+  });
+
+  it("sets an icon image that takes the place of the icon of the set", async () => {
+    const sent = serveImages();
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    await card.getByLabelText("Choisir une image").nth(1).upload(png());
+    await expect.element(card.getByRole("img", { name: "Image d'icône du projet" })).toBeVisible();
+    expect(sent.map((one) => one.kind)).toEqual(["icon"]);
+  });
+
+  it("refuses a file that is not an image, and one that is too large, before sending it", async () => {
+    const sent = serveImages();
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    const choose = card.getByLabelText("Choisir une image").nth(1);
+    await choose.upload(new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+    await expect
+      .element(card.getByText("Seule une image PNG, JPEG, WebP ou GIF est prise."))
+      .toBeVisible();
+    await choose.upload(new File([new Uint8Array(300 * 1024)], "big.png", { type: "image/png" }));
+    await expect
+      .element(card.getByText(/Cette image est trop grande : 256 KB au plus/))
+      .toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it("sets a colour for the banner from the appearance, since the page no longer has the button", async () => {
+    const sent: unknown[] = [];
+    let banner: Project["banner"] = null;
+    worker.use(
+      getListProjectsMockHandler(() => ({ projects: [{ ...boutique, banner }] })),
+      getRenameProjectMockHandler(async ({ request }) => {
+        const body = (await request.json()) as { banner: Project["banner"] };
+        sent.push(body);
+        banner = body.banner;
+        return { ...boutique, banner };
+      }),
+    );
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    await card
+      .getByRole("group", { name: "Couleur de la bannière" })
+      .getByRole("radio", { name: "Bleu" })
+      .click({ force: true });
+    await expect.element(card.getByRole("img", { name: "Bannière du projet, Bleu" })).toBeVisible();
+    expect(sent).toEqual([{ name: "Boutique", banner: "blue" }]);
+  });
+});
+
 describe("the settings of a project", () => {
   it("shows its parts in tabs, the general one first, each at its own address", async () => {
     const screen = await renderApp(settings);
@@ -67,7 +178,7 @@ describe("the settings of a project", () => {
         .getByRole("tab")
         .elements()
         .map((tab) => tab.textContent),
-    ).toEqual(["Général", "Éditeur", "Dépôt"]);
+    ).toEqual(["Général", "Dépôt", "Mise à jour"]);
     await expect
       .element(tabs.getByRole("tab", { name: "Général" }))
       .toHaveAttribute("aria-selected", "true");
@@ -88,36 +199,21 @@ describe("the settings of a project", () => {
     await screen.router.navigate({
       to: "/projects/$project/settings",
       params: { project: "boutique" },
-      search: { tab: "editor" },
+      search: { tab: "update" },
     });
     await expect
-      .element(tabs.getByRole("tab", { name: "Éditeur" }))
+      .element(tabs.getByRole("tab", { name: "Mise à jour" }))
       .toHaveAttribute("aria-selected", "true");
   });
 
-  it("chooses the view a workflow opens in on cards that draw each view", async () => {
+  // The code editor is set in the preferences, for every project: an address kept from the tab it
+  // had here opens the settings all the same.
+  it("opens the general tab for the address of the tab that moved to the preferences", async () => {
     const screen = await renderApp(`${settings}?tab=editor`);
-    const views = screen.getByRole("radiogroup", { name: "Vue par défaut d'un workflow" });
-    await expect.element(views).toBeVisible();
-    expect(
-      views
-        .getByRole("radio")
-        .elements()
-        .map((view) => view.textContent),
-    ).toEqual(["Organigramme", "Pile", "Code"]);
-    // The flowchart, the view of the editor until one is chosen.
-    await expect.element(views.getByRole("radio", { name: "Organigramme" })).toBeChecked();
-
-    await views.getByRole("radio", { name: "Code" }).click();
-
-    await expect.element(views.getByRole("radio", { name: "Code" })).toBeChecked();
-    await expect.element(views.getByRole("radio", { name: "Organigramme" })).not.toBeChecked();
-    expect(getPreferences().editorView).toBe("code");
+    await expect.element(screen.getByRole("form", { name: "Projet" })).toBeVisible();
     await expect
-      .element(views)
-      .toHaveAccessibleDescription(
-        "Gardée dans ce navigateur, pour tous les projets : la vue choisie dans l'éditeur la remplace.",
-      );
+      .element(screen.getByRole("tab", { name: "Général" }))
+      .toHaveAttribute("aria-selected", "true");
   });
 
   it("renames the project, its identifier fixed", async () => {
@@ -132,9 +228,10 @@ describe("the settings of a project", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Réglages du projet", level: 1 }))
       .toBeVisible();
-    await expect
-      .element(screen.getByText("L'identifiant ne change plus : il est dans les adresses."))
-      .toBeVisible();
+    // The identifier is said, not explained: everyone knows what an identifier is (R41).
+    expect(
+      screen.getByText("L'identifiant ne change plus : il est dans les adresses.").elements(),
+    ).toEqual([]);
 
     const name = screen.getByRole("textbox", { name: "Nom" }).first();
     await name.fill("Boutique en ligne");
@@ -186,10 +283,8 @@ describe("the settings of a project", () => {
     await userEvent.keyboard(",");
     const group = general.getByRole("combobox", { name: "Groupe" });
     // The groups of the other projects, to pick one, and a way to name another.
-    expect(
-      [...(group.element() as HTMLSelectElement).options].map((option) => option.text),
-    ).toEqual(["Aucun", "Interne", "Nouveau groupe…"]);
-    await group.selectOptions("Nouveau groupe…");
+    expect(await optionsOf(group)).toEqual(["Aucun", "Interne", "Nouveau groupe…"]);
+    await pick(group, "Nouveau groupe…");
     await general.getByRole("textbox", { name: "Nom du nouveau groupe" }).fill("Clients");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
@@ -231,7 +326,7 @@ describe("the settings of a project", () => {
     const group = general.getByRole("combobox", { name: "Groupe" });
     await expect.element(group).toHaveValue("Clients");
 
-    await group.selectOptions("Aucun");
+    await pick(group, "Aucun");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
@@ -325,6 +420,46 @@ describe("the settings of a project", () => {
     await expect.element(general.getByText("24 caractères au plus par tag")).toBeVisible();
     await expect.element(field).toHaveAttribute("aria-invalid", "true");
     expect(patches).toBe(0);
+  });
+
+  it("says a name another project has under its field, and does not save it", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          boutique,
+          { ...boutique, id: "0198f0b2-0000-7000-8000-0000000000fe", slug: "stock", name: "Stock" },
+        ],
+      }),
+    );
+    const screen = await renderApp(settings);
+    const name = screen.getByRole("textbox", { name: "Nom", exact: true });
+
+    await name.fill("stock");
+
+    await expect
+      .element(screen.getByText("Un projet s'appelle déjà « Stock » (identifiant stock)."))
+      .toBeVisible();
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    await expect.element(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  });
+
+  it("says under the name the refusal of a name the list does not show", async () => {
+    worker.use(
+      http.patch("*/projects/:projectId", () =>
+        HttpResponse.json(
+          { statusCode: 409, problem: "project_name_unavailable", message: "Taken" },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp(settings);
+    const name = screen.getByRole("textbox", { name: "Nom", exact: true });
+
+    await name.fill("Caché");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Un autre projet porte déjà ce nom.")).toBeVisible();
+    await expect.element(name).toHaveFocus();
   });
 
   it("refuses an empty name before asking", async () => {
@@ -476,6 +611,56 @@ describe("the settings of a project", () => {
 
     await expect.poll(() => screen.router.state.location.pathname).not.toBe(settings);
     expect(deleted).toBe(1);
+  });
+
+  describe("the download of its code, where its deletion sends to", () => {
+    const branch = (name: string) => ({ name, head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b" });
+    const open = async (branches: string[]) => {
+      worker.use(
+        getListProjectsMockHandler({
+          projects: [
+            {
+              ...boutique,
+              environments: boutique.environments.map((environment) =>
+                environment.id === LOCAL
+                  ? {
+                      ...environment,
+                      name: "Dev",
+                      slug: "dev",
+                      branch: "dev",
+                      deployedByTool: true,
+                    }
+                  : environment,
+              ),
+            },
+          ],
+        }),
+        http.get("*/projects/:projectId/repository", () =>
+          HttpResponse.json({
+            ...localRepository,
+            workspace: { defaultBranch: "main", branches: branches.map(branch) },
+          }),
+        ),
+      );
+      return renderApp(`${settings}?tab=repository`);
+    };
+
+    it("gives the branch Dev runs, beside the main one", async () => {
+      const screen = await open(["main", "dev"]);
+      await expect.element(screen.getByText("Branche principale : main")).toBeVisible();
+      const link = screen.getByRole("link", { name: "Télécharger le code de dev" });
+      await expect.element(link).toHaveAttribute("download");
+      const url = new URL(link.element().getAttribute("href")!, location.origin);
+      expect(url.pathname).toMatch(/\/repository\/archive$/);
+      expect(url.searchParams.get("branch")).toBe("dev");
+    });
+
+    it("gives the main branch when the repository has not that of Dev", async () => {
+      const screen = await open(["main"]);
+      await expect
+        .element(screen.getByRole("link", { name: "Télécharger le code de main" }))
+        .toBeVisible();
+    });
   });
 
   describe("what its deletion erases (L16)", () => {
@@ -683,6 +868,16 @@ describe("the settings of a project", () => {
       return sent;
     }
 
+    it("says when no application type matches what is typed in the type list", async () => {
+      serveRepository();
+      const screen = await renderApp(settings);
+      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
+
+      await dialog.getByRole("combobox", { name: "Type" }).fill("zzz");
+      await expect.element(screen.getByText("Rien ne correspond à « zzz ».")).toBeVisible();
+    });
+
     it("makes an application from its dialog: its folder from its name, the next free port, then the editor of its branch", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
@@ -692,23 +887,32 @@ describe("the settings of a project", () => {
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
       await expect.element(folder).toHaveValue("facturation");
-      await expect.element(dialog.getByText("Libre dans le dépôt")).toBeVisible();
       await expect
         .element(dialog.getByRole("textbox", { name: "Port en local" }))
         .toHaveValue("3002");
-      await expect.element(dialog.getByText("3000 et 3001 sont pris")).toBeVisible();
-      await expect.element(dialog.getByRole("combobox", { name: "Branche" })).toHaveValue("main");
-      await expect.element(dialog.getByRole("radio", { name: /^API \(NestJS\)/ })).toBeChecked();
-      await folder.fill("billing");
+      // A port another application listens on is said, not refused.
+      const port = dialog.getByRole("textbox", { name: "Port en local" });
+      await port.fill("3000");
+      await expect.element(dialog.getByText(/^Déjà le port de /)).toBeVisible();
       await expect
-        .element(dialog.getByText(/^Crée apps\/billing à partir du modèle d'API du projet\./))
-        .toBeVisible();
+        .element(dialog.getByRole("button", { name: "Créer l'application" }))
+        .toBeEnabled();
+      await port.fill("3002");
+      await expect.element(dialog.getByText(/^Déjà le port de /)).not.toBeInTheDocument();
+      await expect
+        .element(dialog.getByRole("button", { name: "Branche" }))
+        .toHaveTextContent("main");
+      await expect
+        .element(dialog.getByRole("combobox", { name: "Type" }))
+        .toHaveValue("API (NestJS)");
+      await folder.fill("billing");
       await dialog
         .getByRole("button", { name: "Revenir au dossier tiré du nom : apps/facturation" })
         .click();
       await expect.element(folder).toHaveValue("facturation");
       await folder.fill("billing");
-      await dialog.getByRole("combobox", { name: "Branche" }).selectOptions("feature");
+      await dialog.getByRole("button", { name: "Branche" }).click();
+      await screen.getByRole("option", { name: "feature" }).click();
       await dialog.getByRole("button", { name: "Créer l'application" }).click();
 
       await expect
@@ -727,24 +931,17 @@ describe("the settings of a project", () => {
       ]);
     });
 
-    it("makes a FastAPI application when the model of its extension is chosen, and says what it brings", async () => {
+    it("makes a FastAPI application when the model of its extension is chosen", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
-      const fastapi = dialog.getByRole("radio", { name: /^API \(FastAPI\)/ });
-      await fastapi.click();
-      await expect.element(fastapi).toBeChecked();
-      await expect
-        .element(dialog.getByRole("radio", { name: /^API \(NestJS\)/ }))
-        .not.toBeChecked();
-      await expect
-        .element(
-          dialog.getByText(/^Crée apps\/facturation à partir du modèle de l'extension FastAPI\./),
-        )
-        .toBeVisible();
+      const type = dialog.getByRole("combobox", { name: "Type" });
+      await type.click();
+      await screen.getByRole("option", { name: /^API \(FastAPI\)/ }).click();
+      await expect.element(type).toHaveValue("API (FastAPI)");
       await dialog.getByRole("button", { name: "Créer l'application" }).click();
 
       await expect
@@ -765,7 +962,12 @@ describe("the settings of a project", () => {
     it("says a folder taken, by an application or on the branch, and a name the server refuses", async () => {
       serveRepository(() =>
         HttpResponse.json(
-          { statusCode: 409, message: "The project has an application named Facturation" },
+          {
+            statusCode: 409,
+            problem: "application_name_taken",
+            message: "The project has an application named Facturation",
+            values: { name: "Facturation" },
+          },
           { status: 409 },
         ),
       );
@@ -822,10 +1024,13 @@ describe("the settings of a project", () => {
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
-      const branch = dialog.getByRole("combobox", { name: "Branche" });
+      const branch = dialog.getByRole("button", { name: "Branche" });
 
-      await expect.element(branch).toHaveValue("feature");
-      await expect.element(dialog.getByRole("option", { name: "main (protégée)" })).toBeDisabled();
+      await expect.element(branch).toHaveTextContent("feature");
+      await branch.click();
+      await expect
+        .element(screen.getByRole("option", { name: /^main,/ }))
+        .toHaveAttribute("aria-disabled", "true");
     });
 
     it("says when every branch is protected, and creates nothing", async () => {
@@ -902,7 +1107,7 @@ describe("the repository of a project", () => {
     );
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
-    const table = section.getByRole("table", { name: "Branches des environnements" });
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
     const productionRow = table.getByRole("row").filter({ hasText: "Production" });
     await expect.element(productionRow.getByText("main", { exact: true })).toBeVisible();
     await section.getByRole("textbox", { name: "Branche principale" }).fill("trunk");
@@ -959,11 +1164,24 @@ describe("the repository of a project", () => {
     await section
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/boutique.git");
-    await section.getByLabelText("Jeton d'accès").fill("ghp_a-token-3f9a");
+    // The token is given once, in a dialog: the form says it is given, never what it is.
+    await section.getByRole("button", { name: "Indiquer le jeton" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Indiquer le jeton d'accès" });
+    await dialog.getByLabelText("Jeton d'accès").fill("ghp_a-token-3f9a");
+    await dialog.getByRole("button", { name: "Valider" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .element(section.getByText("Jeton indiqué : il ne sera plus affiché."))
+      .toBeVisible();
+    expect(document.body.innerHTML).not.toContain("ghp_a-token-3f9a");
     await section.getByRole("button", { name: "Relier le dépôt" }).click();
 
     await expect.element(section.getByText("https://github.com/equipe/boutique.git")).toBeVisible();
     await expect.element(section.getByText("3f9a")).toBeVisible();
+    // The remote is asked whether it answers with the token.
+    await expect
+      .element(section.getByText("Connecté : le dépôt répond avec ce jeton."))
+      .toBeVisible();
     // The state of the project, in the header, says no more that the code has no remote.
     await expect
       .element(screen.getByRole("link", { name: /^Sans dépôt distant : / }))
@@ -978,6 +1196,72 @@ describe("the repository of a project", () => {
     expect(sent).toEqual([
       { url: "https://github.com/equipe/boutique.git", token: "ghp_a-token-3f9a" },
     ]);
+  });
+
+  it("says which right the token lacks when the workflow file is refused", async () => {
+    worker.use(
+      repositoryOf(localRepository),
+      http.put("*/projects/:projectId/repository/remote", () =>
+        HttpResponse.json(
+          { statusCode: 424, problem: "remote_workflows", message: "workflows" },
+          { status: 424 },
+        ),
+      ),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    await section
+      .getByRole("textbox", { name: "Adresse du dépôt" })
+      .fill("https://github.com/equipe/boutique.git");
+    await section.getByRole("button", { name: "Relier le dépôt" }).click();
+    await expect.element(section.getByText(/ajoutez « Workflows »/)).toBeVisible();
+  });
+
+  it("offers the CI of the host of the address, and asks for it once ticked", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      repositoryOf(localRepository),
+      http.put("*/projects/:projectId/repository/remote", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(linkedRepository);
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    const address = section.getByRole("textbox", { name: "Adresse du dépôt" });
+    await address.fill("https://git.example.test/equipe/boutique.git");
+    await expect.element(section.getByRole("checkbox")).not.toBeInTheDocument();
+    await address.fill("https://gitlab.com/equipe/boutique.git");
+    await expect
+      .element(section.getByRole("checkbox", { name: "Ajouter une CI (GitLab CI)" }))
+      .not.toBeChecked();
+    await address.fill("https://github.com/equipe/boutique.git");
+    await section.getByRole("checkbox", { name: "Ajouter une CI (GitHub Actions)" }).click();
+    await section.getByRole("button", { name: "Relier le dépôt" }).click();
+    await expect.element(section.getByText("https://github.com/equipe/boutique.git")).toBeVisible();
+    expect(sent).toEqual([{ url: "https://github.com/equipe/boutique.git", ci: "github" }]);
+  });
+
+  it("unlinks the repository once confirmed", async () => {
+    let calls = 0;
+    worker.use(
+      repositoryOf(linkedRepository),
+      http.delete("*/projects/:projectId/repository/remote", () => {
+        calls += 1;
+        return HttpResponse.json(localRepository);
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    await section.getByRole("button", { name: "Délier le dépôt" }).click();
+    const dialog = screen.getByRole("alertdialog", { name: "Délier le dépôt ?" });
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(calls).toBe(0);
+    await section.getByRole("button", { name: "Délier le dépôt" }).click();
+    await dialog.getByRole("button", { name: "Délier", exact: true }).click();
+    await expect.element(section.getByRole("button", { name: "Relier le dépôt" })).toBeVisible();
+    expect(calls).toBe(1);
   });
 
   it("says why the remote is refused: not empty", async () => {
@@ -1003,11 +1287,11 @@ describe("the repository of a project", () => {
       );
   });
 
-  it("asks a token for the pull requests of GitHub too, and only the push elsewhere (ADR 0029)", async () => {
+  it("asks the token for the rights of the host of the address (ADR 0029)", async () => {
     const push =
       "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre. Il est chiffré, et ne revient jamais à la page.";
     const github =
-      "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur GitHub, un jeton à grain fin avec « Contents » et « Pull requests » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.";
+      "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.";
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     await section
@@ -1023,7 +1307,7 @@ describe("the repository of a project", () => {
     await expect
       .element(token)
       .toHaveAccessibleDescription(
-        "Droits nécessaires : lire et pousser sur ce dépôt, et ses merge requests. Sur GitLab, un jeton avec la portée « api » ; un jeton de projet la limite à ce dépôt, avec un rôle qui peut fusionner dans ses branches protégées. Il est chiffré, et ne revient jamais à la page.",
+        "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitLab, un jeton avec les portées « read_api » et « write_repository ». Il est chiffré, et ne revient jamais à la page.",
       );
     // Any other host is known once linked: the push alone until then.
     await address.fill("https://git.example.com/equipe/boutique.git");
@@ -1035,7 +1319,7 @@ describe("the repository of a project", () => {
     const linked = await renderApp(repositoryTab);
     await linked.getByRole("button", { name: "Remplacer le jeton" }).click();
     await expect
-      .element(linked.getByLabelText("Nouveau jeton"))
+      .element(linked.getByRole("dialog").getByLabelText("Jeton d'accès"))
       .toHaveAccessibleDescription(github);
     await linked.unmount();
 
@@ -1048,10 +1332,57 @@ describe("the repository of a project", () => {
     const forgejo = await renderApp(repositoryTab);
     await forgejo.getByRole("button", { name: "Remplacer le jeton" }).click();
     await expect
-      .element(forgejo.getByLabelText("Nouveau jeton"))
+      .element(forgejo.getByRole("dialog").getByLabelText("Jeton d'accès"))
       .toHaveAccessibleDescription(
-        "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur Forgejo, un jeton avec la portée « repository » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.",
+        "Droits nécessaires : lire et pousser sur ce dépôt. Sur Forgejo, un jeton avec la portée « repository » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.",
       );
+  });
+
+  it("says whether the remote answers with its token, and asks again on demand (#546)", async () => {
+    let state = "auth";
+    worker.use(
+      repositoryOf(linkedRepository),
+      http.get("*/projects/:projectId/repository/connection", () =>
+        HttpResponse.json({ state, checkedAt: "2026-12-21T08:00:00.000Z" }),
+      ),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    await expect
+      .element(section.getByText("Le dépôt refuse le jeton : remplacez-le."))
+      .toBeVisible();
+    state = "unreachable";
+    await section.getByRole("button", { name: "Vérifier la connexion à nouveau" }).click();
+    await expect
+      .element(
+        section.getByText("Le dépôt ne répond pas : vérifiez son adresse, ou réessayez plus tard."),
+      )
+      .toBeVisible();
+    state = "connected";
+    await section.getByRole("button", { name: "Vérifier la connexion à nouveau" }).click();
+    await expect
+      .element(section.getByText("Connecté : le dépôt répond avec ce jeton."))
+      .toBeVisible();
+  });
+
+  it("says when the connection cannot be checked, the execution server down", async () => {
+    worker.use(
+      repositoryOf(linkedRepository),
+      http.get("*/projects/:projectId/repository/connection", () =>
+        HttpResponse.json(
+          { statusCode: 503, problem: "executor_unavailable", message: "down" },
+          { status: 503 },
+        ),
+      ),
+    );
+    const screen = await renderApp(repositoryTab);
+    await expect
+      .element(
+        screen.getByText(
+          "La connexion n'a pas pu être vérifiée : le serveur d'exécution ne répond pas.",
+        ),
+      )
+      .toBeVisible();
   });
 
   it("replaces the token, and says when the remote refuses the new one", async () => {
@@ -1074,20 +1405,21 @@ describe("the repository of a project", () => {
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     await section.getByRole("button", { name: "Remplacer le jeton" }).click();
-    await section.getByLabelText("Nouveau jeton").fill("ghp_wrong-0000");
-    await section.getByRole("button", { name: "Remplacer", exact: true }).click();
+    const dialog = screen.getByRole("dialog", { name: "Remplacer le jeton" });
+    await dialog.getByLabelText("Jeton d'accès").fill("ghp_wrong-0000");
+    await dialog.getByRole("button", { name: "Valider" }).click();
     await expect
-      .element(section.getByRole("alert"))
+      .element(dialog.getByRole("alert"))
       .toHaveTextContent(
         "Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
       );
-    await section.getByLabelText("Nouveau jeton").fill("ghp_right-77aa");
-    await section.getByRole("button", { name: "Remplacer", exact: true }).click();
+    await dialog.getByLabelText("Jeton d'accès").fill("ghp_right-77aa");
+    await dialog.getByRole("button", { name: "Valider" }).click();
     await expect.element(section.getByText("77aa")).toBeVisible();
-    await expect.element(section.getByLabelText("Nouveau jeton")).not.toBeInTheDocument();
+    await expect.element(dialog).not.toBeInTheDocument();
   });
 
-  it("says what serves the remote, and where its merge requests are made (ADR 0029)", async () => {
+  it("says what serves the remote (ADR 0029)", async () => {
     const hostOf = (host: NonNullable<Repository["remote"]>["host"]) => ({
       ...linkedRepository,
       remote: { ...linkedRepository.remote!, host },
@@ -1097,39 +1429,27 @@ describe("the repository of a project", () => {
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     const host = section.getByRole("definition").filter({ hasText: /^GitHub ·/ });
-    await expect
-      .element(host)
-      .toHaveTextContent(
-        "GitHub · reconnu Ses demandes de fusion sont celles de GitHub : l'outil les lit, les ouvre et les fusionne là-bas.",
-      );
+    await expect.element(host).toHaveTextContent("GitHub · reconnu");
     await screen.unmount();
 
     repository = hostOf({ kind: "gitlab", chosen: false });
     const gitlab = await renderApp(repositoryTab);
     await expect
       .element(gitlab.getByRole("definition").filter({ hasText: /^GitLab ·/ }))
-      .toHaveTextContent(
-        "GitLab · reconnu Ses demandes de fusion sont celles de GitLab : l'outil les lit, les ouvre et les fusionne là-bas.",
-      );
+      .toHaveTextContent("GitLab · reconnu");
     await gitlab.unmount();
 
     repository = hostOf({ kind: "git", chosen: true });
     const again = await renderApp(repositoryTab);
     const git = again.getByRole("definition").filter({ hasText: /^Serveur git/ });
-    await expect
-      .element(git)
-      .toHaveTextContent(
-        "Serveur git sans interface · choisi L'outil tient ses demandes de fusion, puis pousse la branche fusionnée.",
-      );
+    await expect.element(git).toHaveTextContent("Serveur git sans interface · choisi");
     await again.unmount();
 
-    // Not reached at the link: recognized at its first merge request, or by hand.
+    // Not reached at the link: said as such, to correct by hand.
     repository = hostOf(null);
     const unknown = await renderApp(repositoryTab);
     await expect
-      .element(
-        unknown.getByText("Pas encore reconnu : il le sera à sa première demande de fusion."),
-      )
+      .element(unknown.getByText("Pas encore reconnu : corrigez-le à la main."))
       .toBeVisible();
   });
 
@@ -1159,8 +1479,7 @@ describe("the repository of a project", () => {
     await choice.selectOptions("Gitea");
     await section.getByRole("button", { name: "Enregistrer l'hébergeur" }).click();
 
-    const gitea =
-      "Gitea · choisi Ses demandes de fusion sont celles de Gitea : l'outil les lit, les ouvre et les fusionne là-bas.";
+    const gitea = "Gitea · choisi";
     await expect
       .element(section.getByRole("definition").filter({ hasText: /^Gitea ·/ }))
       .toHaveTextContent(gitea);
@@ -1192,8 +1511,7 @@ describe("the repository of a project", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    const section = screen.getByRole("region", { name: "Dépôt" });
-    const form = section.getByRole("form", { name: "Convention des commits" });
+    const form = screen.getByRole("form", { name: "Convention des commits" });
     await expect
       .element(form.getByRole("button", { name: "Aucune" }))
       .toHaveAttribute("aria-pressed", "true");

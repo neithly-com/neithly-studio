@@ -30,7 +30,61 @@ const SETTLE = "apps/api/src/orders/workflows/settle-order.workflow.ts";
 const RESERVE = "apps/api/src/orders/workflows/reserve-stock.workflow.ts";
 /** A loop that repeats while a condition holds, a step's result assigned in it (J36). */
 const REMIND = "apps/api/src/orders/workflows/remind-order.workflow.ts";
+/** A switch of three cases: two labels sharing a case, a case that fails, a default that goes on. */
+const SORT = "apps/api/src/orders/workflows/sort-order.workflow.ts";
+/** A step written in code that refuses before it writes: its refusals are rows, not code. */
+const BOOK = "apps/lending/src/reserve-item.workflow.ts";
 const files: Record<string, string> = {
+  [BOOK]: `import { BadRequestException, ConflictException, Inject } from "@nestjs/common";
+import { type Db, ordersTable } from "@repo/db";
+import { Step } from "@repo/workflow";
+import { eq } from "drizzle-orm";
+
+import { Workflow } from "#src/workflows/workflow.decorator";
+import { WORKFLOW_DB } from "#src/workflows/workflows.module";
+
+@Workflow({ slug: "reserve-item", trigger: { type: "manual" } })
+export class ReserveItemWorkflow {
+  constructor(@Inject(WORKFLOW_DB) private readonly db: Db) {}
+
+  async run(input: { itemId: string; endDate: string; startDate: string }) {
+    return await this.book(input);
+  }
+
+  @Step({ transactional: true })
+  async book(input: { itemId: string; endDate: string; startDate: string }) {
+    if (input.endDate < input.startDate) throw new BadRequestException("End date is before start date");
+    const clash = await this.db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.id, input.itemId));
+    if (clash.length > 0) throw new ConflictException("Item already reserved for these dates");
+    const [row] = await this.db.insert(ordersTable).values({ id: input.itemId }).returning();
+    return { id: row?.id };
+  }
+}
+`,
+  [SORT]: `import { sleep, Step, Workflow, WorkflowError } from "@repo/workflow";
+
+@Workflow({ slug: "sort-order", trigger: { type: "manual" } })
+export class SortOrderWorkflow {
+  async run(input: { kind: string }) {
+    switch (input.kind) {
+      case "express":
+      case "priority":
+        await this.rush(input.kind);
+        break;
+      case "gift":
+        throw new WorkflowError(422, "No gifts");
+      default:
+        await sleep("1h", { key: "wait" });
+    }
+    await this.rush("done");
+  }
+
+  @Step()
+  async rush(kind: string) {
+    return kind;
+  }
+}
+`,
   [RESERVE]: `import { Inject } from "@nestjs/common";
 import { type Db, orderItemsTable, ordersTable } from "@repo/db";
 import { emit, Step, WorkflowError } from "@repo/workflow";
@@ -419,6 +473,38 @@ describe("the organigramme of a workflow", () => {
     await expect.element(organigram.getByRole("button", { name: /^pause Dormir/ })).toBeVisible();
   });
 
+  it("draws a switch as one branch per case, a case with several labels as one", async () => {
+    setPreferences({ editorView: "organigram" });
+    const screen = await open(SORT);
+    const organigram = screen.getByRole("group", { name: "Organigramme de sort-order" });
+
+    await expect
+      .element(organigram.getByRole("button", { name: /^Selon input\.kind/ }))
+      .toBeVisible();
+    const cases = organigram.getByRole("group", { name: /^Branches de Selon/ });
+    await expect.element(cases).toBeVisible();
+    for (const name of ['"express", "priority"', '"gift"', "par défaut"]) {
+      await expect.element(cases.getByText(name, { exact: true })).toBeVisible();
+    }
+    await expect.element(organigram.getByRole("button", { name: /^rush / }).first()).toBeVisible();
+    await expect.element(organigram.getByRole("button", { name: /^wait Dormir/ })).toBeVisible();
+    await expect.element(organigram.getByRole("button", { name: /^Échouer 422/ })).toBeVisible();
+  });
+
+  it("lists the cases of a switch in the pile, each with its steps", async () => {
+    setPreferences({ editorView: "pile" });
+    const screen = await open(SORT);
+    const pile = screen.getByRole("list", { name: "Pile de sort-order" });
+
+    await expect
+      .element(pile.getByRole("button", { name: /^Selon selon input\.kind/ }))
+      .toBeVisible();
+    await expect.element(pile.getByText('"express", "priority"', { exact: true })).toBeVisible();
+    await expect.element(pile.getByText("par défaut", { exact: true })).toBeVisible();
+    await expect.element(pile.getByRole("button", { name: /wait Dormir/ })).toBeVisible();
+    await expect.element(pile.getByRole("button", { name: /Échouer 422/ })).toBeVisible();
+  });
+
   it("draws a workflow written as plain code: a try, a group, the event by its definition", async () => {
     setPreferences({ editorView: "organigram" });
     const screen = await open(QUOTE);
@@ -596,6 +682,32 @@ describe("the actions of a step in the organigramme", () => {
     await expect.element(summary).toBeVisible();
     await chevron.click();
     await expect.element(actions).toBeVisible();
+  });
+
+  it("draws the refusals of a step written in code as rows of their own, the condition first", async () => {
+    setPreferences({ editorView: "organigram" });
+    const screen = await open(BOOK);
+    const chart = screen.getByRole("group", { name: "Organigramme de reserve-item" });
+    await chart.getByRole("button", { name: /^Déplier les actions de book/ }).click();
+    const actions = chart.getByRole("list", { name: "Actions de book" });
+    // No « Code » left in it: each check is a row, red, and says what it does.
+    await expect
+      .element(
+        actions.getByRole("button", {
+          name: "Si input.endDate < input.startDate · Échouer 400 « End date is before start date »",
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        actions.getByRole("button", {
+          name: "Si clash.length > 0 · Échouer 409 « Item already reserved for these dates »",
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    expect(actions.getByRole("button", { name: /^Code/ }).elements()).toHaveLength(0);
   });
 
   it("opens the drawer of the step on an action chosen from its box, its code under the pointer", async () => {

@@ -34,6 +34,8 @@ import { listOf } from "#src/lib/format";
 export interface CodeTarget {
   line: number;
   character: number;
+  /** The last line of a range of whole lines to select, from `line`: a link to several lines. */
+  endLine?: number;
 }
 
 /** The most places left to write by hand that are named. */
@@ -57,6 +59,9 @@ const byPlace = (path: string) => (a: CodeLocation, b: CodeLocation) =>
   a.path.localeCompare(b.path) ||
   a.range.start.line - b.range.start.line ||
   a.range.start.character - b.range.start.character;
+
+/** Said by a rename that found the file changed under it, so that its caller may ask again. */
+const TYPED_MEANWHILE = Symbol("typed meanwhile");
 
 export function useCodeCommands({
   projectId,
@@ -153,12 +158,12 @@ export function useCodeCommands({
    * changes. A name others may read is looked for in the whole branch, and what TypeScript refuses
    * after the rename is renamed too (follow-rename.ts).
    */
-  const renameTo = async (
+  const renameOnce = async (
     handle: FileEditorHandle,
     position: Position,
     name: string,
     next: string,
-  ): Promise<string | undefined> => {
+  ): Promise<string | undefined | typeof TYPED_MEANWHILE> => {
     if (!isIdentifier(next)) {
       return t("code.notAName", { name: next });
     }
@@ -201,7 +206,7 @@ export function useCodeCommands({
           : t("code.otherUnread", { path: made.unread, name });
       }
       // Typed while TypeScript answered: the places it gave are no longer those.
-      if (handle.text() !== text) return t("code.typedMeanwhile", { name });
+      if (handle.text() !== text) return TYPED_MEANWHILE;
       for (const [other, content] of made.texts) {
         if (other === path) continue;
         const { text: was, base, baseSha, previous } = others.get(other)!;
@@ -269,6 +274,16 @@ export function useCodeCommands({
     }
   };
 
+  const renameTo = async (
+    handle: FileEditorHandle,
+    position: Position,
+    name: string,
+    next: string,
+  ) => {
+    const done = await renameOnce(handle, position, name, next);
+    return done === TYPED_MEANWHILE ? t("code.typedMeanwhile", { name }) : done;
+  };
+
   const rename = async () => {
     if (readOnly !== undefined) {
       setNotice(t("code.renameReadOnly", { reason: readOnly }));
@@ -318,11 +333,22 @@ export function useCodeCommands({
    * the code (the form of a table): why it did not, which that view says, or nothing. `name` is the
    * name that view read there: a text changed since is not renamed by a guess.
    */
-  const renameAt = async (offset: number, name: string, next: string) => {
+  const renameAt = async (
+    offset: number,
+    name: string,
+    next: string,
+    /**
+     * What to do when TypeScript does not link the name (no dependencies installed, a type it
+     * cannot read, a text it has not read yet): the view renames it in its file alone, rather than
+     * keeping a name the code does not hold.
+     */
+    unlinked?: () => Promise<string | undefined>,
+  ) => {
     if (readOnly !== undefined) return t("code.renameReadOnly", { reason: readOnly });
     const handle = editor.current;
     if (!handle) return t("code.codeReading");
     if (server !== "ready") {
+      if (unlinked) return unlinked();
       return server === "none" ? t("code.notRenamedHere") : t("code.notReady");
     }
     setNotice(undefined);
@@ -334,28 +360,46 @@ export function useCodeCommands({
     const range =
       answer && "start" in answer ? answer : answer && "range" in answer ? answer.range : undefined;
     if (!range || textAt(text, range) !== name) {
+      if (unlinked) return unlinked();
       return t("code.renameInCode", { name });
     }
-    return renameTo(handle, position, name, next);
+    const done = await renameOnce(handle, position, name, next);
+    if (done !== TYPED_MEANWHILE) return done;
+    // The file changed while TypeScript answered, most often the type of the field chosen right after
+    // its name was typed (G18): asked again once on the text as it is now, rather than leaving the
+    // form with a name the code does not hold.
+    const again = handle.text();
+    const place = positionIn(again, offset);
+    const asked = await handle.ask<PrepareRename | null>("textDocument/prepareRename", {
+      position: place,
+    });
+    const found =
+      asked && "start" in asked ? asked : asked && "range" in asked ? asked.range : undefined;
+    if (!found || textAt(again, found) !== name) {
+      return unlinked ? unlinked() : t("code.typedMeanwhile", { name });
+    }
+    return renameTo(handle, place, name, next);
   };
 
-  const format = async () => {
+  /** Formats the file; `onSave`: before Ctrl S saves it, where a file that is not formatted, or already is, says nothing. */
+  const format = async (onSave = false) => {
     const handle = editor.current;
     if (!handle) return;
     if (readOnly !== undefined) {
-      setNotice(t("code.formatReadOnly", { reason: readOnly }));
+      if (!onSave) setNotice(t("code.formatReadOnly", { reason: readOnly }));
       return;
     }
     if (!formats) {
-      setNotice(t("code.onlyTypeScript"));
+      if (!onSave) setNotice(t("code.onlyTypeScript"));
       return;
     }
     setBusy(true);
     try {
       const content = handle.text();
       const formatted = await formatRepositoryFile(projectId, { branch, path, content });
-      if (formatted.content === content) setNotice(t("code.alreadyFormatted"));
-      else {
+      if (formatted.content === content) {
+        if (!onSave) setNotice(t("code.alreadyFormatted"));
+      } else {
         handle.replace(formatted.content);
         setNotice(undefined);
       }
@@ -382,6 +426,8 @@ export function useCodeCommands({
 
   return {
     run,
+    /** Formats the file before Ctrl S saves it (option « Format when saving »). */
+    formatBeforeSave: () => format(true),
     busy,
     notice,
     clearNotice: () => setNotice(undefined),

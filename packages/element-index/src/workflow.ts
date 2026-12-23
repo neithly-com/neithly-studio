@@ -1,6 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { appAddressOf, shownAddress } from "./app-address";
 import { dbOperationOf, dbQueryOf, dbSyntaxOf, plainReturn } from "./database";
+import { markMissingRows } from "./missing-rows";
 import {
   argumentsOf,
   awaited,
@@ -11,18 +13,21 @@ import {
   initializerOf,
   returnedValue,
   type Source,
+  switchCases,
 } from "./syntax";
 import type {
   CodeOption,
   HttpRequest,
   KeyedNode,
   Location,
+  NodeCall,
   OutlineNode,
   Reference,
   StepAction,
   StepInput,
   StepInputs,
   StepParameter,
+  SwitchCase,
   Trigger,
 } from "./types";
 import { fieldsOrCode, valueOf } from "./values";
@@ -32,17 +37,31 @@ import { fieldsOrCode, valueOf } from "./values";
  * other way of writing it, and a call to the engine's own context is code to it.
  */
 export const ENGINE_MODULE = "@repo/workflow";
-const PRIMITIVES = new Set(["step", "sleep", "waitFor", "emit", "rollback", "group"]);
+/** The nodes of the extensions of an application, as the tool lists them in it (ADR 0051). */
+export const EXTENSIONS_MODULE = "#src/extensions";
+const PRIMITIVES = new Set([
+  "step",
+  "sleep",
+  "waitFor",
+  "emit",
+  "launch",
+  "lock",
+  "rollback",
+  "group",
+  "transaction",
+]);
 
 /**
- * Where the code is, as keys go: under a group, with what numbers a key that comes back. Static
+ * Where the code is, as keys go: under a group or a transaction, with what numbers a key that comes back. Static
  * numbering follows the engine's along one path of the code; a loop counts one turn.
  */
 interface Place {
   prefix: string;
   counts: Map<string, number>;
-  /** The key of the group whose function this is: a return in it leaves the group. */
+  /** The key of the group or transaction whose function this is: a return in it leaves it. */
   group?: string;
+  /** Whether that is a transaction. */
+  transaction?: boolean;
 }
 
 const rootPlace = (): Place => ({ prefix: "", counts: new Map() });
@@ -232,8 +251,58 @@ function calledIn(statement: SyntaxNode): SyntaxNode | undefined {
   return call?.name === "CallExpression" ? call : undefined;
 }
 
-/** What a body does, read from its calls: an HTTP call, a function, or code. */
-function workOf(body: SyntaxNode | undefined | null, source: Source) {
+/**
+ * What a call to a node of an extension runs: `BasicAuth.hashPassword({ … })`, or
+ * `runExtensionNode("neithly-com--basic-auth", "hash-password", { … })`; none for another call.
+ */
+export function nodeCallOf(
+  call: SyntaxNode,
+  source: Source,
+  imports: Record<string, string>,
+): NodeCall | undefined {
+  const callee = source.path(calleeOf(call));
+  const [object, name] = callee ?? [];
+  if (object === undefined || imports[object] !== EXTENSIONS_MODULE) return undefined;
+  const args = argumentsOf(call);
+  if (callee?.length === 2 && name !== undefined && !NOT_NODES.has(object)) {
+    return {
+      at: source.at(call),
+      calls: { object, function: name },
+      ...(args[0] ? { input: fieldsOrCode(args[0], source) } : {}),
+    };
+  }
+  if (callee?.length !== 1 || object !== "runExtensionNode") return undefined;
+  const [extension, node] = [source.string(args[0]), source.string(args[1])];
+  return {
+    at: source.at(call),
+    ...(extension === undefined ? {} : { extension }),
+    ...(node === undefined ? {} : { node }),
+    ...(args[2] ? { input: fieldsOrCode(args[2], source) } : {}),
+  };
+}
+
+/** What `src/extensions.ts` exports that is no extension: its lists. */
+const NOT_NODES = new Set(["EXTENSIONS", "EXTENSION_SERVICES"]);
+
+/**
+ * Whether a body only gives or runs one expression: a form of the node it calls would hide any
+ * other statement, a check of what the node gave or a second call.
+ */
+function saysOneThing(body: SyntaxNode) {
+  if (body.name !== "Block") return true;
+  const [statement, ...rest] = children(body);
+  return (
+    rest.length === 0 &&
+    (statement?.name === "ReturnStatement" || statement?.name === "ExpressionStatement")
+  );
+}
+
+/** What a body does, read from its calls: an HTTP call, a function, or code, a node's among it. */
+function workOf(
+  body: SyntaxNode | undefined | null,
+  source: Source,
+  imports: Record<string, string>,
+) {
   if (!body) return { does: "code" as const };
   const calls = findAll(body, (node) => node.name === "CallExpression");
   for (const call of calls) {
@@ -242,12 +311,18 @@ function workOf(body: SyntaxNode | undefined | null, source: Source) {
       const given = argumentsOf(call)[0];
       const options = source.options(given);
       const method = source.string(options.get("method"));
-      const url = source.pattern(options.get("url"));
+      const address = options.get("url");
+      const url = shownAddress(address && source.of(address)) ?? source.pattern(address);
       return {
         does: "http" as const,
         detail: [method, url].filter(Boolean).join(" ") || undefined,
         request: requestOf(source.at(call), given, options, source),
       };
+    }
+    const node = nodeCallOf(call, source, imports);
+    if (node) {
+      const others = calls.filter((each) => nodeCallOf(each, source, imports)).length > 1;
+      return { does: "code" as const, ...(others || !saysOneThing(body) ? {} : { node }) };
     }
     // A block the generator calls: `sendInvoiceBlock.run(…)`.
     if (callee?.length === 2 && callee[1] === "run") {
@@ -272,6 +347,7 @@ function requestOf(
   const method = options.get("method");
   const methodName = source.string(method);
   const url = options.get("url");
+  const app = url && appAddressOf(source.of(url));
   const headers = options.get("headers");
   const body = options.get("body");
   return {
@@ -279,6 +355,7 @@ function requestOf(
     ...(methodName === undefined ? {} : { method: methodName }),
     ...(method && methodName === undefined ? { methodCode: source.of(method).trim() } : {}),
     ...(url ? { url: valueOf(url, source) } : {}),
+    ...(app ? { application: app } : {}),
     ...(headers ? { headers: fieldsOrCode(headers, source) } : {}),
     ...(body
       ? {
@@ -292,8 +369,8 @@ function requestOf(
 }
 
 /** What a step's function does, read from the calls in its body. */
-function stepWork(fn: SyntaxNode | undefined, source: Source) {
-  return workOf(functionParts(fn, source)?.body, source);
+function stepWork(fn: SyntaxNode | undefined, source: Source, imports: Record<string, string>) {
+  return workOf(functionParts(fn, source)?.body, source, imports);
 }
 
 /** `onFailure: { action: "skip", value }`: the value the run goes on with, as written. */
@@ -345,6 +422,9 @@ function plainOrNot(node: OutlineNode, at: Location): OutlineNode {
     return { kind: "code", at };
   }
   if (node.kind === "for" && onlyCode(node.body)) return { kind: "code", at };
+  if (node.kind === "switch" && onlyCode(...node.cases.map((one) => one.body))) {
+    return { kind: "code", at };
+  }
   if (node.kind === "try" && onlyCode(node.try, node.catch, node.finally)) {
     return { kind: "code", at };
   }
@@ -360,7 +440,7 @@ function assigned(node: SyntaxNode | null | undefined) {
  * The condition of a `for` with its three parts: the expression before its last `;`, none when it
  * has none (`for (;;)`, `for (let i = 0; ; i++)`). A declaration holds its own `;`.
  */
-function forCondition(spec: SyntaxNode | null) {
+export function forCondition(spec: SyntaxNode | null) {
   const parts: SyntaxNode[] = [];
   for (let part = spec?.firstChild; part; part = part.nextSibling) {
     if (!part.name.endsWith("Comment")) parts.push(part);
@@ -371,7 +451,7 @@ function forCondition(spec: SyntaxNode | null) {
 }
 
 /** The condition of a `while` or a `do … while`: what its parentheses hold. */
-function parenthesized(node: SyntaxNode) {
+export function parenthesized(node: SyntaxNode) {
   const inner = node.getChild("ParenthesizedExpression")?.firstChild?.nextSibling;
   return inner && inner.name !== ")" ? inner : undefined;
 }
@@ -383,6 +463,14 @@ function keyPattern(fn: SyntaxNode | undefined, source: Source) {
   return pattern?.replaceAll(/\$\{[^}]*\}/g, "*");
 }
 
+/** What ends a case of a switch: nothing after it runs, or the switch is left. */
+export const ENDS_A_CASE = new Set([
+  "BreakStatement",
+  "ReturnStatement",
+  "ThrowStatement",
+  "ContinueStatement",
+]);
+
 /** Reads the body of `run` (or of a block of it) into its outline. */
 class OutlineReader {
   constructor(
@@ -393,7 +481,10 @@ class OutlineReader {
 
   block(node: SyntaxNode | null | undefined, place: Place): OutlineNode[] {
     if (!node) return [];
-    const statements = node.name === "Block" ? children(node) : [node];
+    return this.statements(node.name === "Block" ? children(node) : [node], place);
+  }
+
+  private statements(statements: SyntaxNode[], place: Place): OutlineNode[] {
     const outline: OutlineNode[] = [];
     for (const statement of statements) {
       for (const item of this.statement(statement, place)) {
@@ -424,6 +515,8 @@ class OutlineReader {
         return [plainOrNot(this.loop(node, place), at)];
       case "TryStatement":
         return [plainOrNot(this.ordinaryTry(node, place), at)];
+      case "SwitchStatement":
+        return [plainOrNot(this.switching(node, place), at)];
       case "ThrowStatement":
         return [this.failure(node)];
       case "ReturnStatement": {
@@ -436,8 +529,11 @@ class OutlineReader {
             kind: "return",
             at,
             value: given ? this.source.of(given) : "",
+            // What it gives back, field by field when it is written as an object.
+            ...(given ? { payload: fieldsOrCode(given, this.source) } : {}),
             // In the function of a group, what the group gives: the run goes on after it.
             ...(place.group === undefined ? {} : { leaves: place.group }),
+            ...(place.transaction ? { leavesTransaction: true as const } : {}),
           },
         ];
       }
@@ -482,7 +578,7 @@ class OutlineReader {
     };
   }
 
-  /** `step`, `sleep`, `waitFor`, `emit`, `rollback` and `group`, imported (ADR 0023). */
+  /** What the engine gives a workflow to call ({@link PRIMITIVES}), imported (ADR 0023). */
   private primitive(node: SyntaxNode | null | undefined, place: Place): OutlineNode[] | undefined {
     const name = primitiveCall(node, this.source, this.imports);
     if (!name || !node) return undefined;
@@ -498,6 +594,28 @@ class OutlineReader {
             ...(second ? { payload: fieldsOrCode(second, this.source) } : {}),
           },
         ];
+      case "launch": {
+        const workflow = this.source.string(first);
+        return [
+          {
+            kind: "launch",
+            at,
+            ...(workflow === undefined ? {} : { workflow }),
+            ...(second ? { payload: fieldsOrCode(second, this.source) } : {}),
+          },
+        ];
+      }
+      case "lock": {
+        const scope = this.source.string(first);
+        return [
+          {
+            kind: "lock",
+            at,
+            ...(scope === undefined ? {} : { scope }),
+            ...(second ? { value: valueOf(second, this.source) } : {}),
+          },
+        ];
+      }
       case "rollback": {
         const scope = this.source.string(this.source.properties(first).get("scope"));
         return [{ kind: "rollback", at, scope: scope === "run" ? "run" : "block" }];
@@ -519,7 +637,7 @@ class OutlineReader {
         const event = this.eventOf(first);
         const key =
           this.source.string(options.get("key")) ??
-          `wait:${event.event ?? event.reference?.local ?? "?"}`;
+          waitKey(event.event ?? event.reference?.local ?? "?");
         const timeout = this.source.string(options.get("timeout"));
         // A shorthand `{ match }`, or options that are not an object, are code.
         const match =
@@ -539,7 +657,8 @@ class OutlineReader {
           },
         ];
       }
-      case "group": {
+      case "group":
+      case "transaction": {
         const groupName = this.source.pattern(first)?.replaceAll(/\$\{[^}]*\}/g, "*");
         const fn = functionParts(second, this.source);
         if (groupName === undefined || !fn) return [{ kind: "code", at }];
@@ -547,11 +666,12 @@ class OutlineReader {
         return [
           {
             ...keyed,
-            kind: "group",
+            kind: name,
             body: this.block(fn.body, {
               prefix: keyed.fullKey,
               counts: new Map(),
               group: keyed.fullKey,
+              transaction: name === "transaction",
             }),
           },
         ];
@@ -602,7 +722,7 @@ class OutlineReader {
     const work =
       this.source.literal(settings.get("transactional")) === true
         ? { does: "transaction" as const }
-        : workOf(method.body, this.source);
+        : workOf(method.body, this.source, this.imports);
     const query = dbSyntaxOf(method.body, this.source, this.klass, this.imports);
     const database = query ? dbOperationOf(query, this.source, this.imports) : undefined;
     const actions = this.actions(method.body);
@@ -662,7 +782,7 @@ class OutlineReader {
         this.klass,
         this.imports,
       );
-      const action = query ? undefined : this.action(statement);
+      const action = query ? undefined : (this.guard(statement) ?? this.action(statement));
       if (!query && !action) {
         code.push(statement);
         continue;
@@ -688,6 +808,42 @@ class OutlineReader {
     return rows > 1 ? actions : undefined;
   }
 
+  /** `if (…) throw new X(status, message)` or a bare `throw`, as a refusal. */
+  private guard(statement: SyntaxNode): StepAction | undefined {
+    const at = this.source.at(statement);
+    let thrown: SyntaxNode | undefined;
+    let when: string | undefined;
+    if (statement.name === "ThrowStatement") thrown = statement;
+    else if (statement.name === "IfStatement") {
+      const { test, thenBranch, elseBranch } = ifBranches(statement);
+      if (elseBranch || !thenBranch) return undefined;
+      const only =
+        thenBranch.name === "Block" && children(thenBranch).length === 1
+          ? children(thenBranch)[0]
+          : thenBranch;
+      if (only?.name !== "ThrowStatement") return undefined;
+      thrown = only;
+      const inner = test?.name === "ParenthesizedExpression" ? children(test)[0] : undefined;
+      when = inner ? this.source.of(inner) : undefined;
+    }
+    const made = thrown?.getChild("NewExpression");
+    const name = made?.getChild("VariableName");
+    if (!thrown || !made || !name) return undefined;
+    const known = NEST_STATUS[this.source.of(name)];
+    const [first, second] = argumentsOf(made);
+    const isWorkflow = this.source.of(name) === "WorkflowError";
+    const status = isWorkflow ? this.source.literal(first) : known;
+    const message = this.source.string(isWorkflow ? second : first);
+    if (known === undefined && !isWorkflow) return undefined;
+    return {
+      kind: "fail",
+      at,
+      ...(typeof status === "number" ? { status } : {}),
+      ...(message === undefined ? {} : { message }),
+      ...(when === undefined ? {} : { when }),
+    };
+  }
+
   /** A statement the reader knows as an action, but a query: a call, an emission, a return. */
   private action(statement: SyntaxNode): StepAction | undefined {
     const at = this.source.at(statement);
@@ -698,9 +854,10 @@ class OutlineReader {
     if (call && this.source.path(calleeOf(call))?.join(".") === "httpRequest") {
       const given = argumentsOf(call)[0];
       const options = this.source.options(given);
+      const url = options.get("url");
       const detail = [
         this.source.string(options.get("method")),
-        this.source.pattern(options.get("url")),
+        shownAddress(url && this.source.of(url)) ?? this.source.pattern(url),
       ]
         .filter(Boolean)
         .join(" ");
@@ -727,7 +884,7 @@ class OutlineReader {
     const work =
       this.source.literal(settings.get("transactional")) === true
         ? { does: "transaction" as const }
-        : stepWork(fn, this.source);
+        : stepWork(fn, this.source, this.imports);
     const attempts = this.source.literal(settings.get("attempts"));
     return {
       ...keyed,
@@ -810,6 +967,72 @@ class OutlineReader {
     return outline;
   }
 
+  private switching(node: SyntaxNode, place: Place): OutlineNode {
+    const subject = node.getChild("ParenthesizedExpression");
+    const inner = subject ? children(subject)[0] : undefined;
+    const callsAPart = inner
+      ? findAll(inner, (candidate) => candidate.name === "CallExpression").some(
+          (call) =>
+            primitiveCall(call, this.source, this.imports) !== undefined ||
+            stepCall(call, this.source, this.klass) !== undefined,
+        )
+      : false;
+    const groups = switchCases(node);
+    // A case that does not end by itself goes on into the next: the cases are not branches, so
+    // the editor leaves such a switch to the code view.
+    const fallsThrough = groups.slice(0, -1).some(({ statements }) => {
+      const last = statements.at(-1);
+      const tail = last?.name === "Block" ? children(last).at(-1) : last;
+      return tail !== undefined && !ENDS_A_CASE.has(tail.name);
+    });
+    if (fallsThrough) return { kind: "code", at: this.source.at(node) };
+    // Each case counts from where the switch is; after it, from the furthest any went.
+    const before = place.counts;
+    const paths: Map<string, number>[] = [];
+    const cases = groups.map(({ labels, statements }): SwitchCase => {
+      const path = { ...place, counts: new Map(before) };
+      paths.push(path.counts);
+      // `case "a": { … break; }`: what the braces hold is the case.
+      const only = statements.length === 1 ? statements[0] : undefined;
+      const flat = only?.name === "Block" ? children(only) : statements;
+      const last = flat.at(-1);
+      const written = last?.name === "BreakStatement" ? flat.slice(0, -1) : flat;
+      const first = this.source.at(labels[0] as SyntaxNode);
+      const end = this.source.at((statements.at(-1) ?? labels.at(-1)) as SyntaxNode);
+      return {
+        labels: labels
+          .filter((label) => label.name === "CaseLabel")
+          .map((label) => {
+            const expression = children(label).find((part) => part.name !== "case");
+            return expression ? this.source.of(expression) : "";
+          }),
+        isDefault: labels.some((label) => label.name === "DefaultLabel"),
+        at: this.span(first, end),
+        body: this.statements(written, path),
+      };
+    });
+    joinCounts(place, ...paths);
+    return {
+      kind: "switch",
+      at: this.source.at(node),
+      subject: inner ? this.source.of(inner) : "",
+      ...(inner ? { test: valueOf(inner, this.source) } : {}),
+      ...(callsAPart ? { calls: true as const } : {}),
+      cases,
+    };
+  }
+
+  /** Whether an expression calls a step or the engine: written over, the call would go with it. */
+  private callsAPart(node: SyntaxNode) {
+    const calls = node.name === "CallExpression" ? [node] : [];
+    calls.push(...findAll(node, (candidate) => candidate.name === "CallExpression"));
+    return calls.some(
+      (call) =>
+        primitiveCall(call, this.source, this.imports) !== undefined ||
+        stepCall(call, this.source, this.klass) !== undefined,
+    );
+  }
+
   private loop(node: SyntaxNode, place: Place): OutlineNode {
     const at = this.source.at(node);
     const body = this.block(node.getChild("Block"), place);
@@ -818,17 +1041,32 @@ class OutlineReader {
       const over = children(each)
         .filter((child) => child.name !== "const" && child.name !== "let")
         .at(-1);
-      return { kind: "for", at, over: over ? this.source.of(over) : "", body };
+      // The keys of a `for…in` are no list to choose.
+      const list = over && node.getChild("ForOfSpec") ? valueOf(over, this.source) : undefined;
+      const calls = over ? this.callsAPart(over) : false;
+      return {
+        kind: "for",
+        at,
+        over: over ? this.source.of(over) : "",
+        ...(list ? { list } : {}),
+        ...(calls ? { calls: true as const } : {}),
+        body,
+      };
     }
     // `for (let i = 0; i < n; i++)`, `while (…)`, `do … while (…)`: a loop that repeats while its
     // condition holds, said by it. A `for` with no condition repeats until it is left: `true`.
     const condition =
       node.name === "ForStatement" ? forCondition(node.getChild("ForSpec")) : parenthesized(node);
+    // The editor writes only the condition of a `while`, whose parentheses hold it whole.
+    const written = node.name === "WhileStatement" && condition ? condition : undefined;
+    const calls = written ? this.callsAPart(written) : false;
     return {
       kind: "for",
       at,
       over: "",
       while: condition ? this.source.of(condition) : "true",
+      ...(written ? { test: valueOf(written, this.source) } : {}),
+      ...(calls ? { calls: true as const } : {}),
       body,
     };
   }
@@ -836,11 +1074,14 @@ class OutlineReader {
   private failure(node: SyntaxNode): OutlineNode {
     const thrown = node.getChild("NewExpression");
     const callee = thrown?.getChild("VariableName");
-    if (!thrown || !callee || this.source.of(callee) !== "WorkflowError") {
+    const named = callee ? this.source.of(callee) : undefined;
+    if (!thrown || !named || (named !== "WorkflowError" && NEST_STATUS[named] === undefined)) {
       return { kind: "code", at: this.source.at(node) };
     }
-    const [status, message] = argumentsOf(thrown);
-    const code = this.source.literal(status);
+    // `new ConflictException("…")` has the message first, its status in its name.
+    const [status, message] =
+      named === "WorkflowError" ? argumentsOf(thrown) : [undefined, argumentsOf(thrown)[0]];
+    const code = named === "WorkflowError" ? this.source.literal(status) : NEST_STATUS[named];
     const text = this.source.string(message);
     return {
       kind: "fail",
@@ -854,6 +1095,19 @@ class OutlineReader {
     };
   }
 }
+
+/**
+ * The exceptions of Nest that answer with a status, as a workflow written in plain code throws them
+ * (ADR 0023): shown as a failure with that status, as `WorkflowError(status, message)` is.
+ */
+const NEST_STATUS: Record<string, number> = {
+  BadRequestException: 400,
+  UnauthorizedException: 401,
+  ForbiddenException: 403,
+  NotFoundException: 404,
+  ConflictException: 409,
+  UnprocessableEntityException: 422,
+};
 
 /** The keyed calls and the emissions of an outline, at any depth. */
 export function walkOutline(outline: OutlineNode[], visit: (node: OutlineNode) => void) {
@@ -876,7 +1130,11 @@ export function walkOutline(outline: OutlineNode[], visit: (node: OutlineNode) =
       case "for":
         walkOutline(node.body, visit);
         break;
+      case "switch":
+        for (const one of node.cases) walkOutline(one.body, visit);
+        break;
       case "group":
+      case "transaction":
         walkOutline(node.body, visit);
         break;
       default:
@@ -897,7 +1155,9 @@ export function outlineOf(
   // Its parameters say nothing to the reader: `run(input)`, or `run(_ctx, input)` in defineWorkflow.
   const body = method.getChild("Block");
   if (!body) return [];
-  return new OutlineReader(source, klass, imports).block(body, rootPlace());
+  const outline = new OutlineReader(source, klass, imports).block(body, rootPlace());
+  markMissingRows(outline, source.of(body));
+  return outline;
 }
 
 /**
@@ -939,5 +1199,19 @@ export function triggerOf(
     return { type: "event", ...eventNamed(trigger.get("event"), source, imports) };
   }
   if (type === "manual") return { type: "manual" };
+  if (type === "cron") {
+    const schedule = source.string(trigger.get("schedule"));
+    const timezone = source.string(trigger.get("timezone"));
+    return { type: "cron", ...(schedule ? { schedule } : {}), ...(timezone ? { timezone } : {}) };
+  }
   return type === undefined ? { type: "unknown" } : { type: "unknown", kind: type };
+}
+
+/**
+ * The key a wait has when none is written: `wait:<event>`, the dots of the event name as `_`.
+ * Keys take no dot (the engine joins a group's keys with one), so the key a wait gets by itself
+ * must pass the same rule as one typed in the drawer.
+ */
+export function waitKey(event: string) {
+  return `wait:${event.replaceAll(".", "_")}`;
 }

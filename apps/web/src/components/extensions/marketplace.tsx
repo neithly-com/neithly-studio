@@ -1,25 +1,29 @@
+import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   BadgeCheck,
   Blocks,
-  Filter,
+  CloudOff,
   PackagePlus,
-  Search,
+  Server,
   ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useListMarketplace } from "#src/api/generated/api";
-import type { ExtensionItem, Marketplace } from "#src/api/generated/api.schemas";
+import type { Marketplace, Project } from "#src/api/generated/api.schemas";
+import { colorOf } from "#src/components/extensions/extension-look";
 import type { MarketplaceItem } from "#src/components/extensions/listing";
-import { MarketplacePage } from "#src/components/extensions/marketplace-page";
-import { QueryState } from "#src/components/load-state";
+import { FacetMenu } from "#src/components/facet-menu";
+import { ListHead, SearchField } from "#src/components/list-head";
+import { Loading, RetryButton, StateBlock, useHandOff } from "#src/components/load-state";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { AdminsOnly } from "#src/components/writers-only";
+import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 /** Who stands behind a listed extension: the tool, someone the registry checked, or anyone. */
@@ -41,59 +45,68 @@ function plain(text: string) {
  * for an extension the registry does not list.
  */
 export function MarketplaceView({
+  project,
   onImport,
-  onInstalled,
 }: {
+  project: Project | undefined;
   onImport: () => void;
-  onInstalled: (extension: ExtensionItem) => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const [opened, setOpened] = useState<string>();
-  const item = marketplace.data?.extensions.find((each) => each.key === opened);
   return (
     <div className={cn("flex min-w-0 flex-col gap-4", marketplace.isPending && "min-h-40")}>
-      <QueryState
-        query={marketplace}
-        loading={t("market.loading")}
-        error={
-          <div className="flex flex-col items-start gap-2">
-            <p>{t("market.failed")}</p>
-            <Button variant="outline" onClick={onImport}>
-              <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-            </Button>
-          </div>
+      {/* The data first: a later read that fails keeps the list. */}
+      {marketplace.data ? (
+        <Shelves data={marketplace.data} project={project} onImport={onImport} />
+      ) : marketplace.isPending ? (
+        <Loading>{t("market.loading")}</Loading>
+      ) : (
+        <Unreachable onRetry={marketplace.refetch} onImport={onImport} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The registry does not answer: not a mistake of the viewer, so nothing in the colour of a failure.
+ * The import from a repository stays beside the retry.
+ */
+function Unreachable({ onRetry, onImport }: { onRetry: () => unknown; onImport: () => void }) {
+  const { t } = useTranslation(["extensions", "common"]);
+  const alert = useHandOff();
+  return (
+    <div ref={alert} role="alert">
+      <StateBlock
+        className="py-10"
+        icon={CloudOff}
+        heading={<h2 className="text-base font-semibold">{t("market.unreachable.title")}</h2>}
+        actions={
+          <>
+            <RetryButton primary onRetry={onRetry} />
+            <AdminsOnly>
+              <Button variant="outline" onClick={onImport}>
+                {t("market.importUnlisted")}
+              </Button>
+            </AdminsOnly>
+          </>
         }
       >
-        {(data) => <Shelves data={data} onOpen={setOpened} onImport={onImport} opened={opened} />}
-      </QueryState>
-      {item && (
-        <MarketplacePage
-          item={item}
-          onClose={() => setOpened(undefined)}
-          onInstalled={(extension) => {
-            setOpened(undefined);
-            onInstalled(extension);
-          }}
-        />
-      )}
+        <p className="text-sm">{t("market.unreachable.text")}</p>
+      </StateBlock>
     </div>
   );
 }
 
 function Shelves({
   data,
-  opened,
-  onOpen,
+  project,
   onImport,
 }: {
   data: Marketplace;
-  opened: string | undefined;
-  onOpen: (key: string) => void;
+  project: Project | undefined;
   onImport: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
-  const id = useId();
   const [query, setQuery] = useState("");
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const words = plain(query).split(/\s+/).filter(Boolean);
@@ -116,48 +129,27 @@ function Shelves({
           </span>
         </p>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative flex max-w-full min-w-0 flex-[1_1_18rem] items-center">
-          <label htmlFor={`${id}-search`} className="sr-only">
-            {t("market.search")}
-          </label>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+      <ListHead
+        search={<SearchField label={t("market.search")} value={query} onChange={setQuery} />}
+        aside={
+          <AdminsOnly>
+            <Button variant="outline" onClick={onImport}>
+              <PackagePlus aria-hidden /> {t("market.importUnlisted")}
+            </Button>
+          </AdminsOnly>
+        }
+        filters={
+          <FacetMenu
+            label={t("market.shelf")}
+            values={shelves}
+            options={SHELVES.map((shelf) => ({
+              value: shelf,
+              label: t(`market.shelves.${shelf}`),
+            }))}
+            onChange={(values) => setShelves(SHELVES.filter((shelf) => values.includes(shelf)))}
           />
-          <Input
-            id={`${id}-search`}
-            type="search"
-            value={query}
-            placeholder={t("market.search")}
-            autoComplete="off"
-            spellCheck={false}
-            className="pl-8"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <Button variant="outline" className="ml-auto" onClick={onImport}>
-          <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-        </Button>
-      </div>
-      <div
-        role="group"
-        aria-label={t("filters.label")}
-        className="flex min-w-0 flex-wrap items-center gap-1.5"
-      >
-        <Filter aria-hidden className="size-3.5 text-muted-foreground" />
-        {SHELVES.map((shelf) => (
-          <ToggleChip
-            key={shelf}
-            pressed={shelves.includes(shelf)}
-            onPressedChange={(pressed) =>
-              setShelves(pressed ? [...shelves, shelf] : shelves.filter((other) => other !== shelf))
-            }
-          >
-            {t(`market.shelves.${shelf}`)}
-          </ToggleChip>
-        ))}
-      </div>
+        }
+      />
       {data.extensions.length === 0 ? (
         <p className="text-muted-foreground">{t("market.none")}</p>
       ) : shown.length === 0 ? (
@@ -168,8 +160,7 @@ function Shelves({
             <MarketplaceCard
               key={item.key}
               item={item}
-              current={opened === item.key}
-              onOpen={() => onOpen(item.key)}
+              link={extensionLink(item.key, { project: project?.slug, view: "discover" })}
             />
           ))}
         </ul>
@@ -178,17 +169,24 @@ function Shelves({
   );
 }
 
-/** The icon an extension gives, else blocks on a tile. */
+/** Its type: the marketplace says it in a string, the console knows two. */
+const typeOf = (item: MarketplaceItem) => (item.kind === "module" ? "module" : "app-kind");
+
+/** The icon an extension gives, else the mark of its type, on a tile of its type's colour. */
 export function ListedMark({ item, className }: { item: MarketplaceItem; className?: string }) {
+  const color = colorOf({ type: typeOf(item) });
+  const Icon = item.kind === "module" ? Blocks : Server;
   return item.icon === null ? (
     <span
       aria-hidden
       className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-5",
+        "grid size-10 shrink-0 place-items-center rounded-[10px] [&_svg]:size-5",
+        color.tint,
+        color.text,
         className,
       )}
     >
-      <Blocks />
+      <Icon />
     </span>
   ) : (
     <img
@@ -226,61 +224,56 @@ export function ListedBadges({ item }: { item: MarketplaceItem }) {
   );
 }
 
-function MarketplaceCard({
-  item,
-  current,
-  onOpen,
-}: {
-  item: MarketplaceItem;
-  current: boolean;
-  onOpen: () => void;
-}) {
+function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProps }) {
   const { t } = useTranslation("extensions");
+  const color = colorOf({ type: typeOf(item) });
   const update =
     item.installed !== null && item.offered !== null && item.offered !== item.installed;
   return (
-    <li
-      className={cn(
-        "relative flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30",
-        current && "border-primary/60 ring-2 ring-primary/30",
-      )}
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <ListedMark item={item} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 className="min-w-0 text-base font-semibold">
-            {/* The whole card opens its page; its name is what a screen reader hears. */}
-            <button
-              type="button"
-              onClick={onOpen}
-              className={cn(
-                textLink,
-                "text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring",
-              )}
-            >
-              {item.name}
-            </button>
-          </h3>
-          <span className="truncate text-xs text-muted-foreground">
-            {t("market.by", { author: item.author ?? item.id.split("/")[0] })}
-          </span>
+    <li className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30">
+      {/* The band of its type's colour, as the cards of the installed extensions have it. */}
+      <div aria-hidden className={cn("h-1.5 shrink-0", color.swatch)} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <ListedMark item={item} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3 className="min-w-0 text-base font-semibold">
+              {/* The whole card opens its page; its name is what a screen reader hears. */}
+              <Link
+                {...link}
+                className={cn(
+                  textLink,
+                  "outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring",
+                )}
+              >
+                {item.name}
+              </Link>
+            </h3>
+            <span className="truncate text-xs text-muted-foreground">
+              {t("market.by", { author: item.author ?? item.id.split("/")[0] })}
+            </span>
+          </div>
+          <ListedBadges item={item} />
         </div>
-        <ListedBadges item={item} />
-      </div>
-      {item.description !== null && (
-        <p className="line-clamp-2 text-sm text-muted-foreground" title={item.description}>
-          {item.description}
-        </p>
-      )}
-      <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
-        <span className="flex-1 truncate">
-          {item.installed === null
-            ? item.categories.map((category) => `#${category}`).join(" ")
-            : update
-              ? t("market.updatable", { version: item.offered })
-              : t("market.installed")}
-        </span>
-        <span className="font-mono text-foreground">{item.latest}</span>
+        {item.description !== null && (
+          <CutText
+            as="p"
+            className="line-clamp-2 text-sm text-muted-foreground"
+            title={item.description}
+          >
+            {item.description}
+          </CutText>
+        )}
+        <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
+          <span className="flex-1 truncate">
+            {item.installed === null
+              ? item.categories.map((category) => `#${category}`).join(" ")
+              : update
+                ? t("market.updatable", { version: item.offered })
+                : t("market.installed")}
+          </span>
+          <span className="font-mono text-foreground">{item.latest}</span>
+        </div>
       </div>
     </li>
   );

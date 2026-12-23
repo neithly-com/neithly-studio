@@ -5,6 +5,7 @@ import { setupWorker } from "msw/browser";
 import { Fragment, StrictMode } from "react";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { type Locator, page, userEvent } from "vitest/browser";
 
 import { showLanguage } from "#src/i18n/i18n";
 import { forgetDraftQueues } from "#src/lib/editor/draft-queue";
@@ -61,6 +62,8 @@ export async function renderApp(
   } else {
     resetTestPreferences();
   }
+  // A page opened anew, not reloaded: nothing kept in the tab by the test before.
+  if (!keepPreferences) sessionStorage.clear();
   applyPreferences(getPreferences());
   await showLanguage(getPreferences().language);
   // Everything at once: what a test reads is there, not on its way (styles.css, « Motion »). A
@@ -149,9 +152,18 @@ const modules = http.all(/\/(?:src|node_modules|@fs|@id|@vite)\//, () => passthr
 const fallbacks = [
   // Signed in, as every page but the screens of the accounts is shown (ADR 0039).
   http.get("*/session", () => HttpResponse.json(signedIn)),
+  // Each page of a project says it is open (ADR 0079).
+  http.post("*/projects/:projectId/opened", () => new HttpResponse(null, { status: 204 })),
+  // The settings of Dev list its variables (ADR 0084): none, unless a test says otherwise.
+  http.get("*/projects/:projectId/environments/:environmentId/dev/variables", () =>
+    HttpResponse.json({ variables: [] }),
+  ),
   // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),
+  http.get("*/account/sessions", () => HttpResponse.json({ sessions: [] })),
+  http.get("*/account/security-log", () => HttpResponse.json({ events: [] })),
+  http.get("*/people-security-log", () => HttpResponse.json({ events: [] })),
   // No updater beside the tool: no update button, unless a test says otherwise.
   http.get("*/tool/update", () =>
     HttpResponse.json({
@@ -215,6 +227,16 @@ const fallbacks = [
       latest: null,
     }),
   ),
+  // The installers of the desktop application, as GitHub lists them (read from the browser).
+  http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+    HttpResponse.json({
+      assets: [
+        { name: "neithly-studio-windows.exe" },
+        { name: "neithly-studio-macos.dmg" },
+        { name: "neithly-studio-linux.AppImage" },
+      ],
+    }),
+  ),
   // No description of any API: what they serve is not told.
   http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
     HttpResponse.json({ applications: [] }),
@@ -232,6 +254,12 @@ const fallbacks = [
   ),
   // No repository yet; one made from scratch when asked.
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(noRepository)),
+  // The remote answers with its token, whenever the page asks it.
+  http.get("*/projects/:projectId/repository/connection", () =>
+    HttpResponse.json({ state: "connected", checkedAt: new Date().toISOString() }),
+  ),
+  // No date known of the commits an environment runs, unless a test says one.
+  http.get("*/projects/:projectId/repository/commit-dates", () => HttpResponse.json({ dates: {} })),
   http.put("*/projects/:projectId/repository", () =>
     HttpResponse.json(localRepository, { status: 201 }),
   ),
@@ -306,4 +334,42 @@ export function mockApi(...handlers: Parameters<typeof setupWorker>) {
   afterAll(() => stopWithin(worker, STOP_MS));
   afterEach(() => worker.resetHandlers());
   return worker;
+}
+
+/**
+ * Picks an option of a list with a search (`Combobox`): opens it, then clicks the option, which is
+ * said whole when given as a string, so that « orders » is not « orders_items ».
+ */
+export async function pick(field: Locator, option: string | RegExp) {
+  await field.click();
+  await page
+    .getByRole(
+      "option",
+      typeof option === "string" ? { name: option, exact: true } : { name: option },
+    )
+    .click();
+}
+
+/** Chooses an option of a compact filter menu (`FacetMenu`, single): opens it, takes the option. */
+export async function pickFacet(trigger: Locator, option: string) {
+  await trigger.click();
+  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+}
+
+/** What a list with a search (`Combobox`) offers when opened, in order, as its rows read. */
+export async function optionsOf(field: Locator) {
+  await field.click();
+  await expect.element(page.getByRole("option").first()).toBeVisible();
+  const rows = page
+    .getByRole("option")
+    .elements()
+    .map((row) => row.textContent?.trim() ?? "");
+  await userEvent.keyboard("{Escape}");
+  return rows;
+}
+
+/** Opens the list of errors and warnings from its count in the top bar. */
+export async function openProblems(screen: Awaited<ReturnType<typeof renderApp>>) {
+  await screen.getByRole("button", { name: /^Alertes et erreurs : / }).click();
+  return screen.getByRole("dialog", { name: "Alertes et erreurs" });
 }

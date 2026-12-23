@@ -4,6 +4,7 @@ import {
   MAX_VARIABLES,
   variableNameSchema,
 } from "@repo/schemas";
+import { z } from "zod";
 
 import type { AdminReader, AdminTarget } from "./admin-reader";
 import { EnvironmentError } from "./errors";
@@ -36,6 +37,107 @@ export function declaredVariables(example: string): string[] {
   }
   return [...names];
 }
+
+/** What of `neithly-studio.extensions.json` says which variables the modules of an application read. */
+const lockVariablesSchema = z.object({
+  extensions: z.record(
+    z.string(),
+    z.object({
+      apps: z.array(z.string()),
+      env: z.array(
+        z.object({
+          name: z.string(),
+          secret: z.boolean(),
+          default: z.string().nullable().optional(),
+        }),
+      ),
+      routes: z
+        .array(z.object({ method: z.string(), path: z.string(), file: z.string() }))
+        .default([]),
+      overrides: z.record(z.string(), z.object({ access: z.unknown() })).default({}),
+    }),
+  ),
+});
+
+/** The modules of the application `slug`, by their folder under `packages/`. */
+function modulesOf(lock: string | null, slug: string) {
+  if (lock === null) return [];
+  let json: unknown;
+  try {
+    json = JSON.parse(lock);
+  } catch {
+    // A file half written or broken by hand: the example still says what it says.
+    return [];
+  }
+  const parsed = lockVariablesSchema.safeParse(json);
+  if (!parsed.success) return [];
+  return Object.entries(parsed.data.extensions).filter(([, extension]) =>
+    extension.apps.includes(slug),
+  );
+}
+
+/**
+ * The routes of the modules of an application that may ask its key: `forced` when the person gave
+ * one that access, `files` those whose own access is left to read (`asksApiKey`).
+ */
+export function moduleKeyRoutes(lock: string | null, slug: string) {
+  let forced = false;
+  const files: string[] = [];
+  for (const [folder, { routes, overrides }] of modulesOf(lock, slug)) {
+    for (const { method, path, file } of routes) {
+      const access = overrides[`${method} ${path}`]?.access;
+      if (access === "key") forced = true;
+      else if (access === undefined) files.push(`packages/${folder}/${file}`);
+    }
+  }
+  return { forced, files };
+}
+
+/**
+ * All the variables the application `slug` needs its environment to set (ADR 0043). Beyond those
+ * of its `.env.example` that have a value:
+ *
+ * - the secrets of its modules, and their variables with no default, whose lines are empty;
+ * - `API_KEY` when a route asks the key (`asksKey`).
+ *
+ * A variable of a module whose line still holds the default the lock records has that default in
+ * the module: the environment may leave it out. One typed over it, or for a variable with no
+ * default, is expected. A lock that records none takes any value written for the default.
+ */
+export function expectedVariables({
+  example,
+  lock,
+  slug,
+  asksKey,
+}: {
+  example: string;
+  /** The text of `neithly-studio.extensions.json`, null when the project has none. */
+  lock: string | null;
+  slug: string;
+  asksKey: boolean;
+}): string[] {
+  const names = new Set(declaredVariables(example));
+  const written = (name: string) => new RegExp(`^${name}=(.*)$`, "m").exec(example)?.[1]?.trim();
+  for (const variable of modulesOf(lock, slug).flatMap(([, module]) => module.env)) {
+    const { name, secret } = variable;
+    if (!variableNameSchema.safeParse(name).success) continue;
+    const value = written(name);
+    // Over a default typed otherwise, the line stands as the example reads it: expected.
+    if (secret || value === "" || variable.default === null) names.add(name);
+    else if (variable.default === undefined || value === variable.default.trim()) {
+      names.delete(name);
+    }
+  }
+  if (asksKey) names.add("API_KEY");
+  return [...names];
+}
+
+/**
+ * Whether a file has a route that asks the key of the application (ADR 0041, 0051): `@ForKey()` in
+ * a controller, `access: "key"` in a route of a module.
+ */
+export const asksApiKey = (source: string) =>
+  /^\s*(@ForKey\(\)|access:\s*["']key["'])/m.test(source);
 
 /** What an application of an environment says is missing of what its code expects. */
 export type VariablesCheck =

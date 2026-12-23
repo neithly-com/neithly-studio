@@ -5,18 +5,35 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { getListJobsQueryKey, startTests, useListJobs } from "#src/api/generated/api";
 import type { Job } from "#src/api/generated/api.schemas";
-import { JobBadge, JobDialog, running } from "#src/components/checks-status";
+import { BadgeSummary } from "#src/components/activity-menu";
+import { currentStep, JobBadge, JobDialog, running } from "#src/components/checks-status";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { WritersOnly } from "#src/components/writers-only";
 
 /** The step that failed, as a sentence ends with it; none when the job is not at fault there. */
 const failedAt = (job: Job, name: (step: Job["steps"][number]["name"]) => string) => {
   const step = job.steps.find((item) => item.status === "failed");
   return step && name(step.name).toLowerCase();
 };
+
+/**
+ * Tests that could not run for want of a database: where the tool has none to give (ADR 0042), so this
+ * says nothing wrong of the code, and read as « Tests failed ».
+ */
+const noDatabase = (job: Job) =>
+  job.steps.some(
+    (step) =>
+      step.name === "tests" &&
+      step.status === "failed" &&
+      step.output.includes("Invalid environment variables") &&
+      step.output.includes("DATABASE_URL") &&
+      // A test that failed beside them is a fault of the code all the same.
+      !step.output.includes("AssertionError"),
+  );
 
 /**
  * The tests of the branch (ADR 0042), next to its checks in the header of the editor: the latest
@@ -96,17 +113,35 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                 icon: <FlaskConical aria-hidden />,
                 message: t("tests.passed"),
               }
-            : {
-                tone: "danger" as const,
-                icon: <CircleX aria-hidden />,
-                word: t("tests.failed.word"),
-                message: t("tests.failed.at", { step: failedAt(latest, stepNames) ?? "" }),
-              };
+            : noDatabase(latest)
+              ? {
+                  tone: "neutral" as const,
+                  icon: <FlaskConical aria-hidden />,
+                  word: t("tests.noDatabase.word"),
+                  message: t("tests.noDatabase.message"),
+                }
+              : {
+                  tone: "danger" as const,
+                  icon: <CircleX aria-hidden />,
+                  word: t("tests.failed.word"),
+                  message: t("tests.failed.at", { step: failedAt(latest, stepNames) ?? "" }),
+                };
 
+  const row =
+    jobs.data === undefined
+      ? { title: badge.message }
+      : latest === undefined
+        ? { title: t("tests.unrun.title"), detail: t("tests.none") }
+        : running(latest)
+          ? { title: t("tests.running.word"), detail: currentStep(latest), running: true }
+          : latest.status === "passed"
+            ? { title: t("tests.passed"), detail: <Time value={latest.endedAt} /> }
+            : { title: t("tests.noDatabase.word"), detail: t("tests.noDatabase.message") };
   return (
     <>
       <JobBadge
         {...badge}
+        row={{ ...row, order: 2 }}
         label={t("tests.ofBranch", { branch })}
         open={shown}
         onOpenChange={setShown}
@@ -135,28 +170,32 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
           )
         ) : (
           <>
-            <div className="flex items-center gap-1.5">
-              {latest === undefined ? (
-                <span className="text-muted-foreground">{t("tests.none")}</span>
-              ) : running(latest) ? (
-                <>
-                  <JobStatusIcon state="running" className="size-3.5" />
-                  <span>{badge.message}</span>
-                </>
-              ) : latest.status === "passed" ? (
-                <>
-                  <JobStatusIcon state="passed" className="size-3.5" />
-                  <span>
-                    {t("tests.passed")} <Time value={latest.endedAt} />
-                  </span>
-                </>
-              ) : (
-                <>
-                  <JobStatusIcon state="failed" className="size-3.5" />
-                  <span>{badge.message}</span>
-                </>
-              )}
-            </div>
+            <BadgeSummary>
+              <div className="flex items-center gap-1.5">
+                {latest === undefined ? (
+                  <span className="text-muted-foreground">{t("tests.none")}</span>
+                ) : running(latest) ? (
+                  <>
+                    <JobStatusIcon state="running" className="size-3.5" />
+                    <span>{badge.message}</span>
+                  </>
+                ) : latest.status === "passed" ? (
+                  <>
+                    <JobStatusIcon state="passed" className="size-3.5" />
+                    <span>
+                      {t("tests.passed")} <Time value={latest.endedAt} />
+                    </span>
+                  </>
+                ) : noDatabase(latest) ? (
+                  <span className="text-muted-foreground">{badge.message}</span>
+                ) : (
+                  <>
+                    <JobStatusIcon state="failed" className="size-3.5" />
+                    <span>{badge.message}</span>
+                  </>
+                )}
+              </div>
+            </BadgeSummary>
             <p className="text-muted-foreground">{t("tests.takes")}</p>
             <div className="flex gap-1">
               {latest !== undefined && (
@@ -172,15 +211,17 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                   {t("details")}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
-                disabled={starting || running(latest)}
-                onClick={() => void run()}
-              >
-                <Play aria-hidden /> {latest === undefined ? t("tests.run") : t("runAgain")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-1.5 text-xs"
+                  disabled={starting || running(latest)}
+                  onClick={() => void run()}
+                >
+                  <Play aria-hidden /> {latest === undefined ? t("tests.run") : t("runAgain")}
+                </Button>
+              </WritersOnly>
             </div>
             {failure !== undefined && <p className="text-destructive">{failure}</p>}
           </>

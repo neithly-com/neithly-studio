@@ -11,6 +11,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Put,
@@ -40,6 +41,7 @@ import { z } from "zod";
 
 import { ADMIN } from "#src/admin/admin.controller";
 import { AdminKeyGuard } from "#src/admin/admin.guard";
+import { API_KEY_HEADER } from "#src/apps/api-key.guard";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { ENGINE, WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
@@ -80,7 +82,7 @@ export class TestModeGuard implements CanActivate {
       throw new NotFoundException(
         this.env.NODE_ENV === "production"
           ? "No test mode in production: ADMIN_TEST_MODE=on opens it"
-          : "No test mode here: ADMIN_TEST_MODE=off closes it",
+          : "No test mode here: ADMIN_TEST_MODE=off closes it, as does a NODE_ENV left unset",
       );
     }
     return true;
@@ -103,7 +105,8 @@ const startBody = z.object({ workflow: z.string().min(1), input: z.unknown() });
 const startedResponse = z.object({ id: z.uuid() }).meta({ id: "AdminTestStarted" });
 /** No body at all: to its end. */
 const resumeBody = z
-  .object({
+  // Strict here: the pipe of the app does not see through the default.
+  .strictObject({
     /** Until the next step only. */
     step: z.boolean().optional(),
   })
@@ -165,6 +168,8 @@ const requestBody = z.object({
     .optional(),
   /** Sent as JSON. */
   body: z.unknown().optional(),
+  /** The id of the person who calls (`auth_users`), without their token: none, no one is signed in. */
+  as: z.string().min(1).optional(),
 });
 const answerResponse = z
   .object({
@@ -192,6 +197,17 @@ const OWN_HEADERS = new Set([
 ]);
 
 /**
+ * What makes a request as a person, given by `UserAccessModule` in a project people sign in to
+ * (`People.lend`). By a symbol both write, not by an import: this file is the same in every project,
+ * so that the signed-in users are added to one without touching it.
+ */
+const TEST_CALLERS = Symbol.for("nocode.test-callers");
+interface TestCallers {
+  /** The headers of one request made as this person, and what ends them; none for no such person. */
+  lend(id: string): Promise<{ headers: Record<string, string>; end(): void } | null>;
+}
+
+/**
  * The test mode of the console of the platform, in development or with ADMIN_TEST_MODE=on
  * (`meta.test`): breakpoints, runs let go on or moved on in time, emissions, the database reset to
  * its test data, and a route of the app called from the console.
@@ -211,6 +227,8 @@ export class AdminTestController {
     @Inject(DB) private readonly db: Db,
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
     @Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost,
+    @Inject(ENV) private readonly env: ApiEnv,
+    @Optional() @Inject(TEST_CALLERS) private readonly callers?: TestCallers,
   ) {}
 
   private get tools() {
@@ -347,6 +365,24 @@ export class AdminTestController {
         ([name]) => !OWN_HEADERS.has(name.toLowerCase()),
       ),
     );
+    // The console has no field for the key of the app: a route marked `access: key` would refuse
+    // every try. Whoever holds ADMIN_API_KEY, the test mode open, runs its workflows already.
+    const own = Object.keys(headers).some((name) => name.toLowerCase() === API_KEY_HEADER);
+    if (this.env.API_KEY !== undefined && !own) {
+      headers[API_KEY_HEADER] = this.env.API_KEY;
+    }
+    const caller =
+      request.as === undefined ? undefined : ((await this.callers?.lend(request.as)) ?? null);
+    if (caller === null) {
+      throw new NotFoundException("No such person signed in to this project");
+    }
+    // A header typed in the request never takes its place, whatever its case: fetch joins both.
+    for (const [name, value] of Object.entries(caller?.headers ?? {})) {
+      for (const typed of Object.keys(headers)) {
+        if (typed.toLowerCase() === name.toLowerCase()) delete headers[typed];
+      }
+      headers[name] = value;
+    }
     const hasBody = request.body !== undefined && request.method !== "GET";
     const started = performance.now();
     let response: Response;
@@ -366,6 +402,9 @@ export class AdminTestController {
       }
       // Another failure, as a connection closed before the answer: what the transport says of it.
       throw new ConflictException(`The route did not answer: ${reasonOf(error)}`);
+    } finally {
+      // A route that asks for no one leaves it unused.
+      caller?.end();
     }
     const { text, truncated } = await startOf(response, MAX_ANSWER_BYTES);
     return {
@@ -399,7 +438,11 @@ export class AdminTestController {
 /** A refusal of the engine as an answer: an input or a payload its schema refuses is a 400. */
 function refusalOf(error: unknown) {
   if (error instanceof z.ZodError) {
-    return new BadRequestException(error.issues.map((issue) => issue.message).join("; "));
+    // Each with its field: « Required; Required » said nothing of which (demo apps).
+    const said = error.issues.map((issue) =>
+      issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+    );
+    return new BadRequestException(said.join("; "));
   }
   return error;
 }

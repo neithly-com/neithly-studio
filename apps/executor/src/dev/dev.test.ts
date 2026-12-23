@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,14 @@ import { allocatePorts, type DevConfig, DevStore } from "#src/dev/dev-store";
 import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
-import { appsSecretOf, appUrlVariable, WorkspacesService } from "#src/workspaces.service";
+import { repositoryDir } from "#src/repository-home";
+import {
+  apiKeyOf,
+  appsSecretOf,
+  devSecretOf,
+  appUrlVariable,
+  WorkspacesService,
+} from "#src/workspaces.service";
 
 const SECRET = "cd".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -76,6 +83,16 @@ describe("how the applications of Dev call each other (ADR 0033)", () => {
     expect(appsSecretOf(key)).toMatch(/^[0-9a-f]{64}$/);
     expect(appsSecretOf(key)).toBe(appsSecretOf(key));
     expect(appsSecretOf(`${key}x`)).not.toBe(appsSecretOf(key));
+  });
+
+  it("makes the key of the routes of each application from the admin key, and neither of them", () => {
+    const key = "k".repeat(64);
+    expect(apiKeyOf(key, "api")).toMatch(/^[0-9a-f]{64}$/);
+    expect(apiKeyOf(key, "api")).toBe(apiKeyOf(key, "api"));
+    expect(apiKeyOf(key, "billing")).not.toBe(apiKeyOf(key, "api"));
+    expect(apiKeyOf(`${key}x`, "api")).not.toBe(apiKeyOf(key, "api"));
+    expect(apiKeyOf(key, "api")).not.toBe(key);
+    expect(apiKeyOf(key, "api")).not.toBe(appsSecretOf(key));
   });
 });
 
@@ -315,7 +332,7 @@ describe("DevProcess", () => {
 async function executorRole() {
   const admin = new pg.Client({ connectionString: DATABASE_URL });
   await admin.connect();
-  const role = `nocode_executor_${randomUUID().slice(0, 8)}`;
+  const role = `neithly_studio_executor_${randomUUID().slice(0, 8)}`;
   const password = "e".repeat(48);
   try {
     await admin.query(`CREATE ROLE ${role} LOGIN CREATEDB CREATEROLE PASSWORD '${password}'`);
@@ -498,6 +515,117 @@ describe("the bases of Dev", () => {
   });
 });
 
+describe("the bases made for the tests of a project", () => {
+  let backends: DevBackends;
+  let executor: { role: string; url: string };
+
+  beforeAll(async () => {
+    needServices();
+    executor = await executorRole();
+    backends = new DevBackends(executor.url, VALKEY_URL);
+  });
+
+  afterAll(async () => {
+    await dropRole(executor.role);
+  });
+
+  it("gives an empty database of the tests, a role that only reads it and a queue, then removes them", async () => {
+    const given = await backends.testing(60_000, async (env) => {
+      const owner = new pg.Client({ connectionString: env.DATABASE_URL });
+      const reader = new pg.Client({ connectionString: env.DATABASE_URL_RO });
+      const queue = new Redis(env.VALKEY_URL!, {
+        maxRetriesPerRequest: 0,
+        enableReadyCheck: false,
+      });
+      try {
+        await owner.connect();
+        await reader.connect();
+        await owner.query("CREATE TABLE notes (body text)");
+        await owner.query("INSERT INTO notes VALUES ('hello')");
+        const read = await reader.query("SELECT body FROM notes");
+        expect(read.rows).toEqual([{ body: "hello" }]);
+        await expect(reader.query("INSERT INTO notes VALUES ('no')")).rejects.toThrow(/read-only/);
+        await queue.set(`${env.VALKEY_PREFIX}:probe`, "1");
+        await expect(queue.set("another:probe", "1")).rejects.toThrow(/NOPERM/);
+      } finally {
+        queue.disconnect();
+        await owner.end();
+        await reader.end();
+      }
+      return env;
+    });
+
+    const name = new URL(given.DATABASE_URL!).pathname.slice(1);
+    expect(name).toMatch(/_test$/);
+    const client = new pg.Client({ connectionString: executor.url });
+    await client.connect();
+    try {
+      const { rows } = await client.query(
+        "SELECT datname AS name FROM pg_database WHERE datname = $1 UNION SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2)",
+        [name, `${name}_ro`],
+      );
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+    const left = new Redis(VALKEY_URL!);
+    try {
+      expect(await left.keys(`${name}:*`)).toEqual([]);
+      expect(await left.call("ACL", "GETUSER", name)).toBeNull();
+    } finally {
+      left.disconnect();
+    }
+  });
+
+  it("keeps the other prefixes of the tests to their project, and removes what a killed run left", async () => {
+    const hourAgo = (Date.now() - 2 * 3_600_000).toString(16).padStart(12, "0");
+    const killed = `m_${hourAgo}${"0".repeat(12)}_test`;
+    const left = new Redis(VALKEY_URL!);
+    onTestFinished(() => left.disconnect());
+    await left.set(`${killed}:probe`, "1");
+    await left.set(`${killed}-tests-1:probe`, "1");
+    const silent = `m_${hourAgo}${"1".repeat(12)}_test`;
+    await left.call("ACL", "SETUSER", silent, "on", "nopass");
+
+    const name = await backends.testing(60_000, async (env) => {
+      const queue = new Redis(env.VALKEY_URL!, {
+        maxRetriesPerRequest: 0,
+        enableReadyCheck: false,
+      });
+      try {
+        await queue.set(`${env.VALKEY_PREFIX}-tests-1:probe`, "1");
+        await expect(queue.set(`${killed}-tests-1:probe`, "2")).rejects.toThrow(/NOPERM/);
+      } finally {
+        queue.disconnect();
+      }
+      return env.VALKEY_PREFIX!;
+    });
+
+    expect(await left.keys(`${killed}*`)).toEqual([]);
+    expect(await left.keys(`${name}*`)).toEqual([]);
+    expect(await left.call("ACL", "GETUSER", silent)).toBeNull();
+  });
+
+  it("removes them when the tests throw", async () => {
+    let name = "";
+    await expect(
+      backends.testing(60_000, async (env) => {
+        name = env.VALKEY_PREFIX!;
+        throw new Error("stopped");
+      }),
+    ).rejects.toThrow("stopped");
+
+    const client = new pg.Client({ connectionString: executor.url });
+    await client.connect();
+    try {
+      const { rows } = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+  });
+});
+
 describe("the Dev of a project", { timeout: 60_000 }, () => {
   let app: INestApplication;
   const call = (method: "get" | "post" | "put" | "delete", path: string) =>
@@ -554,6 +682,9 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       "    test: process.env.ADMIN_TEST_MODE,\n" +
       "    commit: process.env.APP_COMMIT,\n" +
       "    appsSecret: process.env.APPS_SECRET,\n" +
+      "    apiKey: process.env.API_KEY,\n" +
+      "    generated: Object.fromEntries(Object.entries(process.env)\n" +
+      "      .filter(([name]) => /^(BASIC|SIGNED)_AUTH_/.test(name))),\n" +
       "    apps: Object.keys(process.env).filter((name) => name.startsWith('APP_URL_')).sort()\n" +
       "      .map((name) => name + '=' + process.env[name]),\n" +
       "  }));\n" +
@@ -608,6 +739,51 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     );
   }
 
+  /** A module of the instance, as an import leaves it, whose manifest asks for a secret. */
+  async function importBasicAuth() {
+    const folder = join(root, "extensions", "neithly-com--basic-auth");
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      join(folder, "extension.json"),
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "neithly-com/basic-auth",
+        name: "Basic Auth",
+        version: "1.1.0",
+        targets: ["nestjs"],
+        settings: { secret: { type: "secret", env: "BASIC_AUTH_SECRET", generate: 32 } },
+      }),
+    );
+    await writeFile(
+      join(folder, ".source.json"),
+      JSON.stringify({
+        repository: "neithly-com/nocode-platform-extensions",
+        folder: "modules/basic-auth",
+        ref: "main",
+        commit: "a".repeat(40),
+        installedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    );
+  }
+
+  /** An entry of `neithly-studio.extensions.json`, of what the executor reads of it. */
+  const locked = (id: string, env: object[]) => ({
+    id,
+    version: "1.1.0",
+    settings: {},
+    plan: "default",
+    apps: ["api"],
+    source: { repository: "a/b", folder: "", commit: "a".repeat(40) },
+    files: [],
+    tables: [],
+    env,
+    routes: [],
+    providers: [],
+    nodes: [],
+    overrides: {},
+  });
+
   async function answer(port: number, path = "/") {
     return (await fetch(`http://127.0.0.1:${port}${path}`)).json() as Promise<{
       version: string;
@@ -615,6 +791,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       key: string;
       database: string;
       environment: string;
+      generated: Record<string, string>;
     }>;
   }
 
@@ -626,6 +803,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           LOG_LEVEL: "silent",
           ISOLATE: "off",
           EXECUTOR_SECRET: SECRET,
+          EXTENSIONS_DIR: join(root, "extensions"),
           WORKSPACES_DIR: join(root, "dev"),
           PNPM: process.env.npm_execpath ?? "pnpm",
           DEV_DATABASE_URL: DATABASE_URL ?? "",
@@ -649,6 +827,28 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  // ADR 0084: what a person gave Dev reaches its applications, never over what the tool sets.
+  it("starts each application with the variables given, the tool's own winning over them", async () => {
+    const { id } = await project();
+    try {
+      const { body } = await call("put", `/v1/projects/${id}/dev`)
+        .send({
+          branch: "dev",
+          apps: [{ id: "api", adminKey }],
+          variables: { APPS_SECRET: "mine", APP_URL_API: "mine", APP_URL_PAYMENTS: "given" },
+        })
+        .expect(202);
+      await ended(id, body.job.id);
+      const port = body.apps[0].port as number;
+      expect(await answer(port)).toMatchObject({
+        appsSecret: appsSecretOf(adminKey),
+        apps: [`APP_URL_API=http://127.0.0.1:${port}`, "APP_URL_PAYMENTS=given"],
+      });
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`);
+    }
   });
 
   it("builds the branch, makes its bases, and starts each application with what it needs", async () => {
@@ -684,6 +884,9 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         // How it calls the other applications of Dev (ADR 0033): their addresses, and a secret
         // they share that is not the key of their admin API.
         appsSecret: appsSecretOf(adminKey),
+        // The key of its routes marked `access: key`, made from the admin key, one per application.
+        apiKey: apiKeyOf(adminKey, "api"),
+        generated: {},
         apps: [`APP_URL_API=http://127.0.0.1:${port}`],
       });
       expect(appsSecretOf(adminKey)).not.toBe(adminKey);
@@ -697,6 +900,73 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       // Only the checks of a branch, when asked.
       const { body: checks } = await call("get", `/v1/projects/${id}/jobs?kind=checks`).expect(200);
       expect(checks.jobs).toEqual([]);
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`).expect(204);
+    }
+  });
+
+  // Basic Auth answered 500 to every login in Dev: nothing gave it the secret its manifest asks
+  // to generate (2026-12-22).
+  it("gives an application the secrets its extensions ask to generate, the same at each start", async () => {
+    await importBasicAuth();
+    const { id, head } = await project();
+    try {
+      await commit(id, "dev", head, {
+        "neithly-studio.extensions.json": JSON.stringify({
+          version: 1,
+          extensions: {
+            // Installed before the lock kept the length: the manifest says it.
+            "neithly-com--basic-auth": locked("neithly-com/basic-auth", [
+              { name: "BASIC_AUTH_SECRET", secret: true },
+              { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+            ]),
+            // The lock says it; one without a length is the person's to give.
+            "neithly-com--signed-auth": locked("neithly-com/signed-auth", [
+              { name: "SIGNED_AUTH_SECRET", secret: true, generate: 48 },
+              { name: "SIGNED_AUTH_CLIENT_SECRET", secret: true },
+              // A length no manifest may ask: left out, and Dev still starts.
+              { name: "SIGNED_AUTH_BROKEN_SECRET", secret: true, generate: -1 },
+            ]),
+          },
+        }),
+      });
+      const start = async () => {
+        const { body } = await deploy(id);
+        expect((await ended(id, body.job.id)).status).toBe("passed");
+        return (await answer(body.apps[0].port as number)).generated;
+      };
+      const first = await start();
+      expect(first).toEqual({
+        BASIC_AUTH_SECRET: devSecretOf(adminKey, "BASIC_AUTH_SECRET", 32),
+        SIGNED_AUTH_SECRET: devSecretOf(adminKey, "SIGNED_AUTH_SECRET", 48),
+      });
+      expect(first.BASIC_AUTH_SECRET).toMatch(/^[0-9a-f]{64}$/);
+      expect(await start()).toEqual(first);
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`).expect(204);
+    }
+  });
+
+  it("generates the secrets of a project whose lock keeps its name from before the rename", async () => {
+    await importBasicAuth();
+    const { id, head } = await project();
+    try {
+      const OLD_lock = "nocode.extensions.json";
+      await commit(id, "dev", head, {
+        [OLD_lock]: JSON.stringify({
+          version: 1,
+          extensions: {
+            "neithly-com--signed-auth": locked("neithly-com/signed-auth", [
+              { name: "SIGNED_AUTH_SECRET", secret: true, generate: 48 },
+            ]),
+          },
+        }),
+      });
+      const { body } = await deploy(id);
+      expect((await ended(id, body.job.id)).status).toBe("passed");
+      expect((await answer(body.apps[0].port as number)).generated).toEqual({
+        SIGNED_AUTH_SECRET: devSecretOf(adminKey, "SIGNED_AUTH_SECRET", 48),
+      });
     } finally {
       await call("delete", `/v1/projects/${id}/dev`).expect(204);
     }
@@ -806,6 +1076,61 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     } finally {
       await call("delete", `/v1/projects/${id}/dev`).expect(204);
     }
+  });
+
+  // The jobs are in memory: an update of the tool between a commit and the end of its deploy left
+  // Dev on the commit before, with nothing running and nothing said (#1263).
+  describe("when the executor restarts before a deploy of Dev ends", () => {
+    const deploys = async (id: string) =>
+      (await call("get", `/v1/projects/${id}/jobs`).query({ kind: "dev" }).expect(200)).body
+        .jobs as { id: string; status: string; commit: string | null }[];
+    const restart = async () => {
+      await app.close();
+      await start();
+    };
+
+    /** Dev runs v1, and the build of v2 is under way. */
+    async function building(state: string) {
+      const { id, head } = await project();
+      const { body } = await deploy(id);
+      expect((await ended(id, body.job.id)).status).toBe("passed");
+      const second = await commit(id, "dev", head, files("v2", state));
+      const next = await deploy(id);
+      await running(id, next.body.job.id, 2);
+      return { id, second, port: body.apps[0].port as number };
+    }
+
+    it("deploys it once it is back", async () => {
+      const { id, second, port } = await building("slow");
+      try {
+        await restart();
+
+        const [job] = await deploys(id);
+        expect(await ended(id, job!.id)).toMatchObject({ status: "passed", commit: second });
+        expect((await answer(port)).version).toBe("v2");
+        // Made: the next restart has nothing to deploy.
+        await restart();
+        expect(await deploys(id)).toEqual([]);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    // A build that takes the tool down would otherwise do it at each start.
+    it("tries it again once only", async () => {
+      const { id } = await building("stuck");
+      try {
+        await restart();
+        const [job] = await deploys(id);
+        await running(id, job!.id, 2);
+
+        await restart();
+
+        expect(await deploys(id)).toEqual([]);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
   });
 
   describe("with a migration that does not apply (test of 2026-12-15, L6)", () => {
@@ -1074,6 +1399,138 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
+    });
+
+    // Its deploy waited behind it: made again at the start, it would run without the migration.
+    it("holds it when a restart loses the job that was to write it", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const first = await commit(id, "dev", null, {
+        ...withDb("v1", "first"),
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const before = await redeploy(id);
+      expect(before.job.status).toBe("passed");
+      try {
+        const second = await commit(id, "dev", first, {
+          ...withDb("v2", "second"),
+          "state.txt": "stuck\n",
+        });
+        // A build that does not end, and the job that writes the migration waiting behind it.
+        const { body: stuck } = await deploy(id);
+        await running(id, stuck.job.id, 2);
+        const { body: writing } = await request(app.getHttpServer())
+          .post(`/v1/projects/${id}/jobs`)
+          .set("Authorization", `Bearer ${SECRET}`)
+          .send({ kind: "migrations", branch: "dev", message: "chore: migration", author })
+          .expect(202);
+        expect(writing).toMatchObject({ status: "queued" });
+        await deploy(id);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs`)
+              .query({ kind: "dev" })
+              .expect(200);
+            expect(body.jobs[0]).toMatchObject({ held: "migration", commit: second });
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        expect((await dev(id)).commit).toBe(first);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    it("holds it too when an earlier job of the branch ended meanwhile", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const base = withDb("v1", "first");
+      const first = await commit(id, "dev", null, {
+        ...base,
+        // Slow enough for the next commit and its jobs to be asked while it runs.
+        "packages/db/generate.cjs": `setTimeout(() => {\n${base["packages/db/generate.cjs"]}}, 3_000);\n`,
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const before = await redeploy(id);
+      expect(before.job.status).toBe("passed");
+      const ask = async () =>
+        (
+          await request(app.getHttpServer())
+            .post(`/v1/projects/${id}/jobs`)
+            .set("Authorization", `Bearer ${SECRET}`)
+            .send({ kind: "migrations", branch: "dev", message: "chore: migration", author })
+            .expect(202)
+        ).body as { id: string };
+      try {
+        const earlier = await ask();
+        await running(id, earlier.id, 2);
+        const second = await commit(id, "dev", first, {
+          ...withDb("v2", "second"),
+          "state.txt": "stuck\n",
+        });
+        // Behind the earlier job: a build that does not end, then the job of this commit.
+        const { body: stuck } = await deploy(id);
+        await ask();
+        await deploy(id);
+        expect((await ended(id, earlier.id)).status).toBe("passed");
+        await running(id, stuck.job.id, 2);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs`)
+              .query({ kind: "dev" })
+              .expect(200);
+            expect(body.jobs[0]).toMatchObject({ held: "migration", commit: second });
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        expect((await dev(id)).commit).toBe(first);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    it("shows after a restart why a job failed before it read its branch", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const base = withDb("v1", "first");
+      const head = await commit(id, "dev", null, {
+        ...base,
+        "packages/db/generate.cjs": `setTimeout(() => {\n${base["packages/db/generate.cjs"]}}, 3_000);\n`,
+      });
+      await call("post", `/v1/projects/${id}/branches`)
+        .send({ name: "other", from: "dev" })
+        .expect(201);
+      const ask = async (branch: string) =>
+        (
+          await request(app.getHttpServer())
+            .post(`/v1/projects/${id}/jobs`)
+            .set("Authorization", `Bearer ${SECRET}`)
+            .send({ kind: "migrations", branch, message: "chore: migration", author })
+            .expect(202)
+        ).body as { id: string };
+      // Waits behind the job of dev, and its branch is gone when its turn comes.
+      await ask("dev");
+      const waiting = await ask("other");
+      await call("post", `/v1/projects/${id}/branch-deletions`)
+        .send({ name: "other", expected: head })
+        .expect(200);
+      expect((await ended(id, waiting.id)).status).toBe("failed");
+
+      await app.close();
+      await start();
+
+      const { body } = await call("get", `/v1/projects/${id}/jobs`)
+        .query({ branch: "other", kind: "migrations" })
+        .expect(200);
+      expect(body.jobs[0].steps[0].output).toContain("No branch other");
     });
 
     // Each update of the platform is one: the jobs went, and Dev took the next commit (M4).
@@ -1708,7 +2165,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         branch: "main",
         ...(name ? { name } : {}),
         message: "chore: première migration",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
       })
       .expect(202);
 
@@ -1761,6 +2218,54 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
     expect(checks.jobs).toEqual([]);
   });
 
+  describe("on a branch that moved meanwhile (#1154)", () => {
+    /** Runs the job of the first migration, and commits `changes` while drizzle-kit writes it. */
+    async function movedBy(changes: Record<string, string>) {
+      const started = join(root, `generating-${randomUUID()}`);
+      const resume = `${started}-resume`;
+      const script = files("notes")["packages/db/generate.cjs"];
+      const { id, head } = await project(
+        'const signals = require("node:fs");\n' +
+          `signals.writeFileSync(${JSON.stringify(started)}, "");\n` +
+          `while (!signals.existsSync(${JSON.stringify(resume)})) ` +
+          "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);\n" +
+          script,
+      );
+      const { body } = await migrations(id, "init");
+      await expect.poll(() => existsSync(started), { timeout: 30_000 }).toBe(true);
+      await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: head,
+          message: "feat: meanwhile",
+          author,
+          changes: Object.entries(changes).map(([path, content]) => ({ path, content })),
+        })
+        .expect(201);
+      await writeFile(resume, "");
+      const job = await ended(id, body.id);
+      const read = (path: string) =>
+        call("get", `/v1/projects/${id}/file`).query({ branch: "main", path });
+      return { job, read };
+    }
+
+    it("commits the migration on the new head when no package changed", async () => {
+      const { job, read } = await movedBy({ "README.md": "Essai\n" });
+
+      expect(job.status).toBe("passed");
+      const { body } = await read("packages/db/migrations/0001_init/migration.sql").expect(200);
+      expect(body.content).toBe("CREATE TABLE notes;\n");
+      await read("README.md").expect(200);
+    });
+
+    it("commits nothing when the tables changed: their own job writes them", async () => {
+      const { job, read } = await movedBy({ "packages/db/schema.txt": "labels\n" });
+
+      expect(job.status).toBe("failed");
+      await read("packages/db/migrations/0001_init/migration.sql").expect(404);
+    });
+  });
+
   describe("with a repair asked (test of 2026-12-15, L1)", () => {
     const snapshot = (id: string, prevIds: string[], type: "base" | "diff" = "diff") =>
       `${JSON.stringify(
@@ -1777,7 +2282,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         2,
       )}\n`;
     const path = (name: string) => `packages/db/migrations/${name}/snapshot.json`;
-    const author = { name: "Outil", email: "outil@nocode.local" };
+    const author = { name: "Outil", email: "outil@neithly.local" };
 
     /** A project whose branch has these snapshots, by migration. */
     async function withHistory(snapshots: Record<string, string>) {
@@ -1828,7 +2333,14 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
       expect(await read("0002_one")).toBe(snapshot("one", ["init"]));
       const { stdout } = spawnSync(
         "git",
-        ["-C", join(root, "migrations", id, "repo.git"), "log", "-1", "--format=%s%n%an", "main"],
+        [
+          "-C",
+          repositoryDir(join(root, "migrations"), id),
+          "log",
+          "-1",
+          "--format=%s%n%an",
+          "main",
+        ],
         { encoding: "utf8" },
       );
       expect(stdout).toBe("chore: put the migrations in a row\nOutil\n");
@@ -1903,7 +2415,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         branch: "main",
         name: "../init",
         message: "m",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
       })
       .expect(400);
     await call("post", `/v1/projects/${id}/jobs`)
@@ -1911,7 +2423,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         kind: "migrations",
         branch: "missing",
         message: "m",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
       })
       .expect(404);
   });
@@ -1956,7 +2468,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         kind: "migrations",
         branch: "main",
         message: "chore: database migration",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
         hints,
       });
 

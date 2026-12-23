@@ -30,9 +30,8 @@ import type {
   EnvironmentHealth,
   EnvironmentPlan,
 } from "#src/api/generated/api.schemas";
-import { APPLICATION_TABS } from "#src/components/application-view";
-import { WORKFLOW_TABS } from "#src/components/workflow-view";
 import { showLanguage } from "#src/i18n/i18n";
+import { APPLICATION_TABS, WORKFLOW_TABS } from "#src/lib/address/tabs";
 import { setPreferences } from "#src/lib/preferences";
 import {
   apiRoutes,
@@ -686,7 +685,7 @@ const PAGES: {
     given: rows,
     called: "its tables",
   },
-  ...["mcd", "engine"].map((tab) => ({
+  ...["mcd"].map((tab) => ({
     path: `/projects/${project.slug}/environments/${local.slug}/database?tab=${tab}`,
     heading: "Database",
     given: rows,
@@ -756,7 +755,7 @@ describe("in English", () => {
         await expect
           .element(
             getByRole("button", {
-              name: /^(?:Back|Close|Cancel|Add the filter|Keep the drafts)$/,
+              name: /^(?:Back|Close|Cancel|Add a condition|Keep the drafts)$/,
             }).first(),
           )
           .toBeVisible();

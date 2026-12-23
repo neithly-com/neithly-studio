@@ -27,8 +27,9 @@ import {
   PROJECT,
   project,
   workflows,
+  signedIn,
 } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000a9";
 
@@ -55,6 +56,20 @@ const boutique: Project = {
             ...environment.deployments,
             { applicationId: SITE, url: "http://localhost:5173", connected: true, keySetAt: null },
           ],
+        }
+      : environment,
+  ),
+};
+
+/** Boutique with the environment of these tests deployed by the tool, as Dev is. */
+const onDev: Project = {
+  ...boutique,
+  environments: boutique.environments.map((environment) =>
+    environment.id === LOCAL
+      ? {
+          ...environment,
+          deployedByTool: true,
+          deployments: [{ ...environment.deployments[0]!, url: "http://127.0.0.1:4100" }],
         }
       : environment,
   ),
@@ -146,6 +161,50 @@ describe("the page of an application", () => {
     await expect
       .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
       .toHaveAttribute("href", "http://localhost:3000/docs");
+  });
+
+  it("gives no address for an API of Dev, and its documentation as a page of the tool", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onDev] }));
+    const screen = await renderApp(api);
+
+    await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
+      .toHaveAttribute(
+        "href",
+        `/api/projects/${boutique.id}/environments/${LOCAL}/applications/${MAIN_API}/documentation`,
+      );
+    await expect.element(screen.getByText("http://127.0.0.1:4100")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /^Copier l'adresse/ }))
+      .not.toBeInTheDocument();
+  });
+
+  it("has no link to the documentation of an API of Dev that does not answer", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [onDev] }),
+      getReadEnvironmentHealthMockHandler({
+        ...local,
+        applications: [
+          {
+            applicationId: MAIN_API,
+            state: "unreachable",
+            message: "http://127.0.0.1:4100 refused the connection",
+            self: null,
+            revision: null,
+            http: null,
+            figures: null,
+          },
+        ],
+        environment: { state: "unread", message: "No API answers" },
+      }),
+    );
+    const screen = await renderApp(api);
+    await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
+    await expect.element(screen.getByRole("main").getByText("Hors ligne").first()).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
+      .not.toBeInTheDocument();
   });
 
   it("counts what its workflows did, its tiles leading to the runs of its only workflow", async () => {
@@ -263,7 +322,7 @@ describe("the page of an application", () => {
       }),
     );
     const screen = await renderApp(`${api}?tab=settings`);
-    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    await pick(screen.getByRole("combobox", { name: "Groupe" }), "Nouveau groupe…");
     const named = screen.getByRole("textbox", { name: "Nom du nouveau groupe" });
     await expect.element(named).toHaveFocus();
     // Nothing is sent for a name left empty: the field closes.
@@ -271,7 +330,7 @@ describe("the page of an application", () => {
     await expect.element(named).not.toBeInTheDocument();
     expect(sent).toEqual([]);
 
-    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    await pick(screen.getByRole("combobox", { name: "Groupe" }), "Nouveau groupe…");
     await userEvent.fill(screen.getByRole("textbox", { name: "Nom du nouveau groupe" }), "Interne");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -315,6 +374,37 @@ describe("the page of an application", () => {
     await expect
       .poll(() => screen.router.state.location.pathname)
       .toBe(`/projects/${project.slug}`);
+  });
+
+  it("leaves to an admin the removal of an application that Production deploys", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(
+        screen.getByText("Seul un administrateur retire une application déployée en Production."),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }))
+      .not.toBeInTheDocument();
   });
 
   it("says both branches when its folder is gone from that of Dev too (N3)", async () => {
@@ -516,7 +606,12 @@ describe("the page of an application", () => {
     worker.use(
       http.patch("*/projects/:projectId/applications/:applicationId", () =>
         HttpResponse.json(
-          { statusCode: 409, message: "The project already has an application named Site." },
+          {
+            statusCode: 409,
+            problem: "application_name_taken",
+            message: "The project has an application named Site",
+            values: { name: "Site" },
+          },
           { status: 409 },
         ),
       ),
@@ -655,8 +750,76 @@ describe("the page of an application", () => {
     await expect
       .element(section.getByLabelText("Appel de POST /orders/{id}/pay avec curl"))
       .toHaveTextContent(
-        `curl -X POST 'http://localhost:3000/orders/00000000-0000-0000-0000-000000000000/pay' \\ -H 'content-type: application/json' \\ -d '{"method":"card"}'`,
+        `curl -X POST 'http://localhost:3000/orders/00000000-0000-4000-8000-000000000000/pay' \\ -H 'content-type: application/json' \\ -d '{"method":"card"}'`,
       );
+    // In colours, as the editor draws a command (R63), not as plain text.
+    await expect
+      .poll(
+        () =>
+          section
+            .getByLabelText("Appel de POST /orders/{id}/pay avec curl")
+            .element()
+            .querySelectorAll("span[style]").length,
+      )
+      .toBeGreaterThan(0);
+  });
+
+  it("documents the routes of an API of Dev with no curl, which would call the visitor's machine (ADR 0020)", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [onDev] }),
+      getReadApplicationRoutesMockHandler(apiRoutes),
+    );
+    const screen = await renderApp(`${api}?tab=routes`);
+    const section = screen.getByRole("region", { name: "Routes" });
+    await section.getByText("/orders/{id}/pay").click();
+
+    await expect
+      .element(section.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .toBeVisible();
+    await expect.element(section.getByText(/curl/)).not.toBeInTheDocument();
+  });
+
+  it("tells a route an extension brought from the project's own, even one it moved (R56)", async () => {
+    worker.use(
+      getReadApplicationRoutesMockHandler(apiRoutes),
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...boutique,
+            environments: boutique.environments.map((environment) => ({
+              ...environment,
+              branch: "dev",
+            })),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "dev",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: {},
+              tables: [],
+              // Written `:id`, as the code does; the page of the API says `{id}`.
+              routes: [{ method: "POST", path: "/orders/:id/pay" }],
+              providers: [],
+              overrides: {},
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(`${api}?tab=routes`);
+    const section = screen.getByRole("region", { name: "Routes" });
+
+    await expect.element(section.getByText("/orders/{id}/pay")).toBeVisible();
+    const row = (path: string) => section.getByText(path).element().closest("summary")!;
+    await expect.poll(() => row("/orders/{id}/pay").textContent).toContain("basic-auth");
+    expect(row("/health").textContent).not.toContain("basic-auth");
   });
 
   it("lists the routes of the admin API apart, last, marked « système », and counts only the project's (ADR 0022)", async () => {
@@ -670,6 +833,7 @@ describe("the page of an application", () => {
             operationId: "readMeta",
             module: null,
             system: true,
+            signedIn: false,
             summary: null,
             description: null,
             parameters: [],
@@ -1022,13 +1186,13 @@ describe("the measures and the log of an API on its page", () => {
     );
   };
 
-  it("measures it in its tab « Performances », its address saying so", async () => {
+  it("measures it in its tab « Monitoring », its address saying so", async () => {
     measuring();
-    const screen = await renderApp(`${api}?tab=performance`);
+    const screen = await renderApp(`${api}?tab=monitoring`);
     const section = screen.getByRole("region", { name: "Performances" });
 
     await expect
-      .element(screen.getByRole("tab", { name: "Performances" }))
+      .element(screen.getByRole("tab", { name: "Monitoring" }))
       .toHaveAttribute("aria-selected", "true");
     await expect
       .element(section.getByRole("img", { name: /^Mémoire, maintenant : Totale \(RSS\) 180 Mo/ }))
@@ -1038,17 +1202,29 @@ describe("the measures and the log of an API on its page", () => {
     expect(screen.getByRole("region", { name: "Ressources" }).elements()).toEqual([]);
   });
 
-  it("keeps the end of its log in its tab « Journaux »", async () => {
+  it("keeps the end of its log under its measures, in the same tab", async () => {
     measuring();
-    const screen = await renderApp(`${api}?tab=logs`);
+    const screen = await renderApp(`${api}?tab=monitoring`);
     const section = screen.getByRole("region", { name: "Journaux" });
 
     await expect.element(section.getByText("slow label printer", { exact: true })).toBeVisible();
     await expect.element(section.getByRole("cell", { name: "warn" })).toBeVisible();
   });
 
+  it.each(["performance", "logs"])(
+    "reads an address kept from the tab « %s » as the tab « Monitoring »",
+    async (old) => {
+      measuring();
+      const screen = await renderApp(`${api}?tab=${old}`);
+
+      await expect
+        .element(screen.getByRole("tab", { name: "Monitoring" }))
+        .toHaveAttribute("aria-selected", "true");
+    },
+  );
+
   it("says an API before revision 9 gives neither", async () => {
-    const screen = await renderApp(`${api}?tab=performance`);
+    const screen = await renderApp(`${api}?tab=monitoring`);
 
     await expect
       .element(
@@ -1057,7 +1233,6 @@ describe("the measures and the log of an API on its page", () => {
           .getByText(/^API principale ne donne pas ses mesures : elle sert la révision \d+ de/),
       )
       .toBeVisible();
-    await screen.getByRole("tab", { name: "Journaux" }).click();
     await expect
       .element(
         screen

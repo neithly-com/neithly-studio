@@ -1,14 +1,15 @@
 import { Popover } from "@base-ui/react/popover";
-import { Bookmark, Plus, X } from "lucide-react";
+import { Bookmark, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import type { DataFilter, DataSearch } from "#src/components/database/data-view";
+import type { DataSearch } from "#src/components/database/data-view";
 import { Button } from "#src/components/ui/button";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { type DataFilterNode, dataFilterNodeSchema } from "#src/lib/data/filter-tree";
 
 // A view is a sort and filters of a table kept under a name (CO-7). Kept in this browser, as the
 // layout of the columns is: a view is a way to read, not a thing of the project.
@@ -20,7 +21,7 @@ export interface SavedView {
   name: string;
   sort?: string | undefined;
   order?: "asc" | "desc" | undefined;
-  filters?: DataFilter[] | undefined;
+  filters?: DataFilterNode[] | undefined;
 }
 
 const viewsSchema = z.array(
@@ -28,19 +29,11 @@ const viewsSchema = z.array(
     name: z.string().min(1).max(60),
     sort: z.string().optional(),
     order: z.enum(["asc", "desc"]).optional(),
-    filters: z
-      .array(
-        z.object({
-          column: z.string(),
-          op: z.string(),
-          value: z.string().optional(),
-        }),
-      )
-      .optional(),
+    filters: z.array(dataFilterNodeSchema).optional(),
   }),
 );
 
-const keyOf = (project: string, table: string) => `nocode:views:${project}:${table}`;
+const keyOf = (project: string, table: string) => `neithly-studio:views:${project}:${table}`;
 
 /** The views kept for a table; none when what is kept is unreadable or the storage is closed. */
 function readViews(key: string): SavedView[] {
@@ -98,7 +91,7 @@ export function SavedViews({
     <PopoverRoot>
       <Popover.Trigger
         render={
-          <Button variant="outline" size="sm">
+          <Button variant="outline">
             <Bookmark aria-hidden />
             {t("views.open")}
             {views.length > 0 && (
@@ -110,9 +103,8 @@ export function SavedViews({
         }
       />
       <PopoverPopup className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3">
-        <Popover.Title className="text-sm font-semibold">
-          {t("views.title", { table })}
-        </Popover.Title>
+        {/* Where it is is known: the title is for a screen reader only. */}
+        <Popover.Title className="sr-only">{t("views.title", { table })}</Popover.Title>
         {views.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("views.none")}</p>
         ) : (
@@ -127,13 +119,11 @@ export function SavedViews({
                 >
                   <span className="truncate">{view.name}</span>
                 </Button>
-                <IconButton
+                <RemoveButton
                   size="icon-sm"
                   label={t("views.remove", { name: view.name })}
                   onClick={() => keep(views.filter((item) => item.name !== view.name))}
-                >
-                  <X aria-hidden />
-                </IconButton>
+                />
               </li>
             ))}
           </ul>
@@ -147,10 +137,15 @@ export function SavedViews({
             onChange={(event) => setName(event.target.value)}
             className="h-7 min-w-0 flex-1 text-sm"
           />
-          <Button type="submit" size="sm" disabled={name.trim() === ""}>
+          <IconButton
+            type="submit"
+            variant="outline"
+            size="icon-sm"
+            label={t("views.save")}
+            disabled={name.trim() === ""}
+          >
             <Plus aria-hidden />
-            {t("views.save")}
-          </Button>
+          </IconButton>
         </form>
       </PopoverPopup>
     </PopoverRoot>

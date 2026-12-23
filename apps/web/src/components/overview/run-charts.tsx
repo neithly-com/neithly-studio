@@ -2,7 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChartColumn, CircleX, Timer, Turtle } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   useListEnvironmentWorkflows,
@@ -24,8 +24,9 @@ import { StaleNotice } from "#src/components/load-state";
 import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
+import { Combobox } from "#src/components/ui/combobox";
+import { CutText } from "#src/components/ui/cut-text";
 import { Segmented } from "#src/components/ui/segmented";
-import { Select } from "#src/components/ui/select";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs } from "#src/lib/format";
@@ -55,6 +56,8 @@ const ROWS = 10;
 /** The statuses of the bars, in the order they stack from the axis. */
 const LAUNCHES = [
   { key: "completed", color: "completed" },
+  // Between the two: a call the code refused (4xx) is neither. Counted from revision 25.
+  { key: "refused", color: "waiting" },
   { key: "failed", color: "failed" },
   { key: "cancelled", color: "cancelled" },
   { key: "unfinished", color: "running" },
@@ -124,24 +127,22 @@ export function RunCharts({ ids, up }: { ids: EnvironmentPlace; up: UpState }) {
             <label htmlFor={select} className="text-sm text-muted-foreground">
               {t("common:words.workflow")}
             </label>
-            <Select
+            <Combobox
               id={select}
-              value={workflow}
-              onChange={(event) => setWorkflow(event.target.value)}
               className="h-7 text-sm"
-            >
-              <option value="">{t("allWorkflows")}</option>
-              {(workflows.data?.workflows ?? []).map((each) => (
-                <option key={each.slug} value={each.slug}>
-                  {each.slug}
-                </option>
-              ))}
-              {/* Chosen, then gone from the list: still said, until another is chosen. */}
-              {workflow !== "" &&
-                workflows.data?.workflows.some((each) => each.slug === workflow) !== true && (
-                  <option value={workflow}>{workflow}</option>
-                )}
-            </Select>
+              value={workflow}
+              mono
+              onValueChange={setWorkflow}
+              options={[
+                { value: "", label: t("allWorkflows") },
+                ...(workflows.data?.workflows ?? []).map((each) => ({ value: each.slug })),
+                // Chosen, then gone from the list: still said, until another is chosen.
+                ...(workflow !== "" &&
+                workflows.data?.workflows.some((each) => each.slug === workflow) !== true
+                  ? [{ value: workflow }]
+                  : []),
+              ]}
+            />
           </div>
         )}
       </div>
@@ -157,7 +158,7 @@ export function RunCharts({ ids, up }: { ids: EnvironmentPlace; up: UpState }) {
           <Launches scope={scope} className="lg:col-span-2" />
           <Durations scope={scope} />
           <SlowSteps scope={scope} />
-          <Errors scope={scope} className="lg:col-span-2" />
+          <Errors scope={scope} up={up} className="lg:col-span-2" />
         </div>
       ) : (
         <NotCounted revision={up.revision} />
@@ -273,6 +274,10 @@ function Launches({ scope, className }: { scope: StatWindow; className?: string 
   );
 }
 
+/** Whether the app counts apart the calls its routes refused (revision 25). */
+export const countsRefusals = (data: AdminRunStats) =>
+  data.workflows.some((workflow) => workflow.refused !== undefined);
+
 /** The launches of a window, with their totals: on the dashboard and on the Monitoring page. */
 export function LaunchesChart({ data, period }: { data: AdminRunStats; period: StatPeriod }) {
   const { t } = useTranslation(["dashboard", "common"]);
@@ -284,7 +289,7 @@ export function LaunchesChart({ data, period }: { data: AdminRunStats; period: S
       LAUNCHES.map((status) => ({
         ...status,
         values: sumPerBucket(
-          data.workflows.map((workflow) => workflow[status.key]),
+          data.workflows.map((workflow) => workflow[status.key] ?? []),
           length,
         ),
       })),
@@ -333,7 +338,7 @@ export function LaunchesChart({ data, period }: { data: AdminRunStats; period: S
     length,
   );
   const busiest = labels[launched.indexOf(Math.max(...launched))];
-  const summary = t("launches.summary", {
+  const summary = t(countsRefusals(data) ? "launches.summaryWithCalls" : "launches.summary", {
     count: total,
     period: t(`over.${period}`),
     statuses: series
@@ -347,7 +352,8 @@ export function LaunchesChart({ data, period }: { data: AdminRunStats; period: S
     <div className="flex flex-col gap-2 p-4">
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {series.map((status, index) =>
-          status.key === "cancelled" && totals[index] === 0 ? null : (
+          (status.key === "cancelled" && totals[index] === 0) ||
+          (status.key === "refused" && !countsRefusals(data)) ? null : (
             <Key key={status.key} color={theme[status.color]}>
               <span>{t(`launches.legend.${status.key}`)}</span>
               <span className="text-foreground tabular-nums">{formatCount(totals[index]!)}</span>
@@ -387,19 +393,23 @@ function Durations({ scope }: { scope: StatWindow }) {
       <StaleNotice query={stats} className="px-4 pt-3">
         {t("durations.stale")}
       </StaleNotice>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3">
-        <Segmented
-          label={t("durations.counted")}
-          size="sm"
-          value={kind}
-          options={[
-            { value: "active", label: t("durations.active") },
-            { value: "total", label: t("durations.total") },
-          ]}
-          onChange={setKind}
-        />
-        <p className="text-xs text-muted-foreground">{t(`durations.hints.${kind}`)}</p>
-      </div>
+      {/* With no run ended there is nothing to count either way: without the switch, the panel
+          says so at the same height as the one beside it. */}
+      {stats.data?.overall.runs !== 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3">
+          <Segmented
+            label={t("durations.counted")}
+            size="sm"
+            value={kind}
+            options={[
+              { value: "active", label: t("durations.active") },
+              { value: "total", label: t("durations.total") },
+            ]}
+            onChange={setKind}
+          />
+          <p className="text-xs text-muted-foreground">{t(`durations.hints.${kind}`)}</p>
+        </div>
+      )}
       <PanelQuery query={stats} loading={t("durations.loading")} ghost={NO_DURATION_STATS}>
         {(data) => <DurationsChart data={data} kind={kind} period={scope.period} />}
       </PanelQuery>
@@ -608,7 +618,7 @@ function peakOf(series: number[], labels: string[], bucket: StatWindow["params"]
  * count, its curve over the buckets and its last failure (P5 A of the big test). From revision 8 it
  * takes the place of the last failed runs, which listed the same failure ten times.
  */
-function Errors({ scope, className }: { scope: StatWindow; className?: string }) {
+function Errors({ scope, up, className }: { scope: StatWindow; up: UpState; className?: string }) {
   const { t } = useTranslation(["dashboard", "common"]);
   const stats = useReadEnvironmentErrorStats(
     scope.ids.projectId,
@@ -618,6 +628,7 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
   );
   const labels = useBucketLabels(stats.data);
   const { bucket } = PERIODS[scope.period];
+  const failedCalls = up.recent?.calls?.failed ?? 0;
   // One scale for every curve of the table: the groups compare by their height.
   const top = Math.max(0, ...(stats.data?.errors.flatMap((error) => error.series) ?? []));
   return (
@@ -669,13 +680,14 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
                   <tbody className="[&>tr+tr]:border-t">
                     {data.errors.map((error) => (
                       <tr key={`${error.workflow} ${error.step} ${error.name} ${error.message}`}>
-                        <th
+                        <CutText
+                          as="th"
                           scope="row"
                           className={cn(CELL, "max-w-80 truncate font-normal")}
                           title={t("common:labelled", { label: error.name, text: error.message })}
                         >
                           {error.message}
-                        </th>
+                        </CutText>
                         <td
                           className={cn(
                             CELL,
@@ -728,6 +740,26 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
           )
         }
       </PanelQuery>
+      {/* The project groups the errors of its runs: a call that failed leaves none, so the panel
+          says where it is, rather than that nothing failed. */}
+      {failedCalls > 0 && up.recent && (
+        <p className="border-t px-4 py-3 text-sm text-muted-foreground">
+          <Trans
+            t={t}
+            i18nKey="errors.calls"
+            count={failedCalls}
+            values={{ hours: up.recent.hours }}
+            components={{
+              calls: (
+                <Link
+                  {...runsLink(scope.ids, { tab: "calls" })}
+                  className={cn("hit-area", sentenceLink)}
+                />
+              ),
+            }}
+          />
+        </p>
+      )}
     </Panel>
   );
 }

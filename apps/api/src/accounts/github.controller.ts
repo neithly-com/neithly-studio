@@ -10,7 +10,6 @@ import {
   Req,
   Res,
   SerializeOptions,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiConflictResponse,
@@ -28,11 +27,12 @@ import {
 import type { z } from "zod";
 
 import { GithubService } from "#src/accounts/github.service";
-import { sessionCookie } from "#src/accounts/session-cookie";
-import { ForReaders, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
+import { ForReaders, NoKeys, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { refuse } from "#src/refusals";
 
 /** The cookie that holds the state of the trip to GitHub, in the browser that started it. */
-const STATE_COOKIE = "nocode_github";
+const STATE_COOKIE = "neithly_studio_github";
 
 function stateOf(request: Pick<IncomingMessage, "headers">) {
   for (const part of (request.headers.cookie ?? "").split(";")) {
@@ -54,7 +54,7 @@ const stateCookie = (request: Pick<IncomingMessage, "headers">, value: string, s
   ].join("; ");
 
 function accountOf(request: SignedInRequest): Account {
-  if (!request.account) throw new UnauthorizedException("Sign in first");
+  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
   return request.account;
 }
 
@@ -126,10 +126,11 @@ export class GithubController {
 
   @Delete("account/github")
   @ForReaders()
+  @NoKeys()
   @HttpCode(204)
   @ApiNoContentResponse({ description: "GitHub is unlinked" })
   @ApiConflictResponse({ description: "The account has no password and no passkey" })
   async unlinkGithub(@Req() request: SignedInRequest) {
-    await this.github.unlink(accountOf(request).id);
+    await this.github.unlink(accountOf(request).id, agentOf(request));
   }
 }

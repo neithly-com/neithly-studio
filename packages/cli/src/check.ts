@@ -1,7 +1,7 @@
 import {
   AdminReader,
   checkVariables,
-  declaredVariables,
+  expectedVariables,
   EnvironmentError,
   type Transport,
   type VariablesCheck,
@@ -46,7 +46,7 @@ export interface EnvironmentCheck {
 
 export interface CheckInput {
   environment: string;
-  /** The address of each application, by slug (nocode.json). */
+  /** The address of each application, by slug (neithly-studio.json). */
   applications: Record<string, string>;
   key: string;
   code: Code;
@@ -62,7 +62,12 @@ export async function checkEnvironment(input: CheckInput): Promise<EnvironmentCh
   const admin = new AdminReader({ transport: input.transport });
   const applications: ApplicationCheck[] = [];
   for (const [slug, url] of Object.entries(input.applications)) {
-    const names = declaredVariables(input.code.examples.get(slug) ?? "");
+    const names = expectedVariables({
+      example: input.code.examples.get(slug) ?? "",
+      lock: input.code.lock,
+      slug,
+      asksKey: input.code.keyed.has(slug),
+    });
     applications.push({
       slug,
       url,
@@ -111,7 +116,7 @@ async function checkVersions(admin: AdminReader, input: CheckInput): Promise<Ver
   return (
     failure ?? {
       state: "failed",
-      message: "No application of this environment has an address in nocode.json",
+      message: "No application of this environment has an address in neithly-studio.json",
     }
   );
 }

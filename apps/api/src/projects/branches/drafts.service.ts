@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { type Db, draftsTable, environmentsTable } from "@repo/db";
+import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db";
+import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
 import {
   type BlockingMigrations,
   type commitDraftsSchema,
@@ -28,6 +29,7 @@ import { inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
 import { DevService } from "#src/projects/dev/dev.service";
+import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
@@ -107,6 +109,30 @@ export class DraftsService {
     // all the same: nothing in the commit tells the two apart).
     const wholeFolder = (folder: string) =>
       deletions.length > 1 && deletions.every((row) => row.path.startsWith(`${folder}/`));
+    // A folder deleted with others (an application: its subfolders are emptied by the same
+    // commit): one of its ancestors is left with no file at all. Its subfolders go with it, so none
+    // gets a `.gitkeep` back, and one it had goes (G8). Read from the branch's file list; where it
+    // cannot be read, only a folder deleted whole by its own files counts.
+    let left: readonly string[] | undefined;
+    try {
+      const gone = new Set(deletions.map((row) => row.path));
+      const { paths } = await this.executor.fileList(projectId, branch);
+      left = [
+        ...paths.filter((path) => !gone.has(path)),
+        ...touched.filter((row) => row.content !== null).map((row) => row.path),
+      ].filter((path) => !path.endsWith("/.gitkeep"));
+    } catch {
+      left = undefined;
+    }
+    const goes = (folder: string) => {
+      if (wholeFolder(folder)) return true;
+      if (deletions.length < 2 || !left) return false;
+      for (let at = folder.indexOf("/"); at !== -1; at = folder.indexOf("/", at + 1)) {
+        const above = folder.slice(0, at + 1);
+        if (!left.some((path) => path.startsWith(above))) return true;
+      }
+      return !left.some((path) => path.startsWith(`${folder}/`));
+    };
     const changes: { path: string; content: string | null }[] = [];
     for (const folder of new Set(touched.map((row) => folderOf(row.path)))) {
       if (folder === "") continue;
@@ -130,11 +156,58 @@ export class DraftsService {
       after.delete(keep);
       if (held && held.size === 0 && after.size > 0) {
         changes.push({ path: keep, content: null });
-      } else if (!held && after.size === 0 && !wholeFolder(folder)) {
+      } else if (!held && after.size === 0 && !goes(folder)) {
         changes.push({ path: keep, content: "" });
+      } else if (held && held.size === 0 && after.size === 0 && goes(folder)) {
+        changes.push({ path: keep, content: null });
       }
     }
-    return changes;
+    return [...changes, ...(await this.staleKeepers(projectId, branch, rows, changes))];
+  }
+
+  /**
+   * The empty `.gitkeep` files that older commits left beside other files, in folders this commit
+   * does not touch (feedback p. 10): they hold nothing, and go with it. A folder holds something
+   * when any path is under it, a file of a subfolder too.
+   */
+  private async staleKeepers(
+    projectId: string,
+    branch: string,
+    rows: readonly Row[],
+    decided: readonly { path: string }[],
+  ): Promise<{ path: string; content: null }[]> {
+    let paths: readonly string[];
+    try {
+      ({ paths } = await this.executor.fileList(projectId, branch));
+    } catch {
+      return [];
+    }
+    const said = new Set([...rows.map((row) => row.path), ...decided.map((change) => change.path)]);
+    // The folders the commit touches are settled above, by what it leaves in them.
+    const touched = new Set(rows.map((row) => row.path.slice(0, row.path.lastIndexOf("/") + 1)));
+    const candidates = paths.filter(
+      (path) =>
+        path.endsWith("/.gitkeep") &&
+        !said.has(path) &&
+        !touched.has(path.slice(0, -".gitkeep".length)) &&
+        paths.some(
+          (other) => other !== path && other.startsWith(path.slice(0, -".gitkeep".length)),
+        ),
+    );
+    const stale: { path: string; content: null }[] = [];
+    for (const keep of candidates) {
+      const folder = keep.slice(0, -"/.gitkeep".length);
+      try {
+        const { entries } = await this.executor.tree(projectId, branch, folder);
+        // Only an empty one is the tool's own: one with a text is the project's, and stays.
+        if (entries.find((entry) => entry.path === keep)?.size === 0) {
+          stale.push({ path: keep, content: null });
+        }
+      } catch {
+        // Gone meanwhile: nothing to take away.
+      }
+    }
+    return stale;
   }
 
   private unchanged(row: Row) {
@@ -236,9 +309,21 @@ export class DraftsService {
     });
   }
 
-  async get(projectId: string, branch: string, path: string) {
+  async get(projectId: string, branch: string, path: string, account?: string) {
     await this.repositories.existing(projectId);
-    return draftOf(await this.row(projectId, branch, path));
+    const row = await this.row(projectId, branch, path);
+    const [author] =
+      row.savedByAccount === null
+        ? []
+        : await this.db
+            .select({ name: accountsTable.name })
+            .from(accountsTable)
+            .where(eq(accountsTable.id, row.savedByAccount));
+    return {
+      ...draftOf(row),
+      savedByName: author?.name ?? null,
+      savedByMe: account !== undefined && row.savedByAccount === account,
+    };
   }
 
   /**
@@ -297,7 +382,7 @@ export class DraftsService {
    * Saves a draft as it is typed: the last save wins, unless it says the draft it was typed over
    * (`previous`), which must still be the one there.
    */
-  async save(projectId: string, body: z.output<typeof saveDraftSchema>) {
+  async save(projectId: string, body: z.output<typeof saveDraftSchema>, account?: string) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { previous, ancestor, savedBy = null, renames, ...typedDraft } = body;
@@ -320,9 +405,22 @@ export class DraftsService {
         .where(this.where(projectId, draft.branch, draft.path))
         .for("update");
       const known = held?.renames ?? [];
+      // By a query: a session whose account is gone by now saves all the same, unnamed.
+      const author =
+        account === undefined
+          ? null
+          : sql<
+              string | null
+            >`(select ${accountsTable.id} from ${accountsTable} where ${accountsTable.id} = ${account})`;
       const [row] = await tx
         .insert(draftsTable)
-        .values({ projectId, ...draft, savedBy, renames: composeRenames(known, renames) })
+        .values({
+          projectId,
+          ...draft,
+          savedBy,
+          savedByAccount: author,
+          renames: composeRenames(known, renames),
+        })
         .onConflictDoUpdate({
           target: [draftsTable.projectId, draftsTable.branch, draftsTable.path],
           set: {
@@ -331,6 +429,7 @@ export class DraftsService {
             base: draft.base,
             baseSha: draft.baseSha,
             savedBy,
+            savedByAccount: author,
             renames: composeRenames(known, renames),
             updatedAt: sql`now()`,
           },
@@ -347,7 +446,18 @@ export class DraftsService {
    * over (`previous`) writes that draft again, refused when it was saved since: a module that only
    * a draft adds lists the new element too.
    */
-  async saveMany(projectId: string, body: z.output<typeof saveDraftsSchema>) {
+  async saveMany(
+    projectId: string,
+    body: {
+      branch: string;
+      /** A null content deletes its file. */
+      drafts: (Omit<z.output<typeof saveDraftsSchema>["drafts"][number], "content"> & {
+        content: string | null;
+      })[];
+      /** Paths whose draft is given up with the same save. */
+      remove?: readonly string[];
+    },
+  ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     // A draft written over another one adds no file: its draft has it already.
@@ -365,6 +475,9 @@ export class DraftsService {
           409,
           "file_exists",
           `${onBranch.path} is on ${body.branch} already`,
+          undefined,
+          // The console names it.
+          onBranch.path,
         );
       }
     }
@@ -385,6 +498,7 @@ export class DraftsService {
                   base: draft.base,
                   baseSha: draft.baseSha,
                   savedBy: null,
+                  savedByAccount: null,
                   updatedAt: sql`now()`,
                 },
               })
@@ -395,9 +509,14 @@ export class DraftsService {
             409,
             "file_exists",
             `${draft.path} has a draft on ${body.branch} already`,
+            undefined,
+            draft.path,
           );
         }
         saved.push(draftOf(row));
+      }
+      for (const path of body.remove ?? []) {
+        await tx.delete(draftsTable).where(this.where(projectId, body.branch, path));
       }
       return { drafts: saved };
     });
@@ -511,6 +630,7 @@ export class DraftsService {
             base: status.head,
             baseSha: toSha,
             savedBy: null,
+            savedByAccount: null,
             renames,
             updatedAt: sql`now()`,
           })
@@ -622,6 +742,7 @@ export class DraftsService {
       base: head,
       baseSha: sha,
       savedBy: null,
+      savedByAccount: null,
       renames: [],
       updatedAt: sql`now()`,
     };
@@ -662,6 +783,7 @@ export class DraftsService {
         base: rewrite.base,
         baseSha: rewrite.baseSha,
         savedBy: null,
+        savedByAccount: null,
         updatedAt: sql`now()`,
       };
       const [row] = await tx
@@ -748,10 +870,129 @@ export class DraftsService {
       .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
   }
 
-  /** Gives up a draft: the file is as the branch has it. */
+  /**
+   * Gives up a draft: the file is as the branch has it. A deletion that is given up takes with it
+   * the rewrites it was saved with (the export of a deleted table, an import): « Keep the file »
+   * would leave them, and the next commit would drop the table (G1). When other files of the same
+   * call stay deleted, the rewrites are made again for those only, so that the file kept is
+   * exported and the others are not.
+   */
   async discard(projectId: string, branch: string, path: string) {
     await this.repositories.existing(projectId);
-    await this.db.delete(draftsTable).where(this.where(projectId, branch, path));
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ content: draftsTable.content })
+        .from(draftsTable)
+        .where(this.where(projectId, branch, path))
+        .for("update");
+      // The drafts of one call share the transaction's `now()`: the timestamp is compared in SQL,
+      // JavaScript would round it to the millisecond. A text typed since has a later one and stays.
+      const sameCall = sql`${draftsTable.updatedAt} = (select d.updated_at from drafts d where d.project_id = ${projectId} and d.branch = ${branch} and d.path = ${path})`;
+      const siblings = (
+        row?.content === null
+          ? await tx
+              .select({
+                path: draftsTable.path,
+                content: draftsTable.content,
+                baseSha: draftsTable.baseSha,
+              })
+              .from(draftsTable)
+              .where(
+                and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch), sameCall),
+              )
+          : []
+      ).filter((sibling) => sibling.path !== path);
+      await tx.delete(draftsTable).where(this.where(projectId, branch, path));
+      const deleted = siblings.filter((sibling) => sibling.content === null);
+      // A file the deletion emptied (a controller it took the last route from) was deleted with
+      // it: it comes back with the file kept, with the route.
+      const [kept] = await this.stillDeleted(projectId, branch, [path]);
+      const emptied: string[] = [];
+      for (const sibling of deleted) {
+        const text = await this.textOnBranch(projectId, branch, sibling.path);
+        if (text !== undefined && afterDeletion(sibling.path, text, kept!).emptied) {
+          emptied.push(sibling.path);
+        }
+      }
+      if (emptied.length > 0) {
+        await tx
+          .delete(draftsTable)
+          .where(
+            and(
+              eq(draftsTable.projectId, projectId),
+              eq(draftsTable.branch, branch),
+              inArray(draftsTable.path, emptied),
+            ),
+          );
+      }
+      // The rewrites are files of the branch (a base blob), as a move's new file (none) is not.
+      const rewrites = siblings.filter((s) => s.content !== null && s.baseSha !== null);
+      if (rewrites.length === 0) return;
+      const stillDeleted = await this.stillDeleted(
+        projectId,
+        branch,
+        deleted.map((sibling) => sibling.path).filter((other) => !emptied.includes(other)),
+      );
+      for (const rewrite of rewrites) {
+        const next = await this.withoutDeleted(projectId, branch, rewrite.path, stillDeleted);
+        const where = this.where(projectId, branch, rewrite.path);
+        if (next === undefined) await tx.delete(draftsTable).where(where);
+        // Its date stays: the call's other deletions are still told by it.
+        else
+          await tx
+            .update(draftsTable)
+            .set({ content: next, updatedAt: sql`${draftsTable.updatedAt}` })
+            .where(where);
+      }
+    });
+  }
+
+  /** The text of a file at the head of the branch; undefined when it has none. */
+  private async textOnBranch(projectId: string, branch: string, path: string) {
+    try {
+      return (await this.executor.file(projectId, branch, path)).content ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The files of the branch that stay deleted, as `afterDeletion` reads them. */
+  private async stillDeleted(projectId: string, branch: string, paths: readonly string[]) {
+    return Promise.all(
+      paths.map(async (path) => {
+        try {
+          return deletedFile(
+            path,
+            (await this.executor.file(projectId, branch, path)).content ?? "",
+          );
+        } catch {
+          return deletedFile(path, "");
+        }
+      }),
+    );
+  }
+
+  /**
+   * The text of `path` on the branch with what creating each of `deleted` wrote in it taken out:
+   * what a rewrite saved with the deletions that remain says. Undefined when nothing is left to
+   * take out (or the file cannot be read): its draft is given up.
+   */
+  private async withoutDeleted(
+    projectId: string,
+    branch: string,
+    path: string,
+    deleted: readonly DeletedFile[],
+  ) {
+    let before: string | null;
+    try {
+      before = (await this.executor.file(projectId, branch, path)).content;
+    } catch {
+      return undefined;
+    }
+    if (before === null) return undefined;
+    let text = before;
+    for (const file of deleted) text = afterDeletion(path, text, file).text;
+    return text === before ? undefined : text;
   }
 
   /**
@@ -795,7 +1036,14 @@ export class DraftsService {
     }
     const [updated] = await this.db
       .update(draftsTable)
-      .set({ content, base: head, baseSha: sha, savedBy: null, updatedAt: sql`now()` })
+      .set({
+        content,
+        base: head,
+        baseSha: sha,
+        savedBy: null,
+        savedByAccount: null,
+        updatedAt: sql`now()`,
+      })
       .where(this.unchanged(row))
       .returning();
     if (!updated) {
@@ -812,7 +1060,7 @@ export class DraftsService {
    * Commits drafts of a branch on its head, if none is behind the branch nor holds conflict
    * markers; then they go, unless one was saved again meanwhile.
    */
-  async commit(projectId: string, body: z.output<typeof commitDraftsSchema>) {
+  async commit(projectId: string, body: z.output<typeof commitDraftsSchema>, author: CommitAuthor) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const convention = await this.repositories.commitConvention(projectId);
@@ -869,14 +1117,19 @@ export class DraftsService {
       branch: body.branch,
       parent: status.head,
       message: body.message,
-      author: body.author,
-      // A text goes as it always did; the executor reads a text when nothing says otherwise.
+      author,
+      // A text goes as the project formats it; the executor reads a text when nothing says
+      // otherwise.
       changes: [
-        ...kept.map((row) => ({
-          path: row.path,
-          content: row.content,
-          ...(row.encoding === "base64" && { encoding: "base64" as const }),
-        })),
+        ...(await this.repositories.formatChanges(
+          projectId,
+          body.branch,
+          kept.map((row) => ({
+            path: row.path,
+            content: row.content,
+            ...(row.encoding === "base64" && { encoding: "base64" as const }),
+          })),
+        )),
         ...keepers,
       ],
     });

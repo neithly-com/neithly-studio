@@ -57,6 +57,7 @@ export function RunsToolbar({
   onQuery,
   count,
   aside,
+  parts,
 }: {
   /** The project its views are kept for. */
   projectId: string;
@@ -76,6 +77,8 @@ export function RunsToolbar({
   /** The runs of the page shown; « loading » while another page loads; nothing before the first. */
   count?: number | "loading" | undefined;
   aside?: ReactNode;
+  /** The choice between the runs and the calls of the routes, over the list. */
+  parts?: ReactNode;
 }) {
   const { t } = useTranslation(["runs", "common"]);
   const set = (change: Partial<RunQuery>) => onQuery({ ...query, ...change });
@@ -87,6 +90,7 @@ export function RunsToolbar({
   const versions = Object.keys(facets?.version ?? {}).toSorted((a, b) => Number(b) - Number(a));
   return (
     <div className="flex flex-col gap-2">
+      {parts}
       <ListHead
         title={t("common:nav.runs")}
         search={
@@ -183,7 +187,7 @@ export function RunsToolbar({
               )
             )}
             {isFiltered(query) && (
-              <Button variant="ghost" size="sm" onClick={() => onQuery({})}>
+              <Button variant="ghost" onClick={() => onQuery({})}>
                 {t("toolbar.clear")}
               </Button>
             )}

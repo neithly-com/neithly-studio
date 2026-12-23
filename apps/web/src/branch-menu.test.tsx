@@ -130,7 +130,6 @@ describe("the branch menu of the editor", () => {
       "feature/notify, branche de travail",
       "Dossier feature/",
       "feature/invoices-pdf",
-      "feature/notify, branche de travail",
       "Dossier fix/, 2 branches",
       "release",
       "dev, par défaut, Local",
@@ -261,7 +260,9 @@ describe("the branch menu of the editor", () => {
     await list.getByRole("option", { name: "Créer une branche depuis…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Créer une branche" });
     await expect.element(dialog).toBeVisible();
-    await expect.element(dialog.getByRole("combobox", { name: "Partir de" })).toHaveValue("dev");
+    await expect
+      .element(dialog.getByRole("button", { name: "Partir de" }))
+      .toHaveTextContent("dev");
     await expect
       .element(dialog.getByRole("textbox", { name: "Nom" }))
       .toHaveAccessibleDescription("Les « / » rangent la branche en dossiers.");
@@ -277,11 +278,14 @@ describe("the branch menu of the editor", () => {
       .toBeVisible();
     expect(created).toEqual([{ name: "feature/receipts", from: "dev" }]);
     await expect.element(dialog).not.toBeInTheDocument();
-    // Read again, the repository has it: in its folder.
+    // Read again, the repository has it: held, so pinned above and not repeated in its folder.
     const again = await openMenu(screen, "feature/receipts");
     await expect
-      .element(again.getByRole("option", { name: "feature/receipts, branche de travail" }).nth(1))
+      .element(again.getByRole("option", { name: "feature/receipts, branche de travail" }))
       .toBeVisible();
+    expect(
+      again.getByRole("option", { name: "feature/receipts, branche de travail" }).elements(),
+    ).toHaveLength(1);
   });
 
   // A project the tool made has the code it started with on its default branch: a branch made from
@@ -313,7 +317,9 @@ describe("the branch menu of the editor", () => {
     const list = await openMenu(screen, "feature/notify");
     await list.getByRole("option", { name: "Créer une branche depuis…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Créer une branche" });
-    await expect.element(dialog.getByRole("combobox", { name: "Partir de" })).toHaveValue("dev");
+    await expect
+      .element(dialog.getByRole("button", { name: "Partir de" }))
+      .toHaveTextContent("dev");
   });
 
   it("stays on the branch when asked, from the branch chosen to start from", async () => {
@@ -323,7 +329,13 @@ describe("the branch menu of the editor", () => {
     await list.getByRole("option", { name: "Créer une branche depuis…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Créer une branche" });
     await dialog.getByRole("textbox", { name: "Nom" }).fill("hotfix");
-    await dialog.getByRole("combobox", { name: "Partir de" }).selectOptions("main");
+    // The same list as the editor's: searched, then picked.
+    await dialog.getByRole("button", { name: "Partir de" }).click();
+    await userEvent.keyboard("main");
+    await screen.getByRole("option", { name: /^main/ }).click();
+    await expect
+      .element(dialog.getByRole("button", { name: "Partir de" }))
+      .toHaveTextContent("main");
     await dialog.getByRole("switch", { name: "Passer sur cette branche" }).click();
     await dialog.getByRole("button", { name: "Créer la branche" }).click();
 

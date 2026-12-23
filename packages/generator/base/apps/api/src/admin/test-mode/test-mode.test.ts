@@ -11,8 +11,9 @@ import { z } from "zod";
 
 import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 import { createOpenApiDocument } from "#src/app.setup";
+import { ForKey } from "#src/apps/api-key.guard";
 import { DB } from "#src/database";
-import { testModeOpen } from "#src/env";
+import { apiEnv, testModeOpen } from "#src/env";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
 import { ENGINE, WorkflowsModule } from "#src/workflows/workflows.module";
@@ -70,6 +71,12 @@ class BrokenRouteController {
     setTimeout(() => response.socket?.destroy(), 200);
   }
 
+  @Get("keyed")
+  @ForKey()
+  probeKeyed() {
+    return { ok: true };
+  }
+
   @Get("closed")
   probeClosed(@Res() response: ServerResponse) {
     response.socket?.destroy();
@@ -83,6 +90,8 @@ class BrokenRouteController {
 })
 class ProbeModule {}
 
+const API_KEY = "a".repeat(64);
+
 describe("the test mode of the admin API, in development", () => {
   let app: INestApplication;
   let engine: Engine;
@@ -94,7 +103,10 @@ describe("the test mode of the admin API, in development", () => {
   };
 
   beforeAll(async () => {
-    app = await startApp({ env: { ADMIN_API_KEY: ADMIN_TEST_KEY }, imports: [ProbeModule] });
+    app = await startApp({
+      env: { ADMIN_API_KEY: ADMIN_TEST_KEY, API_KEY },
+      imports: [ProbeModule],
+    });
     db = app.get<Db>(DB);
     await db.execute(
       sql`delete from wf.runs where workflow_id in (select id from wf.workflows where slug like 'test-mode-probe-%')`,
@@ -174,12 +186,18 @@ describe("the test mode of the admin API, in development", () => {
     await call("post", "/admin/v1/test/runs")
       .send({ workflow: "test-mode-probe-moved", input: {} })
       .expect(404);
-    await call("post", "/admin/v1/test/runs")
+    const { body: refused } = await call("post", "/admin/v1/test/runs")
       .send({ workflow: "test-mode-probe-ship", input: { order: "seven" } })
       .expect(400);
+    // The field named: the console shows this sentence.
+    expect(refused.message).toMatch(/^order: /);
     await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
       .send({})
       .expect(404);
+    // Refused for the field, before the run is looked for.
+    await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
+      .send({ steps: true })
+      .expect(400);
     await call("put", "/admin/v1/test/breakpoints")
       .send({ breakpoints: Array.from({ length: 501 }, () => ({ workflow: "a", step: "b" })) })
       .expect(400);
@@ -212,6 +230,20 @@ describe("the test mode of the admin API, in development", () => {
       .expect(400);
   });
 
+  // The console has no field for the key, and Dev's is known to nobody: a protected route
+  // answered 401 to every try.
+  it("gives a protected route the key of the app, unless the request brings its own", async () => {
+    const send = (headers?: Record<string, string>) =>
+      call("post", "/admin/v1/test/request")
+        .send({ method: "GET", path: "/test-mode-probe/keyed", ...(headers && { headers }) })
+        .expect(200);
+    const { body } = await send();
+    expect(body).toMatchObject({ status: 200, body: '{"ok":true}' });
+    expect((await send({ "X-API-Key": "b".repeat(64) })).body.status).toBe(401);
+    // Called from outside the test mode, the route still wants it.
+    await request(app.getHttpServer()).get("/test-mode-probe/keyed").expect(401);
+  });
+
   it("calls a route of the app as a client would, but never one of the admin API", async () => {
     const { body } = await call("post", "/admin/v1/test/request")
       .send({ method: "GET", path: "/health" })
@@ -237,6 +269,12 @@ describe("the test mode of the admin API, in development", () => {
     await call("post", "/admin/v1/test/request")
       .send({ method: "GET", path: "//elsewhere.example/" })
       .expect(400);
+  });
+
+  it("refuses to call as someone who never signed in", async () => {
+    await call("post", "/admin/v1/test/request")
+      .send({ method: "GET", path: "/health", as: "nobody-of-the-tests" })
+      .expect(404);
   });
 
   it("refuses a header fetch cannot send, and leaves out those of the transport", async () => {
@@ -372,6 +410,23 @@ describe("the test mode of the admin API, in development with ADMIN_TEST_MODE=of
 });
 
 describe("who opens the test mode", () => {
+  // An app hosted without the Dockerfile, whose NODE_ENV was forgotten.
+  it.each([undefined, ""])("closes it while NODE_ENV is %j, unless it is asked for", (NODE_ENV) => {
+    const env = { ...process.env, NODE_ENV, ADMIN_TEST_MODE: undefined };
+    expect(testModeOpen(apiEnv(env))).toBe(false);
+    expect(testModeOpen(apiEnv({ ...env, ADMIN_TEST_MODE: "on" }))).toBe(true);
+    expect(testModeOpen(apiEnv({ ...env, NODE_ENV: "development" }))).toBe(true);
+  });
+
+  it("answers as in production while NODE_ENV is not set", async () => {
+    const app = await startApp({ env: { ADMIN_API_KEY: ADMIN_TEST_KEY, NODE_ENV: "" } });
+    try {
+      await expectClosed(app, /NODE_ENV left unset/);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("opens it in development, and in production only when ADMIN_TEST_MODE says so", () => {
     expect(testModeOpen({ NODE_ENV: "development", ADMIN_TEST_MODE: undefined })).toBe(true);
     expect(testModeOpen({ NODE_ENV: "test", ADMIN_TEST_MODE: undefined })).toBe(true);

@@ -48,9 +48,10 @@ describe("the version of the tool", () => {
     await expect
       .element(section.getByRole("link", { name: "v2026.12.21", exact: true }))
       .toHaveAttribute("href", release.latest!.url);
+    // The guide is named twice: by the row of the update, and by the commands to run.
     await expect
-      .element(section.getByRole("link", { name: "guide d'installation" }))
-      .toHaveAttribute("href", expect.stringContaining("/help/installation"));
+      .element(section.getByRole("link", { name: "guide d'installation" }).last())
+      .toHaveAttribute("href", expect.stringContaining("/help/updates"));
   });
 
   it("lists the changes of a branch, with how many are not shown", async () => {
@@ -90,7 +91,7 @@ describe("the version of the tool", () => {
 
     serve({ ...release, check: "current", latest: null });
     screen = await renderApp("/");
-    await expect.element(screen.getByRole("link", { name: "Préférences" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
     expect(screen.getByRole("link", { name: /Nouvelle version/ }).elements()).toHaveLength(0);
   });
 
@@ -139,13 +140,39 @@ describe("the update button", () => {
   const serveUpdate = (update: ToolUpdate) =>
     worker.use(http.get("*/tool/update", () => HttpResponse.json(update)));
 
-  it("offers nothing where no updater is set up", async () => {
+  it("offers nothing where no updater is set up, and says so, with the way to one", async () => {
     serve(release);
+    serveUpdate({ ...idle, enabled: false, reachable: false, state: null });
     const screen = await renderApp("/settings");
     await expect.element(screen.getByText("v2026.12.21")).toBeVisible();
+    await expect
+      .element(screen.getByText(/aucun updater n'est installé à côté de l'outil/))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "guide d'installation" }).first())
+      .toHaveAttribute("href", expect.stringContaining("/help/updates"));
     expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
       0,
     );
+  });
+
+  it("says a tool run from its sources has no button because it does not know its version", async () => {
+    serve({ ...release, version: null, commit: null, image: null, check: "source", latest: null });
+    serveUpdate({ ...idle, enabled: false, reachable: false, state: null });
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByText(/tourne depuis ses sources/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
+      0,
+    );
+  });
+
+  it("says there is nothing to update to when no newer version is known", async () => {
+    serve({ ...release, check: "current", latest: null });
+    serveUpdate(idle);
+    const screen = await renderApp("/settings");
+    await expect
+      .element(screen.getByText(/Aucune version plus récente n'est connue/))
+      .toBeVisible();
   });
 
   it("asks to confirm, warns of the stop and the backup, then starts the update", async () => {
@@ -199,6 +226,7 @@ describe("the update button", () => {
     const screen = await renderApp("/settings");
 
     await expect.element(screen.getByText("Mettre à jour d'ici")).toBeVisible();
+    await expect.element(screen.getByText(/Seul un administrateur peut mettre/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
       0,
     );
@@ -220,6 +248,18 @@ describe("the update button", () => {
     await expect.element(screen.getByText(/précédente tourne donc de nouveau/)).toBeVisible();
     await expect.element(screen.getByText(/2026-12-20T11-30-00Z\.tar/)).toBeVisible();
     await expect.element(screen.getByText("The new version is not healthy")).toBeVisible();
+  });
+
+  it("keeps saying where a running update is for a developer, and when no newer version shows", async () => {
+    serve({ ...release, check: "current", latest: null });
+    serveUpdate({ ...idle, state: "running", step: "backing_up" });
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByText("Sauvegarde des données…")).toBeVisible();
   });
 
   it("says the updater does not answer", async () => {

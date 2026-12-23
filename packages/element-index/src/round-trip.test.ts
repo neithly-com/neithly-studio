@@ -9,6 +9,7 @@ import type { IndexedEvent, IndexedTable, IndexedWorkflow, OutlineNode } from ".
 // read back, and what the reader finds must be what the definition says.
 
 // The documents are loose JSON here, as in the generator's tests.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 
 /**

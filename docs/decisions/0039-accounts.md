@@ -1,7 +1,9 @@
 # 0039. Accounts, sessions and roles
 
 Date: 20 December 2026. Status: accepted, built in steps (#569: #654 sessions of the API, #655
-the console, #656 roles and invitations, #657 passkeys, #658 GitHub).
+the console, #656 roles and invitations, #657 passkeys, #658 GitHub). Completed by 0061 (reset links,
+sessions, security log, avatar). Changed by 0066: a member reaches the projects they are assigned to,
+only an admin makes one, and the link of an invitation can be read again.
 
 ## Context
 
@@ -28,9 +30,16 @@ is who, and what each may do.
 - **Roles** (#656), read from the database at each request, so a change applies at once:
   - a **reader** reads: the safe methods (GET, HEAD, OPTIONS), and the POSTs that only read, marked
     `@ForReaders()` (search, format);
-  - a **developer** does all but what is marked `@AdminOnly()`: the people and the invitations;
+  - a **developer** does all but what is marked `@AdminOnly()` (the people and the invitations) and
+    the three actions below;
   - an **admin** does all. The tool keeps one admin at least: a demotion or a removal that would
     leave none is refused (409), under a lock.
+- **What a developer does not do** (23 December 2026): delete a project; change the admin key, an
+  address or a connected application of Production (a removal included, of the application too); take
+  the protection of an environment away, or change the branch it protects. They
+  cannot be undone or they expose Production, and they are rare, so an admin is not bothered. The API
+  refuses them (403 `admin_only`), whatever the screen shows. No new role, and no setting per action.
+  Production is the environment whose identifier is `production`.
 - **Invitations**: an admin makes a link for a role (`/invitations/<token>` in the console), valid
   7 days, shown once; the table keeps its SHA-256. Opening it, the person gives a name, an
   address and a password: the link is used up in the same transaction as the account is made.
@@ -59,9 +68,9 @@ is who, and what each may do.
   `X-Forwarded-Proto` as for passkeys. An account made by an invitation takes the primary
   _verified_ address of GitHub (none: refused, the invitation is kept), and has no password
   (`none`, which no password matches): unlinking it needs a passkey first, or it locks out.
-- **Failed sign-ins are counted by address**, in memory: after 5 in 15 minutes the address waits.
-  The tool is one process (ADR 0021); a restart gives a guesser 5 more tries, not a way in. An
-  unknown address costs the same scrypt as a wrong password, and gets the same answer.
+- **Failed sign-ins are counted by address**, in memory (revised below: for each client of an
+  address). The tool is one process (ADR 0021); a restart gives a guesser more tries, not a way in.
+  An unknown address costs the same scrypt as a wrong password, and gets the same answer.
 
 ## Consequences
 
@@ -72,3 +81,21 @@ is who, and what each may do.
   the API alone locks its console out: the whole of #569 is promoted together.
 - The owner of an installation from before the accounts should open it soon after the update:
   until the first account is made, anyone who reaches it can make it.
+- **Commits and merges are signed by the account** (R36, lot 14): the console used to ask for a
+  name and an e-mail, kept in the browser, until the tool had accounts. The API now signs every
+  commit, merge and settled conflict made from the console with the account of the request, and
+  ignores any `author` in a body. A request with no account (an installation that has none yet) is
+  signed by the tool itself (`PLATFORM_AUTHOR`).
+
+## Revision of 23 December 2026: failed sign-ins are counted for each client
+
+Counted by address alone, five wrong passwords from anyone made the owner of the address wait, an
+admin included.
+
+- **A client waits after 5 failures for an address in 15 minutes; every client waits after 50** for
+  that address, so that a guesser who changes client is stopped still.
+- The client is the address the request comes from. From this machine, that is Caddy (ADR 0021),
+  and the client is the one it adds last to `X-Forwarded-For`.
+- Behind another proxy or a tunnel in front of the tool, Caddy sees that one only: every visitor is
+  then one client, and the limit is that of 5 failures, as before. Naming the proxies Caddy trusts
+  would lift it; no setting does yet.

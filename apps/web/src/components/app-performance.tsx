@@ -1,11 +1,12 @@
 import { servesFeature } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Cpu, Gauge, type LucideIcon, MemoryStick, Waypoints } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useReadApplicationMetrics } from "#src/api/generated/api";
 import type { AdminMetrics } from "#src/api/generated/api.schemas";
+import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
 import { bucketAxes, useBucketLabels } from "#src/components/charts/buckets";
 import { baseOption, Chart, type ChartOption, useChartTheme } from "#src/components/charts/chart";
 import { Sparkline } from "#src/components/charts/sparkline";
@@ -14,10 +15,13 @@ import { Key } from "#src/components/overview/run-charts";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
 import { Segmented } from "#src/components/ui/segmented";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs, formatTenths, shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { usePreference } from "#src/lib/preferences";
+import { isConsolePath } from "#src/lib/runs/console-calls";
 import { cn } from "#src/lib/utils";
 
 /** The revision of the admin API that measures the app and keeps the end of its log (ADR 0027). */
@@ -88,46 +92,6 @@ export function NotMeasured({
         ? t(`unserved.${what}`, { name })
         : t(`outdated.${what}`, { name, revision: revision ?? "?", needed: MEASURES_REVISION })}
     </p>
-  );
-}
-
-/**
- * The tab « Performances » of the page of an API: its measures, over the window it picks. Its
- * heading is for a screen reader: the tab says it.
- */
-export function PerformanceTab({
-  place,
-  name,
-  applicationId,
-  revision,
-  features,
-}: {
-  place: EnvironmentPlace;
-  name: string;
-  applicationId: string;
-  revision: number | null;
-  /** The features its meta lists, when the platform gives them. */
-  features?: readonly string[] | undefined;
-}) {
-  const { t } = useTranslation("monitoring");
-  const [span, setSpan] = useState<MeasureWindow>("1h");
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="sr-only">
-        {t("performance.title")}
-      </h2>
-      {measures(revision, features) ? (
-        <>
-          <div className="flex justify-end">
-            <WindowChoice value={span} onChange={setSpan} />
-          </div>
-          <Performance place={place} applicationId={applicationId} span={span} />
-        </>
-      ) : (
-        <NotMeasured name={name} revision={revision} what="measures" />
-      )}
-    </section>
   );
 }
 
@@ -260,7 +224,12 @@ function Measures({ data }: { data: AdminMetrics }) {
           />
         )}
       </div>
-      <Panel level={3} title={t("performance.routes")} icon={Waypoints}>
+      <Panel
+        level={3}
+        title={t("performance.routes")}
+        icon={Waypoints}
+        action={<ConsoleCallsToggle />}
+      >
         <Routes data={data} />
       </Panel>
     </div>
@@ -376,19 +345,27 @@ const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
 function Routes({ data }: { data: AdminMetrics }) {
   const { t } = useTranslation("monitoring");
   const { window } = data;
-  const rows = data.routes.map((route) => ({
+  const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
+  const shown = consoleCalls
+    ? data.routes
+    : data.routes.filter((route) => !isConsolePath(route.route));
+  const rows = shown.map((route) => ({
     ...route,
     total: sum(route.requests),
     client: sum(route.clientErrors),
     server: sum(route.serverErrors),
   }));
   // One scale for the whole table: a quiet route does not rise as high as the busiest.
-  const top = Math.max(0, ...data.routes.flatMap((route) => route.requests));
+  const top = Math.max(0, ...shown.flatMap((route) => route.requests));
   const unmatched = sum(data.unmatched);
   return (
     <>
       {rows.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">{t(`performance.noRequest.${window}`)}</p>
+        <p className="p-4 text-sm text-muted-foreground">
+          {data.routes.length > 0
+            ? t(`performance.onlyConsole.${window}`)
+            : t(`performance.noRequest.${window}`)}
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -404,10 +381,14 @@ function Routes({ data }: { data: AdminMetrics }) {
                   {t(`window.buckets.${window}`)}
                 </th>
                 <th scope="col" className={cn(HEAD, "text-right")}>
-                  <abbr title={t("performance.clientErrors")}>4xx</abbr>
+                  <Tooltip content={t("performance.clientErrors")}>
+                    <abbr>4xx</abbr>
+                  </Tooltip>
                 </th>
                 <th scope="col" className={cn(HEAD, "text-right")}>
-                  <abbr title={t("performance.serverErrors")}>5xx</abbr>
+                  <Tooltip content={t("performance.serverErrors")}>
+                    <abbr>5xx</abbr>
+                  </Tooltip>
                 </th>
                 <th scope="col" className={cn(HEAD, WIDE, "text-right")}>
                   p50

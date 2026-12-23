@@ -52,7 +52,45 @@ test("(#509) a part with no problem in it has no mark", async () => {
   await expect.element(page.getByRole("img")).not.toBeInTheDocument();
 });
 
-test("(#509) a block has no mark for what is in its parts", async () => {
-  await shown(group, [problem("error", 20)]);
-  await expect.element(page.getByRole("img")).not.toBeInTheDocument();
-});
+/** The blocks with a condition from 0 to 9, and `code` as the only part they hold. */
+const conditioned: OutlineNode[] = [
+  { kind: "for", at: group.at, over: "", while: "Math.random() > 0.5", body: [code] },
+  {
+    kind: "if",
+    at: group.at,
+    condition: "Math.random() > 0.5",
+    checks: [],
+    whenTrue: [],
+    whenFalse: [code],
+  },
+  {
+    kind: "switch",
+    at: group.at,
+    subject: "Math.random()",
+    cases: [{ labels: [], isDefault: true, at: code.at, body: [code] }],
+  },
+];
+
+test.each(conditioned)(
+  "(#1116) a block is marked for its condition, not for its parts: $kind",
+  async (block) => {
+    const screen = await shown(block, [problem("warning", 20), problem("error", 5)]);
+    await expect.element(page.getByRole("img", { name: "Erreur : A error here" })).toBeVisible();
+    await screen.rerender(
+      <ProblemsContext value={[problem("error", 20)]}>
+        <ProblemMark node={block} />
+      </ProblemsContext>,
+    );
+    await expect.element(page.getByRole("img")).not.toBeInTheDocument();
+  },
+);
+
+const loop: OutlineNode = { kind: "for", at: group.at, over: "input.lines", body: [code] };
+
+test.each([group, loop])(
+  "(#509) a block has no mark for what is in its parts: $kind",
+  async (block) => {
+    await shown(block, [problem("error", 20)]);
+    await expect.element(page.getByRole("img")).not.toBeInTheDocument();
+  },
+);

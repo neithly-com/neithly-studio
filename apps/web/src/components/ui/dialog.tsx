@@ -95,8 +95,11 @@ export function DialogShell({
           className={cn(
             "w-full motion-popup rounded-xl border bg-popover text-popover-foreground shadow-2xl outline-none",
             // In the middle by its margins, not by the viewport: taller than the screen, it starts
-            // at its top, where `items-center` cut it above the screen.
-            placement === "top" ? "origin-top" : "my-auto origin-center",
+            // at its top, where `items-center` cut it above the screen. Never taller than the
+            // screen: its content scrolls inside it, under `DialogActions`, which stays in view.
+            placement === "top"
+              ? "max-h-[calc(100svh-12svh-1rem)] origin-top overflow-y-auto"
+              : "my-auto max-h-[calc(100svh-2rem)] origin-center overflow-y-auto",
             className,
           )}
         >
@@ -113,5 +116,29 @@ export function DialogShell({
     <Dialog.Root open={open} onOpenChange={change}>
       {portal}
     </Dialog.Root>
+  );
+}
+
+/**
+ * The buttons that end a dialog, at its right: stuck to the bottom edge of the dialog, so that a
+ * form taller than the screen scrolls under them and "Create" is never out of reach. It cancels
+ * the padding of the dialog (`p-5`, the one every dialog has) to reach its edges.
+ */
+export function DialogActions({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "sticky -bottom-5 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t bg-popover px-5 py-3",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }

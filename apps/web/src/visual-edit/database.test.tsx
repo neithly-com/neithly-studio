@@ -2,10 +2,12 @@
 // The fake API and the texts it serves: fixtures.tsx.
 import "../styles.css";
 import { http } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type Locator, userEvent } from "vitest/browser";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { type Locator, page, userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
+import { pressToDrag } from "#src/lib/ui/press-to-drag";
+import { optionsOf, pick } from "#src/testing";
 import {
   AT,
   CHARGE_ORDER,
@@ -25,7 +27,33 @@ import {
 // The writer as it is, each of its functions a spy: a test makes it throw once.
 vi.mock("@repo/element-index", { spy: true });
 
+/** A field of a « Champs gardés » block is picked, or taken off again, in the list of its field. */
+const pickKept = async (kept: Locator, column: string) => {
+  await kept.getByRole("combobox").click();
+  await page.getByRole("option", { name: new RegExp(`^${column}`) }).click();
+  // The list of a multiple pick stays open (and hides the rest from role queries): close it, by
+  // the Escape the list takes for itself, so that the drawer stays.
+  await closeList();
+  await expect.element(keptChip(kept, column), SOON).toBeVisible();
+};
+/** Closes the list of a field if it opens (it may open a moment after a chip was taken off). */
+const closeList = async () => {
+  await expect
+    .poll(() => page.getByRole("listbox").query() !== null, { timeout: 1500 })
+    .toBe(true)
+    .catch(() => undefined);
+  if (page.getByRole("listbox").query()) await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+};
+const keptChip = (kept: Locator, column: string) =>
+  kept.getByRole("button", { name: `Retirer ${column}`, exact: true });
+
 describe("the drawer of a database step (F-tiroirs-donnees)", () => {
+  // Playwright presses and moves at once: a drag starts with no delay, as the explorer tests do.
+  beforeEach(() => {
+    pressToDrag.delay = 0;
+  });
+
   /** A workflow that reads an order, then marks it, in plain Drizzle as the generator writes it. */
   const STOCK = `import { Inject } from "@nestjs/common";
 import { type Db, ordersTable } from "@repo/db";
@@ -91,8 +119,13 @@ export class ChargeOrderWorkflow {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
-    // Named as the index knows it, not by the name the file imports.
-    await expect.element(drawer.getByText("orders", { exact: true })).toBeVisible();
+    // Named as the index knows it, not by the name the file imports; picked first, across the
+    // drawer (feedback p. 16).
+    const table = drawer.getByRole("combobox", { name: "Table" });
+    await expect.element(table).toHaveDisplayValue("orders");
+    expect(drawer.element().querySelector("input, select, textarea")).toBe(table.element());
+    const across = drawer.getByRole("region", { name: "Où" }).element().getBoundingClientRect();
+    expect(table.element().getBoundingClientRect().width).toBeGreaterThanOrEqual(across.width - 1);
     const where = drawer.getByRole("region", { name: "Où" });
     const id = where.getByRole("group", { name: "id =", exact: true });
     await expect.element(id.getByRole("combobox")).toHaveValue("orderId");
@@ -110,7 +143,7 @@ export class ChargeOrderWorkflow {
 
     // Given its column and its comparison first, among those of its table, then its value.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("total_cents");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "total_cents");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("≥");
     expect(served.formatRequests).toBe(0);
     const total = where.getByRole("group", { name: "total_cents ≥", exact: true });
@@ -147,7 +180,9 @@ export class ChargeOrderWorkflow {
     // The method of the step sees `orderId` alone; run has its input and the order read before.
     const field = id.getByRole("combobox");
     await field.fill("ord");
-    await expect.element(screen.getByRole("option", { name: "order", exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("option", { name: /^order ligne de orders/ }))
+      .toBeVisible();
     await field.fill("inp");
     await expect.element(screen.getByRole("option", { name: /^input/ })).toBeVisible();
     // Its fields come from the schema of its input, which this workflow has none of: typed.
@@ -190,6 +225,14 @@ type Input = z.output<typeof chargeInput>;
         .getByRole("option")
         .elements()
         .map((option) => [...option.children].map((part) => part.textContent).join(" "));
+    // The names alone: the fields of `input` are under its chevron, shut (R2).
+    await expect
+      .poll(options)
+      .toEqual(["orderId string", "input Input", "order ligne de orders", "LIMIT"]);
+    await screen
+      .getByRole("option", { name: /^input/ })
+      .getByRole("button", { name: "Afficher les champs de input" })
+      .click();
     await expect
       .poll(options)
       .toEqual([
@@ -197,7 +240,7 @@ type Input = z.output<typeof chargeInput>;
         "input Input",
         "input.id uuid",
         "input.due date",
-        "order",
+        "order ligne de orders",
         "LIMIT",
       ]);
     await screen.getByRole("option", { name: /^input\.id/ }).click();
@@ -230,7 +273,7 @@ type Input = z.output<typeof chargeInput>;
     const choice = drawer.getByRole("combobox", { name: "Table" });
     await expect.element(choice).toHaveValue("orders");
     // The update writes `status`, which products does not have: nothing is written.
-    await choice.selectOptions("products");
+    await pick(choice, "products");
     await expect
       .element(
         drawer.getByText(
@@ -241,7 +284,7 @@ type Input = z.output<typeof chargeInput>;
       .toBeVisible();
     expect(formats).toHaveLength(0);
 
-    await choice.selectOptions("invoices");
+    await pick(choice, "invoices");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(
@@ -255,9 +298,9 @@ type Input = z.output<typeof chargeInput>;
     await expect.element(choice, SOON).toHaveValue("invoices");
   });
 
-  // The arrows of the closed list changed only what it showed: the step kept its table until the
-  // list was left (test of 2026-12-13, J17).
-  it("writes a table reached with the arrows once they stop on it, the list still focused (J17)", async () => {
+  // The arrows of the list only move over its rows: the step keeps its table until a row is
+  // picked, with Entrée, and the field keeps the focus (J17, then #942).
+  it("writes a table reached with the arrows once a row is picked, the field still focused (J17)", async () => {
     const table = (name: string) => ({
       ...ORDERS,
       path: `packages/db/src/tables/${name}.table.ts`,
@@ -274,11 +317,11 @@ type Input = z.output<typeof chargeInput>;
     const drawer = screen.getByRole("complementary", { name: "mark · Mettre à jour" });
     const choice = drawer.getByRole("combobox", { name: "Table" });
     await choice.click();
-    await userEvent.keyboard("{Escape}");
-    // Up to invoices, then down past orders to payments: only where the arrows stop is written.
+    // Up to invoices, then down past orders to payments: only the row picked is written.
     await userEvent.keyboard("{ArrowUp}{ArrowDown}{ArrowDown}");
-    await expect.element(choice).toHaveValue("payments");
     expect(served.formatRequests).toBe(0);
+    await userEvent.keyboard("{Enter}");
+    await expect.element(choice).toHaveValue("payments");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(
@@ -342,7 +385,7 @@ type Input = z.output<typeof chargeInput>;
     // With a message in French, which the client of the route reads: the engine's own is in
     // English (test of 2026-12-13, J20).
     expect(formats.at(-1)).toContain(
-      '.where(eq(ordersTable.id, orderId)).returning();\n    if (rows.length === 0) {\n      throw new WorkflowError(409, "Aucune ligne de orders n\'a été changée.");\n    }',
+      '.where(eq(ordersTable.id, orderId)).returning();\n    if (rows.length === 0) {\n      throw new WorkflowError(404, "Aucune ligne de orders n\'a été changée.");\n    }',
     );
     await expect
       .element(drawer.getByRole("textbox", { name: "Message" }), SOON)
@@ -351,7 +394,7 @@ type Input = z.output<typeof chargeInput>;
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('throw new WorkflowError(409, "Already shipped");');
+      .toContain('throw new WorkflowError(404, "Already shipped");');
 
     await noRow.getByRole("button", { name: "Continuer", exact: true }).click();
     await expect.poll(() => formats.at(-1), SOON).not.toContain("rows.length");
@@ -362,7 +405,8 @@ type Input = z.output<typeof chargeInput>;
   // The column of a new value started on `id`, a name typed went after it (`idtotal`), its list
   // opened only with the down arrow, and the code took a column its table does not have (test of
   // 2026-12-13).
-  it("starts a new value with no column, offers them on a click, and refuses one its table does not have", async () => {
+  // The column first, chosen in a menu open as soon as a value is added (feedback PDF p. 18, #521).
+  it("opens the columns to choose as soon as a value is added, and refuses one its table does not have", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     const drawer = screen.getByRole("complementary", { name: "mark · Mettre à jour" });
@@ -371,8 +415,6 @@ type Input = z.output<typeof chargeInput>;
     const column = values.getByRole("combobox", { name: "Colonne" });
     await expect.element(column).toHaveFocus();
     await expect.element(column).toHaveValue("");
-    expect(screen.getByRole("listbox").getByRole("option").elements()).toHaveLength(0);
-    await column.click();
     await expect
       .poll(() =>
         screen
@@ -384,13 +426,12 @@ type Input = z.output<typeof chargeInput>;
       .toEqual(["id", "total_cents"]);
 
     await column.fill("totl");
-    const value = values.getByRole("group", { name: "totl", exact: true });
-    await value.getByRole("button", { name: "Valeur fixe" }).click();
-    await value.getByRole("textbox").fill("12");
     await userEvent.keyboard("{Enter}");
     await expect
       .element(values.getByText("La table orders n'a pas la colonne totl."))
       .toBeVisible();
+    // Refused when it is chosen: no row to give it a value.
+    expect(values.getByRole("group", { name: "totl", exact: true }).query()).toBeNull();
     expect(formats).toHaveLength(0);
   });
 
@@ -545,12 +586,12 @@ type Input = z.output<typeof chargeInput>;
     // A condition compares with a value of its column: the form follows the column chosen.
     const where = drawer.getByRole("region", { name: "Où" });
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const choice = where
       .getByRole("group", { name: "status =", exact: true })
       .getByRole("combobox", { name: "status =", exact: true });
     await expect.poll(optionsOf(choice)).toEqual(["Choisir une valeur", "new", "paid", "shipped"]);
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("paid");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "paid");
     const yes = where.getByRole("group", { name: "paid =", exact: true });
     await expect
       .element(yes.getByRole("combobox", { name: "paid = : son type" }))
@@ -563,7 +604,7 @@ type Input = z.output<typeof chargeInput>;
 
     // « contient » takes a pattern, not a value of the list: a text.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("contient");
     const pattern = where.getByRole("group", { name: "status contient", exact: true });
     await expect
@@ -584,7 +625,7 @@ type Input = z.output<typeof chargeInput>;
 
     // A group starts with its first condition, the other way from those around it.
     await where.getByRole("button", { name: "Ajouter un groupe" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const status = where.getByRole("group", { name: "status =", exact: true });
     await status.getByRole("button", { name: "Valeur fixe" }).click();
     await status.getByRole("textbox").fill("paid");
@@ -595,9 +636,9 @@ type Input = z.output<typeof chargeInput>;
     expect(formats.at(-1)).toContain('import { and, eq, or } from "drizzle-orm";');
 
     // Its next condition is added in it, and held to the first by « ou ».
-    const group = where.getByRole("group", { name: "Groupe 1" });
-    await group.getByRole("button", { name: "Ajouter une condition au groupe" }).click();
-    await group.getByRole("combobox", { name: "Colonne" }).last().selectOptions("total_cents");
+    const group = where.getByRole("group", { name: "Groupe", exact: true });
+    await group.getByRole("button", { name: "Ajouter une condition" }).click();
+    await pick(group.getByRole("combobox", { name: "Colonne" }).last(), "total_cents");
     await group.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("<");
     const total = group.getByRole("group", { name: "total_cents <", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
@@ -606,9 +647,7 @@ type Input = z.output<typeof chargeInput>;
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))');
-    const inGroup = group.getByRole("combobox", {
-      name: "Lien entre les conditions 1 et 2 du groupe 1",
-    });
+    const inGroup = group.getByRole("combobox", { name: "Reliées par" });
     await expect.element(inGroup, SOON).toHaveValue("ou");
 
     // A link changes the whole of its level: the group's, then the conditions around it.
@@ -617,10 +656,7 @@ type Input = z.output<typeof chargeInput>;
       .poll(() => formats.at(-1), SOON)
       .toContain('and(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))');
     expect(formats.at(-1)).toContain('import { and, eq, lt } from "drizzle-orm";');
-    const around = where.getByRole("combobox", {
-      name: "Lien entre les conditions 1 et 2",
-      exact: true,
-    });
+    const around = where.getByRole("combobox", { name: "Reliées par" }).first();
     await around.selectOptions("ou");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -644,9 +680,120 @@ type Input = z.output<typeof chargeInput>;
     expect(formats.at(-1)).not.toContain("total_cents");
     expect(formats.at(-1)).toContain('import { eq } from "drizzle-orm";');
     await expect
-      .element(where.getByRole("group", { name: "Groupe 1" }), SOON)
+      .element(where.getByRole("group", { name: "Groupe", exact: true }), SOON)
       .not.toBeInTheDocument();
     expect(formats).toHaveLength(6);
+  });
+
+  const GROUPED = STOCK.replace(
+    'import { eq } from "drizzle-orm";',
+    'import { and, eq, lt, or } from "drizzle-orm";',
+  ).replace(
+    ".where(eq(ordersTable.id, orderId))\n      .limit(1);",
+    '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))\n      .limit(1);',
+  );
+
+  it("draws one « et » or « ou » at the top of each level, no name for a group, and groups in groups (#517)", async () => {
+    served.chargeOrder = GROUPED;
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const group = where.getByRole("group", { name: "Groupe", exact: true });
+    // One switch per level, over its conditions: none between them, no « Groupe 1 ».
+    await expect
+      .element(where.getByRole("combobox", { name: "Reliées par" }).first())
+      .toHaveValue("et");
+    expect(where.getByRole("combobox", { name: "Reliées par" }).elements()).toHaveLength(2);
+    await expect.element(group.getByRole("combobox", { name: "Reliées par" })).toHaveValue("ou");
+    expect(where.element().textContent).not.toMatch(/Groupe \d|Lien entre/);
+
+    // A group in the group: the other way again, with its first condition.
+    await group.getByRole("button", { name: "Ajouter un groupe" }).click();
+    await pick(group.getByRole("combobox", { name: "Colonne" }).last(), "id");
+    const id = group.getByRole("group", { name: "id =", exact: true });
+    await id.getByRole("button", { name: "Valeur fixe" }).click();
+    await id.getByRole("textbox").fill("7");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('lt(ordersTable.total_cents, 3), and(eq(ordersTable.id, "7"))))');
+    // No group deeper than the third: the innermost offers none.
+    const second = group.getByRole("group", { name: "Groupe", exact: true });
+    await second.getByRole("button", { name: "Ajouter un groupe" }).click();
+    await pick(second.getByRole("combobox", { name: "Colonne" }).last(), "status");
+    const inThird = second.getByRole("group", { name: "status =", exact: true });
+    await inThird.getByRole("button", { name: "Valeur fixe" }).click();
+    await inThird.getByRole("textbox").fill("paid");
+    await userEvent.keyboard("{Enter}");
+    const third = second.getByRole("group", { name: "Groupe", exact: true });
+    await expect
+      .element(third.getByRole("button", { name: "Ajouter une condition" }), SOON)
+      .toBeVisible();
+    expect(third.getByRole("button", { name: "Ajouter un groupe" }).elements()).toHaveLength(0);
+  });
+
+  it("drags a condition into a group, and a group out of the where's order, writing the whole (#517)", async () => {
+    served.chargeOrder = GROUPED;
+    // Tall enough for the three conditions at once: the choice of each value takes the whole width
+    // of the drawer (R58), so a drag from the first to the last no longer fits the default height.
+    await page.viewport(1280, 1400);
+    onTestFinished(() => page.viewport(1280, 800));
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const rows = where.element().querySelectorAll<HTMLElement>("[data-condition]");
+    const [idRow, , totalRow] = [...rows];
+    const grip = idRow?.querySelector<HTMLElement>("[draggable]");
+    // `id` dropped on the lower half of `total_cents`: into the group, after it. A real drag, by
+    // its grip, with the grip scrolled clear of the drawer's header.
+    const scroller = where.element().closest<HTMLElement>(".overflow-auto")!;
+    scroller.scrollTop =
+      where.element().getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop -
+      60;
+    expect(grip?.getAttribute("draggable")).toBe("true");
+    const box = totalRow!.getBoundingClientRect();
+    await userEvent.dragAndDrop(page.elementLocator(grip!), page.elementLocator(totalRow!), {
+      targetPosition: { x: 40, y: box.height - 6 },
+    });
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        '.where(or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3), eq(ordersTable.id, orderId)))',
+      );
+    expect(formats.at(-1)).toContain('import { eq, lt, or } from "drizzle-orm";');
+  });
+
+  it("drags a group before a condition, its conditions with it (#517)", async () => {
+    served.chargeOrder = GROUPED;
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const grip = where
+      .getByRole("group", { name: "Groupe", exact: true })
+      .element()
+      .querySelector<HTMLElement>("[draggable]");
+    const idRow = where.element().querySelector<HTMLElement>("[data-condition]");
+    const transfer = new DataTransfer();
+    const fire = (element: Element, type: string, clientY = 0) =>
+      element.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer, clientY }),
+      );
+    fire(grip!, "dragstart");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The upper half of the first condition: the group goes before it.
+    const top = idRow!.getBoundingClientRect().top + 3;
+    fire(idRow!, "dragover", top);
+    fire(idRow!, "drop", top);
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        '.where(and(or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3)), eq(ordersTable.id, orderId)))',
+      );
   });
 
   it("compares with « est vide », « contient » and « est dans », the value kept across", async () => {
@@ -656,12 +803,13 @@ type Input = z.output<typeof chargeInput>;
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const where = drawer.getByRole("region", { name: "Où" });
 
-    // « Est vide » has no value to give: the condition is written as it is.
+    // « Est vide » has no value to give: the condition is written as soon as it is chosen, with
+    // no button to confirm it (feedback p. 13).
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est vide");
     expect(where.getByRole("group", { name: "status est vide", exact: true }).query()).toBeNull();
-    await where.getByRole("button", { name: "Ajouter la condition" }).click();
+    expect(where.getByRole("button", { name: "Ajouter la condition" }).query()).toBeNull();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".where(and(eq(ordersTable.id, orderId), isNull(ordersTable.status)))");
@@ -704,6 +852,85 @@ type Input = z.output<typeof chargeInput>;
       .toContain('.where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "pa%d")))');
     expect(formats.at(-1)).toContain('import { and, eq } from "drizzle-orm";');
     expect(formats).toHaveLength(4);
+  });
+
+  it("lays a condition being added out as a written one: wide column, then comparison and a red trash (feedback p. 13)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    await where.getByRole("button", { name: "Ajouter une condition" }).click();
+    const column = where.getByRole("combobox", { name: "Colonne" }).last().element();
+    const comparison = where.getByRole("combobox", { name: "Comparaison" }).last().element();
+    const trash = where.getByRole("button", { name: "Ne pas ajouter cette condition" });
+    await expect.element(trash).toBeVisible();
+    const box = (element: Element) => element.getBoundingClientRect();
+    // On one line: the column takes the room, the comparison then the trash at the right.
+    expect(box(column).width).toBeGreaterThan(box(comparison).width);
+    expect(box(comparison).left).toBeGreaterThan(box(column).right - 1);
+    expect(box(trash.element()).left).toBeGreaterThan(box(comparison).right - 1);
+    expect(Math.abs(box(trash.element()).top - box(comparison).top)).toBeLessThan(
+      box(comparison).height,
+    );
+    expect(trash.element().className).toContain("text-destructive");
+    // No cross, no Cancel: the trash gives it up.
+    expect(where.getByRole("button", { name: "Annuler" }).query()).toBeNull();
+    await trash.click();
+    expect(where.getByRole("combobox", { name: "Comparaison" }).elements()).toHaveLength(1);
+    expect(formats).toHaveLength(0);
+  });
+
+  it("writes a condition with no value once its column is typed, when the table's columns are unknown (feedback p. 13)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([...INDEXED, { ...ORDERS, columns: [] }]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
+    await card.click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    await where.getByRole("button", { name: "Ajouter une condition" }).click();
+    const column = where.getByRole("textbox", { name: "Colonne" });
+    await column.fill("");
+    // The comparison first: with no column yet, the condition waits for one.
+    await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est vide");
+    await expect.element(where.getByText("Choisissez d'abord une colonne.")).toBeVisible();
+    expect(formats).toHaveLength(0);
+    await column.fill("status");
+    const release = holdFormat();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => served.formatRequests, SOON).toBe(1);
+    // Enter again and leaving the field while it is written do not write it twice.
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{Tab}");
+    release();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".where(and(eq(ordersTable.id, orderId), isNull(ordersTable.status)))");
+    await expect.poll(() => card.element().textContent, SOON).toMatch(/status est vide$/);
+    expect(formats).toHaveLength(1);
+  });
+
+  it("keeps no Cancel on a written condition waiting for the value of another comparison (feedback p. 13)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
+    await card.click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const comparison = where.getByRole("combobox", { name: "Comparaison" }).last();
+    await comparison.selectOptions("est vide");
+    await expect.poll(() => card.element().textContent, SOON).toMatch(/où id est vide$/);
+    await comparison.selectOptions("contient");
+    await expect
+      .element(where.getByRole("group", { name: "id contient", exact: true }))
+      .toBeVisible();
+    expect(where.getByRole("button", { name: "Annuler" }).query()).toBeNull();
+    // Choosing the comparison it has again leaves it as it was.
+    await comparison.selectOptions("est vide");
+    expect(where.getByRole("group", { name: "id contient", exact: true }).query()).toBeNull();
+    expect(formats).toHaveLength(1);
   });
 
   // Each change of a condition writes it whole: it starts from what is being written, not from what
@@ -774,22 +1001,21 @@ type Input = z.output<typeof chargeInput>;
     await during(() => comparison.selectOptions("="), [() => type("id ≠", "B2")], /où id = "B2"$/);
     // A column, then another comparison.
     await during(
-      () => column.selectOptions("status"),
+      () => pick(column, "status"),
       [() => comparison.selectOptions("≠")],
       /où status ≠ "B2"$/,
     );
     // The three: the code is read again between two of them.
     await during(
       () => type("status ≠", "C3"),
-      [() => comparison.selectOptions("contient"), () => column.selectOptions("id")],
+      [() => comparison.selectOptions("contient"), () => pick(column, "id")],
       /où id contient "C3"$/,
     );
 
     // Taken off after all: the condition after it, which takes its place, is not changed for it.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await column.last().selectOptions("status");
+    await pick(column.last(), "status");
     await comparison.last().selectOptions("est vide");
-    await where.getByRole("button", { name: "Ajouter la condition" }).click();
     await expect
       .poll(() => card.element().textContent, SOON)
       .toMatch(/où id contient "C3" et status est vide$/);
@@ -832,19 +1058,25 @@ type Input = z.output<typeof chargeInput>;
     const where = drawer.getByRole("region", { name: "Où" });
     const add = async (name: string) => {
       await where.getByRole("button", { name: "Ajouter une condition" }).click();
-      await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions(name);
+      await pick(where.getByRole("combobox", { name: "Colonne" }).last(), name);
       await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est dans");
       return where.getByRole("group", { name: `${name} est dans`, exact: true });
     };
-    const box = (group: Locator, name: string) =>
-      group.getByRole("checkbox", { name, exact: true });
+    // A value is picked, or taken off again, in the list of the field; its chip says it is picked.
+    const toggle = async (group: Locator, name: string) => {
+      await group.getByRole("combobox").click();
+      await screen.getByRole("option", { name, exact: true }).click();
+      await userEvent.keyboard("{Escape}");
+    };
+    const chip = (group: Locator, name: string) =>
+      group.getByRole("button", { name: `Retirer ${name}`, exact: true });
 
     // A new condition waits for all its values; none is said, and nothing is written.
     const status = await add("status");
     await status.getByRole("button", { name: "Valider" }).click();
     await expect.element(status.getByText("Cochez au moins une valeur.")).toBeVisible();
-    await box(status, "shipped").click();
-    await box(status, "new").click();
+    await toggle(status, "shipped");
+    await toggle(status, "new");
     expect(formats).toEqual([]);
     await status.getByRole("button", { name: "Valider" }).click();
     // In the order of the column, whatever the order they were checked in.
@@ -853,27 +1085,27 @@ type Input = z.output<typeof chargeInput>;
       .toContain('inArray(ordersTable.status, ["new", "shipped"])');
 
     // Read back, checked: another is written as it is checked, the next one meanwhile with it.
-    await expect.element(box(status, "new"), SOON).toBeChecked();
-    await expect.element(box(status, "paid")).not.toBeChecked();
-    await box(status, "new").click();
-    await box(status, "paid").click();
+    await expect.element(chip(status, "new"), SOON).toBeVisible();
+    await expect.element(chip(status, "paid")).not.toBeInTheDocument();
+    await toggle(status, "new");
+    await toggle(status, "paid");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('inArray(ordersTable.status, ["paid", "shipped"])');
-    await expect.element(box(status, "new")).not.toBeChecked();
-    await expect.element(box(status, "paid")).toBeChecked();
+    await expect.element(chip(status, "new")).not.toBeInTheDocument();
+    await expect.element(chip(status, "paid")).toBeVisible();
 
     // The last one off would find no row: it is said, and the code keeps its list.
     const written = formats.length;
-    await box(status, "paid").click();
+    await toggle(status, "paid");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('inArray(ordersTable.status, ["shipped"])');
-    await box(status, "shipped").click();
+    await toggle(status, "shipped");
     await expect.element(status.getByText("Cochez au moins une valeur.")).toBeVisible();
     expect(formats).toHaveLength(written + 1);
     await userEvent.keyboard("{Escape}");
-    await expect.element(box(status, "shipped")).toBeChecked();
+    await expect.element(chip(status, "shipped")).toBeVisible();
 
     // A text and a number have no list to check: one per line.
     const client = await add("client");
@@ -949,7 +1181,7 @@ type Input = z.output<typeof chargeInput>;
     await views.getByRole("button", { name: "Code" }).click();
     await field.fill("console.log(orderId);");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    const code = screen.getByRole("complementary", { name: "mark · Transaction" });
+    const code = screen.getByRole("complementary", { name: "mark · Étape de code" });
     await expect.element(code, SOON).toBeVisible();
     await expect
       .element(code.getByRole("textbox", { name: "Code" }))
@@ -1001,13 +1233,13 @@ return orderRow;`);
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     const title = kept.getByRole("button", { name: "Champs gardés", expanded: true });
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).toBeVisible();
+    await expect.element(kept.getByRole("combobox")).toBeVisible();
 
     await title.click();
     await expect
       .element(kept.getByRole("button", { name: "Champs gardés", expanded: false }))
       .toBeVisible();
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    await expect.element(kept.getByRole("combobox")).not.toBeInTheDocument();
     expect(getPreferences().closedGroups).toEqual(["kept"]);
 
     // Opened again, it is as it was left; one click, and it is open.
@@ -1016,10 +1248,50 @@ return orderRow;`);
     const again = screen
       .getByRole("complementary", { name: "order · Lire une ligne" })
       .getByRole("group", { name: "Champs gardés" });
-    await expect.element(again.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    await expect.element(again.getByRole("combobox")).not.toBeInTheDocument();
     await again.getByRole("button", { name: "Champs gardés" }).click();
-    await expect.element(again.getByRole("checkbox", { name: /^status/ })).toBeVisible();
+    await expect.element(again.getByRole("combobox")).toBeVisible();
     expect(getPreferences().closedGroups).toEqual([]);
+  });
+
+  it("draws each group of settings of a step under a line, and opens that of its name to rename it (ST-8)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    // From one group to the next with a break (feedback p. 16): its title over a line.
+    for (const name of [
+      "Aucune ligne",
+      "Champs gardés",
+      "Échecs et nouveaux essais",
+      "Nom et documentation",
+    ]) {
+      const title = drawer.getByRole("button", { name, exact: true });
+      await expect.element(title).toBeVisible();
+      const line = title.element().closest("div")!;
+      expect(getComputedStyle(line).borderTopWidth).toBe("1px");
+    }
+    const retries = drawer.getByRole("group", { name: "Échecs et nouveaux essais" });
+    await expect.element(retries.getByRole("textbox", { name: "Essais" })).toBeVisible();
+    await expect
+      .element(
+        drawer
+          .getByRole("group", { name: "Nom et documentation" })
+          .getByRole("textbox", { name: "Documentation" }),
+      )
+      .toBeVisible();
+
+    // Folded, the name is still there when the drawer opens to rename the step.
+    await drawer.getByRole("button", { name: "Nom et documentation" }).click();
+    await expect
+      .element(drawer.getByRole("textbox", { name: "Identifiant" }))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click({ button: "right" });
+    await screen.getByRole("menuitem", { name: "Renommer" }).click();
+    const name = screen
+      .getByRole("complementary", { name: "order · Lire une ligne" })
+      .getByRole("textbox", { name: "Identifiant" });
+    await expect.element(name).toHaveFocus();
   });
 
   it("keeps the fields of a read checked in its drawer, with the shape of its row, and all again (« Champs gardés »)", async () => {
@@ -1041,28 +1313,44 @@ return orderRow;`);
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     // All of them, as `select()` reads.
     for (const column of Object.keys(types)) {
-      await expect
-        .element(kept.getByRole("checkbox", { name: new RegExp(`^${column}`) }))
-        .toBeChecked();
+      await expect.element(keptChip(kept, column)).toBeVisible();
     }
     await expect
       .element(kept)
       .toHaveAccessibleDescription("Une ligne : { id: uuid, status: text, total_cents: integer }");
     await expect.element(kept.getByRole("button", { name: "Tout" })).toBeDisabled();
 
-    await kept.getByRole("checkbox", { name: /^status/ }).click();
+    await keptChip(kept, "status").click();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ id: ordersTable.id, total_cents: ordersTable.total_cents })");
     await expect
       .element(kept, SOON)
       .toHaveAccessibleDescription("Une ligne : { id: uuid, total_cents: integer }");
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeChecked();
+    // Only the fields kept are chips: the others wait in the list of the field.
+    await expect.element(keptChip(kept, "status")).not.toBeInTheDocument();
+    await pickKept(kept, "status");
+    await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
+    await expect.element(keptChip(kept, "status"), SOON).toBeVisible();
+    // The write has landed once every field is kept again, and the chips are those of the file.
+    await expect
+      .element(kept, SOON)
+      .toHaveAccessibleDescription("Une ligne : { id: uuid, status: text, total_cents: integer }");
+    await expect.element(keptChip(kept, "id"), SOON).toBeVisible();
 
+    await keptChip(kept, "id").click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".select({ status: ordersTable.status, total_cents: ordersTable.total_cents })");
+    // « Tout » is locked while a write is pending: wait until the file has answered.
+    await expect.element(keptChip(kept, "id"), SOON).not.toBeInTheDocument();
+    // Taking a chip off puts the focus back in the search, which opens the list a moment later.
+    await closeList();
+    await expect.element(kept.getByRole("button", { name: "Tout" }), SOON).toBeEnabled();
     await kept.getByRole("button", { name: "Tout" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ }), SOON).toBeChecked();
-    expect(formats).toHaveLength(2);
+    await expect.element(keptChip(kept, "id"), SOON).toBeVisible();
+    expect(formats).toHaveLength(4);
   });
 
   it("adds a column a read computes, from a name and an expression, and takes it off (#519)", async () => {
@@ -1114,7 +1402,7 @@ return orderRow;`);
     await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
     await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("label");
     // Joined text, the default kind: a column, then a text.
-    await drawer.getByRole("combobox", { name: "Valeur de l'élément 1" }).selectOptions("status");
+    await pick(drawer.getByRole("combobox", { name: "Valeur de l'élément 1" }), "status");
     await drawer.getByRole("combobox", { name: "Élément 2" }).selectOptions("Un texte");
     await drawer.getByRole("textbox", { name: "Valeur de l'élément 2" }).fill("!");
     await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
@@ -1145,7 +1433,7 @@ return orderRow;`);
     await drawer
       .getByRole("combobox", { name: "Quoi calculer" })
       .selectOptions("Une date quelques jours plus tard");
-    await drawer.getByRole("combobox", { name: "Date", exact: true }).selectOptions("created_at");
+    await pick(drawer.getByRole("combobox", { name: "Date", exact: true }), "created_at");
     await drawer.getByRole("textbox", { name: "Nombre de jours" }).fill("7");
     await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect
@@ -1164,11 +1452,9 @@ return orderRow;`);
     const returned = drawer.getByRole("group", { name: "Champs rendus" });
     // All of them, as `returning()` gives back.
     for (const column of ["id", "status", "total_cents"]) {
-      await expect
-        .element(returned.getByRole("checkbox", { name: new RegExp(`^${column}`) }))
-        .toBeChecked();
+      await expect.element(keptChip(returned, column)).toBeVisible();
     }
-    await returned.getByRole("checkbox", { name: /^total_cents/ }).click();
+    await keptChip(returned, "total_cents").click();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toMatch(/\.returning\(\{\s*id: ordersTable\.id,\s*status: ordersTable\.status,?\s*\}\)/);
@@ -1178,12 +1464,25 @@ return orderRow;`);
     expect(drawer.getByRole("group", { name: "Champs gardés" }).elements()).toHaveLength(0);
   });
 
-  it("has no « Champs rendus » for a write that gives nothing back", async () => {
+  it("offers « Champs rendus » to a write that gives nothing back, and takes it off again", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark / }).click();
     const drawer = screen.getByRole("complementary", { name: /^mark · / });
-    await expect.element(drawer.getByText("orders", { exact: true })).toBeVisible();
-    expect(drawer.getByRole("group", { name: "Champs rendus" }).elements()).toHaveLength(0);
+    const returned = drawer.getByRole("group", { name: "Champs rendus" });
+    await expect
+      .element(returned)
+      .toHaveAccessibleDescription("Aucun champ choisi : l'étape ne rend rien.");
+    expect(returned.getByRole("button", { name: /^Retirer / }).elements()).toHaveLength(0);
+    expect(served.formatRequests).toBe(0);
+
+    await returned.getByRole("button", { name: "Tout" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain(".returning();\n    return rows;");
+    expect(formats.at(-1)).toContain("const mark = await this.mark(");
+    await expect.element(keptChip(returned, "status"), SOON).toBeVisible();
+
+    await returned.getByRole("button", { name: "Aucun" }).click();
+    await expect.poll(() => formats.at(-1), SOON).not.toContain("returning");
+    expect(formats.at(-1)).not.toContain("const mark =");
   });
 
   it("unchecks every field with « Aucun », and writes nothing before one is checked", async () => {
@@ -1192,29 +1491,26 @@ return orderRow;`);
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     await kept.getByRole("button", { name: "Aucun" }).click();
-    for (const column of ["id", "status", "total_cents"]) {
-      await expect
-        .element(kept.getByRole("checkbox", { name: new RegExp(`^${column}`) }))
-        .not.toBeChecked();
-    }
+    // Nothing kept: no chip, and the read is not changed before one is picked.
+    expect(kept.getByRole("button", { name: /^Retirer / }).elements()).toHaveLength(0);
     await expect
       .element(kept)
       .toHaveAccessibleDescription(
-        "Aucun champ coché : cochez ceux à garder. La lecture ne change pas avant.",
+        "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
       );
     expect(served.formatRequests).toBe(0);
 
-    await kept.getByRole("checkbox", { name: /^status/ }).click();
+    await pickKept(kept, "status");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ status: ordersTable.status })");
     await expect.element(kept, SOON).toHaveAccessibleDescription("Une ligne : { status: text }");
-    await expect.element(kept.getByRole("checkbox", { name: /^id/ })).not.toBeChecked();
-    // Checked again as the code keeps it: nothing to write, the boxes free at once.
+    await expect.element(keptChip(kept, "id")).not.toBeInTheDocument();
+    // Kept again as the code keeps it: nothing to write, the list free at once.
     await kept.getByRole("button", { name: "Aucun" }).click();
-    await kept.getByRole("checkbox", { name: /^status/ }).click();
+    await pickKept(kept, "status");
     await expect.element(kept).toHaveAccessibleDescription("Une ligne : { status: text }");
-    await expect.element(kept.getByRole("checkbox", { name: /^id/ })).toBeEnabled();
+    await expect.element(kept.getByRole("combobox")).toBeEnabled();
     expect(formats).toHaveLength(1);
   });
 
@@ -1229,8 +1525,9 @@ return orderRow;`);
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
@@ -1240,19 +1537,19 @@ return orderRow;`);
     const table = preview.getByRole("combobox", { name: "Table" });
     await expect.element(table).toHaveValue("orders");
     expect(codeIn(preview)).toBe(
-      "const row = await this.row();\n\n@Step()\nasync row() {\n  const [row] = await this.db.select().from(ordersTable).limit(1);\n  return row ?? null;\n}",
+      "const order2 = await this.order2();\n\n@Step()\nasync order2() {\n  const [row] = await this.db.select().from(ordersTable).limit(1);\n  return row ?? null;\n}",
     );
-    expect(preview.element().textContent).toContain("Nom donné row");
+    expect(preview.element().textContent).toContain("Nom donné order2");
     await menu.getByRole("option", { name: "Lire une ligne", exact: true }).click();
 
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("    await this.mark(order.id);\n    const row = await this.row();\n  }");
+      .toContain("    await this.mark(order.id);\n    const order2 = await this.order2();\n  }");
     expect(formats.at(-1)).toContain(
-      "  @Step()\n  async row() {\n    const [row] = await this.db.select().from(ordersTable).limit(1);\n    return row ?? null;\n  }\n}",
+      "  @Step()\n  async order2() {\n    const [row] = await this.db.select().from(ordersTable).limit(1);\n    return row ?? null;\n  }\n}",
     );
     // Its drawer, where its conditions are given: none yet, the first row comes.
-    const drawer = screen.getByRole("complementary", { name: "row · Lire une ligne" });
+    const drawer = screen.getByRole("complementary", { name: "order2 · Lire une ligne" });
     await expect.element(drawer, SOON).toBeVisible();
     await expect
       .element(
@@ -1261,6 +1558,93 @@ return orderRow;`);
           .getByRole("button", { name: "Ajouter une condition" }),
       )
       .toBeVisible();
+  });
+
+  it("adds an insert that updates the row there, a step that runs, and gives its key and columns (#921)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
+    await menu
+      .getByRole("option", { name: "Insérer ou mettre à jour une ligne", exact: true })
+      .click();
+    // A clause that changes nothing, valid: the step runs as soon as it is added.
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: { id: ordersTable.id } });",
+      );
+    const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
+    await expect.element(drawer, SOON).toBeVisible();
+    // Said as what it does, not as a plain insert.
+    expect(drawer.element().getAttribute("aria-label")).toBe(
+      "saveRow · Insérer ou mettre à jour une ligne",
+    );
+    await expect.element(drawer.getByText("Colonne qui retrouve la ligne")).toBeVisible();
+    await expect.element(drawer.getByText("Colonnes à mettre à jour")).toBeVisible();
+    await expect.element(drawer.getByText(/Les colonnes que cette étape écrit/)).toBeVisible();
+    // Written otherwise than the form does, the clause shows as code.
+    expect(drawer.getByRole("textbox", { name: "Quand la ligne existe" }).query()).toBeNull();
+
+    // A column the step writes can then be updated: it is given the value the insert gives it.
+    const values = drawer.getByRole("region", { name: "Valeurs" });
+    await values.getByRole("button", { name: "Ajouter une valeur" }).click();
+    await values.getByRole("combobox", { name: "Colonne" }).click();
+    const option = screen.getByRole("listbox").getByRole("option").first();
+    const column = option.element().textContent?.replace(/obligatoire$/, "") ?? "";
+    await option.click();
+    const field = values.getByRole("group", { name: column, exact: true });
+    await field.getByRole("button", { name: "Valeur fixe" }).click();
+    await field.getByRole("textbox").fill("x");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain(`.values({ ${column}: "x" })`);
+    await drawer.getByRole("combobox", { name: "Colonnes à mettre à jour" }).click();
+    await screen.getByRole("option", { name: column, exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => formats.at(-1), SOON).toContain(`set: { ${column}: "x" } })`);
+  });
+
+  it("offers as the key of an insert that updates only what no two rows share (#1078)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: ["id", "status", "reference", "email", "total_cents"].map((name) => ({
+              name,
+              type: "text",
+              at: AT,
+              ...(name === "id" ? { primaryKey: true } : {}),
+              ...(name === "email" ? { unique: true } : {}),
+            })),
+            // A uniqueness over one column finds a row; one over two does not by itself.
+            indexes: [
+              { kind: "unique", columns: ["reference"], at: AT },
+              { kind: "unique", columns: ["status", "total_cents"], at: AT },
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    await screen
+      .getByRole("dialog", { name: "Ajouter après mark" })
+      .getByRole("option", { name: "Insérer ou mettre à jour une ligne", exact: true })
+      .click();
+    const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
+    await drawer.getByRole("combobox", { name: "Colonne qui retrouve la ligne" }).click();
+    await expect
+      .poll(() =>
+        screen
+          .getByRole("listbox")
+          .getByRole("option")
+          .elements()
+          .map((option) => option.textContent),
+      )
+      .toEqual(["id", "reference", "email"]);
   });
 
   // « heures » found nothing, though « Émettre » offered heures.saisies: one had to know to look
@@ -1316,6 +1700,7 @@ return orderRow;`);
       "Lire des lignes de invoices",
       "Compter des lignes de invoices",
       "Insérer une ligne dans invoices",
+      "Insérer ou mettre à jour une ligne dans invoices",
       "Mettre à jour invoices",
       "Supprimer des lignes de invoices",
     ]);
@@ -1359,11 +1744,13 @@ return orderRow;`);
     // Kept under the step's name, for the steps after it: a list to go through.
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("    await this.mark(order.id);\n    const rows = await this.rows();\n  }");
+      .toContain(
+        "    await this.mark(order.id);\n    const orderList = await this.orderList();\n  }",
+      );
     expect(formats.at(-1)).toContain(
-      "  @Step()\n  async rows() {\n    const rows = await this.db.select().from(ordersTable).limit(100);\n    return rows;\n  }\n}",
+      "  @Step()\n  async orderList() {\n    const rows = await this.db.select().from(ordersTable).limit(100);\n    return rows;\n  }\n}",
     );
-    const drawer = screen.getByRole("complementary", { name: "rows · Lire des lignes" });
+    const drawer = screen.getByRole("complementary", { name: "orderList · Lire des lignes" });
     await expect.element(drawer, SOON).toBeVisible();
     await expect
       .element(drawer.getByRole("group", { name: "Champs gardés" }))
@@ -1400,7 +1787,7 @@ return orderRow;`);
     await screen.getByRole("button", { name: "Ajouter après" }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
     await menu.getByRole("option", { name: "Lire des lignes", exact: true }).click();
-    const drawer = screen.getByRole("complementary", { name: "rows · Lire des lignes" });
+    const drawer = screen.getByRole("complementary", { name: "orderList · Lire des lignes" });
     await expect.element(drawer, SOON).toBeVisible();
     const skipped = drawer.getByRole("textbox", { name: "Lignes à passer" });
     await expect.element(skipped).toHaveAttribute("placeholder", "Aucune");
@@ -1489,7 +1876,7 @@ return orderRow;`);
       )
       .toBeVisible();
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const status = where.getByRole("group", { name: "status =", exact: true });
     await status.getByRole("button", { name: "Valeur fixe" }).click();
     await status.getByRole("textbox").fill("paid");
@@ -1533,17 +1920,12 @@ return orderRow;`);
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
     await menu.getByRole("option", { name: "Lire une ligne", exact: true }).hover();
     await expect.element(menu.getByRole("combobox", { name: "Table" })).toHaveValue("clients");
-    await menu.getByRole("option", { name: "Additionner une colonne", exact: true }).hover();
-    const preview = menu.getByRole("region", { name: "Aperçu : Additionner une colonne" });
+    await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).hover();
+    const preview = menu.getByRole("region", { name: "Aperçu : Calculer sur une colonne" });
     const table = preview.getByRole("combobox", { name: "Table" });
     await expect.element(table).toHaveValue("orders");
-    expect(
-      table
-        .getByRole("option")
-        .elements()
-        .map((option) => option.textContent),
-    ).toEqual(["orders"]);
-    await menu.getByRole("option", { name: "Additionner une colonne", exact: true }).click();
+    expect(await optionsOf(table)).toEqual(["orders"]);
+    await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).click();
     // Its first column of numbers, as a number, 0 with no row: as the formatter writes it.
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -1552,11 +1934,11 @@ return orderRow;`);
       "  @Step()\n  async total() {\n    const [row] = await this.db\n      .select({ total: sum(ordersTable.total_cents).mapWith(Number) })\n      .from(ordersTable);\n    return row?.total ?? 0;\n  }\n}",
     );
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bsum\b[^}]*\} from "drizzle-orm";/);
-    const drawer = screen.getByRole("complementary", { name: "total · Additionner une colonne" });
+    const drawer = screen.getByRole("complementary", { name: "total · Calculer sur une colonne" });
     await expect
       .element(
         drawer.getByText(
-          "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
+          "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
         ),
         SOON,
       )
@@ -1564,15 +1946,10 @@ return orderRow;`);
     expect(drawer.getByRole("group", { name: /^Si aucune ligne/ }).query()).toBeNull();
 
     // The columns of numbers of its table, an integer or a decimal.
-    const summed = drawer.getByRole("combobox", { name: "Colonne additionnée" });
+    const summed = drawer.getByRole("combobox", { name: "Sur la colonne" });
     await expect.element(summed).toHaveValue("total_cents");
-    expect(
-      summed
-        .getByRole("option")
-        .elements()
-        .map((option) => option.textContent),
-    ).toEqual(["total_cents", "tip"]);
-    await summed.selectOptions("tip");
+    expect(await optionsOf(summed)).toEqual(["total_cents", "tip"]);
+    await pick(summed, "tip");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ total: sum(ordersTable.tip).mapWith(Number) })");
@@ -1580,6 +1957,13 @@ return orderRow;`);
     // (#527) The calculation: its sum, average, smallest or largest value.
     const calculation = drawer.getByRole("combobox", { name: "Calcul" });
     await expect.element(calculation).toHaveValue("sum");
+    // In words, not the names of the functions of the code (feedback p. 20).
+    expect(
+      calculation
+        .getByRole("option")
+        .elements()
+        .map((option) => option.textContent),
+    ).toEqual(["Somme", "Moyenne", "Minimum", "Maximum"]);
     await calculation.selectOptions("avg");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -1600,12 +1984,15 @@ return orderRow;`);
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
     await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Mettre à jour");
+    // The upsert matches the filter too, and comes first: point at the update itself.
+    await menu.getByRole("option", { name: "Mettre à jour", exact: true }).hover();
     await expect
       .element(
         menu

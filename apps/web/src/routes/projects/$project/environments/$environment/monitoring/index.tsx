@@ -1,14 +1,16 @@
+import { servesAdmin } from "@repo/schemas";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment } from "#src/components/load-state";
+import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
-import { Monitoring } from "#src/components/monitoring";
+import { Applications, Monitoring } from "#src/components/monitoring";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { connectedDeployments } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 
@@ -27,7 +29,20 @@ function MonitoringPage() {
     params.project,
     params.environment,
   );
-  const health = useEnvironmentHealth(place);
+  const { health, outage: found } = useOutage(place, environment);
+  // With no API connected, the project says so before the check of the environment answers: the
+  // panels would show only to leave. A check that failed keeps them, to be run again.
+  const unconnected =
+    project !== undefined &&
+    environment !== undefined &&
+    !health.isError &&
+    health.data === undefined &&
+    !connectedDeployments(environment).some((deployment) =>
+      project.applications.some(
+        (application) => application.id === deployment.applicationId && servesAdmin(application),
+      ),
+    );
+  const outage = found ?? (unconnected ? { kind: "none" as const } : undefined);
   const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
   const crumbs = environmentCrumbs(
     ids,
@@ -36,7 +51,7 @@ function MonitoringPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.monitoring");
+    const title = missing ? missingPlace(project) : t("common:nav.monitoring");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -60,13 +75,34 @@ function MonitoringPage() {
           </p>
         </div>
         {/* Another environment: nothing of the previous one stays. */}
-        <Monitoring
-          key={place.environmentId}
-          project={project}
-          environment={environment}
-          place={place}
-          health={health}
-        />
+        {outage ? (
+          <>
+            <OutageCard
+              outage={outage}
+              project={project}
+              environment={environment}
+              place={place}
+              onRetry={health.refetch}
+            />
+            {/* A web page that answers while no API does keeps its row. */}
+            {health.data?.applications.some((application) => application.http !== null) && (
+              <Applications
+                project={project}
+                environment={environment}
+                place={place}
+                health={health}
+              />
+            )}
+          </>
+        ) : (
+          <Monitoring
+            key={place.environmentId}
+            project={project}
+            environment={environment}
+            place={place}
+            health={health}
+          />
+        )}
       </PageBody>
     </>
   );

@@ -1,8 +1,10 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type Db, environmentsTable } from "@repo/db";
 import {
+  asksApiKey,
   checkVariables,
-  declaredVariables,
+  expectedVariables,
+  moduleKeyRoutes,
   type EnvironmentParams,
 } from "@repo/environment-reader";
 import { type EnvironmentVariables, servesAdmin } from "@repo/schemas";
@@ -13,6 +15,7 @@ import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { AdminClient, httpErrorOf } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { refuse } from "#src/refusals";
 
 /**
  * Which variables each API of an environment lacks of what its code expects (ADR 0043). The code
@@ -42,7 +45,7 @@ export class EnvironmentVariablesService {
         ),
       );
     if (!environment) {
-      throw new NotFoundException("No such environment in this project");
+      throw refuse.notFound("no_such_environment", "No such environment in this project");
     }
     // Dev follows `dev` until it is given another branch (ADR 0020).
     const branch = environment.branch ?? (environment.deployedByTool ? DEV_BRANCH : null);
@@ -77,14 +80,53 @@ export class EnvironmentVariablesService {
     return { branch, applications };
   }
 
-  /** What the code of an application expects: none where it has no `.env.example`. */
-  private async declared(projectId: string, branch: string, slug: string) {
+  /**
+   * What the code of an application expects (`expectedVariables`): none where it has neither a
+   * `.env.example` nor a module.
+   */
+  async declared(projectId: string, branch: string, slug: string) {
+    const [example, lock] = await Promise.all([
+      this.text(projectId, branch, `apps/${slug}/.env.example`),
+      this.lockText(projectId, branch),
+    ]);
+    const asksKey =
+      /^API_KEY=/m.test(example ?? "") && (await this.asksKey(projectId, branch, slug, lock));
+    return expectedVariables({ example: example ?? "", lock, slug, asksKey });
+  }
+
+  /** The lock of the modules, under its name or the one it had before the rename. */
+  async lockText(projectId: string, branch: string) {
+    const OLD_lock = "nocode.extensions.json";
+    return (
+      (await this.text(projectId, branch, "neithly-studio.extensions.json")) ??
+      (await this.text(projectId, branch, OLD_lock))
+    );
+  }
+
+  /**
+   * Whether a route of the application or of its modules asks its key; their files are read until
+   * one does.
+   */
+  private async asksKey(projectId: string, branch: string, slug: string, lock: string | null) {
+    const modules = moduleKeyRoutes(lock, slug);
+    if (modules.forced) return true;
+    const { paths } = await this.executor.fileList(projectId, branch);
+    const controllers = paths.filter(
+      (path) => path.startsWith(`apps/${slug}/src/`) && path.endsWith(".controller.ts"),
+    );
+    for (const path of [...controllers, ...modules.files]) {
+      if (asksApiKey((await this.text(projectId, branch, path)) ?? "")) return true;
+    }
+    return false;
+  }
+
+  /** The text of a file of the branch, null when it is not there. */
+  private async text(projectId: string, branch: string, path: string) {
     try {
-      const file = await this.executor.file(projectId, branch, `apps/${slug}/.env.example`);
-      return declaredVariables(file.content ?? "");
+      return (await this.executor.file(projectId, branch, path)).content ?? "";
     } catch (error) {
       if (error instanceof ExecutorError && error.statusCode === 404) {
-        return [];
+        return null;
       }
       throw error;
     }

@@ -6,7 +6,7 @@ import { runMarks } from "#src/components/run/run-marks";
 // A run laid on the views of its workflow (#559): each step of its journal finds its part of the
 // code, a loop's turns and a key a function gives included.
 
-const CODE = `import { group, sleep, step, Step } from "@repo/workflow";
+const CODE = `import { group, sleep, step, Step, transaction } from "@repo/workflow";
 import { Workflow } from "#src/workflows/workflow.decorator";
 
 @Workflow({ slug: "pack-order", version: 1, trigger: { type: "http" } })
@@ -51,6 +51,25 @@ describe("the marks of a run on its workflow", () => {
       reserve: { status: "completed", key: "reserve" },
       cool_down: { status: "pending", key: "cool_down" },
     });
+  });
+
+  it("marks a transaction block and the steps in it, each by its own row", () => {
+    const code = CODE.replace(
+      "await this.ship();",
+      `await transaction("bill", async () => {
+      await this.ship();
+    });`,
+    );
+    const block = readFile("apps/api/src/orders/pack-order.workflow.ts", code).elements.find(
+      (element): element is IndexedWorkflow => element.kind === "workflow",
+    )!;
+
+    const marks = runMarks(block.outline, [
+      { key: "bill", status: "failed" },
+      { key: "bill.ship", status: "failed" },
+    ]);
+
+    expect([...marks.keys()]).toEqual(["bill", "bill.ship"]);
   });
 
   it("gives a step of a loop the status of its last turn", () => {

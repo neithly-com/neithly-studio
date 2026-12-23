@@ -6,12 +6,15 @@ import { useTranslation } from "react-i18next";
 import { renameApplication } from "#src/api/generated/api";
 import type { Application, Project } from "#src/api/generated/api.schemas";
 import { ApplicationRemoval, FolderState, removalOf } from "#src/components/application-removal";
+import { formContent } from "#src/components/page-frame";
 import { refusalOf, useWriteProject } from "#src/components/project-writes";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { projectLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
+import { cn } from "#src/lib/utils";
 
 /** A group is chosen among those the project has, or none: the select's value for none. */
 const NONE = "";
@@ -33,6 +36,7 @@ export function ApplicationSettings({
 }) {
   const { t } = useTranslation(["application", "common"]);
   const id = useId();
+  const canWrite = useCanWrite();
   const write = useWriteProject();
   const navigate = useNavigate();
   const read = useApplicationsRead(project.id).data;
@@ -96,7 +100,7 @@ export function ApplicationSettings({
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className="flex max-w-xl flex-col gap-4">
+    <section aria-labelledby={`${id}-title`} className={cn(formContent, "flex flex-col gap-4")}>
       <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("settings.title")}
       </h2>
@@ -105,6 +109,7 @@ export function ApplicationSettings({
         <Input
           id={`${id}-name`}
           value={name}
+          disabled={!canWrite}
           autoComplete="off"
           aria-invalid={error !== undefined}
           onChange={(event) => {
@@ -127,29 +132,27 @@ export function ApplicationSettings({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
-        <Select
+        <Combobox
           id={`${id}-group`}
           value={naming === undefined ? (application.group ?? NONE) : NEW_GROUP}
-          onChange={(event) => {
-            if (event.target.value === NEW_GROUP) {
+          disabled={!canWrite}
+          options={[
+            { value: NONE, label: t("common:noGroup") },
+            ...groups.map((group) => ({ value: group })),
+            { value: NEW_GROUP, label: t("settings.newGroup") },
+          ]}
+          onValueChange={(next) => {
+            if (next === NEW_GROUP) {
               setNaming("");
               return;
             }
             setNaming(undefined);
             void save({
               name: application.name,
-              group: event.target.value === NONE ? null : event.target.value,
+              group: next === NONE ? null : next,
             });
           }}
-        >
-          <option value={NONE}>{t("common:noGroup")}</option>
-          {groups.map((group) => (
-            <option key={group} value={group}>
-              {group}
-            </option>
-          ))}
-          <option value={NEW_GROUP}>{t("settings.newGroup")}</option>
-        </Select>
+        />
         {naming !== undefined && (
           <Input
             aria-label={t("settings.newGroupName")}
@@ -170,7 +173,7 @@ export function ApplicationSettings({
             onBlur={() => void commitGroup()}
           />
         )}
-        <FieldDescription>{t("settings.groupHint")}</FieldDescription>
+        {canWrite && <FieldDescription>{t("settings.groupHint")}</FieldDescription>}
       </Field>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t("common:fields.folder")}</dt>
@@ -184,7 +187,7 @@ export function ApplicationSettings({
       <p className="text-sm text-muted-foreground" role="status">
         {saved ? t("common:saved") : ""}
       </p>
-      {(deletable || workBranch !== null) && (
+      {canWrite && (deletable || workBranch !== null) && (
         <section
           aria-labelledby={`${id}-danger`}
           className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4"

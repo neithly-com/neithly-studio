@@ -13,7 +13,8 @@ import {
 } from "#src/config";
 import { listening, run, runOrFail, waitFor } from "#src/run";
 import { loadSecrets } from "#src/secrets";
-import { stopInOrder, Supervised } from "#src/supervise";
+import { stopInOrder, Supervised, TIMING } from "#src/supervise";
+import { killAllOf, projectUids } from "#src/sweep";
 
 /**
  * The process the image runs, under tini (ADR 0021): it makes the secrets and the folders of
@@ -24,6 +25,9 @@ import { stopInOrder, Supervised } from "#src/supervise";
 function log(message: string) {
   console.log(`[supervisor] ${message}`);
 }
+
+/** Where each service listens; Caddy on 80 whatever the site, to redirect to https too. */
+const PORT_OF: Record<string, number> = { ...PORTS, caddy: 80 };
 
 /** How long a service may take to stop before it is killed. */
 const STOP_TIMEOUT_MS = 8_000;
@@ -61,7 +65,7 @@ async function main() {
   const users = {
     postgres: user("postgres"),
     valkey: user("valkey"),
-    nocode: user("nocode"),
+    tool: user("neithly-studio"),
     caddy: user("caddy"),
   };
 
@@ -75,7 +79,7 @@ async function main() {
   // The tools of the extensions, which the executor installs: run by the users of every project.
   await folder(PATHS.toolchains, undefined, 0o755);
   // The extensions, which the API imports and the executor reads.
-  await folder(PATHS.extensions, users.nocode, 0o755);
+  await folder(PATHS.extensions, users.tool, 0o755);
 
   // Made the first time, or added to the file of an older image: either way, the copy kept apart
   // lacks them.
@@ -84,10 +88,37 @@ async function main() {
     log(`new secrets written in ${PATHS.secrets}: keep a copy of it apart from the server`);
   }
 
+  // Read each time: the executor makes the users of the projects while the tool runs.
+  const stopProjects = async () =>
+    killAllOf(projectUids(parsePasswd(await readFile("/etc/passwd", "utf8"))));
+
+  // While a service is down, a process of a project could take its port and receive what is meant
+  // for it, passwords included. So the executor is paused, which stops Dev and starts nothing, and
+  // what is left of the projects is stopped; it comes back once the service listens again.
+  const guardOf = (name: string, port: number) => async () => {
+    const executor = name === "executor" ? undefined : named("executor");
+    // At once, the executor may take seconds to stop; then again, for what it started meanwhile.
+    // A failure is said, and never keeps the executor from coming back.
+    const sweep = () =>
+      stopProjects().catch((error: Error) =>
+        log(`the processes of the projects were not stopped: ${error.message}`),
+      );
+    await sweep();
+    await executor?.pause(STOP_TIMEOUT_MS);
+    await sweep();
+    return async () => {
+      try {
+        await waitFor(name, () => listening(port), { timeoutMs: 60_000 });
+      } catch (error) {
+        log((error as Error).message);
+      }
+      executor?.resume();
+    };
+  };
   const supervised = new Map(
     services({ secrets, env: process.env, users }).map((service) => [
       service.name,
-      new Supervised(service, log),
+      new Supervised(service, log, TIMING, guardOf(service.name, PORT_OF[service.name]!)),
     ]),
   );
   const named = (name: string) => {

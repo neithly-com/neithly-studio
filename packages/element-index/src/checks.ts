@@ -1,13 +1,15 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { said, type Said } from "./say";
+import { CHANGING, endlessLoop, LOOPS } from "./loops";
+import { said, type Said, type SayKey } from "./say";
 import { argumentsOf, children, findAll, type Source } from "./syntax";
-import type { Problem } from "./types";
+import type { BlockCall, Problem } from "./types";
 import {
   calleeOf,
   type ClassInfo,
   functionParts,
   isFunctionField,
+  nodeCallOf,
   pathOf,
   primitiveCall,
   stepCall,
@@ -64,13 +66,15 @@ function engineCall(node: SyntaxNode, checked: Checked) {
 
 /**
  * The functions defined in `run` whose code is not the code of the workflow as it replays: a step's
- * function, a helper that makes one, a callback kept for later. The body of a `group(…)` is the
- * code of the workflow, run at each replay.
+ * function, a helper that makes one, a callback kept for later. The body of a `group(…)` or of a
+ * `transaction(…)` is the code of the workflow, run at each replay.
  */
-function functionsApart(body: SyntaxNode, checked: Checked) {
+export function functionsApart(body: SyntaxNode, checked: Pick<Checked, "source" | "imports">) {
   const { source } = checked;
   const replayed = findAll(body, (node) => node.name === "CallExpression").flatMap((call) =>
-    primitiveCall(call, source, checked.imports) === "group" ? argumentsOf(call).slice(1, 2) : [],
+    ["group", "transaction"].includes(primitiveCall(call, source, checked.imports) ?? "")
+      ? argumentsOf(call).slice(1, 2)
+      : [],
   );
   return findAll(body, (node) =>
     ["ArrowFunction", "FunctionExpression", "FunctionDeclaration"].includes(node.name),
@@ -224,11 +228,269 @@ function checkRun(run: SyntaxNode, checked: Checked) {
       );
     }
   }
+
+  // A step's function is plain code: only the loops of the run are parts of the workflow.
+  for (const loop of findAll(body, (node) => LOOPS.includes(node.name)).filter(
+    (node) => replayed(node) && outsideSteps(node),
+  )) {
+    const endless = endlessLoop(loop, run, source);
+    if (!endless) continue;
+    // The engine cuts a run by its steps: a loop that makes none is cut by nothing.
+    const makesSteps = findAll(loop, (node) => node.name === "CallExpression").some((call) =>
+      engineCall(call, checked),
+    );
+    const words = said(`problem.loop.${endless}${makesSteps ? "Cut" : ""}`);
+    report(checked, "warning", "endless-loop", words, loop.firstChild ?? loop);
+  }
+
+  checkTransactions(run, body, checked);
+}
+
+/** An address with nothing but its scheme, as a new HTTP call is written. */
+const NO_ADDRESS = /^\s*(https?:\/\/)?\s*$/i;
+
+/** The HTTP calls of some code that have no address. */
+function checkAddresses(node: SyntaxNode, checked: Checked) {
+  const { source } = checked;
+  for (const call of findAll(node, (candidate) => candidate.name === "CallExpression")) {
+    if (pathOf(calleeOf(call), source)?.join(".") !== "httpRequest") continue;
+    const options = argumentsOf(call)[0];
+    // `httpRequest(options)`, `{ ...defaults }`: the address may come from there.
+    if (options?.name !== "ObjectExpression" || options.getChild("Spread")) continue;
+    const entries = source.options(options);
+    const url = entries.get("url");
+    const written = url ? source.string(url) : "";
+    if (written !== undefined && NO_ADDRESS.test(written)) {
+      report(checked, "warning", "http-no-address", said("problem.noAddress"), call);
+    }
+  }
+}
+
+/** What the engine refuses in a transaction, each with the sentence that says why (ADR 0062). */
+const REFUSED_IN_TRANSACTION = new Map<string, { code: string; key: SayKey }>([
+  ["sleep", { code: "pause-in-transaction", key: "problem.pauseInTransaction" }],
+  ["waitFor", { code: "pause-in-transaction", key: "problem.waitInTransaction" }],
+  ["launch", { code: "launch-in-transaction", key: "problem.launchInTransaction" }],
+  ["rollback", { code: "rollback-in-transaction", key: "problem.rollbackInTransaction" }],
+  ["transaction", { code: "transaction-in-transaction", key: "problem.nestedTransaction" }],
+]);
+
+/** Whether some code calls a service over HTTP itself. */
+export const callsHttp = (node: SyntaxNode, source: Source) =>
+  findAll(node, (candidate) => candidate.name === "CallExpression").some((call) => {
+    const path = pathOf(calleeOf(call), source);
+    return path?.length === 1 && ["httpRequest", "fetch"].includes(path[0] as string);
+  });
+
+/** The step a call makes, when its code is in this file: a method of the class, or in place. */
+function stepHere(call: SyntaxNode, { source, klass, imports }: Checked) {
+  if (primitiveCall(call, source, imports) === "step") {
+    const [key, fn, options] = argumentsOf(call);
+    return {
+      name: source.string(key) ?? "step",
+      body: functionParts(fn, source)?.body,
+      settings: source.properties(options),
+    };
+  }
+  const called = stepCall(call, source, klass);
+  return called && !("field" in called) ? klass.steps.get(called.method) : undefined;
+}
+
+const CHANGES = new Set([
+  "AssignmentExpression",
+  "PostfixExpression",
+  "UnaryExpression",
+  "CallExpression",
+]);
+
+const PATTERNS = new Set(["ArrayPattern", "ObjectPattern"]);
+
+const definitionsIn = (node: SyntaxNode) =>
+  findAll(node, (candidate) => candidate.name === "VariableDefinition");
+
+/** Whether a definition of the grammar is one: not the target of `[a, b] = …`. */
+function declares(definition: SyntaxNode) {
+  let pattern = definition;
+  while (pattern.parent && /Pattern/.test(pattern.parent.name)) pattern = pattern.parent;
+  return pattern.parent?.name !== "AssignmentExpression";
+}
+
+/**
+ * The variables an expression changes: assigned, destructured into, counted, or a list added to.
+ * `ofRun` are those `run` declares: a method of anything else, `cart.add(…)` of a service that is
+ * imported, says nothing of a variable.
+ */
+function changedBy(node: SyntaxNode, source: Source, ofRun: ReadonlySet<string>): string[] {
+  const nameOf = (target: SyntaxNode | null) => pathOf(target, source)?.slice(0, 1) ?? [];
+  switch (node.name) {
+    case "UnaryExpression":
+      return /^(\+\+|--)/.test(source.of(node)) ? nameOf(node.lastChild) : [];
+    // `x++`, not `x!`, which only reads it.
+    case "PostfixExpression":
+      return node.lastChild?.name === "ArithOp" ? nameOf(node.firstChild) : [];
+    case "CallExpression": {
+      const path = pathOf(calleeOf(node), source) ?? [];
+      const [name = ""] = path;
+      // `db.delete(…)` is a query, whatever `run` calls `db`.
+      const changes = name !== "db" && ofRun.has(name) && CHANGING.has(path.at(-1) ?? "");
+      return changes ? [name] : [];
+    }
+    default: {
+      const target = node.firstChild;
+      // `[a, b] = …`: the grammar names definitions there what are assignments.
+      return target && PATTERNS.has(target.name)
+        ? definitionsIn(target).map((name) => source.of(name))
+        : nameOf(target);
+    }
+  }
+}
+
+/** Where a variable declared there can be read: its block, its loop or its function. */
+function scopeOf(definition: SyntaxNode) {
+  const scopes = ["Block", "ForStatement", "ArrowFunction", "FunctionExpression"];
+  let scope = definition;
+  while (scope.parent && !scopes.includes(scope.name)) scope = scope.parent;
+  return scope;
+}
+
+/** The functions given to the `transaction(…)` calls of a `run`: what each block holds. */
+function blocksOf(calls: readonly SyntaxNode[], { source, imports }: Omit<Checked, "problems">) {
+  return calls.flatMap((call) => {
+    if (primitiveCall(call, source, imports) !== "transaction") return [];
+    const fn = argumentsOf(call)[1];
+    return fn && functionParts(fn, source) ? [fn] : [];
+  });
+}
+
+/** The calls of a node of an extension in some code, `BasicAuth.hashPassword({ … })`. */
+export function nodeCallsIn(node: SyntaxNode, source: Source, imports: Record<string, string>) {
+  return findAll(node, (candidate) => candidate.name === "CallExpression").flatMap((call) => {
+    const found = nodeCallOf(call, source, imports);
+    return found ? [found] : [];
+  });
+}
+
+/**
+ * The steps the blocks of a `run` call whose code is, in part or whole, in another file: a step of
+ * a function, or one that runs a node. The project says what they do (`project.ts`).
+ */
+export function blockCalls(run: SyntaxNode, checked: Omit<Checked, "problems">): BlockCall[] {
+  const { source, klass, imports } = checked;
+  const calls = findAll(run, (node) => node.name === "CallExpression");
+  const blocks = blocksOf(calls, checked);
+  return calls
+    .filter((call) => blocks.some((block) => within(call, block)))
+    .flatMap((call): BlockCall[] => {
+      const at = source.at(call);
+      const called = stepCall(call, source, klass);
+      if (called && "field" in called) {
+        const { field, method, reference } = called;
+        return [{ at, step: `${field}.${method}`, function: { reference, method } }];
+      }
+      const step = stepHere(call, { ...checked, problems: [] });
+      // What calls a service itself is told where it is read, once.
+      if (!step?.body || callsHttp(step.body, source)) return [];
+      return nodeCallsIn(step.body, source, imports).map((node) => ({ at, step: step.name, node }));
+    });
+}
+
+/** The blocks `transaction(…)` of `run`: what cannot be in one, and what has no effect there. */
+function checkTransactions(run: SyntaxNode, body: SyntaxNode, checked: Checked) {
+  const { source } = checked;
+  const calls = findAll(body, (node) => node.name === "CallExpression");
+  const blocks = blocksOf(calls, checked);
+  // Its parameters too: `run({ ids })` then `ids.push(…)` in a block loses it just the same.
+  const parameters = run.getChild("ParamList");
+  const ofRun = new Set(
+    [...(parameters ? definitionsIn(parameters) : []), ...definitionsIn(body).filter(declares)].map(
+      (node) => source.of(node),
+    ),
+  );
+  // A lock lasts until the end of its transaction: outside of one it would be let go at once.
+  for (const call of calls) {
+    if (
+      primitiveCall(call, source, checked.imports) === "lock" &&
+      !blocks.some((block) => within(call, block))
+    ) {
+      report(
+        checked,
+        "error",
+        "lock-outside-transaction",
+        said("problem.lockOutsideTransaction"),
+        call,
+      );
+    }
+  }
+  for (const block of blocks) {
+    // A block in a block is refused itself: what it holds is said once, of the inner one.
+    const inner = blocks.filter((other) => other !== block && within(other, block));
+    const ofBlock = (node: SyntaxNode) =>
+      within(node, block) && !inner.some((other) => within(node, other));
+
+    for (const call of calls.filter(ofBlock)) {
+      const refused = REFUSED_IN_TRANSACTION.get(
+        primitiveCall(call, source, checked.imports) ?? "",
+      );
+      if (refused) {
+        report(checked, "error", refused.code, said(refused.key), call);
+        continue;
+      }
+      const step = stepHere(call, checked);
+      if (!step) continue;
+      // A step in a transaction of its own is told so where it is written, by checkSteps.
+      const transactional = source.literal(step.settings.get("transactional")) === true;
+      if (!transactional && step.body && callsHttp(step.body, source)) {
+        const words = said("problem.httpInBlock", { step: step.name });
+        report(checked, "warning", "http-in-transaction", words, call);
+      }
+      const attempts = step.settings.get("attempts");
+      if (attempts && source.literal(attempts) !== 1) {
+        const words = said("problem.attemptsInBlock", { step: step.name });
+        report(checked, "warning", "attempts-in-transaction", words, call);
+      }
+    }
+
+    // A replay of a block that failed does not run it again: the variable would have no value.
+    const own = definitionsIn(block)
+      .filter(declares)
+      .map((node) => ({
+        name: source.of(node),
+        scope: scopeOf(node),
+      }));
+    for (const node of findAll(block, (candidate) => CHANGES.has(candidate.name)).filter(ofBlock)) {
+      for (const name of changedBy(node, source, ofRun)) {
+        if (name === "this") continue;
+        if (own.some((one) => one.name === name && within(node, one.scope))) continue;
+        const words = said("problem.assignedInTransaction", { name });
+        report(checked, "warning", "assigned-in-transaction", words, node);
+      }
+    }
+  }
+}
+
+/** The methods called only from a `transaction(…)`, which makes every step in it transactional. */
+function stepsOfTransactions(body: SyntaxNode, { source, klass, imports }: Checked) {
+  const calls = findAll(body, (node) => node.name === "CallExpression");
+  const blocks = calls.filter((call) => primitiveCall(call, source, imports) === "transaction");
+  const inside = new Set<string>();
+  const outside = new Set<string>();
+  for (const call of calls) {
+    const called = stepCall(call, source, klass);
+    if (!called || "field" in called) continue;
+    (blocks.some((block) => within(call, block)) ? inside : outside).add(called.method);
+  }
+  // What undoes a step is called by the engine, out of any block.
+  for (const step of klass.steps.values()) {
+    const undo = source.string(step.settings.get("undo"));
+    if (undo !== undefined) outside.add(undo);
+  }
+  return inside.difference(outside);
 }
 
 /** The steps written as methods: what each one calls, writes, and what undoes it. */
-function checkSteps(className: string, checked: Checked) {
+function checkSteps(className: string, body: SyntaxNode | null, checked: Checked) {
   const { source, klass } = checked;
+  const ofTransactions = body ? stepsOfTransactions(body, checked) : new Set<string>();
   for (const step of klass.steps.values()) {
     const undo = source.string(step.settings.get("undo"));
     if (undo !== undefined && !klass.methods.has(undo)) {
@@ -270,7 +532,12 @@ function checkSteps(className: string, checked: Checked) {
       const method = path?.at(-1);
       const onDb =
         path !== undefined && (path[0] === "db" || (path[0] === "this" && path[1] === "db"));
-      if (!transactional && onDb && ["insert", "update", "delete"].includes(method ?? "")) {
+      if (
+        !transactional &&
+        !ofTransactions.has(step.name) &&
+        onDb &&
+        ["insert", "update", "delete"].includes(method ?? "")
+      ) {
         report(
           checked,
           "warning",
@@ -357,11 +624,14 @@ export function checkClass(
     checkPlacements(body, context);
     checkState(className, body, context);
   }
-  checkSteps(className, context);
+  checkSteps(className, body, context);
   if (run) checkRun(run, context);
+  const code = body ?? run;
+  if (code) checkAddresses(code, context);
 }
 
 /** Checks the `run` of `defineWorkflow`. */
 export function checkDefinedRun(run: SyntaxNode, context: Checked) {
   checkRun(run, context);
+  checkAddresses(run, context);
 }

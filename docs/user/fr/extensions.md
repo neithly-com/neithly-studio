@@ -1,0 +1,69 @@
+# Extensions
+
+Une extension apprend quelque chose à l'outil : un autre genre d'application (FastAPI), ou du code à ajouter à vos applications. Elle s'installe une fois pour toute l'instance, et chaque projet peut s'en servir.
+
+## Les extensions de votre instance
+
+**Extensions**, en bas de la barre latérale, montre chacune en carte : officielle ou communautaire, ce qu'elle apporte, sa version, et combien d'applications s'en servent. Elles sont toujours dans le même ordre, par nom ; avec un projet ouvert, les cartes de celles qu'il utilise le disent. Une carte ouvre la page de l'extension : documentation, captures, versions, applications qui l'utilisent, source et retrait.
+
+L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/nocode-platform-extensions`.
+
+## Installer depuis le catalogue
+
+**Découvrir** liste le registre public `neithly-com/nocode-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
+
+1. Ouvrez une extension : ce qu'elle demande (tables, routes, variables, adresses), ses versions, ses captures et son README.
+2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.
+
+Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
+
+## Importer depuis GitHub
+
+Seul un administrateur installe, met à jour et désinstalle des extensions. Toute personne qui écrit ajoute
+un module installé à ses projets.
+
+1. Choisissez **Importer une extension** et donnez un dépôt GitHub public, à sa dernière version ou à une version choisie.
+2. Choisissez une extension dans la liste (chacune est nommée par son dossier, comme `app-kinds/fastapi`), puis installez-la.
+
+> Une extension importée est marquée **Non répertoriée** : personne ne l'a vérifiée.
+
+Une extension est connue par son propriétaire et son nom (`neithly-com/basic-auth`). Celle qui demande un outil plus récent, ou apporte un type d'application dont le nom est déjà pris, ne peut pas être installée : la liste dit pourquoi, et propose une version antérieure quand elle convient.
+
+## Ajouter un module à un projet
+
+Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
+
+1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
+2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. **Se branche sur** dit ce qu'il touche d'autre dans l'application, et quels modules y passent avant ou après lui : **chaque requête de l'API**, à laquelle il peut répondre à la place de vos routes, ou un **module NestJS**, qui peut tout modifier dans l'API : n'en ajoutez un que d'un auteur de confiance. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
+3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
+
+Un module est refusé, avant toute écriture, quand il se branche sur quelque chose que l'application n'a pas, ou quand un autre module de la même application répond déjà à l'une de ses routes. La fenêtre nomme la route et le module : donnez un autre chemin à cette route depuis **Routes** du module déjà là, fusionnez cette branche, puis ajoutez l'autre.
+
+Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
+
+Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent toujours telles quelles.
+
+## Modifier ou retirer un module
+
+- **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
+- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un chemin qu'un autre module a déjà est refusé. Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l’appelant est celui que le proxy nomme dans `X-Forwarded-For`. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
+- **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom. Avant cela, la fenêtre liste les étapes qui l’appellent encore, avec leurs fichiers : changez-les, sinon la branche ne passe plus ses vérifications.
+
+## Mettre à jour ou désinstaller une extension
+
+- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code.
+- **Désinstaller** est refusé tant qu'une application s'en sert. Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
+- Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la démarre pas. Importez l'extension à nouveau.
+
+## Écrire la vôtre
+
+```bash
+pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension build
+pnpm neithly-studio extension check
+```
+
+Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
+mention suive ton code.
+
+`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.

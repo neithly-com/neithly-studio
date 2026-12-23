@@ -4,6 +4,8 @@ export interface Credentials {
   url: string;
   /** An API key of an account (ADR 0051), sent as `Authorization: Bearer`. */
   key?: string;
+  /** Headers sent with every call, for a proxy in front of the tool. Secrets: never shown. */
+  headers?: Record<string, string>;
 }
 
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
@@ -28,6 +30,9 @@ export interface Api {
    */
   send: (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<unknown>;
 }
+
+/** Longer than the 35 s the API gives the test mode, or a call that acted reads as unanswered. */
+const TIMEOUT_MS = 40_000;
 
 async function messageOf(response: Response) {
   try {
@@ -54,12 +59,14 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
         method: init.method,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
         headers: {
+          // First: the headers of the server itself win.
+          ...credentials.headers,
           accept: "application/json",
           ...(init.body === undefined ? {} : { "content-type": "application/json" }),
           ...(credentials.key ? { authorization: `Bearer ${credentials.key}` } : {}),
         },
         redirect: "manual",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
       throw new ApiError(`The tool does not answer at ${base}`);
@@ -76,8 +83,8 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
     if (response.status === 401) {
       throw new ApiError(
         credentials.key
-          ? "The tool refused NOCODE_API_KEY: it is wrong or revoked. Make a key in Preferences > API keys"
-          : "The tool asks for an API key: make one in Preferences > API keys and set NOCODE_API_KEY",
+          ? "The tool refused NEITHLY_STUDIO_API_KEY: it is wrong or revoked. Make a key in Preferences > API keys"
+          : "The tool asks for an API key: make one in Preferences > API keys and set NEITHLY_STUDIO_API_KEY",
       );
     }
     if (!response.ok) {

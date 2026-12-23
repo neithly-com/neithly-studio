@@ -80,8 +80,22 @@ export function editSetting(writer: Writer, edit: SettingEdit) {
       );
       break;
     case "emit-event":
-      setEmitted(writer, edit);
+      setEmitted(writer, edit, "emit");
       break;
+    case "wait-event":
+      setEmitted(writer, edit, "wait");
+      break;
+    case "launch-workflow":
+      setLaunched(writer, edit);
+      break;
+    case "lock-scope": {
+      writer.partOfKind(edit.at, edit.undo, "lock", say("lock.settingOf"));
+      if (!IDENTIFIER.test(edit.scope)) refuse(say("part.lockScope", { name: edit.scope }));
+      const first = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[0];
+      if (!first) refuse(say("lock.noScope"));
+      writer.change(first.from, first.to, quoted(edit.scope));
+      break;
+    }
     case "failure":
       writer.partOfKind(edit.at, edit.undo, "fail", say("fail.valuesOf"));
       if (edit.status === undefined && edit.message === undefined) {
@@ -256,6 +270,13 @@ function setFailure(
   message: string | undefined,
 ) {
   const thrown = writer.syntaxAt(at, "ThrowStatement").getChild("NewExpression");
+  // Shown as a failure, but written with the exception of Nest: its status is its name.
+  if (
+    thrown?.getChild("VariableName") &&
+    writer.source.of(thrown.getChild("VariableName")!) !== "WorkflowError"
+  ) {
+    refuse(say("fail.inCode"));
+  }
   writeFailure(writer, thrown, status, message);
 }
 
@@ -282,23 +303,48 @@ export function writeFailure(
 }
 
 /**
- * The event of an « Émettre », its first argument, written as the code wrote the old one: by the
+ * The event of an « Émettre » or an « Attendre », its first argument, written as the code wrote the old one: by the
  * name of its definition, imported, or by its own name, quoted. Refused when the code gives it
  * otherwise (`events.paid`, a call), which the console shows as it is.
  */
-function setEmitted(writer: Writer, edit: Extract<SettingEdit, { kind: "emit-event" }>) {
-  writer.partOfKind(edit.at, edit.undo, "emit", say("emit.eventOf"));
+function setEmitted(
+  writer: Writer,
+  edit: Extract<SettingEdit, { kind: "emit-event" | "wait-event" }>,
+  kind: "emit" | "wait",
+) {
+  writer.partOfKind(
+    edit.at,
+    edit.undo,
+    kind,
+    say(kind === "wait" ? "wait.eventOf" : "emit.eventOf"),
+  );
   const given = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[0];
   if (given?.name === "String") {
     const name = quoted(edit.name);
     if (writer.source.of(given) !== name) writer.change(given.from, given.to, name);
     return;
   }
-  if (given?.name !== "VariableName") refuse(say("emit.eventInCode"));
+  if (given?.name !== "VariableName")
+    refuse(say(kind === "wait" ? "wait.eventInCode" : "emit.eventInCode"));
   const { local, from } = edit.event;
   if (!IDENTIFIER.test(local)) refuse(say("emit.notEvent", { name: local }));
   const old = writer.source.of(given);
   if (old === local) return;
   writer.change(given.from, given.to, local);
   swapImport(writer, old, local, from, [given]);
+}
+
+/**
+ * The workflow of a « Lancer un workflow », its first argument: its slug, quoted. Refused when the
+ * code gives it otherwise (a constant, a call), which the console shows as it is.
+ */
+function setLaunched(writer: Writer, edit: Extract<SettingEdit, { kind: "launch-workflow" }>) {
+  writer.partOfKind(edit.at, edit.undo, "launch", say("launch.workflowOf"));
+  const given = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[0];
+  if (given?.name !== "String") refuse(say("launch.workflowInCode"));
+  if (edit.workflow.trim() === "" || /[\n\r]/.test(edit.workflow)) {
+    refuse(say("part.notWorkflow", { name: edit.workflow }));
+  }
+  const slug = quoted(edit.workflow);
+  if (writer.source.of(given) !== slug) writer.change(given.from, given.to, slug);
 }

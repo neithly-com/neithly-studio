@@ -36,18 +36,37 @@ export const homeLink = () => linkOptions({ to: "/" });
 
 export const settingsLink = () => linkOptions({ to: "/settings" });
 
+/** The account of the person signed in: passkeys, API keys, GitHub. */
+export const accountLink = () => linkOptions({ to: "/account" });
+
 /** The people of the tool and their invitations (ADR 0039), for the admins. */
 export const peopleLink = () => linkOptions({ to: "/people" });
 
 /**
  * The extensions of the instance (ADR 0032): those the applications of `project` use first, when
- * a project is open; `extension` open beside them.
+ * a project is open; `view` the tab, installed or the marketplace.
  */
-export const extensionsLink = (search: { project?: string; extension?: string } = {}) =>
-  linkOptions({ to: "/extensions", search });
+export const extensionsLink = (
+  search: { project?: string; view?: "installed" | "discover"; q?: string } = {},
+) => linkOptions({ to: "/extensions", search });
+
+/**
+ * The page of an extension, by its key (`owner--name`, or the name of a kind): installed or only
+ * listed in the marketplace. `view` is the tab of the list it comes from, which its crumb goes back
+ * to; `tab` the part of the page.
+ */
+export const extensionLink = (
+  extension: string,
+  search: {
+    project?: string | undefined;
+    view?: "installed" | "discover" | undefined;
+    tab?: "docs" | "brings" | "versions" | "uses" | "source" | undefined;
+  } = {},
+) => linkOptions({ to: "/extensions/$extension", params: { extension }, search });
 
 /** The help page on the versions of a workflow (ADR 0022). */
-export const versionsHelpLink = () => linkOptions({ to: "/help/versions" });
+export const versionsHelpLink = () =>
+  linkOptions({ to: "/help/$page", params: { page: "versions" } });
 
 /** The guided page of a new project. */
 export const newProjectLink = () => linkOptions({ to: "/projects/new" });
@@ -77,6 +96,8 @@ export const projectEditorLink = (
     tableColumn?: string;
     /** Where the caret goes in the file opened, from 1. */
     line?: number;
+    /** The last line of the range that starts at `line`: those lines are selected. */
+    lineTo?: number;
     /** The latest migration of the branch, open under its badge: the question it waits for. */
     migration?: boolean;
   } = {},
@@ -104,18 +125,25 @@ export const overviewLink = ({ project, environment }: EnvironmentSlugs) =>
     params: { project, environment },
   });
 
-/** An application in an environment: how it answers, what its workflows did. */
-export const applicationLink = ({ project, environment }: EnvironmentSlugs, app: string) =>
+/**
+ * An application in an environment: how it answers, what its workflows did; or its log, on the
+ * lines of one request, by its trace.
+ */
+export const applicationLink = (
+  { project, environment }: EnvironmentSlugs,
+  app: string,
+  search: { tab?: "monitoring"; trace?: string } = {},
+) =>
   linkOptions({
     to: "/projects/$project/environments/$environment/apps/$app",
     params: { project, environment, app },
+    search,
   });
 
 /**
- * The database of an environment, on one of its tabs: its rows (Données, by default), its MCD, or
- * its engine with its clock and the APIs that read it.
+ * The database of an environment, on one of its tabs: its rows (Données, by default) or its MCD.
  */
-export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "mcd" | "engine") =>
+export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "mcd") =>
   linkOptions({
     to: "/projects/$project/environments/$environment/database",
     params: { project, environment },
@@ -151,11 +179,19 @@ export const eventsLink = ({ project, environment }: EnvironmentSlugs) =>
     params: { project, environment },
   });
 
-/** A workflow of an environment, by its slug: what it does, what it did, its versions. */
-export const workflowLink = ({ project, environment }: EnvironmentSlugs, workflow: string) =>
+/**
+ * A workflow of an environment, by its slug: what it does, what it did, its versions; or, on its
+ * Runs tab, why its last calls were refused or failed.
+ */
+export const workflowLink = (
+  { project, environment }: EnvironmentSlugs,
+  workflow: string,
+  tab?: "runs",
+) =>
   linkOptions({
     to: "/projects/$project/environments/$environment/workflows/$workflow",
     params: { project, environment, workflow },
+    search: tab === undefined ? {} : { tab },
   });
 
 /**
@@ -176,6 +212,8 @@ export const runsLink = (
     step?: string;
     /** Words of their error. */
     error?: string;
+    /** The calls of the routes, which leave no run, in place of the runs. */
+    tab?: "calls";
   } = {},
 ) =>
   linkOptions({

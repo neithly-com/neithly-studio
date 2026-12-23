@@ -7,7 +7,7 @@ import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader, projectCrumb } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectMark } from "#src/components/place-mark";
-import { ProjectBannerBand, ProjectBannerMenu } from "#src/components/project-banner";
+import { ProjectBannerBand } from "#src/components/project-banner";
 import { ProjectMatrix } from "#src/components/project-matrix";
 import { homeLink } from "#src/lib/links";
 
@@ -46,7 +46,7 @@ function ProjectPage() {
         <div className="flex flex-col gap-1">
           {/* The mark inside the heading: the heading starts at the left of the column. */}
           <PageHeading>
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-2 align-top">
               <ProjectMark project={project} className="size-7 text-sm [&_svg]:size-4!" />
               {project.name}
             </span>
@@ -56,7 +56,6 @@ function ProjectPage() {
             {t("common:counts.environment", { count: project.environments.length })}
             {project.environments.length > 0 ? t("page.databases") : ""}
           </p>
-          <ProjectBannerMenu project={project} />
         </div>
         <StaleNotice query={projects} why={toolFailed()}>
           {t("common:stale.project")}

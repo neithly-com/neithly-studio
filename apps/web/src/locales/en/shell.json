@@ -1,4 +1,6 @@
 {
+  "readOnly": "Read only",
+  "readOnlyHint": "Your role, Reader, sees all of this project and changes nothing in it.",
   "productHome": "{{name}}, home page",
   "nav": {
     "label": "Navigation",
@@ -61,12 +63,11 @@
       "file": "File",
       "page": "Page",
       "project": "Project",
-      "overview": "Overview",
       "openRun": "Open this run here",
       "noEnvironment": "Open an environment first"
     },
     "placeholderWithRun": "Project, action, run ID…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Elements",
@@ -104,9 +105,13 @@
       "home": "Go to the home page",
       "overview": "Go to the environment dashboard",
       "flux": "Go to the environment flow",
+      "monitoring": "Go to the monitoring",
+      "database": "Go to the database",
+      "events": "Go to the events of the environment",
       "workflows": "Go to the environment workflows",
       "runs": "Go to the environment runs",
       "settings": "Go to preferences",
+      "account": "Go to the account",
       "next": "Next run in the list",
       "previous": "Previous run in the list",
       "open": "Open the selected run as a full page",
@@ -126,7 +131,8 @@
       "rename": "Rename the symbol",
       "cut": "Cut",
       "copyCode": "Copy",
-      "paste": "Paste"
+      "paste": "Paste",
+      "guideSearch": "Search the guide, on one of its pages"
     }
   },
   "keys": {
@@ -159,14 +165,35 @@
       "field": "Application name"
     }
   },
+  "confirmation": {
+    "lost": "What is lost",
+    "warning": "To check",
+    "kept": "What stays"
+  },
   "breadcrumb": "Breadcrumb",
   "help": {
     "title": "Help",
     "versions": {
-      "name": "Versions",
       "title": "How versions work"
     },
-    "open": "Open the help of this page"
+    "open": "Open the help of this page",
+    "home": "Home",
+    "contents": "Contents of the guide",
+    "onThisPage": "On this page",
+    "previous": "← Previous",
+    "next": "Next →",
+    "groups": {
+      "start": "Get started",
+      "build": "Build",
+      "run": "Run",
+      "more": "Go further"
+    },
+    "search": {
+      "button": "Search…",
+      "label": "Search the guide",
+      "placeholder": "Search the guide…",
+      "none": "No section of the guide holds these words."
+    }
   },
   "account": {
     "unreadable": "The tool cannot say whether you are signed in.",
@@ -189,14 +216,19 @@
       "passkeyCancelled": "The passkey was not used.",
       "passkeyUnknown": "No passkey of this tool answered. Sign in with your password.",
       "passkeyFailed": "The passkey could not be used.",
-      "github": "Sign in with GitHub"
+      "github": "Sign in with GitHub",
+      "forgot": "Forgot your password? Ask an admin for a reset link."
     },
-    "signOut": "Sign out of {{name}}'s account",
     "signOutShort": "Sign out",
     "signOutFailed": "Signing out failed: try again.",
     "githubResults": {
-      "unknown": "No account is linked to this GitHub account. Sign in with your password, then link GitHub in the preferences.",
-      "refused": "GitHub sign-in did not complete. Try again, or sign in with your password."
+      "unknown": "No account is linked to this GitHub account. Sign in with your password, then link GitHub in your account.",
+      "refused": "GitHub sign-in did not complete. Try again, or sign in with your password.",
+      "disabled": "This account is disabled. Ask an admin."
     }
+  },
+  "desktop": {
+    "download": "Download the desktop app",
+    "short": "Desktop app"
   }
 }

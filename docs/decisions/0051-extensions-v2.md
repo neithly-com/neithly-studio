@@ -1,7 +1,10 @@
 # 0051. Extensions v2: one manifest, a JSON plan and a marketplace
 
 Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (extensions) and
-ADR 0032 (kinds of application); supersedes the idea of #659.
+ADR 0032 (kinds of application); supersedes the idea of #659. How a workflow calls a node, and
+how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part). ADR 0069
+checks the user and the role of a route against the table of the people of the project. ADR 0076
+names the points where an extension plugs in, and replaces the shape of the `hook` operation.
 
 ## Context
 
@@ -176,3 +179,47 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   existing app the first time a module is added to it.
 - The plan settings bound the number of plans: a setting that would need more becomes a variable.
 - The design and its steps are in epic #762.
+
+## Who generates a secret (2026-12-22)
+
+A repository never holds a secret, so `generate` is applied where the application runs, not at the
+install: the lock file records the length, Dev derives the value from the admin key of the
+environment (stable from one start to the next, and the same in every application), and
+`pnpm bootstrap` makes it for Local. Staging and Production are set by the person. For a project
+whose lock predates the length, Dev reads it from the imported manifest; Local needs the module
+installed or updated again, or the value written by hand. That is final: `pnpm bootstrap` runs in the
+project, without the tool or its manifests, and writing the length into old locks would take a commit
+in every project for a value one line of `.env` gives.
+
+## The routes of a module are in the document of the API (2026-12-23)
+
+A module's routes are mounted on the HTTP adapter of the app, so no Nest controller names them and
+`SwaggerModule` left them out of the OpenAPI document. The console reads that document for its
+Routes tab, which therefore showed none of the routes of Basic Auth (`/auth/login`, …) though they
+answered.
+
+`ExtensionsModule` now lists them: `openApiPaths()` of its service (`packages/extension-sdk/src/openapi.ts`)
+writes each mounted route (its overrides applied, an option that is off left out) with its summary,
+parameters, body, answers by status and the security its access asks (`bearer` for a user or a role,
+`api-key` for the key). `createOpenApiDocument` of the app merges them, finding the service by its
+name (`Symbol.for("nocode.extension-users")`) as the guard does, so that a project with no extension
+imports nothing; a path a controller already has keeps the controller's methods.
+
+- **Existing projects** keep working and listing what they listed: nothing changes until they take
+  both halves. `app.setup.ts` comes with "Update the code of the tool"; the runtime of the SDK
+  (`packages/extension-sdk`) is copied by the tool each time a module is installed, updated or
+  given overrides. An old `app.setup.ts` ignores the new method, and an old runtime has none for a
+  new `app.setup.ts` to call (`openApiPaths?.()`): the routes stay unlisted as before, never wrong.
+- The tag is not set: the console files a route under its module by the first tag of its operation,
+  which is a workflow's module. The extension's name on a route comes from its lock (`ExtensionTag`).
+
+## Revision of 23 December 2026: who a rate limit counts, behind a proxy
+
+A route's rate limit counts the address of the caller. Behind a reverse proxy, that was the proxy's:
+one limit for every visitor. A generated app now trusts `X-Forwarded-For` from a proxy of its own
+machine or private network (Express `trust proxy`: `loopback, linklocal, uniquelocal`), and from no
+public address. A client that reaches the app directly from a private network is believed about its
+own address. Behind a proxy of a public address, every visitor is still counted as one.
+
+Rejected: trusting every proxy, which lets any caller name itself; a variable to set, which a
+deployment would leave unset.

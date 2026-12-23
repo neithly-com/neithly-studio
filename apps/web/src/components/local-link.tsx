@@ -3,12 +3,14 @@ import { AppWindow, KeyRound, Laptop } from "lucide-react";
 import { Fragment, useCallback, useId, useSyncExternalStore } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { useReleasesUrl } from "#src/components/desktop-installers";
 import { DesktopLocalControl } from "#src/components/desktop-local";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Shown } from "#src/components/ui/shown";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { DESKTOP_APP_URL, desktopLocal } from "#src/lib/desktop";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { desktopLocal } from "#src/lib/desktop";
 import { listOf, listOfNodes } from "#src/lib/format";
 import { keepLocalKey, localKey, onLocalKeys } from "#src/lib/local/key";
 import { cn } from "#src/lib/utils";
@@ -69,6 +71,7 @@ export function LocalLink({
   onRetry: () => void;
 }) {
   const { t } = useTranslation(["environments", "common"]);
+  const releasesUrl = useReleasesUrl();
   const queryClient = useQueryClient();
   const key = useLocalKey(projectId, environmentId);
   const id = useId();
@@ -103,7 +106,7 @@ export function LocalLink({
         </h2>
         <p className="max-w-md text-muted-foreground">{t("local.desktopOnly.hint")}</p>
         <a
-          href={DESKTOP_APP_URL}
+          href={releasesUrl}
           target="_blank"
           rel="noreferrer"
           className={cn("hit-area w-fit", sentenceLink)}
@@ -136,33 +139,40 @@ export function LocalLink({
 
   return (
     <section aria-label={t("local.yours")} className="flex flex-col gap-2 text-sm">
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
-        <span title={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}>
-          <Trans
-            t={t}
-            i18nKey="local.readAt"
-            components={{
-              addresses: (
-                <Shown
-                  what={listOfNodes(applications).map((part, index) =>
-                    typeof part === "string" ? (
-                      <Fragment key={index}>{part}</Fragment>
-                    ) : (
-                      <code key={part.url} className="font-mono">
-                        {part.url}
-                      </code>
-                    ),
-                  )}
-                />
-              ),
-            }}
-          />
-        </span>
-      </p>
+      {/* A project with no application has no address to read or to wait for. */}
+      {applications.length > 0 && (
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
+          <Tooltip
+            content={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}
+          >
+            <span>
+              <Trans
+                t={t}
+                i18nKey="local.readAt"
+                components={{
+                  addresses: (
+                    <Shown
+                      what={listOfNodes(applications).map((part, index) =>
+                        typeof part === "string" ? (
+                          <Fragment key={index}>{part}</Fragment>
+                        ) : (
+                          <code key={part.url} className="font-mono">
+                            {part.url}
+                          </code>
+                        ),
+                      )}
+                    />
+                  ),
+                }}
+              />
+            </span>
+          </Tooltip>
+        </p>
+      )}
       <div className="overflow-hidden rounded-xl border bg-card">
         <DesktopLocalControl local={local} projectId={projectId} onKey={keyFromDesktop} />
       </div>
-      {unreachable && (
+      {unreachable && applications.length > 0 && (
         <div
           role="alert"
           className="flex flex-col gap-2 rounded-xl border border-status-waiting/40 bg-status-waiting/10 p-4"

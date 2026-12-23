@@ -1,4 +1,5 @@
 import { i18n } from "#src/i18n/i18n";
+import { SOURCE_WORDS } from "#src/i18n/source";
 // What the forms of the console say of a failure. TanStack Form is in app-form.tsx: a page that
 // imports only these does not load it.
 
@@ -17,6 +18,21 @@ function apiMessage(info: unknown) {
 }
 
 /**
+ * The refusal of the API said in the language of the console. The server sends a `problem` code
+ * and its `values` (`refuse` in `apps/api/src/refusals.ts`); its `message` is English, for the
+ * callers that are not this console.
+ */
+function refusalWords(info: unknown) {
+  const { problem, values } = (info ?? {}) as { problem?: unknown; values?: unknown };
+  if (typeof problem !== "string" || !Object.hasOwn(SOURCE_WORDS.errors.refusal, problem)) {
+    return undefined;
+  }
+  return i18n.t(`errors:refusal.${problem as keyof typeof SOURCE_WORDS.errors.refusal}`, {
+    ...(typeof values === "object" ? values : {}),
+  });
+}
+
+/**
  * What to say of a failure: why the server refused (an error with a `status`, as the generated
  * client and `dataOf` throw), or that it could not be reached (a failed fetch, a bug).
  */
@@ -25,6 +41,7 @@ export function errorMessage(error: Error & { status?: number; info?: unknown })
     return unreachable();
   }
   return (
+    refusalWords(error.info) ||
     error.message ||
     apiMessage(error.info) ||
     i18n.t("common:failed.status", { status: error.status })

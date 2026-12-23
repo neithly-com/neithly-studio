@@ -2,7 +2,7 @@ import "./styles.css";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { blocksOf, Markdown } from "#src/components/markdown";
+import { blocksOf, type InternalLinks, Markdown } from "#src/components/markdown";
 
 describe("the documentation of a project, in Markdown", () => {
   it("reads headings, paragraphs, lists and code blocks", () => {
@@ -225,7 +225,8 @@ describe("the documentation of a project, in Markdown", () => {
       />,
     );
     // Each said with its kind.
-    const text = (title: string) => () => screen.getByTitle(title).element().textContent;
+    const text = (title: string) => () =>
+      screen.getByText(title, { exact: true }).element().textContent;
     await expect.poll(text("Workflow create-order")).toBe("Workflow create-order");
     expect(text("Route POST /orders")()).toBe("Route POST /orders");
     expect(text("Événement order.paid")()).toBe("Événement order.paid");
@@ -241,14 +242,16 @@ describe("the documentation of a project, in Markdown", () => {
       />,
     );
     // The kind is read with the name, not only in a tooltip.
-    const event = screen.getByTitle("Événement order.refund_failed_notification_sent");
+    const event = screen.getByText("Événement order.refund_failed_notification_sent", {
+      exact: true,
+    });
     await expect
       .poll(() => event.element().textContent)
       .toBe("Événement order.refund_failed_notification_sent");
     expect(event.element().querySelector(".sr-only")?.textContent).toBe("Événement ");
     // The name is not Markdown: its underscores stay.
     expect(event.element().querySelector("em")).toBeNull();
-    const route = screen.getByTitle("Route GET /orders/:order_id/lines/:line_id");
+    const route = screen.getByText("Route GET /orders/:order_id/lines/:line_id", { exact: true });
     expect(route.element().textContent).toBe("Route GET /orders/:order_id/lines/:line_id");
     // Not the look of a link, which it is not: the ground of code, never underlined.
     const chip = getComputedStyle(event.element());
@@ -262,10 +265,43 @@ describe("the documentation of a project, in Markdown", () => {
     const screen = await render(
       <Markdown source="[a](workflow:) [b](Workflow:x) [c](route:GET) [d](javascript:alert(1)) [e](event:order.paid) [f](route:GET:/a/:id)" />,
     );
-    expect(screen.container.querySelectorAll("[title]")).toHaveLength(3);
-    await expect.element(screen.getByTitle("Route GET", { exact: true })).toBeInTheDocument();
-    await expect.element(screen.getByTitle("Route GET /a/:id")).toBeInTheDocument();
-    await expect.element(screen.getByTitle("Événement order.paid")).toBeInTheDocument();
+    expect(screen.container.querySelectorAll(".sr-only")).toHaveLength(3);
+    // The label is the author's; the tooltip says the kind and the name.
+    await screen.getByText("Route c", { exact: true }).hover();
+    await expect
+      .element(screen.getByText("Route GET", { exact: true }), { timeout: 3000 })
+      .toBeInTheDocument();
+    await screen.getByText("Route f", { exact: true }).hover();
+    await expect
+      .element(screen.getByText("Route GET /a/:id", { exact: true }), { timeout: 3000 })
+      .toBeInTheDocument();
+    await screen.getByText("Événement e", { exact: true }).hover();
+    await expect
+      .element(screen.getByText("Événement order.paid", { exact: true }), { timeout: 3000 })
+      .toBeInTheDocument();
     expect(screen.container.querySelector("a")).toBeNull();
+  });
+
+  it("reads lines starting with « > » as one note", async () => {
+    expect(blocksOf("> Dev is\n> deployed again.\n\nThen.")).toEqual([
+      { kind: "quote", text: "Dev is deployed again." },
+      { kind: "paragraph", text: "Then." },
+    ]);
+
+    const screen = await render(<Markdown source="> Dev is deployed again." />);
+
+    await expect.element(screen.getByRole("note")).toHaveTextContent("Dev is deployed again.");
+  });
+
+  it("draws a list of the guide as cards only when every item is a page and what it is about", async () => {
+    const links: InternalLinks = () => undefined;
+    // Cards are links of the router: a list that is not cards needs none.
+    const screen = await render(
+      <Markdown source="- [Other](https://example.com): a site, not a page." links={links} guide />,
+    );
+
+    await expect
+      .element(screen.getByRole("listitem"))
+      .toHaveTextContent("Other: a site, not a page.");
   });
 });

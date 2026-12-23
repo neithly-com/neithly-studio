@@ -55,7 +55,7 @@ export class GithubClient {
         ...options,
         headers: {
           accept: "application/json",
-          "user-agent": "nocode-platform",
+          "user-agent": "neithly-studio",
           ...options?.headers,
         },
         headersTimeout: 10_000,

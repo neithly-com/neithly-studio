@@ -1,16 +1,22 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { checkNewModule, createModule, modulePathOf } from "@repo/element-index";
-import { useQueryClient } from "@tanstack/react-query";
+import { checkNewModule, controllerFilesOf, createModule, modulePathOf } from "@repo/element-index";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Blocks } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
-import { saveCreation, settledFile, useNearestModule } from "#src/components/new-element";
+import {
+  readShown,
+  type Shown,
+  saveCreation,
+  settledFile,
+  useNearestModule,
+} from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { fileName, folderOf } from "#src/lib/editor/files";
 
 // « En faire un module » (mockup V3-explorateur, lot 6 of the big test): a folder of an
@@ -75,15 +81,35 @@ export function NewModuleDialog({
       ? t("module.exists", { file: fileName(modulePath) })
       : undefined) ??
     placeProblem;
+  // The controllers the module above lists: the routes they serve for the folder move with it.
+  const controllerFiles =
+    open && placeRefusal === undefined && modulePath !== undefined && module.data
+      ? controllerFilesOf({ path: modulePath, text: module.data.text })
+      : [];
+  const controllerReads = useQueries({
+    queries: controllerFiles.map((path) => ({
+      queryKey: ["new-workflow-module", projectId, branch, path],
+      queryFn: () => readShown(projectId, branch, path),
+    })),
+  });
+  const controllersRead = controllerReads.every((read) => read.data !== undefined);
   // Written as the module above reads now: what it refuses is said before anything is asked, there
   // being nothing to type. The click writes it again from the module as it is then.
   const written =
-    open && placeRefusal === undefined && modulePath !== undefined && module.data
-      ? createModule(folder, { path: modulePath, text: module.data.text })
+    open && placeRefusal === undefined && modulePath !== undefined && module.data && controllersRead
+      ? createModule(
+          folder,
+          { path: modulePath, text: module.data.text },
+          controllerFiles.flatMap((path, at) => {
+            const text = controllerReads[at]?.data?.text;
+            return text === undefined ? [] : [{ path, text }];
+          }),
+        )
       : undefined;
   const problem = placeRefusal ?? (written && "refused" in written ? written.refused : undefined);
   // The module that imports the new one, once read and nothing stops it.
   const parent = written && "files" in written ? modulePath : undefined;
+  const touched = written && "files" in written ? written.files : [];
 
   const submit = async (formEvent: FormEvent) => {
     formEvent.preventDefault();
@@ -101,7 +127,21 @@ export function NewModuleDialog({
         setFailure(t("gone", { path: parent }));
         return;
       }
-      const created = createModule(folder, { path: parent, text: settled.shown.text });
+      // The controllers too, as they are now: their routes move.
+      const read = new Map<string, Shown>([[parent, settled.shown]]);
+      const controllers: { path: string; text: string }[] = [];
+      for (const path of controllerFiles) {
+        const again = await settledFile(projectId, branch, path);
+        if ("failure" in again) {
+          setFailure(again.failure);
+          return;
+        }
+        if (again.shown) {
+          read.set(path, again.shown);
+          controllers.push({ path, text: again.shown.text });
+        }
+      }
+      const created = createModule(folder, { path: parent, text: settled.shown.text }, controllers);
       if ("refused" in created) {
         setFailure(created.refused);
         return;
@@ -111,7 +151,7 @@ export function NewModuleDialog({
         branch,
         drafts,
         files: created.files,
-        read: new Map([[parent, settled.shown]]),
+        read,
         queryClient,
       });
       setFailure(undefined);
@@ -157,24 +197,26 @@ export function NewModuleDialog({
                 components={{ file: <code className="font-mono break-all" /> }}
               />
             </p>
+            <p className="text-sm text-muted-foreground">{t("module.moves")}</p>
             <ul
               aria-label={t("module.files")}
               className="flex flex-col gap-1 rounded-lg border p-3 text-sm"
             >
-              <Touched path={file} kind="added" />
-              <Touched path={parent} kind="modified" />
+              {touched.map((one) => (
+                <Touched key={one.path} path={one.path} kind={one.added ? "added" : "modified"} />
+              ))}
             </ul>
           </>
         )}
         <FormError message={problem ?? failure} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || !parent}>
             {sending ? t("common:creating") : t("module.create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

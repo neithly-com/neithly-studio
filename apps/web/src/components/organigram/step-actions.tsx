@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { CodeText } from "#src/components/code-text";
 import { databaseDetail, lines } from "#src/components/organigram/outline-words";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { SURFACE } from "#src/components/ui/menu";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
@@ -72,7 +73,9 @@ export function actionRows(actions: readonly StepAction[]): ActionRow[] {
                 : database.operation === "delete"
                   ? Trash2
                   : Database,
-          label: DATABASE_LABELS[database.operation],
+          label: database.conflict
+            ? i18n.t("parts:actions.database.upsert")
+            : DATABASE_LABELS[database.operation],
           detail: databaseDetail(database),
           mono: true,
           at: { ...action.at, to: database.at.to, endLine: database.at.endLine },
@@ -137,6 +140,33 @@ export function actionRows(actions: readonly StepAction[]): ActionRow[] {
             kind: "return",
           },
         ];
+      case "fail": {
+        // « Échouer 400 « message » »: what it does, whole in the tooltip of the row.
+        const failure = [
+          i18n.t("parts:kinds.fail"),
+          action.status,
+          action.message === undefined
+            ? undefined
+            : i18n.t("parts:quoted", { text: action.message }),
+        ]
+          .filter((part) => part !== undefined)
+          .join(" ");
+        // Behind an `if`, the condition leads: it is what decides.
+        return [
+          {
+            icon: OctagonX,
+            label:
+              action.when === undefined ? i18n.t("parts:kinds.fail") : i18n.t("parts:kinds.if"),
+            detail:
+              action.when === undefined
+                ? failure.slice(failure.indexOf(" ") + 1)
+                : `${action.when} · ${failure}`,
+            mono: action.when !== undefined,
+            at: action.at,
+            kind: "fail",
+          },
+        ];
+      }
       case "code":
         return [
           {
@@ -166,7 +196,9 @@ export function actionSummary(rows: readonly ActionRow[]) {
         ? `${row.label} ${row.detail.split(" · ")[0]}`
         : row.kind === "emit" && row.detail
           ? `${row.label} ${row.detail}`
-          : row.label,
+          : row.kind === "fail"
+            ? i18n.t("parts:kinds.fail")
+            : row.label,
     );
   return { shown: words.join(" · "), more: Math.max(0, rows.length - FOLDED_BEYOND) };
 }
@@ -292,7 +324,7 @@ export function ActionList({
                 />
                 <span className="flex-none font-medium">{row.label}</span>
                 {row.detail && (
-                  <span
+                  <CutText
                     className={cn(
                       "min-w-0 truncate text-xs text-muted-foreground",
                       row.mono && "font-mono",
@@ -300,7 +332,7 @@ export function ActionList({
                     title={row.detail}
                   >
                     {row.detail}
-                  </span>
+                  </CutText>
                 )}
                 {/* Its lines name it: « Voir dans le code » is the step's, below. */}
                 <Button

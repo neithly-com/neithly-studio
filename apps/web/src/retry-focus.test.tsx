@@ -54,13 +54,6 @@ async function retryIn(region: ReturnType<Awaited<ReturnType<typeof renderApp>>[
 describe("a block that loads on a retry", () => {
   for (const [name, path, data, loaded, where] of [
     [
-      "Moteur",
-      "*/projects/:projectId/environments/:environmentId/engine",
-      engine,
-      "worker-1",
-      "/database?tab=engine",
-    ],
-    [
       "Derniers échecs",
       "*/projects/:projectId/environments/:environmentId/runs",
       runs,
@@ -89,8 +82,8 @@ describe("a block that loads on a retry", () => {
 
     await retryIn(region);
 
-    // The step is read again: its error has its tab.
-    await expect.element(region.getByRole("tab", { name: "Erreur" })).toBeVisible();
+    // The step is read again: its error is under its values.
+    await expect.element(region.getByText("Son erreur")).toBeVisible();
     await expect
       .poll(() => document.activeElement)
       .toBe(region.getByRole("heading", { name: "label", level: 2 }).element());

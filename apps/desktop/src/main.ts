@@ -14,12 +14,13 @@ import {
 
 import { DEFAULT_ADDRESS, decideNavigation, parseAddress } from "#src/address";
 import { LocalProjects, run } from "#src/local";
-import { readSettings, writeSettings } from "#src/settings";
+import { adoptSettings, readSettings, writeSettings } from "#src/settings";
 
 const settingsFile = join(app.getPath("userData"), "settings.json");
 const connectFile = join(__dirname, "connect", "connect.html");
 const connectPage = pathToFileURL(connectFile).href;
 
+adoptSettings(settingsFile, app.getPath("appData"));
 let origin = readSettings(settingsFile).address ?? DEFAULT_ADDRESS;
 let window: BrowserWindow | undefined;
 
@@ -46,6 +47,7 @@ function createWindow(): void {
     minHeight: 600,
     // The console is dark by default: no white flash before it paints.
     backgroundColor: "#0a0a0a",
+    icon: join(__dirname, "icon.png"),
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       contextIsolation: true,

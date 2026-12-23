@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 
-import { BadRequestException, HttpException, Inject, Injectable } from "@nestjs/common";
-import { type Db, passkeysTable } from "@repo/db";
+import { Inject, Injectable } from "@nestjs/common";
+import { accountsTable, type Db, githubIdentitiesTable, passkeysTable } from "@repo/db";
 import type { Account, Passkey } from "@repo/schemas";
 import {
   type AuthenticatorTransport,
@@ -14,8 +14,12 @@ import { and, eq } from "drizzle-orm";
 
 import { AccountsService, WrongSignIn } from "#src/accounts/accounts.service";
 import { PasskeyChallenges } from "#src/accounts/passkey-challenges";
+import { NO_PASSWORD } from "#src/accounts/passwords";
+import { SecurityLog } from "#src/accounts/security-log";
+import { agentOf } from "#src/accounts/session-cookie";
 import { whereIs } from "#src/accounts/where-is";
 import { DB } from "#src/database";
+import { refuse } from "#src/refusals";
 
 /** What a passkey is shown with by the browser and the manager that keeps it. */
 const RP_NAME = "No:Code";
@@ -37,6 +41,7 @@ export class PasskeysService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(AccountsService) private readonly accounts: AccountsService,
+    @Inject(SecurityLog) private readonly log: SecurityLog,
   ) {}
 
   async list(account: Account) {
@@ -80,7 +85,10 @@ export class PasskeysService {
     const where = whereIs(request);
     const challenge = this.challenges.take(body.challengeId, account.id);
     if (challenge === undefined) {
-      throw new BadRequestException("The request to make a passkey ended: ask again");
+      throw refuse.badRequest(
+        "passkey_request_ended",
+        "The request to make a passkey ended: ask again",
+      );
     }
     const verified = await verifyRegistrationResponse({
       response: body.response as never,
@@ -90,7 +98,7 @@ export class PasskeysService {
       requireUserVerification: false,
     }).catch(() => undefined);
     if (!verified?.verified) {
-      throw new BadRequestException("The passkey could not be verified");
+      throw refuse.badRequest("passkey_unverified", "The passkey could not be verified");
     }
     const { credential } = verified.registrationInfo;
     const [row] = await this.db
@@ -105,16 +113,53 @@ export class PasskeysService {
       })
       .onConflictDoNothing()
       .returning();
-    if (!row) throw new BadRequestException("This passkey is already made");
+    if (!row) throw refuse.conflict("passkey_exists", "This passkey is already made");
+    await this.log.note({
+      accountId: account.id,
+      email: account.email,
+      kind: "passkey_added",
+      userAgent: agentOf(request),
+    });
     return toRow(row);
   }
 
-  async remove(account: Account, passkeyId: string) {
+  /**
+   * Removes one of the account's passkeys. The last way in stays: an account with no password
+   * (GitHub made it) and no GitHub account left cannot lose its last passkey (ADR 0061).
+   */
+  async remove(account: Account, passkeyId: string, userAgent: string | null = null) {
+    const [owner] = await this.db
+      .select({ passwordHash: accountsTable.passwordHash })
+      .from(accountsTable)
+      .where(eq(accountsTable.id, account.id));
+    if (owner?.passwordHash === NO_PASSWORD) {
+      const [github] = await this.db
+        .select({ id: githubIdentitiesTable.id })
+        .from(githubIdentitiesTable)
+        .where(eq(githubIdentitiesTable.accountId, account.id));
+      const mine = await this.db
+        .select({ id: passkeysTable.id })
+        .from(passkeysTable)
+        .where(eq(passkeysTable.accountId, account.id));
+      if (!github && mine.length === 1 && mine[0]!.id === passkeyId) {
+        throw refuse.conflict(
+          "last_sign_in_method",
+          "This is the only way this account signs in: set a password first",
+        );
+      }
+    }
     const deleted = await this.db
       .delete(passkeysTable)
       .where(and(eq(passkeysTable.id, passkeyId), eq(passkeysTable.accountId, account.id)))
       .returning({ id: passkeysTable.id });
-    return deleted.length > 0;
+    if (deleted.length === 0) return false;
+    await this.log.note({
+      accountId: account.id,
+      email: account.email,
+      kind: "passkey_removed",
+      userAgent,
+    });
+    return true;
   }
 
   /** What the authenticator needs to sign in; no address is asked, it offers its passkeys. */
@@ -159,7 +204,7 @@ export class PasskeysService {
       .set({ counter: verified.authenticationInfo.newCounter, lastUsedAt: new Date() })
       .where(eq(passkeysTable.id, row.id));
     const account = await this.accounts.accountById(row.accountId);
-    if (!account) throw new HttpException("Wrong email or password", 401);
-    return { account, token: await this.accounts.openSession(account.id) };
+    if (!account) throw new WrongSignIn();
+    return { account, token: await this.accounts.openSession(account.id, agentOf(request)) };
   }
 }

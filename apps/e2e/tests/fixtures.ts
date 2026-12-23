@@ -31,7 +31,7 @@ interface Preferences {
 
 // The specs read the console in French, unless they say another language: `smoke.spec.ts` opens it
 // as a new viewer, in English.
-export const PREFERENCES_KEY = "nocode.preferences";
+export const PREFERENCES_KEY = "neithly-studio.preferences";
 
 /** The pages of the console over what the global setup created. */
 function pathsOf(fixture: E2eFixture) {
@@ -43,6 +43,7 @@ function pathsOf(fixture: E2eFixture) {
     home: "/",
     newProject: "/projects/new",
     settings: "/settings",
+    account: "/account",
     shop: `/projects/${fixture.shop.id}`,
     projectSettings: `/projects/${fixture.shop.id}/settings`,
     environmentSettings: (name: ShopEnvironment = "staging") => `${environment(name)}/settings`,

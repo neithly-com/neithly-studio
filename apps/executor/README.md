@@ -10,13 +10,15 @@ set, 503 on every action. It runs no command that the API chooses: each route is
 ## Workspaces
 
 `WORKSPACES_DIR` is outside any repository: `/data/workspaces` in the image, and by default
-`~/.nocode-platform/workspaces` on a developer's machine. Inside a repository, its `.gitignore` would hide the files of
+`~/.neithly-studio/workspaces` on a developer's machine. Inside a repository, its `.gitignore` would hide the files of
 the projects from their own tools, and their lint would find none: the executor reports it as it starts. It is not in
 `AppData` on Windows, where what a packaged application starts writes to a folder of its own that the same executor
 started from a terminal does not see.
 
-Each project has a folder, `WORKSPACES_DIR/<id of the project>`, with a bare git repository, `repo.git`: each branch is
-read and committed to without a checkout, and two actions on two branches do not get in each other's way.
+Each project has a folder, `WORKSPACES_DIR/<id of the project>`, and a bare git repository apart from it,
+`WORKSPACES_DIR/.repos/<id>`: each branch is read and committed to without a checkout, and two actions on two
+branches do not get in each other's way. In the image, the repository belongs to a git user of the project, which
+alone writes it and speaks to the remote; the user that runs the project's code reads it (ADR 0020).
 
 | Route (`/v1/projects/:projectId/…`) | Action                                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -52,13 +54,23 @@ read and committed to without a checkout, and two actions on two branches do not
 1. **The code**: the head of the branch in `work/<branch>` of the project's folder; what git did not write there
    (`node_modules`) stays from one time to the next.
 2. **The install**: `pnpm install`, with a pnpm store of the project's own.
-3. **The checks**: `pnpm` followed by `CHECK_ARGS` (`turbo run typecheck lint` by default). A **tests** job has the same
+3. **The checks**: `pnpm format:check` when the project has that script (its CI runs it first), then `pnpm` followed by
+   `CHECK_ARGS` (`turbo run typecheck lint` by default); both run, and the step fails if either does. A **tests** job has the same
    first two steps, then `pnpm` followed by `TEST_ARGS` (`turbo run test` by default).
 
 Each step runs as the user of the project, at low priority (`nice`), for `JOB_STEP_TIMEOUT_MS` at most (15 min). It keeps the
 end of what it wrote, which the job already shows while it runs. A step that is stopped keeps it too, followed by the reason
 and the limit; stopping takes with it what the command started. A failed step skips the next ones. One job at a time per
 project, apart from the actions on its repository, which do not wait for it. Jobs live in memory: a restart forgets them.
+
+An **install** job has the first two steps only. The editor starts it for a branch that has no dependencies yet, so that
+TypeScript can read the packages of the project: the language server of the branch (`install=1` on its address, which the
+API drops for a reader) answers close 4410 while it runs and 4411 when it failed, and the editor connects again when no job
+of the branch runs. It is not started over a queued or running job of the branch, nor again over an install that failed on
+this commit until the editor asks with `install=retry`.
+
+The dependencies of a branch nobody used for `INACTIVE_BRANCH_DAYS` (14, `0` to keep them) are removed once a day, then
+`pnpm store prune` frees the packages no folder of the project holds any more. A branch opened again is installed again.
 
 The index of a branch folder is beside it, `work/<branch>~.index`, a name no branch can take.
 

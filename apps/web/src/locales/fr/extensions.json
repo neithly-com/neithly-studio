@@ -7,26 +7,24 @@
   },
   "search": "Rechercher une extension",
   "filters": {
-    "label": "Filtrer les extensions",
+    "type": "Type",
+    "tier": "Origine",
     "appKinds": "Types d'application",
     "official": "Officielles",
     "community": "Communautaires"
   },
   "import": "Importer une extension",
   "noMatch": "Aucune extension ne correspond à ces filtres. <button>Effacer les filtres</button>",
-  "none": "Aucune extension n'est encore installée. Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions : importez-les avec « Importer une extension ».",
+  "none": {
+    "title": "Aucune extension installée",
+    "text": "Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions."
+  },
   "loading": "Chargement des extensions…",
   "failed": "Les extensions n'ont pas pu être chargées.",
   "stale": "Les extensions n'ont pas pu être actualisées : cette liste n'est peut-être plus à jour.",
   "unread_one": "Les applications de {{count}} projet n'ont pas pu être lues : elles ne sont pas comptées.",
   "unread_many": "Les applications de {{count}} projets n'ont pas pu être lues : elles ne sont pas comptées.",
   "unread_other": "Les applications de {{count}} projets n'ont pas pu être lues : elles ne sont pas comptées.",
-  "sections": {
-    "project": "Utilisées par {{name}}",
-    "projectNone": "Aucune application de {{name}} n'utilise encore d'extension.",
-    "others": "Autres extensions de l'instance",
-    "projectNoMatch": "Aucune de celles qu'utilise {{name}} ne correspond à ces filtres."
-  },
   "tier": {
     "official": "Officielle",
     "community": "Communautaire"
@@ -46,6 +44,7 @@
     "projects_one": "{{count}} projet",
     "projects_many": "{{count}} projets",
     "projects_other": "{{count}} projets",
+    "inProject": "Utilisée par ce projet",
     "unused": "Pas utilisée"
   },
   "panel": {
@@ -80,14 +79,16 @@
     "uninstallUsed_one": "Utilisée par {{count}} application : retirez-la de son projet avant de désinstaller.",
     "uninstallUsed_many": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
     "uninstallUsed_other": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
-    "missing": "Cette extension n'est plus installée."
+    "missing": "Cette extension n'est plus installée.",
+    "notApplied": "La mise à jour n'a pas été appliquée : la version {{asked}} était demandée, et l'instance lit {{read}}. Rien n'a changé."
   },
   "uninstall": {
     "title": "Désinstaller {{name}} ?",
-    "text": "Son dossier est retiré du serveur. Elle pourra être importée de nouveau depuis {{repository}}.",
     "confirm": "Désinstaller",
     "busy": "Désinstallation…",
-    "failed": "La désinstallation a échoué : {{reason}}"
+    "failed": "La désinstallation a échoué : {{reason}}",
+    "lost": "Son dossier est retiré du serveur.",
+    "kept": "Elle pourra être importée de nouveau depuis {{repository}}."
   },
   "importDialog": {
     "title": "Importer une extension",
@@ -128,20 +129,31 @@
     }
   },
   "add": {
+    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
+    "branch": "Branche",
+    "branchHint": "Écrit sur une nouvelle branche créée depuis {{branch}}.",
     "noApps": "Ce projet n'a pas encore d'application.",
     "otherKind": "Une application {{kind}} : ce module n'est pas fait pour elle",
     "settings": "Réglages",
     "preview": "Ce qu'il écrit",
-    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
     "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, sur une nouvelle branche depuis {{branch}}.",
+    "hooks": "Se branche sur :",
+    "hookDetails": "{{hook}} ({{details}})",
+    "hookAfter": "après {{names}}",
+    "hookBefore": "avant {{names}}",
+    "hookPoints": {
+      "nestjsModule": "module NestJS",
+      "nestjsModuleNote": "peut tout modifier dans l'API",
+      "apiRequest": "chaque requête de l'API"
+    },
     "tables": "Tables :",
     "routes": "Routes :",
     "env": "Variables :",
@@ -155,7 +167,7 @@
     "confirm": "Ajouter sur une nouvelle branche",
     "adding": "Ajout…",
     "failed": "Le module n'a pas été ajouté : {{reason}}",
-    "done": "{{name}} est sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
+    "done": "{{name}} est sur la nouvelle branche {{branch}}. Ses routes et ses variables y sont, pas encore sur la vôtre : relisez la branche et fusionnez-la depuis l'éditeur. Une table qu'il ajoute est créée par la migration que l'outil écrit à la fusion.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
     "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
     "confirmUpdate": "Mettre à jour sur une nouvelle branche",
@@ -163,7 +175,12 @@
     "sameVersion": "La version {{version}} est déjà sur {{branch}} : ceci applique les réglages choisis.",
     "conflicts_one": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichier : il est écrit avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_other": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
-    "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche."
+    "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
+    "tablesHint": "Renommez une table ou une colonne si son nom est pris ou ne vous convient pas. Seul le nom dans la base change : le code du module continue de fonctionner.",
+    "tableName": "Nom dans la base",
+    "columns_one": "{{count}} colonne",
+    "columns_many": "{{count, number}} colonnes",
+    "columns_other": "{{count}} colonnes"
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -179,7 +196,12 @@
     "busy": "Retrait…",
     "confirm": "Retirer sur une nouvelle branche",
     "failed": "Le module n'a pas été retiré : {{reason}}",
-    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
+    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
+    "question": "Retirer {{name}} de {{project}} ?",
+    "leaves": "Ce qui part",
+    "stays": "Ce qui reste",
+    "problems": "Ce qui empêche le retrait",
+    "warnings": "À savoir"
   },
   "routes": {
     "open": "Routes",
@@ -203,9 +225,13 @@
   },
   "market": {
     "loading": "Lecture de la marketplace…",
-    "failed": "La marketplace n'a pas pu être lue. Une extension peut toujours être importée depuis son dépôt GitHub.",
+    "unreachable": {
+      "title": "Le catalogue est injoignable",
+      "text": "L'outil n'arrive pas à le lire pour l'instant. Vous pouvez importer une extension depuis GitHub."
+    },
     "stale": "La marketplace ne répond pas : voici la liste qu'elle a donnée",
     "search": "Chercher dans la marketplace",
+    "shelf": "Rayon",
     "importUnlisted": "Importer depuis GitHub",
     "none": "La marketplace ne liste encore aucune extension.",
     "noMatch": "Aucune extension de la marketplace ne correspond.",
@@ -231,8 +257,9 @@
       "noneOffered": "Aucune version de cette extension ne peut être installée par cette version de l'outil.",
       "newerNeedsTool": "La version {{latest}} demande un outil plus récent : cet outil installe la {{offered}}.",
       "asks": "Ce qu'elle demande",
-      "asksNothing": "Elle ne déclare aucune table, route, variable ni adresse.",
+      "asksNothing": "Elle ne déclare aucune prise, table, route, variable ni adresse.",
       "permissions": {
+        "hooks": "Prise",
         "tables": "Table",
         "routes": "Route",
         "env": "Variable",
@@ -249,5 +276,23 @@
       "changelog": "Journal des changements",
       "source": "Depuis {{repository}}, dossier {{path}}"
     }
+  },
+  "tag": {
+    "of": "Apportée par l'extension {{name}}"
+  },
+  "page": {
+    "tabs": {
+      "label": "Parties de la page de {{name}}",
+      "docs": "Documentation",
+      "brings": "Ce qu'elle apporte",
+      "versions": "Versions",
+      "uses": "Applications",
+      "source": "Source"
+    },
+    "noDocs": "La marketplace ne la liste pas, elle n'a donc pas de documentation ici : ouvrez son dépôt depuis l'onglet Source.",
+    "bringsKind": "Un type d'application pour « Nouvelle application ».",
+    "bringsModule": "Un module : du code qu'elle ajoute aux applications d'un projet.",
+    "installedVersion": "Version installée :",
+    "backToList": "Retour aux extensions"
   }
 }

@@ -7,25 +7,23 @@
   },
   "search": "Search extensions",
   "filters": {
-    "label": "Filter extensions",
+    "type": "Type",
+    "tier": "Origin",
     "appKinds": "Application types",
     "official": "Official",
     "community": "Community"
   },
   "import": "Import an extension",
   "noMatch": "No extension matches these filters. <button>Clear the filters</button>",
-  "none": "No extension is installed yet. The official ones, such as FastAPI, are in the repository neithly-com/nocode-platform-extensions: import them with “Import an extension”.",
+  "none": {
+    "title": "No extension installed",
+    "text": "The official extensions, such as FastAPI, are in the repository neithly-com/nocode-platform-extensions."
+  },
   "loading": "Loading extensions…",
   "failed": "The extensions could not be loaded.",
   "stale": "The extensions could not be refreshed: this list may be out of date.",
   "unread_one": "The applications of {{count}} project could not be read: they are not counted.",
   "unread_other": "The applications of {{count}} projects could not be read: they are not counted.",
-  "sections": {
-    "project": "Used by {{name}}",
-    "projectNone": "No application of {{name}} uses an extension yet.",
-    "others": "Other extensions of the instance",
-    "projectNoMatch": "None of those {{name}} uses matches these filters."
-  },
   "tier": {
     "official": "Official",
     "community": "Community"
@@ -43,6 +41,7 @@
     "applications_other": "{{count}} applications",
     "projects_one": "{{count}} project",
     "projects_other": "{{count}} projects",
+    "inProject": "Used by this project",
     "unused": "Not used"
   },
   "panel": {
@@ -76,18 +75,20 @@
     "uninstall": "Uninstall {{name}}",
     "missing": "This extension is not installed anymore.",
     "uninstallUsed_one": "Used by {{count}} application: remove it from its project before uninstalling.",
-    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling."
+    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling.",
+    "notApplied": "The update was not applied: the version {{asked}} was asked for, and the instance reads {{read}}. Nothing changed."
   },
   "uninstall": {
     "title": "Uninstall {{name}}?",
-    "text": "Its folder is removed from the server. It can be imported again from {{repository}}.",
     "confirm": "Uninstall",
     "busy": "Uninstalling…",
-    "failed": "Uninstalling failed: {{reason}}"
+    "failed": "Uninstalling failed: {{reason}}",
+    "lost": "Its folder is removed from the server.",
+    "kept": "It can be imported again from {{repository}}."
   },
   "importDialog": {
     "title": "Import an extension",
-    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>. An extension imported this way is marked « Not listed ».",
+    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>. An extension imported this way is marked “Not listed”.",
     "repository": "Repository",
     "repositoryPlaceholder": "owner/name or its GitHub address",
     "read": "Read",
@@ -123,20 +124,31 @@
     }
   },
   "add": {
+    "pickApps": "Pick at least one application to see what the module writes.",
     "open": "Add to the applications of {{project}}",
     "openProject": "Open a project to add this module to its applications.",
     "title": "Add {{name}} to {{project}}",
     "reading": "Reading the applications of the project…",
     "unread": "The applications of the project could not be read. Try again in a moment.",
     "apps": "Applications ({{targets}})",
+    "branch": "Branch",
+    "branchHint": "Written on a new branch made from {{branch}}.",
     "noApps": "This project has no application yet.",
     "otherKind": "A {{kind}} application: not made for this module",
     "settings": "Settings",
     "preview": "What it writes",
-    "pickApps": "Pick at least one application to see what the module writes.",
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
     "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, on a new branch from {{branch}}.",
+    "hooks": "Plugs into:",
+    "hookDetails": "{{hook}} ({{details}})",
+    "hookAfter": "after {{names}}",
+    "hookBefore": "before {{names}}",
+    "hookPoints": {
+      "nestjsModule": "NestJS module",
+      "nestjsModuleNote": "can change anything in the API",
+      "apiRequest": "every request of the API"
+    },
     "tables": "Tables:",
     "routes": "Routes:",
     "env": "Variables:",
@@ -150,14 +162,18 @@
     "confirm": "Add on a new branch",
     "adding": "Adding…",
     "failed": "The module was not added: {{reason}}",
-    "done": "{{name}} is on the branch {{branch}}. Review it and merge it from the editor.",
+    "done": "{{name}} is on the new branch {{branch}}. Its routes and variables are there, not on yours yet: review the branch and merge it from the editor. A table it adds is created by the migration the tool writes when you merge it.",
     "openBranch": "Open the branch in the editor",
     "noRepository": "Connect a repository to the project first: a module is added on a branch of it.",
     "confirmUpdate": "Update on a new branch",
     "update": "Version {{from}} is on {{branch}}: this updates it to {{to}}. Files you changed keep your changes.",
     "sameVersion": "Version {{version}} is already on {{branch}}: this applies the settings chosen.",
     "conflicts_one": "You and the new version changed the same lines of {{count}} file: it is written with both, to settle in the editor before you merge the branch.",
-    "conflicts_other": "You and the new version changed the same lines of {{count}} files: they are written with both, to settle in the editor before you merge the branch."
+    "conflicts_other": "You and the new version changed the same lines of {{count}} files: they are written with both, to settle in the editor before you merge the branch.",
+    "tablesHint": "Rename a table or a column if its name is taken or does not suit you. Only the name in the database changes: the code of the module keeps working.",
+    "tableName": "Name in the database",
+    "columns_one": "{{count}} column",
+    "columns_other": "{{count}} columns"
   },
   "remove": {
     "open": "Remove from {{project}}",
@@ -172,7 +188,12 @@
     "busy": "Removing…",
     "confirm": "Remove on a new branch",
     "failed": "The module was not removed: {{reason}}",
-    "done": "{{name}} is removed on the branch {{branch}}. Review it and merge it from the editor."
+    "done": "{{name}} is removed on the branch {{branch}}. Review it and merge it from the editor.",
+    "question": "Remove {{name}} from {{project}}?",
+    "leaves": "What goes",
+    "stays": "What stays",
+    "problems": "What prevents the removal",
+    "warnings": "Good to know"
   },
   "routes": {
     "open": "Routes",
@@ -196,9 +217,13 @@
   },
   "market": {
     "loading": "Reading the marketplace…",
-    "failed": "The marketplace could not be read. An extension can still be imported from its GitHub repository.",
+    "unreachable": {
+      "title": "The marketplace cannot be reached",
+      "text": "The tool cannot read it for now. You can import an extension from GitHub."
+    },
     "stale": "The marketplace does not answer: this is the list it gave",
     "search": "Search the marketplace",
+    "shelf": "Shelf",
     "importUnlisted": "Import from GitHub",
     "none": "The marketplace lists no extension yet.",
     "noMatch": "No extension of the marketplace matches.",
@@ -223,8 +248,9 @@
       "noneOffered": "No version of this extension can be installed by this version of the tool.",
       "newerNeedsTool": "Version {{latest}} needs a newer tool: {{offered}} is the one this tool installs.",
       "asks": "What it asks for",
-      "asksNothing": "It declares no table, route, variable or address.",
+      "asksNothing": "It declares no hook point, table, route, variable or address.",
       "permissions": {
+        "hooks": "Hook point",
         "tables": "Table",
         "routes": "Route",
         "env": "Variable",
@@ -241,5 +267,23 @@
       "changelog": "Changelog",
       "source": "From {{repository}}, folder {{path}}"
     }
+  },
+  "tag": {
+    "of": "Brought by the extension {{name}}"
+  },
+  "page": {
+    "tabs": {
+      "label": "Parts of the page of {{name}}",
+      "docs": "Documentation",
+      "brings": "What it brings",
+      "versions": "Versions",
+      "uses": "Applications",
+      "source": "Source"
+    },
+    "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
+    "bringsKind": "A type of application for “New application”.",
+    "bringsModule": "A module: code that it adds to the applications of a project.",
+    "installedVersion": "Installed version:",
+    "backToList": "Back to the extensions"
   }
 }

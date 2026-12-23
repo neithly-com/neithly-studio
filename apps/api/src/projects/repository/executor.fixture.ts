@@ -24,6 +24,7 @@ import {
   ExecutorError,
   type ExecutorMergeInput,
   type ExecutorResolution,
+  type ExecutorToolAdditions,
   type ExecutorToolCode,
   type ExecutorToolCodeUpdate,
   type ExecutorWorkspace,
@@ -62,6 +63,7 @@ const STEPS = {
   dev: ["checkout", "install", "build", "database", "migrate", "start"],
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
+  install: ["checkout", "install"],
 } satisfies Record<Job["kind"], Job["steps"][number]["name"][]>;
 
 /**
@@ -83,6 +85,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       branch: string;
       commit: string | null;
       apps: { id: string; adminKey: string; port: number }[];
+      variables: Record<string, string>;
     }
   >();
   /** The executor has no Postgres or Valkey for Dev. */
@@ -351,6 +354,19 @@ export class FakeExecutor implements Public<ExecutorClient> {
    * after the branch has the workflow.
    */
   readonly versionHistories = new Map<string, VersionHistory>();
+  /** When the commits were made, by full sha, for `commitDates`. */
+  readonly commitTimes = new Map<string, string>();
+
+  /** When the commits a test names were made: those it set in `commitTimes`, by full sha. */
+  async commitDates(projectId: string, shas: string[]) {
+    this.record("commitDates", projectId);
+    this.workspace(projectId);
+    const dates: Record<string, string> = {};
+    for (const [full, date] of this.commitTimes) {
+      if (shas.some((sha) => full.startsWith(sha))) dates[full] = date;
+    }
+    return { dates };
+  }
 
   async versionHistory(projectId: string, branch: string, slug: string) {
     this.record("versionHistory", projectId);
@@ -740,6 +756,21 @@ export class FakeExecutor implements Public<ExecutorClient> {
     ].toSorted();
   }
 
+  /** What the tool added since its last commit of code, by that commit: the last text of each. */
+  private readonly additions = new Map<string, Map<string, string>>();
+
+  async recordToolAdditions(projectId: string, input: ExecutorToolAdditions) {
+    this.record("recordToolAdditions", projectId);
+    const { commit } = await this.toolCode(projectId, input);
+    if (commit === null) return;
+    const added = this.additions.get(commit) ?? new Map<string, string>();
+    for (const file of input.files) {
+      // As the executor keeps the first text of a file the tool brought.
+      if (file.before !== undefined || !added.has(file.path)) added.set(file.path, file.content);
+    }
+    this.additions.set(commit, added);
+  }
+
   async prepareToolCode(projectId: string, input: ExecutorToolCode) {
     this.record("prepareToolCode", projectId);
     const workspace = this.workspace(projectId);
@@ -756,6 +787,10 @@ export class FakeExecutor implements Public<ExecutorClient> {
       const then = last.get(path);
       if (then === undefined) continue;
       last.set(file.path, then === model.get(path) ? file.content : then);
+    }
+    for (const file of input.files) {
+      const added = this.additions.get(input.commit)?.get(file.path);
+      if (added !== undefined) last.set(file.path, added);
     }
     for (const path of last.keys()) {
       const app = /^apps\/([^/]+)\//.exec(path)?.[1];
@@ -1068,6 +1103,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
     input: {
       branch: string;
       apps: { id: string; adminKey: string }[];
+      variables: Record<string, string>;
       token?: string | undefined;
       anyway: boolean;
     },
@@ -1102,7 +1138,12 @@ export class FakeExecutor implements Public<ExecutorClient> {
       taken.add(port);
       return { ...app, port };
     });
-    this.devs.set(projectId, { branch: input.branch, commit: head ?? null, apps });
+    this.devs.set(projectId, {
+      branch: input.branch,
+      commit: head ?? null,
+      apps,
+      variables: input.variables,
+    });
     const job = this.queue(projectId, "dev", input.branch);
     // Taken already, as the real one does: only its answer is late.
     await this.devAnswers;
@@ -1352,7 +1393,33 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return this.describe(workspace);
   }
 
-  async linkRemote(projectId: string, input: { url: string; token?: string | undefined }) {
+  async checkRemote(projectId: string, token: string | undefined) {
+    this.record("checkRemote", projectId, token);
+    const workspace = this.workspace(projectId);
+    if (workspace.remote === null) {
+      throw new ExecutorError(409, "no_remote", "This project has no remote repository");
+    }
+    this.remote(workspace.remote, token);
+  }
+
+  async unlinkRemote(projectId: string) {
+    this.record("unlinkRemote", projectId, undefined);
+    const workspace = this.workspace(projectId);
+    workspace.remote = null;
+    return this.describe(workspace);
+  }
+
+  readonly linked: { commit?: { changes: { path: string }[] } }[] = [];
+
+  async linkRemote(
+    projectId: string,
+    input: {
+      url: string;
+      token?: string | undefined;
+      commit?: { changes: { path: string }[] };
+    },
+  ) {
+    this.linked.push(input);
     this.record("linkRemote", projectId, input.token);
     const workspace = this.workspace(projectId);
     if (workspace.remote !== null) {

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getListApiKeysQueryKey,
@@ -8,20 +8,23 @@ import {
   useListApiKeys,
   useRevokeApiKey,
 } from "#src/api/generated/api";
-import { CopyButton } from "#src/components/copy-button";
 import { errorMessage } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
+import { SecretOnce } from "#src/components/secret-once";
 import { Section } from "#src/components/settings-rows";
+import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { Select } from "#src/components/ui/select";
 import { usePreference } from "#src/lib/preferences";
-import { absolute } from "#src/lib/time";
 import { announce } from "#src/lib/ui/announce";
 
+/** What a key may do: read and write as the account does, or read only. */
+type Access = "write" | "read";
+
 /**
- * The API keys of the account, in the preferences (ADR 0051): each with its name, the start of
+ * The API keys of the account (ADR 0051): each with its name, the start of
  * its text, whether it only reads, and its dates; the form to make one; a button to revoke each.
  * The text of a key is shown once, when it is made: the tool keeps only its hash.
  */
@@ -31,9 +34,9 @@ export function ApiKeysSection() {
   const query = useListApiKeys();
   const create = useCreateApiKey();
   const revoke = useRevokeApiKey();
-  const timeZone = usePreference((preferences) => preferences.timeZone);
+  const dates = usePreference((preferences) => preferences.dates);
   const [name, setName] = useState("");
-  const [readOnly, setReadOnly] = useState(false);
+  const [access, setAccess] = useState<Access>("write");
   const [made, setMade] = useState<{ name: string; key: string }>();
   const [problem, setProblem] = useState<string>();
   const reload = () => queryClient.invalidateQueries({ queryKey: getListApiKeysQueryKey() });
@@ -60,10 +63,23 @@ export function ApiKeysSection() {
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
                       <code>{apiKey.prefix}…</code> ·{" "}
-                      {t("apiKeys.created", { date: absolute(apiKey.createdAt, timeZone) })} ·{" "}
-                      {apiKey.lastUsedAt
-                        ? t("apiKeys.used", { date: absolute(apiKey.lastUsedAt, timeZone) })
-                        : t("apiKeys.neverUsed")}
+                      <Trans
+                        t={t}
+                        i18nKey="apiKeys.created"
+                        context={dates}
+                        components={{ date: <Time value={apiKey.createdAt} /> }}
+                      />{" "}
+                      ·{" "}
+                      {apiKey.lastUsedAt ? (
+                        <Trans
+                          t={t}
+                          i18nKey="apiKeys.used"
+                          context={dates}
+                          components={{ date: <Time value={apiKey.lastUsedAt} /> }}
+                        />
+                      ) : (
+                        t("apiKeys.neverUsed")
+                      )}
                     </span>
                   </div>
                   <RemoveButton
@@ -94,29 +110,29 @@ export function ApiKeysSection() {
         }
       </QueryState>
       {made && (
-        <div className="flex flex-col gap-2 border-t px-4 py-3" role="status">
-          <p className="text-sm font-medium">{t("apiKeys.shownOnce", { name: made.name })}</p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 grow rounded-md bg-muted px-2 py-1 text-xs break-all">
-              {made.key}
-            </code>
-            <CopyButton value={made.key} label={t("apiKeys.copy")} />
-          </div>
+        <div className="border-t px-4 py-3">
+          <SecretOnce
+            title={t("apiKeys.shownOnce", { name: made.name })}
+            value={made.key}
+            valueLabel={t("apiKeys.keyText")}
+            copyLabel={t("apiKeys.copy")}
+            onClose={() => setMade(undefined)}
+          />
         </div>
       )}
       <div className="flex flex-col gap-2 border-t px-4 py-3">
         <form
-          className="flex flex-wrap items-center gap-3"
+          className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             setProblem(undefined);
             create.mutate(
-              { data: { name: name.trim(), readOnly } },
+              { data: { name: name.trim(), readOnly: access === "read" } },
               {
                 onSuccess: (key) => {
                   setMade({ name: key.name, key: key.key });
                   setName("");
-                  setReadOnly(false);
+                  setAccess("write");
                   announce(t("apiKeys.made", { name: key.name }));
                   void reload();
                 },
@@ -128,18 +144,24 @@ export function ApiKeysSection() {
             );
           }}
         >
+          {/* The name takes what the row leaves; the access and the button keep their size. */}
           <Input
             aria-label={t("apiKeys.name")}
             placeholder={t("apiKeys.namePlaceholder")}
             value={name}
             maxLength={100}
             onChange={(event) => setName(event.target.value)}
-            className="w-56 max-sm:w-full"
+            className="min-w-48 flex-1 basis-56"
           />
-          <label className="flex min-h-[24px] cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
-            <Checkbox checked={readOnly} onChange={(event) => setReadOnly(event.target.checked)} />
-            {t("apiKeys.readOnly")}
-          </label>
+          <Select
+            aria-label={t("apiKeys.access")}
+            value={access}
+            wrapperClassName="max-sm:w-full"
+            onChange={(event) => setAccess(event.target.value as Access)}
+          >
+            <option value="write">{t("apiKeys.accessWrite")}</option>
+            <option value="read">{t("apiKeys.accessRead")}</option>
+          </Select>
           <Button type="submit" disabled={create.isPending || name.trim() === ""}>
             {t("apiKeys.make")}
           </Button>

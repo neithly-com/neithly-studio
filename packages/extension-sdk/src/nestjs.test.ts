@@ -1,16 +1,44 @@
+import { type AddressInfo, connect } from "node:net";
+
 import "reflect-metadata";
+import { inspect } from "node:util";
+
+import {
+  Controller,
+  type DynamicModule,
+  type ExecutionContext,
+  Get,
+  Logger,
+  type MiddlewareConsumer,
+  Module,
+  type OnModuleInit,
+  Put,
+} from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { z } from "zod";
 
-import { defineNode, defineProvider, defineRoute } from "./index";
+import { defineHook, defineNode, defineProvider, defineRoute } from "./index";
 import {
   EXTENSION_USERS,
   ExtensionsModule,
   type InstalledExtension,
   NodeError,
+  nodeCalls,
   nodeRunner,
+  type SignedIn,
+  type PersonCheck,
 } from "./nestjs";
 
 const STORE = Symbol("STORE");
@@ -151,6 +179,27 @@ describe("the routes of an extension in a NestJS app", () => {
     ).toBe(204);
   });
 
+  it("follows what the app knows of the person once it gives a check: its role, its refusal", async () => {
+    const nest = await app([demo()]);
+    const seen: unknown[] = [];
+    nest.get(EXTENSION_USERS).checkPeople(async (signedIn: SignedIn) => {
+      seen.push(signedIn);
+      return signedIn.user.id === "eve"
+        ? { refused: { status: 403, message: "This account is blocked" } }
+        : { role: signedIn.user.id === "ada" ? "admin" : null };
+    });
+    const get = (path: string, bearer: string) =>
+      request(nest.getHttpServer()).get(path).set("authorization", `Bearer ${bearer}`);
+
+    // The role is that of the app, whatever the module says of itself.
+    expect((await get("/admin", "ada:user")).status).toBe(204);
+    expect((await get("/admin", "bob:admin")).status).toBe(403);
+    expect((await get("/me", "bob:admin")).status).toBe(200);
+    expect((await get("/me", "eve:admin")).status).toBe(403);
+    expect((await request(nest.getHttpServer()).get("/me")).status).toBe(401);
+    expect(seen[0]).toEqual({ user: { id: "ada", roles: ["user"] }, extension: "demo" });
+  });
+
   it("asks the key of the app, lends the services, and limits the rate", async () => {
     const server = (await app([demo()])).getHttpServer();
     expect((await request(server).get("/keyed/7")).status).toBe(401);
@@ -182,6 +231,93 @@ describe("the routes of an extension in a NestJS app", () => {
     expect(JSON.stringify(answer.body)).not.toContain("secret detail");
   });
 
+  it("writes why in the log of the app when a handler throws", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+
+    await request((await app([demo()])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: expect.any(Error), route: "GET /failing of demo" },
+      expect.stringContaining("secret detail"),
+    );
+  });
+
+  // The values of a query are those of the caller: an email, a password hash.
+  it("writes what Postgres said of a failed query, never its values", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+    const cause = new Error("relation does not exist");
+    const failed = Object.assign(new Error("Failed query: select ada@b.c", { cause }), {
+      params: ["ada@b.c"],
+    });
+    const throwing = demo();
+    for (const route of throwing.routes ?? []) {
+      if (route.path !== "/failing") continue;
+      route.handle = () => {
+        throw failed;
+      };
+    }
+
+    await request((await app([throwing])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: cause, route: "GET /failing of demo" },
+      "relation does not exist",
+    );
+  });
+
+  // A handler may throw anything: nothing, or what a pg client of its own threw.
+  it.each([
+    ["nothing", null],
+    [
+      "an error of Postgres with a row in its detail",
+      Object.assign(new Error('invalid input syntax for type uuid: "ada@b.c"'), {
+        code: "22P02",
+        severity: "ERROR",
+        detail: "Failing row contains (ada@b.c).",
+      }),
+    ],
+    [
+      "an error that wraps a failed query",
+      new Error("Could not register", {
+        cause: Object.assign(new Error("Failed query: insert ada@b.c"), {
+          params: ["ada@b.c"],
+          cause: Object.assign(new Error("duplicate key"), {
+            code: "23505",
+            severity: "ERROR",
+            detail: "Key (email)=(ada@b.c) already exists.",
+          }),
+        }),
+      }),
+    ],
+    [
+      "two errors that are the cause of one another",
+      (() => {
+        const first = new Error("first");
+        first.cause = new Error("second", { cause: first });
+        return first;
+      })(),
+    ],
+  ])("answers 500 and logs no value when a handler throws %s", async (_, thrown) => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+    const throwing = demo();
+    for (const route of throwing.routes ?? []) {
+      if (route.path !== "/failing") continue;
+      route.handle = () => {
+        throw thrown;
+      };
+    }
+
+    await request((await app([throwing])).getHttpServer())
+      .get("/failing")
+      .expect(500);
+
+    expect(written).toHaveBeenCalledOnce();
+    expect(inspect(written.mock.calls, { depth: 10 })).not.toContain("ada@b.c");
+  });
+
   it("applies the overrides of the person: path, access, rate limit", async () => {
     const overridden = demo({
       overrides: {
@@ -203,6 +339,24 @@ describe("the routes of an extension in a NestJS app", () => {
     const user = await users.userOf({ headers: { authorization: "Bearer ada:user" }, socket: {} });
     expect(user).toEqual({ id: "ada", roles: ["user"] });
   });
+
+  it("tells them what the app knows of the caller: its role, and no one when it refuses them", async () => {
+    const nest = await app([demo()]);
+    const users = nest.get<{
+      userOf: (request: unknown) => Promise<unknown>;
+      checkPeople: (check: PersonCheck) => void;
+    }>(EXTENSION_USERS);
+    users.checkPeople(async ({ user }) =>
+      user.id === "ada"
+        ? { role: "seller" }
+        : { refused: { status: 403, message: "This account is blocked" } },
+    );
+    const as = (bearer: string) =>
+      users.userOf({ headers: { authorization: `Bearer ${bearer}` }, socket: {} });
+
+    expect(await as("ada:admin")).toEqual({ id: "ada", roles: ["seller"] });
+    expect(await as("bob:admin")).toBeNull();
+  });
 });
 
 describe("the nodes of an extension in the workflows of a NestJS app", () => {
@@ -223,6 +377,19 @@ describe("the nodes of an extension in the workflows of a NestJS app", () => {
     run: () => ({ text: 1 }) as unknown as { text: string },
   });
 
+  it("labels the fields of its input, and only them", () => {
+    const base = { name: { en: "Shout", fr: "Crier" }, category: "text", run: () => undefined };
+    const input = z.object({ text: z.string(), loud: z.boolean().optional() });
+    const labelled = defineNode({
+      ...base,
+      input,
+      fields: { text: { label: { en: "Text", fr: "Texte" } } },
+    });
+    expect(labelled.fields).toEqual({ text: { label: { en: "Text", fr: "Texte" } } });
+    // @ts-expect-error -- the input has no such field
+    defineNode({ ...base, input, fields: { txet: { label: { en: "Text", fr: "Texte" } } } });
+  });
+
   it("runs a node with the services the module lends, its input and output checked", async () => {
     const extensions = [demo({ routes: [], nodes: { shout, broken } })];
     const run = nodeRunner(extensions);
@@ -238,5 +405,308 @@ describe("the nodes of an extension in the workflows of a NestJS app", () => {
     await expect(run("other", "shout", {})).rejects.toThrow(
       "No node shout of other in this application: install it again",
     );
+  });
+
+  it("calls a node as a function typed by its schemas, run as by its names", async () => {
+    const extensions = [demo({ routes: [], nodes: { "shout-loud": shout, broken } })];
+    const Demo = nodeCalls(extensions, "demo", { shoutLoud: shout, broken });
+    await app(extensions);
+
+    expectTypeOf(Demo.shoutLoud).toEqualTypeOf<
+      (input: { text: string }) => Promise<{ text: string }>
+    >();
+    expect(await Demo.shoutLoud({ text: "hi" })).toEqual({ text: "HI (the store)" });
+    // @ts-expect-error -- a field of the wrong type is an error of the code, and still of the run
+    await expect(Demo.shoutLoud({ text: 1 })).rejects.toThrow(
+      /The input of demo shout-loud is not valid: text:/,
+    );
+    await expect(Demo.broken({})).rejects.toThrow(/expected string/);
+  });
+
+  it("gives unknown for a node that says no output, and takes what its input reads", () => {
+    const later = defineNode({
+      name: { en: "Later", fr: "Plus tard" },
+      category: "time",
+      input: z.object({ days: z.number().default(1), note: z.string().optional() }),
+      run: ({ days }) => days,
+    });
+    const Demo = nodeCalls([], "demo", { later });
+    expectTypeOf(Demo.later).parameter(0).toEqualTypeOf<{ days?: number; note?: string }>();
+    expectTypeOf(Demo.later).returns.toEqualTypeOf<Promise<unknown>>();
+  });
+
+  it("refuses a node the list of the app no longer has", async () => {
+    const Demo = nodeCalls([demo({ routes: [] })], "demo", { shout });
+    await expect(Demo.shout({ text: "hi" })).rejects.toBeInstanceOf(NodeError);
+  });
+});
+
+describe("the modules of the hooks at nestjs.imports@1 (ADR 0076)", () => {
+  const started: string[] = [];
+  beforeEach(() => {
+    started.length = 0;
+  });
+
+  /** An extension whose module says when it starts. */
+  const starting = (name: string, order?: "first" | "last"): InstalledExtension => {
+    class Starting implements OnModuleInit {
+      onModuleInit() {
+        started.push(name);
+      }
+    }
+    Module({})(Starting);
+    return demo({
+      slug: name,
+      routes: [],
+      hooks: [defineHook({ at: "nestjs.imports@1", module: Starting, ...(order && { order }) })],
+    });
+  };
+
+  it("bring their guards and their start-up code to the application", async () => {
+    class Guard {
+      canActivate(context: ExecutionContext) {
+        return context.switchToHttp().getRequest().headers["x-stop"] === undefined;
+      }
+    }
+    class Guards {}
+    Module({ providers: [{ provide: APP_GUARD, useClass: Guard }] })(Guards);
+    class Ping {
+      ping() {
+        return "pong";
+      }
+    }
+    Get("ping")(Ping.prototype, "ping", Object.getOwnPropertyDescriptor(Ping.prototype, "ping")!);
+    Controller()(Ping);
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ExtensionsModule.forRoot([
+          demo({ hooks: [defineHook({ at: "nestjs.imports@1", module: { module: Guards } })] }),
+          starting("audit"),
+        ]),
+      ],
+      controllers: [Ping],
+    }).compile();
+    const nest = moduleRef.createNestApplication({ logger: false });
+    await nest.init();
+    onTestFinished(() => nest.close());
+
+    expect(started).toEqual(["audit"]);
+    // A route of the application, which the extension has never heard of.
+    await request(nest.getHttpServer()).get("/ping").expect(200, "pong");
+    await request(nest.getHttpServer()).get("/ping").set("x-stop", "1").expect(403);
+  });
+
+  it("are taken in the order they ask, then in that of the list", () => {
+    const { imports = [] } = ExtensionsModule.forRoot([
+      starting("a", "last"),
+      starting("b"),
+      starting("c", "first"),
+      starting("d"),
+    ]);
+    for (const each of imports) new (each as new () => OnModuleInit)().onModuleInit();
+    expect(started).toEqual(["c", "b", "d", "a"]);
+  });
+});
+
+describe("the hooks at api.request@1 (ADR 0076)", () => {
+  /** Answers 418 to a request with `x-stop: <name>`, and says what it saw. */
+  const stopping = (name: string, seen: string[], order?: "first" | "last") =>
+    demo({
+      slug: name,
+      env: ["DEMO_SUFFIX"],
+      hooks: [
+        defineHook({
+          at: "api.request@1",
+          ...(order && { order }),
+          run: ({ method, path, headers }, { env, settings }) => {
+            seen.push(`${name} ${method} ${path}`);
+            if (headers["x-throw"] === name) throw new Error("secret detail");
+            if (headers["x-stop"] !== name) return;
+            const body = { by: name, suffix: env.DEMO_SUFFIX, settings };
+            return { status: 418, headers: { "x-by": name }, body };
+          },
+        }),
+      ],
+    });
+
+  /** An application with routes of its own, beside those of the extensions. */
+  async function withRoutes(extensions: InstalledExtension[], modules: DynamicModule[] = []) {
+    const controller = (prefix: string, routes: [typeof Get, string][]) => {
+      class Own {}
+      for (const [method, path] of routes) {
+        const name = `own ${path}`;
+        const own = { value: () => "own", writable: true, configurable: true };
+        Object.defineProperty(Own.prototype, name, own);
+        method(path)(Own.prototype, name, own);
+      }
+      Controller(prefix)(Own);
+      return Own;
+    };
+    const moduleRef = await Test.createTestingModule({
+      imports: [ExtensionsModule.forRoot(extensions), ...modules],
+      controllers: [
+        controller("health", [[Get, ""]]),
+        controller("admin/v1", [[Get, "runs"]]),
+        // As a project may have: parameters that the paths of the tool fit too.
+        controller("", [
+          [Get, "orders"],
+          [Get, "health/visits"],
+          [Put, ":slug"],
+          [Get, ":tenant/v1/orders"],
+        ]),
+      ],
+    }).compile();
+    const nest = moduleRef.createNestApplication({ logger: false });
+    await nest.init();
+    onTestFinished(() => nest.close());
+    return nest.getHttpServer();
+  }
+
+  it("let a request go on or answer in its place, on the routes of the app and of the extensions", async () => {
+    process.env.DEMO_SUFFIX = "!";
+    onTestFinished(() => void delete process.env.DEMO_SUFFIX);
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen)]);
+    await request(server).get("/orders?page=2").expect(200, "own");
+    await request(server).post("/hello").send({ name: "Ada" }).expect(200, { text: "Hello Ada!" });
+    expect(seen).toEqual(["one GET /orders", "one POST /hello"]);
+    const answer = { by: "one", suffix: "!", settings: { registration: false } };
+    for (const path of ["/orders", "/guarded", "/nowhere"]) {
+      const { body } = await request(server).get(path).set("x-stop", "one").expect(418);
+      expect(body).toEqual(answer);
+    }
+    await request(server).get("/orders").set("x-stop", "one").expect("x-by", "one");
+  });
+
+  it("never see the admin API nor the health of the application, however they are written", async () => {
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen)]);
+    for (const path of [
+      "/health",
+      "/HEALTH/",
+      "/health?x=/orders",
+      "/admin/v1/runs",
+      "/Admin/V1/runs",
+    ]) {
+      await request(server).get(path).set("x-stop", "one").expect(200, "own");
+    }
+    expect(seen).toEqual([]);
+    // Another route of the project, though its path starts the same.
+    await request(server).get("/health/visits").set("x-stop", "one").expect(418);
+  });
+
+  it("see the other routes that the paths of the tool fit, or keep them from answering", async () => {
+    const seen: string[] = [];
+    const tenant = defineRoute({
+      method: "GET",
+      path: "/:tenant/v1/hello",
+      summary: "Greets a tenant",
+      access: "public",
+      handle: () => ({ status: 200, body: "hello" }),
+    });
+    const server = await withRoutes([
+      stopping("one", seen),
+      demo({ slug: "two", routes: [tenant] }),
+    ]);
+    for (const path of ["/health", "/HEALTH/"]) {
+      await request(server).put(path).set("x-stop", "one").expect(418);
+    }
+    for (const path of ["orders", "hello"]) {
+      await request(server).get(`/acme/v1/${path}`).expect(200);
+      await request(server).get(`/acme/v1/${path}`).set("x-stop", "one").expect(418);
+      await request(server).get(`/admin/v1/${path}`).expect(404);
+      await request(server).get(`/ADMIN/v1/${path}/`).expect(404);
+    }
+  });
+
+  it("see the path the application answers, however the client writes the address", async () => {
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen)]);
+    const { port } = server.listen(0).address() as AddressInfo;
+    const statusOf = (path: string, headers = {}) =>
+      new Promise((resolve, reject) => {
+        // Written as it is: the client of Node would refuse some of them.
+        const socket = connect(port, "127.0.0.1", () => {
+          const lines = { host: "x", connection: "close", ...headers };
+          const head = Object.entries(lines).map(([name, value]) => `${name}: ${value}`);
+          socket.write([`GET ${path} HTTP/1.1`, ...head, "", ""].join("\r\n"));
+        });
+        let answer = "";
+        socket.on("data", (data) => (answer += data));
+        socket.on("end", () => resolve(Number(answer.split(" ")[1])));
+        socket.on("error", reject);
+      });
+    for (const path of [
+      "/orders/",
+      "/orders?page=/health",
+      "/orders#a",
+      "http://elsewhere/orders",
+      "ws://elsewhere/orders",
+      "ws://elsewhere/orders?a#b",
+    ]) {
+      seen.length = 0;
+      // The route answers that address, so the hook must see it as the path of the route.
+      expect([path, await statusOf(path)]).toEqual([path, 200]);
+      expect([path, await statusOf(path, { "x-stop": "one" })]).toEqual([path, 418]);
+      expect(seen).toEqual(["one GET /orders", "one GET /orders"]);
+    }
+  });
+
+  it("are given what the request is, not what it carries", async () => {
+    const given: string[][] = [];
+    const run = (asked: object) => void given.push(Object.keys(asked).toSorted());
+    const hooks = [defineHook({ at: "api.request@1", run })];
+    const server = await withRoutes([demo({ slug: "one", hooks })]);
+    await request(server).post("/hello?a=1").send({ name: "Ada" }).expect(200);
+    expect(given).toEqual([["headers", "ip", "method", "path"]]);
+  });
+
+  it("run after the middleware of the global modules, which log the requests they answer", async () => {
+    const logged: string[] = [];
+    class Logging {
+      configure(consumer: MiddlewareConsumer) {
+        consumer
+          .apply((asked: { originalUrl: string }, _: unknown, next: () => void) => {
+            logged.push(asked.originalUrl);
+            next();
+          })
+          .forRoutes("{*path}");
+      }
+    }
+    const server = await withRoutes([stopping("one", [])], [{ module: Logging, global: true }]);
+    await request(server).get("/orders").set("x-stop", "one").expect(418);
+    expect(logged).toEqual(["/orders"]);
+  });
+
+  it("run in the order they ask, and stop at the first that answers", async () => {
+    const seen: string[] = [];
+    const server = await withRoutes([
+      stopping("a", seen, "last"),
+      stopping("b", seen),
+      stopping("c", seen, "first"),
+    ]);
+    await request(server).get("/orders").expect(200);
+    expect(seen).toEqual(["c GET /orders", "b GET /orders", "a GET /orders"]);
+    seen.length = 0;
+    await request(server).get("/orders").set("x-stop", "b").expect(418);
+    expect(seen).toEqual(["c GET /orders", "b GET /orders"]);
+  });
+
+  it("answer a 500 when one throws, and the log names its extension", async () => {
+    const logged = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen), stopping("two", seen)]);
+    await request(server)
+      .get("/orders")
+      .set("x-throw", "one")
+      .expect(500, { message: "Internal server error" });
+    // The route is not reached, nor the next extension.
+    expect(seen).toEqual(["one GET /orders"]);
+    expect(logged).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: "secret detail" }), extension: "one" },
+      "The hook api.request@1 of one failed",
+    );
+    await request(server).get("/orders").expect(200, "own");
   });
 });

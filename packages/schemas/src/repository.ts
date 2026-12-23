@@ -64,6 +64,8 @@ export const remoteSchema = z.object({
   url: remoteUrlSchema,
   /** None for a public repository read without a token (it cannot be pushed to). */
   token: repositoryTokenSchema.optional(),
+  /** The CI to add to the code pushed to this empty remote. */
+  ci: z.enum(["github", "gitlab"]).optional(),
 });
 
 /**
@@ -161,7 +163,8 @@ export const MAX_COMMIT_PATTERN = 200;
 
 const compiles = (pattern: string) => {
   try {
-    new RegExp(pattern, "u");
+    // Built only for the error it throws on a pattern that does not read.
+    void new RegExp(pattern, "u");
     return true;
   } catch {
     return false;
@@ -251,6 +254,34 @@ export const repositorySchema = z.object({
     .object({ defaultBranch: z.string(), branches: z.array(repositoryBranchSchema) })
     .nullable(),
 });
+
+/**
+ * Whether the remote answers with the token kept: `auth`, it refuses it; `unreachable`, it does
+ * not answer; `failed`, another refusal. Asked of the remote when the page asks it, never kept.
+ */
+export const repositoryConnectionSchema = z.object({
+  state: z.enum(["connected", "auth", "unreachable", "failed"]),
+  checkedAt: datetime,
+});
+
+export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
+
+/** Commits by their sha, full or abbreviated, at most 20, separated by commas. */
+export const commitDatesQuerySchema = z.object({
+  shas: z
+    .string()
+    .max(20 * 41)
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(
+      z
+        .array(z.string().regex(/^[0-9a-f]{7,40}$/))
+        .min(1)
+        .max(20),
+    ),
+});
+
+/** When each commit the repository has was made, by its full sha; the others are left out. */
+export const commitDatesSchema = z.object({ dates: z.record(z.string(), datetime) });
 
 /** A folder or a file on a branch: the root is the empty path. */
 export const repositoryPathQuerySchema = z.object({
@@ -380,6 +411,8 @@ export const REPOSITORY_PROBLEMS = [
   "up_to_date",
   /** The remote refused a push: a protected branch, a hook. */
   "remote_refused",
+  /** The token may not write the workflow files of GitHub Actions. */
+  "remote_workflows",
   /** The migration of the last change of the tables of the source is being written: wait for it. */
   "migration_writing",
   /** It could not be written, and the target is the branch of a protected environment. */
@@ -543,11 +576,20 @@ export const saveDraftSchema = z
   });
 
 /**
- * The most drafts saved together: what creating an element writes (its file, its module, its
- * controller). The API reads their body under the limit of one draft (`MAX_BODY`): together they
- * hold what one long draft does, far more than the files of an element; a longer body gets 413.
+ * The most drafts saved together: an element writes a few, a module those of the controllers it
+ * takes over, an assistant the files of one change. Their size is bounded apart: the API reads
+ * their body under the limit of one draft (`MAX_BODY`), and a longer body gets 413.
  */
-export const MAX_DRAFTS_TOGETHER = 3;
+export const MAX_DRAFTS_TOGETHER = 50;
+
+/** A piece of a project (ADR 0025) to add to a branch: the database, the workflow engine, or the signed-in users (ADR 0069). */
+export const addPieceSchema = z.object({
+  branch: branchNameSchema,
+  piece: z.enum(["database", "engine", "users"]),
+});
+
+/** The files whose drafts add it; none where the branch has it. */
+export const addedPieceSchema = z.object({ files: z.array(z.string()) });
 
 /**
  * Drafts saved together, all or none: a new element and the files that list it. A draft with no
@@ -698,6 +740,13 @@ export const draftSchema = z.object({
   updatedAt: datetime,
   /** The tab whose typing saved it last; null when something else wrote it. */
   savedBy: z.string().nullable(),
+  /**
+   * The person who typed that save, told by the read of a draft alone; null when nobody typed it,
+   * or their account is gone.
+   */
+  savedByName: z.string().nullable().optional(),
+  /** Whether that person is the one reading: two accounts may bear one name. */
+  savedByMe: z.boolean().optional(),
   /** The columns renamed in it, told to drizzle-kit once it is committed. */
   renames: z.array(columnRenameSchema),
 });
@@ -779,14 +828,6 @@ export const commitDraftsSchema = z.object({
     .trim()
     .min(1, { error: () => say("commit.message") })
     .max(10_000, { error: () => say("common.maxCharacters", { max: "10 000" }) }),
-  author: z.object({
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: () => say("commit.author") })
-      .max(200),
-    email: z.email({ error: () => say("common.email") }).max(320),
-  }),
   /** The drafts to commit, by path: the others stay. */
   paths: z
     .array(repositoryPathSchema)
@@ -973,7 +1014,7 @@ export const migrationWarningSchema = z.object({
  */
 export const jobSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile"]),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]),
   branch: z.string(),
   /** The commit it checks; null until it is read. */
   commit: z.string().nullable(),
@@ -1106,16 +1147,6 @@ export type BlockingMigrations = z.infer<typeof blockingMigrationsSchema>;
 export type DevState = z.infer<typeof devStateSchema>;
 
 /** A commit as the executor names it. */
-/** Who opens or merges: as the commits of the tool are signed, from the settings of the console. */
-const authorSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: () => say("common.author") })
-    .max(200),
-  email: z.email({ error: () => say("common.email") }).max(320),
-});
-
 /**
  * What merging a branch into another would do (ADR 0029): `fast_forward` (the target takes the
  * source's commit), `merge` (a merge commit), `conflicts` (in the files of `conflicts`),
@@ -1194,7 +1225,6 @@ export const migrationCheckSchema = z.object({
  */
 export const mergeMergeRequestSchema = z.object({
   expected: z.object({ source: commitSha, target: commitSha.nullable() }),
-  author: authorSchema,
 });
 
 /** The two branches of a merge: what is merged and where (ADR 0048). */
@@ -1249,7 +1279,6 @@ export const mergeConflictSchema = z.object({
 /** The conflicts of a request settled, every one, on the heads the page showed. */
 export const resolveConflictsSchema = z.object({
   expected: z.object({ source: commitSha, target: commitSha }),
-  author: authorSchema,
   files: z
     .array(
       z.union([
@@ -1306,7 +1335,6 @@ export const toolCodeConflictQuerySchema = toolCodeMergeSchema.extend({
 
 /** The update of a branch, on the head the page showed, each file in conflict settled. */
 export const updateToolCodeSchema = toolCodeMergeSchema.extend({
-  author: authorSchema,
   files: z.array(resolveConflictsSchema.shape.files.element).max(1000),
 });
 

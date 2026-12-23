@@ -1,9 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
+import type { z } from "zod";
+
 import type {
   Access,
   AuthUser,
   ExtensionContext,
+  ExtensionHook,
   ExtensionNode,
   ExtensionProvider,
   ExtensionRequest,
@@ -31,6 +34,8 @@ export type InstalledExtension = {
   providers?: readonly ExtensionProvider[];
   /** Its nodes of the visual editor, by the name of their file (`hash-password`). */
   nodes?: Record<string, ExtensionNode>;
+  /** What it plugs into the hook points of the application (ADR 0076). */
+  hooks?: readonly ExtensionHook[];
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
 };
@@ -52,6 +57,67 @@ export type MountedRoute = {
   access: Access;
   rateLimit: RateLimit | undefined;
 };
+
+const RANK = { first: 0, last: 2 };
+
+/**
+ * The hooks of the extensions at a point, each with its extension, in the order they run: those
+ * that ask to be first, those that ask nothing, those that ask to be last, and among them the order
+ * of the list.
+ */
+export function hooksAt<At extends ExtensionHook["at"]>(
+  extensions: readonly InstalledExtension[],
+  at: At,
+) {
+  const rank = (hook: ExtensionHook) => (hook.order ? RANK[hook.order] : 1);
+  return extensions
+    .flatMap((extension) =>
+      (extension.hooks ?? [])
+        .filter((hook): hook is Extract<ExtensionHook, { at: At }> => hook.at === at)
+        .map((hook) => ({ extension, hook })),
+    )
+    .sort((a, b) => rank(a.hook) - rank(b.hook));
+}
+
+/** Whether a path is one of the admin API, as Express matches it: whatever the case. */
+export const isAdminPath = (path: string) => /^\/admin\/v1(\/|$)/i.test(path);
+
+/**
+ * What no extension sees at `api.request@1`: one that answers everything would cut the application
+ * off from the tool (its admin API), or have it restarted (the reading of its health). Whoever calls
+ * this must let nothing else answer under the admin API: that route would skip the hooks.
+ */
+const isUnhooked = ({ method, path }: ExtensionRequest) =>
+  isAdminPath(path) || (/^(GET|HEAD)$/i.test(method) && /^\/health\/?$/i.test(path));
+
+/** A hook that threw, and the extension it is from. */
+export class HookError extends Error {
+  readonly extension: string;
+
+  constructor(extension: string, cause: unknown) {
+    super(`The hook api.request@1 of ${extension} failed`, { cause });
+    this.extension = extension;
+  }
+}
+
+/** The answer an extension gives in place of the route of a request, none when all let it go on. */
+export async function answerBefore(
+  request: ExtensionRequest,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<RouteResult | undefined> {
+  if (isUnhooked(request)) return undefined;
+  for (const { extension, hook } of hooksAt(extensions, "api.request@1")) {
+    try {
+      const result = await hook.run(request, contextOf(extension, services, environment));
+      if (result) return result;
+    } catch (error) {
+      throw new HookError(extension.slug, error);
+    }
+  }
+  return undefined;
+}
 
 /** The routes to mount: those enabled by the settings, with the overrides of the person. */
 export function routesToMount(extensions: readonly InstalledExtension[]): MountedRoute[] {
@@ -111,13 +177,24 @@ export function contextOf(
   return { env, settings: extension.settings, services };
 }
 
-/** The first user an auth provider of any installed extension recognises. */
-export async function userOf(
+/** A user, and the extension that recognised them: an id means something for its extension only. */
+export type SignedIn = { user: AuthUser; extension: string };
+
+/**
+ * What the application knows of a person who is signed in (ADR 0069): the role it gave them, or why
+ * it does not let them in. A project without the table of the people has none.
+ */
+export type PersonCheck = (
+  signedIn: SignedIn,
+) => Promise<{ role: string | null } | { refused: { status: 401 | 403; message: string } }>;
+
+/** The first user an auth provider of any installed extension recognises, and which one did. */
+export async function signedInOf(
   request: ExtensionRequest,
   extensions: readonly InstalledExtension[],
   services: Record<string, unknown>,
   environment: Record<string, string | undefined> = process.env,
-): Promise<AuthUser | null> {
+): Promise<SignedIn | null> {
   for (const extension of extensions) {
     for (const provider of extension.providers ?? []) {
       if (provider.kind !== "auth") continue;
@@ -125,10 +202,23 @@ export async function userOf(
         request,
         contextOf(extension, services, environment),
       );
-      if (user) return user;
+      if (user) return { user, extension: extension.slug };
     }
   }
   return null;
+}
+
+/** The first user an auth provider of any installed extension recognises. */
+export async function userOf(...request: Parameters<typeof signedInOf>): Promise<AuthUser | null> {
+  return (await signedInOf(...request))?.user ?? null;
+}
+
+/** The user as the application knows them: with the role it gave, never one the extension says. */
+export async function checked(signedIn: SignedIn, check: PersonCheck | undefined) {
+  if (!check) return { user: signedIn.user };
+  const person = await check(signedIn);
+  if ("refused" in person) return person;
+  return { user: { ...signedIn.user, roles: person.role === null ? [] : [person.role] } };
 }
 
 const refused = (status: number, message: string): RouteResult => ({ status, body: { message } });
@@ -142,6 +232,8 @@ export async function runRoute(
   limiter: RateLimiter,
   /** Where the variables are read: the process, but for the tests. */
   environment: Record<string, string | undefined> = process.env,
+  /** Asked for each user, when the application has a table of the people. */
+  check?: PersonCheck,
 ): Promise<RouteResult> {
   const { route, access, rateLimit, extension } = mounted;
   const at = `${route.method} ${mounted.path}`;
@@ -159,8 +251,11 @@ export async function runRoute(
       return refused(401, "This route needs the key of the API in x-api-key");
     }
   } else if (access !== "public") {
-    user = await userOf(request, all, services, environment);
-    if (!user) return refused(401, "This route needs a user who is signed in");
+    const signedIn = await signedInOf(request, all, services, environment);
+    if (!signedIn) return refused(401, "This route needs a user who is signed in");
+    const person = await checked(signedIn, check);
+    if ("refused" in person) return refused(person.refused.status, person.refused.message);
+    user = person.user;
     if (typeof access === "object" && !(user.roles ?? []).includes(access.role)) {
       return refused(403, `This route needs the role ${access.role}`);
     }
@@ -245,4 +340,33 @@ export function lendToNodes(services: Record<string, unknown>) {
 export function nodeRunner(extensions: readonly InstalledExtension[]) {
   return (extension: string, name: string, input: unknown) =>
     runNode(extensions, extension, name, input, lent);
+}
+
+/** The type of a node, from what its `defineNode` says: its input, and `unknown` with no output. */
+export type NodeCall<N> = N extends { input: infer I extends z.ZodType; output?: infer O }
+  ? (
+      input: z.input<I>,
+    ) => Promise<NonNullable<O> extends z.ZodType ? z.output<NonNullable<O>> : unknown>
+  : never;
+
+/**
+ * The nodes of one extension as functions, which `src/extensions.ts` of an app exports under the
+ * name of the extension (ADR 0068): `BasicAuth.hashPassword({ password })`. Each runs as
+ * `runExtensionNode` does; `nodes` is typed by the nodes themselves.
+ */
+export function nodeCalls<const N extends Record<string, ExtensionNode>>(
+  extensions: readonly InstalledExtension[],
+  extension: string,
+  nodes: N,
+): { readonly [K in keyof N]: NodeCall<N[K]> } {
+  const installed = extensions.find((each) => each.slug === extension);
+  const calls = Object.entries(nodes).map(([name, node]) => {
+    const slug = Object.entries(installed?.nodes ?? {}).find(([, each]) => each === node)?.[0];
+    return [
+      name,
+      (input: unknown) => runNode(extensions, extension, slug ?? name, input, lent),
+    ] as const;
+  });
+  // Each entry is the call of the node of its key: what `NodeCall` says of it.
+  return Object.fromEntries(calls) as { readonly [K in keyof N]: NodeCall<N[K]> };
 }

@@ -1,31 +1,33 @@
-import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
+import type { Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
 import {
   Code,
   Database,
+  GitFork,
   Globe,
   Group,
   Hourglass,
-  KeyRound,
+  Layers,
   Lock,
   type LucideIcon,
   Moon,
   OctagonX,
+  CornerDownLeft,
   Plus,
   Puzzle,
   Repeat,
+  RotateCw,
   Search,
   Send,
   Shield,
-  ShieldCheck,
   Split,
   SquareFunction,
   Type,
-  UserRound,
   Workflow,
 } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -36,17 +38,17 @@ import { useTranslation, Trans } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { CodeText } from "#src/components/code-text";
+import { type KnownNode, useDescribed } from "#src/components/extension-nodes/known-nodes";
 import { FormError } from "#src/components/form";
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
-import { describe } from "#src/components/organigram/outline-words";
 import { writeFailed } from "#src/components/organigram/part-settings";
 import type { KnownTable } from "#src/components/organigram/part-values";
 import type { AddPreview } from "#src/components/organigram/use-visual-edits";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
@@ -70,13 +72,11 @@ export interface KnownEvent extends Imported {
 }
 
 /**
- * A workflow of the application another one launches (V3-ajouter-etape): one that starts on an
- * event, launched by emitting it, as ADR 0019 says of « lancer sans attendre ».
+ * A workflow of the application another one launches (V3-ajouter-etape, ST-13): any other, however
+ * it starts, launched directly by its slug and without waiting for its end.
  */
 export interface KnownWorkflow {
   slug: string;
-  /** The event it starts on. */
-  event: KnownEvent;
 }
 
 /**
@@ -92,28 +92,6 @@ export interface KnownFunctionStep extends Imported {
   path?: string;
 }
 
-/**
- * A node of a module of the project (ADR 0051): `hash-password` of `neithly-com--basic-auth`, its
- * name and what it does in the language shown, its category, and the fields of its input.
- */
-export interface KnownNode {
-  extension: string;
-  slug: string;
-  label: string;
-  does: string;
-  category: string;
-  icon?: string;
-  fields: readonly { name: string; type: FieldType }[];
-}
-
-/** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
-const NODE_ICONS: Record<string, LucideIcon> = {
-  "key-round": KeyRound,
-  lock: Lock,
-  "shield-check": ShieldCheck,
-  "user-round": UserRound,
-};
-
 /** The step a node is in the workflow: its name, camelCased (`hashPassword`). */
 const stepOfNode = (node: KnownNode) =>
   node.slug.replaceAll(/-([a-z0-9])/g, (_, next: string) => next.toUpperCase());
@@ -125,13 +103,18 @@ type Kind =
   | "count"
   | "sum"
   | "insert"
+  | "upsert"
   | "update"
   | "delete"
   | "if"
   | "for"
+  | "while"
+  | "switch"
   | "try"
+  | "transaction"
   | "group"
   | "sleep"
+  | "lock"
   | "http"
   | "code"
   | "emit"
@@ -139,6 +122,7 @@ type Kind =
   | "launch"
   | "call"
   | "node"
+  | "return"
   | "fail";
 
 /** The kinds that read or write a row of a table: the menu asks which. */
@@ -148,6 +132,7 @@ const DATABASE: ReadonlySet<Kind> = new Set([
   "count",
   "sum",
   "insert",
+  "upsert",
   "update",
   "delete",
 ]);
@@ -182,7 +167,7 @@ const launching = (workflow: KnownWorkflow): Item => ({
   workflow,
   label: workflow.slug,
   icon: Workflow,
-  does: i18n.t("parts:add.launches", { workflow: workflow.slug, event: workflow.event.name }),
+  does: i18n.t("parts:add.launches", { workflow: workflow.slug }),
   when: i18n.t("parts:add.kinds.launch.when"),
 });
 
@@ -210,7 +195,7 @@ const running = (node: KnownNode): Item => ({
   id: `node:${node.extension}/${node.slug}`,
   node,
   label: node.label,
-  icon: (node.icon && NODE_ICONS[node.icon]) || Puzzle,
+  icon: node.icon,
   does: node.does,
   when: i18n.t("parts:add.kinds.node.when", { extension: node.extension }),
 });
@@ -231,6 +216,7 @@ const NAMED = [
   "count",
   "sum",
   "insert",
+  "upsert",
   "update",
   "delete",
 ] as const;
@@ -242,15 +228,17 @@ const namedOf = (kind: Kind) => {
 
 /**
  * What the menu offers, in the groups of P7: each kind the writer adds, and after « Appels » the
- * workflows and the functions of the project, found by their name. A transaction: not yet, the
- * writer does not add one.
+ * workflows and the functions of the project, found by their name.
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
-  { id: "data", kinds: ["read", "list", "count", "sum", "insert", "update", "delete"] },
-  { id: "control", kinds: ["if", "for", "try", "group", "sleep"] },
+  { id: "data", kinds: ["read", "list", "count", "sum", "insert", "upsert", "update", "delete"] },
+  {
+    id: "control",
+    kinds: ["if", "switch", "for", "while", "try", "transaction", "lock", "group", "sleep"],
+  },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
-  { id: "end", kinds: ["fail"] },
+  { id: "end", kinds: ["return", "fail"] },
 ];
 
 const ICONS: Record<Kind, LucideIcon> = {
@@ -259,11 +247,16 @@ const ICONS: Record<Kind, LucideIcon> = {
   count: Database,
   sum: Database,
   insert: Database,
+  upsert: Database,
   update: Database,
   delete: Database,
   if: Split,
   for: Repeat,
+  while: RotateCw,
+  switch: GitFork,
   try: Shield,
+  transaction: Layers,
+  lock: Lock,
   group: Group,
   sleep: Moon,
   http: Globe,
@@ -273,6 +266,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   node: Puzzle,
   emit: Send,
   wait: Hourglass,
+  return: CornerDownLeft,
   fail: OctagonX,
 };
 
@@ -284,6 +278,31 @@ const itemOf = (kind: Kind): Item => ({
   does: i18n.t(`parts:add.kinds.${kind}.does`),
   when: i18n.t(`parts:add.kinds.${kind}.when`),
 });
+
+/** Words no variable can be named: a table of `classes` keeps `row`. */
+const RESERVED = new Set(
+  "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield".split(
+    " ",
+  ),
+);
+
+/**
+ * What one row of a table is called, from the table's name: `order_lines` gives `orderLine`.
+ * English plurals only, as far as their common endings go; none where no name comes out of it.
+ */
+export function rowOf(table: string) {
+  const [first = "", ...rest] = table.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const name = [
+    first.charAt(0).toLowerCase() + first.slice(1),
+    ...rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
+  ]
+    .join("")
+    .replace(/(?<!^mov|^cook|^ser|^spec|Mov|Cook|Ser|Spec)ies$/, "y")
+    .replace(/([Cc]ache|[Nn]iche)s$/, "$1")
+    .replace(/(ss|[^aeiou]us|x|ch|sh)es$/, "$1")
+    .replace(/(?<![siu]|[Ss]erie|[Ss]pecie)s$|(?<=[aeo]u)s$/, "");
+  return /^[A-Za-z]/.test(name) && !RESERVED.has(name) ? name : undefined;
+}
 
 /**
  * The part a kind adds, before it is named: what the writer needs, each value one the drawer then
@@ -305,11 +324,16 @@ function partOf(
     case "read":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "row", does: "read", table: row };
+        : { kind: "step", name: rowOf(table?.name ?? "") ?? "row", does: "read", table: row };
     case "insert":
       return typeof row === "string"
         ? row
         : { kind: "step", name: "insertRow", does: "insert", table: row };
+    // An insert whose row, when its key is taken, is updated instead (#921).
+    case "upsert":
+      return typeof row === "string"
+        ? row
+        : { kind: "step", name: "saveRow", does: "insert", table: row, upsert: true };
     case "update":
       return typeof row === "string"
         ? row
@@ -317,7 +341,12 @@ function partOf(
     case "list":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "rows", does: "list", table: row };
+        : {
+            kind: "step",
+            name: `${rowOf(table?.name ?? "") ?? "row"}List`,
+            does: "list",
+            table: row,
+          };
     case "count":
       return typeof row === "string"
         ? row
@@ -345,8 +374,20 @@ function partOf(
       return { kind: "if", condition: "true" };
     case "for":
       return { kind: "for", item: "item", over: "[]" };
+    // Never true to start with: a loop that holds from the first turn would never end, and the
+    // run with it, before its condition is changed.
+    case "while":
+      return { kind: "while", condition: "false" };
+    // `switch (true)`, as `if (true)`: what it looks at is the first thing changed.
+    case "switch":
+      return { kind: "switch", subject: "true" };
     case "try":
       return { kind: "try" };
+    case "transaction":
+      return { kind: "transaction", key: "save" };
+    // No value: the writer waits on a row read before, or a field of the input, that the code has.
+    case "lock":
+      return { kind: "lock", scope: "items" };
     case "group":
       return { kind: "group", key: "group" };
     case "sleep":
@@ -361,10 +402,10 @@ function partOf(
       return typeof imported === "string"
         ? imported
         : { kind: "wait", key: "waitForEvent", event: imported };
-    // The event it starts on, emitted: what the emission sends is its input.
+    // Its input is what the part sends: its drawer gives it field by field.
     case "launch":
       return workflow
-        ? { kind: "emit", event: { local: workflow.event.local, from: workflow.event.from } }
+        ? { kind: "launch", workflow: workflow.slug }
         : i18n.t("parts:add.no.workflow");
     case "call":
       return step
@@ -383,13 +424,19 @@ function partOf(
             does: "node",
             extension: node.extension,
             node: node.slug,
+            ...(node.call ? { call: node.call } : {}),
             fields: node.fields,
           }
         : i18n.t("parts:add.no.node");
+    case "return":
+      return { kind: "return" };
     case "fail":
-      return { kind: "fail", status: 500, message: "Failed" };
+      return { kind: "fail", status: 400, message: "Failed" };
   }
 }
+
+/** The longest word the filter reads in the names only: « if », « for », « try ». */
+const SHORT_WORD = 3;
 
 /** The name a part takes, shown under its preview. */
 function nameOf(part: NewPart) {
@@ -399,6 +446,7 @@ function nameOf(part: NewPart) {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
@@ -473,7 +521,7 @@ const CREATED_READ_MS = 15_000;
 
 /** A row of the preview, as the pile draws it: its icon, its key, its type, what it does. */
 function PreviewRow({ node, added = false }: { node: OutlineNode; added?: boolean }) {
-  const { icon: Icon, type, title, detail } = describe(node);
+  const { icon: Icon, type, title, detail } = useDescribed(node);
   const keyed = "key" in node;
   return (
     <div
@@ -517,18 +565,15 @@ function Choice({
       <label htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </label>
-      <Select
+      <Combobox
         id={id}
         value={value}
-        onChange={(change) => onChange(change.target.value)}
-        className="h-7 w-auto font-mono text-xs"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </Select>
+        mono
+        options={options.map((option) => ({ value: option }))}
+        onValueChange={onChange}
+        className="h-7 text-xs"
+        wrapperClassName="w-48"
+      />
       {create}
     </div>
   );
@@ -841,6 +886,21 @@ export function AddPartMenu({
   // looking for « Émettre » gets the kind, its event chosen in its preview). Only those found are
   // written to preview, and only those that go here.
   const words = folded(query.trim());
+  // « If » must not offer Switch, Try, Transaction or HTTP call because their description holds
+  // « if »: a short word is read in the names, and in the descriptions only when no name holds it.
+  // A longer one still reads what the nodes do (« pause », « étape de »).
+  const readsWhatItDoes = useMemo(
+    () =>
+      words !== "" &&
+      (words.length > SHORT_WORD ||
+        !catalogue.some((group) => group.items.some((item) => folded(item.label).includes(words)))),
+    [catalogue, words],
+  );
+  const matches = useCallback(
+    (item: Item) =>
+      folded(readsWhatItDoes ? `${item.label} ${item.does}` : item.label).includes(words),
+    [readsWhatItDoes, words],
+  );
   const named = useMemo(() => {
     const items = new Map<string, Item[]>();
     const offers = new Map<string, Offer>();
@@ -849,7 +909,7 @@ export function AddPartMenu({
       for (const item of group.items) {
         const label = namedOf(item.kind);
         if (!label) continue;
-        const kindFound = folded(`${item.label} ${item.does}`).includes(words);
+        const kindFound = matches(item);
         const found: Item[] = [];
         const ones: Item[] =
           needOf(item.kind) === "event"
@@ -870,9 +930,21 @@ export function AddPartMenu({
       }
     }
     return { items, offers };
-  }, [words, catalogue, events, tables, event, table, workflow, step, preview]);
+  }, [words, catalogue, events, tables, event, table, workflow, step, preview, matches]);
   const offerOf = (item: Item) => previews.get(idOf(item)) ?? named.offers.get(idOf(item));
 
+  // How close an item's name is to the words: 0 when it is them, more when only what it does holds
+  // them. The closest comes first, so that Enter adds the node that was typed.
+  const distance = (item: Item) => {
+    if (words === "") return 0;
+    const label = folded(item.label);
+    // An item made for an event or a table is also called by that name.
+    const name = folded(item.event?.name ?? item.table?.name ?? item.label);
+    if (label === words || name === words) return 0;
+    if (label.startsWith(words)) return 1;
+    return label.includes(words) ? 2 : 3;
+  };
+  const closest = (items: readonly Item[]) => Math.min(...items.map(distance));
   // The items that go here, those the field finds.
   const groups = catalogue
     .filter((group) => !group.byName || words !== "")
@@ -881,13 +953,16 @@ export function AddPartMenu({
       items: group.items.flatMap((item) => {
         const found = previews.get(idOf(item));
         const kept =
-          found !== undefined &&
-          !("refused" in found) &&
-          (words === "" || folded(`${item.label} ${item.does}`).includes(words));
+          found !== undefined && !("refused" in found) && (words === "" || matches(item));
         return [...(kept ? [item] : []), ...(named.items.get(idOf(item)) ?? [])];
       }),
     }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      ...group,
+      items: group.items.toSorted((a, b) => distance(a) - distance(b)),
+    }))
+    .toSorted((a, b) => closest(a.items) - closest(b.items));
   const shown = groups.flatMap((group) => group.items);
   const current = shown.find((item) => idOf(item) === active) ?? shown[0];
   const currentPreview = current && offerOf(current);
@@ -1060,7 +1135,8 @@ export function AddPartMenu({
           initialFocus={field}
           // Back to what opened it, while it is still in the page.
           finalFocus={() => (anchor?.isConnected ? anchor : true)}
-          className="flex w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
+          // No taller than the room left on its side: its list and its preview scroll instead.
+          className="flex max-h-(--available-height) w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
         >
           <div className="border-b p-2">
             <label className="flex h-8 items-center gap-2 rounded-lg border border-input px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/14 pointer-coarse:h-11">

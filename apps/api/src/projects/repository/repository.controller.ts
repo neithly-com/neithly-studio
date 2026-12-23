@@ -1,4 +1,5 @@
 import {
+  Delete,
   applyDecorators,
   Body,
   Controller,
@@ -10,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   SerializeOptions,
   StreamableFile,
@@ -34,6 +36,8 @@ import {
   branchProtectionQuerySchema,
   branchProtectionSchema,
   commitConventionSchema,
+  commitDatesQuerySchema,
+  commitDatesSchema,
   createdBranchSchema,
   createRepositorySchema,
   deleteBranchSchema,
@@ -46,6 +50,7 @@ import {
   newBranchSchema,
   remoteSchema,
   replaceTokenSchema,
+  repositoryConnectionSchema,
   repositoryArchiveQuerySchema,
   repositoryErrorSchema,
   repositoryFileQuerySchema,
@@ -67,10 +72,12 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DevService } from "#src/projects/dev/dev.service";
+import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
@@ -186,6 +193,15 @@ export class RepositoryController {
     return this.repositories.linkRemote(projectId, body);
   }
 
+  @Delete("remote")
+  @OnTheRepository()
+  @SerializeOptions({ schema: repositorySchema })
+  @ApiOkResponse({ standardSchema: repositorySchema })
+  @ApiConflictResponse({ description: "The project has no remote", standardSchema: error })
+  unlinkRemote(@Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>) {
+    return this.repositories.unlinkRemote(projectId);
+  }
+
   /** A new token, kept once a fetch with it went through. */
   @Put("token")
   @OnTheRepository()
@@ -232,6 +248,20 @@ export class RepositoryController {
     @Body({ schema: commitConventionSchema }) body: z.output<typeof commitConventionSchema>,
   ) {
     return this.repositories.setCommitConvention(projectId, body);
+  }
+
+  /** Whether the remote answers with the token kept, asked now. */
+  @Get("connection")
+  @OnTheRepository()
+  @SerializeOptions({ schema: repositoryConnectionSchema })
+  @ApiOkResponse({
+    standardSchema: repositoryConnectionSchema.meta({ id: "RepositoryConnection" }),
+  })
+  @ApiConflictResponse({ description: "The project has no remote", standardSchema: error })
+  readRepositoryConnection(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+  ) {
+    return this.repositories.connection(projectId);
   }
 
   @Post("fetch")
@@ -365,8 +395,9 @@ export class RepositoryController {
   updateToolCode(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: updateToolCodeSchema }) body: z.output<typeof updateToolCodeSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.toolCode.update(projectId, body);
+    return this.toolCode.update(projectId, body, commitAuthorOf(request));
   }
 
   @Get("tree")
@@ -402,6 +433,21 @@ export class RepositoryController {
     @Query({ schema: elementIndexQuerySchema }) query: z.output<typeof elementIndexQuerySchema>,
   ) {
     return this.repositories.index(projectId, query.branch);
+  }
+
+  /**
+   * When the commits were made, by full sha: those the repository lacks (a commit an environment
+   * runs that never reached it) are left out. For the date of what each environment runs.
+   */
+  @Get("commit-dates")
+  @OnTheRepository()
+  @SerializeOptions({ schema: commitDatesSchema })
+  @ApiOkResponse({ standardSchema: commitDatesSchema.meta({ id: "CommitDates" }) })
+  readCommitDates(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: commitDatesQuerySchema }) query: z.output<typeof commitDatesQuerySchema>,
+  ) {
+    return this.repositories.commitDates(projectId, query.shas);
   }
 
   /**

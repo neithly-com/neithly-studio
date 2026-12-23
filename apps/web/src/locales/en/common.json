@@ -17,9 +17,10 @@
     "preferences": "Preferences",
     "extensions": "Extensions",
     "guide": "Guide",
-    "people": "People"
+    "people": "People",
+    "account": "Account"
   },
-  "appName": "No-code tool",
+  "appName": "Neithly Studio",
   "upcoming": "Coming soon",
   "actions": {
     "close": "Close",
@@ -58,7 +59,8 @@
     "projectHint": "This project does not exist, or no longer does.",
     "environmentHint": "This environment does not exist, or no longer does.",
     "page": "Page not found",
-    "pageHint": "There is no page here: the link may be old, or the address mistyped."
+    "pageHint": "There is no page here: the link may be old, or the address mistyped.",
+    "workflow": "Workflow not found"
   },
   "words": {
     "project": "Project",
@@ -96,7 +98,8 @@
     "branch": "Branch",
     "state": "State",
     "address": "Address",
-    "detail": "Detail"
+    "detail": "Detail",
+    "required": "Required"
   },
   "groupNamed": "Group {{name}}",
   "noGroup": "No group",
@@ -112,7 +115,6 @@
   "saved": "Saved.",
   "saving": "Saving…",
   "defaultBranch": "default",
-  "branchProtected": "{{branch}} (protected)",
   "creating": "Creating…",
   "labelled": "{{label}}: {{text}}",
   "afterLabel": ": {{text}}",
@@ -130,7 +132,9 @@
     "environment_one": "{{count, number}} environment",
     "environment_other": "{{count, number}} environments",
     "run_one": "{{count, number}} run",
-    "run_other": "{{count, number}} runs"
+    "run_other": "{{count, number}} runs",
+    "call_one": "{{count, number}} call",
+    "call_other": "{{count, number}} calls"
   },
   "yes": "yes",
   "no": "no",
@@ -156,7 +160,9 @@
     "cancelled_one": "{{count, number}} cancelled",
     "cancelled_other": "{{count, number}} cancelled",
     "unfinished_one": "{{count, number}} in progress",
-    "unfinished_other": "{{count, number}} in progress"
+    "unfinished_other": "{{count, number}} in progress",
+    "refused_one": "{{count, number}} refused",
+    "refused_other": "{{count, number}} refused"
   },
   "live": {
     "stop": "Read again every {{seconds}} s: click to stop",
@@ -177,6 +183,18 @@
     "notATime": "“{{value}}”: a time span (30m, 24h, 7d) or a date (2026-11-01).",
     "notADuration": "“{{value}}”: a duration such as >5s, <1m or 2s..10s.",
     "notAnOrder": "“{{value}}”: an order among {{orders}}."
+  },
+  "noWorkflowState": {
+    "heading": "No workflow in {{name}}",
+    "needs": {
+      "workflows": "Workflows say what your application does, step by step.",
+      "runs": "Runs come from workflows.",
+      "events": "Events are emitted and awaited by workflows.",
+      "flow": "The flow links workflows and their events."
+    },
+    "first": "The first one is made in the editor, with the workflow engine.",
+    "deployed": "A workflow created in the editor arrives there once committed, at the next deployment.",
+    "open": "Open the editor"
   },
   "noApiIn": "No API is deployed in {{name}}.",
   "table": {
@@ -201,5 +219,10 @@
     "of": "Differences of {{path}}",
     "added": "added",
     "removed": "removed"
-  }
+  },
+  "combobox": {
+    "noMatch": "Nothing matches “{{query}}”.",
+    "remove": "Remove {{name}}"
+  },
+  "runsAndCalls": "{{runs}} · {{calls}}"
 }

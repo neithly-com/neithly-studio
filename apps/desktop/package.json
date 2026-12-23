@@ -15,7 +15,7 @@
   "scripts": {
     "build": "node build.ts",
     "dev": "pnpm build && electron .",
-    "dist": "pnpm build && electron-builder",
+    "dist": "pnpm build && electron-builder --publish never",
     "lint": "oxlint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

@@ -127,8 +127,8 @@ The tool starts with docker compose, in the same way on the owner's machine and 
 - **The applications are the folders `apps/*` of the repository.** "New application" creates the
   folder from the API model of the project.
   - The tool reads them again on the default branch when a page of the project opens (revision of 7
-    December 2026). A folder is an API if it depends on `@nestjs/core` and on `@repo/workflow`, a
-    site if it depends on `vite`. The others are "Not recognised", with their reason.
+    December 2026). A folder is an API if it depends on `@nestjs/core` and on `@repo/workflow`, or on
+    `@repo/env` while the project has no engine (ADR 0025), a site if it depends on `vite`. The others are "Not recognised", with their reason.
   - It reads them on the branch of Dev too (N3 of the sixth gardening test, 16 December 2026). An
     application made there ran only once it was merged into the default branch, that of Production.
     When the two branches disagree on a folder, that of Dev says what it is. A folder is gone once
@@ -305,3 +305,79 @@ Production have none: they are tested on the deployed application itself, from t
   redeploy it. **A project generated before this setting** does not read it: redeployed, its Dev
   stays closed as long as its code has not taken it up (`apps/api/src/env.ts` and what depends on
   it, like the base of the generator).
+
+## Revision of 22 December 2026
+
+An API of Dev listens on the loopback of the server. The console showed that address and linked the
+documentation at it: from a browser, both name the machine of the visitor. The owner chose between a
+public address opened by hand and none. **Dev has no public address.**
+
+- **Dev is called from the tool only**, by its test mode. The page of an API of Dev says so in place
+  of the address. The other pages do not give it either, and its routes have no `curl` example: copied,
+  it would call the machine of the person who runs it. A program, a webhook or a site calls Staging or Production.
+- **The documentation of an API of Dev is a page of the tool**, for the people signed in:
+  `GET /projects/:projectId/environments/:environmentId/applications/:applicationId/documentation`.
+  The tool reads the OpenAPI document of the API and shows it with its own Swagger UI.
+- **The page the application serves at `/docs` is not relayed.** It would run the code of a project on
+  the origin of the console, with the session of whoever opens it. For the same reason, the policy
+  of the page (CSP) lets it send no request, and it does not offer to try a route.
+
+Rejected: an address with a random code (`/dev/<code>/…`), opened and closed by hand. It would serve a
+webhook or a site made outside the tool, which nobody needs yet, and would ask every installation
+behind an access proxy to let a path through. To be looked at again with the front applications.
+
+## The planned time of a wait cut short (22 December 2026)
+
+"Advance time" wrote over the only time a sleep or a wait had, so a delay of 30 minutes read as over
+in seconds with nothing saying why. The engine keeps it in a nullable column of `wf.steps`,
+`planned_wake_at`, written by "Advance time" alone; no existing row changes, and a project receives
+it with the update of the code of the tool. Approved by the owner with its diagram:
+
+```mermaid
+flowchart LR
+  A["Advance time (test mode)"] --> S["wf.steps: wake_at overwritten"]
+  S --> P["planned_wake_at: keeps the planned time"]
+  P --> C["Console: planned duration, cut short"]
+```
+
+Rejected: computing it from the duration in the code, which the journal does not keep and which a new
+version of the workflow may have changed.
+
+## Revision of 23 December 2026: development is said, never guessed
+
+An application reads a missing `NODE_ENV` as development. Hosted without its Dockerfile and without
+that variable, it opened the test mode and the writing of the data to whoever held its admin key.
+
+- **`ADMIN_TEST_MODE` and `ADMIN_DATA_WRITES` are off while `NODE_ENV` is unset.** They open with
+  `NODE_ENV` at `development` or `test`, or when set to `on`. Dev, which sets both, does not change.
+- **`pnpm dev` says development**, by a file of the application git keeps, `development.env`, read
+  before `.env`. A project receives it with the update of the code of the tool, with no bootstrap to
+  run again.
+
+Rejected: writing it in `.env` by `pnpm bootstrap`, which a project already on a machine would not
+run again, and which is the file people copy to their host. Rejected too: `production` as the default of
+`NODE_ENV`, which would also change what else reads it, in projects whose `dev` script was changed.
+
+## Revision of 23 December 2026: a git user apart from the one that runs the code
+
+Writing a project's repository and speaking to its remote are the executor's work, apart from
+running the project's code: each gets a user of its own.
+
+```mermaid
+flowchart TB
+  API[API: rights, protected branches, sealed token] -->|git operation, with the token| G
+  G[git user of the project: never runs its code] -->|alone writes| R[(repository, WORKSPACES_DIR/.repos/id)]
+  R -->|read only| P[user of the project: Dev, checks, installs]
+  G -->|reads what a job wrote| P
+```
+
+- Each project has two users: `p_…` runs its code and owns its folder, `g_…` owns its repository and
+  runs every git command that writes it or speaks to the remote. They share the group of `p_…`.
+- The repository moves out of the folder of the project, which its code owns and could rename it in.
+- A checkout runs as `p_…`, which only reads the repository.
+- At its first start, the executor makes anew the repositories of the projects made before, from their
+  history, their branches and the address of their remote, and gives them to their git user. A previous
+  version put back afterwards does not find them: the backup of the volume holds them where they were.
+
+Rejected: a single git user for all projects, which would let a flaw of git reached through one
+remote read every repository.

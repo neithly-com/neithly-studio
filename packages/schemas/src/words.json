@@ -13,7 +13,6 @@
     "maxSize": "2 MB at most",
     "base64": "Bytes in base64",
     "email": "An e-mail address",
-    "author": "Your name, for the author",
     "maxRows": "{{max}} rows at most"
   },
   "tags": {
@@ -21,6 +20,13 @@
     "tooMany": "{{max}} tags at most",
     "empty": "An empty tag",
     "twice": "Two identical tags"
+  },
+  "image": {
+    "type": "A PNG, JPEG, WebP or GIF image"
+  },
+  "variables": {
+    "toolName": "The tool sets this variable itself",
+    "value": "A value is expected"
   },
   "applications": {
     "tooMany": "{{max}} applications at most",
@@ -49,7 +55,6 @@
     "pattern": "A regular expression",
     "patternUnreadable": "This regular expression cannot be read",
     "message": "Write a commit message",
-    "author": "Your name, for the author of the commit",
     "files": "Tick at least one file"
   },
   "url": {

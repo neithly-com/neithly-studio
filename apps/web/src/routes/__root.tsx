@@ -14,10 +14,14 @@ import { Toasts } from "#src/components/ui/toasts";
 import { showLanguage } from "#src/i18n/i18n";
 import {
   type EnvironmentSlugs,
+  databaseLink,
+  eventsLink,
   fluxLink,
   homeLink,
+  monitoringLink,
   overviewLink,
   runsLink,
+  accountLink,
   settingsLink,
   useEnvironmentSlugs,
   workflowsLink,
@@ -55,12 +59,14 @@ export const Route = createRootRoute({
 });
 
 /**
- * The page of an invitation is for someone with no account yet: it shows alone, outside the gate
- * and the layout (ADR 0039).
+ * The page of an invitation is for someone with no account yet, and that of a reset link for
+ * someone who cannot sign in: each shows alone, outside the gate and the layout (ADR 0039, 0061).
  */
 function Root() {
   const invitation = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/invitations/"),
+    select: (state) =>
+      state.location.pathname.startsWith("/invitations/") ||
+      state.location.pathname.startsWith("/password-resets/"),
   });
   if (invitation) {
     return (
@@ -208,8 +214,14 @@ function Layout() {
   );
   useShortcut(KEYMAP.home, () => navigate(homeLink()));
   useShortcut(KEYMAP.settings, () => navigate(settingsLink()));
+  useShortcut(KEYMAP.account, () => navigate(accountLink()));
   useEnvironmentShortcut(KEYMAP.overview, environment, (place) => navigate(overviewLink(place)));
   useEnvironmentShortcut(KEYMAP.flux, environment, (place) => navigate(fluxLink(place)));
+  useEnvironmentShortcut(KEYMAP.monitoring, environment, (place) =>
+    navigate(monitoringLink(place)),
+  );
+  useEnvironmentShortcut(KEYMAP.database, environment, (place) => navigate(databaseLink(place)));
+  useEnvironmentShortcut(KEYMAP.events, environment, (place) => navigate(eventsLink(place)));
   useEnvironmentShortcut(KEYMAP.workflows, environment, (place) => navigate(workflowsLink(place)));
   useEnvironmentShortcut(KEYMAP.runs, environment, (place) => navigate(runsLink(place)));
 

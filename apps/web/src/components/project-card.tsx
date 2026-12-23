@@ -1,29 +1,26 @@
-import type { EnvironmentProblem } from "@repo/schemas";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import {
-  ArrowLeftRight,
   CircleAlert,
-  CircleDashed,
+  CircleCheck,
   CircleHelp,
   CodeXml,
-  KeyRound,
   List,
-  Lock,
-  type LucideIcon,
+  LoaderCircle,
   Settings2,
-  Unplug,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
+import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { type EnvironmentSummary, summaryOf } from "#src/components/environment-state";
+import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
-import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
-import { defaultEnvironmentOf } from "#src/lib/environment";
+import { defaultEnvironmentOf, outageOf } from "#src/lib/environment";
 import { formatCount } from "#src/lib/format";
 import {
   overviewLink,
@@ -33,8 +30,7 @@ import {
   projectSettingsLink,
   runsLink,
 } from "#src/lib/links";
-import { usePreference } from "#src/lib/preferences";
-import { useNow } from "#src/lib/time";
+import { projectImageUrl } from "#src/lib/project-images";
 import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -47,8 +43,8 @@ const lineLink =
 
 /**
  * The card of a project on the home page (P2 C of the big test): a banner in its colour, its mark
- * over the edge, its name, its tags, what it is for, a pill per environment, when it was opened
- * here and the ways to its editor, the runs of its Dev and its settings.
+ * over the edge, its name, its tags, what it is for, a pill per environment, when it was last
+ * opened and the ways to its editor, the runs of its Dev and its settings.
  */
 export function ProjectCard({
   project,
@@ -60,19 +56,23 @@ export function ProjectCard({
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const color = project.color ? PLACE_COLOR[project.color] : undefined;
-  const opened = usePreference((preferences) => preferences.opened[project.id]);
+  const bannerUrl = projectImageUrl(project, "banner");
   const dev = defaultEnvironmentOf(project);
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
       <div
         aria-hidden
         className={cn(
-          "relative h-18 shrink-0",
+          "relative h-18 shrink-0 overflow-hidden",
           color ? cn(color.tint, color.text) : "bg-muted text-muted-foreground",
         )}
       >
         {/* A fine dot pattern, in the colour of the project. */}
         <div className="absolute inset-0 bg-[radial-gradient(currentColor_1px,transparent_1.5px)] [background-size:12px_12px] opacity-20" />
+        {/* Its banner image, when it has one, over the colour and the dots. */}
+        {bannerUrl && (
+          <img src={bannerUrl} alt="" className="absolute inset-0 size-full object-cover" />
+        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-4 pb-3">
         {/* Its mark over the edge of the banner, in a ring of the card: a tint alone would let the
@@ -85,9 +85,9 @@ export function ProjectCard({
         </span>
         <Heading className="min-w-0 text-base font-semibold">
           <Link {...projectLink(project.slug)} className={cn(lineLink, textLink, "max-w-full")}>
-            <span className="truncate" title={project.name}>
+            <CutText className="truncate" title={project.name}>
               {project.name}
-            </span>
+            </CutText>
           </Link>
         </Heading>
         {project.tags.length > 0 && (
@@ -96,37 +96,39 @@ export function ProjectCard({
             className="flex min-w-0 flex-wrap gap-1.5"
           >
             {project.tags.map((tag) => (
-              <li
+              <CutText
+                as="li"
                 key={tag}
                 title={tag}
                 className="max-w-full truncate rounded-md border border-primary/25 bg-primary/10 px-1.5 text-xs leading-5 font-medium"
               >
                 {tag}
-              </li>
+              </CutText>
             ))}
           </ul>
         )}
         {project.description !== "" && (
           // Two lines of it: the whole in its tooltip.
-          <p className="line-clamp-2 text-sm text-muted-foreground" title={project.description}>
+          <CutText
+            as="p"
+            className="line-clamp-2 text-sm text-muted-foreground"
+            title={project.description}
+          >
             {project.description}
-          </p>
+          </CutText>
         )}
         {project.environments.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("card.noEnvironment")}</p>
         ) : (
-          <ul
-            aria-label={t("card.environments", { name: project.name })}
-            className="flex min-w-0 flex-wrap gap-1.5"
-          >
-            {project.environments.map((environment) => (
-              <EnvironmentPill key={environment.id} project={project} environment={environment} />
-            ))}
-          </ul>
+          <EnvironmentPills project={project} />
         )}
         <div className="mt-auto flex min-w-0 items-center gap-2 border-t pt-2">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            {opened ? <OpenedAt at={opened} /> : t("card.neverOpened")}
+            {project.lastOpened ? (
+              <LastOpened opened={project.lastOpened} place="card" />
+            ) : (
+              t("card.neverOpened")
+            )}
           </p>
           <div
             role="group"
@@ -161,93 +163,10 @@ export function ProjectCard({
 }
 
 /**
- * A project as a row of the list view of the home page: its mark, its name, its tags, what it is
- * for, a pill per environment and when it was opened here. The quick links of the card stay on the
- * card: a row is for scanning many projects, and its name leads to the page that has them.
- */
-export function ProjectRow({ project }: { project: Project }) {
-  const { t } = useTranslation("projects");
-  const opened = usePreference((preferences) => preferences.opened[project.id]);
-  return (
-    <li className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5">
-      <span className="flex min-w-0 flex-[1_1_12rem] items-center gap-2.5">
-        <ProjectMark project={project} className="size-8 shrink-0 rounded-lg text-sm" />
-        <span className="min-w-0 truncate font-semibold">
-          <Link {...projectLink(project.slug)} className={cn(lineLink, textLink, "max-w-full")}>
-            <span className="truncate" title={project.name}>
-              {project.name}
-            </span>
-          </Link>
-        </span>
-      </span>
-      {project.tags.length > 0 && (
-        <ul
-          aria-label={t("card.tags", { name: project.name })}
-          className="flex min-w-0 flex-wrap gap-1.5"
-        >
-          {project.tags.map((tag) => (
-            <li
-              key={tag}
-              title={tag}
-              className="max-w-full truncate rounded-md border border-primary/25 bg-primary/10 px-1.5 text-xs leading-5 font-medium"
-            >
-              {tag}
-            </li>
-          ))}
-        </ul>
-      )}
-      {project.description !== "" && (
-        <p
-          className="min-w-0 flex-[2_1_14rem] truncate text-sm text-muted-foreground"
-          title={project.description}
-        >
-          {project.description}
-        </p>
-      )}
-      {project.environments.length > 0 && (
-        <ul
-          aria-label={t("card.environments", { name: project.name })}
-          className="flex min-w-0 flex-wrap gap-1.5"
-        >
-          {project.environments.map((environment) => (
-            <EnvironmentPill key={environment.id} project={project} environment={environment} />
-          ))}
-        </ul>
-      )}
-      <p className="shrink-0 text-xs text-muted-foreground">
-        {opened ? <OpenedAt at={opened} /> : t("card.neverOpened")}
-      </p>
-    </li>
-  );
-}
-
-/**
- * When the project was last opened in this browser: « Ouvert il y a 2 heures », « Ouvert le
- * 10/11/2026 18:39:52 », as the viewer reads dates.
- */
-function OpenedAt({ at }: { at: string }) {
-  const { t } = useTranslation("projects");
-  const dates = usePreference((preferences) => preferences.dates);
-  const now = useNow();
-  // Just opened, the clock of the page may still be a few seconds behind: « dans 3 secondes »,
-  // or « maintenant », which beside « Ouvert » would read as open now.
-  if (dates === "relative" && now - Date.parse(at) < 60_000) {
-    return t("card.justOpened");
-  }
-  return (
-    <Trans
-      t={t}
-      i18nKey={dates === "relative" ? "card.openedAgo" : "card.openedOn"}
-      components={{ date: <Time value={at} /> }}
-    />
-  );
-}
-
-/**
  * A way to a page of the project, as an icon: its name in its tooltip, with the project's for a
  * screen reader, among the same links of the other cards.
  */
-function QuickLink({
+export function QuickLink({
   link,
   label,
   project,
@@ -271,13 +190,41 @@ function QuickLink({
   );
 }
 
-/** The icon of what does not answer: the plug of an address with no answer, the key refused… */
-const PROBLEM_ICON: Partial<Record<EnvironmentProblem, LucideIcon>> = {
-  unreachable: Unplug,
-  refused: KeyRound,
-  closed: Lock,
-  mismatch: ArrowLeftRight,
-};
+/** The environments a card shows, at most: Dev, Staging and Production as the project comes. */
+const SHOWN_ENVIRONMENTS = 3;
+
+/**
+ * The environments of a project on one line (feedback p. 3): those it deploys, Local left out
+ * (each person's own), three at most, then « +N » to the page of the project, which shows them
+ * all.
+ */
+function EnvironmentPills({ project }: { project: Project }) {
+  const { t } = useTranslation("projects");
+  const deployed = project.environments.filter((environment) => environment.slug !== "local");
+  const shown = deployed.slice(0, SHOWN_ENVIRONMENTS);
+  const others = deployed.length - shown.length;
+  return (
+    <ul
+      aria-label={t("card.environments", { name: project.name })}
+      className="flex min-w-0 flex-nowrap gap-1.5"
+    >
+      {shown.map((environment) => (
+        <EnvironmentPill key={environment.id} project={project} environment={environment} />
+      ))}
+      {others > 0 && (
+        <li className="shrink-0">
+          <Link
+            {...projectLink(project.slug)}
+            aria-label={t("card.allEnvironments", { count: others, name: project.name })}
+            className="inline-flex min-h-[max(1.5rem,24px)] items-center rounded-full border px-2 text-xs font-medium text-muted-foreground tabular-nums transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+          >
+            +{formatCount(others)}
+          </Link>
+        </li>
+      )}
+    </ul>
+  );
+}
 
 /**
  * An environment on the card of its project: a dot of its colour, its name, and what needs a look
@@ -289,10 +236,17 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
   const { t } = useTranslation(["projects", "common"]);
   const ids = placeOf(project, environment);
   const health = useEnvironmentHealth(ids);
-  const summary = summaryOf(health.data, health.isError);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.isError && outageOf(health.data, false) !== undefined,
+  );
+  const summary = summaryOf(health.data, health.isError, deploying);
   const label = t("common:labelled", { label: environment.name, text: summary.text });
   return (
-    <li className="max-w-full min-w-0">
+    // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
+    // name gives way before a short one, and never past its dot and its mark.
+    <li className="max-w-fit min-w-16 grow basis-0">
       <Link
         {...overviewLink(ids)}
         title={label}
@@ -324,18 +278,25 @@ function SummaryMark({ summary }: { summary: EnvironmentSummary }) {
         >
           {formatCount(summary.failed)}
         </span>
-      ) : null;
-    case "none":
-      return <CircleDashed aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />;
+      ) : (
+        <CircleCheck aria-hidden className="size-3.5 shrink-0 text-status-completed" />
+      );
     case "checking":
-      return null;
+      // Still asked: it turns, then gives way to the state found (feedback p. 3).
+      return (
+        <LoaderCircle
+          aria-hidden
+          className="size-3.5 shrink-0 animate-spin text-muted-foreground"
+        />
+      );
     case "unverified":
-    case "problem": {
-      const Icon =
-        summary.kind === "unverified"
-          ? CircleHelp
-          : ((summary.problem && PROBLEM_ICON[summary.problem]) ?? CircleAlert);
-      return <Icon aria-hidden className="size-3.5 shrink-0 text-status-failed" />;
-    }
+      return <CircleHelp aria-hidden className="size-3.5 shrink-0 text-status-failed" />;
+    case "none":
+    case "problem":
+      return summary.outage ? (
+        <OutageIcon kind={summary.outage} className="size-3.5 shrink-0" />
+      ) : (
+        <CircleAlert aria-hidden className="size-3.5 shrink-0 text-status-failed" />
+      );
   }
 }

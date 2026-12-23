@@ -3,6 +3,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 
 import { Matched } from "#src/components/ui/completion";
+import { CutText } from "#src/components/ui/cut-text";
 import { plain } from "#src/lib/data/query-words";
 import { offsetInField, placeUnder } from "#src/lib/editor/text-offset";
 import { cn } from "#src/lib/utils";
@@ -229,7 +230,7 @@ export function QueryBar<Query extends { q?: string | undefined }>({
         {/* On the first line, however many lines the chips take. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0.5 left-2.5 flex h-6 items-center pointer-coarse:top-0 pointer-coarse:h-11"
+          className="pointer-events-none absolute top-0 left-2.5 flex h-[calc(2rem-2px)] items-center pointer-coarse:h-[calc(2.75rem-2px)]"
         >
           <Search className="size-4 text-muted-foreground" />
         </span>
@@ -243,9 +244,9 @@ export function QueryBar<Query extends { q?: string | undefined }>({
                 key={String(part.key)}
                 className="flex h-6 max-w-full min-w-0 items-center gap-0.5 rounded-md border border-selected-border/60 bg-selected pl-1.5 font-mono text-[0.8rem]"
               >
-                <span className="min-w-0 truncate" title={part.text}>
+                <CutText className="min-w-0 truncate" title={part.text}>
                   {part.text}
-                </span>
+                </CutText>
                 <button
                   type="button"
                   aria-label={t("query.remove", { condition: part.text })}

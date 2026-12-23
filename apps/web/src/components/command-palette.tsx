@@ -10,9 +10,11 @@ import {
   useListProjects,
   useReadElementIndex,
   useReadRepositoryFiles,
+  useReadSession,
 } from "#src/api/generated/api";
 import type { ElementIndex } from "#src/api/generated/api.schemas";
 import { KIND_WORDS } from "#src/components/element-heading";
+import { guideLink } from "#src/components/guide/guide";
 import { LoadError, Loading } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -20,9 +22,13 @@ import { Kbd } from "#src/components/ui/kbd";
 import { menuItem } from "#src/components/ui/menu";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import {
+  accountLink,
+  databaseLink,
+  extensionsLink,
   homeLink,
   isId,
   overviewLink,
+  peopleLink,
   placeOf,
   projectEditorLink,
   projectLink,
@@ -30,6 +36,7 @@ import {
   runsLink,
   settingsLink,
   useEnvironmentSlugs,
+  workflowsLink,
 } from "#src/lib/links";
 import { setPreferences } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
@@ -57,6 +64,14 @@ const ACTIONS = [
 ] as const;
 
 type Element = ElementIndex["elements"][number];
+
+/** The pages of an environment the palette goes to, after its name. */
+const ENVIRONMENT_PAGES = [
+  { name: "dashboard", link: overviewLink },
+  { name: "workflows", link: workflowsLink },
+  { name: "runs", link: runsLink },
+  { name: "database", link: databaseLink },
+] as const;
 
 /** How an element is known: its slug or its name, else the name it is declared as, else its file. */
 function nameOf(element: Element) {
@@ -154,6 +169,7 @@ export function CommandPalette({
   const projects = useListProjects();
   const here = useEnvironmentSlugs();
   const slug = (useParams({ strict: false }) as { project?: string }).project;
+  const admin = useReadSession().data?.account?.role === "admin";
   const current = projects.data?.projects.find(
     (project) => project.slug === slug || project.id === slug,
   );
@@ -175,19 +191,22 @@ export function CommandPalette({
   // The places change with the projects, not with what is typed.
   const places = useMemo<Item[]>(() => {
     const list = projects.data?.projects ?? [];
+    const page = (value: string, label: string, run: () => unknown): Item => ({
+      value,
+      label,
+      hint: t("palette.hints.page"),
+      run,
+    });
+    // The pages of the tool first, then the projects and the pages of their environments.
     const places: Item[] = [
-      {
-        value: "home",
-        label: t("common:nav.projects"),
-        hint: t("palette.hints.page"),
-        run: () => navigate(homeLink()),
-      },
-      {
-        value: "settings",
-        label: t("common:nav.preferences"),
-        hint: t("palette.hints.page"),
-        run: () => navigate(settingsLink()),
-      },
+      page("home", t("common:nav.projects"), () => navigate(homeLink())),
+      ...(admin ? [page("people", t("common:nav.people"), () => navigate(peopleLink()))] : []),
+      page("extensions", t("common:nav.extensions"), () =>
+        navigate(extensionsLink({ project: current?.slug })),
+      ),
+      page("guide", t("common:nav.guide"), () => navigate(guideLink())),
+      page("account", t("common:nav.account"), () => navigate(accountLink())),
+      page("settings", t("common:nav.preferences"), () => navigate(settingsLink())),
     ];
     for (const project of list) {
       places.push({
@@ -199,23 +218,22 @@ export function CommandPalette({
       for (const environment of project.environments) {
         const ids = placeOf(project, environment);
         places.push(
-          {
-            value: `overview:${environment.id}`,
-            label: `${project.name} / ${environment.name}`,
-            hint: t("palette.hints.overview"),
-            run: () => navigate(overviewLink(ids)),
-          },
-          {
-            value: `runs:${environment.id}`,
-            label: t("palette.runsOf", { project: project.name, environment: environment.name }),
-            hint: t("common:nav.runs"),
-            run: () => navigate(runsLink(ids)),
-          },
+          ...ENVIRONMENT_PAGES.map(({ name, link }) =>
+            page(
+              `${name}:${environment.id}`,
+              t("palette.pageOf", {
+                project: project.name,
+                environment: environment.name,
+                page: t(`common:nav.${name}`),
+              }),
+              () => navigate(link(ids)),
+            ),
+          ),
         );
       }
     }
     return places;
-  }, [projects.data, navigate, t]);
+  }, [projects.data, admin, current?.slug, navigate, t]);
 
   // A run id typed, or pasted: its label is what was typed, so that the filter keeps it.
   const typed = query.trim();

@@ -2,6 +2,8 @@ import { Popover } from "@base-ui/react/popover";
 import {
   NEW_COLUMN_TYPES,
   type NewColumnType,
+  type OnDelete,
+  ON_DELETE,
   type TableColumn,
   type TableReference,
 } from "@repo/element-index";
@@ -9,12 +11,13 @@ import { Pencil } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import { ChoiceValues, Target } from "#src/components/table-columns";
+import { ChoiceValues, OnDeleteField, Target } from "#src/components/table-columns";
 import { Button } from "#src/components/ui/button";
 import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { wordsOf } from "#src/lib/data/type-words";
 
 // The popover « Type · <colonne> » of a table's form (#455): the type of a column, picked as
@@ -51,6 +54,7 @@ export interface ColumnTypeChoice {
   type: NewColumnType;
   values?: string[];
   references?: TableReference;
+  onDelete?: OnDelete;
 }
 
 /** The button of a column's type, after its words, and the popover it opens. */
@@ -120,7 +124,12 @@ function TypeForm({
   const now = newTypeOf(column);
   const [type, setType] = useState(now);
   const [values, setValues] = useState(column.values ?? []);
-  const [target, setTarget] = useState("");
+  // Where it points and what a delete does now, as the code says: an action it writes that the
+  // list does not offer reads as « Refuser », and stays unless another is picked.
+  const pointed = tables.find((table) => table.declaredAs === column.references?.table)?.name ?? "";
+  const deleted = ON_DELETE.find((action) => action === column.references?.onDelete) ?? "";
+  const [target, setTarget] = useState(pointed);
+  const [onDelete, setOnDelete] = useState<OnDelete | "">(deleted);
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const references = tables.find((table) => table.name === target);
@@ -130,8 +139,10 @@ function TypeForm({
     now === "enum" &&
     type === "enum" &&
     values.join("\u0000") !== (column.values ?? []).join("\u0000");
+  const relationChanged =
+    now === "relation" && type === "relation" && (target !== pointed || onDelete !== deleted);
   const ready =
-    (type !== now || valuesChanged) &&
+    (type !== now || valuesChanged || relationChanged) &&
     (type !== "enum" || values.length > 0) &&
     (type !== "relation" || references !== undefined);
 
@@ -146,6 +157,7 @@ function TypeForm({
           type,
           ...(type === "enum" ? { values } : {}),
           ...(type === "relation" && references ? { references } : {}),
+          ...(type === "relation" && onDelete !== "" ? { onDelete } : {}),
         }),
       );
     } finally {
@@ -176,6 +188,7 @@ function TypeForm({
         >
           {NEW_COLUMN_TYPES.map((each) => (
             <option key={each} value={each}>
+              <TypeIcon type={each} />
               {wordsOf(each)}
             </option>
           ))}
@@ -190,9 +203,16 @@ function TypeForm({
         (tables.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("column.noTarget")}</p>
         ) : (
-          <div className="text-xs text-muted-foreground">
+          <>
             <Target said={column.name} value={target} tables={tables} onChange={setTarget} />
-          </div>
+            <OnDeleteField
+              said={column.name}
+              value={onDelete}
+              optional={!column.notNull}
+              disabled={disabled}
+              onChange={setOnDelete}
+            />
+          </>
         ))}
       <p className="text-xs text-muted-foreground">
         {now === "enum" && type === "enum" ? t("type.valuesHint") : t("type.hint")}

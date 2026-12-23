@@ -123,7 +123,7 @@ export default function CodeViewEditor({
                   ? i18n.t("values:foldedCode")
                   : i18n.t("values:foldedCount", { held: count }),
               );
-              chip.onclick = onclick;
+              chip.addEventListener("click", onclick);
               return chip;
             },
           }),

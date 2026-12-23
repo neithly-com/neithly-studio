@@ -23,6 +23,7 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { ActivityMenu } from "#src/components/activity-menu";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
 import {
@@ -41,12 +42,19 @@ import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/
 import { FilePane } from "#src/components/file-pane";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
-import { importRewrites, importersOf, ownRewrite } from "#src/components/move-imports";
+import {
+  importersOf,
+  importRewrites,
+  ownRewrite,
+  registrationRewrites,
+} from "#src/components/move-imports";
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import type { CodeError, OpenProblems } from "#src/components/problems/listed";
+import { ProblemsMenu } from "#src/components/problems/problems-menu";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SearchPanel, type SearchRequest } from "#src/components/search-panel";
 import { TestMode } from "#src/components/test-mode/test-mode";
@@ -63,11 +71,14 @@ import {
   LANGUAGE_IDS,
   useDraftsInServer,
   useLanguageServer,
+  useReconnectWhenInstalled,
 } from "#src/components/use-language-server";
+import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
-import { rememberFile } from "#src/lib/preferences";
+import { rememberFile, usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 
 /** What the lower part of the explorer shows: the tree of the files, or the search in them. */
@@ -118,7 +129,7 @@ export function EditorWorkspace({
   branch,
   path,
   at,
-  test = false,
+  test: asked = false,
   migration = false,
   onOpen,
   onClose,
@@ -153,6 +164,9 @@ export function EditorWorkspace({
 }) {
   const { t } = useTranslation(["editor", "common"]);
   const drafts = useListDrafts(project.id, { branch }, { query: { staleTime: 10_000 } });
+  const canWrite = useCanWrite();
+  // The test mode runs and sends: a reader who follows a link to it gets the file.
+  const test = asked && canWrite;
   const queryClient = useQueryClient();
   // A file left while its save is on its way, waits or is to be tried again: its pane is gone,
   // but closing the page would still lose it.
@@ -186,19 +200,24 @@ export function EditorWorkspace({
   const [discards, setDiscards] = useState(0);
   // The errors TypeScript found in each file opened, by branch and path: the explorer marks them
   // and Changements names them before a commit (J35). A file not opened since is not known.
-  const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, number>>(new Map());
-  const errors = new Map(
-    [...errorsBy].flatMap(([key, count]) =>
-      key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), count] as const] : [],
+  const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, CodeError[]>>(new Map());
+  const codeErrors = new Map(
+    [...errorsBy].flatMap(([key, found]) =>
+      key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), found] as const] : [],
     ),
   );
-  const countErrors = (file: string, count: number) =>
+  const errors = new Map([...codeErrors].map(([file, found]) => [file, found.length]));
+  // The problems of the file open, as its pane has them.
+  const [openProblems, setOpenProblems] = useState<OpenProblems>();
+  const takeProblems = (file: string, next: OpenProblems | undefined) =>
+    setOpenProblems((current) => next ?? (current?.path === file ? undefined : current));
+  const countErrors = (file: string, found: CodeError[]) =>
     setErrorsBy((current) => {
       const key = `${branch}\u0000${file}`;
-      if ((current.get(key) ?? 0) === count) return current;
+      if (JSON.stringify(current.get(key) ?? []) === JSON.stringify(found)) return current;
       const next = new Map(current);
-      if (count === 0) next.delete(key);
-      else next.set(key, count);
+      if (found.length === 0) next.delete(key);
+      else next.set(key, found);
       return next;
     });
   const [side, setSide] = useState<Side>("files");
@@ -250,11 +269,14 @@ export function EditorWorkspace({
   const languageServer = useLanguageServer(
     project.id,
     branch,
-    path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    (path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined) ||
+      // Changements asks it about the files of the commit, none opened as it may be.
+      (changes &&
+        (drafts.data?.drafts.some((draft) => LANGUAGE_IDS[languageOf(draft.path)] !== undefined) ??
+          false)),
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
-    shown: path,
-    errors,
+    shown: openProblems?.coded ? path : undefined,
     onErrors: countErrors,
   });
   // From the first file of a guest's application opened (Python, ADR 0032): the language server
@@ -267,14 +289,17 @@ export function EditorWorkspace({
   if (guestFile !== undefined && guestFile !== guestApp) setGuestApp(guestFile);
   const guestServer = useLanguageServer(project.id, branch, guestApp !== undefined, guestApp);
   // The project's linter, from the first file of code opened: its errors are drawn with the type
-  // errors. A branch that has not installed it (no checks yet) simply shows none.
+  // errors. A branch that has not installed it (no checks yet) simply shows none; nor does an
+  // editor whose option « Show the linter's errors » is off (Project settings › Editor).
+  const lint = usePreference((preferences) => preferences.codeLint);
   const lintServer = useLanguageServer(
     project.id,
     branch,
-    path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    lint && path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
     undefined,
     "lint",
   );
+  useReconnectWhenInstalled(project.id, branch, [languageServer, guestServer, lintServer]);
 
   // The folders of a file opened, open in the tree: once per file, so that one can close them.
   const [openedFor, setOpenedFor] = useState(path);
@@ -315,7 +340,7 @@ export function EditorWorkspace({
     ? t("drafts.unread", { reason: repositoryRefusal(drafts.error) })
     : undefined;
   const paneSaysIt = Boolean(path) && !test && drafts.data === undefined;
-  const creationRefused = drafts.data === undefined || protectedBy !== undefined;
+  const creationRefused = drafts.data === undefined || protectedBy !== undefined || !canWrite;
   // Dev, when it runs this branch: each commit deploys it.
   const devHere = project.environments.find(
     (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
@@ -419,7 +444,17 @@ export function EditorWorkspace({
     let imports = 0;
     let files = 0;
     try {
-      const theirs = await importRewrites(project.id, branch, importers.paths, move);
+      const imported = await importRewrites(project.id, branch, importers.paths, move);
+      const theirs = {
+        imports: imported.imports,
+        rewrites: await registrationRewrites(
+          project.id,
+          branch,
+          move,
+          importers.paths,
+          imported.rewrites,
+        ),
+      };
       const ran = await draftQueue(project.id, branch, from).move(async () => {
         const own = await ownRewrite(project.id, branch, move);
         const moved = await moveDraft(project.id, {
@@ -473,19 +508,32 @@ export function EditorWorkspace({
           <div
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
-            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
+            // Two badges of their own beside that of the activity push the breadcrumb out of
+            // a narrow bar: they then keep their icon, their name still said.
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
-            <ChecksStatus projectId={project.id} branch={branch} />
-            <TestsStatus projectId={project.id} branch={branch} />
-            <LockfileStatus projectId={project.id} branch={branch} />
-            <MigrationsStatus
+            <ProblemsMenu
               projectId={project.id}
               branch={branch}
-              asked={migration}
-              onAsked={onMigration}
+              path={path}
+              open={openProblems}
+              codeErrors={codeErrors}
               onOpen={onOpen}
             />
-            {devHere && <DevStatus project={project} environment={devHere} />}
+            <ActivityMenu>
+              <ChecksStatus projectId={project.id} branch={branch} />
+              <TestsStatus projectId={project.id} branch={branch} />
+              <LockfileStatus projectId={project.id} branch={branch} />
+              <MigrationsStatus
+                projectId={project.id}
+                branch={branch}
+                dev={devHere}
+                asked={migration}
+                onAsked={onMigration}
+                onOpen={onOpen}
+              />
+              {devHere && <DevStatus project={project} environment={devHere} />}
+            </ActivityMenu>
           </div>,
           statusSlot,
         )}
@@ -510,17 +558,19 @@ export function EditorWorkspace({
               onBranch={onBranch}
             />
           </div>
-          {protectedBy && (
+          {protectedBy && canWrite && (
             <p className="text-xs">{t("workspace.readOnly", { environment: protectedBy.name })}</p>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={list.length === 0 || protectedBy !== undefined}
-            onClick={() => setChanges(true)}
-          >
-            <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
-          </Button>
+          <WritersOnly>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={list.length === 0 || protectedBy !== undefined}
+              onClick={() => setChanges(true)}
+            >
+              <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
+            </Button>
+          </WritersOnly>
           {drafts.isError && !paneSaysIt && (
             <p className="text-xs text-destructive">{draftsFailed}</p>
           )}
@@ -545,7 +595,7 @@ export function EditorWorkspace({
                 <ChevronsDownUp aria-hidden />
               </IconButton>
             )}
-            {side === "files" && (
+            {side === "files" && canWrite && (
               // It was only in the menu of the right click (test of 2026-12-15, K35), where it stays
               // on a touch screen: a third target of 44 px would cut « Rechercher » off.
               <IconButton
@@ -563,20 +613,22 @@ export function EditorWorkspace({
               </IconButton>
             )}
             {/* Every kind of element, where it was a workflow only (ED-5). */}
-            <MenuRoot>
-              <Menu.Trigger
-                render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
-              >
-                <Plus aria-hidden />
-              </Menu.Trigger>
-              <MenuPopup align="end" sideOffset={4} className="min-w-48">
-                {(["workflow", "function", "event", "table"] as const).map((kind) => (
-                  <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
-                    {t(`create.${kind}`)}
-                  </Menu.Item>
-                ))}
-              </MenuPopup>
-            </MenuRoot>
+            <WritersOnly>
+              <MenuRoot>
+                <Menu.Trigger
+                  render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+                >
+                  <Plus aria-hidden />
+                </Menu.Trigger>
+                <MenuPopup align="end" sideOffset={4} className="min-w-48">
+                  {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                    <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
+                      {t(`create.${kind}`)}
+                    </Menu.Item>
+                  ))}
+                </MenuPopup>
+              </MenuRoot>
+            </WritersOnly>
           </div>
           {/* Both stay mounted: the tree keeps its place, the search its text and its lines. */}
           <Tabs.Panel
@@ -670,7 +722,13 @@ export function EditorWorkspace({
               path={path}
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
-              readOnlyBranch={protectedBy ? t("workspace.protectedBranch") : undefined}
+              readOnlyBranch={
+                !canWrite
+                  ? t("workspace.reader")
+                  : protectedBy
+                    ? t("workspace.protectedBranch")
+                    : undefined
+              }
               languageServer={
                 guestFile === undefined
                   ? { ...languageServer, lint: lintServer.client }
@@ -680,6 +738,7 @@ export function EditorWorkspace({
               onArrived={onArrived}
               onOpen={onOpen}
               onErrors={countErrors}
+              onProblems={takeProblems}
             />
           </PaneLife>
         ) : path ? (
@@ -750,14 +809,15 @@ export function EditorWorkspace({
           drafts={drafts.data}
           open={changes}
           onOpenChange={setChanges}
-          onOpenFile={(file) => {
+          onOpenFile={(file, at) => {
             setChanges(false);
-            onOpen(file);
+            onOpen(file, at);
           }}
           onDiscarded={(file) => {
             if (file === path) setDiscards((count) => count + 1);
           }}
-          typeErrors={errors}
+          languageServer={languageServer.client}
+          typeStatus={languageServer.client ? languageServer.status : undefined}
         />
       )}
       {drafts.data &&

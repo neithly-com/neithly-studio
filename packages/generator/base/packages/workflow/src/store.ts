@@ -10,16 +10,35 @@ import type { EventDefinition, WorkflowDefinition } from "./registry";
 import {
   wfEventOccurrences,
   wfEvents,
+  wfIdempotencyKeys,
   wfRuns,
   wfSteps,
   wfWorkflows,
   wfWorkflowVersions,
 } from "./tables";
+import type { StoredResponse } from "./tables/idempotency-keys";
 import type { Turn } from "./turns";
 import type { WakeUp } from "./wake";
 
 export type RunRow = typeof wfRuns.$inferSelect;
 export type StepRow = typeof wfSteps.$inferSelect;
+/** A key of a workflow run in a request. */
+export interface KeyName {
+  slug: string;
+  /** Who sends it; empty when nothing says who. */
+  scope: string;
+  key: string;
+}
+
+/** What taking a key found. */
+export type KeyClaim =
+  | { kind: "claimed" }
+  | { kind: "gone" }
+  | { kind: "running"; requestHash: string }
+  /** Its writes are committed and no answer is kept yet; `lapsed`: none ever will be. */
+  | { kind: "committed"; requestHash: string; lapsed: boolean }
+  | { kind: "done"; requestHash: string; response: StoredResponse };
+
 export type ClaimedRun = RunRow & { leaseOwner: string };
 
 /** The channel the dispatcher listens on. */
@@ -232,6 +251,12 @@ export interface StepWrite {
   /** The function of the step ran in the transaction of this write. */
   startedWithTransaction?: boolean;
 }
+
+/** What `writeStepHeld` can write: the step of a function, started or done. */
+export type HeldStepWrite = Pick<
+  StepWrite,
+  "status" | "attempts" | "interruptions" | "output" | "error" | "input"
+>;
 
 /**
  * Every statement of the engine. A write of a worker that goes with others takes a transaction in
@@ -681,6 +706,135 @@ export class Store {
     );
   }
 
+  // The idempotency keys of the workflows run in a request.
+
+  /**
+   * Takes the key for the call `holder`: free, expired, or held by a call whose lease is over (the
+   * input, and so its hash, then become those of the new call). Else says what holds it: a call that
+   * runs, or the answer it gave.
+   */
+  async claimKey(
+    key: KeyName,
+    requestHash: string,
+    holder: string,
+    leaseMs: number,
+    ttlMs: number,
+  ): Promise<KeyClaim> {
+    const { rows } = await this.db.execute<{ slug: string }>(sql`
+      insert into wf.idempotency_keys
+        (slug, scope, key, request_hash, state, holder, until, expires_at)
+      values (${key.slug}, ${key.scope}, ${key.key}, ${requestHash}, 'running', ${holder}::uuid,
+        ${clockPlus(leaseMs)}, ${clockPlus(ttlMs)})
+      on conflict (slug, scope, key) do update
+        set request_hash = excluded.request_hash, state = 'running', holder = excluded.holder,
+          until = excluded.until, response = null, created_at = ${CLOCK},
+          expires_at = excluded.expires_at
+        where wf.idempotency_keys.expires_at <= ${CLOCK}
+          or (wf.idempotency_keys.state = 'running' and wf.idempotency_keys.until <= ${CLOCK})
+      returning slug
+    `);
+    if (rows.length > 0) {
+      return { kind: "claimed" };
+    }
+    const [row] = await this.db
+      .select({
+        requestHash: wfIdempotencyKeys.requestHash,
+        state: wfIdempotencyKeys.state,
+        response: wfIdempotencyKeys.response,
+        lapsed: sql<boolean>`coalesce(${wfIdempotencyKeys.until} <= ${CLOCK}, true)`,
+      })
+      .from(wfIdempotencyKeys)
+      .where(
+        and(
+          eq(wfIdempotencyKeys.slug, key.slug),
+          eq(wfIdempotencyKeys.scope, key.scope),
+          eq(wfIdempotencyKeys.key, key.key),
+        ),
+      );
+    // Deleted between the two statements: ask again.
+    if (!row) {
+      return { kind: "gone" };
+    }
+    if (row.state === "committed") {
+      return { kind: "committed", requestHash: row.requestHash, lapsed: row.lapsed };
+    }
+    return row.state === "done" && row.response
+      ? { kind: "done", requestHash: row.requestHash, response: row.response }
+      : { kind: "running", requestHash: row.requestHash };
+  }
+
+  /** Whether the call still held the key, now renewed. */
+  async renewKey({ slug, scope, key }: KeyName, holder: string, leaseMs: number) {
+    const { rows } = await this.db.execute<{ slug: string }>(sql`
+      update wf.idempotency_keys set until = ${clockPlus(leaseMs)}
+      where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+        and state in ('running', 'committed')
+      returning slug
+    `);
+    return rows.length > 0;
+  }
+
+  /**
+   * Marks the key in the transaction of the writes of its call: both are kept, or neither. A call
+   * whose process dies before runs again; one that dies after is not run twice. False when the key
+   * is no longer the call's, whose writes must then not be kept.
+   */
+  async commitKey(tx: WorkflowDb, { slug, scope, key }: KeyName, holder: string) {
+    const { rows } = await tx.execute<{ slug: string }>(sql`
+      update wf.idempotency_keys set state = 'committed'
+      where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+        and state in ('running', 'committed')
+      returning slug
+    `);
+    return rows.length > 0;
+  }
+
+  /** Keeps the answer under the key, for those that come back with it. */
+  async finishKey({ slug, scope, key }: KeyName, holder: string, response: StoredResponse) {
+    await this.db
+      .update(wfIdempotencyKeys)
+      .set({ state: "done", response, until: null })
+      .where(
+        and(
+          eq(wfIdempotencyKeys.slug, slug),
+          eq(wfIdempotencyKeys.scope, scope),
+          eq(wfIdempotencyKeys.key, key),
+          sql`${wfIdempotencyKeys.holder} = ${holder}::uuid`,
+        ),
+      );
+  }
+
+  /** Frees the key, when the call failed in a way that asking again could mend. */
+  async releaseKey({ slug, scope, key }: KeyName, holder: string) {
+    // A call that wrote keeps its key: run again, it would write twice. Nobody waits for it.
+    await this.db.execute(sql`
+      update wf.idempotency_keys set until = ${CLOCK}
+      where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+        and state = 'committed'
+    `);
+    await this.db.execute(
+      sql`delete from wf.idempotency_keys
+        where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+          and state = 'running'`,
+    );
+  }
+
+  /** Deletes the keys whose time is over, at most `limit`. */
+  async deleteExpiredKeys(limit: number) {
+    // Counted in SQL: the raw result of `execute` is a result or a list of them, depending on the
+    // driver's mode, and neither shape types `rowCount` for every driver.
+    const result = await this.db.execute(sql`
+      with gone as (
+        delete from wf.idempotency_keys where (slug, scope, key) in (
+          select slug, scope, key from wf.idempotency_keys where expires_at <= ${CLOCK} limit ${limit}
+        ) returning 1
+      )
+      select count(*)::int as count from gone
+    `);
+    const [first] = Array.isArray(result) ? result : [result];
+    return Number(first?.rows?.[0]?.count ?? 0);
+  }
+
   /** Gives the run back until its step `stepKey` is due. */
   async suspend(tx: WorkflowDb, runId: string, status: "sleeping" | "waiting", stepKey: string) {
     // Paused or cancelled while its step ran, it stays so, and nothing wakes it.
@@ -762,7 +916,11 @@ export class Store {
       // After the run: its step is due no later than the run is claimed.
       await tx
         .update(wfSteps)
-        .set({ wakeAt: CLOCK })
+        .set({
+          wakeAt: CLOCK,
+          // Read before the update: the time it was to wake. A retry delay is not kept.
+          plannedWakeAt: sql`case when ${wfSteps.kind} <> 'step' then ${wfSteps.wakeAt} end`,
+        })
         .where(
           and(
             eq(wfSteps.runId, runId),
@@ -881,13 +1039,16 @@ export class Store {
           finishedAt: wfSteps.finishedAt,
           errorName: sql<string | null>`${wfSteps.error}->>'name'`,
           errorMessage: sql<string | null>`left(${wfSteps.error}->>'message', 300)`,
+          caughtIn: sql<string | null>`${wfSteps.error}->>'caughtIn'`,
         })
         .from(wfSteps)
         .where(eq(wfSteps.runId, runId));
       const retried = retriedSteps(
         steps.map((step) => step.key),
         steps
-          .filter((step) => step.kind === "step" && step.status === "failed")
+          // Done again, a step whose failure was caught in a transaction block that committed would
+          // write outside of it.
+          .filter((step) => step.kind === "step" && step.status === "failed" && !step.caughtIn)
           .map((step) => step.key),
       );
       if (!retried) {
@@ -968,6 +1129,57 @@ export class Store {
 
   async loadSteps(runId: string): Promise<StepRow[]> {
     return this.db.select().from(wfSteps).where(eq(wfSteps.runId, runId));
+  }
+
+  /**
+   * What `guard` then `writeStep` do in a transaction, in one statement: the write of a step of
+   * the journal for a run whose lease is held, with the row of the run locked until the commit. A
+   * single statement is atomic, so this is the same guarantee for one round trip instead of four
+   * (begin, guard, write, commit).
+   *
+   * It writes nothing, and returns nothing, when the lease is lost, or, with `onlyRunning`, when
+   * the run is not `running` (paused or cancelled from the admin API). The caller then takes the
+   * long way (`guard`, in a transaction) to know which, and to give the lease back.
+   */
+  async writeStepHeld(
+    runId: string,
+    leaseOwner: string,
+    stepKey: string,
+    write: HeldStepWrite,
+    { onlyRunning = false }: { onlyRunning?: boolean } = {},
+  ): Promise<StepRow | undefined> {
+    const final = FINAL_STEP_STATUSES.has(write.status);
+    // Typed: an untyped literal or parameter in the list of a `select` would be text.
+    const json = (value: Json | undefined) =>
+      value === undefined || value === null
+        ? sql`null::jsonb`
+        : sql`${JSON.stringify(value)}::jsonb`;
+    // Only what the caller gives is updated on a conflict, as in `writeStep`.
+    const set = {
+      status: write.status,
+      ...(write.attempts !== undefined && { attempts: write.attempts }),
+      ...(write.interruptions !== undefined && { interruptions: write.interruptions }),
+      ...(write.input !== undefined && { input: write.input }),
+      ...(write.output !== undefined && { output: write.output }),
+      ...(write.error !== undefined && { error: write.error }),
+      ...(final && { finishedAt: CLOCK }),
+    };
+    // The columns of the table, in its order.
+    const held = sql`select ${runId}::uuid, ${stepKey}::text, 'step'::text, ${write.status}::text,
+      ${write.attempts ?? 0}::int, ${write.interruptions ?? 0}::int, ${json(write.input)},
+      ${json(write.output)}, ${json(write.error)}, null::timestamptz, null::timestamptz, null::uuid,
+      null::jsonb,
+      null::uuid, ${CLOCK}, ${final ? CLOCK : sql`null::timestamptz`}
+      from ${wfRuns}
+      where ${this.holdsLease(runId, leaseOwner)}
+      ${onlyRunning ? sql`and ${wfRuns.status} = 'running'` : sql``}
+      for no key update`;
+    const [row] = await this.db
+      .insert(wfSteps)
+      .select(held)
+      .onConflictDoUpdate({ target: [wfSteps.runId, wfSteps.stepKey], set })
+      .returning();
+    return row;
   }
 
   /**
@@ -1099,6 +1311,43 @@ export class Store {
       throw new Error(`Unknown event: ${event}`);
     }
     return rows[0].id;
+  }
+
+  /**
+   * The events that led to a run, the first first, as the workflows they started: empty for a run
+   * no event started. Read no further than `limit`.
+   */
+  async eventChainOf(db: WorkflowDb, runId: string, limit: number) {
+    const { rows } = await db.execute<{ slug: string }>(sql`
+      with recursive chain (run_id, depth) as (
+        select ${runId}::uuid, 0
+        union all
+        select o.source_run_id, c.depth + 1
+        from chain c
+        join wf.runs r on r.id = c.run_id
+        join wf.event_occurrences o on o.id = r.trigger_occurrence_id
+        where c.depth < ${limit}
+      )
+      select w.slug from chain c
+      join wf.runs r on r.id = c.run_id and r.trigger_occurrence_id is not null
+      join wf.workflows w on w.id = r.workflow_id
+      where c.depth < ${limit}
+      order by c.depth desc
+    `);
+    return rows.map((row) => row.slug);
+  }
+
+  /** Whether an emission of the event would start a run. */
+  async startsRuns(db: WorkflowDb, event: string) {
+    const { rows } = await db.execute<{ found: boolean }>(sql`
+      select exists (
+        select 1 from wf.events e
+        join wf.workflow_versions v on v.trigger_event_id = e.id and v.status = 'active'
+        join wf.workflows w on w.id = v.workflow_id and w.current_version = v.version and w.enabled
+        where e.name = ${event}
+      ) as found
+    `);
+    return rows[0]?.found === true;
   }
 
   /**

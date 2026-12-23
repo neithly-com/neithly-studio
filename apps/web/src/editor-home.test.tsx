@@ -173,7 +173,7 @@ describe("the home of the editor", () => {
     await expect.element(list).toBeVisible();
     // The search field has the focus.
     await userEvent.keyboard("notify");
-    await list.getByRole("option", { name: "feature/notify" }).click();
+    await list.getByRole("option", { name: /^feature\/notify/ }).click();
     await expect
       .poll(() => screen.router.state.location.search)
       .toEqual({
@@ -181,6 +181,35 @@ describe("the home of the editor", () => {
       });
     const other = screen.getByRole("region", { name: "Branche feature/notify" });
     await expect.element(other.getByText("Aucun environnement ne la suit.")).toBeVisible();
+  });
+
+  it("names the file that stops a first application, not the folder of the application", async () => {
+    project = { ...project, applications: [] };
+    worker.use(
+      http.post("*/projects/:projectId/applications", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "file_exists",
+            message: "packages/env/README.md has a draft on main already",
+            said: "packages/env/README.md",
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Nouvelle application" }).click();
+    await screen.getByRole("textbox", { name: "Nom" }).fill("Service");
+    await screen.getByRole("button", { name: "Créer l'application" }).click();
+
+    await expect
+      .element(
+        screen.getByText(
+          "Rien n'est créé : packages/env/README.md existe déjà, ou a été modifié à la main.",
+        ),
+      )
+      .toBeVisible();
   });
 
   it("lists the changes waiting on the branch, opens them in Changements, and opens each file", async () => {
@@ -348,7 +377,9 @@ describe("the home of the editor", () => {
       .getByRole("button", { name: "Nouveau workflow" })
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect.element(dialog.getByText("Dans apps/api/src/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/");
     await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toBeVisible();
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
   });
@@ -481,10 +512,11 @@ describe("the state on the home of the editor", () => {
     dev = deployed(job("dev", "passed", [step("start", "passed")]));
     clock.advance(15_000);
     await expect.element(badge, SOON).not.toBeInTheDocument();
+    await header.getByRole("button", { name: /^Activité/ }).click();
     await expect
-      .element(header.getByRole("button", { name: "Vérifications réussies" }))
+      .element(screen.getByRole("button", { name: /^Vérifications réussies/ }))
       .toBeVisible();
-    await expect.element(header.getByRole("button", { name: /^Tests / })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Tests / })).toBeVisible();
   });
 
   it("says Dev's deploy held for want of its migration, on the home and a file open (L2)", async () => {
@@ -563,7 +595,7 @@ describe("the state on the home of the editor", () => {
       const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
       await expect
         .element(said.getByText(/tant qu'elle est dans la branche, aucun commit ne se déploie/))
-        .toMatchTextContent(`La migration ${RAYON} ne s'applique pas à la base de Dev.`);
+        .toMatchTextContent(`La migration ${RAYON} ne s'applique pas à la base de Dev :`);
       await said.getByRole("button", { name: "Retirer cette migration…" }).click();
       return {
         screen,
@@ -574,7 +606,7 @@ describe("the state on the home of the editor", () => {
 
     it("lists it with those after it, removes them, and follows the deploy", async () => {
       blocking = { failed: RAYON!, migrations: [RAYON!, BACK!], heldBy: null };
-      const { header, removal } = await openRemoval();
+      const { screen, header, removal } = await openRemoval();
       await expect
         .element(removal.getByRole("list", { name: LIST }))
         .toHaveTextContent(`${RAYON}${BACK}`);
@@ -594,7 +626,11 @@ describe("the state on the home of the editor", () => {
         { branch: "main", remove: [RAYON, BACK] },
       ]);
       await expect
-        .element(header.getByRole("button", { name: /^Déploiement de Dev en cours/ }), SOON)
+        .element(header.getByRole("button", { name: /^Activité · \d/ }), SOON)
+        .toBeVisible();
+      await header.getByRole("button", { name: /^Activité/ }).click();
+      await expect
+        .element(screen.getByRole("button", { name: /^Déploiement de Dev en cours/ }))
         .toBeVisible();
     });
 
@@ -687,7 +723,10 @@ describe("the drafts of a branch that is gone (ADR 0019)", () => {
 
     await card.getByRole("button", { name: "Déplacer vers…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Déplacer les brouillons de feature/old" });
-    await dialog.getByRole("combobox", { name: "Vers la branche" }).selectOptions("feature/notify");
+    await dialog.getByRole("button", { name: "Vers la branche" }).click();
+    // The branch is in the folder « feature/ », closed while main is held.
+    await screen.getByRole("option", { name: /^Dossier feature\// }).click();
+    await screen.getByRole("option", { name: /^feature\/notify/ }).click();
     await dialog.getByRole("button", { name: "Déplacer" }).click();
     await expect
       .element(
@@ -724,9 +763,12 @@ describe("the drafts of a branch that is gone (ADR 0019)", () => {
       .getByRole("region", { name: "Brouillons d'une branche disparue" })
       .getByRole("button", { name: "Déplacer vers…" })
       .click();
-    const branch = screen.getByRole("combobox", { name: "Vers la branche" });
-    await expect.element(branch.getByRole("option", { name: "main (protégée)" })).toBeDisabled();
-    await expect.element(branch).toHaveValue("feature/notify");
+    const branch = screen.getByRole("button", { name: "Vers la branche" });
+    await expect.element(branch).toHaveTextContent("feature/notify");
+    await branch.click();
+    await expect
+      .element(screen.getByRole("option", { name: /^main,/ }))
+      .toHaveAttribute("aria-disabled", "true");
   });
 
   it("gives them up once asked, and keeps them when not", async () => {

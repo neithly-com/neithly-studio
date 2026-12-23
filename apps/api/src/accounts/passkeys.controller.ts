@@ -7,13 +7,11 @@ import {
   Get,
   HttpCode,
   Inject,
-  NotFoundException,
   Param,
   Post,
   Req,
   Res,
   SerializeOptions,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
@@ -36,12 +34,13 @@ import {
 import type { z } from "zod";
 
 import { PasskeysService } from "#src/accounts/passkeys.service";
-import { sessionCookie } from "#src/accounts/session-cookie";
-import { ForReaders, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
+import { ForReaders, NoKeys, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { refuse } from "#src/refusals";
 
 /** The account the guard signed the request in with: before the first account, none. */
 function accountOf(request: SignedInRequest): Account {
-  if (!request.account) throw new UnauthorizedException("Sign in first");
+  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
   return request.account;
 }
 
@@ -87,6 +86,7 @@ export class PasskeysController {
 
   @Post("account/passkeys/options")
   @ForReaders()
+  @NoKeys()
   @HttpCode(200)
   @SerializeOptions({ schema: passkeyOptionsSchema })
   @ApiOkResponse({ standardSchema: passkeyOptionsSchema })
@@ -96,6 +96,7 @@ export class PasskeysController {
 
   @Post("account/passkeys")
   @ForReaders()
+  @NoKeys()
   @SerializeOptions({ schema: passkeySchema })
   @ApiCreatedResponse({ standardSchema: passkeySchema.meta({ id: "Passkey" }) })
   @ApiBadRequestResponse({ description: "The passkey did not verify, or its request ended" })
@@ -108,6 +109,7 @@ export class PasskeysController {
 
   @Delete("account/passkeys/:passkeyId")
   @ForReaders()
+  @NoKeys()
   @HttpCode(204)
   @ApiNoContentResponse({ description: "The passkey is removed" })
   @ApiNotFoundResponse({ description: "The account has no such passkey" })
@@ -115,8 +117,8 @@ export class PasskeysController {
     @Param({ schema: passkeyParams }) { passkeyId }: z.output<typeof passkeyParams>,
     @Req() request: SignedInRequest,
   ) {
-    if (!(await this.passkeys.remove(accountOf(request), passkeyId))) {
-      throw new NotFoundException("No such passkey");
+    if (!(await this.passkeys.remove(accountOf(request), passkeyId, agentOf(request)))) {
+      throw refuse.notFound("no_such_passkey", "No such passkey");
     }
   }
 }

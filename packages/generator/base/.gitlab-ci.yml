@@ -1,0 +1,26 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+ci:
+  image: node:26.13.0
+  timeout: 30 minutes
+  variables:
+    TURBO_TELEMETRY_DISABLED: "1"
+  script:
+    # piece:api|database
+    # The containers of `pnpm bootstrap` publish on localhost: Docker runs inside the job, which
+    # needs a privileged runner, as those of gitlab.com are.
+    - curl -fsSL https://get.docker.com | sh
+    - dockerd > /tmp/dockerd.log 2>&1 &
+    - timeout 60 sh -c 'until docker info > /dev/null 2>&1; do sleep 1; done'
+    # end piece:api|database
+    - npm install -g "$(node -p "require('./package.json').packageManager")"
+    - pnpm install
+    - pnpm format:check
+    # piece:api|database
+    # The .env files, the containers and the migrations, as on a developer's machine.
+    - pnpm bootstrap
+    # end piece:api|database
+    - pnpm turbo run lint typecheck test build

@@ -1,0 +1,208 @@
+import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
+
+import {
+  applyDecorators,
+  type CanActivate,
+  createParamDecorator,
+  type ExecutionContext,
+  ForbiddenException,
+  Global,
+  Inject,
+  Injectable,
+  Module,
+  type OnModuleInit,
+  Optional,
+  SetMetadata,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { ApiBearerAuth } from "@nestjs/swagger";
+import { authUsersTable, type Db, type Role, ROLES } from "@repo/db";
+import { eq } from "drizzle-orm";
+
+import { DB } from "#src/database";
+
+/** Read from the table: `Role | null` written here would be `never | null` in a project with no role. */
+type RoleOrNone = (typeof authUsersTable.$inferSelect)["role"];
+
+/** Who calls a route that asks for a signed-in user, as its workflow gets it. */
+export interface CurrentUser {
+  id: string;
+  /** As the sign-in module says it: null when it says none. */
+  name: string | null;
+  role: RoleOrNone;
+}
+
+/** What a sign-in module recognised in a request, and the extension it is part of. */
+interface SignedIn {
+  user: { id: string; [more: string]: unknown };
+  extension: string;
+}
+interface Refused {
+  refused: { status: 401 | 403; message: string };
+}
+
+/** The part of the runtime of the extensions the guard uses (`@repo/extension-sdk/nestjs`). */
+interface ExtensionUsers {
+  signedInOf(request: IncomingMessage): Promise<SignedIn | null>;
+  checkPeople(check: (signedIn: SignedIn) => Promise<{ role: RoleOrNone } | Refused>): void;
+}
+
+/**
+ * The token of that service, by its name: the package is in the project only once an extension is
+ * installed, so nothing is imported from it. Without it no one can sign in, and every call is
+ * refused.
+ */
+const EXTENSION_USERS = Symbol.for("nocode.extension-users");
+
+/** Says on whose behalf the test mode calls a route: by a word of `People.lend`, never by an id. */
+export const TEST_CALLER_HEADER = "x-test-caller";
+
+/** Where the test mode finds who lends it a person: `test.controller.ts` asks for the same symbol. */
+const TEST_CALLERS = Symbol.for("nocode.test-callers");
+
+/** What the project knows of the people who sign in: their role, and whether they are blocked. */
+@Injectable()
+export class People implements OnModuleInit {
+  /** The people the test mode calls a route as, by the word each request carries. */
+  private readonly lent = new Map<string, string>();
+  /** The person each request was lent: `@ForUser()` on a controller and on its route asks twice. */
+  private readonly lentTo = new WeakMap<IncomingMessage, string>();
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Optional() @Inject(EXTENSION_USERS) private readonly extensions?: ExtensionUsers,
+  ) {}
+
+  /** The routes of the extensions that ask for a user follow the same table. */
+  onModuleInit() {
+    this.extensions?.checkPeople((signedIn) => this.check(signedIn));
+  }
+
+  /**
+   * The headers of one request made as a person, without their token, and what ends them. Only the
+   * test mode asks for them, behind its key. The word cannot be guessed, stays in this process and
+   * serves one request: a client that sends the header is no one.
+   */
+  async lend(id: string) {
+    if (!(await this.find(id))) return null;
+    const word = randomUUID();
+    this.lent.set(word, id);
+    return { headers: { [TEST_CALLER_HEADER]: word }, end: () => this.lent.delete(word) };
+  }
+
+  /** Who a request comes from, or why it is refused. */
+  async callerOf(request: IncomingMessage): Promise<CurrentUser | Refused> {
+    const lent = this.lentTo.get(request) ?? this.takeLent(request);
+    if (lent !== undefined) {
+      const person = await this.find(lent);
+      return person ? accessOf(person) : refuse(401, "This route needs a signed-in user");
+    }
+    const signedIn = await this.extensions?.signedInOf(request);
+    return signedIn ? this.check(signedIn) : refuse(401, "This route needs a signed-in user");
+  }
+
+  /** Read at each call, never kept: a role taken away or a person blocked counts at once. */
+  private async check({ user, extension }: SignedIn): Promise<CurrentUser | Refused> {
+    const name = typeof user.name === "string" ? user.name : null;
+    const person = (await this.find(user.id)) ?? (await this.add(user.id, extension, name));
+    // Two modules may give the same id to two people: the first one keeps it.
+    if (person?.provider !== extension) {
+      return refuse(401, "This account comes from another sign-in method");
+    }
+    if (name !== null && name !== person.name && !person.blocked) {
+      await this.db.update(authUsersTable).set({ name }).where(eq(authUsersTable.id, user.id));
+    }
+    return accessOf({ ...person, name: name ?? person.name });
+  }
+
+  /** The person whose word a request carries, which no other request can use from then on. */
+  private takeLent(request: IncomingMessage) {
+    const word = String(request.headers[TEST_CALLER_HEADER]);
+    const lent = this.lent.get(word);
+    if (lent === undefined) return undefined;
+    this.lent.delete(word);
+    this.lentTo.set(request, lent);
+    return lent;
+  }
+
+  private async find(id: string) {
+    const [person] = await this.db.select().from(authUsersTable).where(eq(authUsersTable.id, id));
+    return person;
+  }
+
+  /** At their first call, without a role. Two first calls at once make one row. */
+  private async add(id: string, provider: string, name: string | null) {
+    await this.db.insert(authUsersTable).values({ id, provider, name }).onConflictDoNothing();
+    return this.find(id);
+  }
+}
+
+const refuse = (status: 401 | 403, message: string): Refused => ({ refused: { status, message } });
+
+/** A role taken off the list of the project is none, whoever still has it in the table. */
+const known = (role: RoleOrNone) =>
+  role !== null && (ROLES as readonly string[]).includes(role) ? role : null;
+
+/** A person as a workflow gets them, unless they are blocked. */
+const accessOf = (person: typeof authUsersTable.$inferSelect): CurrentUser | Refused =>
+  person.blocked
+    ? refuse(403, "This account is blocked")
+    : { id: person.id, name: person.name, role: known(person.role) };
+
+type RequestOfUser = IncomingMessage & { currentUser?: CurrentUser };
+
+const ACCEPTED_ROLES = "nocode:accepted-roles";
+
+/** Lets a signed-in person in, if they have one of the roles the route names, when it names some. */
+@Injectable()
+export class UserGuard implements CanActivate {
+  constructor(
+    @Inject(People) private readonly people: People,
+    @Inject(Reflector) private readonly reflector: Reflector,
+  ) {}
+
+  async canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<RequestOfUser>();
+    const caller = await this.people.callerOf(request);
+    if ("refused" in caller) {
+      const { status, message } = caller.refused;
+      throw status === 401 ? new UnauthorizedException(message) : new ForbiddenException(message);
+    }
+    // Those of the route, or of its controller when the route names none.
+    const roles = this.reflector.getAllAndOverride<readonly Role[] | undefined>(ACCEPTED_ROLES, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (roles && (caller.role === null || !roles.includes(caller.role))) {
+      throw new ForbiddenException("This account does not have the role this route needs");
+    }
+    request.currentUser = caller;
+    return true;
+  }
+}
+
+/**
+ * On a route, or on a controller for all of its routes: only a signed-in user gets an answer,
+ * whatever the sign-in module. With `roles`, only one who has any of them.
+ */
+export const ForUser = ({ roles }: { roles?: readonly [Role, ...Role[]] } = {}) =>
+  applyDecorators(SetMetadata(ACCEPTED_ROLES, roles), UseGuards(UserGuard), ApiBearerAuth());
+
+/** The signed-in user of a route marked `@ForUser()`, to give to its workflow. */
+export const Caller = createParamDecorator((_data: undefined, context: ExecutionContext) => {
+  const { currentUser } = context.switchToHttp().getRequest<RequestOfUser>();
+  // Never an empty caller: the route would run as if someone had been checked.
+  if (!currentUser) throw new Error("@Caller() is on a route without @ForUser()");
+  return currentUser;
+});
+
+/** Global: the guard is used by the controllers of every module. */
+@Global()
+@Module({
+  providers: [People, { provide: TEST_CALLERS, useExisting: People }],
+  exports: [People, TEST_CALLERS],
+})
+export class UserAccessModule {}

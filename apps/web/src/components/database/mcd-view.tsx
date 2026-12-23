@@ -5,8 +5,12 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
+import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import {
   BOX_WIDTH,
@@ -101,12 +105,15 @@ function TableBox({
   hovered,
   onHover,
   linked,
+  extension,
 }: {
   placed: PlacedTable;
   hovered: Hovered | undefined;
   onHover: (hovered: Hovered | undefined) => void;
   /** Whether a relation of what is hovered ends in this table. */
   linked: boolean;
+  /** The extension that brought the table, when one did. */
+  extension: string | undefined;
 }) {
   const { t } = useTranslation("database");
   const { table } = placed;
@@ -133,10 +140,16 @@ function TableBox({
         style={{ height: HEADER_HEIGHT }}
       >
         {/* The name alone names the box: its count of columns follows it. */}
-        <h3 id={id} className="truncate font-mono text-sm font-semibold" title={table.name}>
+        <CutText
+          as="h3"
+          id={id}
+          className="truncate font-mono text-sm font-semibold"
+          title={table.name}
+        >
           {table.name}
-        </h3>
-        <span className="shrink-0 text-xs text-muted-foreground">
+        </CutText>
+        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {extension !== undefined && <ExtensionTag id={extension} />}
           {t("schema.columns", { count: table.columns.length })}
         </span>
       </div>
@@ -148,7 +161,8 @@ function TableBox({
           ].filter((key): key is string => key !== false);
           const short = shortType(column.type);
           return (
-            <li
+            <CutText
+              as="li"
               key={column.name}
               onPointerEnter={() => onHover({ table: table.name, column: column.name })}
               className={cn(
@@ -168,26 +182,27 @@ function TableBox({
             >
               <span className="flex w-9 shrink-0 gap-0.5">
                 {keys.map((key) => (
-                  <abbr
-                    key={key}
-                    title={key === "PK" ? t("primaryKey") : t("foreignKey")}
-                    className={cn(
-                      "rounded px-1 font-mono text-[0.625rem] font-semibold no-underline",
-                      key === "PK" ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
-                    )}
-                  >
-                    {key}
-                  </abbr>
+                  <Tooltip key={key} content={key === "PK" ? t("primaryKey") : t("foreignKey")}>
+                    <abbr
+                      className={cn(
+                        "rounded px-1 font-mono text-[0.625rem] font-semibold no-underline",
+                        key === "PK" ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
+                      )}
+                    >
+                      {key}
+                    </abbr>
+                  </Tooltip>
                 ))}
               </span>
               {/* The name has the room first: the type, written short, gives up its own before
                   the name gives any (`created_at` was cut to « c » by its type). The row's title
                   says both in full. */}
               <span className="min-w-0 truncate font-mono">{column.name}</span>
-              <span className="ml-auto min-w-[4ch] shrink-[100] truncate font-mono text-muted-foreground">
-                {short}
+              <span className="ml-auto flex min-w-[4ch] shrink-[100] items-center gap-1 font-mono text-muted-foreground">
+                <TypeIcon type={column.type} className="size-3" />
+                <span className="truncate">{short}</span>
               </span>
-            </li>
+            </CutText>
           );
         })}
       </ul>
@@ -203,10 +218,13 @@ function TableBox({
  */
 export function McdView({
   tables,
+  extensionTables,
   project,
   branch,
 }: {
   tables: readonly AdminTablesTablesItem[];
+  /** The extension that brought each table it did, by table name. */
+  extensionTables: ReadonlyMap<string, string>;
   /** The slug of the project, whose editor the link opens. */
   project: string;
   /** The branch of the environment; its default branch when it follows none. */
@@ -347,6 +365,7 @@ export function McdView({
                 hovered={hovered}
                 onHover={setHovered}
                 linked={linked.has(placed.table.name)}
+                extension={extensionTables.get(placed.table.name)}
               />
             ))}
           </div>

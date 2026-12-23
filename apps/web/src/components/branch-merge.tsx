@@ -12,18 +12,20 @@ import {
 } from "#src/api/generated/api";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
+import { BranchSelect } from "#src/components/branch-select";
+import { ConfirmHeading } from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
+import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { readApplicationsAgain } from "#src/lib/applications-read";
-import { setPreferences, usePreference } from "#src/lib/preferences";
+import { hideToast, showToast } from "#src/lib/toasts";
 
 /** What merging does, by the state of the two branches (the words of the requests of ADR 0029). */
 const EFFECT = wordsOf<BranchComparison["state"]>(
@@ -56,6 +58,21 @@ function refusal(error: unknown) {
   }
 }
 
+/**
+ * The branch proposed to merge into: that of Dev, where work goes back to; from Dev, that of
+ * Staging; else the default one. The first of the list was another work branch, merged into
+ * without being seen (tried on test-nocode).
+ */
+function proposedTarget(project: Project, defaultBranch: string, targets: string[]) {
+  const of = (slug: string) =>
+    project.environments.find((environment) => environment.slug === slug)?.branch;
+  return (
+    [of("dev"), of("staging"), defaultBranch].find(
+      (name) => name != null && targets.includes(name),
+    ) ?? targets[0]
+  );
+}
+
 function typeHint(name: string) {
   const capitals = name.match(/\p{Lu}/gu)?.length ?? 0;
   return capitals === 0
@@ -73,6 +90,7 @@ export function BranchMergeDialog({
   project,
   source,
   branches,
+  defaultBranch,
   open,
   onOpenChange,
   finalFocus,
@@ -81,21 +99,20 @@ export function BranchMergeDialog({
   source: string;
   /** The branches of the repository. */
   branches: string[];
+  defaultBranch: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation(["requests", "editor"]);
+  const { t } = useTranslation(["requests", "editor", "common"]);
   const id = useId();
   const queryClient = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
   const settledFocus = useRef<HTMLButtonElement>(null);
-  const savedAuthor = usePreference((preferences) => preferences.author);
   const targets = branches.filter((name) => name !== source);
   const [chosen, setChosen] = useState<string>();
-  const target = chosen ?? targets[0];
+  const target = chosen ?? proposedTarget(project, defaultBranch, targets);
   const [typed, setTyped] = useState("");
-  const [author, setAuthor] = useState(savedAuthor);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const comparison = useCompareBranches(
@@ -108,7 +125,6 @@ export function BranchMergeDialog({
   const exact = environment === undefined || typed === environment.name;
   const mergeable = compared !== undefined && MERGEABLE.has(compared.state);
   const waits = compared?.unwritten === "writing";
-  const authorMissing = savedAuthor.name.trim() === "" || savedAuthor.email.trim() === "";
   const able = mergeable && !waits && target !== undefined;
 
   const close = (next: boolean) => {
@@ -139,13 +155,11 @@ export function BranchMergeDialog({
           if (!exact || !able || busy || compared === undefined || target === undefined) return;
           setFailure(undefined);
           setBusy(true);
-          setPreferences({ author });
           try {
             await mergeBranches(
               project.id,
               {
                 expected: { source: compared.source.head, target: compared.target.head },
-                author,
               },
               { source, target },
             );
@@ -153,6 +167,13 @@ export function BranchMergeDialog({
             void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
             void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey(project.id) });
             void readApplicationsAgain(queryClient, project.id);
+            // A Dev of the target deploys: its badge shows now, not at its next read.
+            readDevAgain(queryClient, project);
+            showToast("branch-merge", {
+              text: t("merge.done", { source, target }),
+              closeLabel: t("common:actions.close"),
+              onClose: () => hideToast("branch-merge"),
+            });
             setTyped("");
             onOpenChange(false);
           } catch (error) {
@@ -163,28 +184,26 @@ export function BranchMergeDialog({
           }
         }}
       >
-        <Dialog.Title className="text-base font-semibold">
-          {t("branchMerge.title", { source })}
-        </Dialog.Title>
+        <ConfirmHeading
+          title={t("branchMerge.title", { source })}
+          target={source}
+          // Nothing to watch for when the target only moves forward: no warning then.
+          risk={compared?.state === "fast_forward" ? "merge" : "warning"}
+        />
         <Field>
           <FieldLabel htmlFor={`${id}-target`}>{t("branchMerge.target")}</FieldLabel>
-          <Select
+          <BranchSelect
             id={`${id}-target`}
             value={target ?? ""}
-            className="font-mono"
+            names={targets}
+            project={project}
             disabled={targets.length === 0 || busy}
-            onChange={(changed) => {
-              setChosen(changed.target.value);
+            onValueChange={(next) => {
+              setChosen(next);
               setTyped("");
               setFailure(undefined);
             }}
-          >
-            {targets.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </Select>
+          />
         </Field>
         {targets.length === 0 && <Said>{t("branchMerge.alone")}</Said>}
         {target !== undefined && comparison.isPending && (
@@ -228,29 +247,6 @@ export function BranchMergeDialog({
             )}
           </>
         )}
-        {authorMissing && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor={`${id}-name`}>{t("author")}</FieldLabel>
-              <Input
-                id={`${id}-name`}
-                value={author.name}
-                autoComplete="name"
-                onChange={(event) => setAuthor({ ...author, name: event.target.value })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-email`}>{t("email")}</FieldLabel>
-              <Input
-                id={`${id}-email`}
-                type="email"
-                value={author.email}
-                autoComplete="email"
-                onChange={(event) => setAuthor({ ...author, email: event.target.value })}
-              />
-            </Field>
-          </div>
-        )}
         {environment !== undefined && target !== undefined && (
           <Field>
             <FieldLabel htmlFor={`${id}-environment`}>
@@ -276,14 +272,14 @@ export function BranchMergeDialog({
           </Field>
         )}
         {failure !== undefined && <Said>{failure}</Said>}
-        <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+        <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
           </Dialog.Close>
           <Button ref={settledFocus} type="submit" disabled={!exact || !able || busy}>
             <GitMerge aria-hidden /> {busy ? t("merge.merging") : t("merge.action")}
           </Button>
-        </div>
+        </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>
     </DialogShell>

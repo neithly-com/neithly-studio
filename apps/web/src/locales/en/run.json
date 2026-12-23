@@ -149,21 +149,21 @@
     "copyEmission": "Copy the id of the emission received",
     "timedOut": "none: timed out",
     "match": "What the event must contain",
-    "errorTab": "Error",
     "itsError": "Its error",
-    "nothingElse": "The log of the run kept nothing else of this step."
+    "nothingElse": "The log of the run kept nothing else of this step.",
+    "plannedDuration": "Planned duration",
+    "end": "End",
+    "cutByTestMode": "Cut short by the test mode"
   },
   "values": {
     "input": "Input",
     "output": "Output",
-    "sameError": "Error of the run: the same as that of step <code>{{step}}</code>, shown above.",
     "title": "Values of the run",
     "view": "View of the values",
     "parts": "Input, output, error",
     "raw": "Raw response of the API",
     "noInput": "This run received no input.",
-    "error": "Error of the run",
-    "showAgain": "Show it here too"
+    "error": "Error of the run"
   },
   "facts": {
     "atLeast": "at least {{count, number}}",
@@ -239,9 +239,10 @@
     "openWorkflow": "Open the workflow {{workflow}}",
     "inList": "In the list",
     "missing": "Run not found",
-    "back": "Back to the runs",
     "copyId": "Copy the id of the run",
-    "chooseStep": "Choose a step in the timeline to see what it worked on."
+    "chooseStep": "Choose a step in the timeline to see what it worked on.",
+    "seeRuns": "See runs",
+    "missingHint": "{{environment}} has no run with this id, or it was deleted."
   },
   "views": {
     "view": "View of the run",

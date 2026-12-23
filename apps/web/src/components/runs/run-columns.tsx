@@ -3,6 +3,8 @@ import { createColumnHelper } from "@tanstack/react-table";
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
 import { RunStatusLabel } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { type SOURCE_WORDS } from "#src/i18n/source";
 import { layoutFeatures } from "#src/lib/data/table-layout";
@@ -32,6 +34,12 @@ const named = (column: keyof typeof SOURCE_WORDS.runs.columns) => ({
  * with the column of the menus (788 px), fit beside it from 1440 px (793 px, a scroll bar beside
  * the page): the status holds its words but the longest, the workflow a slug of 15 characters.
  */
+/** The tooltip of a workflow named by its name: « name · slug », whole where its cell cuts it. */
+export const titleOf = (slug: string, names: ReadonlyMap<string, string> | undefined) => {
+  const name = names?.get(slug);
+  return name === undefined || name === slug ? slug : `${name} · ${slug}`;
+};
+
 export const RUN_COLUMNS = helper.columns([
   helper.accessor("status", {
     id: "status",
@@ -39,20 +47,27 @@ export const RUN_COLUMNS = helper.columns([
     meta: named("status"),
     // Its word, whole in its tooltip when the column cuts it.
     cell: (info) => (
-      <span title={runStatus(info.getValue()).label}>
+      <CutText title={runStatus(info.getValue()).label}>
         <RunStatusLabel status={info.getValue()} />
-      </span>
+      </CutText>
     ),
   }),
   helper.accessor("workflow", {
     id: "workflow",
     size: 144,
     meta: named("workflow"),
-    cell: (info) => (
-      <span title={info.getValue()} className={MONO}>
-        {info.getValue()}
-      </span>
-    ),
+    // Its name, as the list of the workflows shows it (the table's `names`); its slug in its
+    // tooltip, and in its place for a workflow no longer described.
+    cell: (info) => {
+      const slug = info.getValue();
+      const names = (info.table.options.meta as { names?: ReadonlyMap<string, string> } | undefined)
+        ?.names;
+      return (
+        <Tooltip content={titleOf(slug, names)}>
+          <span>{names?.get(slug) ?? slug}</span>
+        </Tooltip>
+      );
+    },
   }),
   helper.accessor("createdAt", {
     id: "createdAt",
@@ -65,12 +80,12 @@ export const RUN_COLUMNS = helper.columns([
     size: 96,
     meta: named("duration"),
     cell: ({ row }) => (
-      <span
+      <CutText
         className={cn(MONO, row.original.finishedAt === null && "text-muted-foreground")}
         title={row.original.finishedAt === null ? i18n.t("runs:columns.unfinished") : undefined}
       >
         <Elapsed from={row.original.createdAt} to={row.original.finishedAt} />
-      </span>
+      </CutText>
     ),
   }),
   helper.accessor("id", {
@@ -78,9 +93,9 @@ export const RUN_COLUMNS = helper.columns([
     size: 128,
     meta: named("id"),
     cell: (info) => (
-      <code title={info.getValue()} className={cn(MONO, "text-muted-foreground")}>
-        {shortId(info.getValue())}
-      </code>
+      <Tooltip content={info.getValue()}>
+        <code className={cn(MONO, "text-muted-foreground")}>{shortId(info.getValue())}</code>
+      </Tooltip>
     ),
   }),
   helper.accessor("version", {

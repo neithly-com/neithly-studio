@@ -1,4 +1,6 @@
-# Nocode Platform
+# Neithly Studio
+
+**Visual builder. No black box.**
 
 Build backends by drawing workflows, and keep real code.
 
@@ -8,7 +10,7 @@ Build backends by drawing workflows, and keep real code.
 
 ![The editor, with a workflow drawn as a flowchart: it waits for a decision, then approves the order or refunds it](docs/images/editor-flowchart.png)
 
-Nocode Platform is a self-hosted tool. You create a project in the browser, draw its durable
+Neithly Studio is a self-hosted tool. You create a project in the browser, draw its durable
 workflows, declare its tables and events, and watch its runs. Behind each screen there is a plain
 TypeScript repository: NestJS, PostgreSQL and a small workflow engine that lives in your project.
 You can open it in your own editor, change anything, host it anywhere, and stop using the tool
@@ -56,11 +58,11 @@ Which event starts which workflow, drawn by the tool from the ones that run.
 You need Docker. The image holds everything, its database included:
 
 ```bash
-git clone https://github.com/NachtTheFerret/nocode-platform.git
+git clone https://github.com/neithly-com/nocode-platform.git
 cd nocode-platform
-docker build -t nocode .
-docker run -d --name nocode --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v nocode-data:/data nocode
+docker build -t neithly-studio .
+docker run -d --name neithly-studio --restart unless-stopped \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data neithly-studio
 ```
 
 Then open <http://localhost:8080>. To install it on a server, with a domain, HTTPS, updates and
@@ -80,7 +82,7 @@ backups, follow the [installation guide](docs/user/installation.md).
 ## Community
 
 Questions, ideas and bug reports are welcome on the [Discord server](https://discord.gg/fVkY9T5tPs).
-You can also open an [issue](https://github.com/NachtTheFerret/nocode-platform/issues). Never post a
+You can also open an [issue](https://github.com/neithly-com/nocode-platform/issues). Never post a
 password, a token or an API key there.
 
 ## Status

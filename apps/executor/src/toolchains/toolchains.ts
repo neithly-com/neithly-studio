@@ -131,13 +131,26 @@ export class Toolchains {
       await writeFile(join(work, "archive.tar.gz"), archive);
       const unpacked = join(work, "unpacked");
       await mkdir(unpacked);
-      await runCommand("tar", ["-xzf", join(work, "archive.tar.gz"), "-C", unpacked], {
-        cwd: work,
-        timeoutMs: 5 * 60_000,
-      });
+      // Run by root, tar would keep the owners and the modes the archive says, a setuid program
+      // included, which any user could then run as root.
+      await runCommand(
+        "tar",
+        [
+          "--no-same-owner",
+          "--no-same-permissions",
+          "-xzf",
+          join(work, "archive.tar.gz"),
+          "-C",
+          unpacked,
+        ],
+        { cwd: work, timeoutMs: 5 * 60_000 },
+      );
+      await refuseSpecialFiles(unpacked, tool);
       if (!existsSync(join(unpacked, target.bin))) {
         throw new Error(`The archive of ${tool.name} ${tool.version} has no ${target.bin}`);
       }
+      // What the archive put under that name is removed first: a link would be written through.
+      await rm(join(unpacked, DONE), { recursive: true, force: true });
       await writeFile(join(unpacked, DONE), `${tool.name} ${tool.version} ${sha256}\n`);
       await rm(folder, { recursive: true, force: true });
       await rename(unpacked, folder);
@@ -146,6 +159,20 @@ export class Toolchains {
     }
     say?.(`${tool.name} ${tool.version} installed\n`);
     return folder;
+  }
+}
+
+/**
+ * Refuses an archive that holds anything but files, folders and links: root would make the
+ * devices it says.
+ */
+async function refuseSpecialFiles(folder: string, tool: Tool) {
+  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile() || entry.isDirectory() || entry.isSymbolicLink()) continue;
+    throw new Error(
+      `The archive of ${tool.name} ${tool.version} holds ${entry.name}, neither a file, ` +
+        `a folder nor a link: it is not installed`,
+    );
   }
 }
 

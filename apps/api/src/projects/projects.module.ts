@@ -10,7 +10,9 @@ import { BranchProtectionService } from "#src/projects/branches/branch-protectio
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
+import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevController } from "#src/projects/dev/dev.controller";
 import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
@@ -19,6 +21,8 @@ import { ConnectionTestsController } from "#src/projects/environments/connection
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
+import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
+import { PeopleAccessService } from "#src/projects/environments/people-access.service";
 import { RunActionsController } from "#src/projects/environments/run-actions.controller";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
 import { JobsController } from "#src/projects/jobs.controller";
@@ -48,6 +52,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     DevController,
     TestModeController,
     RunActionsController,
+    PeopleAccessController,
     BranchMergesController,
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
@@ -62,6 +67,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     AdminClient,
     EnvironmentHealthService,
     EnvironmentVariablesService,
+    PeopleAccessService,
     ExecutorClient,
     Formatter,
     RepositoryService,
@@ -72,7 +78,9 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     BranchMergesService,
     ToolCodeService,
     DraftsService,
+    PiecesService,
     DevService,
+    DevVariablesService,
     LanguageServerRelay,
     { provide: LOOKUP, useValue: lookup },
   ],

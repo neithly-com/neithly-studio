@@ -9,14 +9,14 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { getReadExtensionSourcesQueryOptions, installExtension } from "#src/api/generated/api";
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
-import { useExtensionsChanged } from "#src/components/extensions/extension-panel";
+import { useExtensionsChanged } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { Combobox } from "#src/components/ui/combobox";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -164,21 +164,20 @@ export function ImportExtensionDialog({
             <>
               <Field>
                 <FieldLabel htmlFor={`${id}-ref`}>{t("importDialog.version")}</FieldLabel>
-                <Select
+                <Combobox
                   id={`${id}-ref`}
                   value={data.ref}
-                  className="font-mono"
-                  onChange={(event) => {
+                  mono
+                  options={refs.map((ref) => ({
+                    value: ref,
+                    label:
+                      ref === data.defaultBranch ? t("importDialog.branch", { branch: ref }) : ref,
+                  }))}
+                  onValueChange={(next) => {
                     setChosen(undefined);
-                    setRead({ repository: data.repository, ref: event.target.value });
+                    setRead({ repository: data.repository, ref: next });
                   }}
-                >
-                  {refs.map((ref) => (
-                    <option key={ref} value={ref}>
-                      {ref === data.defaultBranch ? t("importDialog.branch", { branch: ref }) : ref}
-                    </option>
-                  ))}
-                </Select>
+                />
               </Field>
               {data.extensions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("importDialog.noneFound")}</p>
@@ -283,7 +282,7 @@ export function ImportExtensionDialog({
       )}
 
       <FormError message={refused} />
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -295,7 +294,7 @@ export function ImportExtensionDialog({
               ? t("importDialog.update")
               : t("importDialog.install")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

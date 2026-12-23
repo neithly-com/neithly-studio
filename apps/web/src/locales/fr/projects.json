@@ -2,11 +2,14 @@
   "home": {
     "first": "Créez votre premier projet",
     "create": "Créer un projet",
+    "adminsCreate": "Seul un administrateur peut créer un projet.",
+    "noneGiven": "Aucun projet pour l'instant",
+    "noneGivenHint": "Un administrateur doit vous donner accès à un projet. Il apparaîtra ici dès que ce sera fait.",
     "view": "Affichage des projets",
     "viewCards": "Cartes",
     "viewList": "Liste",
     "search": "Chercher un projet",
-    "filterByTag": "Filtrer par tag",
+    "tags": "Tags",
     "allGroups": "Tous",
     "noMatch": "Aucun projet ne répond à ces filtres. <button>Retirer les filtres</button>",
     "noGroupLabel": "Groupe sans groupe",
@@ -19,22 +22,49 @@
     "projectsCounted_many": "projets",
     "projectsCounted_other": "projets"
   },
+  "list": {
+    "none": "{{name}} : absent de ce projet",
+    "project": "Projet",
+    "opened": "Ouvert",
+    "justNow": "à l'instant",
+    "up": "En ligne",
+    "actions": "Raccourcis",
+    "failures_one": "{{count, number}} échec",
+    "failures_many": "{{count, number}} échecs",
+    "failures_other": "{{count, number}} échecs",
+    "justNowByYou": "à l'instant par vous",
+    "justNowBy": "à l'instant par {{name}}",
+    "lastAt": "<date/>",
+    "openedByYou": "<date/> par vous",
+    "openedBy": "<date/> par {{name}}"
+  },
   "card": {
     "tags": "Tags de {{name}}",
     "noEnvironment": "Aucun environnement : ajoutez-en un sur la page du projet.",
     "environments": "Environnements de {{name}}",
-    "neverOpened": "Pas encore ouvert ici",
+    "allEnvironments_one": "Tous les environnements de {{name}} : {{count, number}} de plus",
+    "allEnvironments_other": "Tous les environnements de {{name}} : {{count, number}} de plus",
+    "allEnvironments_many": "Tous les environnements de {{name}} : {{count, number}} de plus",
+    "neverOpened": "Pas encore ouvert",
     "links": "Raccourcis de {{name}}",
     "runsOf": "Runs de {{name}}",
     "justOpened": "Ouvert à l'instant",
     "linkOf": "{{link}} de {{project}}",
     "openedAgo": "Ouvert <date/>",
-    "openedOn": "Ouvert le <date/>"
+    "openedOn": "Ouvert le <date/>",
+    "justOpenedByYou": "Ouvert à l'instant par vous",
+    "justOpenedBy": "Ouvert à l'instant par {{name}}",
+    "openedAgoByYou": "Ouvert <date/> par vous",
+    "openedAgoBy": "Ouvert <date/> par {{name}}",
+    "openedOnByYou": "Ouvert le <date/> par vous",
+    "openedOnBy": "Ouvert le <date/> par {{name}}"
   },
   "matrix": {
+    "next": "Voir l’environnement suivant",
     "protected": "Environnement protégé",
     "branchOf": "Branche suivie",
     "commit": "Commit",
+    "commitAt": "Commit <sha/> · mis à jour <date/>",
     "title": "Applications et environnements",
     "application": "Application",
     "settingsOf": "Réglages de {{name}}",
@@ -83,19 +113,29 @@
     }
   },
   "banner": {
+    "title": "Bannière",
     "of": "Bannière du projet, {{color}}",
-    "add": "Ajouter une bannière",
-    "change": "Changer la bannière",
-    "remove": "Retirer la bannière"
+    "image": "Image de bannière du projet",
+    "none": "Pas de bannière",
+    "color": "Couleur de la bannière"
+  },
+  "image": {
+    "choose": "Choisir une image",
+    "replace": "Remplacer l'image",
+    "remove": "Retirer l'image",
+    "iconTitle": "Image d'icône",
+    "iconAlt": "Image d'icône du projet",
+    "refusedType": "Seule une image PNG, JPEG, WebP ou GIF est prise.",
+    "refusedSize": "Cette image est trop grande : {{max}} au plus."
   },
   "appearance": {
     "none": "Aucune",
     "color": {
-      "project": "Couleur du projet",
+      "project": "Couleur de l'icône",
       "environment": "Couleur de l'environnement"
     },
     "icon": {
-      "project": "Icône du projet",
+      "project": "Icône",
       "environment": "Icône de l'environnement"
     },
     "colors": {
@@ -165,12 +205,16 @@
     "again": "Pour le recréer, il faudra saisir les clés à nouveau.",
     "tabs": {
       "general": "Général",
-      "editor": "Éditeur",
       "repository": "Dépôt",
-      "label": "Parties des réglages du projet"
+      "label": "Parties des réglages du projet",
+      "update": "Mise à jour"
     },
     "slug": "Identifiant",
-    "slugHint": "L'identifiant ne change plus : il est dans les adresses.",
+    "sections": {
+      "identity": "Identité",
+      "appearance": "Apparence",
+      "about": "Description et rangement"
+    },
     "descriptionPlaceholder": "À quoi sert ce projet, en une phrase.",
     "descriptionHint": "Sur la carte du projet, à l'accueil : deux lignes s'en lisent.",
     "tags": "Tags",
@@ -184,6 +228,7 @@
     "groupHint": "L'accueil range les projets par groupe : un groupe existant, ou un nouveau."
   },
   "applications": {
+    "removalAdmin": "Seul un administrateur retire une application déployée en Production.",
     "count_one": "{{count, number}} application sur {{max}} au plus",
     "count_many": "{{count, number}} applications sur {{max}} au plus",
     "count_other": "{{count, number}} applications sur {{max}} au plus",
@@ -220,7 +265,7 @@
       "name": "Son nom ne peut pas être un identifiant : des minuscules, des chiffres et des tirets, une lettre d'abord, 50 caractères au plus.",
       "no_package": "Pas de package.json : ce dossier n'est pas une application.",
       "not_json": "Son package.json n'est pas un objet JSON.",
-      "neither": "Ni une API (@nestjs/core et @repo/workflow dans ses dépendances), ni un site (vite).",
+      "neither": "Ni une API (@nestjs/core avec @repo/env ou @repo/workflow dans ses dépendances), ni un site (vite).",
       "submodule": "Un sous-module : l'outil ne lit pas son code.",
       "symlink": "Un lien, pas un dossier.",
       "full": "Le projet a déjà 12 applications, le plus que l'outil tient : supprimez-en une qui n'a plus de dossier."
@@ -239,29 +284,21 @@
     "nameTaken": "Ce projet a déjà une application de ce nom.",
     "folderOwned": "Une application du projet a déjà ce dossier.",
     "full": "Le projet a déjà {{max}} applications, le plus que l'outil tient : supprimez-en une qui n'a plus de dossier.",
+    "fileInTheWay": "Rien n'est créé : {{file}} existe déjà, ou a été modifié à la main.",
     "folderDrafts": "apps/{{folder}} est déjà sur la branche {{branch}}, ou y a des brouillons.",
     "refused": "Rien n'est créé : {{reason}}",
     "folderOf": "Déjà le dossier de l'application {{name}}.",
     "folderOnBranch": "apps/{{folder}} est déjà sur la branche {{branch}}.",
-    "hint": "Un dossier de plus dans <code>apps/</code>, en brouillon.",
     "namePlaceholder": "Facturation",
-    "folder": "Dossier <span>dans apps/</span>",
     "folderBack": "Revenir au dossier tiré du nom : apps/{{folder}}",
-    "free": "Libre dans le dépôt",
     "allProtected": "Toutes les branches sont protégées : créez-en une depuis l'éditeur.",
-    "branchHint": "Ses fichiers vont dans les changements de cette branche.",
     "kind": "API ({{framework}})",
     "apiHint": "Workflows, événements et tables, sur NestJS.",
     "extensionHint": "Apportée par l'extension {{framework}}. Les workflows et les événements restent dans les API NestJS.",
     "port": "Port en local",
-    "readingPorts": "Lecture des ports pris…",
-    "noPortTaken": "Aucun n'est pris dans apps/.",
-    "creates": "Crée <code>apps/{{folder}}</code> à partir du modèle d'API du projet. Les fichiers partent dans vos changements ; rien n'est commité tout seul.",
-    "createsFromExtension": "Crée <code>apps/{{folder}}</code> à partir du modèle de l'extension {{framework}}. Les fichiers partent dans vos changements ; rien n'est commité tout seul.",
     "create": "Créer l'application",
-    "portsTaken_one": "{{ports}} est pris",
-    "portsTaken_many": "{{ports}} sont pris",
-    "portsTaken_other": "{{ports}} sont pris"
+    "folder": "Dossier",
+    "portTaken": "Déjà le port de {{name}}."
   },
   "firstStart": {
     "title": "Premier démarrage",
@@ -297,17 +334,9 @@
   "page": {
     "databases": " · une base de données par environnement"
   },
-  "editorViews": {
-    "organigram": "Organigramme",
-    "pile": "Pile",
-    "code": "Code",
-    "title": "Vue par défaut d'un workflow",
-    "hint": "Gardée dans ce navigateur, pour tous les projets : la vue choisie dans l'éditeur la remplace."
-  },
   "new": {
     "fetchFrom": "Récupérer le dépôt {{host}}",
     "fetch": "Récupérer le dépôt",
-    "branchHint": "L'outil fait aussi la branche <code>{{dev}}</code> depuis celle-ci : l'éditeur y travaille, Local et Dev la suivent. Staging suit <code>{{staging}}</code> et Production <code>{{production}}</code> : ils reçoivent le travail de <code>{{dev}}</code> par des demandes de fusion, dans l'outil ou sur le dépôt distant.",
     "remote": "Dépôt distant <optional>(facultatif)</optional>",
     "tryAgain": "Réessayez, ou <settings>créez le dépôt plus tard dans les réglages du projet</settings>.",
     "tokenRefused": "Refusé par le dépôt distant",
@@ -316,21 +345,18 @@
     "writeAndPush": "Écrire le monorepo de départ et le pousser vers {{host}}",
     "write": "Écrire le monorepo de départ",
     "url": "Adresse du dépôt",
-    "emptyUrlHint": "Un dépôt vide, chez n'importe quel hébergeur.",
-    "urlHint": "En https, chez n'importe quel hébergeur : l'outil en reprend toutes les branches.",
+    "emptyUrlHint": "En https, chez n'importe quel hébergeur. Le dépôt doit être vide.",
     "start": "Point de départ du projet",
     "scratch": "Partir de zéro",
-    "scratchHint": "Le code vit sur le serveur d'exécution, avec son propre git. Vous relierez un dépôt plus tard.",
     "link": "Relier un dépôt existant",
-    "linkHint": "Un monorepo créé par l'outil, ou écrit à la main avec ses conventions.",
     "projectAndRepository": "Projet et dépôt",
     "projectRepository": "Dépôt du projet",
     "name": "Nom du projet",
     "namePlaceholder": "Boutique",
     "mainBranch": "Branche principale",
-    "noRemoteHint": "Sans dépôt distant, le code ne vit que sur le serveur d'exécution. Vous pourrez en relier un dans Réglages du projet › Dépôt.",
     "linkAction": "Relier ce dépôt",
     "createRepository": "Créer le dépôt",
-    "create": "Créer le projet"
+    "create": "Créer le projet",
+    "linkUrlHint": "En https, chez n'importe quel hébergeur."
   }
 }

@@ -3,7 +3,8 @@
   "private": true,
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "bin": {
-    "nocode-mcp": "./dist/nocode-mcp.js"
+    "neithly-studio-mcp": "./dist/neithly-studio-mcp.js",
+    "nocode-mcp": "./dist/neithly-studio-mcp.js"
   },
   "type": "module",
   "imports": {
@@ -18,6 +19,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",
     "@repo/element-index": "workspace:*",
+    "cron-parser": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

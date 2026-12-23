@@ -87,7 +87,7 @@ const POSTGRES: {
   },
   {
     match:
-      /^update or delete on table "[^"]+" violates foreign key constraint "[^"]+" on table "([^"]+)"/,
+      /^update or delete on table "[^"]+" violates (?:RESTRICT setting of )?foreign key constraint "[^"]+" on table "([^"]+)"/,
     say: ([, table]) => i18n.t("errors:postgres.pointedBy", { table }),
   },
   {

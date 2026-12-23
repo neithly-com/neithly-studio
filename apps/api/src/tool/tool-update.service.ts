@@ -1,7 +1,8 @@
-import { ConflictException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { TOOL_UPDATE_OUTCOMES, TOOL_UPDATE_STEPS, type ToolUpdate } from "@repo/schemas";
 
 import { type ApiEnv, ENV } from "#src/env";
+import { refuse } from "#src/refusals";
 import { TOOL_FETCH } from "#src/tool/tool-version.service";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -84,19 +85,19 @@ export class ToolUpdateService {
   /** Starts the update: 503 without an updater or while it does not answer, 409 while one runs. */
   async start(): Promise<ToolUpdate> {
     if (!this.updater) {
-      throw new ServiceUnavailableException("No updater is set up beside the tool");
+      throw refuse.unavailable("no_updater", "No updater is set up beside the tool");
     }
     let response: Response;
     try {
       response = await this.call("POST", "/update");
     } catch {
-      throw new ServiceUnavailableException("The updater does not answer");
+      throw refuse.unavailable("updater_silent", "The updater does not answer");
     }
     if (response.status === 409) {
-      throw new ConflictException("An update is already running");
+      throw refuse.conflict("update_running", "An update is already running");
     }
     if (!response.ok) {
-      throw new ServiceUnavailableException("The updater refused the update");
+      throw refuse.unavailable("updater_refused", "The updater refused the update");
     }
     return this.shaped(await response.json());
   }

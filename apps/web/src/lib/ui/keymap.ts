@@ -20,9 +20,14 @@ export const KEYMAP = {
   home: { keys: "g h" },
   overview: { keys: "g o" },
   flux: { keys: "g f" },
+  monitoring: { keys: "g m" },
+  database: { keys: "g d" },
+  events: { keys: "g e" },
   workflows: { keys: "g w" },
   runs: { keys: "g r" },
   settings: { keys: "g s" },
+  account: { keys: "g a" },
+  guideSearch: { keys: "/" },
   next: { keys: "j" },
   previous: { keys: "k" },
   open: { keys: "enter" },
@@ -59,9 +64,14 @@ export const KEYMAP_GROUPS: {
       "home",
       "overview",
       "flux",
+      "monitoring",
+      "database",
+      "events",
       "workflows",
       "runs",
       "settings",
+      "account",
+      "guideSearch",
     ],
   },
   {
@@ -243,7 +253,7 @@ function onKeyDown(event: KeyboardEvent) {
   const sequence = pending && pending.until > now ? [pending.chord, chord] : null;
   // A sequence started goes first: « g r » is not « r », whichever was bound last. Then the
   // latest binding of a single key.
-  const newest = [...bindings].reverse();
+  const newest = [...bindings].toReversed();
   const single = (wanted: string) =>
     newest.find(({ chords }) => chords.length === 1 && chords[0] === wanted);
   // A key with Ctrl and Maj that has no binding of its own is the one without Maj, as before

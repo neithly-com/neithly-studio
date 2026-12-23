@@ -1,7 +1,7 @@
 // pnpm bootstrap: what a fresh clone needs to run. The .env files, with passwords of their own,
 // the containers of Postgres and Valkey, and the migrations. Run again, it keeps what exists.
 // piece:database
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 // end piece:database
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -137,6 +137,57 @@ function withApps(folder: string, example: string, env: string) {
   }
   return next;
 }
+/**
+ * The keys an app needs and nobody has to choose, made once and kept: API_KEY, for its routes
+ * marked `access: key`, its own; and the secrets its extensions ask to generate
+ * (`neithly-studio.extensions.json`), the same in every app that has the extension.
+ */
+// A project made before the rename to Neithly Studio still holds its lock under the old name.
+const OLD_lockFile = join(root, "nocode.extensions.json");
+const currentLockFile = join(root, "neithly-studio.extensions.json");
+const lockFile = existsSync(currentLockFile) ? currentLockFile : OLD_lockFile;
+const lock: {
+  extensions?: Record<
+    string,
+    { apps: string[]; env: { name: string; secret: boolean; generate?: number }[] }
+  >;
+} = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, "utf8")) : {};
+const shared = new Map<string, string>();
+
+const valueIn = (content: string | undefined, name: string) =>
+  new RegExp(`^${name}=(.*)$`, "m").exec(content ?? "")?.[1]?.trim() ?? "";
+
+function withSecrets(folder: string, example: string, env: string) {
+  const app = folder.slice("apps/".length);
+  const wanted: [string, () => string][] = [];
+  if (/^API_KEY=/m.test(example)) wanted.push(["API_KEY", secret]);
+  for (const extension of Object.values(lock.extensions ?? {})) {
+    if (!folder.startsWith("apps/") || !extension.apps.includes(app)) continue;
+    for (const { name, generate } of extension.env) {
+      // The lengths a manifest may ask: the lock is a file anyone may write.
+      if (generate === undefined || generate < 16 || generate > 128) continue;
+      wanted.push([
+        name,
+        () => {
+          const value =
+            shared.get(name) ??
+            [...existing.values()].map((content) => valueIn(content, name)).find(Boolean) ??
+            randomBytes(generate).toString("hex");
+          shared.set(name, value);
+          return value;
+        },
+      ]);
+    }
+  }
+  let next = env;
+  for (const [name, make] of wanted) {
+    if (valueIn(next, name) !== "") continue;
+    const line = `${name}=${make()}`;
+    const empty = new RegExp(`^${name}=.*$`, "m");
+    next = empty.test(next) ? next.replace(empty, () => line) : `${next.trimEnd()}\n${line}\n`;
+  }
+  return next;
+}
 // end piece:api
 
 for (const folder of folders) {
@@ -168,6 +219,11 @@ for (const folder of folders) {
       env = env.replace(ADMIN_KEY, () => `ADMIN_API_KEY=${localKey}`);
       console.log(`Gave ${folder}/.env the key of the admin API of the other apps`);
     }
+    const keyed = withSecrets(folder, example, env);
+    if (keyed !== env) {
+      env = keyed;
+      console.log(`Gave ${folder}/.env the keys it lacked`);
+    }
     const linked = withApps(folder, example, env);
     if (linked !== env) {
       env = linked;
@@ -191,7 +247,7 @@ for (const folder of folders) {
       .replace(/^APP_RO_PASSWORD=.*$/m, () => `APP_RO_PASSWORD=${readOnly}`),
   );
   // piece:api
-  writeFileSync(target, withApps(folder, example, env));
+  writeFileSync(target, withApps(folder, example, withSecrets(folder, example, env)));
   // end piece:api
   // piece:!api
   writeFileSync(target, env);
@@ -200,6 +256,13 @@ for (const folder of folders) {
 }
 
 // piece:database
+// Asked first: without it, `infra:up` ends on the stack trace of a command that failed.
+if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0) {
+  console.error(
+    "Docker does not answer. Start Docker, then run pnpm bootstrap again: it keeps the .env files it wrote.",
+  );
+  process.exit(1);
+}
 const compose =
   "docker compose -f docker/compose.yaml exec -T postgres /docker-entrypoint-initdb.d";
 run("pnpm infra:up");
