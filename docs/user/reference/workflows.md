@@ -64,4 +64,5 @@ A duration is written `300ms`, `5s`, `10m`, `2h` or `7d`.
 | --------------------- | -------------------------------------------------------- |
 | `WorkflowError`       | You throw it to refuse a request: a status and a message |
 | `StepFailedError`     | A step failed after its attempts                         |
+| `StepLimitReached`    | The error of a run stopped past its step limit           |
 | `WorkflowUnavailable` | The workflow takes no new run: cut in the console        |

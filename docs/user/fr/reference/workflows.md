@@ -64,4 +64,5 @@ Une durée s'écrit `300ms`, `5s`, `10m`, `2h` ou `7d`.
 | --------------------- | ---------------------------------------------------------------- |
 | `WorkflowError`       | Vous la levez pour refuser une demande : un statut et un message |
 | `StepFailedError`     | Une étape a échoué après ses essais                              |
+| `StepLimitReached`    | L'erreur d'un run arrêté après sa limite d'étapes                |
 | `WorkflowUnavailable` | Le workflow ne prend plus de run : coupé dans la console         |
