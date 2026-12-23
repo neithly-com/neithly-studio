@@ -9393,7 +9393,43 @@ describe("the Dev of a project", () => {
     expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
   });
 
-  it("writes it on the default branch while Dev has no branch yet, and nothing with no job kept", async () => {
+  it("writes it too when no job of it was kept, as after a restart of the executor (#1192)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    executor.jobsOf.delete(id);
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    const asked = executor.migrations.filter((migration) => migration.projectId === id);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toMatchObject({ branch: "dev", name: "init" });
+  });
+
+  it("writes none in a repository the tool did not make, database or not", async () => {
+    const url = "https://git.example.com/team/imported.git";
+    const token = "a-token-of-the-tests";
+    const { id } = await project({ repository: false });
+    executor.remotes.set(url, { defaultBranch: "main", branches: new Map(), token });
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "remote", remote: { url, token } })
+      .expect(201);
+    await executor.commit(id, {
+      branch: "main",
+      parent: null,
+      message: "feat: our own database",
+      author: { name: "Ada", email: "ada@example.com" },
+      token,
+      changes: [{ path: "packages/db/package.json", content: "{}\n" }],
+    });
+    const environment = await devOf(id);
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations.filter((migration) => migration.projectId === id)).toEqual([]);
+  });
+
+  it("writes it on the default branch while Dev has no branch yet", async () => {
     const { id } = await project();
     const environment = await devOf(id);
     const redeploy = () =>
@@ -9401,15 +9437,7 @@ describe("the Dev of a project", () => {
     const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
     executor.workspaces.get(id)!.branches.delete("dev");
 
-    // A repository the tool never tried to migrate, an imported one say: left as it is.
-    const jobs = executor.jobsOf.get(id)!;
-    executor.jobsOf.delete(id);
-    await redeploy();
-    expect(asked()).toHaveLength(1);
-
-    for (const job of jobs) job.status = "failed";
-    executor.jobsOf.set(id, jobs);
-    executor.workspaces.get(id)!.branches.delete("dev");
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
     await redeploy();
     expect(asked()[1]).toMatchObject({ branch: "main" });
   });
