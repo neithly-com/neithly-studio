@@ -20,15 +20,9 @@ seul run, et non un par heure manquée.
 Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
 aussitôt.
 
-Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte donc ses
-appels. Ses barres les montrent par heure, avec les échecs, à partir d'une API de révision 22. La page
-d'un tel workflow les dessine aussi, en plus grand, avec ses appels et ses échecs des dernières
-24 heures. Son onglet **Runs** liste ses derniers appels refusés ou échoués, avec leur cause
-([Appels de routes](runs.md#route-calls)).
+Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte ses appels par heure, avec les échecs, et sa page liste les derniers appels refusés ou échoués ([Appels de routes](runs.md#route-calls)).
 
-La page d'un workflow montre ses étapes telles que la branche de l'environnement les a, en lecture
-seule : en organigramme, en pile, ou en **Code**, coloré et numéroté. **Ouvrir dans l'éditeur** le
-modifie.
+La page d'un workflow montre ses étapes telles que la branche de l'environnement les a, en lecture seule : organigramme, pile ou **Code**. **Ouvrir dans l'éditeur** le modifie.
 
 ## Les nœuds
 
@@ -64,17 +58,19 @@ ne change, et un appel HTTP sans adresse. Un run qui tourne quand même est coup
 
 ### Appeler un service
 
-Le tiroir d'un **Appel HTTP** a deux modes. **Application du projet** choisit l'**Application**
-qu'il joint, puis une **Route** parmi celles que répondent les workflows de cette application : la
-route donne la méthode, et une route à paramètre (`/invoices/:id`) en demande la valeur. Une
-application dont les routes ne sont pas lues, ou **Écrire un autre chemin…**, demande la méthode et le
-**Chemin**. L'adresse est lue dans la variable `APP_URL_<SLUG>`, que l'outil donne à Dev et que vous
-réglez là où vous hébergez Staging et Production. Une route supprimée ou changée depuis l'écriture de
-l'appel s'affiche telle qu'elle est écrite, sans avertissement : l'appel échoue en 404 à l'exécution.
-**Adresse externe** prend n'importe quelle adresse et une méthode, et ne vérifie rien. Une route de
-l'autre application réservée aux applications demande aussi leur secret, ajouté dans le code
-(`appsHeaders()`). **Nouvel essai** dit combien de fois l'appel est fait : seulement si le serveur est
-en panne ou ne répond pas, jamais sur une erreur 404 ou 422.
+Le tiroir d'un **Appel HTTP** a deux modes.
+
+| Mode                      | Vous donnez                                                                                                                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Application du projet** | L'**Application**, puis une **Route** parmi celles de ses workflows : elle donne la méthode, et demande la valeur d'un paramètre (`/invoices/:id`). Sans la liste, ou avec **Écrire un autre chemin…**, la méthode et le **Chemin** |
+| **Adresse externe**       | N'importe quelle adresse et une méthode. Rien n'est vérifié                                                                                                                                                                         |
+
+| À savoir                          | Règle                                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Adresse d'une application         | La variable `APP_URL_<SLUG>` : l'outil la donne à Dev, vous la réglez là où vous hébergez Staging et Production |
+| Route supprimée ou changée depuis | L'appel s'affiche tel qu'il est écrit, sans avertissement, et échoue en 404 à l'exécution                       |
+| Route réservée aux applications   | Ajoutez leur secret dans le code (`appsHeaders()`)                                                              |
+| **Nouvel essai**                  | Seulement quand le serveur est en panne ou ne répond pas, jamais sur une erreur 404 ou 422                      |
 
 ### Lancer un autre workflow
 
@@ -91,21 +87,15 @@ workflow d’une route dit quand rien n’est renvoyé à l’appelant, et rend 
 
 ### Tout écrire, ou rien
 
-**Transaction** est un bloc, comme **Essayer** : ajoutez-le, puis ajoutez-y des étapes. Si l'une
-échoue, rien de ce que le bloc a écrit ou émis n'est gardé, et l'échec remonte au workflow, ou à
-l'**Essayer** qui entoure le bloc. Pour valider une facture et clore son chantier ensemble, mettez-y les
-deux étapes.
+**Transaction** est un bloc, comme **Essayer**. Si une de ses étapes échoue, rien de ce que le bloc a écrit ou émis n'est gardé, et l'échec remonte au workflow, ou à l'**Essayer** qui l'entoure. Pour valider une facture et clore son chantier ensemble, mettez-y les deux étapes.
 
-- La base attend pendant que le bloc tourne. Il ne contient donc ni **Dormir**, ni **Attendre**, ni
-  **Lancer un workflow**, ni autre transaction : le menu ne les y propose pas, et l'éditeur signale celui
-  qui est écrit dans le code. Pour démarrer quelque chose une fois les écritures gardées, faites
-  **Émettre** un événement par le bloc.
-- Un appel HTTP y est signalé, y compris celui d'une étape d'une fonction ou d'un nœud d'extension :
-  défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
-- Il ne contient pas non plus de **Défaire** : une étape qui échoue défait déjà tout le bloc.
-- Une étape y est essayée une seule fois, quel que soit son nombre d'essais.
-- Dans le code, n'y changez pas une variable déclarée dehors : un run qui reprend après l'échec du bloc
-  n'aurait pas sa valeur. L'éditeur le signale ; rendez plutôt la valeur par le bloc.
+| Dans une Transaction                                                | Règle                                                                                                                                       |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dormir**, **Attendre**, **Lancer un workflow**, autre transaction | Interdits : la base attend pendant que le bloc tourne. Pour démarrer quelque chose une fois les écritures gardées, **Émettre** un événement |
+| Appel HTTP                                                          | Signalé : défaire le bloc ne défait pas l'appel. Faites-le avant ou après                                                                   |
+| **Défaire**                                                         | Interdit : une étape qui échoue défait déjà le bloc                                                                                         |
+| Essais                                                              | Une étape est essayée une seule fois, quel que soit son nombre d'essais                                                                     |
+| Variables déclarées dehors (dans le code)                           | Ne les changez pas : un run repris n'aurait pas la valeur. Rendez-la par le bloc                                                            |
 
 Une étape écrite avec `transactional: true` marche comme avant.
 
@@ -121,22 +111,17 @@ Une étape écrite avec `transactional: true` marche comme avant.
    votre base.
 3. **Choisissez quoi faire en cas d'échec.** Une étape a un nombre d'essais et un délai qui double à
    chaque fois. Après le dernier, l'échec remonte au workflow, sauf si l'étape dit de continuer.
-4. **Deux demandes en même temps.** Un double clic, un client qui réessaie ou deux personnes peuvent
-   lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` avec une
-   demande reçoit la réponse de la première et ne relance rien. Si le serveur s’arrête au milieu de la
-   première, la demande suivante avec sa clé relance le workflow : ce qu’un bloc **Transaction** a
-   écrit n’est jamais écrit deux fois (la demande est refusée en 409 si le bloc avait déjà gardé ses
-   écritures ; de même quand elle échoue après que le bloc les a gardées), mais **en dehors d’une Transaction, ce qui était déjà fait peut l’être deux fois**. Pour deux personnes qui changent la
-   même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
-   le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, ou qui ne doit pas chevaucher une autre, comme la
-   réservation d'un objet à des dates, mettez les étapes dans une **Transaction** et commencez-la par
-   **Attendre son tour** sur ce que les demandes ont en commun (l'objet). Les demandes pour le même
-   objet passent l'une après l'autre, les autres n'attendent pas ; après 10 secondes, une demande
-   reçoit 409, qui veut dire « réessayez ». Le panneau Problèmes le propose en un clic
-   (« Faire attendre la seconde »). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
-   prend une colonne unique. Le panneau Problèmes vous prévient quand il reconnaît ce cas. Il cesse une fois que l'étape verrouille la
-   ligne dont elle dépend (`select … for update`), la revérifie puis écrit, le tout dans une
-   transaction.
+4. **Deux demandes en même temps.** Un double clic, un nouvel envoi ou deux personnes peuvent lancer le même workflow ensemble.
+
+| Cas                                                        | Que faire                                                                                                                                                                                                                   |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| La même demande envoyée deux fois                          | Le client envoie le même en-tête `Idempotency-Key` : il reçoit la première réponse, et rien ne repart                                                                                                                       |
+| Le serveur s'arrête pendant la première                    | La demande suivante avec sa clé relance le workflow. Ce qu'une **Transaction** a écrit n'est jamais écrit deux fois (409 si le bloc avait déjà gardé ses écritures) ; ce qui a été fait **en dehors** peut l'être deux fois |
+| Deux personnes changent la même ligne                      | Modifiez la ligne seulement si elle est encore comme le workflow l'a lue                                                                                                                                                    |
+| Une ligne qui dépend d'un total, ou ne doit pas chevaucher | Une **Transaction** qui commence par **Attendre son tour** sur ce que les demandes ont en commun (l'objet). Les autres n'attendent pas ; après 10 secondes, 409 veut dire « réessayez »                                     |
+| Une ligne qui n'existe qu'une fois (un compte par e-mail)  | Une colonne unique                                                                                                                                                                                                          |
+
+Le panneau Problèmes vous prévient quand il reconnaît un tel cas, et propose la correction (« Faire attendre la seconde »). Il cesse une fois que l'étape verrouille la ligne (`select … for update`), la revérifie puis écrit, le tout dans une transaction.
 
 ## Changer une route
 

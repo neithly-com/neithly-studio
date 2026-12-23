@@ -1,11 +1,6 @@
 import type { LinkOptions } from "@tanstack/react-router";
 
-import {
-  GUIDE_GROUPS,
-  GUIDE_PAGES,
-  isGuidePage,
-  type GuidePage,
-} from "#src/components/guide/guide-pages";
+import { GUIDE_PAGES, isGuidePage, type GuidePage } from "#src/components/guide/guide-pages";
 import { blocksOf, type InternalLinks } from "#src/components/markdown";
 import { i18n } from "#src/i18n/i18n";
 import { SOURCE_LANGUAGE } from "#src/i18n/languages";
@@ -34,6 +29,12 @@ function versionsSource(language: string) {
   const title = i18n.getFixedT(language, "shell")("help.versions.title");
   return `# ${title}\n\n${text.replaceAll(/^(#+) /gm, "#$1 ")}`;
 }
+
+const IMAGES = import.meta.glob<string>("../../../../../docs/user/images/**/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
 
 const sourceOf = (page: GuidePage, language: string) => {
   if (page === "versions") return versionsSource(language);
@@ -66,10 +67,6 @@ export const anchorOf = (heading: string) =>
 const headingsOf = (body: string) =>
   blocksOf(body).flatMap((block) => (block.kind === "heading" ? [block.text] : []));
 
-/** The group of a page, none for the first page. */
-export const groupOf = (page: GuidePage) =>
-  GUIDE_GROUPS.find((group) => (group.pages as readonly string[]).includes(page))?.name;
-
 /** The pages before and after one, in the order of the contents. */
 export function neighboursOf(page: GuidePage) {
   const order: GuidePage[] = ["README", ...GUIDE_PAGES];
@@ -89,6 +86,14 @@ export function guidePage(page: GuidePage, language: string) {
   return { ...shown, ids: headingsOf(english.body).map(anchorOf) };
 }
 
+/** The address of an image a page shows, its path read from the file of the page. */
+export function imageOf(page: GuidePage, language: string, src: string) {
+  const translated = language !== SOURCE_LANGUAGE && sourceOf(page, language) !== undefined;
+  const file = translated ? `${language}/${page}` : page;
+  const path = new URL(src, `https://guide/${file}`).pathname.slice(1);
+  return IMAGES[`../../../../../docs/user/${path}`];
+}
+
 /** The level of each heading of a page in a language, none when it has no translation. */
 export function headingLevelsOf(page: GuidePage, language: string) {
   const source = sourceOf(page, language);
@@ -97,11 +102,18 @@ export function headingLevelsOf(page: GuidePage, language: string) {
     : blocksOf(source).flatMap((block) => (block.kind === "heading" ? [block.level] : []));
 }
 
+/** The path of each image a page shows in a language, as written. */
+export function imagesOf(page: GuidePage, language: string) {
+  return blocksOf(sourceOf(page, language) ?? "").flatMap((block) =>
+    block.kind === "image" ? [block.src] : [],
+  );
+}
+
 /** Every link of a page of the guide, in a language: what a test checks leads somewhere. */
 export function linksOf(page: GuidePage, language: string) {
   // A link written as code (`[Install](setup.md)`) is an example, not a link.
   const text = (sourceOf(page, language) ?? "").replaceAll(/`[^`\n]*`/g, "");
-  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]!);
+  return [...text.matchAll(/(?<!!\[[^\]]*)\]\(([^)\s]+)\)/g)].map((match) => match[1]!);
 }
 
 /** The anchors of the sections of a page: where a help button may lead. */
@@ -109,14 +121,24 @@ export const sectionsOf = (page: GuidePage) => guidePage(page, SOURCE_LANGUAGE).
 
 /** Where the guide opens, at a page and a section of it. */
 export function guideLink(page: GuidePage = "README", section?: string): LinkOptions {
-  return page === "README"
-    ? { to: "/help", hash: section }
-    : { to: "/help/$page", params: { page }, hash: section };
+  if (page === "README") return { to: "/help", hash: section };
+  const [folder, name] = page.split("/");
+  if (name === undefined) return { to: "/help/$page", params: { page }, hash: section };
+  return folder === "guides"
+    ? { to: "/help/guides/$page", params: { page: name }, hash: section }
+    : { to: "/help/reference/$page", params: { page: name }, hash: section };
 }
 
-/** A link of the guide to one of its own pages (`runs.md#read-a-run`) stays in the console. */
-export const guideLinks: InternalLinks = (href) => {
-  const match = /^([\w-]+)\.md(?:#([\w-]+))?$/.exec(href);
-  if (!match || !isGuidePage(match[1]!)) return undefined;
-  return guideLink(match[1] as GuidePage, match[2]);
-};
+/**
+ * A link of a page of the guide to another (`runs.md#read-a-run`, `../reference/files.md` from a
+ * guide) stays in the console.
+ */
+export const guideLinksFrom =
+  (from: GuidePage): InternalLinks =>
+  (href) => {
+    const match = /^((?:[\w.-]+\/)*[\w-]+)\.md(?:#([\w-]+))?$/.exec(href);
+    if (!match) return undefined;
+    // Read as a path from the folder of the page, `docs/user` being the root.
+    const page = new URL(match[1]!, `https://guide/${from}`).pathname.slice(1);
+    return isGuidePage(page) ? guideLink(page, match[2]) : undefined;
+  };
