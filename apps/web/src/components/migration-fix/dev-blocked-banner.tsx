@@ -1,0 +1,66 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import { TriangleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { useListProjects, useReadDev, useTryMigrations } from "#src/api/generated/api";
+import { blockingMigration } from "#src/components/blocking-migrations";
+import { refusedBy } from "#src/components/migration-fix/trial-summary";
+import { buttonVariants } from "#src/components/ui/button";
+import { WritersOnly } from "#src/components/writers-only";
+import { fixMigrationLink, useEnvironmentSlugs } from "#src/lib/links";
+
+/**
+ * Across the top of the pages of Dev when its last deploy stopped on a migration and the rows it
+ * holds are why (the mockup « Dev bloqué », H4): what stops it is said, and the page that fixes it
+ * is one click away. Nothing when the deploy failed for another reason, or runs: the badge of Dev
+ * says those.
+ */
+export function DevBlockedBanner() {
+  const { t } = useTranslation("fixMigration");
+  const slugs = useEnvironmentSlugs();
+  const onFixPage = useRouterState({
+    select: (state) => state.location.pathname.endsWith("/migration"),
+  });
+  const projects = useListProjects();
+  const project = projects.data?.projects.find((one) => one.slug === slugs?.project);
+  const environment = project?.environments.find((one) => one.slug === slugs?.environment);
+  const isDev = environment?.slug === "dev";
+  const dev = useReadDev(project?.id ?? "", environment?.id ?? "", {
+    query: { enabled: isDev && !onFixPage },
+  });
+  const job = dev.data?.job ?? undefined;
+  const stopped = job !== undefined && job.status === "failed" ? blockingMigration(job) : undefined;
+  const trial = useTryMigrations(
+    project?.id ?? "",
+    { branch: job?.branch ?? "" },
+    {
+      query: { enabled: stopped !== undefined && !onFixPage, staleTime: 15_000, retry: false },
+    },
+  );
+  const refused = refusedBy(trial.data);
+  if (!isDev || onFixPage || slugs === undefined || environment === undefined || !job) return null;
+  if (stopped === undefined || refused === undefined) return null;
+  return (
+    <div
+      role="alert"
+      aria-label={t("blocked.label", { environment: environment.name })}
+      className="border-warning/40 bg-warning/10 flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm md:px-6"
+    >
+      <TriangleAlert aria-hidden className="text-warning size-4 flex-none" />
+      <p className="min-w-0 flex-1">
+        {t("blocked.text", {
+          environment: environment.name,
+          branch: job.branch,
+          name: stopped,
+          count: refused.count,
+          tables: t("tablesCount", { count: refused.tables }),
+        })}
+      </p>
+      <WritersOnly>
+        <Link {...fixMigrationLink(slugs, job.branch)} className={buttonVariants({ size: "sm" })}>
+          {t("blocked.fix")}
+        </Link>
+      </WritersOnly>
+    </div>
+  );
+}

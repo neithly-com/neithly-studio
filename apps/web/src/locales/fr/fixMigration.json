@@ -3,8 +3,8 @@
   "back": "Retour",
   "loading": "Essai des migrations sur les lignes de {{environment}}…",
   "loadFailed": "Les migrations n'ont pas pu être essayées : {{why}}",
-  "intro_one": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait 1 colonne dans {{tables, number}} table. La correction s'écrit sur {{branch}}, la branche que vous fusionnez.",
-  "intro_other": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables, number}} tables. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
+  "intro_one": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait 1 colonne dans {{tables}}. La correction s'écrit sur {{branch}}, la branche que vous fusionnez.",
+  "intro_other": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
   "columns": {
     "column": "Colonne",
     "problem": "Problème",
@@ -79,7 +79,24 @@
     "too_long": "L'essai a pris trop de temps et a été arrêté. Rien n'est gardé."
   },
   "tryAgain": "Réessayer",
-  "intro_many": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables, number}} tables. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
+  "intro_many": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
   "tableRows_many": "{{count, number}} lignes",
-  "title": "Corriger la migration {{names}}"
+  "title": "Corriger la migration {{names}}",
+  "refused": {
+    "title": "{{environment}} refuserait la migration {{name}}",
+    "body_one": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : 1 colonne dans {{tables}} la bloque. Rien n'a été changé sur {{environment}}.",
+    "body_many": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
+    "body_other": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
+    "fix": "Corriger la migration"
+  },
+  "blocked": {
+    "text_one": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur 1 colonne dans {{tables}}.",
+    "text_many": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur {{count, number}} colonnes dans {{tables}}.",
+    "text_other": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur {{count, number}} colonnes dans {{tables}}.",
+    "fix": "Corriger la migration",
+    "label": "{{environment}} est bloqué"
+  },
+  "tablesCount_one": "{{count, number}} table",
+  "tablesCount_many": "{{count, number}} tables",
+  "tablesCount_other": "{{count, number}} tables"
 }

@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { GitMerge } from "lucide-react";
 import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -11,6 +12,7 @@ import {
   useCheckBranchMigrations,
   useCompareBranches,
   useListJobs,
+  useTryMigrations,
 } from "#src/api/generated/api";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
@@ -18,16 +20,18 @@ import { BranchSelect } from "#src/components/branch-select";
 import { failedStepOf } from "#src/components/checks-status";
 import { ConfirmHeading, Consequence } from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
+import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
-import { Button } from "#src/components/ui/button";
+import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { readApplicationsAgain } from "#src/lib/applications-read";
+import { fixMigrationLink } from "#src/lib/links";
 import { hideToast, showToast } from "#src/lib/toasts";
 
 /** What merging does, by the state of the two branches (the words of the requests of ADR 0029). */
@@ -107,7 +111,7 @@ export function BranchMergeDialog({
   onOpenChange: (open: boolean) => void;
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation(["requests", "editor", "common"]);
+  const { t } = useTranslation(["requests", "editor", "common", "fixMigration"]);
   const id = useId();
   const queryClient = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
@@ -144,7 +148,18 @@ export function BranchMergeDialog({
     { query: { enabled: open && mergeable && target !== undefined } },
   );
   const migrationState = migrations.data?.state;
-  const warned = checksFailed || migrationState === "failed" || migrationState === "unknown";
+  // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
+  // merge goes into the branch Dev deploys (H4).
+  const dev = project.environments.find(({ slug }) => slug === "dev");
+  const intoDev = dev !== undefined && target !== undefined && dev.branch === target;
+  const trial = useTryMigrations(
+    project.id,
+    { branch: source },
+    { query: { enabled: open && mergeable && intoDev, staleTime: 0, gcTime: 0, retry: false } },
+  );
+  const refused = intoDev ? refusedBy(trial.data) : undefined;
+  const warned =
+    checksFailed || migrationState === "failed" || migrationState === "unknown" || !!refused;
 
   const close = (next: boolean) => {
     if (busy) return;
@@ -266,7 +281,22 @@ export function BranchMergeDialog({
                   : t("warnings.checksAlone", { target })}
               </Consequence>
             )}
-            {migrationState === "failed" && (
+            {refused !== undefined && dev !== undefined && (
+              <Consequence
+                tone="warning"
+                title={t("fixMigration:refused.title", {
+                  environment: dev.name,
+                  name: refused.name,
+                })}
+              >
+                {t("fixMigration:refused.body", {
+                  environment: dev.name,
+                  count: refused.count,
+                  tables: t("fixMigration:tablesCount", { count: refused.tables }),
+                })}
+              </Consequence>
+            )}
+            {migrationState === "failed" && refused === undefined && (
               <Consequence tone="warning" title={t("warnings.migration")}>
                 {t("warnings.migrationLine", {
                   path: migrations.data?.path ?? "",
@@ -315,10 +345,23 @@ export function BranchMergeDialog({
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
           </Dialog.Close>
-          <Button ref={settledFocus} type="submit" disabled={!exact || !able || busy}>
+          <Button
+            ref={settledFocus}
+            type="submit"
+            variant={refused ? "outline" : "default"}
+            disabled={!exact || !able || busy}
+          >
             <GitMerge aria-hidden />{" "}
             {busy ? t("merge.merging") : warned ? t("merge.anyway") : t("merge.action")}
           </Button>
+          {refused !== undefined && dev !== undefined && (
+            <Link
+              {...fixMigrationLink({ project: project.slug, environment: dev.slug }, source)}
+              className={buttonVariants()}
+            >
+              {t("fixMigration:refused.fix")}
+            </Link>
+          )}
         </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>

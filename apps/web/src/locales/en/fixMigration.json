@@ -3,8 +3,8 @@
   "back": "Back",
   "loading": "Trying the migrations on the rows of {{environment}}…",
   "loadFailed": "The migrations could not be tried: {{why}}",
-  "intro_one": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse 1 column in {{tables, number}} table. The fix is written on {{branch}}, the branch you merge.",
-  "intro_other": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse {{count, number}} columns in {{tables, number}} tables. The fixes are written on {{branch}}, the branch you merge.",
+  "intro_one": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse 1 column in {{tables}}. The fix is written on {{branch}}, the branch you merge.",
+  "intro_other": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse {{count, number}} columns in {{tables}}. The fixes are written on {{branch}}, the branch you merge.",
   "columns": {
     "column": "Column",
     "problem": "Problem",
@@ -75,5 +75,19 @@
     "too_long": "The trial took too long and was stopped. Nothing was kept."
   },
   "tryAgain": "Try again",
-  "title": "Fix the migration {{names}}"
+  "title": "Fix the migration {{names}}",
+  "refused": {
+    "title": "{{environment}} would refuse the migration {{name}}",
+    "body_one": "Tried on the rows of {{environment}}, in a transaction that was undone: 1 column in {{tables}} blocks it. Nothing was changed on {{environment}}.",
+    "body_other": "Tried on the rows of {{environment}}, in a transaction that was undone: {{count, number}} columns in {{tables}} block it. Nothing was changed on {{environment}}.",
+    "fix": "Fix the migration"
+  },
+  "blocked": {
+    "text_one": "{{environment}} is blocked: after the push to {{branch}}, the migration {{name}} fails on 1 column in {{tables}}.",
+    "text_other": "{{environment}} is blocked: after the push to {{branch}}, the migration {{name}} fails on {{count, number}} columns in {{tables}}.",
+    "fix": "Fix the migration",
+    "label": "{{environment}} is blocked"
+  },
+  "tablesCount_one": "{{count, number}} table",
+  "tablesCount_other": "{{count, number}} tables"
 }
