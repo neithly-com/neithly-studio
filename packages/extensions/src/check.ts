@@ -1,7 +1,7 @@
-import { type BuildDefinition, buildPlans } from "./build";
-import { engineVersion, extensionSchema, slugOf, toolEngine } from "./extension";
+import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
+import { extensionSchema, slugOf } from "./extension";
 import { missingHookPoints } from "./hook-points";
-import { hookPoint } from "./index";
+import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 
 /**
@@ -63,8 +63,6 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     icon?: string;
     banner?: string;
     docs?: { readme?: string };
-    permissions?: { tables?: string[]; routes?: string[]; env?: string[]; hooks?: string[] };
-    engines?: Parameters<typeof toolEngine>[0];
   };
 
   // What presents it on the marketplace: a card and a page.
@@ -100,7 +98,25 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
 
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
-  const permissions = present.permissions ?? {};
+  // The settings are written twice, in `extension.ts` and in `extension.json`: they must agree.
+  const written = (manifest as { settings?: unknown }).settings;
+  if (
+    JSON.stringify(canonical(written ?? {})) !==
+    JSON.stringify(canonical(manifestSettings(definition.settings, written)))
+  ) {
+    problems.push(
+      "extension.json: settings are not what extension.ts says: run neithly-studio extension build",
+    );
+  }
+  // A plan left from an older combination of settings is read in place of the new ones.
+  const keys = new Set(built.plans.map(({ key }) => `plans/${key}.json`));
+  for (const path of Object.keys(files)) {
+    if (/^plans\/[^/]+\.json$/.test(path) && !keys.has(path)) {
+      problems.push(
+        `${path} is not a plan extension.ts builds any more: run neithly-studio extension build`,
+      );
+    }
+  }
   for (const { key, plan } of built.plans) {
     const path = `plans/${key}.json`;
     const text = files[path];
@@ -127,31 +143,7 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
       }
     }
     // What it touches is asked before it is installed: nothing it does is left out of that.
-    for (const operation of plan.operations) {
-      const [list, name] =
-        operation.op === "table"
-          ? (["tables", operation.name] as const)
-          : operation.op === "route"
-            ? (["routes", `${operation.method} ${operation.path}`] as const)
-            : operation.op === "env"
-              ? (["env", operation.name] as const)
-              : operation.op === "hook"
-                ? (["hooks", operation.at] as const)
-                : [undefined, undefined];
-      if (list && !(permissions[list] ?? []).includes(name)) {
-        problems.push(
-          `extension.json: permissions.${list} does not name ${name}, which ${path} has`,
-        );
-      }
-      // An older tool has no such point: it must not offer the extension.
-      const since = operation.op === "hook" ? hookPoint(operation.at)?.since : undefined;
-      const engine = toolEngine(present.engines);
-      if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
-        problems.push(
-          `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${name}`,
-        );
-      }
-    }
+    for (const problem of permissionProblems(plan, extension, path)) problems.push(problem);
   }
   return [...new Set(problems)];
 }

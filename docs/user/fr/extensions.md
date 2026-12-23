@@ -25,7 +25,7 @@ un module installé à ses projets.
 1. Choisissez **Importer une extension** et donnez un dépôt GitHub public, à sa dernière version ou à une version choisie.
 2. Choisissez une extension dans la liste (chacune est nommée par son dossier, comme `app-kinds/fastapi`), puis installez-la.
 
-> Une extension importée est marquée **Non répertoriée** : personne ne l'a vérifiée.
+> Une extension importée est marquée **Non listée** : personne ne l'a vérifiée.
 
 Une extension est connue par son propriétaire et son nom (`neithly-com/basic-auth`). Celle qui demande un outil plus récent, ou apporte un type d'application dont le nom est déjà pris, ne peut pas être installée : la liste dit pourquoi, et propose une version antérieure quand elle convient.
 
@@ -69,18 +69,18 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 ## Mettre à jour ou désinstaller une extension
 
 - **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code.
-- **Désinstaller** est refusé tant qu'une application s'en sert. Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
+- **Désinstaller** est refusé tant qu'une application s'en sert, ou qu'une branche d'un projet a encore le module (le message nomme le projet et ses branches : le retirer d'abord de là). Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
 - Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la démarre pas. Importez l'extension à nouveau.
 
 ## Écrire la vôtre
 
 ```bash
 pnpm neithly-studio extension init <folder> --id <owner>/<name>
-pnpm neithly-studio extension build
-pnpm neithly-studio extension check
+pnpm neithly-studio extension build <folder>
+pnpm neithly-studio extension check <folder>
 ```
 
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
 
-`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
+`build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui en nomme une autre dans `dependencies` ou `requires` (les extensions ne dépendent pas les unes des autres dans cette version), est refusée à l'import. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.

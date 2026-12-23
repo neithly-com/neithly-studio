@@ -49,6 +49,10 @@ Each item says what changes for someone who uses the tool. The decisions behind 
   from the console.
 - **Settings screens and their dialogs**, laid out again.
 - **The guide as a documentation site**, with a sidebar, a search and a table of contents.
+- **Safer changes of the database**: a refused migration is explained and fixed from a page of its
+  own, and the MCP connector runs the checks before it commits or merges.
+- **Safe to install for someone else**: a way to restore the backup of an update, and an image for
+  `linux/arm64` too.
 - **Finishing touches** on project cards, on references to earlier steps and on the Read a row step.
 
 ## Next
@@ -58,7 +62,13 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 
 ## Planned
 
-- **An AI assistant** inside the tool.
+- **An AI assistant** inside the tool, then several conversations at once and guided tours of the
+  interface.
+- **Packages from npm** added to a project, and extensions that build on them.
+- **A Webhook trigger** for workflows, and **passkeys** to sign in and to confirm serious actions.
+- **Linking a remote repository without an access token**, and linking a hosted application to the
+  tool more simply.
+- **An activity table in each project** (who did what).
 - **Secondary environments** copied from a main one.
 - **More in the editor**: utility steps (round, variable, max), middlewares before or after routes
   and workflows, and editing controllers from the visual views.
@@ -76,6 +86,8 @@ These need a discussion before anything is built. Comments are welcome.
 - **A showcase website** with the latest documentation and examples, and a **public read-only demo**
   kept busy by scripts that simulate real activity.
 - **Data**: import from another database or tool, search indexing, AI features (vectors, RAG).
+- **Nodes and graphs that depend on the type of application**, and translations shipped by
+  extension authors.
 - A **mobile target**, and **error handlers and notifications** for workflows.
 
 ## Recently released

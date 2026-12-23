@@ -1205,9 +1205,9 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       )
       .replace("async charge() {}", "async charge(orderId: string) {}");
     const screen = await open(CHARGE_ORDER);
-    await screen.getByRole("button", { name: /^send Fonction/ }).click();
+    await screen.getByRole("button", { name: /^invoices.send Fonction/ }).click();
     const sent = screen
-      .getByRole("complementary", { name: "send · Fonction" })
+      .getByRole("complementary", { name: "invoices.send · Fonction" })
       .getByRole("region", { name: "Entrées" });
     await expect
       .element(
@@ -1272,9 +1272,9 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       )
       .replace("await this.charge();", "await this.invoices.send();");
     const screen = await open(CHARGE_ORDER);
-    await screen.getByRole("button", { name: /^send Fonction/ }).click();
+    await screen.getByRole("button", { name: /^invoices.send Fonction/ }).click();
     const inputs = screen
-      .getByRole("complementary", { name: "send · Fonction" })
+      .getByRole("complementary", { name: "invoices.send · Fonction" })
       .getByRole("region", { name: "Entrées" });
     const orderId = inputs.getByRole("group", { name: "orderId", exact: true });
     await expect.element(orderId.getByRole("combobox")).toHaveValue("");
@@ -1395,9 +1395,9 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       )
       .replace("await this.charge();", 'await this.invoices.send(input.order_id, "low");');
     const screen = await open(CHARGE_ORDER);
-    await screen.getByRole("button", { name: /^send Fonction/ }).click();
+    await screen.getByRole("button", { name: /^invoices.send Fonction/ }).click();
     const inputs = screen
-      .getByRole("complementary", { name: "send · Fonction" })
+      .getByRole("complementary", { name: "invoices.send · Fonction" })
       .getByRole("region", { name: "Entrées" });
     // By their place while the index is not read: a text, with no type.
     await expect.element(inputs.getByText(/^Par leur place/)).toBeVisible();

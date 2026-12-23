@@ -12,6 +12,7 @@
     "30j": "over the last 30 days"
   },
   "notCounted": "The project does not count its runs over time: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
+  "callsOnlyInCharts": "The charts count the calls of the routes run in the request, but the tiles and the cards beside them count runs only: the project serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}} and the same figures everywhere.",
   "launches": {
     "started_one": "{{count, number}} started",
     "started_other": "{{count, number}} started",

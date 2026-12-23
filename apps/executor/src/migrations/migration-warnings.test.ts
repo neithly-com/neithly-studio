@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
+import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 
 const PATH = "packages/db/migrations/20261214120000_reference/migration.sql";
 /** Statements as drizzle-kit 1.0 RC's `generate` writes them, a breakpoint between two. */
@@ -236,5 +236,21 @@ describe("the warnings of a migration: a constraint added (J23)", () => {
       { kind: "rows_rewritten", path: PATH, table: "orders", column: "client_id" },
     ]);
     expect(warningLines(warnings)).toContain("other environments run it on their own rows");
+  });
+});
+
+describe("engineDrops", () => {
+  it("finds the statements that remove the workflow engine, and none other", () => {
+    const sql = [
+      'ALTER TABLE "wf"."runs" DROP COLUMN "note";',
+      'DROP TABLE "wf"."runs" CASCADE;',
+      'DROP TABLE "orders";',
+      'DROP SCHEMA IF EXISTS "wf" CASCADE;',
+      'DROP SCHEMA "extra";',
+    ].join("\n--> statement-breakpoint\n");
+    expect(engineDrops(sql)).toEqual([
+      'DROP TABLE "wf"."runs" CASCADE',
+      'DROP SCHEMA IF EXISTS "wf" CASCADE',
+    ]);
   });
 });

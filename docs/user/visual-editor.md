@@ -6,6 +6,8 @@ Draw a workflow as a flowchart or a stack. Both are read from the code and writt
 
 A workflow opens in its flowchart, until you choose another view. Code with no visual form shows as a **Code** node, kept as it is. Its drawer is a TypeScript editor that flags errors before anything is written.
 
+![The flowchart of a workflow with a condition and a wait](images/en/visual-editor-flowchart.webp)
+
 Functions and controllers have the same views, to read only: pick a step or a route by its name above the chart. A part opens its line in the [Code view](code-view.md).
 
 ## Edit a node

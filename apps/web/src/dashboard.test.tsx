@@ -495,6 +495,31 @@ describe("the dashboard of an environment", () => {
     expect(api.getByText(/la veille/).elements()).toEqual([]);
   });
 
+  // S1 (campaign 3, scenario 21): a project of revision 22 to 24 drew 2 168 calls in its chart while
+  // its tiles said 0, since the tiles count calls from revision 25 only.
+  it.each([
+    [22, true],
+    [24, true],
+    [25, false],
+    [27, false],
+  ])("says the tiles leave out the calls of a project of revision %i", async (revision, said) => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...revision8,
+        environment: {
+          ...(revision8.environment as Extract<typeof revision8.environment, { state: "up" }>),
+          revision,
+        },
+      }),
+      getReadEnvironmentPlanMockHandler(apiPlan),
+      getReadEnvironmentRunStatsMockHandler(day),
+    );
+    const screen = await renderApp(page);
+
+    await expect.element(screen.getByRole("heading", { name: "Graphiques" })).toBeVisible();
+    expect(screen.getByText(/ne comptent que les runs/).elements()).toHaveLength(said ? 1 : 0);
+  });
+
   it("draws each API's runs by the hour from revision 8, its counts each a way to its runs (P6 A)", async () => {
     const facets: URL[] = [];
     worker.use(

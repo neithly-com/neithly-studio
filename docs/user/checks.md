@@ -7,12 +7,14 @@ The `neithly-studio check` command finds problems before you push or deploy.
 `neithly-studio check` reads the code of your working tree as the editor does and lists its problems, one per
 line with its file and line. It needs no network and no key.
 
+From the repository of the tool, give the folder of your project:
+
 ```bash
-pnpm neithly-studio check
+pnpm neithly-studio check --root ../my-project
 ```
 
 Errors (a workflow declared twice, say) make it exit with 1; warnings are shown and do not fail it. It
-exits with 2 if the folder cannot be read. `--json` prints JSON, for a CI; `--root <folder>` reads another folder.
+exits with 2 if the folder cannot be read. `--json` prints JSON, for a CI; `--root <folder>` is the folder to read.
 
 ## Checking an environment before you deploy
 
@@ -36,10 +38,10 @@ application of `apps/`. It holds no key.
 ```
 
 The admin key of the environment (`ADMIN_API_KEY`) goes in the variable `NEITHLY_STUDIO_KEY_<NAME>`, here
-`NEITHLY_STUDIO_KEY_STAGING`. Then, from the tool's repository:
+`NEITHLY_STUDIO_KEY_STAGING`. Then:
 
 ```bash
-NEITHLY_STUDIO_KEY_STAGING=… pnpm neithly-studio check --env staging
+NEITHLY_STUDIO_KEY_STAGING=… pnpm neithly-studio check --root ../my-project --env staging
 ```
 
 It says, for each application, the variables its `.env.example` expects that the environment has no

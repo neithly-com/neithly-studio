@@ -65,6 +65,7 @@
   "causedBy": "Caused by",
   "allFields": "All the fields of the error",
   "refusal": {
+    "database_unavailable": "The database of the tool is not answering. Try again in a moment.",
     "account_disabled": "This account is disabled. Ask an admin.",
     "account_exists": "The tool has an account already: sign in.",
     "account_is_disabled": "Enable this account before handing the role over.",

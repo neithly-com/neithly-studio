@@ -65,6 +65,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { TabList } from "#src/components/ui/page-tabs";
 import type { CodeTarget } from "#src/components/use-code-commands";
+import { useInstallRunning } from "#src/components/use-install-running";
 import {
   appFolderOf,
   GUEST_LANGUAGE_IDS,
@@ -272,11 +273,13 @@ export function EditorWorkspace({
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
     shown: openProblems?.coded ? path : undefined,
+    status: languageServer.status,
     onErrors: countErrors,
   });
   // « Cannot find module » while an install is due is no mistake of the code (H1): not counted, while
   // the server waits for it, or a draft changes the packages.
-  const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? []);
+  const installRunning = useInstallRunning(project.id, branch);
+  const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? [], installRunning);
   const codeErrors = new Map(
     [...errorsBy].flatMap(([key, found]) => {
       if (!key.startsWith(`${branch}\u0000`)) return [];
@@ -830,6 +833,7 @@ export function EditorWorkspace({
           }}
           languageServer={languageServer.client}
           typeStatus={languageServer.client ? languageServer.status : undefined}
+          moduleDue={moduleDue}
         />
       )}
       {drafts.data &&

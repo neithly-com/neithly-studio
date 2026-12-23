@@ -407,6 +407,22 @@ export class AWorkflow {
 }
 `;
 
+  it("refuses to write inside node_modules", async () => {
+    const { client, seen } = await connect({});
+    const refused = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "node_modules/x/index.js",
+        content: "",
+      },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("node_modules");
+    expect(seen.some((call) => call.path.endsWith("/drafts"))).toBe(false);
+  });
+
   it("refuses to commit an error of the editor in the files committed, and shows what it found", async () => {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),

@@ -25,6 +25,7 @@ import type { z } from "zod";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { ApiKeysService } from "#src/accounts/api-keys.service";
+import { deviceCookie, isKnownDevice } from "#src/accounts/known-device";
 import {
   agentOf,
   clearedSessionCookie,
@@ -87,12 +88,16 @@ export class AccountsController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    const { account, token } = await this.accounts.signIn(
+    const { account, token, device } = await this.accounts.signIn(
       body,
       agentOf(request),
       clientOf(request),
+      (candidate) => isKnownDevice(request, candidate),
     );
-    response.setHeader("Set-Cookie", sessionCookie(request, token));
+    response.setHeader("Set-Cookie", [
+      sessionCookie(request, token),
+      deviceCookie(request, device),
+    ]);
     return account;
   }
 

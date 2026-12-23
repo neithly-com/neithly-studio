@@ -12,14 +12,12 @@ import {
   useEnablePerson,
   useHandOverAdmin,
   useListPeople,
-  useReadSecurityLog,
   useReadSession,
   useRemovePerson,
 } from "#src/api/generated/api";
 import type { Person } from "#src/api/generated/api.schemas";
 import { Avatar } from "#src/components/accounts/avatar";
 import { useGithubEnabled } from "#src/components/accounts/github";
-import { SecurityLog } from "#src/components/accounts/security-log";
 import {
   ConfirmActions,
   ConfirmHeading,
@@ -41,13 +39,12 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
 
-/** The page of the people (ADR 0039): who may sign in and as what, and the links that bring more. */
+/** The tab of the people (ADR 0039): who may sign in and as what, and the links that bring more. */
 export function PeopleView() {
   return (
     <div className="flex flex-col gap-6">
       <People />
       <PendingInvitations />
-      <Activity />
     </div>
   );
 }
@@ -464,19 +461,5 @@ function ConfirmDialog({
         </Button>
       </ConfirmActions>
     </DialogShell>
-  );
-}
-
-/** The log of everyone, for the admins (ADR 0061). */
-function Activity() {
-  const { t } = useTranslation("accounts");
-  const log = useReadSecurityLog();
-  return (
-    <Section title={t("activity.title")}>
-      <p className="px-4 py-3 text-sm text-muted-foreground">{t("activity.adminHint")}</p>
-      <QueryState query={log} loading={t("activity.loading")} error={t("activity.failed")}>
-        {({ events }) => <SecurityLog events={events} showWho />}
-      </QueryState>
-    </Section>
   );
 }
