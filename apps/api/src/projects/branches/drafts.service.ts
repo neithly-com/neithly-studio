@@ -1072,7 +1072,8 @@ export class DraftsService {
    * Refuses a commit of a file the `.gitignore` of the project leaves out and the branch does not
    * track yet: the draft writes it whatever git would say, and `.env` went in this way. A file
    * already tracked is committed, as git itself does. The draft of `.gitignore` counts, as the
-   * next commit would hold it.
+   * next commit would hold it. Only the root `.gitignore` is read: a nested one is not (a known
+   * limit, left to the next time a project needs it).
    */
   private async refuseIgnored(
     projectId: string,

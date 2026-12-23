@@ -515,6 +515,8 @@ export function ChangesDialog({
       }
       const done = await commitDrafts(project.id, {
         ...parsed.data,
+        // The button waits for the box while something looks like a secret, so sent as soon as there
+        // is one; the server asks again by itself if what it finds differs.
         ...(secrets.length > 0 && { acceptSecrets: true }),
         paths: [...new Set([...parsed.data.paths, ...keeping.paths])],
       });
