@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { rspack } from "@rspack/core";
 
 /**
- * Bundles the command into `dist/nocode.js`, a single file that runs on Node with nothing
+ * Bundles the command into `dist/neithly-studio.js`, a single file that runs on Node with nothing
  * installed beside it. Node alone cannot run the packages of the workspace: they import each
  * other without an extension, and their classes use syntax it does not strip.
  */
@@ -12,7 +12,7 @@ const compiler = rspack({
   mode: "production",
   target: "node22",
   context: import.meta.dirname,
-  entry: { nocode: "./src/bin.ts" },
+  entry: { "neithly-studio": "./src/bin.ts" },
   output: {
     path: join(import.meta.dirname, "dist"),
     filename: "[name].js",

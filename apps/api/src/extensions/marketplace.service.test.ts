@@ -54,7 +54,7 @@ const basicAuth = {
   latest: "1.2.0",
   versions: [
     version("1.3.0", { revoked: true }),
-    version("1.2.0", { engines: { plan: "1", nocode: ">=2027.01.01" } }),
+    version("1.2.0", { engines: { plan: "1", "neithly-studio": ">=2027.01.01" } }),
     version("1.1.0"),
   ],
 };

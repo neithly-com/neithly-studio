@@ -46,7 +46,7 @@ export class GitHub {
       response = await this.get(`https://api.github.com/${path}`, {
         headers: {
           Accept: accept ?? "application/vnd.github+json",
-          "User-Agent": "nocode-platform",
+          "User-Agent": "neithly-studio",
         },
         signal: AbortSignal.timeout(20_000),
       });
@@ -114,7 +114,7 @@ export class GitHub {
     let response: Response;
     try {
       response = await this.get(`https://codeload.github.com/${repository}/tar.gz/${commit}`, {
-        headers: { "User-Agent": "nocode-platform" },
+        headers: { "User-Agent": "neithly-studio" },
         signal: AbortSignal.timeout(120_000),
       });
     } catch (error) {

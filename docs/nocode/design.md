@@ -153,7 +153,7 @@ await this.invoices.send(order.id, input.email);
   - an expression: all the rest.
 - **Synchronous or durable follows from the trigger:** an HTTP workflow runs in the request, all the
   others are durable. `sleep` and `waitFor` are refused in an HTTP workflow, by the editor and by
-  `nocode check`.
+  `neithly-studio check`.
 
 ### The code, the only source
 
@@ -194,7 +194,7 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   steps, `sleep`, `waitFor` and `group` have a key, under that of the `group` they are in (ADR
   0023).
 - **Discovery follows that of NestJS.** A workflow is a `@Workflow` class registered in the
-  `providers` of a module of the application. `nocode check` reports a decorated class that is in no
+  `providers` of a module of the application. `neithly-studio check` reports a decorated class that is in no
   module.
 - **The names in snake_case.** The keys, the columns and the steps keep that name in the code and
   its expressions: `input.product_id`. Code written by hand stays in camelCase.
@@ -365,7 +365,7 @@ trigger starts it through `this.workflows.run(CreateOrderWorkflow, body)`. A wor
   The old one stays in the code beside it (`FulfillOrderWorkflowV1`, in
   `fulfill-order.v1.workflow.ts`) for the runs that still use it. Its removal is suggested when no
   unfinished run uses it any more, never done by itself (statuses `draining` then `retired`).
-- **The warning comes at deployment**, never while editing. `nocode check --env` compares the code
+- **The warning comes at deployment**, never while editing. `neithly-studio check --env` compares the code
   with what is running, and says how many unfinished runs a change touches. A run whose version is
   in the code of no running instance is "blocked: version missing". The current version never goes
   down by itself.
@@ -937,7 +937,7 @@ The final mock-up (60 screens) comes before the development.
    workflow (its `description` in Markdown) is changed there, with the same preview as the console
    (asked for by the owner on 12 November 2026).
 9. Safe changes at deployment:
-   - `nocode check --env`;
+   - `neithly-studio check --env`;
    - the status "blocked: version missing";
    - the refusals left open: a route with a parameter that captures another, a removed column that
      an old version uses.

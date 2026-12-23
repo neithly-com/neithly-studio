@@ -331,7 +331,7 @@ describe("DevProcess", () => {
 async function executorRole() {
   const admin = new pg.Client({ connectionString: DATABASE_URL });
   await admin.connect();
-  const role = `nocode_executor_${randomUUID().slice(0, 8)}`;
+  const role = `neithly_studio_executor_${randomUUID().slice(0, 8)}`;
   const password = "e".repeat(48);
   try {
     await admin.query(`CREATE ROLE ${role} LOGIN CREATEDB CREATEROLE PASSWORD '${password}'`);
@@ -766,7 +766,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     );
   }
 
-  /** An entry of `nocode.extensions.json`, of what the executor reads of it. */
+  /** An entry of `neithly-studio.extensions.json`, of what the executor reads of it. */
   const locked = (id: string, env: object[]) => ({
     id,
     version: "1.1.0",
@@ -889,7 +889,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     const { id, head } = await project();
     try {
       await commit(id, "dev", head, {
-        "nocode.extensions.json": JSON.stringify({
+        "neithly-studio.extensions.json": JSON.stringify({
           version: 1,
           extensions: {
             // Installed before the lock kept the length: the manifest says it.
@@ -919,6 +919,31 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       });
       expect(first.BASIC_AUTH_SECRET).toMatch(/^[0-9a-f]{64}$/);
       expect(await start()).toEqual(first);
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`).expect(204);
+    }
+  });
+
+  it("generates the secrets of a project whose lock keeps its name from before the rename", async () => {
+    await importBasicAuth();
+    const { id, head } = await project();
+    try {
+      const OLD_lock = "nocode.extensions.json";
+      await commit(id, "dev", head, {
+        [OLD_lock]: JSON.stringify({
+          version: 1,
+          extensions: {
+            "neithly-com--signed-auth": locked("neithly-com/signed-auth", [
+              { name: "SIGNED_AUTH_SECRET", secret: true, generate: 48 },
+            ]),
+          },
+        }),
+      });
+      const { body } = await deploy(id);
+      expect((await ended(id, body.job.id)).status).toBe("passed");
+      expect((await answer(body.apps[0].port as number)).generated).toEqual({
+        SIGNED_AUTH_SECRET: devSecretOf(adminKey, "SIGNED_AUTH_SECRET", 48),
+      });
     } finally {
       await call("delete", `/v1/projects/${id}/dev`).expect(204);
     }
@@ -2117,7 +2142,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         branch: "main",
         ...(name ? { name } : {}),
         message: "chore: première migration",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
       })
       .expect(202);
 
@@ -2234,7 +2259,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         2,
       )}\n`;
     const path = (name: string) => `packages/db/migrations/${name}/snapshot.json`;
-    const author = { name: "Outil", email: "outil@nocode.local" };
+    const author = { name: "Outil", email: "outil@neithly.local" };
 
     /** A project whose branch has these snapshots, by migration. */
     async function withHistory(snapshots: Record<string, string>) {
@@ -2360,7 +2385,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         branch: "main",
         name: "../init",
         message: "m",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
       })
       .expect(400);
     await call("post", `/v1/projects/${id}/jobs`)
@@ -2368,7 +2393,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         kind: "migrations",
         branch: "missing",
         message: "m",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
       })
       .expect(404);
   });
@@ -2413,7 +2438,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
         kind: "migrations",
         branch: "main",
         message: "chore: database migration",
-        author: { name: "Outil", email: "outil@nocode.local" },
+        author: { name: "Outil", email: "outil@neithly.local" },
         hints,
       });
 

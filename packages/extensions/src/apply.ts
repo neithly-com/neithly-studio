@@ -20,7 +20,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  * console shows them first. Browser-safe and pure, so that both see the same thing.
  *
  * The extension writes only in its own package, `packages/<slug>` (`@repo/<slug>`). What links the
- * rest of the project to it the tool writes itself, from the lock file `nocode.extensions.json`:
+ * rest of the project to it the tool writes itself, from the lock file `neithly-studio.extensions.json`:
  *
  * - what the socket of its kind writes in an application (`./sockets`);
  * - `packages/db/src/extensions.ts`, the tables of the extensions, and once its export from
@@ -32,6 +32,17 @@ export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { appRegistry, withExtensionsModule } from "./sockets/nestjs";
 
+/** The name of the lock before the rename: read, and replaced at the next change. */
+export const OLD_LOCK_FILE = "nocode.extensions.json";
+/** The script of a generated project that reads the lock, which a project keeps as it was made. */
+const BOOTSTRAP = "scripts/bootstrap.ts";
+
+/** The files of a project `saveLock` needs, beside the lock itself. */
+export const LOCK_FILES = [LOCK_FILE, OLD_LOCK_FILE, BOOTSTRAP];
+
+/** The text of the lock of a project, under either of its names. */
+export const lockSource = (projectFile: (path: string) => string | undefined) =>
+  projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
@@ -90,6 +101,21 @@ export type InstallResult = {
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 /** The name of a kept table file in its folder: its name without folders nor extension. */
 const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
+/**
+ * Writes the lock under its name. A project made before the rename loses the old file, and its
+ * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
+ */
+function saveLock(changes: Changes, projectFile: (path: string) => string | undefined, lock: Lock) {
+  changes.set(LOCK_FILE, lockText(lock));
+  if (projectFile(OLD_LOCK_FILE) === undefined) return;
+  changes.set(OLD_LOCK_FILE, null);
+  const bootstrap = changes.get(BOOTSTRAP);
+  // A script that already knows the new name reads both: it is left as the tool wrote it.
+  if (bootstrap !== undefined && !bootstrap.includes(LOCK_FILE)) {
+    changes.set(BOOTSTRAP, bootstrap.replaceAll(OLD_LOCK_FILE, LOCK_FILE));
+  }
+}
+
 /** Changes kept by path: the last one written wins, as several steps may touch one file. */
 class Changes {
   private readonly byPath = new Map<string, string | null>();
@@ -171,7 +197,7 @@ export function dbRegistry(lock: Lock) {
       ),
   ];
   return [
-    "// Written by the tool from nocode.extensions.json (ADR 0051): the tables of the extensions.",
+    "// Written by the tool from neithly-studio.extensions.json (ADR 0051): the tables of the extensions.",
     ...lines,
     ...(lines.length === 0 ? ["export {};"] : []),
     "",
@@ -325,7 +351,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(input.projectFile);
-  const lock = readLock(input.projectFile(LOCK_FILE));
+  const lock = readLock(lockSource(input.projectFile));
   const previous = lock.extensions[slug];
   const folder = `packages/${slug}`;
 
@@ -580,7 +606,7 @@ export function planInstall(input: InstallInput): InstallResult {
   };
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
-  changes.set(LOCK_FILE, lockText(lock));
+  saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
   return {
@@ -635,7 +661,7 @@ export type OverridesInput = {
 export function planOverrides({ slug, overrides, projectFile, sdkFiles }: OverridesInput) {
   const problems: string[] = [];
   const changes = new Changes(projectFile);
-  const lock = readLock(projectFile(LOCK_FILE));
+  const lock = readLock(lockSource(projectFile));
   const locked = lock.extensions[slug];
   if (!locked) {
     problems.push(`The branch has no extension ${slug}`);
@@ -660,7 +686,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   );
   problems.push(...takenRoutes(lock, slug));
   if (problems.length > 0) return { changes: [], lock, problems };
-  changes.set(LOCK_FILE, lockText(lock));
+  saveLock(changes, projectFile, lock);
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
   return { changes: changes.list(), lock, problems };
 }
@@ -714,7 +740,7 @@ export function planRemove({
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(projectFile);
-  const lock = readLock(projectFile(LOCK_FILE));
+  const lock = readLock(lockSource(projectFile));
   const locked = lock.extensions[slug];
   if (!locked) {
     problems.push(`The branch has no extension ${slug}`);
@@ -778,7 +804,7 @@ export function planRemove({
     changes.set("packages/db/package.json", next);
   }
 
-  changes.set(LOCK_FILE, lockText(lock));
+  saveLock(changes, projectFile, lock);
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
 
   return {

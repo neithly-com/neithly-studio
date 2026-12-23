@@ -27,12 +27,12 @@ characters or more in `.env` next to it (`UPDATER_SECRET=…`), then run `docker
 
 ```yaml
 services:
-  nocode:
+  neithly-studio:
     image: ghcr.io/neithly-com/nocode-platform:latest
-    container_name: nocode
+    container_name: neithly-studio
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    volumes: ["nocode-data:/data"]
+    volumes: ["neithly-studio-data:/data"]
     environment:
       SITE_ADDRESS: tool.example.com
       UPDATER_URL: http://updater:3300
@@ -41,22 +41,22 @@ services:
   # It holds the Docker socket, so the tool does not: never publish its port.
   updater:
     image: ghcr.io/neithly-com/nocode-platform:latest
-    container_name: nocode-updater
+    container_name: neithly-studio-updater
     restart: unless-stopped
     entrypoint: ["node", "/app/updater/src/main.ts"]
     volumes: ["/var/run/docker.sock:/var/run/docker.sock", "./backups:/backups"]
     environment:
       UPDATER_SECRET: ${UPDATER_SECRET}
 volumes:
-  nocode-data:
-    name: nocode-data
+  neithly-studio-data:
+    name: neithly-studio-data
 ```
 
 Without Compose, or without the updater, the tool alone is one command:
 
 ```bash
-docker run -d --name nocode --restart unless-stopped \
-  -p 80:80 -p 443:443 -v nocode-data:/data \
+docker run -d --name neithly-studio --restart unless-stopped \
+  -p 80:80 -p 443:443 -v neithly-studio-data:/data \
   -e SITE_ADDRESS=tool.example.com \
   ghcr.io/neithly-com/nocode-platform:latest
 ```
@@ -65,8 +65,8 @@ On your own machine, without a domain, replace the `docker run` by this one, the
 <http://localhost:8080>:
 
 ```bash
-docker run -d --name nocode --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v nocode-data:/data ghcr.io/neithly-com/nocode-platform:latest
+docker run -d --name neithly-studio --restart unless-stopped \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/nocode-platform:latest
 ```
 
 ### Another version
@@ -84,10 +84,10 @@ branch. To build the image yourself from the repository instead, which takes a f
 ```bash
 git clone https://github.com/neithly-com/nocode-platform.git
 cd nocode-platform
-docker build -t nocode .
+docker build -t neithly-studio .
 ```
 
-Then use `nocode` instead of the name of the image. An image built this way does not know its
+Then use `neithly-studio` instead of the name of the image. An image built this way does not know its
 version: update it from its source.
 
 ### Settings
@@ -114,7 +114,7 @@ takes care of HTTPS.
 
 ```bash
 docker ps
-docker logs nocode
+docker logs neithly-studio
 ```
 
 The container is `healthy` once the API responds.
@@ -141,10 +141,10 @@ application does not update itself yet: download the new installer after a relea
 
 ## What runs in the container
 
-| Process          | User       | Role                                                          |
-| ---------------- | ---------- | ------------------------------------------------------------- |
-| Caddy            | `caddy`    | The site, and `/api`; the only one reachable from outside     |
-| API              | `nocode`   | Projects; the only one to read the secrets of the tool        |
-| Execution server | root       | Repositories, checks and Dev, each as the user of its project |
-| PostgreSQL       | `postgres` | The database of the tool, and one per project for Dev         |
-| Valkey           | `valkey`   | Wakes up the workflows of Dev                                 |
+| Process          | User             | Role                                                          |
+| ---------------- | ---------------- | ------------------------------------------------------------- |
+| Caddy            | `caddy`          | The site, and `/api`; the only one reachable from outside     |
+| API              | `neithly-studio` | Projects; the only one to read the secrets of the tool        |
+| Execution server | root             | Repositories, checks and Dev, each as the user of its project |
+| PostgreSQL       | `postgres`       | The database of the tool, and one per project for Dev         |
+| Valkey           | `valkey`         | Wakes up the workflows of Dev                                 |

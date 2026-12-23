@@ -1008,7 +1008,7 @@ describe("a workspace with a remote", () => {
 
   it("keeps its askpass script in a folder of its own, gone with the executor", async () => {
     // Where an older executor wrote it, a name anyone could take first: a folder there.
-    const old = join(tmpdir(), `nocode-askpass-${process.pid}.sh`);
+    const old = join(tmpdir(), `neithly-studio-askpass-${process.pid}.sh`);
     await rm(old, { recursive: true, force: true });
     await mkdir(old);
     try {

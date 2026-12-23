@@ -1,14 +1,14 @@
 # Checks before a deploy
 
-The `nocode check` command finds problems before you push or deploy.
+The `neithly-studio check` command finds problems before you push or deploy.
 
 ## Checking your code
 
-`nocode check` reads the code of your working tree as the editor does and lists its problems, one per
+`neithly-studio check` reads the code of your working tree as the editor does and lists its problems, one per
 line with its file and line. It needs no network and no key, and changes nothing.
 
 ```bash
-pnpm nocode check
+pnpm neithly-studio check
 ```
 
 Errors (a workflow declared twice, say) make it exit with 1; warnings are shown and do not fail it. It
@@ -17,10 +17,10 @@ exits with 2 if the folder cannot be read. `--json` prints the same as JSON, for
 
 ## Checking an environment before you deploy
 
-`nocode check --env <environment>` compares the code you are about to deploy with what runs there. It
+`neithly-studio check --env <environment>` compares the code you are about to deploy with what runs there. It
 reads your working tree and the admin API of the environment, and changes nothing.
 
-Say where the environment runs in `nocode.json`, at the root of the repository: the address of each
+Say where the environment runs in `neithly-studio.json`, at the root of the repository: the address of each
 application of `apps/`. It holds no key.
 
 ```json
@@ -36,11 +36,11 @@ application of `apps/`. It holds no key.
 }
 ```
 
-The admin key of the environment (`ADMIN_API_KEY`) goes in the variable `NOCODE_KEY_<NAME>`, here
-`NOCODE_KEY_STAGING`. Then, from the tool's repository:
+The admin key of the environment (`ADMIN_API_KEY`) goes in the variable `NEITHLY_STUDIO_KEY_<NAME>`, here
+`NEITHLY_STUDIO_KEY_STAGING`. Then, from the tool's repository:
 
 ```bash
-NOCODE_KEY_STAGING=… pnpm nocode check --env staging
+NEITHLY_STUDIO_KEY_STAGING=… pnpm neithly-studio check --env staging
 ```
 
 It says, for each application, the variables its `.env.example` expects that the environment has no

@@ -39,10 +39,10 @@ export const DESKTOP_APP_URL = `https://github.com/${REPOSITORY}/releases/latest
 export type InstallerSystem = "windows" | "macos" | "linux";
 
 /** The installer of each system, at a name that never changes (`electron-builder.yml`). */
-export const INSTALLERS: Record<InstallerSystem, { file: string }> = {
-  windows: { file: "nocode-windows.exe" },
-  macos: { file: "nocode-macos.dmg" },
-  linux: { file: "nocode-linux.AppImage" },
+export const INSTALLERS: Record<InstallerSystem, { file: string; OLD_file: string }> = {
+  windows: { file: "neithly-studio-windows.exe", OLD_file: "nocode-windows.exe" },
+  macos: { file: "neithly-studio-macos.dmg", OLD_file: "nocode-macos.dmg" },
+  linux: { file: "neithly-studio-linux.AppImage", OLD_file: "nocode-linux.AppImage" },
 };
 
 /**
@@ -66,10 +66,14 @@ export function releaseApiUrl(channel = "main") {
 }
 
 /** The installer of a system, on the release of the channel the instance follows. */
-export function installerUrl(system: InstallerSystem, channel = "main") {
+export function installerUrl(
+  system: InstallerSystem,
+  channel = "main",
+  file = INSTALLERS[system].file,
+) {
   const tag = installerTag(channel);
   const base = `https://github.com/${REPOSITORY}/releases`;
-  return `${base}/${tag === null ? "latest/download" : `download/${tag}`}/${INSTALLERS[system].file}`;
+  return `${base}/${tag === null ? "latest/download" : `download/${tag}`}/${file}`;
 }
 
 /** The system a browser runs on, from its user agent; none for a phone or an unknown system. */

@@ -350,7 +350,7 @@ describe("the test mode of the editor", () => {
   // Production has none: a visit to it turned the test mode to it, which then said so (first pass
   // of the staging test of 2026-12-13). The test mode keeps the environment tested last.
   it("keeps the environment tested last while the console shows Production, which has none", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     lastVisited("production", "local");
     const screen = await renderApp(page, { keepPreferences: true });
     await expect.element(screen.getByText("Mode test · Local")).toBeVisible();
@@ -363,7 +363,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("widens the panel to launch and inspect by its edge, and keeps that width (#476)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const panel = screen.getByRole("complementary", { name: "Lancer et inspecter" });
     await expect.element(panel).toBeVisible();
@@ -391,7 +391,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says, centred, that the test mode of Local is not open when Local runs without it", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/meta`, () => HttpResponse.json({ ...localMeta, test: false })));
     const screen = await renderApp(page);
     await expect
@@ -402,7 +402,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("emits the event of a workflow, from the payload of its last emission, and says it sent it", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     // Local answers: the state of the project says so, in the header.
     await expect
@@ -430,7 +430,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("shows the payload of the first emission once it comes, and says so only then", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     emissions = [];
     const clock = pollingClock();
     const screen = await renderApp(page);
@@ -462,7 +462,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("emits the payload of the last emission as the field shows it, null included", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     emissions = [emission("0198f0b2-0000-7000-8000-0000000000e1", 1, null)];
     const screen = await renderApp(page);
     const field = screen.getByLabelText("Charge utile de order.created");
@@ -478,7 +478,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("keeps nothing typed for the event of a workflow once Local starts it otherwise", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-2" }');
 
@@ -505,7 +505,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("keeps the runs, the events and the logs in one block, and sizes it from its edge", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const tools = screen.getByRole("region", { name: "Outils du mode test" });
 
@@ -525,7 +525,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says the emissions of Local could not be read, when it answers something else", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/test/events`, () => HttpResponse.json({ nothing: true })));
     const screen = await renderApp(page);
     await screen.getByRole("tab", { name: /^Événements/ }).click();
@@ -535,7 +535,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("follows no redirect of Local, which could take the key elsewhere, and says so", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const elsewhere: string[] = [];
     worker.use(
       http.post(
@@ -561,7 +561,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says the runs of Local could not be read, never that it has none", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/runs`, () => HttpResponse.error()));
     const screen = await renderApp(page);
     const recent = screen.getByRole("navigation", { name: "Derniers runs" });
@@ -570,7 +570,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says the runs of Local load while they do, never that it has none", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     // Held until the test ends: a read left pending would keep the worker from stopping.
     let release = () => {};
     const held = new Promise<void>((resolve) => {
@@ -591,7 +591,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("keeps the runs of Local when a later read fails, and says they are shown as they were", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const clock = pollingClock();
     const screen = await renderApp(page);
     const recent = screen.getByRole("navigation", { name: "Derniers runs" });
@@ -606,7 +606,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("refuses JSON that is none before it sends anything", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const field = screen.getByLabelText("Charge utile de order.created");
     await field.fill("{ order_id: ");
@@ -619,7 +619,7 @@ describe("the test mode of the editor", () => {
   // « Ce n'est pas du JSON : Expected property name or '}' in JSON at position 2 (line 1 column
   // 3) », half in English (test of 2026-12-13).
   it("says where typed JSON stops being JSON, in French", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const field = screen.getByLabelText("Charge utile de order.created");
     await field.fill("{ order_id: ");
@@ -636,7 +636,7 @@ describe("the test mode of the editor", () => {
 
   // A workflow run in its request left no run, and nothing said so (test of 2026-12-13).
   it("says a workflow that answers in its request leaves no run, and an answer with no body", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(
       http.get(`${ADMIN}/runs`, () => HttpResponse.json({ runs: [], next: null })),
       http.post(`${ADMIN}/test/request`, () =>
@@ -660,7 +660,7 @@ describe("the test mode of the editor", () => {
   // 499 reads of the runs and the emissions in a few minutes, the tab only open (test of
   // 2026-12-13).
   it("reads the runs at the pace of a run only while one moves", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     let reads = 0;
     let moving = false;
     worker.use(
@@ -692,7 +692,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("sends a request to the route of a workflow, with the example of its OpenAPI, and shows the answer", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
@@ -707,7 +707,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("sends the headers added to a request, and none for a row left empty", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     const add = screen.getByRole("button", { name: "Ajouter un en-tête" });
@@ -728,7 +728,7 @@ describe("the test mode of the editor", () => {
 
   // The app dropped it without a word: the request left without what was typed.
   it("refuses a header the request sets itself, and says why", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await screen.getByRole("button", { name: "Ajouter un en-tête" }).click();
@@ -742,7 +742,7 @@ describe("the test mode of the editor", () => {
 
   // The run of another workflow stayed, and what a run was given read only in the console.
   it("shows what the run was given, and no run of another workflow once one is chosen", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect
       .element(screen.getByRole("region", { name: "Entrée" }))
@@ -759,7 +759,7 @@ describe("the test mode of the editor", () => {
     ["Sortie", { status: "completed", output: { sent: true } }, '"sent": true'],
     ["Erreur", { status: "failed" }, "answered 500"],
   ] as const)("shows the %s of a run", async (title, given, text) => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const shown: AdminRun = { ...run, workflow: "ship-order", ...given };
     worker.use(
       http.get(`${ADMIN}/runs`, () => HttpResponse.json({ runs: [shown], next: null })),
@@ -793,7 +793,7 @@ describe("the test mode of the editor", () => {
       );
 
     it("is chosen among those who signed in, and no one at first", async () => {
-      localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
       signedIn(() =>
         HttpResponse.json({
           rows: [
@@ -823,7 +823,7 @@ describe("the test mode of the editor", () => {
     });
 
     it("says when the people could not be read, and still sends the request", async () => {
-      localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
       signedIn(() => new HttpResponse(null, { status: 500 }));
       const screen = await renderApp(page);
       await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
@@ -836,7 +836,7 @@ describe("the test mode of the editor", () => {
     });
 
     it("is not asked by a route that takes no signed-in user", async () => {
-      localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
       const screen = await renderApp(page);
       await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
       await expect
@@ -849,7 +849,7 @@ describe("the test mode of the editor", () => {
   // Under a request refused before it was sent, the green « HTTP 201 » of the one before read as its
   // own (test of 2026-12-15, K20).
   it("says an answer is of the request before once the request changes (K20)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     const body = screen.getByLabelText("Corps (JSON)");
@@ -876,7 +876,7 @@ describe("the test mode of the editor", () => {
   // `:id` had no field: it was replaced by hand in the path, and sent as it was the API answered
   // 400 « id: Invalid UUID », with no word of the path (test of 2026-12-13, J34).
   it("asks each parameter of the path in a field of its own, and sends it in the path (J34)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     served = {
       ...app,
       workflows: [
@@ -951,7 +951,7 @@ describe("the test mode of the editor", () => {
   // The list offered the first workflow, then the last one chosen, never that of the file open
   // (test of 2026-12-13, J40).
   it("starts on the workflow of the file open, and keeps the one chosen while that file stays (J40)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     indexed = boutiqueCode;
     const screen = await renderApp(`${page}&path=${encodeURIComponent(CREATE_ORDER)}`);
     const workflow = screen.getByLabelText("Workflow");
@@ -965,7 +965,7 @@ describe("the test mode of the editor", () => {
 
   // An event never emitted was offered `{}`, its schema known all the same (J40).
   it("starts the payload of an event never emitted from an example of its schema (J40)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     indexed = boutiqueCode;
     emissions = [];
     const screen = await renderApp(page);
@@ -991,7 +991,7 @@ describe("the test mode of the editor", () => {
 
   // The path typed, with its id, was lost at each change of workflow (J40).
   it("keeps the path and the body typed for each workflow, when another is chosen and it comes back (J40)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const workflow = screen.getByLabelText("Workflow");
     await pick(workflow, /^Créer une commande/);
@@ -1016,7 +1016,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("moves a sleeping run on in time", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await screen.getByRole("button", { name: "Avancer le temps" }).click();
     await expect
@@ -1027,7 +1027,7 @@ describe("the test mode of the editor", () => {
   // Only the events that start a workflow could be emitted: a run that waits for another could not
   // be answered (test of 2026-12-15, K24).
   it("emits the event a run waits for, from its schema and what the run asks of it (K24)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     indexed = boutiqueCode;
     const wait = {
       key: "wait:order.created",
@@ -1106,7 +1106,7 @@ describe("the test mode of the editor", () => {
   // « Avancer le temps » answered 404, « No run of a workflow of this app », with the run in sight
   // under it (test of 2026-12-15, K23).
   it("says the code of a run's version is gone, in place of moving it on in time (K23)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(
       http.get(`${ADMIN}/workflows`, () =>
         HttpResponse.json({
@@ -1142,7 +1142,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("relaunches a run with the same input, as a new run of its workflow", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
     await expect
@@ -1151,7 +1151,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says a workflow is cut where it is launched, why no run comes, and lets it go on (L11)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     let enabled = false;
     const switched: unknown[] = [];
     worker.use(
@@ -1209,7 +1209,7 @@ describe("the test mode of the editor", () => {
 
   // It started a run like another: « Déclenché par : un appel » (test of 2026-12-15, K25).
   it("relaunches a run that ended as a relaunch of it, so that each names the other (K25)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const relaunched: string[] = [];
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
@@ -1236,7 +1236,7 @@ describe("the test mode of the editor", () => {
   // The tab « Journaux » said « Plus tard » : after a 500, the log was in Monitoring, out of the
   // test mode (test of 2026-12-13, J22).
   it("shows the log of the API tested in its tab « Journaux », as Monitoring shows it (J22)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
         HttpResponse.json({
@@ -1277,7 +1277,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("has no tool to reset the database of Local for now", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect
       .element(screen.getByRole("tablist", { name: "Outils du mode test" }))
@@ -1295,7 +1295,7 @@ describe("Local in the state of the project, in the header of the editor", () =>
     screen.getByRole("group", { name: "État du projet" });
 
   it("says Local answers, and lets the test mode open", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(editor);
 
     const badge = statusOf(screen).getByRole("link", { name: "Local : connecté" });
@@ -1308,7 +1308,7 @@ describe("Local in the state of the project, in the header of the editor", () =>
   });
 
   it("says Local does not answer, where, and what to start; « Ouvrir le mode test » stays off and says why", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp(editor);
 
@@ -1324,7 +1324,7 @@ describe("Local in the state of the project, in the header of the editor", () =>
   });
 
   it("lets the test mode be left while Local does not answer", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp(page);
 
@@ -1367,7 +1367,7 @@ describe("Local in the state of the project, in the header of the editor", () =>
   });
 
   it("lets « Ouvrir le mode test » open on Production's console, for the environment tested last", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     lastVisited("production", "local");
     const screen = await renderApp(editor, { keepPreferences: true });
 
@@ -1425,7 +1425,7 @@ describe("the test mode of Dev, through the tool", () => {
   });
 
   it("drives Dev through the tool, which the header says: « Mode test · Dev »", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect.element(screen.getByText("Mode test · Dev")).toBeVisible();
 
@@ -1741,7 +1741,7 @@ describe("the test mode of Dev, through the tool", () => {
   });
 
   it("follows the environment chosen in the sidebar, and stays in the editor", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect.element(screen.getByText("Mode test · Dev")).toBeVisible();
 

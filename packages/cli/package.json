@@ -3,7 +3,8 @@
   "private": true,
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "bin": {
-    "nocode": "./dist/nocode.js"
+    "neithly-studio": "./dist/neithly-studio.js",
+    "nocode": "./dist/neithly-studio.js"
   },
   "type": "module",
   "imports": {

@@ -1,4 +1,4 @@
-const KEY = "nocode.tab";
+const KEY = "neithly-studio.tab";
 
 /**
  * The id of this tab, which the drafts it saves carry (`savedBy`): another tab that opens the file

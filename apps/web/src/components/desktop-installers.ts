@@ -11,14 +11,17 @@ import {
 
 const SYSTEMS = Object.keys(INSTALLERS) as InstallerSystem[];
 
+/** The installers a release has, by system, under the name it gives them. */
+type Found = Partial<Record<InstallerSystem, string>>;
+
 /** What GitHub answered, kept in the tab: `systems` is null when it did not say. */
 interface Kept {
   at: number;
-  systems: InstallerSystem[] | null;
+  systems: Found | null;
 }
 
 const KEPT_MS = 60 * 60 * 1000;
-const keyOf = (channel: string) => `nocode.desktop-installers.${channel}`;
+const keyOf = (channel: string) => `neithly-studio.installers.${channel}`;
 
 /**
  * The query cache ends with the page, and the header asks on every one: each reload asked GitHub
@@ -34,7 +37,7 @@ function keptAnswer(channel: string): Kept | undefined {
   }
 }
 
-function keep(channel: string, systems: InstallerSystem[] | null) {
+function keep(channel: string, systems: Found | null) {
   try {
     const kept: Kept = { at: Date.now(), systems };
     window.sessionStorage.setItem(keyOf(channel), JSON.stringify(kept));
@@ -43,12 +46,19 @@ function keep(channel: string, systems: InstallerSystem[] | null) {
   }
 }
 
-async function askGitHub(channel: string, signal: AbortSignal): Promise<InstallerSystem[] | null> {
+async function askGitHub(channel: string, signal: AbortSignal): Promise<Found | null> {
   const response = await fetch(releaseApiUrl(channel), { signal });
-  if (response.status === 404) return [];
+  if (response.status === 404) return {};
   if (!response.ok) return null;
   const { assets } = (await response.json()) as { assets: { name: string }[] };
-  return SYSTEMS.filter((system) => assets.some((asset) => asset.name === INSTALLERS[system].file));
+  // A release made before the rename holds the installers under their old names.
+  const found: Found = {};
+  for (const system of SYSTEMS) {
+    const { file, OLD_file } = INSTALLERS[system];
+    const name = [file, OLD_file].find((each) => assets.some((asset) => asset.name === each));
+    if (name !== undefined) found[system] = name;
+  }
+  return found;
 }
 
 /** The channel the instance follows; undefined until the tool says. */
@@ -86,8 +96,8 @@ export function useInstallers() {
   return {
     /** The page of the release. */
     releasesUrl: releaseUrl(channel),
-    urlOf: (system: InstallerSystem) => installerUrl(system, channel),
+    urlOf: (system: InstallerSystem) => installerUrl(system, channel, release.data?.[system]),
     /** The systems with an installer; undefined while unknown. */
-    systems: release.data ?? undefined,
+    systems: release.data ? SYSTEMS.filter((system) => release.data?.[system]) : undefined,
   };
 }

@@ -64,7 +64,8 @@ new code all the same.
 The tool does not host them: it reads them. To add one:
 
 1. Deploy the branch with the host of your choice. Each API needs its own PostgreSQL and Valkey, or
-   shares those of the project, and the variables of its `.env.example`.
+   shares those of the project, and the variables of its `.env.example`. Without the Dockerfile of
+   the project, also set `NODE_ENV=production`: it closes what is meant for development.
 2. Give every API of the environment the same `ADMIN_API_KEY`: a random value of 32 characters or
    more. `openssl rand -hex 32` makes one. Keep it like the password of the database: whoever has it
    reads the data, and can give any [role](access.md#roles).

@@ -10,7 +10,9 @@ import { accountOf } from "#src/accounts/account-row";
 import { DB } from "#src/database";
 
 /** What every key starts with: a secret scanner knows it, and a person can tell it from a password. */
-export const API_KEY_PREFIX = "nck_";
+export const API_KEY_PREFIX = "nsk_";
+/** The keys made before the rename to Neithly Studio keep working. */
+const OLD_API_KEY_PREFIX = "nck_";
 
 /** The characters of a key shown beside its name. */
 const SHOWN = API_KEY_PREFIX.length + 6;
@@ -79,7 +81,8 @@ export class ApiKeysService {
    * only reads gives a reader, whatever the role of its account.
    */
   async accountOf(key: string): Promise<KeyAccount | undefined> {
-    if (!key.startsWith(API_KEY_PREFIX)) return undefined;
+    if (![API_KEY_PREFIX, OLD_API_KEY_PREFIX].some((prefix) => key.startsWith(prefix)))
+      return undefined;
     const [row] = await this.db
       .select({ key: apiKeysTable, account: accountsTable })
       .from(apiKeysTable)

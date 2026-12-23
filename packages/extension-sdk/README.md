@@ -44,7 +44,7 @@ table of the people (`auth_users`, ADR 0069), the role of a user is the one that
 `roles` the provider gives, and a blocked person is refused.
 
 The person can override the path, the access and the rate limit of a route after install
-(`overrides`, by `METHOD /path`): the tool keeps them in `nocode.extensions.json`, never in the files
+(`overrides`, by `METHOD /path`): the tool keeps them in `neithly-studio.extensions.json`, never in the files
 of the extension, so an update keeps them.
 
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
@@ -74,7 +74,7 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 ```
 
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
-`engines.nocode` the first version of the tool that has it.
+`engines.neithly-studio` the first version of the tool that has it.
 
 ## Hooking into the application
 
@@ -109,11 +109,11 @@ import { AuditModule } from "./audit.module";
 export default defineHook({ at: "nestjs.imports@1", module: AuditModule });
 ```
 
-- `at` is written as a string: `nocode extension build` reads it without running the file.
+- `at` is written as a string: `neithly-studio extension build` reads it without running the file.
 - Extensions at one point come in the order of their keys (`owner--name`); `order: "first"` or
   `"last"` puts one before or after the others.
-- The manifest names the point in `permissions.hooks`, and asks in `engines.nocode` for a version of
-  the tool that has it: `nocode extension check` says which.
+- The manifest names the point in `permissions.hooks`, and asks in `engines["neithly-studio"]` for a version of
+  the tool that has it: `neithly-studio extension check` says which.
 - A function at `api.request@1` is given the method, the path, the headers and the address of the
   caller, not the body, and the same `env`, `settings` and `services` as a route. When it throws, the
   request gets a 500 and the log names the extension.

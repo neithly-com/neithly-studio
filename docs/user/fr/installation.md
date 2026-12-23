@@ -29,12 +29,12 @@ secret de 16 caractères ou plus dans `.env` à côté (`UPDATER_SECRET=…`), p
 
 ```yaml
 services:
-  nocode:
+  neithly-studio:
     image: ghcr.io/neithly-com/nocode-platform:latest
-    container_name: nocode
+    container_name: neithly-studio
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    volumes: ["nocode-data:/data"]
+    volumes: ["neithly-studio-data:/data"]
     environment:
       SITE_ADDRESS: tool.example.com
       UPDATER_URL: http://updater:3300
@@ -43,22 +43,22 @@ services:
   # Il tient le socket Docker, pas l'outil : ne publiez jamais son port.
   updater:
     image: ghcr.io/neithly-com/nocode-platform:latest
-    container_name: nocode-updater
+    container_name: neithly-studio-updater
     restart: unless-stopped
     entrypoint: ["node", "/app/updater/src/main.ts"]
     volumes: ["/var/run/docker.sock:/var/run/docker.sock", "./backups:/backups"]
     environment:
       UPDATER_SECRET: ${UPDATER_SECRET}
 volumes:
-  nocode-data:
-    name: nocode-data
+  neithly-studio-data:
+    name: neithly-studio-data
 ```
 
 Sans Compose, ou sans l'updater, l'outil seul tient en une commande :
 
 ```bash
-docker run -d --name nocode --restart unless-stopped \
-  -p 80:80 -p 443:443 -v nocode-data:/data \
+docker run -d --name neithly-studio --restart unless-stopped \
+  -p 80:80 -p 443:443 -v neithly-studio-data:/data \
   -e SITE_ADDRESS=tool.example.com \
   ghcr.io/neithly-com/nocode-platform:latest
 ```
@@ -67,8 +67,8 @@ Sur votre propre machine, sans domaine, remplacez le `docker run` par celui-ci, 
 <http://localhost:8080> :
 
 ```bash
-docker run -d --name nocode --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v nocode-data:/data ghcr.io/neithly-com/nocode-platform:latest
+docker run -d --name neithly-studio --restart unless-stopped \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/nocode-platform:latest
 ```
 
 ### Une autre version
@@ -86,10 +86,10 @@ branche. Pour construire l'image vous-même depuis le dépôt, ce qui prend quel
 ```bash
 git clone https://github.com/neithly-com/nocode-platform.git
 cd nocode-platform
-docker build -t nocode .
+docker build -t neithly-studio .
 ```
 
-Utilisez ensuite `nocode` à la place du nom de l'image. Une image construite ainsi ne connaît pas
+Utilisez ensuite `neithly-studio` à la place du nom de l'image. Une image construite ainsi ne connaît pas
 sa version : mettez-la à jour depuis ses sources.
 
 ### Réglages
@@ -116,7 +116,7 @@ Derrière une plateforme qui tient déjà les ports 80 et 443 (Coolify, Dokploy�
 
 ```bash
 docker ps
-docker logs nocode
+docker logs neithly-studio
 ```
 
 Le conteneur est `healthy` dès que l'API répond.
@@ -144,10 +144,10 @@ L'application ne se met pas encore à jour seule : téléchargez le nouvel insta
 
 ## Ce qui tourne dans le conteneur
 
-| Processus           | Utilisateur | Rôle                                                              |
-| ------------------- | ----------- | ----------------------------------------------------------------- |
-| Caddy               | `caddy`     | Le site, et `/api` ; le seul joignable de l'extérieur             |
-| API                 | `nocode`    | Les projets ; la seule à lire les secrets de l'outil              |
-| Serveur d'exécution | root        | Dépôts, vérifications et Dev, chacun sous l'utilisateur du projet |
-| PostgreSQL          | `postgres`  | La base de l'outil, et une par projet pour Dev                    |
-| Valkey              | `valkey`    | Réveille les workflows de Dev                                     |
+| Processus           | Utilisateur      | Rôle                                                              |
+| ------------------- | ---------------- | ----------------------------------------------------------------- |
+| Caddy               | `caddy`          | Le site, et `/api` ; le seul joignable de l'extérieur             |
+| API                 | `neithly-studio` | Les projets ; la seule à lire les secrets de l'outil              |
+| Serveur d'exécution | root             | Dépôts, vérifications et Dev, chacun sous l'utilisateur du projet |
+| PostgreSQL          | `postgres`       | La base de l'outil, et une par projet pour Dev                    |
+| Valkey              | `valkey`         | Réveille les workflows de Dev                                     |

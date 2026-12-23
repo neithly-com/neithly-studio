@@ -157,7 +157,7 @@ export class ToolVersionService {
     let response: Response;
     try {
       response = await this.get(`https://api.github.com/repos/${TOOL_REPOSITORY}/${path}`, {
-        headers: { Accept: "application/vnd.github+json", "User-Agent": "nocode-platform" },
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "neithly-studio" },
         signal: AbortSignal.timeout(10_000),
       });
     } catch (error) {

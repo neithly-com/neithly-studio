@@ -8,6 +8,7 @@ import {
   MAX_PLANS,
   ownedBy,
   toolAccepts,
+  toolEngine,
 } from "./extension";
 
 /** An extension of type app-kind, valid, that the tests change one field of. */
@@ -253,7 +254,7 @@ describe("the version of the tool an extension needs", () => {
     name: "Basic Auth",
     version: "1.0.0",
     targets: ["nestjs"],
-    engines: { nocode },
+    engines: { "neithly-studio": nocode },
   });
 
   it("is written as the oldest date of the tool", () => {
@@ -262,7 +263,7 @@ describe("the version of the tool an extension needs", () => {
     const wrong = extensionSchema.safeParse(manifest("^1.0.0"));
     expect(wrong.success).toBe(false);
     expect(issuesOf(wrong.error!)).toContain(
-      "engines.nocode: A version of the tool, as >=YYYY.MM.DD",
+      "engines.neithly-studio: A version of the tool, as >=YYYY.MM.DD",
     );
   });
 
@@ -273,5 +274,14 @@ describe("the version of the tool an extension needs", () => {
     expect(toolAccepts(">=2026.12.20", "v2026.09.30")).toBe(false);
     expect(toolAccepts(">=2026.12.20", null)).toBe(true);
     expect(toolAccepts(undefined, "v2026.01.01")).toBe(true);
+  });
+});
+
+describe("the version of the tool an extension asks for", () => {
+  it("is read under the key of before the rename, the new one first", () => {
+    const OLD_engines = { nocode: ">=2026.12.01" };
+    expect(toolEngine(OLD_engines)).toBe(">=2026.12.01");
+    expect(toolEngine({ ...OLD_engines, "neithly-studio": ">=2027.01.01" })).toBe(">=2027.01.01");
+    expect(toolEngine(undefined)).toBeUndefined();
   });
 });
