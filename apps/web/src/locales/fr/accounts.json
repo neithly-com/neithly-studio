@@ -92,7 +92,8 @@
     "hint": "Qui vous êtes pour les autres dans l'outil.",
     "avatar": {
       "label": "Image",
-      "hint": "Votre image, réduite en carré. Sans image, celle de votre compte GitHub s'affiche s'il est relié, sinon vos initiales.",
+      "hint": "Votre image, réduite en carré. Sans image, vos initiales s'affichent.",
+      "hintGithub": "Votre image, réduite en carré. Sans image, celle de votre compte GitHub s'affiche s'il est relié, sinon vos initiales.",
       "choose": "Choisir une image",
       "remove": "Retirer l'image",
       "saved": "Image enregistrée.",
@@ -120,7 +121,8 @@
   "password": {
     "title": "Mot de passe",
     "hint": "Le changer déconnecte les autres appareils.",
-    "hintNone": "Ce compte n'a pas de mot de passe : il se connecte avec GitHub ou une clé d'accès. Définissez-en un pour pouvoir aussi vous connecter avec.",
+    "hintNone": "Ce compte n'a pas de mot de passe. Définissez-en un pour vous connecter avec.",
+    "hintNoneGithub": "Ce compte n'a pas de mot de passe : il se connecte avec GitHub ou une clé d'accès. Définissez-en un pour pouvoir aussi vous connecter avec.",
     "current": "Mot de passe actuel",
     "new": "Nouveau mot de passe",
     "newHint": "{{min}} caractères au moins, pas un mot de passe que tout le monde essaie, ni fait de votre nom ou de votre adresse.",
@@ -231,7 +233,8 @@
       "confirm": "Désactiver",
       "failed": "{{name}} n'a pas pu être désactivé : {{reason}}",
       "signedOut": "{{name}} est déconnecté tout de suite.",
-      "cannotSignIn": "{{name}} ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte.",
+      "cannotSignIn": "{{name}} ne peut plus se connecter, ni par mot de passe, clé d'accès ou clé d'API, jusqu'à ce que vous réactiviez le compte.",
+      "cannotSignInGithub": "{{name}} ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte.",
       "kept": "Rien de ce qui a été fait n'est perdu."
     },
     "enable": {

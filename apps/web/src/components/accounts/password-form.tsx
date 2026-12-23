@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { useChangePassword } from "#src/api/generated/api";
 import { RowActions } from "#src/components/accounts/editable-row";
+import { useGithubEnabled } from "#src/components/accounts/github";
 import { useAppForm } from "#src/components/app-form";
 import { announce } from "#src/lib/ui/announce";
 
@@ -15,6 +16,7 @@ import { announce } from "#src/lib/ui/announce";
 export function PasswordForm({ hasPassword, close }: { hasPassword: boolean; close: () => void }) {
   const { t } = useTranslation("accounts");
   const change = useChangePassword();
+  const github = useGithubEnabled();
   const form = useAppForm({
     defaultValues: { currentPassword: "", password: "" },
     validators: {
@@ -38,7 +40,13 @@ export function PasswordForm({ hasPassword, close }: { hasPassword: boolean; clo
     <form.AppForm>
       <form.Form>
         <p className="text-sm text-muted-foreground">
-          {t(hasPassword ? "password.hint" : "password.hintNone")}
+          {t(
+            hasPassword
+              ? "password.hint"
+              : github
+                ? "password.hintNoneGithub"
+                : "password.hintNone",
+          )}
         </p>
         {hasPassword && (
           <form.AppField name="currentPassword">
