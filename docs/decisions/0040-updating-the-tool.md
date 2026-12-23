@@ -27,7 +27,10 @@ image on its server, which takes minutes, CPU and memory, from a clone kept for 
 | `:dev`     | each push to `dev`                      | `dev`     |
 
 An update is `docker pull`, then the container made again: no clone and no build on the server. The
-image is for `linux/amd64` only: an emulated arm64 build would take several times as long.
+image is for `linux/amd64` and `linux/arm64` (changed on 23 December: it was `amd64` only, since an
+emulated arm64 build would take several times as long). Each architecture is built on a runner of its
+own and pushed by digest, then both are tagged as one. A build that fails on either publishes
+neither, so that a tag never holds one architecture only.
 
 ### The image knows what it is
 

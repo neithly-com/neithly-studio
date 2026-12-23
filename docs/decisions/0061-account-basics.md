@@ -65,6 +65,13 @@ depend on one.
   (`upload`, `github`, none); linking GitHub sets it unless there is an upload, unlinking clears it if
   it was GitHub's.
 
+- **The only admin who lost their password** (added on 23 December): no one can make their link from
+  People, so the server makes it, `docker exec <tool> node /app/supervisor/src/reset-password.ts
+  <email>`. It is the same link, one hour and once, noted in the log with no actor, and the password
+  stays until it is used. Whoever runs that command already holds the server, its database and its
+  secrets, so it opens nothing they did not have. A disabled account gets none. Rejected: a setting of
+  the container that sets a password, which would stay in the Compose file.
+
 ## Consequences
 
 - Migration `account_basics`: three tables (`password_resets`, `security_events`, `account_avatars`)
