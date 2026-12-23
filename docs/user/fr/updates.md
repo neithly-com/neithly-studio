@@ -100,8 +100,10 @@ docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
 docker restart nocode
 ```
 
-Les changements que la nouvelle version a faits à la base restent. Pour remettre les données comme
-avant la mise à jour, ensuite :
+Les changements que la nouvelle version a faits à la base restent. Si vous avez fait `before.dump`
+juste avant cette mise à jour, remettez les données d'alors avec les commandes ci-dessous. Après une
+mise à jour depuis la console, restaurez plutôt la copie du volume : un `before.dump` plus ancien
+ramènerait des données plus anciennes.
 
 ```bash
 docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
