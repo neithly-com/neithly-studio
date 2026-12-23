@@ -1624,7 +1624,8 @@ describe("the projects of the platform and their environments", () => {
       .where(eq(environmentsTable.id, other));
 
     await healthOf(projectId, moved).expect(500);
-    await healthOf(atelier, other).expect(500);
+    // A key that does not open (here, sealed for another environment) says so: 503, never sent.
+    await healthOf(atelier, other).expect(503);
 
     expect(elsewhere).toEqual([]);
     expect(received).toEqual([]);
