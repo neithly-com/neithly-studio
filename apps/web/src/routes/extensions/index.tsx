@@ -2,10 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { useListProjects } from "#src/api/generated/api";
-import { extensionsSearch, ExtensionsView } from "#src/components/extensions/extensions-view";
+import { ExtensionsView } from "#src/components/extensions/extensions-view";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { extensionsSearch } from "#src/lib/address/extensions-search";
 import { extensionLink } from "#src/lib/links";
 
 export const Route = createFileRoute("/extensions/")({

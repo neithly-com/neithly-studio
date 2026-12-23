@@ -3,8 +3,8 @@ import { List } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { GuidePage } from "#src/components/guide/guide";
 import { GuideNav } from "#src/components/guide/guide-nav";
+import { type GuidePage } from "#src/components/guide/guide-pages";
 import { IconButton } from "#src/components/ui/icon-button";
 
 /** The contents of the guide below `lg`, in a drawer from the left. */

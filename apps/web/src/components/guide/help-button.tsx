@@ -2,7 +2,8 @@ import { Link, useMatches, useRouter } from "@tanstack/react-router";
 import { CircleHelp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { type GuidePage, guideLink } from "#src/components/guide/guide";
+import { guideLink } from "#src/components/guide/guide";
+import { type GuidePage } from "#src/components/guide/guide-pages";
 import { buttonVariants } from "#src/components/ui/button";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";

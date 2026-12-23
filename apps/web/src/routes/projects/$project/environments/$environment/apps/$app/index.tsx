@@ -3,13 +3,14 @@ import { SearchX, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { APPLICATION_TABS, ApplicationView } from "#src/components/application-view";
+import { ApplicationView } from "#src/components/application-view";
 import { usePlace } from "#src/components/environment-state";
 import { BackLink, Loading, PageLoadError, PageState } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { APPLICATION_TABS } from "#src/lib/address/tabs";
 import { environmentSettingsLink, type EnvironmentPlace, homeLink } from "#src/lib/links";
 
 // In `$app/index.tsx`: a route file whose name starts with `$` reloads the page of a browser test.

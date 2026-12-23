@@ -2,7 +2,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type GuidePage, guideLink } from "#src/components/guide/guide";
+import { guideLink } from "#src/components/guide/guide";
+import { type GuidePage } from "#src/components/guide/guide-pages";
 import { cn } from "#src/lib/utils";
 
 export interface Heading {

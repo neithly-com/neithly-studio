@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  type GuidePage,
   groupOf,
   guideLink,
   guideLinks,
@@ -12,6 +11,7 @@ import {
 } from "#src/components/guide/guide";
 import { GuideDrawer } from "#src/components/guide/guide-drawer";
 import { GuideNav } from "#src/components/guide/guide-nav";
+import { type GuidePage } from "#src/components/guide/guide-pages";
 import { plain } from "#src/components/guide/guide-search";
 import { GuideSearchDialog } from "#src/components/guide/guide-search-dialog";
 import { GuideToc, type Heading } from "#src/components/guide/guide-toc";

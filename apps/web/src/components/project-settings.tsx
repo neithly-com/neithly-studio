@@ -31,15 +31,12 @@ import { TagField } from "#src/components/ui/tag-field";
 import { Textarea } from "#src/components/ui/textarea";
 import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
 import { WritersOnly } from "#src/components/writers-only";
+import { type ProjectSettingsTab } from "#src/lib/address/tabs";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
 import { projectImageUrl } from "#src/lib/project-images";
 import { useCanWrite, useIsAdmin } from "#src/lib/rights";
-
-/** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
-export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
 
 /**
  * The settings of a project, in tabs: « Général » (the project, its deletion),

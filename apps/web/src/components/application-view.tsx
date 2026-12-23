@@ -26,6 +26,7 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { DaysUnread, useWorkflowDays, WorkflowRows } from "#src/components/workflows-list";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { type ApplicationTab } from "#src/lib/address/tabs";
 import { filedBy } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import {
@@ -97,16 +98,6 @@ function Figure({
     </div>
   );
 }
-
-/** The parts of the page of an API. */
-export const APPLICATION_TABS = [
-  "overview",
-  "workflows",
-  "routes",
-  "monitoring",
-  "settings",
-] as const;
-export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 
 /**
  * An application in an environment: how it answers, at which address, what it serves; for an API

@@ -7,7 +7,8 @@ import { MissingProject } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader, projectCrumb } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { PROJECT_SETTINGS_TABS, ProjectSettings } from "#src/components/project-settings";
+import { ProjectSettings } from "#src/components/project-settings";
+import { PROJECT_SETTINGS_TABS } from "#src/lib/address/tabs";
 
 export const Route = createFileRoute("/projects/$project/settings/")({
   // The tab shown; none: the general one.

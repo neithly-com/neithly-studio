@@ -1,4 +1,5 @@
-import { GUIDE_PAGES, type GuidePage, guidePage } from "#src/components/guide/guide";
+import { guidePage } from "#src/components/guide/guide";
+import { GUIDE_PAGES, type GuidePage } from "#src/components/guide/guide-pages";
 import { blocksOf } from "#src/components/markdown";
 
 // The search of the guide (R13): read in the browser, over the pages it bundles, section by

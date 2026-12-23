@@ -8,7 +8,8 @@ import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
-import { WORKFLOW_TABS, WorkflowView } from "#src/components/workflow-view";
+import { WorkflowView } from "#src/components/workflow-view";
+import { WORKFLOW_TABS } from "#src/lib/address/tabs";
 import { type EnvironmentPlace, runsLink, workflowsLink } from "#src/lib/links";
 
 // In `$workflow/index.tsx`: a route file whose name starts with `$` reloads the page of a browser
