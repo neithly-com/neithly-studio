@@ -1822,6 +1822,8 @@ export function FieldsEditor({
                     // Leaving the field (Tab, a click elsewhere) names the field, as Entrée does:
                     // a name typed and left was lost, the field still to be named.
                     onBlur={() => {
+                      // Not when the window lost the focus: the field still has it.
+                      if (document.activeElement === nameInput.current) return;
                       if (!pressing.current && adding.trim() !== "") choose(adding);
                     }}
                     onKeyDown={(event, state) => {

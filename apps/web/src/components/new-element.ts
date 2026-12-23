@@ -8,6 +8,7 @@ import {
   getReadDraftQueryKey,
   getReadRepositoryTreeQueryOptions,
   readDraft,
+  getReadRepositoryTreeQueryKey,
   readRepositoryTree,
   readRepositoryFile,
   saveDrafts,
@@ -76,7 +77,9 @@ export function elementTreeOptions(
   options: { enabled: boolean },
 ) {
   return {
-    queryKey: ["element-tree", projectId, branch, path],
+    // Under the key of the generated read of the same folder: what invalidates that one (a commit)
+    // invalidates this one.
+    queryKey: [...getReadRepositoryTreeQueryKey(projectId, { branch, path }), "element"],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       readRepositoryTree(projectId, { branch, path }, { signal }).catch((error: unknown) => {
         if ((error as { status?: number }).status === 404) return null;
