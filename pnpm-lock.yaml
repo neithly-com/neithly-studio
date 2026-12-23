@@ -1240,6 +1240,9 @@ importers:
       '@repo/extensions':
         specifier: workspace:*
         version: link:../extensions
+      '@repo/schemas':
+        specifier: workspace:*
+        version: link:../schemas
       '@repo/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig

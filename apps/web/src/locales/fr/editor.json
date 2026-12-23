@@ -645,7 +645,10 @@
         "slack_token": "la ligne {{line}} ressemble à un jeton Slack.",
         "google_key": "la ligne {{line}} ressemble à une clé d'API Google.",
         "anthropic_key": "la ligne {{line}} ressemble à une clé d'API Anthropic.",
-        "openai_key": "la ligne {{line}} ressemble à une clé d'API OpenAI."
+        "openai_key": "la ligne {{line}} ressemble à une clé d'API OpenAI.",
+        "url_password": "la ligne {{line}} contient un mot de passe dans une adresse.",
+        "plain_secret": "la ligne {{line}} donne un mot de passe, une clé ou un jeton en clair.",
+        "jwt": "la ligne {{line}} ressemble à un jeton signé (JWT)."
       },
       "untick": "Décocher",
       "untickNamed": "Décocher {{path}}",
