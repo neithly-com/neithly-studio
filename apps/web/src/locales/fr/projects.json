@@ -60,6 +60,7 @@
     "openedOnBy": "Ouvert le <date/> par {{name}}"
   },
   "matrix": {
+    "next": "Voir l’environnement suivant",
     "protected": "Environnement protégé",
     "branchOf": "Branche suivie",
     "commit": "Commit",

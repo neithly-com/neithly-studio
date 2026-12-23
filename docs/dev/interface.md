@@ -24,7 +24,8 @@ forms; this guide says how they look and respond.
 - Above a list, every control is 30 px tall (the default size: search, chips, views, actions), in
   every list and toolbar of a list, and the title and the icons sit on the same middle line as the
   controls beside them. 24 px is only for the controls inside the rows and the header of a dense
-  table. There is no third height.
+  table. There is no third height. A page title is a line of 30 px with a mouse, controls beside it
+  or not, so that it does not move from one page to the next.
 - An extensions list with nothing in it, or a catalogue that does not answer, says it with
   `StateBlock` (`components/load-state.tsx`): an icon, a title, one sentence and the ways out. A
   server of someone else that does not answer is not the viewer's mistake: grey, not red.

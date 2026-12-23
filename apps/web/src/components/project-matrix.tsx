@@ -1,7 +1,8 @@
 import type { EnvironmentProblem } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, Layers, Lock, Server, Settings } from "lucide-react";
+import { AppWindow, ChevronRight, Layers, Lock, Server, Settings } from "lucide-react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -20,6 +21,7 @@ import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
+import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -112,9 +114,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
         </h2>
         {project.environments.length === 0 ? null : (
           <>
-            {/* Relative: what is positioned in its cells (the words of a screen reader) scrolls
-                with them, inside, rather than widening the page past its right edge. */}
-            <div className="relative hidden min-w-0 overflow-x-auto overscroll-x-contain rounded-xl border @2xl/page:block">
+            <SidewaysFrame>
               {/* The frame draws the bottom line: the last row draws none of its own. */}
               <table className="w-full border-separate border-spacing-0 text-sm [&>tbody:last-child>tr:last-child>*]:border-b-0">
                 <thead>
@@ -189,7 +189,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                   </tbody>
                 ))}
               </table>
-            </div>
+            </SidewaysFrame>
             {/* A phone: one card per application, one line per environment. */}
             <ul className="flex flex-col gap-3 @2xl/page:hidden">
               {groups.flatMap(({ group, applications }) => [
@@ -241,6 +241,77 @@ export function ProjectMatrix({ project }: { project: Project }) {
           </>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * The frame of the table, which scrolls sideways when its environments do not fit: while some are
+ * hidden at its right, a fade says so and an arrow brings the next one.
+ */
+function SidewaysFrame({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("projects");
+  const [more, setMore] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const arrow = useRef<HTMLButtonElement>(null);
+  const watch = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    scroller.current = element;
+    const measure = () => {
+      // A pixel of slack: a zoomed page leaves fractions of one at the end of the scroll.
+      const hidden = element.scrollWidth - element.clientWidth - element.scrollLeft > 1;
+      // The arrow goes away at the end: its focus stays on what it scrolled.
+      if (!hidden && arrow.current === document.activeElement) element.focus();
+      setMore(hidden);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    // The table too: an environment added widens it, not its frame.
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    element.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", measure);
+    };
+  }, []);
+  const next = () => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // One column of an environment, its `min-w-64`.
+    const column = 16 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    scroller.current?.scrollBy({ left: column, behavior: reduced ? "instant" : "smooth" });
+  };
+  return (
+    <div className="relative hidden min-w-0 @2xl/page:block">
+      {/* Relative: what is positioned in its cells (the words of a screen reader) scrolls with
+          them, inside, rather than widening the page past its right edge. */}
+      <div
+        ref={watch}
+        tabIndex={-1}
+        className="relative overflow-x-auto overscroll-x-contain rounded-xl border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {children}
+      </div>
+      {more && (
+        <>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-px right-px z-2 w-20 rounded-r-xl bg-linear-to-l from-background to-transparent"
+          />
+          <Tooltip content={t("matrix.next")}>
+            <Button
+              ref={arrow}
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={t("matrix.next")}
+              onClick={next}
+              className="absolute top-1/2 right-2 z-3 -translate-y-1/2 rounded-full bg-card dark:bg-card"
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          </Tooltip>
+        </>
+      )}
     </div>
   );
 }

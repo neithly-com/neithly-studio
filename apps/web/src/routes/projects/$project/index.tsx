@@ -46,7 +46,7 @@ function ProjectPage() {
         <div className="flex flex-col gap-1">
           {/* The mark inside the heading: the heading starts at the left of the column. */}
           <PageHeading>
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-2 align-top">
               <ProjectMark project={project} className="size-7 text-sm [&_svg]:size-4!" />
               {project.name}
             </span>
