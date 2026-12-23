@@ -14,6 +14,13 @@ describe("findSecrets", () => {
     ]);
   });
 
+  it("names a file once, though two things in it look like secrets", () => {
+    const text = `STRIPE_SECRET_KEY=${stripe}\n`;
+    expect(findSecrets([{ path: ".env", text }])).toEqual([
+      { path: ".env", line: 1, kind: "env_file" },
+    ]);
+  });
+
   it("lets pass the files that only name the variables", () => {
     expect(kinds(".env.example", "API_KEY=abc123")).toEqual([]);
     expect(kinds("development.env", "API_KEY=\nAPP_SECRET=\n")).toEqual([]);

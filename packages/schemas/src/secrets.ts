@@ -63,7 +63,7 @@ const SKIPPED = /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/;
 /**
  * What of the texts of a commit looks like a secret: an environment file that holds a value for a
  * name like a key or a password, and the keys of the usual services by their format. One finding
- * per file and kind, at its first line. `.env.example` and its kin pass: they hold names only.
+ * per file (the first kind found), at its first line: the warning lists files. `.env.example` and its kin pass: they hold names only.
  */
 export function findSecrets(files: readonly { path: string; text: string }[]): SecretFinding[] {
   const found: SecretFinding[] = [];
@@ -72,11 +72,16 @@ export function findSecrets(files: readonly { path: string; text: string }[]): S
     const lines = text.split("\n");
     if (ENV_FILE.test(path) && !ENV_TEMPLATE.test(path)) {
       const line = envSecretLine(lines);
-      if (line !== undefined) found.push({ path, line, kind: "env_file" });
+      if (line !== undefined) {
+        found.push({ path, line, kind: "env_file" });
+        continue;
+      }
     }
     for (const [kind, format] of KEY_FORMATS) {
       const index = lines.findIndex((line) => format.test(line));
-      if (index !== -1) found.push({ path, line: index + 1, kind });
+      if (index === -1) continue;
+      found.push({ path, line: index + 1, kind });
+      break;
     }
   }
   return found;
