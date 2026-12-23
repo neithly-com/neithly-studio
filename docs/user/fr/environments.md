@@ -46,6 +46,13 @@ Un projet n'a qu'un seul Dev, partagé par toutes les personnes qui le modifient
 tourner une copie du projet, pas une par personne. Ce que l'une déploie sur Dev, les autres le voient
 là. Pour essayer quelque chose seul·e, utilisez votre Local.
 
+### Repartir d'une base vide
+
+Dans les réglages de Dev, **Remettre à zéro** vide sa base : les lignes des tables, les runs et les
+événements. La fenêtre dit combien de lignes partent, et demande de taper le nom de l'environnement.
+Les tables et le code ne changent pas, et les données de test du projet sont réécrites. Un
+environnement protégé ne se remet pas à zéro.
+
 ### Quand une migration bloque Dev
 
 | L'outil dit                                         | Que faire                                                                                                                                                                                                                                                                                                                    |
@@ -78,7 +85,13 @@ dit que le commit qu'il fait tourner n'est pas encore la tête de la branche, et
 nouveau avec votre hébergeur. Dev est le seul à suivre sa branche tout seul.
 
 Marquez-le comme **protégé**. Sa branche passe en lecture seule dans l'éditeur, et chaque action sur
-ses runs vous demande de taper son nom.
+ses runs vous demande de taper son nom, comme le retrait d'une application. Seul un administrateur
+retire la protection ou change la branche d'un environnement protégé. Lui seul change les adresses,
+la clé et les applications connectées de Production, ou retire du projet une application qu'elle
+déploie.
+
+Quand l'adresse d'une application est déjà celle d'un autre environnement, les réglages le disent :
+les deux liraient les mêmes données.
 
 Une clé ne part que vers l'adresse pour laquelle elle a été donnée : changez l'adresse, et l'outil
 redemande la clé.

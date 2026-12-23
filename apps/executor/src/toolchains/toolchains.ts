@@ -149,6 +149,8 @@ export class Toolchains {
       if (!existsSync(join(unpacked, target.bin))) {
         throw new Error(`The archive of ${tool.name} ${tool.version} has no ${target.bin}`);
       }
+      // What the archive put under that name is removed first: a link would be written through.
+      await rm(join(unpacked, DONE), { recursive: true, force: true });
       await writeFile(join(unpacked, DONE), `${tool.name} ${tool.version} ${sha256}\n`);
       await rm(folder, { recursive: true, force: true });
       await rename(unpacked, folder);

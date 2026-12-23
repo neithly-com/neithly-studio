@@ -118,7 +118,9 @@
     "title": "{{name}} environment settings",
     "titleHint": "Each connection is tested before saving.",
     "notConnected": "not connected: not tested",
-    "noneConnected": "No application connected: nothing to test."
+    "noneConnected": "No application connected: nothing to test.",
+    "protectedAdmin": "Read only in the editor. Only an admin lifts the protection or changes its branch.",
+    "productionAdmin": "Only an admin changes the addresses and the key of Production."
   },
   "test": {
     "up": "Responding · revision {{revision}} · {{ms}} ms",
@@ -130,7 +132,9 @@
     "impossible": "Failed: the test could not run",
     "failedShort": "Failed: {{problem}}",
     "responds": "responding",
-    "failedAs": "Failed: presents itself as {{self}}"
+    "failedAs": "Failed: presents itself as {{self}}",
+    "certificate": "The certificate of {{url}} is not trusted",
+    "certificateHint": "It is self-signed or has expired. Fix the application's certificate; the tool does not skip the check."
   },
   "key": {
     "sealed": "Key saved<hint> · sealed on {{day}}: it can no longer be read</hint>",
@@ -155,7 +159,10 @@
     "none": "Not deployed: the tool has no address for it in {{where}}.",
     "connected": "<hidden>{{name}}: </hidden>Connected to the tool",
     "connectedHint": "The tool reads it through its admin API: its console shows here.",
-    "notConnectedHint": "The tool sends it nothing: it may run on any server, with no public address. It has no console, only its facts in the navigation bar."
+    "notConnectedHint": "The tool sends it nothing: it may run on any server, with no public address. It has no console, only its facts in the navigation bar.",
+    "deployedHint": "Turned off, the tool has no address for it in {{where}}.",
+    "sameAs": "This address is also that of {{other}}",
+    "sameAsHint": "{{where}} and {{other}} would read the same data. Give each environment its own instance."
   },
   "dev": {
     "status": {
@@ -278,5 +285,35 @@
       "heading": "No API in {{name}}",
       "body": "This page reads the APIs, and a website has none."
     }
+  },
+  "typed": {
+    "label": "Type <code>{{name}}</code> to confirm"
+  },
+  "removal": {
+    "title": "Remove {{names}} from {{where}}?",
+    "changes": "What changes",
+    "lost_one": "The tool will no longer read this application in {{where}}: its workflows, runs and tables will not show there.",
+    "lost_other": "The tool will no longer read these applications in {{where}}: their workflows, runs and tables will not show there.",
+    "kept_one": "The application keeps running at your host, and its data with it.",
+    "kept_other": "The applications keep running at your host, and their data with them.",
+    "confirm": "Remove from {{where}}"
+  },
+  "reset": {
+    "title": "Database of {{where}}",
+    "hint": "Erases the rows, runs and events of {{where}}.",
+    "protected": "Protected environment: lift the protection to reset it.",
+    "done": "Database reset.",
+    "open": "Reset…",
+    "question": "Reset the database of {{where}}?",
+    "lost": "What is erased",
+    "rows": "Every row of the {{tables}} of {{where}} ({{rows}})",
+    "rowsUncounted": "Every row of the tables of {{where}}",
+    "tables_one": "{{count, number}} table",
+    "tables_other": "{{count, number}} tables",
+    "rowCount_one": "{{count, number}} row",
+    "rowCount_other": "{{count, number}} rows",
+    "runs": "The runs and events of {{where}}",
+    "kept": "Tables and code do not change, and the test data of the project is written again. Staging and Production are not touched.",
+    "confirm": "Reset"
   }
 }

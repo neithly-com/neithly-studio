@@ -67,15 +67,33 @@ describe("Supervised", () => {
   });
 
   // A process of a project that took its port would receive what is meant for it.
-  it("frees the ports when a service stops by itself, again before it starts, never at its stop", async () => {
+  it("guards a service that stops by itself until it has started again, never at its stop", async () => {
     const order: string[] = [];
     const service = new Supervised(node("crash", "process.exit(3)"), log, quick, async () => {
-      order.push(`freed ${service.starts}`);
+      order.push(`guarded ${service.starts}`);
+      return async () => {
+        order.push(`released ${service.starts}`);
+      };
     });
     service.start();
-    await vi.waitFor(() => expect(service.starts).toBeGreaterThan(1), { timeout: 10_000 });
+    await vi.waitFor(() => expect(order.length).toBeGreaterThan(1), { timeout: 10_000 });
     await service.stop(1_000);
-    expect(order.slice(0, 2)).toEqual(["freed 1", "freed 1"]);
+    expect(order.slice(0, 2)).toEqual(["guarded 1", "released 2"]);
+  });
+
+  it("stays stopped while paused, and starts again once resumed as many times", async () => {
+    const ready = join(dir, "paused");
+    const service = new Supervised(node("paused", keepRunning(ready)), log, quick);
+    service.start();
+    await isReady(ready);
+    await service.pause(1_000);
+    await service.pause(1_000);
+    service.resume();
+    expect(service.running).toBe(false);
+    service.resume();
+    expect(service.running).toBe(true);
+    expect(service.starts).toBe(2);
+    await service.stop(1_000);
   });
 
   it("starts again a service that cannot start, without stopping the others", async () => {

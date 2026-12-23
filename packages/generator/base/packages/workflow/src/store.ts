@@ -35,6 +35,8 @@ export type KeyClaim =
   | { kind: "claimed" }
   | { kind: "gone" }
   | { kind: "running"; requestHash: string }
+  /** Its writes are committed and no answer is kept yet; `lapsed`: none ever will be. */
+  | { kind: "committed"; requestHash: string; lapsed: boolean }
   | { kind: "done"; requestHash: string; response: StoredResponse };
 
 export type ClaimedRun = RunRow & { leaseOwner: string };
@@ -739,6 +741,7 @@ export class Store {
         requestHash: wfIdempotencyKeys.requestHash,
         state: wfIdempotencyKeys.state,
         response: wfIdempotencyKeys.response,
+        lapsed: sql<boolean>`coalesce(${wfIdempotencyKeys.until} <= ${CLOCK}, true)`,
       })
       .from(wfIdempotencyKeys)
       .where(
@@ -752,6 +755,9 @@ export class Store {
     if (!row) {
       return { kind: "gone" };
     }
+    if (row.state === "committed") {
+      return { kind: "committed", requestHash: row.requestHash, lapsed: row.lapsed };
+    }
     return row.state === "done" && row.response
       ? { kind: "done", requestHash: row.requestHash, response: row.response }
       : { kind: "running", requestHash: row.requestHash };
@@ -762,7 +768,22 @@ export class Store {
     const { rows } = await this.db.execute<{ slug: string }>(sql`
       update wf.idempotency_keys set until = ${clockPlus(leaseMs)}
       where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
-        and state = 'running'
+        and state in ('running', 'committed')
+      returning slug
+    `);
+    return rows.length > 0;
+  }
+
+  /**
+   * Marks the key in the transaction of the writes of its call: both are kept, or neither. A call
+   * whose process dies before runs again; one that dies after is not run twice. False when the key
+   * is no longer the call's, whose writes must then not be kept.
+   */
+  async commitKey(tx: WorkflowDb, { slug, scope, key }: KeyName, holder: string) {
+    const { rows } = await tx.execute<{ slug: string }>(sql`
+      update wf.idempotency_keys set state = 'committed'
+      where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+        and state in ('running', 'committed')
       returning slug
     `);
     return rows.length > 0;
@@ -785,6 +806,12 @@ export class Store {
 
   /** Frees the key, when the call failed in a way that asking again could mend. */
   async releaseKey({ slug, scope, key }: KeyName, holder: string) {
+    // A call that wrote keeps its key: run again, it would write twice. Nobody waits for it.
+    await this.db.execute(sql`
+      update wf.idempotency_keys set until = ${CLOCK}
+      where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+        and state = 'committed'
+    `);
     await this.db.execute(
       sql`delete from wf.idempotency_keys
         where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
@@ -1284,6 +1311,43 @@ export class Store {
       throw new Error(`Unknown event: ${event}`);
     }
     return rows[0].id;
+  }
+
+  /**
+   * The events that led to a run, the first first, as the workflows they started: empty for a run
+   * no event started. Read no further than `limit`.
+   */
+  async eventChainOf(db: WorkflowDb, runId: string, limit: number) {
+    const { rows } = await db.execute<{ slug: string }>(sql`
+      with recursive chain (run_id, depth) as (
+        select ${runId}::uuid, 0
+        union all
+        select o.source_run_id, c.depth + 1
+        from chain c
+        join wf.runs r on r.id = c.run_id
+        join wf.event_occurrences o on o.id = r.trigger_occurrence_id
+        where c.depth < ${limit}
+      )
+      select w.slug from chain c
+      join wf.runs r on r.id = c.run_id and r.trigger_occurrence_id is not null
+      join wf.workflows w on w.id = r.workflow_id
+      where c.depth < ${limit}
+      order by c.depth desc
+    `);
+    return rows.map((row) => row.slug);
+  }
+
+  /** Whether an emission of the event would start a run. */
+  async startsRuns(db: WorkflowDb, event: string) {
+    const { rows } = await db.execute<{ found: boolean }>(sql`
+      select exists (
+        select 1 from wf.events e
+        join wf.workflow_versions v on v.trigger_event_id = e.id and v.status = 'active'
+        join wf.workflows w on w.id = v.workflow_id and w.current_version = v.version and w.enabled
+        where e.name = ${event}
+      ) as found
+    `);
+    return rows[0]?.found === true;
   }
 
   /**

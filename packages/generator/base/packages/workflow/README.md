@@ -178,6 +178,14 @@ status and that message.
 A request that may be sent twice (a double click, a client that retries) carries an
 `Idempotency-Key` header: the same key with the same input, from the same sender, gives the answer
 of the first request and runs nothing again (`engine.runSync(workflow, input, { idempotencyKey })`).
+If the process dies while the workflow runs, the next request with the key runs it again, once the
+lease of the key is over (15 seconds). What a `transaction` block wrote cannot be written twice: the
+key is marked in the transaction of the block, so a call cut before the commit left nothing and runs
+again, and a call cut after it is refused with a 409 that says its data was written and its answer
+lost. The same goes for a call that fails after its block committed. **Outside of a `transaction`
+block, the risk exists**: what the first call wrote or sent before it was cut is done again,
+a lone `transactional: true` step included. Put the writes that must not be doubled in one block.
+
 The key is kept 24 hours. A refusal the workflow decided is kept with it; a failure, or a refusal
 that says « not now » (408, 425, 429, a request that waited too long for its turn), frees the key.
 The same key with other data is a 422, and a request that finds its key still running waits up to
@@ -408,6 +416,22 @@ against the code every 30 s, and each occurrence starts one durable run.
 - **An expression BullMQ cannot read**: a warning names the workflow, which is no longer
   scheduled; the others are.
 
+## What stops a workflow that would never end
+
+Two limits, far above a normal use. A workflow that needs more says so in its settings
+(`maxSteps`, `maxEventChain`).
+
+- **10 000 steps in one run** (`maxSteps`), sleeps, waits, blocks, and the emissions and launches
+  outside of a step included. Past it, the run fails with `StepLimitReached`, whatever its code
+  catches. What it wrote stays written, but for the transaction block it is in; the `undo` of its
+  steps run.
+- **20 events in a chain** (`maxEventChain`): an event starts a run, which emits an event, which
+  starts a run. The emission that would start the next one fails with `EventChainTooLong`, which
+  names the workflows of the chain, and is not tried again. An event that starts nothing is not
+  counted. `launch` and a route called over HTTP start a chain of their own: neither is limited.
+
+A loop with no step in it at all is not stopped: nothing of the engine runs in it.
+
 ## Handle failures
 
 Everything is optional. Without any setting, a failed step stops the run, and nothing is undone.
@@ -511,6 +535,8 @@ out of a transaction. What the function changes in memory is changed again.
 3. **A step may run several times**, if a crash comes just after its effect.
    - For an external service, pass it `stepInfo().idempotencyKey`, which stays the same at each
      attempt; `httpRequest` does it by itself.
+     A call `httpRequest` makes is tried again after a 5xx, a network failure, a time out, 408, 409,
+     425 or 429; another 4xx fails the step at once, whatever its `attempts`.
    - For a database write, use `transactional: true` and write with `stepAwareDb(db)`: the write and
      the record of the step go together, so only once.
 4. **One step at a time.** A step called without `await`, or in a `Promise.all`, fails the run.

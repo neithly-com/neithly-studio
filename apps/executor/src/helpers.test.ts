@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CommandError, type CommandOptions, runCommand } from "#src/command";
+import { orphansOf } from "#src/dev/dev-process";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { Locks } from "#src/locks";
 import { branchName, InvalidRequest, objectId, projectId, repoPath } from "#src/names";
@@ -745,6 +746,21 @@ describe("Isolation", () => {
     expect(calls[0]?.options).toMatchObject({ cwd, account });
     await on.killOrphans(id);
     expect(killed).toEqual([1001, 1001, 1001]);
+  });
+
+  it("takes for left behind what no longer descends from the executor", () => {
+    const processes = new Map([
+      [1, { uid: 0, parent: 0 }],
+      [10, { uid: 0, parent: 1 }],
+      // A command of a job or an application of Dev, and what it started.
+      [20, { uid: 1001, parent: 10 }],
+      [21, { uid: 1001, parent: 20 }],
+      // Adopted by the first process once its parent ended; another project's.
+      [30, { uid: 1001, parent: 1 }],
+      [31, { uid: 1001, parent: 30 }],
+      [40, { uid: 1002, parent: 1 }],
+    ]);
+    expect(orphansOf(processes, 1001, 10)).toEqual([30, 31]);
   });
 
   it("moves an old file as the project's user, never a folder or what a link leads to", async () => {

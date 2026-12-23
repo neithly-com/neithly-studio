@@ -486,19 +486,26 @@ export class ProjectsController {
   @HttpCode(204)
   @OnAProject("No such application in this project", "projectId", "applicationId")
   @ApiNoContentResponse({ description: "Removed: every environment forgets its address and key" })
+  @ApiForbiddenResponse({
+    description: "Only an admin removes an application that Production deploys",
+  })
   @ApiConflictResponse({
     description: "The default branch has its folder: delete the folder first",
   })
   async deleteApplication(
     @Param({ schema: applicationParams }) params: z.output<typeof applicationParams>,
+    @Req() request: SignedInRequest,
   ) {
-    await this.applications.remove(params.projectId, params.applicationId);
+    const isAdmin = !request.account || request.account.role === "admin";
+    await this.applications.remove(params.projectId, params.applicationId, { isAdmin });
   }
 
   @Delete(":projectId")
+  @AdminRole()
   @HttpCode(204)
   @OnAProject("No such project", "projectId")
   @ApiNoContentResponse({ description: "Removed, with its environments and its workspace" })
+  @ApiForbiddenResponse({ description: "Only an admin deletes a project" })
   @ApiServiceUnavailableResponse({
     description: "The executor, which holds its workspace, does not answer: nothing is removed",
   })
@@ -520,6 +527,10 @@ export class ProjectsController {
   @ApiConflictResponse({
     description: "The project has an environment of that name, or its applications changed",
   })
+  @ApiForbiddenResponse({
+    description:
+      "Only an admin takes the protection of an environment away, and changes the admin key or an address of Production",
+  })
   @ApiServiceUnavailableResponse({
     description:
       "Dev: the executor does not answer, or has no bases for it (dev_unavailable); nothing is saved",
@@ -527,9 +538,14 @@ export class ProjectsController {
   async saveEnvironment(
     @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
     @Body({ schema: saveEnvironmentSchema }) body: z.output<typeof saveEnvironmentSchema>,
+    @Req() request: SignedInRequest,
   ) {
     try {
-      return await this.projects.saveEnvironment(params.projectId, params.environmentId, body);
+      // No account: the tool has none yet, and asks no role.
+      const isAdmin = !request.account || request.account.role === "admin";
+      return await this.projects.saveEnvironment(params.projectId, params.environmentId, body, {
+        isAdmin,
+      });
     } finally {
       // Another key, address or branch: the health read with the old ones is not shared again.
       // After a failure too, which may come once the save is committed.

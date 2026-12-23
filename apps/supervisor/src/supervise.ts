@@ -23,6 +23,14 @@ export function nextDelay(previous: number, ranMs: number, timing: Timing = TIMI
 }
 
 /**
+ * What runs while a service that stopped by itself is down: it gives what to do once the service
+ * has started again.
+ */
+export type Guard = () => Promise<() => Promise<void>>;
+
+const NO_GUARD: Guard = async () => async () => {};
+
+/**
  * A service the supervisor keeps running: started again after it stops, with a longer wait each
  * time it stops in a row, until `stop`. It writes on the output of the container.
  */
@@ -38,23 +46,15 @@ export class Supervised {
   /** How many times it started: the first time, then each restart. */
   starts = 0;
 
-  private readonly freePorts: () => Promise<void>;
+  private readonly guard: Guard;
+  /** How many hold it stopped, `pause` not yet matched by `resume`. */
+  private holds = 0;
 
-  /**
-   * `freePorts` runs when the service stops by itself, then before it starts again: the code of
-   * the projects runs beside it, and one of their processes that took its port would receive
-   * what is meant for it, passwords included.
-   */
-  constructor(
-    service: Service,
-    log: Log,
-    timing: Timing = TIMING,
-    freePorts: () => Promise<void> = async () => {},
-  ) {
+  constructor(service: Service, log: Log, timing: Timing = TIMING, guard: Guard = NO_GUARD) {
     this.service = service;
     this.log = log;
     this.timing = timing;
-    this.freePorts = freePorts;
+    this.guard = guard;
   }
 
   get running() {
@@ -62,7 +62,7 @@ export class Supervised {
   }
 
   start() {
-    if (this.stopping || this.child) return;
+    if (this.stopping || this.holds > 0 || this.child) return;
     const { name, command, args, cwd, env, user } = this.service;
     const startedAt = Date.now();
     this.starts += 1;
@@ -83,19 +83,25 @@ export class Supervised {
         ended = true;
         this.child = undefined;
         resolve();
-        if (this.stopping) {
+        if (this.stopping || this.holds > 0) {
           this.log(`${name} stopped`);
           return;
         }
         this.delay = nextDelay(this.delay, Date.now() - startedAt, this.timing);
         this.log(`${name} stopped (${how}): starting again in ${this.delay / 1000} s`);
-        const free = () =>
-          this.freePorts().catch((error: Error) =>
-            this.log(`the processes of the projects were not stopped: ${error.message}`),
-          );
-        // At once, so that the port is not held by another while the service is down.
-        void free();
-        this.timer = setTimeout(() => void free().then(() => this.start()), this.delay);
+        // At once, so that its port is not held by another while it is down.
+        const guarded = this.guard().catch((error: Error) => {
+          this.log(`the ports were not guarded: ${error.message}`);
+          return async () => {};
+        });
+        this.timer = setTimeout(
+          () =>
+            void guarded.then(async (release) => {
+              this.start();
+              await release();
+            }),
+          this.delay,
+        );
       };
       // A program that cannot start (missing, not executable) gives an error, and maybe no exit.
       child.once("error", (error) => end(error.message));
@@ -103,10 +109,25 @@ export class Supervised {
     });
   }
 
+  /** Stops it until `resume`, as many times as it was paused. */
+  async pause(timeoutMs: number) {
+    this.holds += 1;
+    await this.end(timeoutMs);
+  }
+
+  resume() {
+    this.holds -= 1;
+    this.start();
+  }
+
   /** Stops it and keeps it stopped: its stop signal, then SIGKILL after `timeoutMs`. */
   async stop(timeoutMs: number) {
     this.stopping = true;
     clearTimeout(this.timer);
+    await this.end(timeoutMs);
+  }
+
+  private async end(timeoutMs: number) {
     const child = this.child;
     if (!child) return;
     child.kill(this.service.stopSignal ?? "SIGTERM");

@@ -47,7 +47,8 @@ workflow run in the request has no run row, so it has nothing to hold a key.
    seconds, then answers its result. After that it answers `409 Conflict`.
    It never starts a second run. A `running` key whose process died is taken over once its lease is
    over: half the lease of the engine, 15 seconds by default (the request is not recorded, so
-   nothing else can finish it). The 409 carries no `Retry-After` for now: the engine does not set
+   nothing else can finish it), unless a transaction block of the call committed (point 10). The
+   409 carries no `Retry-After` for now: the engine does not set
    headers.
 6. **Same key, different input.** `422` with a message that says the key was used for another
    request. Never a silent replay of another answer.
@@ -68,6 +69,24 @@ workflow run in the request has no run row, so it has nothing to hold a key.
    keeps its read-then-write warning, but it now points to the conditional write, in plain words:
    « If this workflow is started twice at the same time, both can change the same row. Update the row
    only if it is still as it was read. » It is not shown once the write is conditional.
+
+10. **A call cut in the middle** (23 December 2026). Taken in a write of its own, the key said
+    nothing of what the call had written: run again after its lease, it wrote twice. The key is now
+    marked `committed` in the transaction of each `transaction` block of the call, which checks that
+    the call still holds it. Cut before the commit, nothing is kept and the call runs again; a call
+    that lost its key cannot commit. Cut (or failed) after it, the key is never taken again: its
+    requests get a 409 that says the data was written and the answer lost. Rejected: taking the key
+    in one transaction around the whole call, which would hold a connection through its HTTP calls
+    and make a second request wait on a lock instead of being told. A lone transactional step is
+    not marked: the steps after it would never run. Without a block, the risk of a double write
+    remains, and the README and the guide say so. No migration: `state` is a text column.
+
+    ```mermaid
+    flowchart TB
+      W["The block writes, and marks the key"] --> C{"Cut before its commit?"}
+      C -- yes --> R["Nothing kept: the next request runs again"]
+      C -- no --> K["Writes and mark kept: the next request gets a 409"]
+    ```
 
 ## Consequences
 

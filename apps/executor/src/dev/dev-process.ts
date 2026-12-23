@@ -40,6 +40,23 @@ async function identityOf(pid: number) {
   }
 }
 
+/** The processes of `uid` that do not descend from `keeper`. */
+export function orphansOf(
+  processes: ReadonlyMap<number, { uid: number; parent: number }>,
+  uid: number,
+  keeper: number,
+) {
+  const kept = (pid: number) => {
+    for (let at = processes.get(pid); at; at = processes.get(at.parent)) {
+      if (at.parent === keeper) return true;
+    }
+    return false;
+  };
+  return [...processes].flatMap(([pid, identity]) =>
+    identity.uid === uid && !kept(pid) ? [pid] : [],
+  );
+}
+
 /**
  * As `killProcessesOf`, keeping what descends from `keeper`, this process: what is left is what
  * outlived the command that started it, adopted by another process since.
@@ -52,15 +69,8 @@ export async function killOrphansOf(uid: number, keeper = process.pid) {
     const identity = await identityOf(Number(entry));
     if (identity) processes.set(Number(entry), identity);
   }
-  const kept = (pid: number) => {
-    for (let at = processes.get(pid); at; at = processes.get(at.parent)) {
-      if (at.parent === keeper) return true;
-    }
-    return false;
-  };
   let killed = 0;
-  for (const [pid, identity] of processes) {
-    if (identity.uid !== uid || kept(pid)) continue;
+  for (const pid of orphansOf(processes, uid, keeper)) {
     try {
       process.kill(pid, "SIGKILL");
       killed += 1;

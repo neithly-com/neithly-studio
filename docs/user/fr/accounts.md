@@ -24,6 +24,11 @@ Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui d
 part dans sa console. Seul un administrateur crée un projet, et seul un administrateur importe, met à jour ou
 désinstalle une extension : tous les projets de l'outil la reçoivent.
 
+Trois choses sont réservées aux administrateurs : supprimer un projet ; ce que lit la Production (ses
+adresses, sa clé d'administration, les applications connectées, et le retrait d'une application
+qu'elle déploie) ; et la protection d'un environnement, qu'on la retire ou qu'on change la branche
+qu'elle protège.
+
 Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
 **Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
 sert qu'une fois et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-mail et

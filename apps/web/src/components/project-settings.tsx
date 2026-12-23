@@ -35,7 +35,7 @@ import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
 import { projectImageUrl } from "#src/lib/project-images";
-import { useCanWrite } from "#src/lib/rights";
+import { useCanWrite, useIsAdmin } from "#src/lib/rights";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
 export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
@@ -60,6 +60,7 @@ export function ProjectSettings({
   const write = useWriteProject();
   const navigate = useNavigate();
   const read = useApplicationsRead(project.id);
+  const isAdmin = useIsAdmin();
   const keys = project.environments.flatMap((environment) =>
     environment.deployments.filter((deployment) => deployment.keySetAt !== null),
   );
@@ -74,7 +75,7 @@ export function ProjectSettings({
 
       <UnrecognisedFolders project={project} read={read.data} />
 
-      <WritersOnly>
+      {isAdmin && (
         <section
           aria-labelledby={`${id}-danger`}
           className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4"
@@ -149,7 +150,7 @@ export function ProjectSettings({
             />
           </div>
         </section>
-      </WritersOnly>
+      )}
     </>
   );
   const tabs: PageTab<ProjectSettingsTab>[] = [

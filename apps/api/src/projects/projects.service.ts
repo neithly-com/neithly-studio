@@ -189,6 +189,29 @@ function noManualDeployment(
 }
 
 /**
+ * What a developer may not do by saving an environment (ADR 0039): lift its protection or move the
+ * branch it protects, and in Production change an address, whether it is connected, or the key.
+ */
+function asksAnAdmin(
+  before: { slug: string; protected: boolean; branch: string | null },
+  rows: { applicationId: string; url: string; connected: boolean }[],
+  body: z.output<typeof saveEnvironmentSchema>,
+) {
+  if (before.protected) {
+    if (body.protected === false) return true;
+    if (body.branch !== undefined && body.branch !== before.branch) return true;
+  }
+  if (before.slug !== "production") return false;
+  if (body.key !== undefined) return true;
+  const existing = new Map(rows.map((row) => [row.applicationId, row]));
+  return body.deployments.some((input) => {
+    const row = existing.get(input.application);
+    if (!input.deployed) return row !== undefined;
+    return row?.url !== input.url || row.connected !== (input.connected ?? true);
+  });
+}
+
+/**
  * The type of an image by its first bytes, never by what the sender says: PNG, JPEG, GIF and WebP
  * each start with a signature.
  */
@@ -545,6 +568,7 @@ export class ProjectsService {
     projectId: string,
     environmentId: string,
     body: z.output<typeof saveEnvironmentSchema>,
+    { isAdmin }: { isAdmin: boolean },
   ): Promise<Environment> {
     const where = and(
       eq(environmentsTable.id, environmentId),
@@ -575,6 +599,8 @@ export class ProjectsService {
             deployedByTool: environmentsTable.deployedByTool,
             readByBrowser: environmentsTable.readByBrowser,
             branch: environmentsTable.branch,
+            slug: environmentsTable.slug,
+            protected: environmentsTable.protected,
           })
           .from(environmentsTable)
           .where(where);
@@ -582,6 +608,15 @@ export class ProjectsService {
           throw refuse.notFound("no_such_environment", "No such environment in this project");
         }
         noManualDeployment(before, body.deployments, body.key);
+        if (!isAdmin) {
+          const rows = await tx
+            .select()
+            .from(deploymentsTable)
+            .where(eq(deploymentsTable.environmentId, environmentId));
+          if (asksAnAdmin(before, rows, body)) {
+            throw refuse.forbidden("admin_only", "Only an admin may do this");
+          }
+        }
         // Dev deploys again when it runs another branch now: a new name, icon or protection
         // changes nothing of what it runs. Before the project has its code, it waits for it:
         // the repository, once made, deploys it on the branch saved here.

@@ -8,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -134,6 +135,28 @@ describe("the toolchains of the extensions", () => {
       ),
     ).rejects.toThrow(/neither a file/);
     expect(existsSync(join(other, "uv", "0.14.0-linux-x64"))).toBe(false);
+  });
+
+  it("never writes through a link the archive put where its own mark goes", async () => {
+    const source = temporary();
+    const outside = join(temporary(), "kept");
+    writeFileSync(outside, "kept");
+    mkdirSync(join(source, "uv-linux"));
+    symlinkSync(outside, join(source, ".installed"));
+    execFileSync("tar", [
+      "-czf",
+      join(source, "uv.tar.gz"),
+      "-C",
+      source,
+      "uv-linux",
+      ".installed",
+    ]);
+    const bytes = readFileSync(join(source, "uv.tar.gz"));
+    await new Toolchains(temporary(), serving(bytes).get, "linux-x64").environment(
+      [uvOf(bytes)],
+      "/usr/bin",
+    );
+    expect(readFileSync(outside, "utf8")).toBe("kept");
   });
 
   it("tries again after a download that failed", async () => {

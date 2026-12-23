@@ -26,6 +26,9 @@ function log(message: string) {
   console.log(`[supervisor] ${message}`);
 }
 
+/** Where each service listens; Caddy on 80 whatever the site, to redirect to https too. */
+const PORT_OF: Record<string, number> = { ...PORTS, caddy: 80 };
+
 /** How long a service may take to stop before it is killed. */
 const STOP_TIMEOUT_MS = 8_000;
 
@@ -88,10 +91,27 @@ async function main() {
   // Read each time: the executor makes the users of the projects while the tool runs.
   const stopProjects = async () =>
     killAllOf(projectUids(parsePasswd(await readFile("/etc/passwd", "utf8"))));
+
+  // While a service is down, a process of a project could take its port and receive what is meant
+  // for it, passwords included. So the executor is paused, which stops Dev and starts nothing, and
+  // what is left of the projects is stopped; it comes back once the service listens again.
+  const guardOf = (name: string, port: number) => async () => {
+    const executor = name === "executor" ? undefined : named("executor");
+    await executor?.pause(STOP_TIMEOUT_MS);
+    await stopProjects();
+    return async () => {
+      try {
+        await waitFor(name, () => listening(port), { timeoutMs: 60_000 });
+      } catch (error) {
+        log((error as Error).message);
+      }
+      executor?.resume();
+    };
+  };
   const supervised = new Map(
     services({ secrets, env: process.env, users }).map((service) => [
       service.name,
-      new Supervised(service, log, TIMING, stopProjects),
+      new Supervised(service, log, TIMING, guardOf(service.name, PORT_OF[service.name]!)),
     ]),
   );
   const named = (name: string) => {

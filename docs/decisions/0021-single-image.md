@@ -83,5 +83,6 @@ docker run -d --name nocode -p 80:80 -p 443:443 -v nocode-data:/data \
 ## Revision of 23 December 2026: what the code of a project leaves behind
 
 The executor stops, at the end of a job, the processes that outlived its commands. When a service
-stops by itself, the supervisor stops every process of the projects before it starts it again, so
-that none of them answers on its port. Their Dev applications stop with them.
+stops by itself, the supervisor pauses the executor and stops every process of the projects until
+the service listens again, so that none of them answers on its port. The executor then starts again,
+and the Dev applications with it.

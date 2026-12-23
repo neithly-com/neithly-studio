@@ -1864,7 +1864,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async teardownDev(projectId: string) {
     await this.stopDevApps(projectId);
     if (this.devBackends.available) await this.devBackends.drop(projectUser(projectId));
-    await rm(join(this.home(projectId), "dev"), { recursive: true, force: true });
+    await this.removeInProject(projectId, [join(this.home(projectId), "dev")]);
   }
 
   /**
