@@ -119,12 +119,18 @@ export function useCommit<T>({
   const queued = useRef<Write<T> | undefined>(undefined);
   // The key written last, kept after the code is read again with it, unlike `sent`.
   const [lastKey, setLastKey] = useState<string>();
+  // The key of the write that failed, until another is written: what was typed stays in the field
+  // with the reason under it, and is not put back when the code is read again, for the person to
+  // correct it or write it once more (a rename that TypeScript refused lost the name typed).
+  const [failedKey, setFailedKey] = useState<string>();
   // Neither what the field was written with, nor what the code said before.
   const typedSince = (draft: string | undefined) =>
-    lastKey !== undefined && draft !== undefined && draft !== lastKey && draft !== shown;
+    draft !== undefined &&
+    ((lastKey !== undefined && draft !== lastKey && draft !== shown) ||
+      (failedKey !== undefined && draft === failedKey));
   if (current !== shown) {
     setShown(current);
-    setError(undefined);
+    if (failedKey === undefined) setError(undefined);
     setSent(undefined);
     onSync(true, typedSince);
     // That write is read: a later change comes from elsewhere. Not while another is on its way.
@@ -138,16 +144,20 @@ export function useCommit<T>({
     try {
       while (now !== undefined) {
         setLastKey(now.key);
+        setFailedKey(undefined);
         try {
           const why = await now.onCommit(now.next);
           setError(why);
           if (why === undefined) {
             setSent(now.key);
             written = now.key;
+          } else {
+            setFailedKey(now.key);
           }
         } catch (failure) {
           console.error(failure);
           setError(writeFailed());
+          setFailedKey(now.key);
         }
         const after: Write<T> | undefined = queued.current;
         queued.current = undefined;
@@ -181,6 +191,7 @@ export function useCommit<T>({
   const putBack = () => {
     queued.current = undefined;
     setError(undefined);
+    setFailedKey(undefined);
     onSync(false, typedSince);
   };
   /** What says the state of the field to whoever is in it. */
