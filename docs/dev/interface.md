@@ -37,6 +37,9 @@ forms; this guide says how they look and respond.
   are four states, each with one word and one icon wherever it is said (badge, cell, card):
   deploying, offline, unreadable, no application. A page never writes its own sentence for them.
   "Try again" only where it can change something (offline).
+- An environment that answers but whose code declares no workflow is not an outage: the Workflows,
+  Flow, Events and Runs pages say in their middle what the page needs and where the first workflow is
+  made (`NoWorkflowState`, `components/no-workflow-state.tsx`).
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
   is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
   extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.
