@@ -1480,7 +1480,8 @@ export class Repository {
   /**
    * The migrations the source changed or deleted since the commit both branches share: the target
    * has them as they were, and may have applied them. A database made new later replays the
-   * rewritten text, so the two histories no longer say the same (test of 2026-12-23, D3).
+   * rewritten text, so the two histories no longer say the same (test of 2026-12-23, D3). Only
+   * the fact is reported: the new SQL is not read for what it does to rows.
    */
   private async migrationsRewritten(
     base: string,
