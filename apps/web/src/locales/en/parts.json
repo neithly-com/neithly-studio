@@ -241,7 +241,8 @@
     "mark": "{{name}} may be missing: the condition does not compile."
   },
   "end": {
-    "httpEmpty": "End · the response is empty",
+    "httpEmpty": "End · nothing is sent back to the caller",
+    "httpEmptyHint": "Add “Return” before the end to send a result back.",
     "giveBack": "Return {{name}}",
     "http": "End · the response is sent",
     "httpHint": "Started by HTTP: the response is what the workflow returns.",

@@ -241,7 +241,8 @@
     "mark": "{{name}} peut être absente : la condition ne compile pas."
   },
   "end": {
-    "httpEmpty": "Fin · la réponse est vide",
+    "httpEmpty": "Fin · rien n'est renvoyé à l'appelant",
+    "httpEmptyHint": "Ajoutez « Rendre » avant la fin pour renvoyer un résultat.",
     "giveBack": "Rendre {{name}}",
     "http": "Fin · la réponse part",
     "httpHint": "Lancé par HTTP : la réponse est ce que le workflow rend.",

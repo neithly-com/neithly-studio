@@ -77,7 +77,7 @@ its failure does not fail this one. A workflow that would lead back to this one 
 A node of a database read is named after its table (`order`, `orderList`), and what it reads is
 offered with the columns of that table. **For each** asks for the list it goes over. A condition on a
 row that may be missing is marked: its drawer adds the failure for that case. The end of a route's
-workflow says when the response is empty, and returns the last result in a click.
+workflow says when nothing is sent back to the caller, and returns the last result in a click.
 
 ### Writing all or nothing
 
