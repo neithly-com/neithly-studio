@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { indexProject } from "./project";
 import { routeAccessOf, withRouteAccess } from "./route-access";
 
 const PATH = "apps/api/src/orders/orders.controller.ts";
@@ -126,5 +127,37 @@ describe("a route that asks for a signed-in user (ADR 0069)", () => {
     expect(withRouteAccess({ path: PATH, text }, "CheckoutWorkflow", "public")).toEqual({
       refused: expect.stringContaining("currentUser"),
     });
+  });
+});
+
+describe("the access of the routes in the index of a project", () => {
+  const workflow = (name: string, path: string) => ({
+    path: `apps/api/src/orders/workflows/${name}.workflow.ts`,
+    text: `import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "${name}", trigger: { type: "http", method: "POST", path: "${path}" }, input: schema })
+export class ${name[0]!.toUpperCase()}${name.slice(1)}Workflow {
+  async run(input: Input) {
+    return input;
+  }
+}
+`,
+  });
+
+  it("says on each HTTP workflow who may call its route, public when nothing guards it", () => {
+    const files = (guard: string) => [
+      workflow("checkout", "/checkout"),
+      workflow("other", "/other"),
+      controller(guard),
+    ];
+    const accessOf = (guard: string) =>
+      Object.fromEntries(
+        indexProject(files(guard))
+          .elements.filter((element) => element.kind === "workflow")
+          .map((element) => [element.slug, element.access]),
+      );
+    expect(accessOf("@ForKey()")).toEqual({ checkout: "key", other: "public" });
+    expect(accessOf("@ForUser()")).toEqual({ checkout: "user", other: "public" });
+    expect(accessOf("")).toEqual({ checkout: "public", other: "public" });
   });
 });

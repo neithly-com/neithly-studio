@@ -1305,6 +1305,8 @@ describe("the projects of the platform and their environments", () => {
       "/admin/v1/engine",
       "/admin/v1/meta",
       "/admin/v1/workflows?counts=active",
+      // The health of the application itself, once: what its dependencies say.
+      "/health",
     ]);
   });
 
@@ -1402,7 +1404,9 @@ describe("the projects of the platform and their environments", () => {
     // Its address and path, not what its query or fragment carry.
     expect(body.message).toContain(`${adminUrl}/elsewhere`);
     expect(JSON.stringify(health)).not.toContain("a-secret");
-    expect(received.map((item) => item.path)).toEqual(["/admin/v1/meta"]);
+    // The meta and the /health beside it (which says a dependency is down) both stop at the
+    // redirect, whatever their order; nothing is asked at its target.
+    expect(received.map((item) => item.path).toSorted()).toEqual(["/admin/v1/meta", "/health"]);
   });
 
   it.each([
@@ -4118,6 +4122,19 @@ describe("the repository of a project", () => {
     expect(conflict.body.problem).toBe("workspace_exists");
   });
 
+  it("starts with the code of every API the project declares, not of the first only (test 14, D1)", async () => {
+    const id = await newProject([
+      { slug: "shop", name: "Shop", type: "api" },
+      { slug: "stock", name: "Stock", type: "api" },
+      { slug: "reports", name: "Reports", type: "api" },
+    ]);
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const paths = executor.commits[0]!.changes.map((change) => change.path);
+    for (const slug of ["shop", "stock", "reports"]) {
+      expect(paths).toContain(`apps/${slug}/package.json`);
+    }
+  });
+
   it("makes one repository of two asked at once, and keeps its workspace", async () => {
     const id = await newProject();
 
@@ -4524,10 +4541,32 @@ describe("the repository of a project", () => {
       .expect(201);
     executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
     const { body } = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
-    expect(body.branches).toEqual([{ name: "main", ahead: 1 }]);
+    expect(body.branches).toEqual([{ name: "main", ahead: 1, lost: 0 }]);
+    expect(body.kept).toEqual([]);
     expect(executor.calls.findLast((call) => call.action === "remoteAhead")).toMatchObject({
       token: TOKEN,
     });
+  });
+
+  it("brings a kept history back as a branch, on the remote too, and says when it is there already", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const head = "d".repeat(40);
+    const made = await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head })
+      .expect(201);
+    expect(made.body).toEqual({ name: `recovered/kept-${"d".repeat(7)}`, head, pushed: true });
+    expect(executor.remotes.get(REMOTE)!.branches.get(made.body.name)).toBe(head);
+    await api().post(`/projects/${id}/repository/kept-histories`).send({ head }).expect(409);
+    await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head: "nope" })
+      .expect(400);
   });
 
   it("says no remote, or a remote that does not answer, as a state and not as an error", async () => {
@@ -5236,8 +5275,8 @@ export const parcelsTable = snakeCase.table("parcels", {
         })),
       ).toEqual([
         { slug: "shop", name: "Boutique", type: "api", missing: false },
-        // Declared at the creation, with no folder in the starter.
-        { slug: "ship", name: "shipping", type: "api", missing: true },
+        // Declared at the creation: the starter holds its folder too (test 14, D1).
+        { slug: "ship", name: "shipping", type: "api", missing: false },
         // Named after its folder, or after it with a number when another has that name.
         { slug: "shipping", name: "shipping 2", type: "api", missing: false },
         { slug: "site", name: "site", type: "web", missing: false },

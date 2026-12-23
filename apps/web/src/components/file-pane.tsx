@@ -75,6 +75,7 @@ import { BinaryFile, DownloadFile } from "#src/components/binary-file";
 import { CodeContextMenu } from "#src/components/code-context-menu";
 import type { AddRule, EditRule } from "#src/components/code-rules";
 import { CsvTable } from "#src/components/csv-table";
+import { DeletionWaits } from "#src/components/deletion-plan";
 import { ElementHeading, useElementFile, withKnownTrigger } from "#src/components/element-heading";
 import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
@@ -282,6 +283,7 @@ export function FilePane({
   path,
   summary,
   discarded = 0,
+  onGiveUpNew,
   readOnlyBranch,
   languageServer,
   at,
@@ -298,6 +300,11 @@ export function FilePane({
   summary: DraftsDraftsItem | undefined;
   /** How many times the Changements dialog gave its draft up: each time, it shows the file as read. */
   discarded?: number;
+  /**
+   * Gives up the draft of a new file with what its creation wrote in other files; undefined for
+   * any other draft, which is given up as it is.
+   */
+  onGiveUpNew?: (() => Promise<void>) | undefined;
   /** Why the branch opens read only: protected. */
   readOnlyBranch?: string | undefined;
   /** The language server of the branch, for a file of code. */
@@ -1226,6 +1233,14 @@ export function FilePane({
           fields: table.columns.map((column) => column.name),
         },
         fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+        // What each column holds as Drizzle gives it: a column read by a step is as certain as a
+        // field of the input, so one that cannot be given to the field asked is refused (H2).
+        fieldValueTypes: Object.fromEntries(
+          table.columns.flatMap((column) => {
+            const held = columnValueType(column);
+            return held ? [[column.name, held]] : [];
+          }),
+        ),
       };
     };
     return {
@@ -1235,7 +1250,10 @@ export function FilePane({
           .map((name) =>
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
-              : name.whole
+              : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
+                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
+                // « New workflow » declares it, and no step or row is typed so.
+                name.whole || name.type === "Input"
                 ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
           ),
@@ -1607,6 +1625,14 @@ export function FilePane({
     dropWaiting();
     setFailure(undefined);
     setMergeFailure(undefined);
+    if (onGiveUpNew) {
+      try {
+        await onGiveUpNew();
+      } catch (error) {
+        setFailure(error instanceof DeletionWaits ? error.message : repositoryRefusal(error));
+      }
+      return;
+    }
     try {
       // An edit asked on the way to the button (a field left writes what is typed in it), and one
       // a field queued behind an edit on its way, land first, and go with the draft: landed after

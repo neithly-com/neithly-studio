@@ -69,7 +69,7 @@ The nodes a module brings are called from the code of a workflow as typed functi
 ## Update or uninstall an extension
 
 - **Update** installs a newer version from its repository. Applications already made keep their code.
-- **Uninstall** is refused while an application uses it. The tools it downloaded (Python, uv…) go with it, unless another extension uses them.
+- **Uninstall** is refused while an application uses it, or while a branch of a project still has the module (the message names the project and its branches: remove it there first). The tools it downloaded (Python, uv…) go with it, unless another extension uses them.
 - An application whose extension is not installed is named by its family only, and Dev does not start it. Import the extension again.
 
 ## Write your own
@@ -83,4 +83,4 @@ pnpm neithly-studio extension check <folder>
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
 notice goes with your code.
 
-`build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon (`init` writes a grey one to replace), plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.
+`build` writes its plans from `extension.ts`, and the `settings` of `extension.json` with them (the labels you wrote there stay); it removes a plan that `extension.ts` no longer builds. An extension that asks for a permission its manifest does not name, or that names another extension in `dependencies` or `requires` (extensions do not depend on each other in this version), is refused at the import. `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon (`init` writes a grey one to replace), plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.

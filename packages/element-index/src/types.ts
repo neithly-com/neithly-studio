@@ -1,3 +1,4 @@
+import type { RouteAccess } from "./route-access";
 import type { IndexedRoute } from "./routes";
 /** Where something is in its file: offsets, and lines from 1. */
 import { type Said } from "./say";
@@ -512,6 +513,8 @@ export interface IndexedWorkflow {
   trigger: Trigger;
   /** Whether its class says it takes the signed-in user of its route (ADR 0069). */
   takesCaller?: true;
+  /** Who may call its route, read from the controller that runs it; none when no route runs it. */
+  access?: RouteAccess;
   /** In Markdown: a string, or a template with no `${}` (on several lines). */
   description?: string;
   /** Whether a run that fails undoes what its steps did; absent, the engine's default: yes. */

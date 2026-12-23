@@ -66,7 +66,10 @@ export class WorkspaceErrors implements ExceptionFilter {
       return problem(503, error.message, { code: "dev_unavailable" });
     }
     if (error instanceof RemoteFailure)
-      return problem(502, error.message, { reason: error.reason });
+      return problem(502, error.message, {
+        reason: error.reason,
+        ...(error.said ? { said: error.said } : {}),
+      });
     if (error instanceof CommandError && error.reason === "timeout")
       return problem(504, error.message);
     this.logger.error(error);
@@ -76,6 +79,11 @@ export class WorkspaceErrors implements ExceptionFilter {
 
 const remoteSchema = z.object({
   url: z.string().min(1).max(2048),
+  token: z.string().min(1).max(4096).optional(),
+});
+
+const recoverSchema = z.object({
+  head: z.string().regex(/^[0-9a-f]{40}$/),
   token: z.string().min(1).max(4096).optional(),
 });
 
@@ -459,6 +467,16 @@ export class WorkspacesController {
     @Body({ schema: branchSchema }) body: z.output<typeof branchSchema>,
   ) {
     return this.workspaces.createBranch(projectId, body);
+  }
+
+  /** Brings a history kept by a fetch (a rewritten remote) back as a branch. */
+  @Post("rewritten/recover")
+  @HttpCode(201)
+  recoverRewritten(
+    @Param("projectId") projectId: string,
+    @Body({ schema: recoverSchema }) body: z.output<typeof recoverSchema>,
+  ) {
+    return this.workspaces.recoverRewritten(projectId, body);
   }
 
   /** The commits a branch has and no other does: what its deletion would lose. */

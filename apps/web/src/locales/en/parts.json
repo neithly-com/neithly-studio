@@ -453,6 +453,20 @@
     "yesOrNo": "{{name}}: yes or no",
     "label": "Value",
     "emptyChoices": "Tick at least one value.",
+    "notFit": "“{{name}}” holds {{held}}, and this value takes {{wanted}}: pick another name, or write an expression.",
+    "kinds": {
+      "any": "anything",
+      "text": "a text",
+      "number": "a number",
+      "boolean": "a yes or no",
+      "date": "a day or a moment",
+      "day": "a day",
+      "moment": "a date and time",
+      "enum": "one of a list of values",
+      "list": "a list",
+      "object": "several fields",
+      "code": "code"
+    },
     "emptyList": "Give at least one value.",
     "notANumber": "A number is written in digits, with a decimal point or a comma: 2.5.",
     "tooBig": "This number is too large: write it as an expression.",
@@ -796,6 +810,7 @@
     "notRead": "The file is still being read: try again in a moment.",
     "stillChanging": "The code is still changing: try again in a moment.",
     "changedMeanwhile": "The code changed during the edit: try again.",
+    "engineOld": "The engine of this project does not have {{names}} yet. Update the code of the tool, in the settings of the project, then try again.",
     "gone": "This node is no longer in the code: it has changed since."
   },
   "links": {

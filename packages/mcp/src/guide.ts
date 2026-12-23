@@ -208,7 +208,8 @@ of the app, \`@ForUser()\`, optionally with roles) or \`public\` (anyone, no key
 \`@ForKey()\` or \`@ForUser()\` is public. Take \`key\` unless the route is meant for anyone on the internet
 (a sign-up form, a public catalogue). \`call_route\` always adds the key of the application itself, so a
 public route works through it exactly like a protected one: do not take its success for proof that the
-route is closed.
+route is closed. \`read_index\` gives the \`access\` of each HTTP workflow, and \`commit_changes\` warns when a controller
+leaves a route public that was guarded: a route taken out of \`@ForKey()\` by hand is open to anyone.
 
 ## Two requests at once
 
