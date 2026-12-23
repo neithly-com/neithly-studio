@@ -152,6 +152,13 @@ describe("the view of a project", () => {
     await expect.element(screen.getByRole("link", { name })).toBeVisible();
   });
 
+  it("keeps its title on a line of 30 px, its mark inside", async () => {
+    const screen = await renderApp(page);
+    const title = screen.getByRole("heading", { name: "Boutique", level: 1 });
+    await expect.element(title).toBeVisible();
+    expect(title.element().getBoundingClientRect().height).toBeCloseTo(30, 0);
+  });
+
   it("tells a refused key, and leads to where it is replaced", async () => {
     const screen = await renderApp(page);
     const cell = cellOf(screen, 1, 1);

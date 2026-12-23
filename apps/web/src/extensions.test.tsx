@@ -224,6 +224,9 @@ describe("the extensions page", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Extensions", level: 1 }))
       .toBeVisible();
+    // A line of 30 px, as the controls of a list: the title is where every page has it.
+    const title = screen.getByRole("heading", { name: "Extensions", level: 1 }).element();
+    expect(title.getBoundingClientRect().height).toBeCloseTo(30, 0);
     // No project open: all of them at once, in no section.
     await expect
       .element(screen.getByRole("region", { name: "Utilisées par Boutique" }))
