@@ -62,6 +62,30 @@ de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle ver
 modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
 lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
+### Restaurer une sauvegarde du bouton
+
+Le bouton garde ses copies du volume dans le dossier `backups`, nommées par leur date, comme
+`2026-12-23T04-10-00Z.tar`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
+qui a été fait depuis la copie est perdu. Gardez d'abord une copie des données actuelles
+([Sauvegarder](updates.md#back-up)), puis, depuis le dossier qui contient `backups` :
+
+```bash
+docker stop neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
+  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
+    && find /data -mindepth 1 -delete \
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data'
+docker start neithly-studio
+```
+
+Mettez le nom de votre copie, aux deux endroits. Elle est lue une fois avant que rien ne soit effacé :
+une copie abîmée s'arrête là. Sans Compose, `backups` est le dossier que vous avez donné à l'updater,
+comme `/srv/neithly-studio-backups`.
+
+Une copie va avec la version qui l'a faite. Après une mise à jour ratée, la version précédente tourne
+déjà. Après une mise à jour réussie, refaites le conteneur avec la version précédente (son étiquette,
+comme `v2026.12.20`) avant le `docker start` : la nouvelle modifierait de nouveau la base.
+
 ## Vous veniez de No-code platform
 
 L'outil s'appelait No-code platform avant de devenir Neithly Studio. Une installation faite alors se
