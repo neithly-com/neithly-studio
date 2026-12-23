@@ -13,7 +13,7 @@ import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 import { createOpenApiDocument } from "#src/app.setup";
 import { ForKey } from "#src/apps/api-key.guard";
 import { DB } from "#src/database";
-import { testModeOpen } from "#src/env";
+import { apiEnv, testModeOpen } from "#src/env";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
 import { ENGINE, WorkflowsModule } from "#src/workflows/workflows.module";
@@ -410,6 +410,23 @@ describe("the test mode of the admin API, in development with ADMIN_TEST_MODE=of
 });
 
 describe("who opens the test mode", () => {
+  // An app hosted without the Dockerfile, whose NODE_ENV was forgotten.
+  it.each([undefined, ""])("closes it while NODE_ENV is %j, unless it is asked for", (NODE_ENV) => {
+    const env = { ...process.env, NODE_ENV, ADMIN_TEST_MODE: undefined };
+    expect(testModeOpen(apiEnv(env))).toBe(false);
+    expect(testModeOpen(apiEnv({ ...env, ADMIN_TEST_MODE: "on" }))).toBe(true);
+    expect(testModeOpen(apiEnv({ ...env, NODE_ENV: "development" }))).toBe(true);
+  });
+
+  it("answers as in production while NODE_ENV is not set", async () => {
+    const app = await startApp({ env: { ADMIN_API_KEY: ADMIN_TEST_KEY, NODE_ENV: "" } });
+    try {
+      await expectClosed(app, /NODE_ENV left unset/);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("opens it in development, and in production only when ADMIN_TEST_MODE says so", () => {
     expect(testModeOpen({ NODE_ENV: "development", ADMIN_TEST_MODE: undefined })).toBe(true);
     expect(testModeOpen({ NODE_ENV: "test", ADMIN_TEST_MODE: undefined })).toBe(true);
