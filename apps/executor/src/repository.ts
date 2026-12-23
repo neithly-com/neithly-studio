@@ -1312,7 +1312,10 @@ export class Repository {
       if (error instanceof CommandError) {
         // `! [remote rejected] main -> main (pre-receive hook declined)`: read before `rejected`,
         // which a branch that moved is (`! [rejected] main -> main (fetch first)`).
-        const refused = /\[remote rejected\][^\n]*\(([^)\n]*)\)/.exec(error.stderr);
+        // Of an atomic push, the branches refused only with the others say so: not the reason.
+        const rejections = [...error.stderr.matchAll(/\[remote rejected\][^\n]*\(([^)\n]*)\)/g)];
+        const refused =
+          rejections.find((rejection) => !rejection[1]!.startsWith("atomic ")) ?? rejections[0];
         if (refused && refusesWorkflows(refused[1]!)) {
           throw new RemoteFailure("workflows", "The token may not write the workflow files");
         }
@@ -1352,7 +1355,9 @@ export class Repository {
 
   /** Pushes every branch to the empty repository at an address, when a project links it. */
   async pushAll(url: string, auth: RemoteAuth) {
-    await this.pushed([url, "refs/heads/*:refs/heads/*"], auth);
+    // All or none: a branch taken while another is refused would leave the remote not empty, and
+    // the next try of the link would be refused for it.
+    await this.pushed(["--atomic", url, "refs/heads/*:refs/heads/*"], auth);
   }
 
   /**

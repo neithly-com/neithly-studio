@@ -52,7 +52,7 @@
     "link": "Relier le dépôt",
     "address": "Adresse",
     "host": "Hébergeur",
-    "hostUnknown": "Pas encore reconnu : il le sera à sa première demande de fusion.",
+    "hostUnknown": "Pas encore reconnu : corrigez-le à la main.",
     "lastFetch": "Dernière récupération",
     "fetching": "Récupération…",
     "fetch": "Récupérer maintenant",
@@ -71,7 +71,7 @@
     "rights": {
       "github": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » en lecture et écriture, rien d'autre.",
       "gitlab": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitLab, un jeton avec les portées « read_api » et « write_repository ».",
-      "gitea": "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur {{host}}, un jeton avec la portée « repository » en lecture et écriture, rien d'autre.",
+      "gitea": "Droits nécessaires : lire et pousser sur ce dépôt. Sur {{host}}, un jeton avec la portée « repository » en lecture et écriture, rien d'autre.",
       "other": "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre.",
       "githubCi": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » et « Workflows » en lecture et écriture, rien d'autre."
     },

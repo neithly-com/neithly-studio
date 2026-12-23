@@ -52,7 +52,7 @@
     "link": "Link the repository",
     "address": "Address",
     "host": "Host",
-    "hostUnknown": "Not recognised yet: it will be at its first merge request.",
+    "hostUnknown": "Not recognised yet: correct it by hand.",
     "lastFetch": "Last fetch",
     "fetching": "Fetching…",
     "fetch": "Fetch now",
@@ -71,7 +71,7 @@
     "rights": {
       "github": "Rights needed: read and push on this repository. On GitHub, a fine-grained token with “Contents” in read and write, nothing else.",
       "gitlab": "Rights needed: read and push on this repository. On GitLab, a token with the “read_api” and “write_repository” scopes.",
-      "gitea": "Rights needed: read and push on this repository, and its pull requests. On {{host}}, a token with the “repository” scope in read and write, nothing else.",
+      "gitea": "Rights needed: read and push on this repository. On {{host}}, a token with the “repository” scope in read and write, nothing else.",
       "other": "Rights needed: read and push on this repository, nothing else.",
       "githubCi": "Rights needed: read and push on this repository. On GitHub, a fine-grained token with “Contents” and “Workflows” in read and write, nothing else."
     },

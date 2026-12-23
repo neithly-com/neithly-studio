@@ -1334,7 +1334,7 @@ describe("the repository of a project", () => {
     await expect
       .element(forgejo.getByRole("dialog").getByLabelText("Jeton d'accès"))
       .toHaveAccessibleDescription(
-        "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur Forgejo, un jeton avec la portée « repository » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.",
+        "Droits nécessaires : lire et pousser sur ce dépôt. Sur Forgejo, un jeton avec la portée « repository » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.",
       );
   });
 
@@ -1445,13 +1445,11 @@ describe("the repository of a project", () => {
     await expect.element(git).toHaveTextContent("Serveur git sans interface · choisi");
     await again.unmount();
 
-    // Not reached at the link: recognized at its first merge request, or by hand.
+    // Not reached at the link: said as such, to correct by hand.
     repository = hostOf(null);
     const unknown = await renderApp(repositoryTab);
     await expect
-      .element(
-        unknown.getByText("Pas encore reconnu : il le sera à sa première demande de fusion."),
-      )
+      .element(unknown.getByText("Pas encore reconnu : corrigez-le à la main."))
       .toBeVisible();
   });
 

@@ -1296,6 +1296,22 @@ describe("linking a remote", () => {
     expect(pushed).toContain("on: push");
   });
 
+  it("pushes no branch of a link when the remote refuses one of them", async () => {
+    const { origin } = await remote("link-one-refused");
+    const hook =
+      '#!/bin/sh\ntest "$1" != refs/heads/main || { echo "main is closed" >&2; exit 1; }\n';
+    await writeFile(join(origin, "hooks", "update"), hook, { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    await api("post", `/v1/projects/${id}/branches`)
+      .send({ name: "dev", from: "main" })
+      .expect(201);
+    const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
+    expect(refused.body.title).toContain("hook declined");
+    expect(refused.body.title).toContain("main is closed");
+    expect(await git(root, `--git-dir=${origin}`, "for-each-ref")).toBe("");
+  });
+
   it("unlinks the remote: the branches stay, and nothing changes there", async () => {
     const { origin } = await remote("unlink", { "a.ts": "1" });
     const id = await newWorkspace(origin);
