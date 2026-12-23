@@ -328,10 +328,11 @@ describe("a value of a field whose type its schema says (P15)", () => {
       origin: "input",
       type: "Input",
       whole: true,
-      fieldTypes: { start: "date and time", note: "text" },
+      fieldTypes: { start: "date and time", note: "text", until: "date" },
       fieldValueTypes: {
         start: { name: "start", type: "text", format: "datetime", code: "", at },
         note: { name: "note", type: "text", code: "", at },
+        until: { name: "until", type: "text", format: "date", optional: true, code: "", at },
       },
     };
     const onCommit = vi.fn(async () => undefined);
@@ -341,7 +342,7 @@ describe("a value of a field whose type its schema says (P15)", () => {
         value={undefined}
         expected={WHEN}
         names={[input]}
-        inputFields={["start", "note"]}
+        inputFields={["start", "note", "until"]}
         disabled={false}
         onCommit={onCommit}
       />,
@@ -356,6 +357,12 @@ describe("a value of a field whose type its schema says (P15)", () => {
     expect(greyed(/^input\.note/)).toBe(true);
     await page.getByRole("option", { name: /^input\.start/ }).click();
     expect(onCommit).toHaveBeenCalledExactlyOnceWith({ expression: "new Date(input.start)" });
+    // An optional field left empty stays absent, not an Invalid Date.
+    await screen.getByRole("combobox", { name: "at", exact: true }).click();
+    await page.getByRole("option", { name: /^input\.until/ }).click();
+    expect(onCommit).toHaveBeenLastCalledWith({
+      expression: "input.until === undefined ? undefined : new Date(input.until)",
+    });
   });
 
   it("asks no type of a text or a number the schema says, but keeps null's list to leave it (#523)", async () => {

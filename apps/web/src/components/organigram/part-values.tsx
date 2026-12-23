@@ -122,7 +122,7 @@ import { cn } from "#src/lib/utils";
 export type OfferedName = ScopeName & {
   fieldTypes?: Readonly<Record<string, string>>;
   /** What each field of the input holds, as its schema says it (a `datetime` is a text). */
-  fieldValueTypes?: Readonly<Record<string, ValueType>>;
+  fieldValueTypes?: Readonly<Record<string, ValueType & { optional?: true | undefined }>>;
   /** The table it holds a row of, and its columns. */
   row?: { table: string; fields: readonly string[] };
 };
@@ -408,7 +408,7 @@ interface Suggestion {
   value: string;
   hint?: string | undefined;
   /** What it holds, when its schema says it: a field of the input. */
-  valueType?: ValueType | undefined;
+  valueType?: (ValueType & { optional?: true | undefined }) | undefined;
   /** Of another type than the field expects: shown greyed, after the others of its group. */
   dimmed?: true;
   /** A field of the name above it (`input.customer_id`): drawn in a sub-list under it. */
@@ -448,7 +448,12 @@ function referenceInput(
   return expected?.type === "date" &&
     item?.valueType?.type === "text" &&
     holdsMoment(item.valueType)
-    ? { expression: `new Date(${name})` }
+    ? {
+        // An optional field left empty is no date: `new Date(undefined)` is an Invalid Date.
+        expression: item.valueType.optional
+          ? `${name} === undefined ? undefined : new Date(${name})`
+          : `new Date(${name})`,
+      }
     : { reference: name };
 }
 

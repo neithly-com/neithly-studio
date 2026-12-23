@@ -1168,7 +1168,13 @@ export function FilePane({
     const fieldValueTypes = Object.fromEntries(
       input.map((field) => [
         field.name,
-        { type: field.type, array: field.array, values: field.values, format: field.format },
+        {
+          type: field.type,
+          array: field.array,
+          values: field.values,
+          format: field.format,
+          optional: field.optional,
+        },
       ]),
     );
     // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
