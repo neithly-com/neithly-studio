@@ -107,7 +107,7 @@
     "zoomOut": "Dézoomer",
     "zoomReset": "Revenir à 100 %",
     "fit": "Ajuster",
-    "fitLabel": "Ajuster le graphe à la largeur",
+    "fitLabel": "Ajuster le graphe à son cadre",
     "unblocks": "débloque l'attente",
     "start": "{{start}}, lance {{name}}",
     "found_one": "{{count, number}} workflow ou événement correspond.",

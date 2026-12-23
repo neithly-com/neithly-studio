@@ -134,7 +134,15 @@ export function BranchList({
   );
   const { environmentsOf, protectedNames, environmentOrder } = notesFor(project);
 
-  const lines = linesOf(names, query, openFolders, environmentOrder);
+  // The branch worked on is pinned above while nothing is searched: not repeated in the list below.
+  // Searched, the pin is gone and it is found among the others.
+  const pinnedAbove = working !== undefined && query.trim() === "";
+  const lines = linesOf(
+    pinnedAbove ? names.filter((name) => name !== working) : names,
+    query,
+    openFolders,
+    environmentOrder,
+  );
   const pinned: Line | undefined =
     working === undefined
       ? undefined

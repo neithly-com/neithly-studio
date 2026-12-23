@@ -127,6 +127,23 @@ describe("the console in the sidebar", () => {
       .toBeVisible();
   });
 
+  it("is about no project on New project, nor on the extensions unless their link names one", async () => {
+    const screen = await renderApp("/projects/boutique");
+    const sidebar = sidebarOf(screen);
+    await expect.element(sidebar.getByRole("link", { name: "Vue du projet" })).toBeVisible();
+
+    await screen.router.navigate({ to: "/projects/new" });
+    await expect.element(sidebar.getByRole("button", { name: "Choisir un projet" })).toBeVisible();
+    expect(sidebar.getByRole("link", { name: "Vue du projet" }).query()).toBeNull();
+
+    await screen.router.navigate({ to: "/extensions" });
+    await expect.element(sidebar.getByRole("button", { name: "Choisir un projet" })).toBeVisible();
+    expect(sidebar.getByRole("link", { name: "Vue du projet" }).query()).toBeNull();
+
+    await screen.router.navigate({ to: "/extensions", search: { project: "boutique" } });
+    await expect.element(sidebar.getByRole("link", { name: "Vue du projet" })).toBeVisible();
+  });
+
   it("leaves the project on the list of the projects, and finds its environment again from there", async () => {
     const screen = await renderApp("/projects/boutique/environments/production");
     const sidebar = sidebarOf(screen);

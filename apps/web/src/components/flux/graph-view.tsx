@@ -36,6 +36,8 @@ const MARGIN = 24;
 /** How far the graph zooms out and in, and by how much a click goes. */
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 2;
+/** What « Fit » goes down to: under it, the text of the boxes is hard to read. */
+const FIT_MIN = 0.5;
 const ZOOM_STEP = 0.2;
 
 /**
@@ -105,9 +107,15 @@ export function FluxGraphView({
   const drag = useRef<{ x: number; y: number; left: number; top: number }>(null);
   const zoomTo = (next: number) =>
     setZoom(Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) * 100) / 100);
+  // The whole graph in its frame, but never smaller than FIT_MIN: below it the boxes are no longer
+  // legible, and a very large graph scrolls for the rest. Back to the top left, where it starts.
   const fit = () => {
     const box = scroller.current;
-    if (box) zoomTo(Math.min(1, box.clientWidth / (layout.width + MARGIN * 2)));
+    if (!box) return;
+    const wide = box.clientWidth / (layout.width + MARGIN * 2);
+    const high = box.clientHeight / (layout.height + MARGIN * 2);
+    zoomTo(Math.max(FIT_MIN, Math.min(1, wide, high)));
+    box.scrollTo({ left: 0, top: 0 });
   };
 
   // A graph a little wider than its frame is shown whole at first; a much wider one stays legible
