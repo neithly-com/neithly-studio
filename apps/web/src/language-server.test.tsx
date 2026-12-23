@@ -360,7 +360,7 @@ describe("the language server in the editor", () => {
     });
 
     /** main.ts, which imports an event: both are drafts, the event's read once released. */
-    function heldEvent() {
+    function heldEvent(also: string[] = []) {
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -400,7 +400,11 @@ describe("the language server in the editor", () => {
           }),
         ),
         http.get("*/projects/:projectId/repository/drafts", () =>
-          HttpResponse.json({ branch: "main", head: HEAD, drafts: [main, event] }),
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, event, ...also.map((path) => draftOf(path, "added"))],
+          }),
         ),
         http.get("*/projects/:projectId/repository/drafts/file", async ({ request }) => {
           const path = new URL(request.url).searchParams.get("path");
@@ -451,6 +455,27 @@ describe("the language server in the editor", () => {
           text: PAID_EVENT_TEXT,
         },
       });
+    });
+
+    // H1: a package added in a draft is not installed until the commit, so the modules it brings
+    // are not found, and counting them said the checks would fail when they pass.
+    it("counts no module not found while a draft changes the packages", async () => {
+      const release = heldEvent(["apps/api/package.json"]);
+      const screen = await renderApp(page);
+
+      await expect.element(screen.getByRole("treeitem", { name: /^main\.ts/ })).toBeVisible();
+      // The server has answered for the file, with the module not found: it is not counted.
+      await expect
+        .poll(() => received.some((m) => m.method === "textDocument/diagnostic" && asksMain(m)))
+        .toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await expect
+        .element(screen.getByRole("button", { name: /erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("treeitem", { name: /^main\.ts.*erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      release();
     });
 
     it("counts again the errors of a file left since", async () => {
