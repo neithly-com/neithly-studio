@@ -262,7 +262,11 @@ export function EditorWorkspace({
   const languageServer = useLanguageServer(
     project.id,
     branch,
-    path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    (path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined) ||
+      // Changements asks it about the files of the commit, none opened as it may be.
+      (changes &&
+        (drafts.data?.drafts.some((draft) => LANGUAGE_IDS[languageOf(draft.path)] !== undefined) ??
+          false)),
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
     shown: path,
@@ -790,14 +794,14 @@ export function EditorWorkspace({
           drafts={drafts.data}
           open={changes}
           onOpenChange={setChanges}
-          onOpenFile={(file) => {
+          onOpenFile={(file, at) => {
             setChanges(false);
-            onOpen(file);
+            onOpen(file, at);
           }}
           onDiscarded={(file) => {
             if (file === path) setDiscards((count) => count + 1);
           }}
-          typeErrors={errors}
+          languageServer={languageServer.client}
           typeStatus={languageServer.client ? languageServer.status : undefined}
         />
       )}

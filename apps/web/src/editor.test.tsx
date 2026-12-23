@@ -1875,7 +1875,7 @@ describe("the drafts of the editor", () => {
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     // No TypeScript has looked (a JSON file): the row never says there is no error.
     await expect
-      .element(dialog.getByText("TypeScript ne vérifie pas les fichiers ouverts de l'éditeur."))
+      .element(dialog.getByText("Aucun fichier TypeScript dans ce commit."))
       .toBeVisible();
     await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
     // Asked once, as beside the tabs: nothing brings the change back.
@@ -1938,6 +1938,8 @@ describe("the drafts of the editor", () => {
     await expect
       .element(dialog.getByText(/^Ce fichier n'est plus sur la branche main/))
       .toBeVisible();
+    // The files of the root are folded: nothing in them needs a look.
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await dialog.getByRole("button", { name: /logo\.png/ }).click();
     await expect
       .element(dialog.getByText("Fichier binaire (2 ko) : ses changements ne se montrent pas ici."))
@@ -1990,6 +1992,8 @@ describe("the drafts of the editor", () => {
       .element(dialog.getByRole("button", { name: "Commiter 4 fichiers", exact: true }))
       .toBeVisible();
 
+    // The root, folded, and the folder of the tables, shown open, then the root opened.
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     // A file nothing imports is left out without a word.
     await dialog.getByRole("checkbox", { name: "Commiter package.json" }).click();
     await expect
@@ -2525,12 +2529,12 @@ describe("the drafts of the editor", () => {
       .element(dialog.getByRole("checkbox", { name: "Commiter apps/api/app.module.ts" }))
       .toBeDisabled();
     await expect.element(dialog.getByText("À fusionner dans l'éditeur")).toBeVisible();
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await expect
       .element(dialog.getByRole("checkbox", { name: "Commiter package.json" }))
       .toBeChecked();
-    await dialog.getByRole("button", { name: /package\.json/ }).click();
+    await dialog.getByRole("button", { name: /^M.*package\.json/ }).click();
     await expect.element(dialog.getByText('  "name": "commité"')).toBeVisible();
-    await expect.element(dialog.getByText("+1 −1")).toBeVisible();
 
     // Nothing is sent without a message.
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();

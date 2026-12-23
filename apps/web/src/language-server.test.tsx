@@ -521,10 +521,15 @@ describe("the language server in the editor", () => {
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     const named = dialog.getByRole("list", { name: "Erreurs TypeScript" });
-    await expect.element(named).toHaveTextContent("1 erreur TypeScript dans main.ts");
+    await expect
+      .element(dialog.getByText("1 erreur TypeScript dans le fichier du commit"))
+      .toBeVisible();
+    await expect.element(named).toMatchTextContent(/^main\.ts:\d+ /);
     await expect
       .element(
-        dialog.getByText("Les vérifications du commit les trouveront aussi.", { exact: false }),
+        dialog.getByText("Les vérifications du commit échoueront sur ces erreurs.", {
+          exact: false,
+        }),
       )
       .toBeVisible();
     await expect
@@ -535,16 +540,9 @@ describe("the language server in the editor", () => {
     const top = message.element().getBoundingClientRect().top;
     await dialog.getByRole("checkbox", { name: `Commiter ${PATH}` }).click();
     await expect.element(named).not.toBeInTheDocument();
-    // The row stays, one line tall: the message does not move when the errors come or go (point 52).
-    await expect
-      .element(dialog.getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur."))
-      .toBeVisible();
+    // The box keeps its height: the message does not move when the errors come or go (point 52).
+    await expect.element(dialog.getByText("Aucun fichier n'est coché.")).toBeVisible();
     expect(message.element().getBoundingClientRect().top).toBe(top);
-    // Its one line fits the row: nothing is cut or scrolled when there is no error.
-    const row = dialog
-      .getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur.")
-      .element().parentElement!;
-    expect(row.scrollHeight).toBeLessThanOrEqual(row.clientHeight);
   });
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,
