@@ -88,6 +88,7 @@ type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string }
   | { type: "manual" }
+  | { type: "cron" }
   | { type: "unknown"; kind?: string };
 
 /**
@@ -148,6 +149,13 @@ export function TriggerChip({
     return fits(
       <CutText className={words} title={route ? t("trigger.route", { route }) : t("trigger.http")}>
         <span className="truncate">{route || "HTTP"}</span>
+      </CutText>,
+    );
+  }
+  if (trigger.type === "cron") {
+    return fits(
+      <CutText className={words} title={t("trigger.cron")}>
+        <span className="truncate">{t("trigger.cronShort")}</span>
       </CutText>,
     );
   }

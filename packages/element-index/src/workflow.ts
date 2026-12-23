@@ -1194,6 +1194,11 @@ export function triggerOf(
     return { type: "event", ...eventNamed(trigger.get("event"), source, imports) };
   }
   if (type === "manual") return { type: "manual" };
+  if (type === "cron") {
+    const schedule = source.string(trigger.get("schedule"));
+    const timezone = source.string(trigger.get("timezone"));
+    return { type: "cron", ...(schedule ? { schedule } : {}), ...(timezone ? { timezone } : {}) };
+  }
   return type === undefined ? { type: "unknown" } : { type: "unknown", kind: type };
 }
 

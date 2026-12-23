@@ -17,6 +17,11 @@ const triggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("http"), method: z.string().optional(), path: z.string().optional() }),
   z.object({ type: z.literal("event"), event: z.string().optional() }),
   z.object({ type: z.literal("manual") }),
+  z.object({
+    type: z.literal("cron"),
+    schedule: z.string().optional(),
+    timezone: z.string().optional(),
+  }),
   z.object({ type: z.literal("unknown") }),
 ]);
 

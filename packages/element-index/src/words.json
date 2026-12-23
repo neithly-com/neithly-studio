@@ -66,8 +66,6 @@
     "documentation": "A workflow written with defineWorkflow takes no documentation: write it as a @Workflow class in the Code view.",
     "oneAtATime": "One run at a time is set by the name of a field of the input.",
     "settingsInCode": "The settings of this workflow are not written as they are: change them in the Code view.",
-    "triggerInCode": "The kind of start of this workflow is not written as it is: change it in the Code view.",
-    "triggerEvent": "A start by an event is chosen with its event: change it in the Code view.",
     "notByEvent": "This workflow is not started by an event.",
     "eventInCode": "The event of this workflow is not written as it is: change it in the Code view.",
     "inputNotEvent": "The input of this workflow does not come from its event: change it in the Code view.",
@@ -188,6 +186,13 @@
     "differs": "The workflow and its controller do not say the same route: change it in the Code view.",
     "taken": "The controller already serves {{method}} {{path}}."
   },
+  "start": {
+    "inCode": "The start of this workflow is not written as the tool writes it: change it in the Code view.",
+    "inputElsewhere": "The input of this workflow is declared elsewhere: change its start in the Code view.",
+    "inputRead": "The code still reads {{name}}: change the start in the Code view.",
+    "same": "This workflow already starts this way.",
+    "otherNames": "A route is written on the names {{className}} and {{input}}: rename them, or add the route in the Code view."
+  },
   "access": {
     "rolesInCode": "The roles of the project are not written as a list of names in packages/db/src/roles.ts: change them in the Code view.",
     "routeRolesInCode": "The roles of this route are written in code: change them in the Code view.",
@@ -235,7 +240,7 @@
     "eventElsewhere": "The event {{name}} belongs to another application.",
     "schedule": "A schedule is a cron expression of five fields: minute, hour, day of the month, month, day of the week.",
     "timezone": "No time zone is called {{timezone}}.",
-    "noSchedules": "The workflow engine of this project does not start workflows on a schedule yet. Update the code of the tool, in the settings of the project, then create it again.",
+    "noSchedules": "The workflow engine of this project does not start workflows on a schedule yet. Update the code of the tool, in the settings of the project, then try again.",
     "controllerNotImported": "The controller {{name}} is not imported from a file of the project: add the route in the Code view.",
     "noClassIn": "The file {{path}} has no class {{name}}.",
     "controllerMethod": "The controller {{name}} already has a method {{method}}.",

@@ -100,6 +100,8 @@
     "route": "Lancé par une requête HTTP : {{route}}",
     "http": "Lancé par une requête HTTP",
     "manual": "Lancé à la main",
-    "manualShort": "manuel"
+    "manualShort": "manuel",
+    "cron": "Lancé selon un horaire",
+    "cronShort": "planifié"
   }
 }

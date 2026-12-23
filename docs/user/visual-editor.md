@@ -63,4 +63,7 @@ A step that runs a node of an extension has the name and the icon of that node. 
 
 ## What starts a workflow
 
-The **Settings** tab shows it. Change an event by choosing another one. For any other start (http, cron, table, discord), use **Kind of start**.
+The **Settings** tab shows it, under **Started by**: **HTTP request**, **Event** or **Schedule**.
+Change an event by choosing another one, and a schedule with its fields. Changing the kind of start
+rewrites the input of the workflow and adds its route (`POST /<name>`) or removes it: you are asked
+first when a route or an input is lost. A start written otherwise is changed in the **Code** view.

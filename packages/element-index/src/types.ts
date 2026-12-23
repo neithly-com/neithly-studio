@@ -22,6 +22,8 @@ export type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string; reference?: Reference }
   | { type: "manual" }
+  /** Started by the clock (ADR 0077): a cron of five fields, read in an IANA time zone. */
+  | { type: "cron"; schedule?: string; timezone?: string }
   /** Another kind of start, with the `type` the code writes for it when it is a string. */
   | { type: "unknown"; kind?: string };
 

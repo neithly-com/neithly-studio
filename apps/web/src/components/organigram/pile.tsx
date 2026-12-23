@@ -10,6 +10,7 @@ import {
   RotateCw,
   Undo2,
   Zap,
+  Clock,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
@@ -1148,6 +1149,8 @@ function TriggerRow({
     <li className="flex min-h-10 items-center gap-2 pr-2 pl-[30px] text-[13px]">
       {trigger.type === "http" ? (
         <Globe aria-hidden className="size-4 flex-none text-muted-foreground" />
+      ) : trigger.type === "cron" ? (
+        <Clock aria-hidden className="size-4 flex-none text-muted-foreground" />
       ) : (
         <Zap aria-hidden className="size-4 flex-none text-muted-foreground" />
       )}
@@ -1163,6 +1166,8 @@ function TriggerRow({
           </>
         ) : route !== undefined ? (
           t("trigger.route")
+        ) : trigger.type === "cron" ? (
+          t("trigger.cron")
         ) : trigger.type === "manual" ? (
           t("trigger.manual")
         ) : (

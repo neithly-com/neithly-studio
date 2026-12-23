@@ -105,6 +105,14 @@ A step written with `transactional: true` works as before.
    the step locks the row it depends on (`select … for update`), checks it again and then writes, all
    in one transaction.
 
+## Change a route
+
+In the **Settings** tab of an HTTP workflow, **Route** gives its **Method** and its **Path**. Changing them writes the workflow and the controller of its module, as drafts, together: changed on one side only, the route would answer 404. Where no controller of the project serves it, the route is read only and the Code view says what is there. **Access** is [its own setting](access.md).
+
+## Fields returned
+
+An insert, an update and a delete offer **Fields returned**: the columns of the row that the step gives back to the next ones. With none picked, the step returns nothing.
+
 ## What a route refuses
 
 A route answers 400 to an input that is not valid, and to a body with a field it does not take: a

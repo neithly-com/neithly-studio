@@ -66,8 +66,6 @@
     "documentation": "Un workflow écrit avec defineWorkflow ne prend pas de documentation : écrivez-le en classe @Workflow dans la vue Code.",
     "oneAtATime": "Un run à la fois se règle par le nom d'un champ de l'entrée.",
     "settingsInCode": "Les réglages de ce workflow ne sont pas écrits tels quels : modifiez-les dans la vue Code.",
-    "triggerInCode": "Le type de départ de ce workflow n'est pas écrit tel quel : modifiez-le dans la vue Code.",
-    "triggerEvent": "Un départ par événement se choisit avec son événement : modifiez-le dans la vue Code.",
     "notByEvent": "Ce workflow n'est pas lancé par un événement.",
     "eventInCode": "L'événement de ce workflow n'est pas écrit tel quel : modifiez-le dans la vue Code.",
     "inputNotEvent": "L'entrée de ce workflow ne vient pas de son événement : changez-la dans la vue Code.",
@@ -188,6 +186,13 @@
     "differs": "Le workflow et son contrôleur n'annoncent pas la même route : changez-la dans la vue Code.",
     "taken": "Le contrôleur sert déjà {{method}} {{path}}."
   },
+  "start": {
+    "inCode": "Le départ de ce workflow n'est pas écrit comme l'outil l'écrit : changez-le dans la vue Code.",
+    "inputElsewhere": "L'entrée de ce workflow est déclarée ailleurs : changez son départ dans la vue Code.",
+    "inputRead": "Le code lit encore {{name}} : changez le départ dans la vue Code.",
+    "same": "Ce workflow démarre déjà ainsi.",
+    "otherNames": "Une route s'écrit sur les noms {{className}} et {{input}} : renommez-les, ou ajoutez la route dans la vue Code."
+  },
   "access": {
     "rolesInCode": "Les rôles du projet ne sont pas écrits comme une liste de noms dans packages/db/src/roles.ts : changez-les dans la vue Code.",
     "routeRolesInCode": "Les rôles de cette route sont écrits en code : changez-les dans la vue Code.",
@@ -235,7 +240,7 @@
     "eventElsewhere": "L'événement {{name}} est d'une autre application.",
     "schedule": "Un horaire est une expression cron de cinq champs : minute, heure, jour du mois, mois, jour de la semaine.",
     "timezone": "Aucun fuseau horaire ne s'appelle {{timezone}}.",
-    "noSchedules": "Le moteur de workflows de ce projet ne sait pas encore lancer un workflow à heure fixe. Mettez à jour le code de l'outil, dans les réglages du projet, puis créez-le de nouveau.",
+    "noSchedules": "Le moteur de workflows de ce projet ne sait pas encore lancer un workflow à heure fixe. Mettez à jour le code de l'outil, dans les réglages du projet, puis recommencez.",
     "controllerNotImported": "Le contrôleur {{name}} n'est pas importé d'un fichier du projet : ajoutez la route dans la vue Code.",
     "noClassIn": "Le fichier {{path}} n'a pas de classe {{name}}.",
     "controllerMethod": "Le contrôleur {{name}} a déjà une méthode {{method}}.",
