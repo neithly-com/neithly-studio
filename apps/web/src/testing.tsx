@@ -227,9 +227,9 @@ const fallbacks = [
   http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
     HttpResponse.json({
       assets: [
-        { name: "nocode-windows.exe" },
-        { name: "nocode-macos.dmg" },
-        { name: "nocode-linux.AppImage" },
+        { name: "neithly-studio-windows.exe" },
+        { name: "neithly-studio-macos.dmg" },
+        { name: "neithly-studio-linux.AppImage" },
       ],
     }),
   ),

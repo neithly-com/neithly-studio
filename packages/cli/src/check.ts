@@ -46,7 +46,7 @@ export interface EnvironmentCheck {
 
 export interface CheckInput {
   environment: string;
-  /** The address of each application, by slug (nocode.json). */
+  /** The address of each application, by slug (neithly-studio.json). */
   applications: Record<string, string>;
   key: string;
   code: Code;
@@ -116,7 +116,7 @@ async function checkVersions(admin: AdminReader, input: CheckInput): Promise<Ver
   return (
     failure ?? {
       state: "failed",
-      message: "No application of this environment has an address in nocode.json",
+      message: "No application of this environment has an address in neithly-studio.json",
     }
   );
 }

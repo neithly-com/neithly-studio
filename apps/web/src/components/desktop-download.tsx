@@ -63,7 +63,7 @@ export function DesktopDownload() {
   );
 }
 
-const DOWNLOADED_KEY = "nocode.desktop-downloaded";
+const DOWNLOADED_KEY = "neithly-studio.desktop-downloaded";
 /** Long enough for the browser to start the download the click asked for. */
 const DOWNLOAD_START_MS = 1000;
 const downloadListeners = new Set<() => void>();

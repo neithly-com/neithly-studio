@@ -1,8 +1,8 @@
 # The tool in one image (ADR 0021): Caddy, the API, the executor, Postgres and Valkey, which a
 # small supervisor starts. Published at ghcr.io/neithly-com/nocode-platform (ADR 0040); from the
 # root of the repository:
-#   docker build -t nocode .
-#   docker run -d --name nocode --restart unless-stopped -p 80:80 -p 443:443 -v nocode-data:/data nocode
+#   docker build -t neithly-studio .
+#   docker run -d --name neithly-studio --restart unless-stopped -p 80:80 -p 443:443 -v neithly-studio-data:/data neithly-studio
 # The versions are those of the stack: Node, Valkey and Caddy come from their official images.
 FROM node:26.13.0-slim AS node
 FROM valkey/valkey:9.1.3 AS valkey
@@ -56,7 +56,7 @@ RUN setcap cap_net_bind_service=+ep /usr/bin/caddy \
 
 # The users of the services. Their numbers are fixed, out of the range of the projects' users
 # (system users, below 1000): the files of the volume keep their owner from one image to the next.
-RUN for entry in nocode:1100 caddy:1101 valkey:1102; do \
+RUN for entry in neithly-studio:1100 caddy:1101 valkey:1102; do \
       name="${entry%%:*}"; id="${entry##*:}"; \
       groupadd --gid "$id" "$name" \
       && useradd --uid "$id" --gid "$id" --no-create-home --home-dir /nonexistent \

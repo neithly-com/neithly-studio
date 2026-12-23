@@ -285,7 +285,7 @@ export class ExtensionsController {
 
   /**
    * Changes the path, access or rate limit of routes of a module, on a branch of its own to merge
-   * from the editor: kept in `nocode.extensions.json`, so its updates keep them.
+   * from the editor: kept in `neithly-studio.extensions.json`, so its updates keep them.
    */
   @Put("projects/:projectId/extensions/:extensionId/overrides")
   @HttpCode(201)

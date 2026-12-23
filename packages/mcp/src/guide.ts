@@ -138,13 +138,13 @@ function checks() {
 
 /**
  * The guide the assistant reads to build an app (ADR 0050), served as the MCP resource
- * `nocode://guide/build-an-app` and by the tool `get_guide`, for the clients that do not show
+ * `neithly-studio://guide/build-an-app` and by the tool `get_guide`, for the clients that do not show
  * resources. What can be generated is: the examples are what the generators of the editor write,
  * the lists of types are those of the generators, the rules are the sentences of the checks.
  */
 export function buildGuide() {
   const made = generated();
-  return `# Building an app with nocode
+  return `# Building an app with Neithly Studio
 
 You work on a **project**: a git repository with applications in \`apps/<application>/src\`, tables in
 \`packages/db/src/tables\`, and the workflows, events and functions of each application. Every

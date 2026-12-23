@@ -97,8 +97,8 @@ The root `Dockerfile` makes one image that holds Caddy, the API, the execution s
 and Valkey. `apps/supervisor` starts them, and everything that must be kept is in `/data`.
 
 ```bash
-docker build -t nocode .
-docker run --rm -p 127.0.0.1:8080:80 -v nocode-try:/data nocode
+docker build -t neithly-studio .
+docker run --rm -p 127.0.0.1:8080:80 -v neithly-studio-try:/data neithly-studio
 ```
 
 `.github/workflows/image.yml` publishes it at `ghcr.io/neithly-com/nocode-platform` (ADR 0040): each

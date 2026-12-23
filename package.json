@@ -1,5 +1,5 @@
 {
-  "name": "nocode-platform",
+  "name": "neithly-studio",
   "private": true,
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "type": "module",
@@ -15,7 +15,7 @@
     "infra:local": "node scripts/infra-local.ts",
     "infra:up": "docker compose -f docker/compose.yaml up -d --wait --build --remove-orphans",
     "lint": "oxlint oxlint.config.ts scripts",
-    "nocode": "pnpm --filter @repo/cli --reporter=silent build && node packages/cli/dist/nocode.js",
+    "neithly-studio": "pnpm --filter @repo/cli --reporter=silent build && node packages/cli/dist/neithly-studio.js",
     "prepare": "lefthook install",
     "promote": "node scripts/promote.ts",
     "test": "vitest run --dir scripts",

@@ -3,7 +3,7 @@
 
 import { inDesktop } from "#src/lib/desktop";
 
-const PREFIX = "nocode.local-key";
+const PREFIX = "neithly-studio.local-key";
 
 const listeners = new Set<() => void>();
 

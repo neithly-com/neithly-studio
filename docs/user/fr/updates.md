@@ -15,15 +15,17 @@ La nouvelle version migre la base à son démarrage, et ne peut pas revenir en a
 la base :
 
 ```bash
-docker exec -u postgres nocode pg_dump -Fc nocode > before.dump
-docker pull ghcr.io/neithly-com/nocode-platform:latest
-docker rm -f nocode
+tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
+db=$(docker exec -u postgres "$tool" psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn")
+docker exec -u postgres "$tool" pg_dump -Fc "$db" > before.dump &&
+docker pull ghcr.io/neithly-com/nocode-platform:latest &&
+docker rm -f "$tool"
 ```
 
 Avec Compose, lancez plutôt `docker compose pull && docker compose up -d`. Sinon lancez le même
-`docker run` qu'au début. Le volume `nocode-data` garde tout. Tirez le tag dont
+`docker run` qu'au début. Le volume `neithly-studio-data` garde tout. Tirez le tag dont
 vous êtes parti : `staging`, `dev` ou une version. Une image construite vous-même se met à jour avec
-`git pull`, puis `docker build -t nocode .`, à la place de `docker pull`.
+`git pull`, puis `docker build -t neithly-studio .`, à la place de `docker pull`.
 
 ### Depuis la console
 
@@ -38,18 +40,18 @@ un réseau privé et ne publiez jamais son port.
 Pour en ajouter un à un outil lancé avec `docker run` :
 
 ```bash
-docker network create nocode-net
-docker network connect nocode-net nocode
-docker run -d --name nocode-updater --restart unless-stopped --network nocode-net \
-  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/nocode-backups:/backups \
+docker network create neithly-studio-net
+docker network connect neithly-studio-net neithly-studio
+docker run -d --name neithly-studio-updater --restart unless-stopped --network neithly-studio-net \
+  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
   -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
   --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
 ```
 
 Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites son conteneur avec eux
-(`docker rm -f nocode`, puis le même `docker run` qu'au début, avec
-`-e UPDATER_URL=http://nocode-updater:3300 -e UPDATER_SECRET=<le même secret>` et
-`--network nocode-net`).
+(`docker rm -f neithly-studio`, puis le même `docker run` qu'au début, avec
+`-e UPDATER_URL=http://neithly-studio-updater:3300 -e UPDATER_SECRET=<le même secret>` et
+`--network neithly-studio-net`).
 
 Une mise à jour arrête l'outil quelques minutes : l'updater télécharge l'image, arrête l'outil, copie
 tout son volume dans le dossier `backups` (les trois dernières copies sont gardées, aussi grosses
@@ -60,25 +62,74 @@ de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle ver
 modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
 lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
-## Sauvegarder
+## Vous veniez de No-code platform
 
-`nocode-data` est la seule chose à sauvegarder : la base, les dépôts (la seule copie du code d'un
-projet sans remote), les certificats et les secrets. Outil arrêté, et sans ce qu'il peut refaire :
+L'outil s'appelait No-code platform avant de devenir Neithly Studio. Une installation faite alors se
+met à jour comme d'habitude et garde tout : à son premier démarrage, la nouvelle version renomme sa
+base de données et ses comptes internes. Les clés d'API, les sessions, les projets, `nocode.json`,
+les variables `NOCODE_…` et la commande `nocode` continuent de fonctionner. Les secrets que l'outil
+fabrique pour Dev changent une fois : recopiez-les là où vous vous en servez hors de l'outil.
+
+Le conteneur et le volume gardent leurs anciens noms, `nocode` et `nocode-data` : mettez ces noms
+dans les commandes de cette page. Pour les renommer aussi, copiez le volume, l'outil arrêté.
+L'ancien volume reste tel quel, pour revenir en arrière :
 
 ```bash
 docker stop nocode
-docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar czf /backup/nocode-data.tar.gz \
+docker volume create neithly-studio-data
+docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
+  ghcr.io/neithly-com/nocode-platform:latest -c "cp -a /from/. /to/"
+docker rm nocode
+```
+
+Démarrez ensuite l'outil comme à [l'installation](installation.md#2-start-the-tool), avec vos
+réglages. Copiez le volume **avant** le premier démarrage de la nouvelle version pour avoir le retour le plus
+simple : l'ancien conteneur sur l'ancien volume. Supprimez `nocode-data` quand tout va bien.
+
+Une fois que la nouvelle version a tourné sur un volume, la précédente n'y démarre plus : la base a
+son nouveau nom, et la version précédente échoue plutôt que de démarrer vide. C'est aussi ce que
+vous voyez si la nouvelle version ne répond pas et que le programme de mise à jour remet la
+précédente. Rendez leurs noms, la version précédente
+démarrée :
+
+```bash
+docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
+  -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
+  -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
+  -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker restart nocode
+```
+
+Les changements que la nouvelle version a faits à la base restent. Si vous avez fait `before.dump`
+juste avant cette mise à jour, remettez les données d'alors avec les commandes ci-dessous. Après une
+mise à jour depuis la console, restaurez plutôt la copie du volume : un `before.dump` plus ancien
+ramènerait des données plus anciennes.
+
+```bash
+docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
+docker exec -i -u postgres nocode pg_restore --create --exit-on-error -d postgres < before.dump
+docker restart nocode
+```
+
+## Sauvegarder
+
+`neithly-studio-data` est la seule chose à sauvegarder : la base, les dépôts (la seule copie du code d'un
+projet sans remote), les certificats et les secrets. Outil arrêté, et sans ce qu'il peut refaire :
+
+```bash
+docker stop neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar czf /backup/neithly-studio-data.tar.gz \
   --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
   --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
-docker start nocode
+docker start neithly-studio
 ```
 
 Pour la restaurer, sur un volume vide, outil arrêté :
 
 ```bash
-docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar xzpf /backup/nocode-data.tar.gz --numeric-owner -C /data
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
 ```
 
 La sauvegarde contient vos secrets : gardez-la là où vous garderiez des mots de passe. Si vous ne
@@ -86,5 +137,5 @@ copiez que la base, copiez aussi `/data/secrets.json`, sans lequel aucune clé e
 plus être ouverte :
 
 ```bash
-docker exec nocode cat /data/secrets.json
+docker exec neithly-studio cat /data/secrets.json
 ```

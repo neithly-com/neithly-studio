@@ -1,7 +1,7 @@
 import { saveBackup } from "#src/backups";
 import { dockerOn } from "#src/docker";
 import { updaterServer } from "#src/server";
-import { update } from "#src/update";
+import { toolContainer, update } from "#src/update";
 
 /**
  * The updater of the tool (ADR 0046): a container of its own, optional, that holds the Docker
@@ -25,7 +25,7 @@ const server = updaterServer(secret, {
       {
         docker,
         settings: {
-          container: process.env.TOOL_CONTAINER ?? "nocode",
+          container: await toolContainer(docker, process.env.TOOL_CONTAINER),
           data: "/data",
           // The tool migrates its database first, which may be long (its own start period).
           healthyWithinMs: 6 * 60_000,

@@ -38,17 +38,17 @@ and `ui/` (keys, focus, appearance, clipboard); what several of them share stays
 
 ## Packages
 
-| Folder                                  | Role                                                                       |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `packages/schemas`                      | The contract between the console and the API, in Zod                       |
-| `packages/element-index`                | Reads the elements of a project from its code, and writes the visual edits |
-| `packages/cli`                          | The `nocode` command: `check --env` compares the code with an environment  |
-| `packages/mcp`                          | The `nocode-mcp` command: an MCP server that reads projects, for an AI     |
-| `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser    |
-| `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project       |
-| `packages/definition`                   | The no-code definition format, and its validation                          |
-| `packages/words`                        | The sentences said by packages, by key, in the language shown              |
-| `packages/db`, `queue`, `env`, `logger` | The tables, Valkey and BullMQ, the configuration, the logs                 |
+| Folder                                  | Role                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| `packages/schemas`                      | The contract between the console and the API, in Zod                              |
+| `packages/element-index`                | Reads the elements of a project from its code, and writes the visual edits        |
+| `packages/cli`                          | The `neithly-studio` command: `check --env` compares the code with an environment |
+| `packages/mcp`                          | The `neithly-studio-mcp` command: an MCP server that reads projects, for an AI    |
+| `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser           |
+| `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project              |
+| `packages/definition`                   | The no-code definition format, and its validation                                 |
+| `packages/words`                        | The sentences said by packages, by key, in the language shown                     |
+| `packages/db`, `queue`, `env`, `logger` | The tables, Valkey and BullMQ, the configuration, the logs                        |
 
 Packages have no build: their `exports` point to their sources. Those marked _browser-safe_ in
 [AGENTS.md](../../AGENTS.md) never import Node.

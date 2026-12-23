@@ -44,7 +44,7 @@ function overrideOf(row: Row): Override {
 /**
  * The routes of a module on a branch, each with what the person changed (ADR 0051): its path, who
  * may call it, its rate limit. Blank, a field keeps what the module says. Saved on a branch of
- * its own, in `nocode.extensions.json` only, so that an update of the module keeps them.
+ * its own, in `neithly-studio.extensions.json` only, so that an update of the module keeps them.
  */
 export function RouteOverridesForm({
   extension,
