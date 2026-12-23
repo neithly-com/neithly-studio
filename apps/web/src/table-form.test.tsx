@@ -441,6 +441,12 @@ describe("the form of a table", () => {
     await expect.poll(() => formats.at(-1), SOON).toContain("lower(");
     expect(formats.at(-1)).not.toContain("nom: text().notNull().unique(),");
     await expect.element(cross(columns, "nom", "Ignorer la casse"), SOON).toBeVisible();
+    // The cross of Ignore letter case alone gives back a plain `.unique()`.
+    await cross(columns, "nom", "Ignorer la casse").click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("nom: text().notNull().unique(),");
+    expect(formats.at(-1)).not.toContain("lower(");
+    await addOption(columns, "nom", "Ignorer la casse");
+    await expect.poll(() => formats.at(-1), SOON).toContain("lower(");
     // Taking Unique off takes the uniqueness that ignores case with it.
     await cross(columns, "nom", "Unique").click();
     await expect.poll(() => formats.at(-1), SOON).not.toContain("lower(");
