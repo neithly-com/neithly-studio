@@ -73,6 +73,8 @@ describe("findSecrets", () => {
       ]);
       expect(kinds("config.json", '{ "apiKey": "9f3a1c77d2e84b60" }')).toEqual(["plain_secret"]);
       expect(kinds("a.ts", "const token = 'abcd1234efgh5678';")).toEqual(["plain_secret"]);
+      expect(kinds("config.yaml", "  password: 1234abcd5678")).toEqual(["plain_secret"]);
+      expect(kinds("config.ts", "  password: 1234abcd5678")).toEqual([]);
       expect(kinds("a.ts", 'clientSecret: "Zq8!vN4rT2xK",')).toEqual(["plain_secret"]);
     });
 
@@ -85,6 +87,9 @@ describe("findSecrets", () => {
         'secret: "changeme123",',
         'label: "Mot de passe",',
         'tokenType: "bearer",',
+        'csrfToken: "x-csrf-token-2",',
+        'accessToken: "tokens/2",',
+        'token: "token-v2",',
         'tokenSetAt: "2026-11-15T09:05:00.000Z",',
         'password: "password_confirmation",',
         'const apiKey = "${API_KEY}";',

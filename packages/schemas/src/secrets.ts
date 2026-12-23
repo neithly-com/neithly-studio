@@ -64,7 +64,10 @@ function envSecretLine(lines: readonly string[]) {
 /** A password in an address, `scheme://user:password@host`: found when the host is not the machine's own. */
 const URL_WITH_PASSWORD =
   /\b[a-z][a-z0-9+.-]{1,20}:\/\/([^\s:@/'"`]+):([^\s@/'"`]+)@([^\s/:'"`?#]+)/gi;
-/** The hosts of a development machine: itself, a name of one label (a service of a compose file), a reserved suffix. */
+/**
+ * The hosts of a development machine: itself, a name of one label (a service of a compose file;
+ * a short internal host goes by too), a reserved suffix.
+ */
 const OWN_HOST =
   /^(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[?::1\]?|[^.]*|.*\.(?:local|localhost|test|example|invalid|internal))$/i;
 /** What stands for a value, not a value: a sentence of the examples, a variable, a mask. */
@@ -76,6 +79,7 @@ function urlPasswordIn(text: string) {
   for (const match of text.matchAll(URL_WITH_PASSWORD)) {
     const [, user = "", password = "", host = ""] = match;
     if (password === user || password.length < 4 || EXAMPLE_VALUE.test(password)) continue;
+    // `example` anywhere in a host: an address of the documents, even `prod.example.net`, goes by.
     if (OWN_HOST.test(host) || /example/i.test(host)) continue;
     return match;
   }
@@ -89,20 +93,32 @@ const SECRET_ASSIGNMENT =
 const SECRET_WORD =
   /(?:passw(?:or)?d|passwd|pwd|secret|secret[_-]?key|token|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?key)$/i;
 
+/** `token-v2`, `x-csrf-token-2`, `tokens/2`: words and a short number, a name of something and no secret. */
+const WORDS = /^[a-z]+\d{0,2}(?:[-_./][a-z]+\d{0,2})*(?:[-_./]\d{1,2})?$/i;
+
+/** `password: 1234abcd5678` in a file of settings, written without quotes. */
+const BARE_ASSIGNMENT = /^\s*([A-Za-z_][\w.-]*)\s*[:=]\s*([^\s"'`#]{8,200})\s*$/;
+
+function isSecretValue(name: string, value: string) {
+  if (!SECRET_WORD.test(name) || EXAMPLE_VALUE.test(value) || WORDS.test(value)) return false;
+  return !/^(?:https?:|[./@#])/.test(value) && /[\d!@#$%^&*]/.test(value);
+}
+
 /**
  * The line holds a secret written in full: a name like `password` or `apiKey` given a literal that
- * is no example, no variable and no word (it holds a digit or a sign), and that is not read from
- * the environment.
+ * is no example, no variable and no word (it holds a digit or a sign), and not read from the
+ * environment. Limits, kept so that the warning stays rare: a value under 8 characters or with a
+ * space, a fallback after `process.env.X ??`, a `curl -u user:password`, a bearer token in a
+ * header. Without quotes, only in the files of settings (YAML, properties).
  */
-function plainSecretIn(line: string) {
+function plainSecretIn(line: string, path: string) {
   if (/\benv\b/i.test(line)) return false;
   for (const match of line.matchAll(SECRET_ASSIGNMENT)) {
-    const [, name = "", , value = ""] = match;
-    if (!SECRET_WORD.test(name) || EXAMPLE_VALUE.test(value)) continue;
-    if (/^(?:https?:|[./@#])/.test(value) || !/[\d!@#$%^&*]/.test(value)) continue;
-    return true;
+    if (isSecretValue(match[1] ?? "", match[3] ?? "")) return true;
   }
-  return false;
+  if (!/\.(?:ya?ml|properties)$/.test(path)) return false;
+  const bare = BARE_ASSIGNMENT.exec(line);
+  return bare !== null && isSecretValue(bare[1] ?? "", bare[2] ?? "");
 }
 
 const JWT = /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/;
@@ -144,7 +160,7 @@ export function findSecrets(files: readonly { path: string; text: string }[]): S
     if (found.at(-1)?.path === path || EXAMPLE_PATH.test(path)) continue;
     const later = [
       ["url_password", (line: string) => urlPasswordIn(line) !== undefined],
-      ["plain_secret", plainSecretIn],
+      ["plain_secret", (line: string) => plainSecretIn(line, path)],
       ["jwt", (line: string) => JWT.test(line)],
     ] as const;
     for (const [kind, test] of later) {

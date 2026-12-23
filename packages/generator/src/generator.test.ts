@@ -1527,7 +1527,7 @@ describe("generateMonorepo", () => {
 
   // The warning before a commit must stay quiet on a new project: it is the first thing a person
   // commits, and one false alarm there teaches to click it away.
-  it("gives a project the warning before a commit finds no secret in", () => {
+  it("gives a project in which the warning before a commit finds no secret", () => {
     const generated = [
       ...generateMonorepo(boutique()).files,
       ...generateMonorepo(boutique(), undefined, { engineTests: true }).files,
