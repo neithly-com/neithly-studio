@@ -91,6 +91,10 @@ the files together as drafts, and answer with the editor's problems, if any.
 | `create_function` | A function, for steps that several workflows share                  |
 | `create_workflow` | A workflow started by a request (with its route), an event or time  |
 
+A workflow started by a request must say who may call its route: `key` (the application's key),
+`user` (a signed-in user) or `public`. There is no default, so a route is never left open by
+omission.
+
 Then the assistant fills the steps of a workflow with `write_file` and commits.
 
 ## Building, checking and trying a project
