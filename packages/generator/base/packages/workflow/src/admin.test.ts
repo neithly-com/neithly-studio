@@ -386,6 +386,7 @@ describe("the reads of the admin API", () => {
       email: "ada@example.com",
       token: 424242,
       callback: "https://bob:letmein@example.com/hook?key=abc123#frag",
+      mirror: 'https://bob:open"sesame@example.org/feed',
       secretsOfTheShop: { inner: "deep-value" },
     };
     const id = await wf.trigger(ship.slug, given);
@@ -394,7 +395,8 @@ describe("the reads of the admin API", () => {
       (await admin.runs({ input, limit: 10 })).runs.map((run) => run.id);
 
     expect(await found("example.com/hook")).toEqual([id]);
-    for (const hidden of ["424242", "letmein", "abc123", "frag", "deep-value"]) {
+    expect(await found("example.org/feed")).toEqual([id]);
+    for (const hidden of ["424242", "sesame", "letmein", "abc123", "frag", "deep-value"]) {
       expect(await found(hidden)).toEqual([]);
     }
   });

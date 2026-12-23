@@ -357,3 +357,27 @@ that variable, it opened the test mode and the writing of the data to whoever he
 Rejected: writing it in `.env` by `pnpm bootstrap`, which a project already on a machine would not
 run again, and which is the file people copy to their host. Rejected too: `production` as the default of
 `NODE_ENV`, which would also change what else reads it, in projects whose `dev` script was changed.
+
+## Revision of 23 December 2026: a git user apart from the one that runs the code
+
+Writing a project's repository and speaking to its remote are the executor's work, apart from
+running the project's code: each gets a user of its own.
+
+```mermaid
+flowchart TB
+  API[API: rights, protected branches, sealed token] -->|git operation, with the token| G
+  G[git user of the project: never runs its code] -->|alone writes| R[(repository, WORKSPACES_DIR/.repos/id)]
+  R -->|read only| P[user of the project: Dev, checks, installs]
+  G -->|reads what a job wrote| P
+```
+
+- Each project has two users: `p_…` runs its code and owns its folder, `g_…` owns its repository and
+  runs every git command that writes it or speaks to the remote. They share the group of `p_…`.
+- The repository moves out of the folder of the project, which its code owns and could rename it in.
+- A checkout runs as `p_…`, which only reads the repository.
+- At its first start, the executor makes anew the repositories of the projects made before, from their
+  history, their branches and the address of their remote, and gives them to their git user. A previous
+  version put back afterwards does not find them: the backup of the volume holds them where they were.
+
+Rejected: a single git user for all projects, which would let a flaw of git reached through one
+remote read every repository.

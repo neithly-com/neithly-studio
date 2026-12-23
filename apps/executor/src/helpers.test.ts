@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { CommandError, type CommandOptions, runCommand } from "#src/command";
 import { orphansOf } from "#src/dev/dev-process";
-import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
+import { gitUser, Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { Locks } from "#src/locks";
 import { branchName, InvalidRequest, objectId, projectId, repoPath } from "#src/names";
 import { alive } from "#src/test-processes";
@@ -561,7 +561,7 @@ describe("Isolation", () => {
     await isolation.own("/workspaces/x", { uid: 1001, gid: 1002 });
     expect(calls).toEqual([
       "chown -R 1001:1002 /workspaces/x",
-      "chmod -R u+rwX,go-rwx /workspaces/x",
+      "chmod -R u+rwX,g+rX,g-w,o-rwx /workspaces/x",
     ]);
   });
 
@@ -657,7 +657,8 @@ describe("Isolation", () => {
       );
       const warnings: string[] = [];
       await isolation.restore(root, (message) => warnings.push(message));
-      expect(made).toEqual([projectUser(id)]);
+      // Its own, then the git user of the repository it held before there was one.
+      expect(made).toEqual([projectUser(id), gitUser(id)]);
       // One that cannot be made is said, and stops nothing else.
       expect(warnings).toEqual([
         `The user of project ${broken} cannot be made: The command failed (4): GID '996' already exists`,
@@ -699,6 +700,30 @@ describe("Isolation", () => {
     }
   });
 
+  it("gives a repository a git user of its own, in the group of the project's user", async () => {
+    const calls: string[] = [];
+    const isolation = new Isolation(
+      true,
+      async (bin, args) => {
+        calls.push([bin, ...args].join(" "));
+        if (bin === "id" && !calls.some((call) => call.startsWith("useradd"))) {
+          throw new CommandError("exit", 1, "no such user");
+        }
+        return { stdout: Buffer.from("997\n"), stderr: "", exitCode: 0 };
+      },
+      // In a new container, the repository still says who it was.
+      async () => ({ uid: 997, gid: 1002 }),
+    );
+    const project = { uid: 1001, gid: 1002 };
+    expect(await isolation.gitAccount(id, "/workspaces/.repos/x", project)).toEqual({
+      uid: 997,
+      gid: 1002,
+    });
+    expect(calls).toContain(
+      `useradd --system --no-create-home --home-dir /workspaces/.repos/x --shell /usr/sbin/nologin --gid 1002 --uid 997 ${gitUser(id)}`,
+    );
+  });
+
   it("makes the folders of a checkout as the project's user, without chown or chmod", async () => {
     const calls: { line: string; options: CommandOptions }[] = [];
     const isolation = new Isolation(true, async (bin, args, options) => {
@@ -720,6 +745,33 @@ describe("Isolation", () => {
   });
 
   // As root, a link its code put on the way would have root remove what it leads to.
+  it.skipIf(process.platform !== "linux")(
+    "lets the group read what a command wrote, without touching what a link leads to",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "executor-readable-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      const inside = join(root, "inside");
+      await mkdir(join(inside, "node_modules"), { recursive: true });
+      const files = ["outside", "inside/lock", "inside/node_modules/dependency"];
+      for (const file of files) await writeFile(join(root, file), "", { mode: 0o600 });
+      await symlink(join(root, "outside"), join(inside, "link"));
+      const accounts: unknown[] = [];
+      const isolation = new Isolation(true, (bin, args, { account, ...options }) => {
+        accounts.push(account);
+        return runCommand(bin, args, options);
+      });
+      const account = { uid: 1001, gid: 1002 };
+
+      await isolation.readable(inside, root, account);
+
+      const mode = async (file: string) => (await lstat(join(root, file))).mode & 0o040;
+      expect(await mode("inside/lock")).toBe(0o040);
+      expect(await mode("outside")).toBe(0);
+      expect(await mode("inside/node_modules/dependency")).toBe(0);
+      expect(accounts).toEqual([account]);
+    },
+  );
+
   it("removes the folders of a project as its user, and kills what its jobs left", async () => {
     const calls: { line: string; options: CommandOptions }[] = [];
     const killed: number[] = [];
@@ -897,8 +949,17 @@ describe("Isolation", () => {
       async () => {},
     );
     await isolation.forget(id);
-    expect(calls.filter((call) => call.startsWith("userdel"))).toHaveLength(2);
+    // The git user, tried again once its process is killed, then the project's.
+    expect(calls.filter((call) => call.startsWith("userdel"))).toEqual([
+      `userdel ${gitUser(id)}`,
+      `userdel ${gitUser(id)}`,
+      `userdel ${projectUser(id)}`,
+    ]);
     expect(killed).toEqual([1001]);
+    // The user whose processes are stopped is the one that could not be removed.
+    expect(calls.filter((call) => call.startsWith("id"))).toEqual([`id -u ${gitUser(id)}`]);
+    // The user whose processes are stopped is the one that could not be removed.
+    expect(calls.filter((call) => call.startsWith("id"))).toEqual([`id -u ${gitUser(id)}`]);
   });
 
   it("says when the user of a deleted project cannot be removed", async () => {

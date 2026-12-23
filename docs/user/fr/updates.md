@@ -61,7 +61,7 @@ la sauvegarde. Les trois dernières copies sont gardées, et celle faite avant u
 tant qu'aucune mise à jour n'a réussi. Quand le disque n'a pas la place de la dernière copie, la mise
 à jour est refusée avant d'arrêter l'outil. Un updater coupé au milieu (un redémarrage du serveur)
 termine ou annule la mise à jour quand il redémarre. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
-modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
+modifier, et la sauvegarde est à vous de l'utiliser. Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n’est pas restaurée. L'updater n'est pas mis à jour par ce bouton :
 lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
 ### Restaurer une sauvegarde du bouton

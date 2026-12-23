@@ -57,7 +57,7 @@ so, with the name of the backup. The three latest copies are kept, and the one m
 that failed until an update goes through. When the disk lacks the room of the last copy, the update
 is refused before the tool stops. An updater cut in the middle (a restart of the server) finishes or
 undoes the update when it starts again. **The database is not restored by itself**: the new version may have changed it,
-and the backup is yours to use. The updater is not updated by this button: run
+and the backup is yours to use. A version that keeps the repositories of the projects apart from their folders moves them at its first start: a previous version put back over it does not find them until the backup is restored. The updater is not updated by this button: run
 `docker compose pull updater && docker compose up -d updater` from time to time.
 
 ### Restore a backup of the button

@@ -68,10 +68,11 @@ import {
 import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
 import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
 import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
-import { branchName, InvalidRequest, projectId as validProjectId } from "#src/names";
+import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
   changedPaths,
   Conflict,
+  type Git,
   gitPrefix,
   type MergeInput,
   NotFound,
@@ -87,6 +88,12 @@ import {
   type ToolCodeUpdate,
   type ToolMarks,
 } from "#src/repository";
+import {
+  holdsRepository,
+  moveRepository,
+  repositoriesFolder,
+  repositoryDir,
+} from "#src/repository-home";
 import { patternOf, type SearchQuery } from "#src/search";
 import { runSearch } from "#src/searcher";
 import { extensionStore } from "#src/toolchains/extensions";
@@ -427,6 +434,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     this.pruneToolchains().catch((error: Error) =>
       this.logger.warn(`The tools of the extensions gone were not removed: ${error.message}`),
     );
+    for (const projectId of await readdir(this.root)) {
+      if (!PROJECT_ID.test(projectId)) continue;
+      await moveRepository(this.root, projectId, runCommand).catch((error: Error) =>
+        this.logger.warn(`The repository of ${projectId} was not moved: ${error.message}`),
+      );
+    }
     // The users of the projects live in the container: a new one makes them again first.
     await this.isolation.restore(this.root, (message) => this.logger.warn(message));
     // Dev runs again as it was, from what its last deploy built: in the background, but in the
@@ -547,6 +560,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return join(this.root, validProjectId(projectId));
   }
 
+  private repositoryDir(projectId: string) {
+    return repositoryDir(this.root, validProjectId(projectId));
+  }
+
   /** The folder a branch is put in for its checks and its language server. */
   private workFolder(projectId: string, branch: string) {
     return join(this.home(projectId), "work", branch.replaceAll("/", "~"));
@@ -587,7 +604,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
 
   private async repository(projectId: string, { mustExist = true } = {}) {
     const home = this.home(projectId);
-    const dir = join(home, "repo.git");
+    const dir = this.repositoryDir(projectId);
     // Before its account: a project without a workspace gets no user.
     if (mustExist) {
       try {
@@ -597,19 +614,23 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       }
     }
     const account = await this.isolation.account(projectId, home);
-    const repository = new Repository(dir, (args, options = {}) =>
-      runCommand("git", [...gitPrefix(dir), ...args], {
-        cwd: home,
-        timeoutMs: this.env.COMMAND_TIMEOUT_MS,
-        account,
-        ...(options.env ? { env: options.env } : {}),
-        ...(options.input !== undefined ? { input: options.input } : {}),
-        ...(options.maxOutput !== undefined ? { maxOutput: options.maxOutput } : {}),
-        ...(options.accept ? { accept: options.accept } : {}),
-        ...(options.converse ? { converse: options.converse } : {}),
-      }),
-    );
-    return { repository, home, account };
+    const gitAccount = await this.isolation.gitAccount(projectId, dir, account);
+    const gitAs =
+      (as: typeof account): Git =>
+      (args, options = {}) =>
+        runCommand("git", [...gitPrefix(dir), ...args], {
+          cwd: home,
+          timeoutMs: this.env.COMMAND_TIMEOUT_MS,
+          account: as,
+          // Not the project's folder: what git and curl read in a home is the repository user's.
+          env: { HOME: dir, ...options.env },
+          ...(options.input !== undefined ? { input: options.input } : {}),
+          ...(options.maxOutput !== undefined ? { maxOutput: options.maxOutput } : {}),
+          ...(options.accept ? { accept: options.accept } : {}),
+          ...(options.converse ? { converse: options.converse } : {}),
+        });
+    const repository = new Repository(dir, gitAs(gitAccount), gitAs(account));
+    return { repository, home, account, gitAccount };
   }
 
   private async summary(repository: Repository) {
@@ -633,21 +654,30 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const url = input.remote ? this.remoteUrl(input.remote.url) : null;
     return this.locks.alone(projectId, async () => {
       const home = this.home(projectId);
+      const dir = this.repositoryDir(projectId);
       try {
-        await stat(join(home, "repo.git", "HEAD"));
+        await stat(join(dir, "HEAD"));
         throw new Conflict("This project already has a workspace", "workspace_exists");
       } catch (error) {
         if (error instanceof Conflict) throw error;
       }
+      // Its move failed at the start: a creation that fails removes the folder that holds it.
+      if (await holdsRepository(this.root, projectId)) {
+        throw new Conflict(
+          "The repository of this project was not moved: see the executor's log, then restart the tool",
+          "workspace_exists",
+        );
+      }
       await mkdir(home, { recursive: true });
-      const dir = join(home, "repo.git");
+      await repositoriesFolder(this.root);
       try {
         await runCommand("git", ["init", "--bare", `--initial-branch=${defaultBranch}`, dir], {
           cwd: home,
           timeoutMs: this.env.COMMAND_TIMEOUT_MS,
         });
-        const { repository, account } = await this.repository(projectId);
+        const { repository, account, gitAccount } = await this.repository(projectId);
         await this.isolation.own(home, account);
+        await this.isolation.ownRepository(dir, gitAccount);
         if (url !== null) {
           const auth = this.auth(input.remote?.token);
           await repository.setRemote(url);
@@ -662,6 +692,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // that cannot be removed is said, and the error that stopped the creation answers.
         await this.isolation.kill(projectId);
         await rm(home, { recursive: true, force: true });
+        await rm(dir, { recursive: true, force: true });
         await this.isolation
           .forget(projectId)
           .catch((cleanup: unknown) =>
@@ -699,6 +730,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           await this.removeDev(id);
           await this.devStore.forgetUnwritten(id);
           await rm(this.home(id), { recursive: true, force: true });
+          await rm(this.repositoryDir(id), { recursive: true, force: true });
           await this.isolation.forget(id);
           this.board.forget(id);
         }),
@@ -1366,7 +1398,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     },
   ) {
     const files = await this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
+      const { repository, home, account } = await this.repository(projectId);
+      await this.isolation.readable(work, home, account);
       return repository.changedFiles(work, indexFile(work), written.folder, {
         files: written.files,
         bytes: MAX_FILE_BYTES,
@@ -1437,7 +1470,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const home = this.home(id);
     if (this.closing.has(id)) throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     try {
-      await stat(join(home, "repo.git", "HEAD"));
+      await stat(join(this.repositoryDir(id), "HEAD"));
     } catch {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
@@ -1719,7 +1752,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const gone = new NotFound("This project has no workspace", "no_workspace");
       if (this.closing.has(projectId)) throw gone;
       try {
-        await stat(join(this.home(projectId), "repo.git", "HEAD"));
+        await stat(join(this.repositoryDir(projectId), "HEAD"));
       } catch {
         throw gone;
       }

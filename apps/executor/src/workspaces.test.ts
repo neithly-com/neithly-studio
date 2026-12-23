@@ -21,6 +21,7 @@ import { Isolation } from "#src/isolation";
 import { CLOSE } from "#src/language-servers/language-server";
 import { InvalidRequest } from "#src/names";
 import { RemoteFailure } from "#src/repository";
+import { repositoryDir } from "#src/repository-home";
 import { alive } from "#src/test-processes";
 import { exePathScript, WorkspacesService } from "#src/workspaces.service";
 
@@ -158,6 +159,20 @@ describe("a workspace without a remote", () => {
     await api("get", `/v1/projects/${id}/workspace`).expect(404);
     const missing = await api("get", `/v1/projects/${randomUUID()}/workspace`).expect(404);
     expect(missing.body.code).toBe("no_workspace");
+  });
+
+  it("makes no workspace over a repository that was not moved, and keeps it", async () => {
+    const id = randomUUID();
+    const before = join(root, "workspaces", id, "repo.git");
+    await mkdir(before, { recursive: true });
+    await writeFile(join(before, "HEAD"), "nothing\n");
+
+    const response = await api("put", `/v1/projects/${id}/workspace`)
+      .send({ defaultBranch: "main" })
+      .expect(409);
+
+    expect(response.body.code).toBe("workspace_exists");
+    expect(await readFile(join(before, "HEAD"), "utf8")).toBe("nothing\n");
   });
 
   it("makes no user for a project without a workspace", async () => {
@@ -916,7 +931,7 @@ describe("a workspace with a remote", () => {
     await new Promise<void>((resolve) => slow.listen(0, "127.0.0.1", resolve));
     try {
       const url = `http://127.0.0.1:${(slow.address() as AddressInfo).port}/shop.git`;
-      const repository = join(root, "workspaces", id, "repo.git");
+      const repository = repositoryDir(join(root, "workspaces"), id);
       await git(root, `--git-dir=${repository}`, "remote", "set-url", "origin", url);
       const service = app.get(WorkspacesService);
       const fetched = service.fetch(id, undefined).catch((error: unknown) => error);
