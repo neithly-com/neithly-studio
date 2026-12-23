@@ -120,8 +120,9 @@ export class DraftsController {
   readDraft(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: draftRefSchema }) query: z.output<typeof draftRefSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.get(projectId, query.branch, query.path);
+    return this.drafts.get(projectId, query.branch, query.path, request.account?.id);
   }
 
   @Put("drafts")
@@ -136,8 +137,9 @@ export class DraftsController {
   saveDraft(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: saveDraftSchema }) body: z.output<typeof saveDraftSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.save(projectId, body);
+    return this.drafts.save(projectId, body, request.account?.id);
   }
 
   /** A new element and the files that list it, saved all or none (V3-nouvel-element). */
