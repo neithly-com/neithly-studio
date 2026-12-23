@@ -495,6 +495,31 @@ describe("the dashboard of an environment", () => {
     expect(api.getByText(/la veille/).elements()).toEqual([]);
   });
 
+  // S1 (campaign 3, scenario 21): a project of revision 22 to 24 drew 2 168 calls in its chart while
+  // its tiles said 0, since the tiles count calls from revision 25 only.
+  it.each([
+    [22, true],
+    [24, true],
+    [25, false],
+    [27, false],
+  ])("says the tiles leave out the calls of a project of revision %i", async (revision, said) => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...revision8,
+        environment: {
+          ...(revision8.environment as Extract<typeof revision8.environment, { state: "up" }>),
+          revision,
+        },
+      }),
+      getReadEnvironmentPlanMockHandler(apiPlan),
+      getReadEnvironmentRunStatsMockHandler(day),
+    );
+    const screen = await renderApp(page);
+
+    await expect.element(screen.getByRole("heading", { name: "Graphiques" })).toBeVisible();
+    expect(screen.getByText(/ne comptent que les runs/).elements()).toHaveLength(said ? 1 : 0);
+  });
+
   it("draws each API's runs by the hour from revision 8, its counts each a way to its runs (P6 A)", async () => {
     const facets: URL[] = [];
     worker.use(
@@ -689,6 +714,51 @@ describe("the dashboard of an environment", () => {
       .toBeVisible();
     expect(screen.getByText(/Aucune API ne répond/).elements()).toEqual([]);
     expect(screen.getByText(/Mettez à jour le code de l'outil/).elements()).toEqual([]);
+  });
+
+  // Replay of H5 (23 Dec): an API that answers but whose code has no workflow reads no run, and the
+  // page said it in red: nothing is down.
+  it("says there is no workflow, not an error, when the APIs answer and the code has none", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [project] }),
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [{ ...health.applications[0]!, revision: 10, figures: null }],
+        environment: { state: "unread", message: "No API of the environment answers" },
+      }),
+      getReadEnvironmentPlanMockHandler({
+        applications: [
+          {
+            applicationId: MAIN_API,
+            source: "live",
+            readAt: "2026-11-12T09:00:00.000Z",
+            plan: {
+              id: "api",
+              port: 3000,
+              serves: { root: true, modules: [] },
+              workflows: [],
+              events: [],
+            },
+          },
+        ],
+      }),
+    );
+    const screen = await renderApp(page);
+    const band = screen.getByRole("region", { name: "Santé" });
+
+    await expect.element(band.getByText("Répond")).toBeVisible();
+    await expect.element(screen.getByText(/Aucun workflow dans/).first()).toBeVisible();
+    expect(screen.getByRole("alert").elements()).toEqual([]);
+    expect(screen.getByText(/No API of the environment answers/).elements()).toEqual([]);
+    expect(screen.getByText(/Les runs ne se lisent pas/).elements()).toEqual([]);
+    expect(screen.getByText(/Ses runs ne se lisent pas/).elements()).toEqual([]);
+    await expect
+      .element(
+        screen
+          .getByRole("region", { name: "Applications" })
+          .getByText("Elle ne lance aucun workflow : elle n'a pas de runs à compter."),
+      )
+      .toBeVisible();
   });
 
   it("asks to regenerate only an API that does not describe its workflows: before revision 2", async () => {

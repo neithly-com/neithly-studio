@@ -99,6 +99,12 @@ const ELEMENTS = [
 
 const repository: Repository = linkedRepository;
 
+/** The entry file of the engine of the project, which a one-click fix reads before it imports. */
+const ENGINE = "packages/workflow/src/index.ts";
+const CURRENT_ENGINE = 'export { lock, Step, transaction } from "./steps";';
+/** One made before `lock` and `transaction`. */
+const OLD_ENGINE = 'export { emit, sleep, Step, waitFor } from "./steps";';
+
 /** The code as the formatter last gave it back. */
 let text: string;
 /** What each file holds when the editor opens it. */
@@ -106,7 +112,7 @@ let contentOf: (path: string) => string;
 
 beforeEach(() => {
   text = BOOK;
-  contentOf = (path) => (path === PATH ? BOOK : BOOKED);
+  contentOf = (path) => (path === PATH ? BOOK : path === ENGINE ? CURRENT_ENGINE : BOOKED);
   setPreferences({ editorView: "pile" });
 });
 
@@ -127,6 +133,10 @@ mockApi(
       updatedAt: "2026-12-15T10:00:00.000Z",
     });
   }),
+  // No draft of any file: a read falls back on the file of the branch.
+  http.get("*/projects/:projectId/repository/drafts/file", () =>
+    HttpResponse.json({ problem: "not_found" }, { status: 404 }),
+  ),
   http.post("*/projects/:projectId/repository/format", async ({ request }) => {
     const { content } = (await request.json()) as { content: string };
     text = content;
@@ -206,6 +216,22 @@ describe("a workflow whose runs go one at a time", () => {
     await expect
       .poll(() => screen.getByText("Deux demandes de book", { exact: false }).query(), SOON)
       .toBeNull();
+  });
+
+  it("writes nothing when the engine of the project has no lock yet, and says to update it", async () => {
+    contentOf = (path) => (path === PATH ? BOOK : path === ENGINE ? OLD_ENGINE : BOOKED);
+    const screen = await open();
+    const list = await openProblems(screen);
+    await list.getByRole("button", { name: "Faire attendre la seconde" }).click();
+
+    await expect
+      .element(
+        screen.getByText("Le moteur de ce projet n'a pas encore lock, transaction", {
+          exact: false,
+        }),
+      )
+      .toBeVisible();
+    expect(text).toBe(BOOK);
   });
 
   it("offers its settings for a setting that names no field", async () => {

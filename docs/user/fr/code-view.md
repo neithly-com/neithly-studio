@@ -4,7 +4,7 @@
 
 ## Complétion et erreurs
 
-La complétion, les erreurs et la navigation marchent une fois les paquets de la branche installés, ce que l'outil fait de lui-même. Le panneau **Problèmes** rassemble ce qui ne va pas. Le linter du projet (oxlint) marque ses remarques environ une seconde après la dernière frappe ; survolez-en une pour appliquer son correctif. **Formater à l'enregistrement** : Ctrl S.
+La complétion, les erreurs et la navigation marchent une fois les paquets de la branche installés, ce que l'outil fait de lui-même. Le panneau **Problèmes** rassemble ce qui ne va pas. Le linter du projet (oxlint) marque ses remarques environ une seconde après la dernière frappe ; survolez-en une pour appliquer son correctif. **Formater en enregistrant** : Ctrl S.
 
 ## Les réglages de l'éditeur
 

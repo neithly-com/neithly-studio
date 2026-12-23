@@ -162,8 +162,8 @@ const fallbacks = [
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),
   http.get("*/account/sessions", () => HttpResponse.json({ sessions: [] })),
-  http.get("*/account/security-log", () => HttpResponse.json({ events: [] })),
-  http.get("*/people-security-log", () => HttpResponse.json({ events: [] })),
+  http.get("*/account/security-log", () => HttpResponse.json({ events: [], total: 0 })),
+  http.get("*/people-security-log", () => HttpResponse.json({ events: [], total: 0 })),
   // No updater beside the tool: no update button, unless a test says otherwise.
   http.get("*/tool/update", () =>
     HttpResponse.json({
@@ -259,6 +259,15 @@ const fallbacks = [
   // The remote answers with its token, whenever the page asks it.
   http.get("*/projects/:projectId/repository/connection", () =>
     HttpResponse.json({ state: "connected", checkedAt: new Date().toISOString() }),
+  ),
+  // Nothing ahead on the remote, whatever page asks (the header of every page reads it).
+  http.get("*/projects/:projectId/repository/remote-state", () =>
+    HttpResponse.json({
+      state: "connected",
+      checkedAt: new Date().toISOString(),
+      branches: [],
+      kept: [],
+    }),
   ),
   // No date known of the commits an environment runs, unless a test says one.
   http.get("*/projects/:projectId/repository/commit-dates", () => HttpResponse.json({ dates: {} })),

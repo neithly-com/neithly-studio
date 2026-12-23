@@ -6,12 +6,16 @@ Draw a workflow as a flowchart or a stack. Both are read from the code and writt
 
 A workflow opens in its flowchart, until you choose another view. Code with no visual form shows as a **Code** node, kept as it is. Its drawer is a TypeScript editor that flags errors before anything is written.
 
+![The flowchart of a workflow with a condition and a wait](images/en/visual-editor-flowchart.webp)
+
 Functions and controllers have the same views, to read only: pick a step or a route by its name above the chart. A part opens its line in the [Code view](code-view.md).
 
 ## Edit a node
 
 - **Click** a node to open its drawer, **right-click** it for **Open**, **Rename**, **See in the code** or **Delete**.
 - A red or amber mark flags an error or a warning; the top bar counts those of the whole branch, and some have a button that mends them.
+- Renaming a step renames everywhere it is read (the values, the conditions, the list of a **For each**, the return). Changing the **Table** of a step that is named after its table renames it too; a name you wrote yourself stays.
+- A step in a **For each** can read the current item of the loop, beside the input and the earlier steps.
 - A step has a **Documentation** field, kept as `//` comments above it in the code.
 
 When an edit is refused, the tool says why: usually a name already taken, a value used further down, or code that exists only in the Code view.
@@ -34,7 +38,7 @@ A value of a step is one of three:
 | **Fixed value** | A text, a number…            |
 | **Expression**  | Code that computes the value |
 
-In the list of references, names of another type than expected come last, greyed.
+In the list of references, names of another type than expected come last, greyed. A field of the input that cannot go to the field asked (a plain text for a date column, the whole input for a text) is refused with a sentence, picked or typed; a day or a date and time goes to a date column as it is.
 
 ## Conditions
 

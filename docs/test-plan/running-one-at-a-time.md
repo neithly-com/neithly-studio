@@ -33,11 +33,12 @@ run in a generated project, with `check-project`.
 
 ### A call cut in the middle, and the limits of a run
 
-| Cond. | Expected                                                                                                                                | Status and test                                                                        |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| X     | A call cut inside its transaction block runs again and writes once; cut or failed after the commit, its key answers 409.                | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
-| B     | A run fails past 10 000 steps and a chain past 20 events or launches, both set per workflow, in a run and in a request, `catch` or not. | covered: `generator/base/packages/workflow/src/robustness/29-limits.test.ts`           |
-| I     | An HTTP call refused with a 4xx says that another attempt is useless; 408, 409, 425, 429, 5xx do not.                                   | covered: `generator/base/packages/workflow/src/runtime.test.ts`                        |
+| Cond. | Expected                                                                                                                                                                | Status and test                                                                        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| X     | A call cut inside its transaction block runs again and writes once; cut or failed after the commit, its key answers 409.                                                | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
+| B     | A run fails past 10 000 steps and a chain past 20 events or launches, both set per workflow, in a run and in a request, `catch` or not.                                 | covered: `generator/base/packages/workflow/src/robustness/29-limits.test.ts`           |
+| B     | A request that goes past its step limit answers 500 with a sentence saying why: the limit and the `maxSteps` hint in development, a plain sentence in production (H18). | covered: `generator/base/apps/api/src/workflows/workflows.test.ts`                     |
+| I     | An HTTP call refused with a 4xx says that another attempt is useless; 408, 409, 425, 429, 5xx do not.                                                                   | covered: `generator/base/packages/workflow/src/runtime.test.ts`                        |
 
 ### The header on the routes (task 2)
 
@@ -65,3 +66,4 @@ with `check-project`.
 | C     | A connection pool smaller than the requests that wait: the holder, which needs no other connection, finishes and lets the next one in.                                                                              | covered: `generator/base/packages/workflow/src/robustness/28-lock.test.ts` (reads through the block, not the pool)                                   |
 | S     | The lock is named by a scope and a value: another scope, or another value, does not wait.                                                                                                                           | covered: `generator/base/packages/workflow/src/robustness/28-lock.test.ts`                                                                           |
 | N     | A new « Wait for its turn » waits on a value the code has there (the row read before, else an id of the input), and the fix of the warning on an updated row waits on its id.                                       | covered: `element-index/warnings.test.ts`, `element-index/one-at-a-time.test.ts`                                                                     |
+| E     | A project whose engine has no `lock` or `transaction` yet: the fix of the warning, and any edit that would import a name the engine lacks, writes nothing and says to update the code of the tool.                  | covered: `element-index/create-workflow.test.ts`, `web/one-at-a-time.test.tsx`                                                                       |

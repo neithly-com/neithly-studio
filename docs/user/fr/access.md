@@ -8,7 +8,7 @@ Chaque workflow HTTP dit qui peut l'appeler, dans **Accès** : dans la fenêtre 
 | **Utilisateur connecté** | Une personne connectée à votre application, ou certains rôles seulement |
 | **Publique**             | Quiconque connaît l'adresse                                             |
 
-La clé est l'`API_KEY` de l'application : [qui la donne](code-reference.md#who-can-call-a-route).
+La clé est l'`API_KEY` de l'application : [qui la donne](code-reference.md#qui-peut-appeler-une-route).
 
 ## Un utilisateur connecté
 
@@ -22,7 +22,7 @@ Les valeurs d'un nœud proposent alors `currentUser.id`, `currentUser.name` et `
 - Un workflow lancé par un événement, ou par un autre workflow, n'a pas d'utilisateur connecté : donnez-lui l'id de la personne dans son entrée.
 - Le code qui écrit dans `auth_users` est signalé comme une erreur : personne ne doit pouvoir se donner un rôle.
 
-> Si **Accès** ne propose pas l'utilisateur connecté, le projet est plus ancien : commencez par [mettre à jour le code de l'outil](branches.md#updating-the-code-of-the-tool).
+> Si **Accès** ne propose pas l'utilisateur connecté, le projet est plus ancien : commencez par [mettre à jour le code de l'outil](branches.md#mettre-à-jour-le-code-de-loutil).
 
 ## Les rôles
 
@@ -36,10 +36,10 @@ Une route qui demande un utilisateur connecté a un champ **En tant que** : choi
 
 ## Donner un rôle, ou bloquer une personne
 
-Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dans la page [Base de données](runs.md#the-database) de l'environnement :
+Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dans la page [Base de données](runs.md#la-base-de-données) de l'environnement :
 
 - en Local et en Dev, changez la ligne ;
-- là où les lignes sont en lecture seule, comme dans un environnement protégé, un administrateur de l'outil choisit **Modifier l'accès**, puis tape le nom de l'environnement. L'activité de **Personnes** garde qui l'a fait.
+- là où les lignes sont en lecture seule, comme dans un environnement protégé, un administrateur de l'outil choisit **Modifier l'accès**, puis tape le nom de l'environnement. L'onglet **Activité** d'**Administration** garde qui l'a fait.
 
 Un rôle retiré, ou une personne bloquée, compte dès son prochain appel.
 

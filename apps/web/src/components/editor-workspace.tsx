@@ -65,6 +65,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { TabList } from "#src/components/ui/page-tabs";
 import type { CodeTarget } from "#src/components/use-code-commands";
+import { useInstallRunning } from "#src/components/use-install-running";
 import {
   appFolderOf,
   GUEST_LANGUAGE_IDS,
@@ -78,6 +79,7 @@ import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/ed
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable, installDue } from "#src/lib/editor/install-due";
+import { undoesCreation } from "#src/lib/editor/undoes-creation";
 import { rememberFile, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
@@ -272,11 +274,13 @@ export function EditorWorkspace({
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
     shown: openProblems?.coded ? path : undefined,
+    status: languageServer.status,
     onErrors: countErrors,
   });
   // « Cannot find module » while an install is due is no mistake of the code (H1): not counted, while
   // the server waits for it, or a draft changes the packages.
-  const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? []);
+  const installRunning = useInstallRunning(project.id, branch);
+  const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? [], installRunning);
   const codeErrors = new Map(
     [...errorsBy].flatMap(([key, found]) => {
       if (!key.startsWith(`${branch}\u0000`)) return [];
@@ -431,6 +435,16 @@ export function EditorWorkspace({
     }
     if (listerShown !== undefined) onOpen(listerShown);
   };
+
+  // A new file's draft given up, from the pane or from Changements: what creating it wrote in
+  // other files (its import and route in a controller, its place in a module, its export in the
+  // schema) goes with it, as a deletion from the explorer does it, and nothing else of those files
+  // (the owner's test of 2026-12-23: a workflow given up left its import and broke the build).
+  // Undefined for any other draft, which is given up as it is.
+  const giveUpNew = (file: string) =>
+    drafts.data && undoesCreation(drafts.data.drafts, file)
+      ? async () => deleteFiles([file], await deletionPlan(project.id, branch, [file]))
+      : undefined;
 
   // A file moved or renamed from the explorer (F-deplacer): its text, with what its pane still had
   // to save, goes to a draft at its new path, and a draft deletes it at the old one. Open, the file
@@ -733,6 +747,7 @@ export function EditorWorkspace({
               path={path}
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
+              onGiveUpNew={giveUpNew(path)}
               readOnlyBranch={
                 !canWrite
                   ? t("workspace.reader")
@@ -825,11 +840,13 @@ export function EditorWorkspace({
             setChanges(false);
             onOpen(file, at);
           }}
+          giveUpNew={giveUpNew}
           onDiscarded={(file) => {
             if (file === path) setDiscards((count) => count + 1);
           }}
           languageServer={languageServer.client}
           typeStatus={languageServer.client ? languageServer.status : undefined}
+          moduleDue={moduleDue}
         />
       )}
       {drafts.data &&

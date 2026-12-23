@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useGetRepository, useListProjects } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { useLocalKey } from "#src/components/local-link";
+import { RemoteStateBadge } from "#src/components/remote-state-badge";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { CutText } from "#src/components/ui/cut-text";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
@@ -289,6 +290,7 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
       aria-label={t("status.label")}
       className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
     >
+      <RemoteStateBadge project={project} />
       {shown.map((badge) => {
         const worded = badge.word !== undefined && !phone;
         if (badge.facts) {

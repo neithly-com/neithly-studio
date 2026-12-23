@@ -27,12 +27,12 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /chemin/du/depot/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NEITHLY_STUDIO_URL` est l'adresse de l'API de l'outil. La clé a les droits de votre compte, ou ceux d'un
+`NEITHLY_STUDIO_URL` est l'adresse de la console suivie de `/api`. La clé a les droits de votre compte, ou ceux d'un
 Lecteur si elle est en lecture seule ; elle ne gère jamais les personnes ni les autres clés.
 Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt.
 
@@ -76,6 +76,11 @@ Chaque `write_file` répond avec les problèmes que trouvent les vérifications 
 l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'est enregistré. `read_index` signale aussi un module que rien n'importe. Ni
 `write_file` ni `read_index` ne vérifient les types ou les imports : lancez pour cela les
 vérifications de la branche.
+
+Un commit et une fusion s'arrêtent aussi sur les erreurs de l'éditeur (un effet hors d'une étape,
+par exemple) dans les fichiers qu'ils apportent, et ceux-là seulement : les erreurs d'un fichier que
+personne n'a touché ne bloquent jamais. Les avertissements reviennent dans la réponse sans rien
+bloquer, et `skipChecks` passe quand même.
 
 ## Créer des éléments
 

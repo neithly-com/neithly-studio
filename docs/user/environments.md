@@ -36,7 +36,7 @@ The tool builds the `dev` branch and runs each API with a database of its own. T
 | Data               | Test data, which you can reset                                                                                                                      |
 | Several people     | One Dev per project, shared: what one deploys, the others see. To try something alone, use your Local                                               |
 
-Dev keeps answering with the code before a failed deploy. The overview of the project says so in amber, **Deploy failed**, with the commit it runs and the one that failed, instead of « Responding ».
+Dev keeps answering with the code before a failed deploy. The overview of the project says so in amber, **Deploy failed**, with the commit it runs and the one that failed, instead of « Responding ». The same goes for an application whose database or queue is down: it answers its admin API from what it holds, so the tool also reads its `/health`, and says the application is failing and which dependency is down.
 
 ### Variables of Dev
 
@@ -55,11 +55,12 @@ not reset.
 
 ### When a migration blocks Dev
 
-| The tool says                                    | What to do                                                                                                                                                                                                                                                                                   |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Migration refused**                            | The tool cannot tell whether a column was renamed, or deleted and created. Answer, then **Write the migration**                                                                                                                                                                              |
-| **Migrations in conflict**                       | Two merged branches changed the same thing in the tables. **Repair the migrations** puts them one after the other, in a commit: their SQL does not change                                                                                                                                    |
-| The deployment failed at **Database migrations** | The rows of Dev refuse a migration. Repair them and deploy again, or choose **Remove this migration…**: the tool deletes it from the branch, with those after it. Dev applied none of them, so its data does not change. Put the table back as it was first, or the next migration fails too |
+| The tool says                                                    | What to do                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Migration refused**                                            | The tool cannot tell whether a column was renamed, or deleted and created. Answer, then **Write the migration**                                                                                                                                                                                                                                                         |
+| **Migrations in conflict**                                       | Two merged branches changed the same thing in the tables. **Repair the migrations** puts them one after the other, in a commit: their SQL does not change                                                                                                                                                                                                               |
+| **The migration would delete the tables of the workflow engine** | A change (a push, a merge, a file removed) took `@repo/workflow/tables` out of `packages/db/src/schema.ts`. The tool never writes that migration: Dev keeps the version that runs, with its runs and its workflows. Put the export back. To remove the engine on purpose, write the migration with `drizzle-kit generate` on your machine and commit it with the schema |
+| The deployment failed at **Database migrations**                 | The rows of Dev refuse a migration. Repair them and deploy again, or choose **Remove this migration…**: the tool deletes it from the branch, with those after it. Dev applied none of them, so its data does not change. Put the table back as it was first, or the next migration fails too                                                                            |
 
 A migration that another environment may have applied is never removed.
 
@@ -70,6 +71,8 @@ You reach it from two places. In the window that merges a branch into the branch
 - **Give a value**: the rows that are there take it, typed for the type of the column (a date, a number, a yes or no, one value of a list). It is written in the SQL of the migration, and the column keeps no default. Staging and Production run the same SQL on their own rows.
 - **Make optional**: the column accepts an empty value. On a foreign key, the rows that name nothing are emptied: the page says how many lose their value, and it is never the choice made for you.
 - **Undo this change**: the column goes back as the last version Dev ran had it, or goes if Dev never had it. The other changes of its table stay.
+
+![The page that fixes a migration: the column Dev would refuse and what to do with it](images/en/environments-fix-the-migration.webp)
 
 **Undo the migration** puts every table back as that version had it and removes the migrations Dev has not applied. Nothing is applied until you merge: the choices are written on the branch you merge, in a commit, and the tool writes the migration again. A migration written by hand, or that holds a statement a transaction cannot hold, is not tried: the page says so and runs nothing.
 

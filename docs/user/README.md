@@ -28,4 +28,4 @@ page opens the section about it. On a page of the guide, press `/` to search it.
 Your preferences (language, theme, density, dates) are kept in your browser. `Ctrl K` goes anywhere, and `?` lists the keyboard shortcuts.
 
 Changing your password or your address, or deleting your account, asks your current password again.
-Forgot your password? Ask an admin: in **People** they make a link that works once, for an hour.
+Forgot your password? Ask an admin: in **Administration**, **People** they make a link that works once, for an hour.

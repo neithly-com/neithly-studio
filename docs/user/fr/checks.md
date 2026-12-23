@@ -7,13 +7,15 @@ La commande `neithly-studio check` trouve les problèmes avant de pousser ou de 
 `neithly-studio check` lit le code de votre copie de travail comme le fait l’éditeur et liste ses problèmes, un
 par ligne avec son fichier et sa ligne. Il n’a besoin ni du réseau ni d’une clé.
 
+Depuis le dépôt de l’outil, donnez le dossier de votre projet :
+
 ```bash
-pnpm neithly-studio check
+pnpm neithly-studio check --root ../mon-projet
 ```
 
 Une erreur (un workflow déclaré deux fois, par exemple) le fait sortir avec le code 1 ; les
 avertissements sont affichés et ne le font pas échouer. Il sort avec 2 si le dossier ne peut pas être
-lu. `--json` donne du JSON, pour une CI ; `--root <dossier>` lit un autre dossier.
+lu. `--json` donne du JSON, pour une CI ; `--root <dossier>` est le dossier à lire.
 
 ## Vérifier un environnement avant de déployer
 
@@ -37,10 +39,10 @@ application de `apps/`. Il ne contient aucune clé.
 ```
 
 La clé d’administration de l’environnement (`ADMIN_API_KEY`) va dans la variable
-`NEITHLY_STUDIO_KEY_<NOM>`, ici `NEITHLY_STUDIO_KEY_STAGING`. Puis, depuis le dépôt de l’outil :
+`NEITHLY_STUDIO_KEY_<NOM>`, ici `NEITHLY_STUDIO_KEY_STAGING`. Puis :
 
 ```bash
-NEITHLY_STUDIO_KEY_STAGING=… pnpm neithly-studio check --env staging
+NEITHLY_STUDIO_KEY_STAGING=… pnpm neithly-studio check --root ../mon-projet --env staging
 ```
 
 Il dit, pour chaque application, les variables que son `.env.example` attend et pour lesquelles

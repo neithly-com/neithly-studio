@@ -14,12 +14,12 @@ import {
 } from "@repo/db";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
-import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
+import { hashPassword, NO_PASSWORD, noAccountHashOf } from "#src/accounts/passwords";
 import { resetLinkOf } from "#src/accounts/reset-link-of";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
@@ -48,7 +48,16 @@ const github = {
   },
 };
 
+// Every sign-in, wrong password or unknown address included, is one scrypt of 128 MB by design
+// (`passwords.ts`): about half a second here, several seconds on a loaded runner, and a test that
+// signs in six times takes six of them. The default 5 s is a guess about the machine, not about
+// what these tests check, so the budget follows the number of hashes instead.
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeAll(async () => {
+  // The hash an unknown address is compared with is made at the first such sign-in: made here, it
+  // is not counted in the time of the test that happens to come first.
+  await noAccountHashOf();
   app = await startApp({
     sessions: "real",
     override: (builder) => builder.overrideProvider(GithubClient).useValue(github),
@@ -188,6 +197,53 @@ describe("once there is an account", () => {
       .expect(201);
     // Six scrypt hashes (2^17, 8, 1 each): more than the 5 s of a test on a loaded runner.
   }, 30_000);
+
+  it("never keeps a browser that signed in before waiting for the failures of others", async () => {
+    const email = "dave@example.com";
+    await db
+      .insert(accountsTable)
+      .values({ email, name: "Dave", passwordHash: await hashPassword("dave's password") });
+    const first = await api()
+      .post("/session")
+      .send({ email, password: "dave's password" })
+      .expect(201);
+    const device = (first.headers["set-cookie"] as unknown as string[]).find((c: string) =>
+      c.startsWith("neithly_studio_device_"),
+    )!;
+    expect(device).toMatch(/HttpOnly/);
+    const deviceCookie = device.split(";")[0]!;
+    // A stranger on the same client (a tunnel, an office) and from many others fills both counts
+    // without a cookie.
+    const limit = app.get(AccountsService)["limit"];
+    for (let i = 0; i < MAX_FAILURES_OF_ALL; i++) limit.failed(email);
+    for (let i = 0; i < MAX_FAILURES; i++) limit.failed(`::ffff:127.0.0.1 ${email}`);
+    await api().post("/session").send({ email, password: "dave's password" }).expect(429);
+    // Its owner's browser still gets in.
+    await api()
+      .post("/session")
+      .set("Cookie", deviceCookie)
+      .send({ email, password: "dave's password" })
+      .expect(201);
+    // A cookie of another account, or made up, is no cookie.
+    await api()
+      .post("/session")
+      .set("Cookie", deviceCookie.replace(/=.*/, "=forged"))
+      .send({ email, password: "dave's password" })
+      .expect(429);
+    // Failures with the cookie are counted apart, and wait too: guessing stays slow.
+    for (let i = 0; i < MAX_FAILURES; i++) {
+      await api()
+        .post("/session")
+        .set("Cookie", deviceCookie)
+        .send({ email, password: `wrong ${i}` })
+        .expect(401);
+    }
+    await api()
+      .post("/session")
+      .set("Cookie", deviceCookie)
+      .send({ email, password: "dave's password" })
+      .expect(429);
+  }, 60_000);
 
   it("closes the session on sign-out, and on the server too", async () => {
     const response = await api()
@@ -1630,6 +1686,49 @@ describe("the basics of an account", () => {
       ).toBe(true);
     });
 
+    it("searches, filters and sorts the whole log, and counts what matches", async () => {
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: "wrong one here" })
+        .expect(401);
+      await api()
+        .patch(`/people/${developerId}`)
+        .set("Cookie", admin)
+        .send({ role: "reader" })
+        .expect(200);
+      const adminId = (
+        await db.select().from(accountsTable).where(eq(accountsTable.email, "admin@example.com"))
+      )[0]!.id;
+      const read = (query: string) =>
+        api().get(`/people-security-log?${query}`).set("Cookie", admin).expect(200);
+      const everything = (await read("")).body;
+      expect(everything.total).toBe(everything.events.length);
+
+      const refused = (await read("kind=sign_in_refused")).body;
+      expect(refused.events.length).toBeGreaterThan(0);
+      expect(
+        refused.events.every((event: { kind: string }) => event.kind === "sign_in_refused"),
+      ).toBe(true);
+
+      // A filter on the person and one on the author; the search finds a word of the detail.
+      const byAdmin = (await read(`actor=${adminId}&account=${developerId}`)).body;
+      expect(byAdmin.events.map((event: { kind: string }) => event.kind)).toContain("role_changed");
+      const found = (await read("q=reader")).body;
+      expect(found.events.map((event: { kind: string }) => event.kind)).toContain("role_changed");
+      expect((await read("q=%25")).body.total).toBe(0);
+
+      // Sorted by event, ascending, and a page that starts further on: the total stays whole.
+      const sorted = (await read("sort=event&direction=asc")).body.events.map(
+        (event: { kind: string }) => event.kind,
+      );
+      expect(sorted).toEqual([...sorted].sort((a, b) => a.localeCompare(b)));
+      const second = (await read("offset=1")).body;
+      expect(second.total).toBe(everything.total);
+      expect(second.events[0].id).toBe(everything.events[1].id);
+
+      await api().get("/people-security-log?kind=nonsense").set("Cookie", admin).expect(400);
+    });
+
     // Written before a change is sent to an application, whose refusal means it was not made.
     it("takes back the lines it is given, and no other", async () => {
       const log = app.get(SecurityLog);
@@ -1639,7 +1738,7 @@ describe("the basics of an account", () => {
 
       await log.takeBack([refused]);
 
-      const lines = (await log.read(developerId)).filter(
+      const lines = (await log.read(developerId)).events.filter(
         (event) => event.kind === "app_person_blocked",
       );
       expect(lines.map(({ id, detail }) => ({ id, detail }))).toEqual([

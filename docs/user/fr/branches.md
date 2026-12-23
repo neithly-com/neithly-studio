@@ -4,7 +4,7 @@ Un projet est un dépôt git. L'outil en garde sa propre copie, avec ou sans dé
 
 ## Avec ou sans remote
 
-Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#back-up), ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
+Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#sauvegarder), ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur et un jeton qui peut lire et pousser. Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants. Le jeton est chiffré et n'est plus jamais montré ; **Remplacer le jeton** en donne un autre.
 
@@ -40,9 +40,13 @@ Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt*
 
 Quand un remote est relié, l'outil le vérifie (au plus une fois par minute) et affiche un badge « N sur le distant » à droite du sélecteur de branche lorsque le remote a des commits que la branche n'a pas, par exemple après un push depuis votre ordinateur. Appuyez dessus pour les récupérer. Le badge n'apparaît qu'aux personnes qui peuvent écrire, et rien ne bouge avant votre appui. Quand le remote est injoignable, aucun badge n'est affiché.
 
+Si quelqu'un réécrit l'historique d'une branche chez l'hébergeur (un reset suivi d'un force-push), un fetch rend la branche de l'outil identique à celle du remote. Les commits que l'outil avait sur cette branche et que le remote n'a plus ne sont pas supprimés : l'outil les garde, hors de la liste des branches, pour pouvoir les retrouver.
+
+Avant cela, le badge à droite du sélecteur de branche devient rouge et dit **Historique réécrit** : il ouvre le choix de récupérer en gardant les commits, ou d'attendre. Après la récupération, une notice dit combien de commits sont gardés, et **Remettre en branche** en fait une branche nommée `recovered/<branche>-<sha>`, poussée comme toute branche. Les mêmes badges (**N sur le distant**, **Historique réécrit**) apparaissent dans l'en-tête des autres pages du projet, et **Distant injoignable** apparaît sur toutes les pages quand le remote ne répond pas : vos brouillons sont gardés, et vous pourrez recommiter quand il répondra.
+
 ## Fusionner des branches
 
-Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#merge-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
+Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#fusionner-des-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
 
 Avant de fusionner, l'outil dit :
 

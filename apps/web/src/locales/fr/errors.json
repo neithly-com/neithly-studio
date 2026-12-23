@@ -72,6 +72,7 @@
   "causedBy": "Causée par",
   "allFields": "Tous les champs de l'erreur",
   "refusal": {
+    "database_unavailable": "La base de données de l'outil ne répond pas. Réessayez dans un instant.",
     "account_disabled": "Ce compte est désactivé. Demandez à un administrateur.",
     "account_exists": "L'outil a déjà un compte : connectez-vous.",
     "account_is_disabled": "Réactivez ce compte avant de lui passer le rôle.",

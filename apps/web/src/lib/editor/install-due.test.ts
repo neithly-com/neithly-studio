@@ -30,6 +30,11 @@ describe("the errors of a module not found, while an install is due (H1)", () =>
     expect(installDue("ready", [{ path: "pnpm-workspace.yaml", kind: "modified" }])).toBe(true);
   });
 
+  it("is due while a job installs the branch, for a server started before it", () => {
+    expect(installDue("ready", [], true)).toBe(true);
+    expect(installDue("ready", [], false)).toBe(false);
+  });
+
   it("is not due for a server that reads an installed branch, nor for other drafts", () => {
     expect(installDue("ready", [])).toBe(false);
     expect(installDue("ready", [{ path: "apps/api/src/app.ts", kind: "modified" }])).toBe(false);

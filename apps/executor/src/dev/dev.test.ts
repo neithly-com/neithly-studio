@@ -1197,7 +1197,11 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
 
         await restart();
 
-        expect(await deploys(id)).toEqual([]);
+        // Not a third deploy: only the one that was running is left, failed, as it was
+        // interrupted (scenario 17, R4).
+        expect(await deploys(id)).toEqual([
+          expect.objectContaining({ id: job!.id, status: "failed" }),
+        ]);
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
@@ -1372,8 +1376,10 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         'const fs = require("node:fs");\n' +
         'const schema = fs.readFileSync("schema.txt", "utf8").trim();\n' +
         'if (schema === "renamed") { console.error("Conflicting migrations"); process.exit(1); }\n' +
+        // What drizzle-kit writes for a schema.ts that stopped exporting the workflow tables.
+        'const sql = schema === "no-engine" ? \'DROP TABLE "wf"."runs" CASCADE;--> statement-breakpoint\\nDROP SCHEMA "wf";\\n\' : `-- ${schema}\\n`;\n' +
         "fs.mkdirSync(`migrations/${schema}`, { recursive: true });\n" +
-        "fs.writeFileSync(`migrations/${schema}/migration.sql`, `-- ${schema}\\n`);\n",
+        "fs.writeFileSync(`migrations/${schema}/migration.sql`, sql);\n",
     });
     const migrate = async (id: string) => {
       const { body } = await request(app.getHttpServer())
@@ -1422,6 +1428,52 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         // A commit of something else since: its code still reads what the database lacks.
         await commit(id, "dev", second, { "README.md": "# Essai\n" });
         expect((await redeploy(id)).job.held).toBe("migration");
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    // A schema.ts that stopped exporting the workflow tables, by a push or a merge, made the tool
+    // write `DROP SCHEMA "wf"` and Dev applied it, the runs gone (campaign 3, scenario 13, R1).
+    it("never commits a migration that removes the workflow engine, and holds Dev on the version that runs", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const first = await commit(id, "dev", null, {
+        ...withDb("v1", "first"),
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const { port, job: running } = await redeploy(id);
+      expect(running.status).toBe("passed");
+      try {
+        const next = await commit(id, "dev", first, withDb("v3", "no-engine"));
+        const job = await migrate(id);
+        expect(job.status).toBe("failed");
+        expect(JSON.stringify(job.steps)).toContain("delete the tables of the workflow engine");
+        const { body } = await call("get", `/v1/projects/${id}/workspace`).expect(200);
+        expect(body.branches.find((branch: { name: string }) => branch.name === "dev").head).toBe(
+          next,
+        );
+
+        const held = (await redeploy(id)).job;
+        expect(held).toMatchObject({ status: "failed", held: "migration" });
+        expect((await answer(port)).version).toBe("v1");
+        expect((await dev(id)).commit).toBe(first);
+
+        // The export is back (another push): what the refused job wrote is not committed with the
+        // migration of the next one, which would have recreated the engine beside it.
+        const back = await commit(id, "dev", next, withDb("v4", "after"));
+        expect((await migrate(id)).status).toBe("passed");
+        const { body: left } = await call("get", `/v1/projects/${id}/files`)
+          .query({ branch: "dev" })
+          .expect(200);
+        const migrations = (left.paths as string[]).filter((path) =>
+          path.includes("db/migrations/"),
+        );
+        expect(migrations.toSorted()).toEqual([
+          "packages/db/migrations/after/migration.sql",
+          "packages/db/migrations/first/migration.sql",
+        ]);
+        expect(back).not.toBe(next);
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
@@ -1511,6 +1563,46 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           { timeout: 30_000, interval: 100 },
         );
         expect((await dev(id)).commit).toBe(first);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    // The job is lost with the restart, and its caller holds its id (scenario 17, R4).
+    it("keeps the deploy a restart interrupted as a failed job, and makes it again", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const first = await commit(id, "dev", null, withDb("v1", "first"));
+      expect((await redeploy(id)).job.status).toBe("passed");
+      try {
+        await commit(id, "dev", first, { ...withDb("v2", "second"), "state.txt": "slow\n" });
+        const { body: stuck } = await deploy(id);
+        await running(id, stuck.job.id, 2);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs/${stuck.job.id}`).expect(
+              200,
+            );
+            expect(body).toMatchObject({ kind: "dev", status: "failed" });
+            expect(body.steps[0]).toMatchObject({ status: "failed" });
+            expect(body.steps[0].output).toContain("stopped while this deploy ran");
+            expect(
+              body.steps.filter((step: { status: string }) => step.status === "passed"),
+            ).toEqual([]);
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        // And the deploy it made again is a job of its own, which ends passed on the new commit.
+        const { body } = await call("get", `/v1/projects/${id}/jobs`)
+          .query({ kind: "dev" })
+          .expect(200);
+        const again = body.jobs.find((job: { id: string }) => job.id !== stuck.job.id);
+        expect(again).toBeDefined();
+        expect(await ended(id, again.id)).toMatchObject({ status: "passed" });
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
