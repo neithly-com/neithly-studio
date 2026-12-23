@@ -291,12 +291,17 @@ describe("the workflows of the modules of the app", () => {
         return rows[0];
       })
       .toEqual({ completed: 1, refused: 2, failed: 0 });
-    const { rows } = await db.execute<{ status: number; message: string }>(sql`
-      select status, message from wf.sync_failures where slug = 'probe-book' order by at, status`);
-    expect(rows).toEqual([
-      { status: 400, message: "La fin vient avant le début." },
-      { status: 400, message: expect.stringMatching(/^to: /) },
-    ]);
+    // Its cause is written after its count: waited for too.
+    await expect
+      .poll(async () => {
+        const { rows } = await db.execute<{ status: number; message: string }>(sql`
+          select status, message from wf.sync_failures where slug = 'probe-book' order by at, status`);
+        return rows;
+      })
+      .toEqual([
+        { status: 400, message: "La fin vient avant le début." },
+        { status: 400, message: expect.stringMatching(/^to: /) },
+      ]);
   });
 
   it("finds the workflows and the events of the modules", () => {
