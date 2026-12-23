@@ -125,7 +125,7 @@ function failedText(job: Job) {
 }
 
 /** The step a job failed at, as a sentence ends with it. */
-function failedStepOf(job: Job) {
+export function failedStepOf(job: Job) {
   const failed = job.steps.find((step) => step.status === "failed");
   return failed && stepName(job, failed.name).toLowerCase();
 }

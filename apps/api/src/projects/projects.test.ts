@@ -353,6 +353,7 @@ let mode:
   | "reset"
   | "shipping"
   | "no-docs"
+  | "docs-need-the-key"
   | "not-openapi"
   | "writes-closed"
   | "writes-lost"
@@ -463,6 +464,10 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   // The OpenAPI of the API: public, served whether its admin API is open or not.
   if (url.pathname.endsWith("/docs-json")) {
     if (mode === "no-docs") {
+      return answer(404, { statusCode: 404, message: "Not Found" });
+    }
+    // An API of production: its documentation answers the admin key alone, as a path not there.
+    if (mode === "docs-need-the-key" && incoming.headers.authorization !== `Bearer ${KEY}`) {
       return answer(404, { statusCode: 404, message: "Not Found" });
     }
     return answer(200, mode === "not-openapi" ? { title: "API" } : OPENAPI);
@@ -1647,7 +1652,7 @@ describe("the projects of the platform and their environments", () => {
     expect(listed.body).toEqual(runs);
   });
 
-  it("reads the routes of an API from the OpenAPI it serves, without its key", async () => {
+  it("reads the routes of an API from the OpenAPI it serves, with its key in the header", async () => {
     const projectId = await project();
     const environmentId = await environment(projectId);
 
@@ -1672,7 +1677,23 @@ describe("the projects of the platform and their environments", () => {
       summary: "Créer une commande",
       body: { required: true, schema: { title: "CreateOrderBody" } },
     });
-    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: undefined }]);
+    // The key goes as it does to the admin API, in the header, never in the address.
+    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: `Bearer ${KEY}` }]);
+  });
+
+  // An API of production closes its documentation to whoever has no key (API_DOCS).
+  it("reads the routes of a production API whose documentation answers the admin key alone", async () => {
+    mode = "docs-need-the-key";
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/routes`,
+      )
+      .expect(200);
+
+    expect(body.routes.length).toBeGreaterThan(0);
   });
 
   it("shows the documentation of an API as a page of the tool, which nothing it serves can script", async () => {
@@ -4058,9 +4079,21 @@ describe("the repository of a project", () => {
       fetchedAt: null,
       workspace: { defaultBranch: "trunk" },
     });
+    // The branches the other environments follow are made with it, so that the editor of a new
+    // project has one to work on at once (test of 2026-12-23, H3).
     expect(body.workspace.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "dev",
+      "staging",
       "trunk",
     ]);
+    const heads = new Map(
+      body.workspace.branches.map((branch: { name: string; head: string }) => [
+        branch.name,
+        branch.head,
+      ]),
+    );
+    expect(heads.get("dev")).toBe(heads.get("trunk"));
+    expect(heads.get("staging")).toBe(heads.get("trunk"));
 
     const [commit] = executor.commits;
     expect(commit).toMatchObject({
@@ -4401,10 +4434,14 @@ describe("the repository of a project", () => {
     executor.remotes.get(REMOTE)!.branches.set("staging", "c".repeat(40));
     const fetched = await api().post(`/projects/${id}/repository/fetch`).expect(200);
     expect(fetched.body.workspace.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "dev",
       "main",
       "staging",
     ]);
-    expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: TOKEN });
+    expect(executor.calls.findLast((call) => call.action === "fetch")).toMatchObject({
+      action: "fetch",
+      token: TOKEN,
+    });
 
     // The owner of the remote replaced the token: the old one no longer works.
     executor.remotes.get(REMOTE)!.token = "ghp_new-token-9876";
@@ -4421,7 +4458,10 @@ describe("the repository of a project", () => {
       .expect(200);
     expect(replaced.body.remote.tokenHint).toBe("9876");
     await api().post(`/projects/${id}/repository/fetch`).expect(200);
-    expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: "ghp_new-token-9876" });
+    expect(executor.calls.findLast((call) => call.action === "fetch")).toMatchObject({
+      action: "fetch",
+      token: "ghp_new-token-9876",
+    });
   });
 
   it("says whether the remote answers with the token it keeps, and changes nothing", async () => {
@@ -9047,6 +9087,8 @@ describe("the checks of a project", () => {
 
   it("says what blocks Dev, and removes it when no other environment has it (test of 2026-12-15, L6)", async () => {
     const { id } = await started();
+    // A project made by the tool has `staging` already; these cases are those of a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     const names = ["20261215100000_rayon", "20261215110000_rayon_back"];
     const path = (name: string) => `packages/db/migrations/${name}/migration.sql`;
     const asked = vi.spyOn(executor, "startMigrations");
@@ -10185,10 +10227,13 @@ describe("the Dev of a project", () => {
     // Dev runs on the machine of the executor: read as Dev, never refused as a private address.
     const { body } = await api().get(routes(dev.id)).expect(200);
     expect(body).toEqual({ readAt: expect.any(String), routes: [] });
-    expect(openApi).toHaveBeenLastCalledWith(dev.deployments[0].url, { dev: true });
+    expect(openApi).toHaveBeenLastCalledWith(dev.deployments[0].url, {
+      dev: true,
+      key: expect.any(String),
+    });
     // Another environment goes through ENVIRONMENT_ADDRESSES.
     await api().get(routes(staging.id)).expect(200);
-    expect(openApi).toHaveBeenLastCalledWith("http://staging.test", { dev: undefined });
+    expect(openApi).toHaveBeenLastCalledWith("http://staging.test", { dev: undefined, key: KEY });
     expect(openApi).toHaveBeenCalledTimes(2);
   });
 
@@ -11610,6 +11655,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
   it("never lets an API key move the branch of a protected environment", async () => {
     const id = await project();
+    // A project made by the tool has `staging` already; this case is a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
     const before = head(id, "main");
     const asKey = vi
@@ -11741,6 +11788,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
     it("does not make the branch of a protected environment from it, as a first promotion would", async () => {
       const id = await project();
+      // A project made by the tool has `staging` already; these cases are those of a repository without it.
+      executor.workspaces.get(id)!.branches.delete("staging");
       await change(id, "dev", ON_DEV, "feat: commandes");
       executor.unwritten.set("dev", "failed");
       const make = (name: string) =>
@@ -11816,6 +11865,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
   it("creates an absent target at the source's commit", async () => {
     const id = await project();
+    // A project made by the tool has `staging` already; these cases are those of a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
     const compared = await compare(id, "dev", "staging").expect(200);
     expect(compared.body).toMatchObject({

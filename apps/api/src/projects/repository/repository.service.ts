@@ -69,6 +69,15 @@ import { refuse } from "#src/refusals";
  */
 const BUNDLED_BASE = join(import.meta.dirname, "generator-base");
 
+/**
+ * The branches the other environments follow, made with the repository so that the editor has a
+ * branch to work on at once: protected `main` is read only there (J7, L7). `dev` is also made by
+ * the deploy of Dev if it is missing; `staging`, protected, is only reached by a merge.
+ */
+const WORKING_BRANCHES = [
+  ...new Set(FIXED_ENVIRONMENTS.filter(({ slug }) => slug !== "production").map((e) => e.branch)),
+];
+
 /** The branch Production follows as the project is made, before its repository says its own. */
 const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
   (environment) => environment.slug === "production",
@@ -513,6 +522,12 @@ export class RepositoryService {
           author: PLATFORM_AUTHOR,
           changes: files.map(({ path, content }) => ({ path, content })),
         });
+        // Before the remote is linked, which publishes every branch it finds.
+        for (const name of WORKING_BRANCHES) {
+          await bestEffort(this.logger, `Branch ${name} of ${projectId} not made`, () =>
+            this.executor.createBranch(projectId, { name, from: body.defaultBranch }),
+          );
+        }
         workspace = body.remote
           ? await this.executor.linkRemote(projectId, body.remote)
           : await this.executor.describeWorkspace(projectId);

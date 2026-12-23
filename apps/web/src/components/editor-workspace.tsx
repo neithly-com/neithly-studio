@@ -77,6 +77,7 @@ import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import { countable, installDue } from "#src/lib/editor/install-due";
 import { rememberFile, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
@@ -201,12 +202,6 @@ export function EditorWorkspace({
   // The errors TypeScript found in each file opened, by branch and path: the explorer marks them
   // and Changements names them before a commit (J35). A file not opened since is not known.
   const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, CodeError[]>>(new Map());
-  const codeErrors = new Map(
-    [...errorsBy].flatMap(([key, found]) =>
-      key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), found] as const] : [],
-    ),
-  );
-  const errors = new Map([...codeErrors].map(([file, found]) => [file, found.length]));
   // The problems of the file open, as its pane has them.
   const [openProblems, setOpenProblems] = useState<OpenProblems>();
   const takeProblems = (file: string, next: OpenProblems | undefined) =>
@@ -279,6 +274,17 @@ export function EditorWorkspace({
     shown: openProblems?.coded ? path : undefined,
     onErrors: countErrors,
   });
+  // « Cannot find module » while an install is due is no mistake of the code (H1): not counted, while
+  // the server waits for it, or a draft changes the packages.
+  const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? []);
+  const codeErrors = new Map(
+    [...errorsBy].flatMap(([key, found]) => {
+      if (!key.startsWith(`${branch}\u0000`)) return [];
+      const counted = countable(found, moduleDue);
+      return counted.length === 0 ? [] : [[key.slice(branch.length + 1), counted] as const];
+    }),
+  );
+  const errors = new Map([...codeErrors].map(([file, found]) => [file, found.length]));
   // From the first file of a guest's application opened (Python, ADR 0032): the language server
   // its kind brings, in its folder, kept until a file of another such application is opened.
   const guestFile =
@@ -299,7 +305,12 @@ export function EditorWorkspace({
     undefined,
     "lint",
   );
-  useReconnectWhenInstalled(project.id, branch, [languageServer, guestServer, lintServer]);
+  useReconnectWhenInstalled(
+    project.id,
+    branch,
+    [languageServer, guestServer, lintServer],
+    drafts.data?.head,
+  );
 
   // The folders of a file opened, open in the tree: once per file, so that one can close them.
   const [openedFor, setOpenedFor] = useState(path);
@@ -738,6 +749,7 @@ export function EditorWorkspace({
               onArrived={onArrived}
               onOpen={onOpen}
               onErrors={countErrors}
+              installDue={moduleDue}
               onProblems={takeProblems}
             />
           </PaneLife>

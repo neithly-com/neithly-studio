@@ -317,6 +317,54 @@ describe("a value of a field whose type its schema says (P15)", () => {
     );
   });
 
+  // H2: a booking form has a « date et heure » field and a column that holds a Date.
+  it("offers a day or a moment of the input to a Date, written new Date(…), and greys a plain text", async () => {
+    const WHEN: SchemaField = { name: "at", type: "date", code: "z.date()", at };
+    const input: ScopeName & {
+      fieldTypes: Record<string, string>;
+      fieldValueTypes: Record<string, SchemaField>;
+    } = {
+      name: "input",
+      origin: "input",
+      type: "Input",
+      whole: true,
+      fieldTypes: { start: "date and time", note: "text", until: "date" },
+      fieldValueTypes: {
+        start: { name: "start", type: "text", format: "datetime", code: "", at },
+        note: { name: "note", type: "text", code: "", at },
+        until: { name: "until", type: "text", format: "date", optional: true, code: "", at },
+      },
+    };
+    const onCommit = vi.fn(async () => undefined);
+    const screen = await render(
+      <ValueEditor
+        label="at"
+        value={undefined}
+        expected={WHEN}
+        names={[input]}
+        inputFields={["start", "note", "until"]}
+        disabled={false}
+        onCommit={onCommit}
+      />,
+    );
+    await screen.getByRole("button", { name: "Référence" }).click();
+    await screen.getByRole("combobox", { name: "at", exact: true }).click();
+    await page.getByRole("button", { name: "Afficher les champs de input" }).click();
+    await expect.element(page.getByRole("option", { name: /^input\.start/ })).toBeVisible();
+    const greyed = (name: RegExp) =>
+      page.getByRole("option", { name }).element().className.includes("opacity-50");
+    expect(greyed(/^input\.start/)).toBe(false);
+    expect(greyed(/^input\.note/)).toBe(true);
+    await page.getByRole("option", { name: /^input\.start/ }).click();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith({ expression: "new Date(input.start)" });
+    // An optional field left empty stays absent, not an Invalid Date.
+    await screen.getByRole("combobox", { name: "at", exact: true }).click();
+    await page.getByRole("option", { name: /^input\.until/ }).click();
+    expect(onCommit).toHaveBeenLastCalledWith({
+      expression: "input.until === undefined ? undefined : new Date(input.until)",
+    });
+  });
+
   it("asks no type of a text or a number the schema says, but keeps null's list to leave it (#523)", async () => {
     const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
     const QUANTITY: SchemaField = { name: "quantity", type: "number", code: "z.int()", at };

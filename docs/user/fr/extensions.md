@@ -66,4 +66,4 @@ pnpm neithly-studio extension check
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
 
-`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
+`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.

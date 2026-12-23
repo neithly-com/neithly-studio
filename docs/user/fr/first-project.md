@@ -19,7 +19,7 @@ apporte ce dont une API a besoin ; la base de données et les workflows arrivent
 table ou le premier workflow.
 La fenêtre qui les crée dit ce qu'elle ajoute aussi ; ces fichiers sont des brouillons, commités avec les vôtres.
 
-Vous avez maintenant une branche `main`, une branche `dev` où vous travaillez, et deux
+Vous avez maintenant une branche `main`, une branche `dev` où vous travaillez, une branche `staging` pour l'environnement du même nom, et deux
 environnements qui suivent `dev` : Local, sur votre machine, et Dev, que l'outil fait tourner.
 
 ## 2. Ajouter un workflow

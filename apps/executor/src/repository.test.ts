@@ -173,6 +173,35 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+describe("a branch that never left the first commit", () => {
+  const sha = async (branch: string) => (await new Repository(dir, git).head(branch)) ?? "";
+  const root0 = async () => text(["rev-list", "--max-parents=0", "main"]);
+
+  it("is brought up to the default branch, which `dev` needs once the lockfile is committed", async () => {
+    const repository = new Repository(dir, git);
+    await git(["update-ref", "refs/heads/dev-untouched", await root0()]);
+    expect(await repository.catchUpUntouched("dev-untouched", head)).toBe(true);
+    expect(await sha("dev-untouched")).toBe(head);
+    // Already there: nothing moves.
+    expect(await repository.catchUpUntouched("dev-untouched", head)).toBe(false);
+  });
+
+  it("stays where it is once it has a commit of its own", async () => {
+    const repository = new Repository(dir, git);
+    await git(["update-ref", "refs/heads/dev-worked", await root0()]);
+    const own = await commitEntries("dev-worked", [{ path: "own.txt", content: "mine\n" }]);
+    expect(await repository.catchUpUntouched("dev-worked", head)).toBe(false);
+    expect(await sha("dev-worked")).toBe(own);
+  });
+
+  it("stays where it is when it is not behind the default branch", async () => {
+    const repository = new Repository(dir, git);
+    const lone = await commitEntries("lone", [{ path: "x.txt", content: "x\n" }]);
+    expect(await repository.catchUpUntouched("lone", head)).toBe(false);
+    expect(await sha("lone")).toBe(lone);
+  });
+});
+
 // « Télécharger le code » of a project with no remote: no clone can get its code.
 describe("the archive of a branch", () => {
   it("is a zip of the files of its head, each under the folder asked", async () => {

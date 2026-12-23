@@ -6,6 +6,7 @@ import { deletionPlan } from "#src/deletion";
 import {
   CHECK_WAIT_MS,
   checkDrafts,
+  gateOnChecks,
   type DraftRead,
   type FileRead,
   hiddenEffectsOf,
@@ -326,23 +327,26 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
       message: z.string().trim().min(1).max(10_000),
       paths: z.array(path).min(1).max(1000).optional(),
+      skipChecks: z.boolean().optional().describe("Commit without running the checks first"),
     },
     async ({
       projectId: project,
       branch: name,
       message,
       paths,
+      skipChecks = false,
     }: {
       projectId: string;
       branch: string;
       message: string;
       paths?: string[];
+      skipChecks?: boolean;
     }) => {
       const author = await authorOf(api);
       const files =
@@ -353,12 +357,16 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           }
         ).drafts.map((draft) => draft.path);
       if (files.length === 0) throw new ApiError(`The branch ${name} has no draft to commit`);
-      return api.send("POST", `${repository(project)}/commits`, {
+      const checks = skipChecks
+        ? undefined
+        : await gateOnChecks(api, project, name, { drafts: true, doing: "committed" });
+      const commit = (await api.send("POST", `${repository(project)}/commits`, {
         branch: name,
         message,
         author,
         paths: files,
-      });
+      })) as object;
+      return checks ? { ...commit, checks } : commit;
     },
   );
   write(
@@ -370,7 +378,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "merge_branches",
-    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Example: {projectId, source: "mcp/orders", target: "main"}.',
+    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. Example: {projectId, source: "mcp/orders", target: "main"}.',
     {
       projectId,
       source: branch,
@@ -379,17 +387,20 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         .boolean()
         .optional()
         .describe("Merge although the migrations may fail on rows already there"),
+      skipChecks: z.boolean().optional().describe("Merge without running the checks first"),
     },
     async ({
       projectId: project,
       source,
       target,
       acceptMigrationWarnings = false,
+      skipChecks = false,
     }: {
       projectId: string;
       source: string;
       target: string;
       acceptMigrationWarnings?: boolean;
+      skipChecks?: boolean;
     }) => {
       const comparison = (await api.get(`/projects/${project}/branch-merges/comparison`, {
         source,
@@ -407,15 +418,19 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           `Not merged: these migrations may fail on rows already in the database of ${target}, or lose data: ${JSON.stringify(warned)}. Give the column a default or optional, or check the data, then commit again; to merge as it is, call merge_branches again with acceptMigrationWarnings: true.`,
         );
       }
+      const checks = skipChecks
+        ? undefined
+        : await gateOnChecks(api, project, source, { drafts: false, doing: "merged" });
       const author = await authorOf(api);
-      return api.send(
+      const merged = (await api.send(
         "POST",
         `/projects/${project}/branch-merges?source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}`,
         {
           expected: { source: comparison.source.head, target: comparison.target.head },
           author,
         },
-      );
+      )) as object;
+      return checks ? { ...merged, checks } : merged;
     },
   );
 }

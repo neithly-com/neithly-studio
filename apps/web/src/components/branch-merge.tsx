@@ -8,12 +8,15 @@ import {
   getGetRepositoryQueryKey,
   getListJobsQueryKey,
   mergeBranches,
+  useCheckBranchMigrations,
   useCompareBranches,
+  useListJobs,
 } from "#src/api/generated/api";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
-import { ConfirmHeading } from "#src/components/confirmation";
+import { failedStepOf } from "#src/components/checks-status";
+import { ConfirmHeading, Consequence } from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
 import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -126,6 +129,22 @@ export function BranchMergeDialog({
   const mergeable = compared !== undefined && MERGEABLE.has(compared.state);
   const waits = compared?.unwritten === "writing";
   const able = mergeable && !waits && target !== undefined;
+  // What the merge brings that is known not to work: warned, never refused (the checks and the
+  // migrations are the owner's to weigh; test of 2026-12-23, H9).
+  const checks = useListJobs(
+    project.id,
+    { branch: source, kind: "checks" },
+    { query: { enabled: open } },
+  );
+  const latestChecks = checks.data?.jobs[0];
+  const checksFailed = latestChecks?.status === "failed";
+  const migrations = useCheckBranchMigrations(
+    project.id,
+    { source, target: target ?? "" },
+    { query: { enabled: open && mergeable && target !== undefined } },
+  );
+  const migrationState = migrations.data?.state;
+  const warned = checksFailed || migrationState === "failed" || migrationState === "unknown";
 
   const close = (next: boolean) => {
     if (busy) return;
@@ -240,6 +259,26 @@ export function BranchMergeDialog({
                 ))}
               </ul>
             )}
+            {checksFailed && (
+              <Consequence tone="warning" title={t("warnings.checks", { branch: source })}>
+                {latestChecks && failedStepOf(latestChecks)
+                  ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
+                  : t("warnings.checksAlone", { target })}
+              </Consequence>
+            )}
+            {migrationState === "failed" && (
+              <Consequence tone="warning" title={t("warnings.migration")}>
+                {t("warnings.migrationLine", {
+                  path: migrations.data?.path ?? "",
+                  message: migrations.data?.message ?? "",
+                })}
+              </Consequence>
+            )}
+            {migrationState === "unknown" && (
+              <Consequence tone="warning" title={t("warnings.migrationUnknown")}>
+                {t("warnings.migrationUnknownLine", { target })}
+              </Consequence>
+            )}
             {waits && (
               <p role="status" className="text-sm text-muted-foreground">
                 {t("compare.writing.migrations", { branch: source })}
@@ -277,7 +316,8 @@ export function BranchMergeDialog({
             {t("back")}
           </Dialog.Close>
           <Button ref={settledFocus} type="submit" disabled={!exact || !able || busy}>
-            <GitMerge aria-hidden /> {busy ? t("merge.merging") : t("merge.action")}
+            <GitMerge aria-hidden />{" "}
+            {busy ? t("merge.merging") : warned ? t("merge.anyway") : t("merge.action")}
           </Button>
         </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}

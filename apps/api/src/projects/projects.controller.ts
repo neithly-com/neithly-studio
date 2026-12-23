@@ -931,7 +931,11 @@ export class ProjectsController {
     if (!(deployed && servesAdmin(deployed))) {
       throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
     }
-    return this.admin.openApi(deployed.url, { dev: deployed.dev });
+    // A production API opens its documentation to its admin key only: sent in the header, as the
+    // admin API takes it. None kept (or one that no longer fits the address): asked without, as an
+    // API generated before still answers anyone.
+    const key = (await deployed.target().catch(() => undefined))?.key;
+    return this.admin.openApi(deployed.url, { dev: deployed.dev, ...(key ? { key } : {}) });
   }
 
   /**

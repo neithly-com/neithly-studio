@@ -423,29 +423,28 @@ describe("neithly-studio extension", () => {
     };
     return io;
   };
-  const icon = () => {
-    const png = new Uint8Array(24);
-    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    new DataView(png.buffer).setUint32(16, 256);
-    new DataView(png.buffer).setUint32(20, 256);
-    return png;
-  };
-
-  it("starts a module that builds and passes the check once it has its icon", async () => {
+  it("starts a module that builds and passes the check right away", async () => {
     const folder = join(root, "hello");
     const io = output();
     expect(await run(["extension", "init", folder, "--id", "alice/hello"], {}, io)).toBe(0);
     expect(io.text).toBe("Wrote plans/default.json\n");
 
+    // H11: `init` then `check` said the icon it had named was not there.
     const checked = output();
-    expect(await run(["extension", "check", folder], {}, checked)).toBe(1);
-    expect(checked.text).toBe("✗ assets/icon.png: the icon is not a PNG of the extension\n");
+    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+    expect(checked.text).toBe("The extension passes the first level of the check.\n");
+  });
 
-    await mkdir(join(folder, "assets"));
-    await writeFile(join(folder, "assets", "icon.png"), icon());
-    const passed = output();
-    expect(await run(["extension", "check", folder], {}, passed)).toBe(0);
-    expect(passed.text).toBe("The extension passes the first level of the check.\n");
+  it("says a folder is not an extension, and what to give, rather than read its whole tree", async () => {
+    const folder = join(root, "repository");
+    await mkdir(folder);
+    await writeFile(join(folder, "README.md"), "# not an extension\n");
+    for (const command of ["build", "check"]) {
+      const io = output();
+      expect(await run(["extension", command, folder], {}, io)).toBe(2);
+      expect(io.errors).toContain("is not the folder of an extension");
+      expect(io.errors).toContain("neithly-studio extension build <folder>");
+    }
   });
 
   it("writes the licence files of a module in its plans, with or without an extension", async () => {
