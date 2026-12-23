@@ -36,7 +36,7 @@ The tool builds the `dev` branch and runs each API with a database of its own. T
 | Data               | Test data, which you can reset                                                                                                                      |
 | Several people     | One Dev per project, shared: what one deploys, the others see. To try something alone, use your Local                                               |
 
-Dev keeps answering with the code before a failed deploy. The overview of the project says so in amber, **Deploy failed**, with the commit it runs and the one that failed, instead of « Responding ».
+Dev keeps answering with the code before a failed deploy. The overview of the project says so in amber, **Deploy failed**, with the commit it runs and the one that failed, instead of « Responding ». The same goes for an application whose database or queue is down: it answers its admin API from what it holds, so the tool also reads its `/health`, and says the application is failing and which dependency is down.
 
 ### Variables of Dev
 

@@ -348,6 +348,31 @@ export class AdminReader {
   }
 
   /**
+   * The dependencies an API says are down at its /health (503, as the generated APIs answer when
+   * Postgres or Valkey does not), by name; none when it is well, answers no list, has no such
+   * route, or does not answer: its meta already told that it lives, and a failure here must not
+   * turn a reading that works into an error. Not kept: the health of the environment is.
+   */
+  async dependenciesDown(target: AdminTarget): Promise<string[]> {
+    try {
+      const url = new URL(`${target.url}/health`);
+      const response = await this.transport(target, url);
+      if (response.status !== 503) {
+        await discard(response);
+        return [];
+      }
+      const body = parse(await this.text(target, "health", response, 64 * 1024)) as
+        | { error?: Record<string, { status?: unknown }> }
+        | undefined;
+      return Object.entries(body?.error ?? {})
+        .filter(([, indicator]) => indicator?.status === "down")
+        .map(([name]) => name);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
    * The OpenAPI document an API serves at /docs-json, which documents its routes, through the same
    * transport (the same addresses refused, the same 5 s). In production an API answers it only to
    * its admin key, or to anyone when its owner opened it (`API_DOCS`): the key, when the platform

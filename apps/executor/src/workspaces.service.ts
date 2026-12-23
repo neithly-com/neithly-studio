@@ -44,11 +44,19 @@ import {
 import { baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
-import { DEV_MEMORY, DevProcess } from "#src/dev/dev-process";
+import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
-import { holdDeploy, type Job, JobBoard, newJob, type StepName, tail } from "#src/jobs";
+import {
+  holdDeploy,
+  interruptedDeploy,
+  type Job,
+  JobBoard,
+  newJob,
+  type StepName,
+  tail,
+} from "#src/jobs";
 import {
   CLOSE,
   LanguageServerRefusal,
@@ -507,6 +515,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     const devs = await this.devStore.list(this.unreadableDev);
     for (const { projectId, config } of devs) {
+      this.recordInterrupted(projectId, config);
       await this.recallHeld(projectId, config);
       void this.locks.run(`${projectId}#work`, () => this.bootDev(projectId, config));
       await this.resumeDeploy(projectId, config);
@@ -2066,6 +2075,19 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
+   * The deploy a restart interrupted comes back on the board, failed, under the id its caller
+   * holds: it would otherwise be « No such job », and the history of Dev would say nothing of it
+   * (scenario 17, R4). Before anything else is added, so that what holds Dev stays the newest.
+   */
+  private recordInterrupted(projectId: string, config: DevConfig) {
+    if (!config.owed) return;
+    this.board.add(
+      projectId,
+      interruptedDeploy(config.owed.job, config.branch, config.owed.resumed !== true),
+    );
+  }
+
+  /**
    * At the start of the executor, makes again the deploy a restart interrupted: the commit it was
    * asked for would otherwise wait for someone to see it, Dev running the one before.
    */
@@ -2625,6 +2647,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     try {
       if (config.slot === null) return;
       await this.isolation.kill(projectId);
+      // Without isolation the user is the executor's own and cannot tell them: what runs from the
+      // folders of Dev is what the executor that died left, since this one has started none yet.
+      if (!this.isolation.enabled) {
+        const killed = await killProcessesIn(join(this.home(projectId), "dev"));
+        if (killed > 0) {
+          this.logger.warn(
+            `Stopped ${killed} process(es) a previous executor left in the Dev of ${projectId}`,
+          );
+        }
+      }
       await this.devBackends.ensure(projectUser(projectId), {
         database: config.databasePassword,
         valkey: config.valkeyPassword,
