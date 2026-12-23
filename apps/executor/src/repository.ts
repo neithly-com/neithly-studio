@@ -32,7 +32,8 @@ export type ConflictCode =
   | "default_branch"
   | "branch_not_merged"
   | "migrations_unreadable"
-  | "migrations_changed";
+  | "migrations_changed"
+  | "fix_refused";
 
 /**
  * What the API asked for clashes with the state of the repository: a 409, with its code, and the
@@ -2249,6 +2250,12 @@ export class Repository {
       .split("\0")
       .filter((path) => path !== "");
     return { head, paths, files };
+  }
+
+  /** The head of a branch and the `migration.sql` of every migration it has. */
+  async migrationsOfBranch(branch: string, limits: CompareLimits["migrations"]) {
+    const head = await this.requireHead(branch);
+    return { head, migrations: await this.migrationsOf(head, limits) };
   }
 
   /** The `migration.sql` files a commit or a tree has, read as `migrationsBetween` reads them. */

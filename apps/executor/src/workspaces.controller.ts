@@ -187,6 +187,18 @@ const statusSchema = z.object({
   paths: z.array(z.string().min(1).max(1024)).max(1000),
 });
 
+const columnName = z.string().min(1).max(63);
+const fixSchema = z.discriminatedUnion("action", [
+  z.object({
+    table: columnName,
+    column: columnName,
+    action: z.literal("value"),
+    value: z.string().max(10_000),
+  }),
+  z.object({ table: columnName, column: columnName, action: z.literal("optional") }),
+  z.object({ table: columnName, column: columnName, action: z.literal("undo") }),
+]);
+
 const entitySchema = z.array(z.string().regex(HINT_NAME)).min(1).max(3);
 const hintSchema = z.discriminatedUnion("type", [
   z.object({
@@ -359,6 +371,14 @@ const jobSchema = z.discriminatedUnion("kind", [
       .object({
         message: z.string().trim().min(1).max(10_000),
         migrations: z.array(z.string().min(1).max(255)).min(1).max(1000),
+      })
+      .optional(),
+    // Corrects the columns Dev would refuse, one fix each (ADR 0086), in a commit of its own.
+    fix: z
+      .object({
+        message: z.string().trim().min(1).max(10_000),
+        fixes: z.array(fixSchema).max(500),
+        undoAll: z.boolean().optional(),
       })
       .optional(),
   }),
@@ -603,6 +623,15 @@ export class WorkspacesController {
     @Query({ schema: indexSchema }) query: z.output<typeof indexSchema>,
   ) {
     return this.workspaces.blockingMigrations(projectId, query.branch);
+  }
+
+  /** What Dev would refuse of the migrations it has not applied: tried on its rows, undone. */
+  @Get("migrations/trial")
+  tryMigrations(
+    @Param("projectId") projectId: string,
+    @Query({ schema: indexSchema }) query: z.output<typeof indexSchema>,
+  ) {
+    return this.workspaces.tryPendingMigrations(projectId, query.branch);
   }
 
   /** Whether the migrations apply once merged: replayed on an empty database. */

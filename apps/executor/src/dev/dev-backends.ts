@@ -393,6 +393,35 @@ export class DevBackends {
     }
   }
 
+  /**
+   * Works in the database of a project's Dev as its own role, the one its deploys use: what
+   * a transaction of `work` does there is what a deploy would do, and `work` ends it.
+   */
+  async asProject<T>(
+    name: string,
+    password: string,
+    work: (client: pg.Client) => Promise<T>,
+  ): Promise<T> {
+    const client = new pg.Client({
+      connectionString: this.databaseUrlFor(name, password),
+      connectionTimeoutMillis: 10_000,
+    });
+    // Ended by Postgres, or the network: the query that runs says it.
+    client.on("error", () => {});
+    try {
+      await client.connect();
+      return await work(client);
+    } catch (error) {
+      if (error instanceof DevUnavailable) throw error;
+      if ((error as { code?: string }).code === undefined) {
+        throw new DevUnavailable("The database of this Dev cannot be reached", { cause: error });
+      }
+      throw error;
+    } finally {
+      await client.end().catch(() => {});
+    }
+  }
+
   /** Removes the database, the role, the Valkey user and the keys of a project's Dev. */
   async drop(name: string) {
     checked(name);

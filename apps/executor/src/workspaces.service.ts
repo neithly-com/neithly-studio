@@ -55,6 +55,8 @@ import {
   SESSIONS_PER_PROJECT,
 } from "#src/language-servers/language-server";
 import { Locks } from "#src/locks";
+import { type Fix, FixRefused, fixStatements } from "#src/migrations/migration-fix";
+import { fixTableFile } from "#src/migrations/migration-fix-tables";
 import {
   asNew,
   hintArguments,
@@ -67,6 +69,7 @@ import {
 } from "#src/migrations/migration-hints";
 import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
 import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
+import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
 import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
@@ -249,7 +252,44 @@ export type MigrationsInput = {
    * all those that block Dev (`blockingMigrations`), none else.
    */
   remove?: { message: string; migrations: string[] } | undefined;
+  /**
+   * The fixes of the columns Dev would refuse (ADR 0086), one for each, or `undoAll`: the table
+   * files are corrected and the pending migrations removed in a commit of its own with this
+   * message, then the migration is written again, with the values in its SQL.
+   */
+  fix?: { message: string; fixes: Fix[]; undoAll?: boolean | undefined } | undefined;
 };
+
+/** A fix with the blocker it answers: what writes its part of the SQL needs the type. */
+type Fill = { fix: Fix; blocker: Extract<Blocker, { column: string }> };
+
+type WrittenFile = { path: string; content: string };
+
+/**
+ * Puts the fixes in the SQL of the migrations drizzle-kit wrote: each in the first migration that
+ * has the statement it changes. One that none has, a column the schema no longer asks for, stops
+ * the commit: nothing is written that would not do what the person chose.
+ */
+function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
+  const sqls = changes.map((change) => change.content);
+  for (const { fix, blocker } of fills) {
+    if (fix.action === "undo" || (fix.action === "optional" && blocker.kind !== "reference"))
+      continue;
+    const at = sqls.findIndex((sql, place) => {
+      if (!changes[place]!.path.endsWith("/migration.sql")) return false;
+      try {
+        return fixStatements(sql, blocker, fix) !== sql;
+      } catch {
+        return false;
+      }
+    });
+    if (at < 0) {
+      throw new Error(`The migration written holds no statement for ${fix.table}.${fix.column}`);
+    }
+    sqls[at] = fixStatements(sqls[at]!, blocker, fix);
+  }
+  return changes.map((change, place) => ({ path: change.path, content: sqls[place]! }));
+}
 
 /** drizzle-kit generate of a project, as its package has it. */
 const GENERATE = ["--filter", "@repo/db", "db:generate"];
@@ -1125,6 +1165,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       await this.removeMigrations(projectId, { ...input, message }, migrations);
     }
     if (input.repair) await this.repairMigrations(projectId, { ...input, ...input.repair });
+    const fills = input.fix ? await this.fixMigrations(projectId, input, input.fix) : [];
     const job = newJob(branch, "migrations");
     if (input.hints && input.hints.length > 0) job.hints = input.hints;
     // On the board first: the end of an earlier job, seeing it, leaves its record alone.
@@ -1170,7 +1211,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           }
           return run;
         },
-        commit: () => this.commitMigrations(projectId, job, work, input),
+        commit: () => this.commitMigrations(projectId, job, work, input, fills),
       });
       // One that failed before it read the branch is kept all the same, in place of the
       // placeholder, which would say at the next start that a restart interrupted it.
@@ -1259,6 +1300,144 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
+   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0086): all of the
+   * columns, tried on its rows in a transaction that is rolled back. Not tried while a deploy is
+   * under way: it holds the tables.
+   */
+  async tryPendingMigrations(
+    projectId: string,
+    branch: string,
+  ): Promise<{ trial: Trial; pending: string[] }> {
+    const id = validProjectId(projectId);
+    const config = await this.devStore.read(id);
+    if (!config) throw new NotFound("This project has no Dev", "no_dev");
+    const { migrations } = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      return repository.migrationsOfBranch(branch, COMPARE_LIMITS.migrations);
+    });
+    const applied = new Set(
+      await this.devBackends.appliedMigrations(projectUser(id), config.databasePassword),
+    );
+    const pending = migrations.filter((one) => !applied.has(migrationName(one.path)));
+    const names = pending.map((one) => migrationName(one.path)).sort();
+    const deploying = this.board
+      .list(id, undefined, "dev")
+      .some((job) => job.status === "queued" || job.status === "running");
+    if (deploying && pending.length > 0) {
+      return {
+        trial: { state: "untried", reason: "busy", migration: pending[0]!.path },
+        pending: names,
+      };
+    }
+    const trial = await this.devBackends.asProject(
+      projectUser(id),
+      config.databasePassword,
+      (client) => tryMigrations(client, pending),
+    );
+    return { trial, pending: names };
+  }
+
+  /**
+   * Corrects the table files for the fixes the person chose and removes the migrations Dev has not
+   * applied, in one commit; says what the migration written again must hold. Each blocker of the
+   * trial has its fix, or all of it is undone: a change of Dev since refuses it.
+   */
+  private async fixMigrations(
+    projectId: string,
+    input: LockfileInput,
+    fix: NonNullable<MigrationsInput["fix"]>,
+  ): Promise<Fill[]> {
+    const id = validProjectId(projectId);
+    const changed = () =>
+      new Conflict("The columns Dev refuses are not these any more", "migrations_changed");
+    const { trial, pending } = await this.tryPendingMigrations(id, input.branch);
+    if (pending.length === 0) throw changed();
+    const fills: Fill[] = [];
+    if (!fix.undoAll) {
+      if (trial.state !== "blocked") throw changed();
+      const columns = trial.blockers.filter(
+        (one): one is Extract<Blocker, { column: string }> => one.kind !== "other",
+      );
+      if (columns.length !== trial.blockers.length) {
+        throw new Conflict("A migration is refused for a reason no fix settles", "fix_refused");
+      }
+      const key = (one: { table: string; column: string }) => `${one.table}.${one.column}`;
+      const wanted = columns.map(key).sort().join("\n");
+      if (wanted !== fix.fixes.map(key).sort().join("\n")) throw changed();
+      for (const blocker of columns) {
+        const chosen = fix.fixes.find((one) => key(one) === key(blocker))!;
+        const allowed =
+          chosen.action === "undo" ||
+          (chosen.action === "optional" && blocker.kind !== "type") ||
+          (chosen.action === "value" && blocker.kind === "required");
+        if (!allowed) {
+          throw new Conflict(`${key(blocker)} cannot be fixed that way`, "fix_refused");
+        }
+        fills.push({ fix: chosen, blocker });
+      }
+    }
+    const { head, paths, files } = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      return repository.snapshots(input.branch, COMPARE_LIMITS.migrations);
+    });
+    const config = await this.devStore.read(id);
+    const tableChanges = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      const folder = "packages/db/src/tables";
+      const entries = (await repository.tree(input.branch, folder)).filter(
+        (entry) => entry.type === "file" && entry.name.endsWith(".table.ts"),
+      );
+      const out: Change[] = [];
+      for (const entry of entries) {
+        const current = (await repository.readFile(input.branch, entry.path, MAX_FILE_BYTES))
+          .content;
+        if (current === null) continue;
+        // The file as the last version Dev ran had it: none for a table it has never seen.
+        let previous: string | null = null;
+        if (config?.commit) {
+          try {
+            previous = (
+              await repository.readFile(input.branch, entry.path, MAX_FILE_BYTES, config.commit)
+            ).content;
+          } catch (error) {
+            if (!(error instanceof NotFound)) throw error;
+          }
+        }
+        let text: string;
+        try {
+          text = fix.undoAll
+            ? (previous ?? current)
+            : fixTableFile(
+                entry.path,
+                current,
+                previous,
+                fills.map((one) => one.fix),
+              );
+        } catch (error) {
+          if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
+          throw error;
+        }
+        if (text !== current) out.push({ path: entry.path, content: text });
+      }
+      return out;
+    });
+    const gone = new Set(pending);
+    try {
+      await this.commitHistory(id, { ...input, message: fix.message }, head, () => [
+        ...tableChanges,
+        ...paths
+          .filter((path) => gone.has(migrationName(path)))
+          .map((path) => ({ path, content: null })),
+        ...without(files, gone),
+      ]);
+    } catch (error) {
+      if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
+      throw error;
+    }
+    return fills;
+  }
+
+  /**
    * Commits a branch without the migrations that block Dev, those the person saw: others since, or
    * a deploy that may be applying them, refuse it.
    */
@@ -1332,8 +1511,18 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Commits the migrations drizzle-kit wrote, and says what they may do to the rows there. */
-  private commitMigrations(projectId: string, job: Job, work: string, input: MigrationsInput) {
+  private commitMigrations(
+    projectId: string,
+    job: Job,
+    work: string,
+    input: MigrationsInput,
+    fills: Fill[],
+  ) {
     return this.commitWritten(projectId, job, work, input, {
+      // What the person decided for the columns Dev refuses goes into the SQL drizzle-kit wrote.
+      ...(fills.length > 0
+        ? { rewrite: (changes: WrittenFile[]) => fillMigrations(changes, fills) }
+        : {}),
       folder: MIGRATIONS,
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
@@ -1393,6 +1582,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
        * it may still take the commit; any move refuses it otherwise.
        */
       readsOnly?: string;
+      /** Changes what it wrote before it is committed: it throws to refuse the commit. */
+      rewrite?: (changes: WrittenFile[]) => WrittenFile[];
       /** What it says more of what it committed. */
       committed?: (changes: { path: string; content: string }[]) => string;
     },
@@ -1411,10 +1602,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       paths: files.map((file) => file.path),
     });
     const known = new Map(atHead.map((file) => [file.path, file.sha]));
-    const changes = files
+    let changes: WrittenFile[] = files
       .filter((file) => known.get(file.path) !== file.sha)
       .map((file) => ({ path: file.path, content: file.content.toString("utf8") }));
     if (changes.length === 0) return { exitCode: 0, output: `${written.none}\n` };
+    changes = written.rewrite ? written.rewrite(changes) : changes;
     // On the commit it was written from: a branch that moved meanwhile refuses it.
     const result = await this.commit(projectId, {
       branch: job.branch,
