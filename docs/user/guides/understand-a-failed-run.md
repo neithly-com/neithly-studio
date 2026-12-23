@@ -8,6 +8,8 @@ Open **Runs** in the environment, and choose **Failed** in the **Status** filter
 
 Select the failed run, then the expand icon for its whole page: **Error** says why it failed, **Input** what it worked on when the run kept it. **Flowchart** shows where the run stopped.
 
+![A failed run: the error, the steps and the input](../images/en/understand-a-failed-run-page.webp)
+
 ## 3. Fix and start again
 
 | Button                           | What it does                                                        |

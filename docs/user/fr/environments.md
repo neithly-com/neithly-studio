@@ -71,6 +71,8 @@ On y arrive de deux endroits. Dans la fenêtre qui fusionne une branche dans cel
 - **Rendre facultative** : la colonne accepte une valeur vide. Sur une clé étrangère, les lignes qui ne désignent rien sont mises à vide : la page dit combien perdent leur valeur, et ce n'est jamais le choix pris pour vous.
 - **Annuler ce changement** : la colonne redevient comme la dernière version que Dev a fait tourner l'avait, ou disparaît si Dev ne l'a jamais eue. Les autres changements de sa table restent.
 
+![La page qui corrige une migration : la colonne que Dev refuserait et quoi en faire](../images/fr/environments-fix-the-migration.webp)
+
 **Annuler la migration** remet chaque table comme cette version l'avait et retire les migrations que Dev n'a pas appliquées. Rien n'est appliqué avant la fusion : les choix s'écrivent sur la branche que vous fusionnez, dans un commit, et l'outil réécrit la migration. Une migration écrite à la main, ou qui contient une instruction qu'une transaction ne peut pas contenir, n'est pas essayée : la page le dit et n'exécute rien.
 
 Tant qu'une migration manque, Dev garde le code précédent : le nouveau code chercherait des tables ou
