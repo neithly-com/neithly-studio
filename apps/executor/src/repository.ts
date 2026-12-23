@@ -59,6 +59,8 @@ export class RemoteFailure extends Error {
   constructor(
     readonly reason: "auth" | "unreachable" | "refused" | "workflows" | "other",
     message: string,
+    /** The server's own words, when it refused: the console shows them as they are. */
+    readonly said?: string,
   ) {
     super(message);
   }
@@ -1342,19 +1344,90 @@ export class Repository {
       "--format=%(refname:strip=2) %(objectname)",
       "refs/remote-heads",
     ]);
-    const ahead: { name: string; ahead: number }[] = [];
+    const ahead: { name: string; ahead: number; lost: number }[] = [];
     for (const line of stdout.toString().split("\n").filter(Boolean)) {
       const [name, remote] = line.split(" ") as [string, string];
       const local = await this.head(name);
       if (!local || local === remote) continue;
-      const { stdout: count } = await this.git(["rev-list", "--count", `${local}..${remote}`]);
-      const behind = Number(count.toString().trim());
-      if (behind > 0) ahead.push({ name, ahead: behind });
+      const behind = await this.countCommits(`${local}..${remote}`);
+      // What a fetch would take from the project: its commits the remote does not have, because
+      // the remote rewrote its history (a reset, a force-push). A push never leaves any.
+      const lost = await this.countCommits(`${remote}..${local}`);
+      if (behind > 0 || lost > 0) ahead.push({ name, ahead: behind, lost });
     }
     return ahead;
   }
 
+  private async countCommits(...range: string[]) {
+    const { stdout } = await this.git(["rev-list", "--count", ...range]);
+    return Number(stdout.toString().trim());
+  }
+
+  /**
+   * The histories a fetch replaced and kept, newest first: the commits of a branch the remote
+   * rewrote or deleted, which `refs/rewritten/<branch>/<seconds>` still holds. `commits` are those
+   * the branch (or any other) does not have.
+   */
+  async rewritten() {
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--format=%(refname:strip=2) %(objectname)",
+      "refs/rewritten",
+    ]);
+    const kept: { branch: string; head: string; commits: number; keptAt: string }[] = [];
+    for (const line of stdout.toString().split("\n").filter(Boolean)) {
+      const [name, head] = line.split(" ") as [string, string];
+      const cut = name.lastIndexOf("/");
+      const seconds = Number(name.slice(cut + 1).split("-")[0]);
+      const commits = await this.countCommits(head, "--not", "--branches");
+      kept.push({
+        branch: name.slice(0, cut),
+        head,
+        commits,
+        keptAt: new Date(seconds * 1000).toISOString(),
+      });
+    }
+    // A history brought back as a branch has no commit left that no branch has: nothing to say.
+    return kept
+      .filter(({ commits }) => commits > 0)
+      .sort((a, b) => b.keptAt.localeCompare(a.keptAt));
+  }
+
+  /**
+   * Brings a kept history back as the branch `recovered/<branch>-<sha7>`, published when asked: a
+   * branch the remote lacks would be dropped by the next fetch, as the history was.
+   */
+  async recoverRewritten(head: string, publish?: Publish) {
+    const commit = objectId(head);
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--points-at",
+      commit,
+      "--format=%(refname:strip=2)",
+      "refs/rewritten",
+    ]);
+    const kept = stdout.toString().split("\n").find(Boolean);
+    if (kept === undefined) throw new NotFound(`No kept history at ${commit}`);
+    const name = `recovered/${kept.slice(0, kept.lastIndexOf("/"))}-${commit.slice(0, 7)}`;
+    try {
+      await this.move(name, commit, null, publish);
+    } catch (error) {
+      if (error instanceof CommandError)
+        throw new Conflict(`The branch ${name} already exists`, "branch_exists");
+      throw error;
+    }
+    return { name, head: commit };
+  }
+
+  /**
+   * The remote is the reference, but never at the cost of a commit nobody can find again: a branch
+   * the remote rewrote (a reset and a force-push) or deleted would lose the commits it had, those
+   * of the tool among them. Before the fetch, each head is noted; after, one the branch no longer
+   * has, and no other branch has either, stays under `refs/rewritten/<branch>/<seconds>`, outside
+   * `refs/heads` so that the next fetch, which prunes, does not take it.
+   */
   async fetch(auth: RemoteAuth) {
+    const before = await this.heads();
     try {
       await this.git(["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/heads/*"], {
         env: authEnv(auth),
@@ -1362,6 +1435,36 @@ export class Repository {
     } catch (error) {
       remoteFailure(error);
     }
+    const seconds = Math.floor(Date.now() / 1000);
+    for (const [name, old] of before) {
+      if ((await this.head(name)) === old) continue;
+      const { stdout } = await this.git([
+        "for-each-ref",
+        "--contains",
+        old,
+        "--count=1",
+        "--format=%(refname)",
+        "refs/heads",
+        "refs/rewritten",
+      ]);
+      if (stdout.toString().trim() !== "") continue;
+      await this.git(["update-ref", `refs/rewritten/${name}/${seconds}-${old.slice(0, 7)}`, old]);
+    }
+  }
+
+  private async heads() {
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--format=%(refname:strip=2) %(objectname)",
+      "refs/heads",
+    ]);
+    return new Map(
+      stdout
+        .toString()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => line.split(" ") as [string, string]),
+    );
   }
 
   /**
@@ -1399,6 +1502,7 @@ export class Repository {
               0,
               2000,
             ),
+            said.length > 0 ? said.join("\n").slice(0, 1000) : undefined,
           );
         }
         if (/rejected|non-fast-forward|fetch first|stale info/.test(error.stderr)) {

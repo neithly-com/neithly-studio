@@ -4528,10 +4528,32 @@ describe("the repository of a project", () => {
       .expect(201);
     executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
     const { body } = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
-    expect(body.branches).toEqual([{ name: "main", ahead: 1 }]);
+    expect(body.branches).toEqual([{ name: "main", ahead: 1, lost: 0 }]);
+    expect(body.kept).toEqual([]);
     expect(executor.calls.findLast((call) => call.action === "remoteAhead")).toMatchObject({
       token: TOKEN,
     });
+  });
+
+  it("brings a kept history back as a branch, on the remote too, and says when it is there already", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const head = "d".repeat(40);
+    const made = await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head })
+      .expect(201);
+    expect(made.body).toEqual({ name: `recovered/kept-${"d".repeat(7)}`, head, pushed: true });
+    expect(executor.remotes.get(REMOTE)!.branches.get(made.body.name)).toBe(head);
+    await api().post(`/projects/${id}/repository/kept-histories`).send({ head }).expect(409);
+    await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head: "nope" })
+      .expect(400);
   });
 
   it("says no remote, or a remote that does not answer, as a state and not as an error", async () => {

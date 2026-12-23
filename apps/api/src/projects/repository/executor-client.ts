@@ -81,6 +81,8 @@ interface ExecutorProblem {
   title?: string;
   code?: string;
   reason?: "auth" | "unreachable" | "refused" | "workflows" | "other";
+  /** What the remote said when it refused a push, in its own words. */
+  said?: string;
   /** The files a merge conflicts in. */
   paths?: string[];
 }
@@ -331,6 +333,7 @@ export class ExecutorClient {
         code,
         problem.title ?? `The executor answered ${response.status}`,
         Array.isArray(problem.paths) ? problem.paths : undefined,
+        problem.reason === "refused" && problem.said ? problem.said : undefined,
       );
     }
     return parsed as T;
@@ -465,6 +468,13 @@ export class ExecutorClient {
     input: { name: string; from: string; token?: string | undefined },
   ) {
     return this.call<ExecutorBranch & { pushed: boolean }>("POST", projectId, "branches", {
+      body: input,
+    });
+  }
+
+  /** Brings a kept history back as a branch, pushed when the project has a remote. */
+  recoverRewritten(projectId: string, input: { head: string; token?: string | undefined }) {
+    return this.call<ExecutorBranch & { pushed: boolean }>("POST", projectId, "rewritten/recover", {
       body: input,
     });
   }
@@ -711,12 +721,10 @@ export class ExecutorClient {
 
   /** The commits the remote has that the project does not, by branch. */
   remoteAhead(projectId: string, token: string | undefined) {
-    return this.call<{ branches: { name: string; ahead: number }[] }>(
-      "POST",
-      projectId,
-      "remote/ahead",
-      { body: token === undefined ? {} : { token } },
-    );
+    return this.call<{
+      branches: { name: string; ahead: number; lost: number }[];
+      kept: { branch: string; head: string; commits: number; keptAt: string }[];
+    }>("POST", projectId, "remote/ahead", { body: token === undefined ? {} : { token } });
   }
 
   linkRemote(
