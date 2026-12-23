@@ -140,7 +140,8 @@
     "dropWorkflowSchema": "schema deleted, with all the tables of the workflow engine and their runs: the application no longer starts without them",
     "addCheck": "rule “{{constraint}}” added: the migration fails if a row of “{{table}}” breaks it",
     "addUnique": "made unique: the migration fails if two rows of “{{table}}” have the same value",
-    "rowsRewritten": "values written to the existing rows of “{{table}}”: Staging and Production run it on their own rows, which may differ"
+    "rowsRewritten": "values written to the existing rows of “{{table}}”: Staging and Production run it on their own rows, which may differ",
+    "migrationRewritten": "rewritten after it may have been applied: Dev keeps the old version, while a Staging or Production made new later replays this one. Add a new migration instead"
   },
   "rows": {
     "statementGone": "The migration no longer has this statement as drizzle-kit writes it: fix it in the editor.",
