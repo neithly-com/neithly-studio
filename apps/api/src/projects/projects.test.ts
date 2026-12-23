@@ -4079,9 +4079,21 @@ describe("the repository of a project", () => {
       fetchedAt: null,
       workspace: { defaultBranch: "trunk" },
     });
+    // The branches the other environments follow are made with it, so that the editor of a new
+    // project has one to work on at once (test of 2026-12-23, H3).
     expect(body.workspace.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "dev",
+      "staging",
       "trunk",
     ]);
+    const heads = new Map(
+      body.workspace.branches.map((branch: { name: string; head: string }) => [
+        branch.name,
+        branch.head,
+      ]),
+    );
+    expect(heads.get("dev")).toBe(heads.get("trunk"));
+    expect(heads.get("staging")).toBe(heads.get("trunk"));
 
     const [commit] = executor.commits;
     expect(commit).toMatchObject({
@@ -4422,10 +4434,14 @@ describe("the repository of a project", () => {
     executor.remotes.get(REMOTE)!.branches.set("staging", "c".repeat(40));
     const fetched = await api().post(`/projects/${id}/repository/fetch`).expect(200);
     expect(fetched.body.workspace.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "dev",
       "main",
       "staging",
     ]);
-    expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: TOKEN });
+    expect(executor.calls.findLast((call) => call.action === "fetch")).toMatchObject({
+      action: "fetch",
+      token: TOKEN,
+    });
 
     // The owner of the remote replaced the token: the old one no longer works.
     executor.remotes.get(REMOTE)!.token = "ghp_new-token-9876";
@@ -4442,7 +4458,10 @@ describe("the repository of a project", () => {
       .expect(200);
     expect(replaced.body.remote.tokenHint).toBe("9876");
     await api().post(`/projects/${id}/repository/fetch`).expect(200);
-    expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: "ghp_new-token-9876" });
+    expect(executor.calls.findLast((call) => call.action === "fetch")).toMatchObject({
+      action: "fetch",
+      token: "ghp_new-token-9876",
+    });
   });
 
   it("says whether the remote answers with the token it keeps, and changes nothing", async () => {
@@ -9068,6 +9087,8 @@ describe("the checks of a project", () => {
 
   it("says what blocks Dev, and removes it when no other environment has it (test of 2026-12-15, L6)", async () => {
     const { id } = await started();
+    // A project made by the tool has `staging` already; these cases are those of a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     const names = ["20261215100000_rayon", "20261215110000_rayon_back"];
     const path = (name: string) => `packages/db/migrations/${name}/migration.sql`;
     const asked = vi.spyOn(executor, "startMigrations");
@@ -11549,6 +11570,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
   it("never lets an API key move the branch of a protected environment", async () => {
     const id = await project();
+    // A project made by the tool has `staging` already; this case is a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
     const before = head(id, "main");
     const asKey = vi
@@ -11680,6 +11703,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
     it("does not make the branch of a protected environment from it, as a first promotion would", async () => {
       const id = await project();
+      // A project made by the tool has `staging` already; these cases are those of a repository without it.
+      executor.workspaces.get(id)!.branches.delete("staging");
       await change(id, "dev", ON_DEV, "feat: commandes");
       executor.unwritten.set("dev", "failed");
       const make = (name: string) =>
@@ -11755,6 +11780,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
   it("creates an absent target at the source's commit", async () => {
     const id = await project();
+    // A project made by the tool has `staging` already; these cases are those of a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
     const compared = await compare(id, "dev", "staging").expect(200);
     expect(compared.body).toMatchObject({

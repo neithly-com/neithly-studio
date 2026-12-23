@@ -23,7 +23,7 @@ The explorer shows the project by its **elements** or by its files. The end of a
 
 Wherever the console asks for a branch, a table, an event, a workflow or an application, the field is a search bar.
 
-TypeScript needs the packages of the branch. The editor installs them by itself when you open a branch that has none: the status bar says "Installing the branch…". If the install fails, it offers **See the log** and **Try again**. Someone who can only read never starts an install. The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened.
+TypeScript needs the packages of the branch. The editor installs them by itself when you open a branch that has none: the status bar says "Installing the branch…", and TypeScript starts as soon as it is done. If the install fails, the bar offers **See the log** and **Try again**; it is not tried again by itself. Someone who can only read never starts an install. The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened. Until the branch is installed, or while a file you have not committed adds a package, an import TypeScript cannot find is not counted as an error: the checks decide once the packages are there.
 
 ## Folders
 

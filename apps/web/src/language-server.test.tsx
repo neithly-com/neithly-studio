@@ -4,7 +4,7 @@ import { EditorState, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http, ws } from "msw";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
@@ -141,7 +141,7 @@ const server = lsp.addEventListener("connection", ({ client }) => {
                   {
                     range: { start: { line: 1, character: 0 }, end: { line: 1, character: 5 } },
                     severity: 1,
-                    message: "Cannot find module '#src/events/paid.event'.",
+                    message: missingModule,
                   },
                 ]
               : []),
@@ -309,6 +309,12 @@ async function typeAtEnd(keys: string) {
   await userEvent.keyboard(`{Control>}{End}{/Control}${keys}`);
 }
 
+/** What the server says of an import it does not find; a package for the tests of an install. */
+let missingModule = "Cannot find module '#src/events/paid.event'.";
+afterEach(() => {
+  missingModule = "Cannot find module '#src/events/paid.event'.";
+});
+
 const PAID_EVENT = "apps/api/src/events/paid.event.ts";
 const PAID_EVENT_TEXT = 'export const paidEvent = defineEvent("order.paid", z.object({}));\n';
 
@@ -360,7 +366,7 @@ describe("the language server in the editor", () => {
     });
 
     /** main.ts, which imports an event: both are drafts, the event's read once released. */
-    function heldEvent() {
+    function heldEvent(also: string[] = []) {
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -400,7 +406,11 @@ describe("the language server in the editor", () => {
           }),
         ),
         http.get("*/projects/:projectId/repository/drafts", () =>
-          HttpResponse.json({ branch: "main", head: HEAD, drafts: [main, event] }),
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, event, ...also.map((path) => draftOf(path, "added"))],
+          }),
         ),
         http.get("*/projects/:projectId/repository/drafts/file", async ({ request }) => {
           const path = new URL(request.url).searchParams.get("path");
@@ -451,6 +461,38 @@ describe("the language server in the editor", () => {
           text: PAID_EVENT_TEXT,
         },
       });
+    });
+
+    // H1: a package added in a draft is not installed until the commit, so the modules it brings
+    // are not found, and counting them said the checks would fail when they pass.
+    it("counts no module not found while a draft changes the packages", async () => {
+      missingModule = "Cannot find module '@repo/money' or its corresponding type declarations.";
+      const release = heldEvent(["apps/api/package.json"]);
+      const screen = await renderApp(page);
+
+      await expect.element(screen.getByRole("treeitem", { name: /^main\.ts/ })).toBeVisible();
+      // The server has answered for the file, with the module not found: it is not counted.
+      await expect
+        .poll(() => received.some((m) => m.method === "textDocument/diagnostic" && asksMain(m)))
+        .toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await expect
+        .element(screen.getByRole("button", { name: /erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("treeitem", { name: /^main\.ts.*erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      release();
+    });
+
+    it("still counts a file of the project not found, whatever a draft changes in the packages", async () => {
+      const release = heldEvent(["apps/api/package.json"]);
+      const screen = await renderApp(page);
+
+      await expect
+        .element(screen.getByRole("button", { name: /^1 erreur TypeScript/ }))
+        .toBeVisible();
+      release();
     });
 
     it("counts again the errors of a file left since", async () => {

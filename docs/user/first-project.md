@@ -12,11 +12,11 @@ Only an admin creates a project; the others see those an admin gives them.
 
 The project starts empty: no application, no database. Its home offers **New application**, which brings what an API needs; the database and the workflows come with the first table or workflow. The window says what it adds; those files are drafts, committed with yours.
 
-| You have      | What it is                                          |
-| ------------- | --------------------------------------------------- |
-| `main`, `dev` | Two branches. You work on `dev`                     |
-| Local         | An environment on your machine, which follows `dev` |
-| Dev           | An environment the tool runs, which follows `dev`   |
+| You have                 | What it is                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `main`, `dev`, `staging` | Three branches. You work on `dev`; `staging` is for the environment of that name |
+| Local                    | An environment on your machine, which follows `dev`                              |
+| Dev                      | An environment the tool runs, which follows `dev`                                |
 
 ## 2. Add a workflow
 

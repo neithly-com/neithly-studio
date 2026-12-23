@@ -363,6 +363,30 @@ export class Repository {
     await this.git(["update-ref", ref, commit, old]);
   }
 
+  /**
+   * Brings a branch that never left the first commit up to `to`, a later commit of the default
+   * branch: `dev` and `staging` are made with the repository, before the jobs that write its
+   * lockfile and its first migration have committed on `main`, and Dev must find both. A branch
+   * with a commit of its own stays where it is. Whether it moved.
+   */
+  async catchUpUntouched(name: string, to: string, publish?: Publish) {
+    const head = await this.requireHead(name);
+    if (head === to) return false;
+    const line = (await this.git(["rev-list", "--parents", "-n", "1", head])).stdout
+      .toString()
+      .trim();
+    // `<commit> <parent>…`: a root commit has no parent.
+    if (line.includes(" ") || !(await this.isAncestor(head, to))) return false;
+    try {
+      await this.move(name, to, head, publish);
+    } catch (error) {
+      // Moved meanwhile by someone else: it is not untouched any more.
+      if (error instanceof CommandError) return false;
+      throw error;
+    }
+    return true;
+  }
+
   async createBranch(name: string, from: string, publish?: Publish) {
     const head = await this.requireHead(from);
     try {

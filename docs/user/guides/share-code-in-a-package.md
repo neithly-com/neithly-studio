@@ -21,7 +21,7 @@ In the `package.json` of each application, add `"@repo/money": "workspace:*"` to
 
 ## 3. Commit
 
-The package is installed by the commit, so until then the editor says it cannot find `@repo/money`, and the commit window warns that the checks will fail: commit anyway. The tool writes `pnpm-lock.yaml` again after the commit, and the error goes.
+The package is installed by the commit: until then, an import of it is not counted as an error. The tool writes `pnpm-lock.yaml` again after the commit.
 
 A package your code brings from npm goes in the same `dependencies`, with its version. The interface does not add one for you yet.
 

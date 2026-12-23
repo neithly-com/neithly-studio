@@ -172,6 +172,8 @@ export function useReconnectWhenInstalled(
   projectId: string,
   branch: string,
   servers: readonly { status: LanguageServerStatus; reconnect: () => void }[],
+  /** The head of the branch as the drafts were read: it moves with a commit, or a push. */
+  head?: string,
 ) {
   const installing = servers.some((server) => server.status === "installing");
   // While one is, the jobs are read every two seconds: the install may have started after the
@@ -202,6 +204,31 @@ export function useReconnectWhenInstalled(
     if (seen.current?.key === key && passed > seen.current.passed) reconnectAfterInstall();
     seen.current = { key, passed };
   }, [passed, jobs.isSuccess, projectId, branch]);
+
+  // A push from outside moves the head with no install after it: the server running keeps the
+  // modules it could not resolve before, and the errors stayed until the page was opened again
+  // (H1). A commit of this page moves it too, but a job of the branch follows: the rise of the
+  // installs above reconnects then, so a head that moves while no job runs is the push.
+  const seenHead = useRef<{ key: string; head: string }>(undefined);
+  const busy = (jobs.data?.jobs ?? []).some(
+    (job) => job.status === "queued" || job.status === "running",
+  );
+  const busyNow = useRef(busy);
+  useEffect(() => {
+    busyNow.current = busy;
+  });
+  useEffect(() => {
+    if (head === undefined) return undefined;
+    const key = `${projectId}/${branch}`;
+    const before = seenHead.current;
+    seenHead.current = { key, head };
+    if (before?.key !== key || before.head === head) return undefined;
+    // A pause for the job of a commit to be listed.
+    const timer = setTimeout(() => {
+      if (!busyNow.current) reconnectAfterInstall();
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [head, projectId, branch]);
 
   const settled =
     installing &&

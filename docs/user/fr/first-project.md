@@ -12,11 +12,11 @@ Seul un administrateur crée un projet ; les autres voient ceux qu'un administra
 
 Le projet démarre vide : aucune application, aucune base. Son accueil propose **Nouvelle application**, qui apporte ce qu'il faut à une API ; la base et les workflows viennent avec la première table ou le premier workflow. La fenêtre dit ce qu'elle ajoute ; ces fichiers sont des brouillons, commités avec les vôtres.
 
-| Vous avez     | Ce que c'est                                              |
-| ------------- | --------------------------------------------------------- |
-| `main`, `dev` | Deux branches. Vous travaillez sur `dev`                  |
-| Local         | Un environnement sur votre machine, qui suit `dev`        |
-| Dev           | Un environnement que l'outil fait tourner, qui suit `dev` |
+| Vous avez                | Ce que c'est                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `main`, `dev`, `staging` | Trois branches. Vous travaillez sur `dev` ; `staging` sert à l'environnement de ce nom |
+| Local                    | Un environnement sur votre machine, qui suit `dev`                                     |
+| Dev                      | Un environnement que l'outil fait tourner, qui suit `dev`                              |
 
 ## 2. Ajouter un workflow
 

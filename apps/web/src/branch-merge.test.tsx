@@ -4,7 +4,12 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
-import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
+import type {
+  BranchComparison,
+  Job,
+  MigrationCheck,
+  Project,
+} from "#src/api/generated/api.schemas";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -48,6 +53,9 @@ const comparison = (
 });
 
 let devReads = 0;
+/** The latest checks of the branch merged, and what replaying its migrations said. */
+let checks: Job[] = [];
+let migrationCheck: MigrationCheck = { state: "none" };
 
 const worker = mockApi(
   http.get("*/projects/:projectId/environments/:environmentId/dev", () => {
@@ -89,6 +97,10 @@ const worker = mockApi(
     asked.push(new URL(request.url).searchParams);
     return HttpResponse.json(compared);
   }),
+  http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: checks })),
+  http.get("*/projects/:projectId/branch-merges/migration-check", () =>
+    HttpResponse.json(migrationCheck),
+  ),
   http.get("*/projects/:projectId/branch-merges/conflicts", () =>
     HttpResponse.json({
       source: { name: "dev", head: HEAD },
@@ -130,6 +142,8 @@ function reset(state: BranchComparison["state"], conflicts: string[] = []) {
   asked.length = 0;
   sent.length = 0;
   resolved.length = 0;
+  checks = [];
+  migrationCheck = { state: "none" };
   worker.resetHandlers();
 }
 
@@ -227,6 +241,95 @@ describe("merging the branch worked on from its menu", () => {
     expect(sent[0]!.body).toMatchObject({ expected: { source: HEAD, target: OTHER } });
     // The account signs the merge: the dialog asks no name, and sends none.
     expect(sent[0]!.body).not.toHaveProperty("author");
+  });
+
+  // Merging code that does not compile, or a migration that stops, only showed up at the next
+  // deploy of Dev (test of 2026-12-23, H9).
+  it("warns that the checks of the branch failed, and offers to merge anyway", async () => {
+    reset("fast_forward");
+    checks = [
+      {
+        id: "0198f0b2-0000-7000-8000-0000000000c1",
+        kind: "checks",
+        branch: "dev",
+        commit: HEAD,
+        status: "failed",
+        createdAt: "2026-11-15T10:00:00.000Z",
+        startedAt: "2026-11-15T10:00:00.000Z",
+        endedAt: "2026-11-15T10:01:00.000Z",
+        steps: [
+          {
+            name: "install",
+            status: "passed",
+            startedAt: null,
+            endedAt: null,
+            exitCode: 0,
+            output: "",
+          },
+          {
+            name: "build",
+            status: "failed",
+            startedAt: null,
+            endedAt: null,
+            exitCode: 1,
+            output: "",
+          },
+        ],
+      },
+    ];
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect.element(dialog.getByText("Les vérifications de dev ont échoué")).toBeVisible();
+    const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
+    await expect.element(merge).toBeVisible();
+    // A warning, not a refusal: the name of the protected environment still opens it.
+    await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
+    await merge.click();
+    await expect.poll(() => sent.length).toBe(1);
+  });
+
+  it("warns that a migration of the branch does not apply", async () => {
+    reset("fast_forward");
+    migrationCheck = {
+      state: "failed",
+      on: "new",
+      path: "0007_clients_phone",
+      message: 'column "phone" contains null values',
+    };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect.element(dialog.getByText("Une migration ne s'applique pas")).toBeVisible();
+    await expect.element(dialog.getByText(/0007_clients_phone/)).toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
+      .toBeVisible();
+  });
+
+  it("says nothing, and keeps the plain button, when the checks passed and the migrations apply", async () => {
+    reset("fast_forward");
+    checks = [
+      {
+        id: "0198f0b2-0000-7000-8000-0000000000c2",
+        kind: "checks",
+        branch: "dev",
+        commit: HEAD,
+        status: "passed",
+        createdAt: "2026-11-15T10:00:00.000Z",
+        startedAt: null,
+        endedAt: null,
+        steps: [],
+      },
+    ];
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect
+      .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
+      .toBeVisible();
+    expect(dialog.getByText("ont échoué").elements()).toHaveLength(0);
+    expect(dialog.getByText("Fusionner quand même").elements()).toHaveLength(0);
   });
 
   it("lists the files in conflict and merges nothing", async () => {
