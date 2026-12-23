@@ -26,7 +26,7 @@ L'application lance alors `pnpm install` et `pnpm bootstrap` dans un clone neuf,
 
 ## Dev
 
-L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. La page de Dev donne le commit déployé, l'état de chaque application et ses journaux.
+L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. La page de Dev donne le commit déployé, l'état de chaque application et ses journaux. Un dépôt importé sans branche `dev` n'a encore rien à déployer : l'accueil de l'éditeur le dit, et **Créer la branche dev** la fait depuis la branche par défaut.
 
 | À savoir              | Règle                                                                                                                                                                         |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

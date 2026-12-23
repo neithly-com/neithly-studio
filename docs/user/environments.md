@@ -26,7 +26,7 @@ The application then runs `pnpm install` and `pnpm bootstrap` in a fresh clone, 
 
 ## Dev
 
-The tool builds the `dev` branch and runs each API with a database of its own. The page of Dev gives the deployed commit, the state of each application and its logs.
+The tool builds the `dev` branch and runs each API with a database of its own. The page of Dev gives the deployed commit, the state of each application and its logs. A repository imported without a `dev` branch has nothing to deploy yet: the home of the editor says so, and **Create the branch dev** makes it from the default branch.
 
 | What to know       | Rule                                                                                                                                                |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
