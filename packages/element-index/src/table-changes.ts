@@ -131,7 +131,9 @@ function lossOf(former: TableColumn, column: TableColumn): TypeLoss | undefined 
   }
   const fails = text ? { fails: true as const } : {};
   if (type === "date" || type === "time") {
-    return text || former.type === "timestamp" ? { to: type, ...fails } : undefined;
+    // A text loses no time or date: it either converts or fails, which the plain « changes type »
+    // already says. Only a timestamp is cut.
+    return former.type === "timestamp" ? { to: type } : undefined;
   }
   const to = digitsOf(column);
   const from = text ? { digits: Infinity, decimals: Infinity } : digitsOf(former);

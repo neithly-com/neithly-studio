@@ -229,6 +229,9 @@ describe("the page that fixes the migrations Dev would refuse", () => {
       },
     });
     await expect.element(screen.getByText(/aucune correction ne règle/), SOON).toBeVisible();
+    // A statement fails, not a column: no « 0 colonne dans 0 table » (R9).
+    await expect.element(screen.getByText(/aucune colonne ne la bloque/), SOON).toBeVisible();
+    expect(screen.getByText(/0 colonne/).query()).toBeNull();
     expect(screen.getByRole("button", { name: "Enregistrer les corrections" }).query()).toBeNull();
     await expect
       .element(screen.getByRole("button", { name: "Annuler la migration" }))
