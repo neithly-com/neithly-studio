@@ -681,13 +681,11 @@ describe("adding a module to a project", () => {
   });
 
   it("says what it plugs into, and among which extensions of the application", async () => {
-    const label = { en: "NestJS module", fr: "module NestJS" };
-    const note = { en: "can change anything", fr: "peut tout modifier" };
     const hooks = [
-      { at: "a.b@1", label, note: null, before: [], after: [] },
-      { at: "a.c@1", label, note, before: [], after: [] },
-      { at: "a.d@1", label, note: null, before: [], after: ["Stripe", "GitHub Auth"] },
-      { at: "a.e@1", label, note, before: ["Basic Auth"], after: ["Stripe"] },
+      { at: "api.request@1", before: [], after: ["Stripe", "GitHub Auth"] },
+      { at: "nestjs.imports@1", before: ["Basic Auth"], after: ["Stripe"] },
+      // Of an API newer than the console.
+      { at: "api.later@1", before: [], after: [] },
     ];
     worker.use(
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
@@ -708,7 +706,7 @@ describe("adding a module to a project", () => {
     await expect
       .element(
         dialog.getByText(
-          "module NestJS, module NestJS (peut tout modifier), module NestJS (avant Stripe, GitHub Auth), module NestJS (peut tout modifier, après Basic Auth, avant Stripe)",
+          "chaque requête de l'API (avant Stripe, GitHub Auth), module NestJS (peut tout modifier dans l'API, après Basic Auth, avant Stripe), api.later@1",
         ),
       )
       .toBeVisible();

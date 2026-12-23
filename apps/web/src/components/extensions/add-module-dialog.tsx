@@ -41,6 +41,21 @@ type Settings = Record<string, boolean | string>;
 /** What the person renamed of the tables, by the name the module gives them. */
 type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
 
+/**
+ * What each hook point lets an extension do, and what to know of it before accepting it (ADR 0076).
+ * One that is not here, of a newer API, is said by its name.
+ */
+const HOOK_POINT_TEXTS = {
+  "nestjs.imports@1": {
+    label: "add.hookPoints.nestjsModule",
+    note: "add.hookPoints.nestjsModuleNote",
+  },
+  "api.request@1": { label: "add.hookPoints.apiRequest", note: undefined },
+} as const;
+
+const textsOf = (at: string) =>
+  at in HOOK_POINT_TEXTS ? HOOK_POINT_TEXTS[at as keyof typeof HOOK_POINT_TEXTS] : undefined;
+
 /** The settings of a module at their defaults: what the plan is before the person picks. */
 const defaultsOf = (extension: ExtensionItem): Settings =>
   Object.fromEntries(extension.planSettings.map((setting) => [setting.name, setting.default]));
@@ -450,8 +465,7 @@ function Preview({
   renames: Renames | undefined;
   onRename: (renames: Renames) => void;
 }) {
-  const { t, i18n } = useTranslation("extensions");
-  const french = i18n.language.startsWith("fr");
+  const { t } = useTranslation("extensions");
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the
   // last list the plan gave is kept, with the problems below it.
   const [known, setKnown] = useState(preview.renamable);
@@ -508,10 +522,11 @@ function Preview({
       <Listed
         title={t("add.hooks")}
         words
-        items={preview.hooks.map(({ label, note, before, after }) => {
-          const hook = french ? label.fr : label.en;
+        items={preview.hooks.map(({ at, before, after }) => {
+          const texts = textsOf(at);
+          const hook = texts ? t(texts.label) : at;
           const details = [
-            ...(note === null ? [] : [french ? note.fr : note.en]),
+            ...(texts?.note ? [t(texts.note)] : []),
             // Those that run before it: it comes after them.
             ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
             ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),

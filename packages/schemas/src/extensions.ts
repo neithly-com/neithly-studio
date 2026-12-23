@@ -295,13 +295,10 @@ export const extensionPreviewSchema = z.object({
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),
-  /** The hook points it plugs into (ADR 0076), in the words of whoever declares them. */
+  /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */
   hooks: z.array(
     z.object({
       at: z.string(),
-      label: z.object({ en: z.string(), fr: z.string() }),
-      /** What to know of it before accepting it. */
-      note: z.object({ en: z.string(), fr: z.string() }).nullable(),
       /** The names of the extensions that run there before it, and after it. */
       before: z.array(z.string()),
       after: z.array(z.string()),

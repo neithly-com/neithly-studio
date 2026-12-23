@@ -326,21 +326,17 @@ describe("adding a module to a project", () => {
     };
     const body = { branch: "main", apps: ["api"], settings: {} };
     const first = service(project);
-    const point = {
-      at: "nestjs.imports@1",
-      label: { en: "NestJS module", fr: "module NestJS" },
-      note: { en: "can change anything in the API", fr: "peut tout modifier dans l'API" },
-    };
+    const at = "nestjs.imports@1";
     expect(await first.extensions.preview("p", "alice--guard", body)).toMatchObject({
       problems: [],
-      hooks: [{ ...point, before: [], after: [] }],
+      hooks: [{ at, before: [], after: [] }],
     });
     await first.extensions.add("p", "alice--guard", body);
     const written = first.commits[0]!.changes.map(({ path, content }) => [path, content!]);
     const { extensions } = service({ ...project, ...Object.fromEntries(written) });
     expect(await extensions.preview("p", "alice--audit", body)).toMatchObject({
       problems: [],
-      hooks: [{ ...point, before: [], after: ["Guard"] }],
+      hooks: [{ at, before: [], after: ["Guard"] }],
     });
   });
 

@@ -149,6 +149,11 @@
     "hookDetails": "{{hook}} ({{details}})",
     "hookAfter": "after {{names}}",
     "hookBefore": "before {{names}}",
+    "hookPoints": {
+      "nestjsModule": "NestJS module",
+      "nestjsModuleNote": "can change anything in the API",
+      "apiRequest": "every request of the API"
+    },
     "tables": "Tables:",
     "routes": "Routes:",
     "env": "Variables:",

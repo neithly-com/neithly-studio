@@ -78,16 +78,13 @@ export type AppKind = {
  * A place of an application, or of the project, where an extension plugs in (ADR 0076): its name
  * and version, `api.routes@1`, and the operation of a plan that reaches it. What an extension relies
  * on there may gain an option; anything that could break one takes the next version, beside this.
+ * The console says what each one for `hook` lets an extension do (`add-module-dialog.tsx`).
  */
 export type HookPoint = {
   id: `${string}@${number}`;
   operation: "route" | "provider" | "node" | "table" | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
-  /** What is said of it before an extension that hooks into it is added. */
-  label?: { en: string; fr: string };
-  /** What to know of it before accepting it, said beside its label. */
-  note?: { en: string; fr: string };
   /** The first version of the tool that has it: what an extension that needs it asks for. */
   since?: string;
   /** What a file that hooks into it imports from the framework, in the catalog of the project. */
@@ -149,8 +146,6 @@ const nestjs: AppKind = {
     {
       id: "nestjs.imports@1",
       operation: "hook",
-      label: { en: "NestJS module", fr: "module NestJS" },
-      note: { en: "can change anything in the API", fr: "peut tout modifier dans l'API" },
       since: "2026.12.23",
       dependencies: ["@nestjs/common", "@nestjs/core"],
       tsconfig: "@repo/tsconfig/nest.json",
@@ -158,7 +153,6 @@ const nestjs: AppKind = {
     {
       id: "api.request@1",
       operation: "hook",
-      label: { en: "every request of the API", fr: "chaque requête de l'API" },
       since: "2026.12.23",
     },
   ],

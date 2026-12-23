@@ -4,7 +4,6 @@ import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
-import { hookPoint } from "@repo/extensions";
 import {
   type InstallResult,
   type LockedExtension,
@@ -142,8 +141,6 @@ export class ProjectExtensionsService {
       ),
       hooks: pluggedHooks(result.lock, slug).map(({ at, before, after }) => ({
         at,
-        label: hookPoint(at)?.label ?? { en: at, fr: at },
-        note: hookPoint(at)?.note ?? null,
         before: before.map((key) => this.nameOf(key)),
         after: after.map((key) => this.nameOf(key)),
       })),
