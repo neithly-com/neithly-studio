@@ -39,6 +39,7 @@ export function useCommitChecks({
   projectId,
   branch,
   files,
+  told,
   client,
   status,
   open,
@@ -46,6 +47,11 @@ export function useCommitChecks({
   projectId: string;
   branch: string;
   files: readonly Committed[];
+  /**
+   * The drafts of code of the branch, ticked or not, which the server reads the other files with:
+   * asked before it has them all, its answer would be of the committed file, and kept.
+   */
+  told: { state: "loading" | "read" | "failed"; stamp: string };
   client: LanguageServerClient | null | undefined;
   status: LanguageServerStatus | undefined;
   open: boolean;
@@ -54,11 +60,10 @@ export function useCommitChecks({
   const code = files.filter(
     (file) => typeof file.text === "string" && LANGUAGE_IDS[languageOf(file.path)] !== undefined,
   );
-  const ready = open && client != null && status === "ready";
-  const stamp = files.map((file) => file.updatedAt).join();
+  const ready = open && client != null && status === "ready" && told.state === "read";
   const asked = useQueries({
     queries: code.map((file) => ({
-      queryKey: ["type-errors", projectId, branch, file.path, stamp],
+      queryKey: ["type-errors", projectId, branch, file.path, told.stamp],
       queryFn: async () => {
         // The drafts just read are told to the server by an effect of the editor, which runs
         // after this one in the same commit of React.
@@ -107,7 +112,10 @@ export function useCommitChecks({
     if (files.some((file) => file.text === undefined)) return "checking";
     // Nothing TypeScript reads: never said without an error.
     if (code.length === 0) return "noCode";
-    if (status === "connecting" || status === "installing") return "checking";
+    if (told.state === "failed") return "unchecked";
+    if (status === "connecting" || status === "installing" || told.state === "loading") {
+      return "checking";
+    }
     if (!ready) return "unchecked";
     if (asked.some((query) => query.isPending)) return "checking";
     return asked.some((query) => query.data === null) ? "unchecked" : "checked";

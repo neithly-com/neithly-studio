@@ -47,13 +47,14 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
 import { Textarea } from "#src/components/ui/textarea";
+import { LANGUAGE_IDS } from "#src/components/use-language-server";
 import { i18n } from "#src/i18n/i18n";
 import { readApplicationsAgain } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { changeGroups } from "#src/lib/editor/change-groups";
 import { type DiffLine, diffLines } from "#src/lib/editor/diff";
 import { draftQueue } from "#src/lib/editor/draft-queue";
-import { fileName, folderOf } from "#src/lib/editor/files";
+import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
 import type { LanguageServerClient, LanguageServerStatus } from "#src/lib/editor/language-server";
 import { sizeOf, listOf } from "#src/lib/format";
 import { versionsHelpLink } from "#src/lib/links";
@@ -227,6 +228,14 @@ export function ChangesDialog({
     return made ? { state: "diff", ...made } : { state: "loading" };
   });
 
+  // The drafts of code as `useDraftsInServer` tells them to TypeScript.
+  const imported = drafts.drafts.flatMap((draft, position) =>
+    LANGUAGE_IDS[languageOf(draft.path)] !== undefined &&
+    draft.encoding === "utf-8" &&
+    draft.kind !== "deleted"
+      ? [draftTexts[position]!]
+      : [],
+  );
   const checks = useCommitChecks({
     projectId: project.id,
     branch,
@@ -236,6 +245,18 @@ export function ChangesDialog({
       const text = read?.encoding === "base64" ? null : read?.content;
       return [{ path: draft.path, text, updatedAt: draft.updatedAt }];
     }),
+    told: {
+      state: imported.some((query) => query.data === undefined && query.isError)
+        ? "failed"
+        : imported.some((query) => query.data === undefined)
+          ? "loading"
+          : "read",
+      stamp: [
+        drafts.head,
+        ...drafts.drafts.map((draft) => `${draft.path}@${draft.updatedAt}`),
+        ...imported.map((query) => query.data?.updatedAt),
+      ].join(),
+    },
     client: languageServer,
     status: typeStatus,
     open,
@@ -260,8 +281,19 @@ export function ChangesDialog({
     });
   const show = (path: string | undefined) => {
     setSelected(path);
-    const group = groups.find(({ files }) => files.some(({ item }) => item.path === path));
-    if (group) openFolders([group.folder], true);
+    const holds = (file: string | undefined) =>
+      groups.find(({ files }) => files.some(({ item }) => item.path === file))?.folder;
+    // The folder left stays as it was: open only for the file shown, it would fold under the
+    // pointer.
+    const left = holds(shown?.path);
+    const next = holds(path);
+    openFolders(
+      [
+        ...(left !== undefined && isOpen(left) ? [left] : []),
+        ...(next === undefined ? [] : [next]),
+      ],
+      true,
+    );
   };
 
   // The files left out that those checked cannot do without: a new one they import, or one that
@@ -506,7 +538,7 @@ export function ChangesDialog({
           isOpen={isOpen}
           onOpen={openFolders}
           shown={shown?.path}
-          onShow={setSelected}
+          onShow={show}
           isChecked={(path) => checked.some((draft) => draft.path === path)}
           onCheck={(path, on) =>
             setUnchecked((current) => {

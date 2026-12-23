@@ -545,6 +545,87 @@ describe("the language server in the editor", () => {
     expect(message.element().getBoundingClientRect().top).toBe(top);
   });
 
+  describe("the checks of the files of a commit", () => {
+    const stamped = {
+      encoding: "utf-8",
+      base: HEAD,
+      baseSha: "a".repeat(40),
+      updatedAt: "2026-12-13T10:00:00.000Z",
+    };
+    /** A commit of one file no pane ever showed, its draft read once `held` lets go. */
+    const commitOf = (path: string, content: string, held?: Promise<void>) =>
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [{ ...stamped, path, kind: "modified", stale: false, conflicted: false }],
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", async () => {
+          await held;
+          return HttpResponse.json({ ...stamped, path, branch: "main", content });
+        }),
+      );
+    const opened = async () => {
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 1" }).click();
+      return screen.getByRole("dialog", { name: "Changements sur main" });
+    };
+
+    it("asks a file never opened, once its draft is told to TypeScript", async () => {
+      let release = () => {};
+      commitOf(
+        "apps/api/src/main.ts",
+        'const count: number = "trois";\n',
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      );
+      // The server reads what it was last told: nothing of the draft while it is not read.
+      text = "";
+      const dialog = await opened();
+      await expect.element(dialog.getByText("Vérification de TypeScript…")).toBeVisible();
+      expect(received.filter((message) => message.method === "textDocument/diagnostic")).toEqual(
+        [],
+      );
+      release();
+      await expect
+        .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
+        .toMatchTextContent(/^main\.ts:1 /);
+    });
+
+    it("recalls the warnings of the editor, by file", async () => {
+      commitOf(
+        "apps/api/src/billing/billing.workflow.ts",
+        `export const billing = defineWorkflow({
+  name: "billing",
+  trigger: orderPaid,
+  concurrency: { key: (input) => input.orderId, limit: 1 },
+  run: async ({ step, input }) => {
+    await step("send", () => sendInvoice(input));
+  },
+});
+`,
+      );
+      const dialog = await opened();
+      await expect.element(dialog.getByText(/avertissement/)).toBeVisible();
+      await expect
+        .element(dialog.getByRole("button", { name: "billing.workflow.ts" }))
+        .toBeVisible();
+    });
+
+    it("never says there is no error when TypeScript does not start", async () => {
+      closeWith = 4500;
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
+        .toBeVisible();
+      await expect.element(dialog.getByText(/Aucune erreur/)).not.toBeInTheDocument();
+    });
+  });
+
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,
   // what TypeScript said under it.
   it("shows what the project's linter flags, with the fix it offers (#502)", async () => {
