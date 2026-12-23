@@ -492,11 +492,15 @@
     "headers": "Headers",
     "body": "Body",
     "inCode": "Its options are written in code: <code>{{code}}</code>. Change them in the Code view.",
+    "mode": "Where the call goes",
+    "modeApplication": "Project application",
+    "modeExternal": "External address",
+    "route": "Route",
+    "routeByHand": "Write another path…",
+    "parameter": "Value of :{{name}}",
     "application": "Application",
     "applicationRequired": "Required: the application this call goes to.",
-    "outside": "Another address (outside service)",
-    "path": "Path",
-    "applicationHint": "The address comes from {{variable}}: the tool sets it for Dev; for Staging and Production, you set it where you host them."
+    "path": "Path"
   },
   "whole": {
     "asJson": "{{name}} in JSON",

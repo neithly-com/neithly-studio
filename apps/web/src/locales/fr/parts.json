@@ -499,11 +499,15 @@
     "headers": "En-têtes",
     "body": "Corps",
     "inCode": "Ses options sont écrites en code : <code>{{code}}</code>. Modifiez-les dans la vue Code.",
+    "mode": "Où part l'appel",
+    "modeApplication": "Application du projet",
+    "modeExternal": "Adresse externe",
+    "route": "Route",
+    "routeByHand": "Écrire un autre chemin…",
+    "parameter": "Valeur de :{{name}}",
     "application": "Application",
     "applicationRequired": "Obligatoire : l'application que cet appel joint.",
-    "outside": "Autre adresse (service extérieur)",
-    "path": "Chemin",
-    "applicationHint": "L'adresse vient de {{variable}} : l'outil la donne à Dev ; en Staging et en Production, c'est à vous de la régler là où vous les hébergez."
+    "path": "Chemin"
   },
   "whole": {
     "asJson": "{{name}} en JSON",

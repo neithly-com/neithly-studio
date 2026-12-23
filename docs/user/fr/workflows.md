@@ -64,9 +64,14 @@ ne change, et un appel HTTP sans adresse. Un run qui tourne quand même est coup
 
 ### Appeler un service
 
-Le tiroir d'un **Appel HTTP** choisit l'**Application** du projet qu'il joint, puis le **Chemin** :
-l'adresse est lue dans la variable `APP_URL_<SLUG>`, que l'outil donne à Dev et que vous réglez là où
-vous hébergez Staging et Production. **Autre adresse** prend n'importe quelle adresse. Une route de
+Le tiroir d'un **Appel HTTP** a deux modes. **Application du projet** choisit l'**Application**
+qu'il joint, puis une **Route** parmi celles que répondent les workflows de cette application : la
+route donne la méthode, et une route à paramètre (`/invoices/:id`) en demande la valeur. Une
+application dont les routes ne sont pas lues, ou **Écrire un autre chemin…**, demande la méthode et le
+**Chemin**. L'adresse est lue dans la variable `APP_URL_<SLUG>`, que l'outil donne à Dev et que vous
+réglez là où vous hébergez Staging et Production. Une route supprimée ou changée depuis l'écriture de
+l'appel s'affiche telle qu'elle est écrite, sans avertissement : l'appel échoue en 404 à l'exécution.
+**Adresse externe** prend n'importe quelle adresse et une méthode, et ne vérifie rien. Une route de
 l'autre application réservée aux applications demande aussi leur secret, ajouté dans le code
 (`appsHeaders()`). **Nouvel essai** dit combien de fois l'appel est fait : seulement si le serveur est
 en panne ou ne répond pas, jamais sur une erreur 404 ou 422.
