@@ -2972,6 +2972,18 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
+   * The commits the remote has that the project does not, by branch, without the lock: it moves no
+   * branch, it only reads the remote into refs of its own.
+   */
+  async remoteAhead(projectId: string, token: string | undefined) {
+    const { repository } = await this.repository(projectId);
+    if ((await repository.remoteUrl()) === null) {
+      throw new Conflict("This project has no remote repository", "no_remote");
+    }
+    return { branches: await repository.remoteAhead(this.auth(token)) };
+  }
+
+  /**
    * Links a remote to a project that had none: the remote must be empty, and gets every branch. It
    * is the project's once it has them, as a page may read the project meanwhile.
    */

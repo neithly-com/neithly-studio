@@ -202,6 +202,57 @@ describe("a branch that never left the first commit", () => {
   });
 });
 
+describe("the commits a remote has that the repository does not", () => {
+  const AUTH = { askpass: "", token: undefined };
+  let remote: string;
+  let local: string;
+  const localGit: Git = (args, options = {}) =>
+    runCommand("git", [...gitPrefix(local), ...args], { cwd: root, timeoutMs: 30_000, ...options });
+
+  beforeAll(async () => {
+    remote = join(root, "remote.git");
+    local = join(root, "local.git");
+    for (const path of [remote, local]) {
+      await runCommand("git", ["init", "--bare", "--initial-branch=main", path], {
+        cwd: root,
+        timeoutMs: 30_000,
+      });
+    }
+    // The remote and the repository start from the same two branches.
+    await git(["push", remote, `${head}:refs/heads/main`, `${head}:refs/heads/side`]);
+    await localGit(["remote", "add", "origin", remote]);
+    await localGit(["fetch", "--no-tags", "origin", "+refs/heads/*:refs/heads/*"]);
+  });
+
+  it("counts, by branch, the commits someone pushed from outside, and moves no branch here", async () => {
+    // Two commits on `main` of the remote, none on `side`.
+    await git(["update-ref", "refs/heads/ahead", head]);
+    await commitEntries("ahead", [{ path: "one.txt", content: "1\n" }]);
+    const second = await commitEntries("ahead", [{ path: "two.txt", content: "2\n" }]);
+    await git(["push", remote, `${second}:refs/heads/main`]);
+
+    const repository = new Repository(local, localGit);
+    expect(await repository.remoteAhead(AUTH)).toEqual([{ name: "main", ahead: 2 }]);
+    // Read, not fetched: the branch is where it was.
+    expect(await new Repository(local, localGit).head("main")).toBe(head);
+  });
+
+  it("says nothing of a branch the remote has not moved, nor of one only the remote has", async () => {
+    await git(["push", remote, `${head}:refs/heads/only-remote`]);
+    const names = (await new Repository(local, localGit).remoteAhead(AUTH)).map(({ name }) => name);
+    expect(names).not.toContain("side");
+    expect(names).not.toContain("only-remote");
+  });
+
+  it("fails as a remote does when it does not answer", async () => {
+    await localGit(["remote", "set-url", "origin", join(root, "nowhere.git")]);
+    await expect(new Repository(local, localGit).remoteAhead(AUTH)).rejects.toMatchObject({
+      reason: "unreachable",
+    });
+    await localGit(["remote", "set-url", "origin", remote]);
+  });
+});
+
 // « Télécharger le code » of a project with no remote: no clone can get its code.
 describe("the archive of a branch", () => {
   it("is a zip of the files of its head, each under the folder asked", async () => {

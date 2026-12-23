@@ -1321,6 +1321,38 @@ export class Repository {
     }
   }
 
+  /**
+   * The commits the remote has that this repository does not, by branch: what someone pushed from
+   * outside the tool. The branches of the remote are read into `refs/remote-heads`, a place of their
+   * own, so that no branch of the project moves and Dev does not deploy: the fetch of the page does
+   * that. Only the branches that are on both sides and behind the remote are listed.
+   */
+  async remoteAhead(auth: RemoteAuth) {
+    try {
+      await this.git(
+        ["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/remote-heads/*"],
+        { env: authEnv(auth) },
+      );
+    } catch (error) {
+      remoteFailure(error);
+    }
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--format=%(refname:strip=2) %(objectname)",
+      "refs/remote-heads",
+    ]);
+    const ahead: { name: string; ahead: number }[] = [];
+    for (const line of stdout.toString().split("\n").filter(Boolean)) {
+      const [name, remote] = line.split(" ") as [string, string];
+      const local = await this.head(name);
+      if (!local || local === remote) continue;
+      const { stdout: count } = await this.git(["rev-list", "--count", `${local}..${remote}`]);
+      const behind = Number(count.toString().trim());
+      if (behind > 0) ahead.push({ name, ahead: behind });
+    }
+    return ahead;
+  }
+
   async fetch(auth: RemoteAuth) {
     try {
       await this.git(["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/heads/*"], {
