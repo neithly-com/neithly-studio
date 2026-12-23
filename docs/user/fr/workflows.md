@@ -121,8 +121,6 @@ Dans l'onglet **Réglages** d'un workflow HTTP, changer la **Méthode** ou le **
 
 Un ajout, une mise à jour et une suppression proposent **Champs rendus** : les colonnes de la ligne que l'étape rend aux suivantes. Sans aucune colonne choisie, l'étape ne rend rien.
 
-Supprimer une étape ne demande rien : un message **Annuler** reste 8 secondes et la remet.
-
 ## Ce qu'une route refuse
 
 Une route répond 400 à une entrée non valide, et à un corps avec un champ qu'elle ne prend pas : un

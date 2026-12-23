@@ -1,8 +1,8 @@
 # Working with an AI assistant
 
 The tool has an MCP server, `neithly-studio-mcp`, that lets an AI assistant (Claude, the agent of your
-editor) read your projects: their applications, workflows, routes, runs and logs. It only reads,
-with the rights of the account you give it. By default it writes nothing.
+editor) read your projects: their applications, workflows, routes, runs and logs. By default it only reads,
+with the rights of the account you give it.
 
 ## What the assistant can read
 

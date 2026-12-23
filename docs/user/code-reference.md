@@ -61,7 +61,7 @@ The secret travels in the `x-apps-secret` header, which is never logged.
 
 ## Who can call a route
 
-A route that a workflow answers is public until you protect it: choose **Protected by the key** in its **Access** ([who may call a route](access.md)). In the code, that is `@ForKey()` on the method of the controller that runs the workflow.
+A new route of a workflow is created **Protected by the key**; its **Access** changes it ([who may call a route](access.md)). In the code, the key is `@ForKey()` on the method of the controller that runs the workflow.
 A protected route answers only a caller that sends the key of the API (`API_KEY`) in the `x-api-key` header, and refuses the others with a 401. Keep it apart from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`, a protected route refuses every call. A route can also ask for a [signed-in user](access.md).
 
 A route written by hand in a workflow also needs its method in the application's controller: without
