@@ -13,7 +13,7 @@ import { cn } from "#src/lib/utils";
 // cross turns it off, and the « + » lists those that can be turned on.
 
 export interface ColumnOption {
-  key: "optional" | "unique" | "private" | "array";
+  key: "optional" | "unique" | "ignoreCase" | "private" | "array";
   label: string;
   on: boolean;
   /** Why it cannot be turned on beside those that are, in a few words. */

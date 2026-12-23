@@ -426,6 +426,32 @@ describe("the form of a table", () => {
       .toBeVisible();
   });
 
+  it("offers Ignore letter case on a unique text, written as a uniqueness over lower() (#1284)", async () => {
+    const screen = await renderApp(editor);
+    const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
+    // Not before it is unique: listed, and said so.
+    await columns.getByRole("button", { name: "Ajouter une option à nom" }).click(SOON);
+    await expect
+      .element(page.getByRole("menuitem", { name: /Ignorer la casse/ }))
+      .toHaveAttribute("data-disabled");
+    await userEvent.keyboard("{Escape}");
+    await addOption(columns, "nom", "Unique");
+    await expect.poll(() => formats.at(-1), SOON).toContain("nom: text().notNull().unique(),");
+    await addOption(columns, "nom", "Ignorer la casse");
+    await expect.poll(() => formats.at(-1), SOON).toContain("lower(");
+    expect(formats.at(-1)).not.toContain("nom: text().notNull().unique(),");
+    await expect.element(cross(columns, "nom", "Ignorer la casse"), SOON).toBeVisible();
+    // The cross of Ignore letter case alone gives back a plain `.unique()`.
+    await cross(columns, "nom", "Ignorer la casse").click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("nom: text().notNull().unique(),");
+    expect(formats.at(-1)).not.toContain("lower(");
+    await addOption(columns, "nom", "Ignorer la casse");
+    await expect.poll(() => formats.at(-1), SOON).toContain("lower(");
+    // Taking Unique off takes the uniqueness that ignores case with it.
+    await cross(columns, "nom", "Unique").click();
+    await expect.poll(() => formats.at(-1), SOON).not.toContain("lower(");
+  });
+
   it("makes a column optional or required, and takes one off", async () => {
     const screen = await renderApp(editor);
     const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });

@@ -63,6 +63,8 @@ export interface ColumnRow {
   array: boolean;
   /** No two rows hold the same value. */
   unique: boolean;
+  /** With `unique`, on a text: `Ann` and `ann` are the same value. */
+  ignoreCase: boolean;
   /** What deleting the row a relation points at does; none: it is refused. */
   onDelete: OnDelete | "";
 }
@@ -78,6 +80,7 @@ export const emptyColumnRow = (id: number): ColumnRow => ({
   references: "",
   array: false,
   unique: false,
+  ignoreCase: false,
   onDelete: "",
 });
 
@@ -96,6 +99,7 @@ export function columnOfRow(row: ColumnRow, tables: readonly TableReference[]): 
     if (row.onDelete !== "") column.onDelete = row.onDelete;
   }
   if (row.unique) column.unique = true;
+  if (row.unique && row.ignoreCase && row.type === "string" && !row.array) column.ignoreCase = true;
   return column;
 }
 
@@ -315,6 +319,16 @@ function ColumnRowFields({
       on: row.unique,
       unavailable: row.array ? t("options.notWithList") : undefined,
     },
+    ...(row.type === "string" && !row.array
+      ? [
+          {
+            key: "ignoreCase" as const,
+            label: t("options.ignoreCase"),
+            on: row.unique && row.ignoreCase,
+            unavailable: row.unique ? undefined : t("options.onlyWithUnique"),
+          },
+        ]
+      : []),
     ...(row.type === "relation"
       ? []
       : [
@@ -430,7 +444,9 @@ function ColumnRowFields({
                 optional: on,
                 ...(!on && row.onDelete === "set null" ? { onDelete: "" } : {}),
               });
-            } else if (option === "unique") onChange({ unique: on });
+            } else if (option === "unique")
+              onChange({ unique: on, ...(on ? {} : { ignoreCase: false }) });
+            else if (option === "ignoreCase") onChange({ ignoreCase: on });
             else if (option === "array") onChange({ array: on, ...(on ? { default: "" } : {}) });
           }}
         />
