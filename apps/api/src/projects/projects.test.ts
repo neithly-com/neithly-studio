@@ -60,6 +60,7 @@ import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { environmentBinding } from "#src/projects/environments/environment-key";
+import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { FakeExecutor } from "#src/projects/repository/executor.fixture";
@@ -2780,8 +2781,11 @@ describe("the projects of the platform and their environments", () => {
       return { projectId: body.id as string, environmentId, idOf };
     }
 
+    let secrets: { mockResolvedValue: (value: Map<string, Set<string>>) => unknown };
     beforeEach(() => {
       app.get(EnvironmentHealthService).forget();
+      // No executor here: the code of the environments holds no secret column, but for the test of them.
+      secrets = vi.spyOn(app.get(SecretColumnsService), "of").mockResolvedValue(new Map());
     });
 
     it("says how each application answers, and splits the runs between them by their workflows", async () => {
@@ -3290,6 +3294,33 @@ describe("the projects of the platform and their environments", () => {
         const refused = await api().get(`${orders}?${query}`).expect(403);
         expect(refused.body.problem).toBe("private_column");
       }
+    });
+
+    it("never gives anybody what a secret column of a module holds, in a page, a write or the tables", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}`;
+      // The signed-in account of the tests is an admin: the strictest rule is the one under test.
+      secrets.mockResolvedValue(new Map([["orders", new Set(["status"])]]));
+      rows.rows[0]!.status = "paid";
+      onTestFinished(() => void delete rows.rows[0]!.status);
+
+      const page = await api().get(`${base}/tables/orders/rows`).expect(200);
+      expect(page.body.rows).toEqual([{ id: RUN, product_id: null }]);
+      const described = await api().get(`${base}/tables`).expect(200);
+      expect(
+        described.body.tables[0].columns.find(
+          (column: { name: string }) => column.name === "status",
+        ).private,
+      ).toBe(true);
+      const added = await api()
+        .post(`${base}/tables/orders/rows`)
+        .send({ values: { quantity: 2, status: "paid" } })
+        .expect(201);
+      expect(added.body.row).not.toHaveProperty("status");
+      const refused = await api().get(`${base}/tables/orders/rows?sort=status`).expect(403);
+      expect(refused.body.problem).toBe("private_column");
     });
 
     it("relays a row added, changed or deleted, its body as it is, each sent once", async () => {

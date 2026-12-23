@@ -43,6 +43,11 @@ const lockedExtension = z.object({
       default: z.string().nullable().optional(),
     }),
   ),
+  /**
+   * The secret columns of its tables, as its manifest says (file of the table → keys of the
+   * columns). Absent in a lock written before: see `secretColumnsOf`.
+   */
+  secretColumns: z.record(z.string(), z.array(z.string())).optional(),
   routes: z.array(z.object({ method: z.string(), path: z.string(), file: z.string() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string(), file: z.string() })),
   nodes: z.array(z.object({ file: z.string(), category: z.string() })),
@@ -72,7 +77,11 @@ export const lockSchema = z.object({
   kept: z
     .record(
       z.string(),
-      z.object({ tables: z.array(z.object({ name: z.string(), file: z.string() })) }),
+      z.object({
+        tables: z.array(z.object({ name: z.string(), file: z.string() })),
+        /** Its secret columns when it went, kept with the tables: the rows are still there. */
+        secretColumns: z.record(z.string(), z.array(z.string())).optional(),
+      }),
     )
     .optional(),
 });

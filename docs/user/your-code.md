@@ -47,4 +47,8 @@ from `@repo/db` (`../private-column` inside `packages/db`; a module takes it fro
 password_hash: privateColumn(text().notNull()),
 ```
 
-The Database page hides it by default. A reader of the tool is never given what it holds. For everyone else, and for your own routes, it is a way of display, not of protection: the column is still read, written and exported as any other (an API route decides who sees it). In the form view of a table, the **Private** option writes or takes off the `privateColumn(…)` for you.
+The Database page hides it by default. A reader of the tool is never given what it holds. (The password hash of Basic Auth is stronger still: see **Secret columns** below.) For everyone else, and for your own routes, it is a way of display, not of protection: the column is still read, written and exported as any other (an API route decides who sees it). In the form view of a table, the **Private** option writes or takes off the `privateColumn(…)` for you.
+
+### Secret columns of a module
+
+A module can name the columns of its tables that nobody may read through the tool, whatever their role: the Database page, the API of the tool, the rows a write answers with and the MCP never give them, and any sort or filter on them is refused. The password hash of Basic Auth is one. The manifest says them, by the file of the table and the key of each column (`"secretColumns": { "src/users.table.ts": ["passwordHash"] }`), and the lock of the project keeps them, so that a project that added the module before this rule is protected without adding it again. Your own routes and workflows still read the column: only the tool is kept from it.

@@ -12,7 +12,8 @@
     "./plan": "./src/plan.ts",
     "./apply": "./src/apply.ts",
     "./build": "./src/build.ts",
-    "./check": "./src/check.ts"
+    "./check": "./src/check.ts",
+    "./secret-columns": "./src/secret-columns.ts"
   },
   "scripts": {
     "lint": "oxlint",
