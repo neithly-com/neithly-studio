@@ -14,6 +14,8 @@ Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisi
 
 - **Cliquez** sur un nœud pour ouvrir son tiroir, **clic droit** pour **Ouvrir**, **Renommer**, **Voir dans le code** ou **Supprimer**.
 - Une marque rouge ou orange signale une erreur ou un avertissement ; la barre du haut compte ceux de toute la branche, et certains ont un bouton qui les corrige.
+- Renommer une étape la renomme partout où elle est lue (les valeurs, les conditions, la liste d'un **Pour chaque**, le retour). Changer la **Table** d'une étape nommée d'après sa table la renomme aussi ; un nom que vous avez écrit vous-même ne bouge pas.
+- Une étape dans un **Pour chaque** peut lire l'élément courant de la boucle, avec l'entrée et les étapes précédentes.
 - Une étape a un champ **Documentation**, gardé en commentaires `//` au-dessus d'elle dans le code.
 
 Quand une modification est refusée, l'outil dit pourquoi : le plus souvent un nom déjà pris, une valeur utilisée plus bas, ou du code qui n'existe que dans la vue Code.

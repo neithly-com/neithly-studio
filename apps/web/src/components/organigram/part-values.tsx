@@ -39,7 +39,11 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import type { KnownEvent, KnownWorkflow } from "#src/components/organigram/add-part-menu";
+import {
+  rowOf,
+  type KnownEvent,
+  type KnownWorkflow,
+} from "#src/components/organigram/add-part-menu";
 import { canBeAForm, ConditionForm } from "#src/components/organigram/condition-form";
 import {
   ANY_FIELD,
@@ -3920,12 +3924,15 @@ function KeptFields({
  */
 function TableChoice({
   database,
+  stepKey,
   tables,
   part,
   disabled,
   onEdit,
 }: {
   database: DbOperation;
+  /** The name of the step: one it was given from its table follows the table. */
+  stepKey: string;
   tables: readonly KnownTable[] | undefined;
   part: PartAt;
   disabled: boolean;
@@ -3962,10 +3969,26 @@ function TableChoice({
           table: { local: next.local, from: next.from },
           name: next.name,
           columns: next.columns,
+          ...renamedFor(database, stepKey, table, next.name),
         });
       }}
     />
   );
+}
+
+/**
+ * The name a step takes with its new table, when it bears the one it was given from the old one
+ * (`order` or `order2` for a read of `orders`, `orderList` for its rows): a name the person wrote
+ * stays as it is.
+ */
+export function renamedFor(database: DbOperation, key: string, from: string, to: string) {
+  if (database.operation !== "read" && database.operation !== "list") return {};
+  const suffix = database.operation === "list" ? "List" : "";
+  const before = `${rowOf(from) ?? "row"}${suffix}`;
+  const after = `${rowOf(to) ?? "row"}${suffix}`;
+  if (!new RegExp(`^${before.replaceAll(/\W/g, "\\$&")}\\d*$`).test(key) || before === after)
+    return {};
+  return { rename: after };
 }
 
 /**
@@ -4512,6 +4535,7 @@ export function PartValues({
           {node.database && (
             <TableChoice
               database={node.database}
+              stepKey={node.key}
               tables={context.tables}
               part={part}
               disabled={disabled || readOnly}
