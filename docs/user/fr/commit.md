@@ -46,6 +46,7 @@ Dans le menu des branches au-dessus des fichiers :
 1. Dans le menu des branches, choisissez **Fusionner dans une autre branche…** puis la cible. La fenêtre propose la branche de Dev ; depuis celle-ci, celle de Staging ; sinon la branche par défaut.
 2. La fenêtre dit ce qu'elle va faire (avance rapide, commit de fusion, rien) et combien de commits elle apporte.
 3. Si les deux branches ont changé les mêmes fichiers, **Régler les conflits** : gardez un côté ou écrivez le texte. C'est enregistré en un commit.
-4. Fusionnez. Pour la branche protégée d'un environnement, tapez le nom de l'environnement. Un avis dit quand la fusion est faite.
+4. Si les dernières vérifications de la branche ont échoué, ou si une migration ne s'applique pas, un bloc ambre le dit et le bouton devient **Fusionner quand même** : c'est un avertissement, la fusion reste à vous.
+5. Fusionnez. Pour la branche protégée d'un environnement, tapez le nom de l'environnement. Un avis dit quand la fusion est faite.
 
 Avec un dépôt distant, l'outil récupère d'abord les branches et pousse le résultat. Si une branche a bougé entre-temps, la fusion est refusée et vous vérifiez de nouveau.

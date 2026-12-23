@@ -46,6 +46,7 @@ In the branch menu above the files:
 1. In the branch menu, choose **Merge into another branch…** and pick the target. The dialog proposes Dev's branch; from that branch, Staging's; otherwise the default branch.
 2. The dialog says what it will do (fast-forward, merge commit, nothing) and how many commits it brings.
 3. If both branches changed the same files, **Settle the conflicts**: keep one side or write the text. It is saved as one commit.
-4. Merge. For the protected branch of an environment, type the name of the environment. A notice says once the merge is done.
+4. If the last checks of the branch failed, or a migration does not apply, an amber block says so and the button reads **Merge anyway**: it is a warning, the merge stays yours.
+5. Merge. For the protected branch of an environment, type the name of the environment. A notice says once the merge is done.
 
 With a remote, the tool fetches first and pushes the result. If a branch moved meanwhile, the merge is refused and you check again.
