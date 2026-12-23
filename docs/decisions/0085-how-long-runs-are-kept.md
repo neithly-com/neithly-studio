@@ -13,7 +13,7 @@ the app received and gave: names, emails, telephone numbers. The GDPR asks for a
 The engine deletes, every hour in its catch-up role, what has been over for `retentionDays`: finished
 runs with their steps, events, problems of route calls. 90 days by default, `0` keeps everything. A
 generated API reads it from `RUN_RETENTION_DAYS`. A run that is not over is never deleted, nor an
-event sent since the oldest of them started. Three partial indexes keep the deletion from reading
+event sent since the oldest of them started, or since a failed run still kept (it can be retried). Three partial indexes keep the deletion from reading
 whole tables once per row.
 
 It holds for the projects made before too, as soon as their code of the tool is updated: nothing was
@@ -38,6 +38,7 @@ flowchart LR
 
 - The statistics of the console go no further back than the duration.
 - A run older than the duration can no longer be retried or relaunched.
+- An idempotency key whose run is deleted can start a new run.
 - While an old run is not over, the events sent since it started stay.
 - Apps that share a database purge all of it: the shortest duration holds.
 - An existing project gets the indexes with the next migration of its database.

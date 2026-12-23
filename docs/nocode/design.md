@@ -497,8 +497,8 @@ async step<T>(id: string, fn: () => Promise<T>): Promise<T> {
 `emit`, journal of the run (inputs, outputs, duration and error of each step).
 
 **Put off:** parallel branches, sub-workflows, concurrency limits, cancellation, error-handling
-workflow, cron (BullMQ already handles it), versioning tools, purge of finished runs and old
-emissions (section 5). The handling of failures per step and per block is described in section 4.7.
+workflow, cron (BullMQ already handles it), versioning tools (section 5). Done since: the purge
+of finished runs and old emissions ([ADR 0085](../decisions/0085-how-long-runs-are-kept.md)). The handling of failures per step and per block is described in section 4.7.
 Done since: one run at a time per value (`oneAtATime`, ADR 0031),
 and starts on a schedule (ADR 0077).
 
@@ -783,8 +783,9 @@ the worker takes the run all the same, as long as its `wake_at` has not changed.
 
 - Cap the size of the step outputs (a few hundred KB): an output that is too large makes the step
   fail, without truncation, because the replay reads this value again.
-- Purge the finished runs and the old emissions, otherwise `steps` and `event_occurrences` grow
-  indefinitely.
+- The finished runs and the old emissions are purged after 90 days by default, or `steps` and
+  `event_occurrences` would grow indefinitely
+  ([ADR 0085](../decisions/0085-how-long-runs-are-kept.md)).
 
 ---
 

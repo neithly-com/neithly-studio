@@ -23,9 +23,12 @@ Le cookie de session est le seul, et l'outil en a besoin pour fonctionner.
 - **Runs et événements** : ce qu'un workflow a reçu et renvoyé est supprimé 90 jours après la fin du
   run. `RUN_RETENTION_DAYS`, une variable de chaque API, change la durée ; `0` garde tout. Un run qui
   n'est pas fini n'est jamais supprimé, ni un événement émis depuis le début du plus ancien d'entre
-  eux. Les applications qui partagent une base doivent dire la même durée : la plus courte
+  eux, ou depuis un run en échec encore gardé, qui peut être relancé. Les applications qui partagent une base doivent dire la même durée : la plus courte
   l'emporte. Les statistiques de la console ne remontent pas plus loin.
-- **Problèmes des appels de routes** : la même durée. Ils ne gardent jamais ce que l'appelant a envoyé.
+- **Problèmes des appels de routes** : la même durée. Ils gardent le statut et le message de l'erreur, qui peut citer ce
+  que l'appelant a envoyé.
+- **Clés d'idempotence** : la réponse d'un appel qui en envoie une est gardée 24 heures, pour la
+  rendre à nouveau. Une clé dont le run a été supprimé peut en lancer un nouveau.
 - **Comptes des extensions de connexion** : leurs lignes sont dans vos tables. Supprimez-en un depuis
   la [page de la base de données](tables.md).
 - **Journaux** : ce que votre application y écrit, gardé selon les réglages de son hébergement.

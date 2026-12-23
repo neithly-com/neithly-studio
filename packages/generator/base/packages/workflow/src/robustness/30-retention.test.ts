@@ -82,6 +82,40 @@ describe("how long runs are kept", () => {
     expect([await count("runs"), await count("event_occurrences")]).toEqual([1, 1]);
   });
 
+  it("keeps the events sent since a failed run it keeps, which may be retried", async () => {
+    await shipped();
+    await age(91);
+    await t.db.execute(
+      sql`update wf.event_occurrences set created_at = created_at + interval '1 hour'`,
+    );
+    await t.db.execute(sql`update wf.runs
+      set status = 'failed', finished_at = clock_timestamp(), trigger_occurrence_id = null`);
+
+    await purgeExpired(t.db, 90, 100);
+
+    expect([await count("runs"), await count("event_occurrences")]).toEqual([1, 1]);
+  });
+
+  it("keeps an old event that a run it keeps still holds", async () => {
+    await shipped();
+    await age(91);
+    await t.db.execute(sql`update wf.runs set finished_at = clock_timestamp()`);
+
+    await purgeExpired(t.db, 90, 100);
+
+    expect([await count("runs"), await count("event_occurrences")]).toEqual([1, 1]);
+  });
+
+  it("deletes the problems of calls after the duration", async () => {
+    await t.db.execute(sql`insert into wf.sync_failures (slug, at, status, message)
+      values ('ship', clock_timestamp() - interval '91 days', 500, 'old'),
+             ('ship', clock_timestamp(), 500, 'new')`);
+
+    await purgeExpired(t.db, 90, 100);
+
+    expect(await count("sync_failures")).toBe(1);
+  });
+
   it("says there is more when a pass reaches its limit", async () => {
     await shipped();
     await age(91);

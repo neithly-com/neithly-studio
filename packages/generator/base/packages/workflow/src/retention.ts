@@ -19,7 +19,7 @@ const rows = async (db: WorkflowDb, query: SQL) => {
  * personal data. Returns whether a kind reached the limit, so that another pass is worth it.
  *
  * A run that is not over is never deleted, nor any event sent since the oldest of them started: it
- * may still be the one it waits for. Every app of the database is purged, so the shortest duration
+ * may still be the one it waits for. A failed run still kept holds them too, as it can be retried. Every app of the database is purged, so the shortest duration
  * of those that share it is the one that holds.
  */
 export async function purgeExpired(db: WorkflowDb, days: number, limit: number) {
@@ -41,7 +41,8 @@ export async function purgeExpired(db: WorkflowDb, days: number, limit: number) 
         where o.created_at < ${cutoff} and o.dispatched_at is not null
           and not exists (select 1 from wf.runs r where r.trigger_occurrence_id = o.id)
           and o.created_at < coalesce(
-            (select min(created_at) from wf.runs where status in ${unfinished}), 'infinity')
+            (select min(created_at) from wf.runs where status in ${unfinished} or status = 'failed'),
+            'infinity')
         limit ${limit} for update skip locked)`,
     ),
     await rows(

@@ -22,10 +22,13 @@ The session cookie is the only one, and the tool needs it to work.
 - **Your tables**: what your application writes stays until it, or you, deletes it.
 - **Runs and events**: what a workflow received and gave is deleted 90 days after the run is over.
   `RUN_RETENTION_DAYS`, a variable of each API, changes the duration; `0` keeps everything. A run
-  that is not over is never deleted, nor an event sent since the oldest of them started. Applications
+  that is not over is never deleted, nor an event sent since the oldest of them started
+  or since a failed run still kept, which can be retried. Applications
   that share a database should say the same duration: the shortest one holds. The statistics of the
   console go no further back.
-- **Problems of route calls**: the same duration. They never keep what the caller sent.
+- **Problems of route calls**: the same duration. They keep the status and the message of the error, which may quote what the caller sent.
+- **Idempotency keys**: the answer of a call that sends one is kept 24 hours, to give it again. A key
+  whose run has been deleted can start a new one.
 - **Accounts of the sign-in extensions**: their rows are in your tables. Delete one in the
   [database page](tables.md).
 - **Logs**: what your application writes there, kept as its host is set.
