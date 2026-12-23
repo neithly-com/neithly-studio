@@ -10,7 +10,7 @@ L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions off
 
 ## Installer depuis le catalogue
 
-**Découvrir** liste le registre public `neithly-com/nocode-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
+**Découvrir** liste le registre public `neithly-com/neithly-studio-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
 
 1. Ouvrez une extension : ce qu'elle demande (tables, routes, variables, adresses), ses versions, ses captures et son README.
 2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.

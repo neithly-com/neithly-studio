@@ -11,7 +11,7 @@ import { refuse } from "#src/refusals";
 /** How long the index of the registry is kept before it is read again: it is rebuilt hourly. */
 export const MARKETPLACE_TTL = 15 * 60 * 1000;
 
-/** An extension of `index.json` as the registry writes it (neithly-com/nocode-registry). */
+/** An extension of `index.json` as the registry writes it (neithly-com/neithly-studio-registry). */
 const listedSchema = z.object({
   id: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
   key: z.string().regex(/^[a-z0-9-]+--[a-z0-9-]+$/),
