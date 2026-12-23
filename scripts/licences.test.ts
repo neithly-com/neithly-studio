@@ -16,6 +16,11 @@ describe("the licences distributed with the image", () => {
       "SPDX-License-Identifier: BSD-3-Clause",
     );
     expect(await read("docker/licenses/caddy.txt")).toContain("Apache License");
+    // Written by `node scripts/binary-licences.ts`, to run again with a new version.
+    expect(await read("docker/licenses/valkey-deps.txt")).toContain("compiled into Valkey 9.1.3.");
+    expect(await read("docker/licenses/caddy-modules.txt")).toContain(
+      "compiled into Caddy 2.11.7.",
+    );
     expect(dockerfile).toContain("COPY docker/licenses /app/licenses");
   });
 
