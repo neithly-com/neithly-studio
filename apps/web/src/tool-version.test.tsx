@@ -17,12 +17,12 @@ const release: ToolVersion = {
   version: "v2026.12.20",
   commit: RUNNING,
   channel: "main",
-  image: "ghcr.io/neithly-com/nocode-platform:latest",
+  image: "ghcr.io/neithly-com/neithly-studio:latest",
   check: "available",
   checkedAt: "2026-12-21T09:00:00.000Z",
   latest: {
     version: "v2026.12.21",
-    url: "https://github.com/neithly-com/nocode-platform/releases/tag/v2026.12.21",
+    url: "https://github.com/neithly-com/neithly-studio/releases/tag/v2026.12.21",
     publishedAt: "2026-12-21T08:00:00.000Z",
     notes: "### Features\n\n- **web**: a panel for updates (#666)",
     commits: [],
@@ -43,7 +43,7 @@ describe("the version of the tool", () => {
     await expect.element(section.getByText("Elle suit la branche main.")).toBeVisible();
     await expect.element(section.getByText(/a panel for updates/)).toBeVisible();
     await expect
-      .element(section.getByText(/docker pull ghcr\.io\/neithly-com\/nocode-platform:latest/))
+      .element(section.getByText(/docker pull ghcr\.io\/neithly-com\/neithly-studio:latest/))
       .toBeVisible();
     await expect
       .element(section.getByRole("link", { name: "v2026.12.21", exact: true }))
@@ -59,10 +59,10 @@ describe("the version of the tool", () => {
       ...release,
       version: "aaaaaaa",
       channel: "staging",
-      image: "ghcr.io/neithly-com/nocode-platform:staging",
+      image: "ghcr.io/neithly-com/neithly-studio:staging",
       latest: {
         version: "bbbbbbb",
-        url: "https://github.com/neithly-com/nocode-platform/compare/a...b",
+        url: "https://github.com/neithly-com/neithly-studio/compare/a...b",
         publishedAt: null,
         notes: null,
         commits: [
@@ -78,7 +78,7 @@ describe("the version of the tool", () => {
     await expect.element(section.getByText("fix(api): the last one")).toBeVisible();
     await expect.element(section.getByText("Et 23 de plus.")).toBeVisible();
     await expect
-      .element(section.getByText(/docker pull ghcr\.io\/neithly-com\/nocode-platform:staging/))
+      .element(section.getByText(/docker pull ghcr\.io\/neithly-com\/neithly-studio:staging/))
       .toBeVisible();
   });
 

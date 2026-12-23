@@ -2,7 +2,7 @@
   "id": "fastapi",
   "name": "FastAPI",
   "version": "1.0.0",
-  "description": "A Python API, for the tests: the real one is in neithly-com/nocode-platform-extensions.",
+  "description": "A Python API, for the tests: the real one is in neithly-com/neithly-studio-extensions.",
   "type": "app-kind",
   "appKind": {
     "family": "api",

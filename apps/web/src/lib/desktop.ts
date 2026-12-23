@@ -31,7 +31,7 @@ export function desktopLocal(): DesktopLocal | undefined {
 /** Whether the console runs in the desktop application: Local is there and nowhere else. */
 export const inDesktop = () => desktopLocal() !== undefined;
 
-const REPOSITORY = "neithly-com/nocode-platform";
+const REPOSITORY = "neithly-com/neithly-studio";
 
 /** The last release of the tool: where the installers are for an instance that follows `main`. */
 export const DESKTOP_APP_URL = `https://github.com/${REPOSITORY}/releases/latest`;

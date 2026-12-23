@@ -3,10 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "description": "The desktop application of the tool: the console in a window of its own",
-  "homepage": "https://github.com/neithly-com/nocode-platform",
+  "homepage": "https://github.com/neithly-com/neithly-studio",
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "author": "neithly-com",
-  "repository": "github:neithly-com/nocode-platform",
+  "repository": "github:neithly-com/neithly-studio",
   "type": "module",
   "main": "dist/main.cjs",
   "imports": {

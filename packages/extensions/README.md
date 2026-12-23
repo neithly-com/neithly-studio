@@ -56,4 +56,4 @@ extension (ADR 0036):
   manifest, what presents it (description, license, README, a 256 × 256 icon, a 1280 × 320
   banner), and for a module its plans against those `buildPlans` gives and its permissions.
 
-The official extensions live in `neithly-com/nocode-platform-extensions`, not here.
+The official extensions live in `neithly-com/neithly-studio-extensions`, not here.

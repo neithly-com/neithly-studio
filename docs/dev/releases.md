@@ -37,7 +37,7 @@ several merges at once.
 
 If that job fails before `staging` moved, promote by hand, with the command below. If it moved but
 something did not start (`ci.yml`, `image.yml`, `desktop.yml` or `project-status.yml`), start it by
-name: `gh api -X POST repos/neithly-com/nocode-platform/actions/workflows/<file>/dispatches -f ref=staging`.
+name: `gh api -X POST repos/neithly-com/neithly-studio/actions/workflows/<file>/dispatches -f ref=staging`.
 Running the job again works too, but only when no newer run of `dev` waits: it would take its place.
 
 ```bash
@@ -101,7 +101,7 @@ docker build -t neithly-studio .
 docker run --rm -p 127.0.0.1:8080:80 -v neithly-studio-try:/data neithly-studio
 ```
 
-`.github/workflows/image.yml` publishes it at `ghcr.io/neithly-com/nocode-platform` (ADR 0040): each
+`.github/workflows/image.yml` publishes it at `ghcr.io/neithly-com/neithly-studio` (ADR 0040): each
 release at its tag and at `latest` (called by `release.yml`), each push to `staging` and `dev` at
 the name of the branch. The build gets `TOOL_VERSION`, `TOOL_COMMIT` and `TOOL_CHANNEL`, which the API
 compares with GitHub to tell a newer version. An image built by hand has none.

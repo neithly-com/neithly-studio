@@ -55,7 +55,7 @@ describe("the version of the tool", () => {
       version: "v2026.12.20",
       commit: RUNNING,
       channel: "main",
-      image: "ghcr.io/neithly-com/nocode-platform:latest",
+      image: "ghcr.io/neithly-com/neithly-studio:latest",
       check: "available",
       checkedAt: new Date(0).toISOString(),
       latest: {
@@ -104,7 +104,7 @@ describe("the version of the tool", () => {
     const version = await service(image("staging", RUNNING.slice(0, 7)), get).read();
     expect(asked).toEqual([`compare/${RUNNING}...staging`]);
     expect(version).toMatchObject({
-      image: "ghcr.io/neithly-com/nocode-platform:staging",
+      image: "ghcr.io/neithly-com/neithly-studio:staging",
       check: "available",
       latest: {
         version: NEWER.slice(0, 7),

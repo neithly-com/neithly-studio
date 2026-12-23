@@ -17,7 +17,7 @@
   "noMatch": "Aucune extension ne correspond à ces filtres. <button>Effacer les filtres</button>",
   "none": {
     "title": "Aucune extension installée",
-    "text": "Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions."
+    "text": "Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/neithly-studio-extensions."
   },
   "loading": "Chargement des extensions…",
   "failed": "Les extensions n'ont pas pu être chargées.",

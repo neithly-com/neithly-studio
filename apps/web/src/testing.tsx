@@ -230,7 +230,7 @@ const fallbacks = [
     }),
   ),
   // The installers of the desktop application, as GitHub lists them (read from the browser).
-  http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+  http.get("https://api.github.com/repos/neithly-com/neithly-studio/releases/*", () =>
     HttpResponse.json({
       assets: [
         { name: "neithly-studio-windows.exe" },

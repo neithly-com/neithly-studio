@@ -402,7 +402,7 @@ jobs:
   # default branch, which is main. If it fails, see docs/dev/releases.md.
   promote:
     needs: mark-dev
-    if: ${{ !cancelled() && needs.mark-dev.result == 'success' && contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository) }}
+    if: ${{ !cancelled() && needs.mark-dev.result == 'success' && github.repository == 'neithly-com/neithly-studio' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

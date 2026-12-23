@@ -245,7 +245,7 @@ replay, it must give the same answer.
 ### To lighten before writing this code by hand
 
 Today's code was designed to be generated. Now it is written by people: it must first be lightened.
-These changes touch the engine, and are made in nocode-platform (`packages/workflow` and
+These changes touch the engine, and are made in neithly-studio (`packages/workflow` and
 `packages/generator/base`).
 
 - **The `module` field of the decorator** disappears: the folder says it. The admin API gives, for

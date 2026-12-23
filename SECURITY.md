@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Do not open a public issue. Use **Report a vulnerability** in the
-[Security tab](https://github.com/neithly-com/nocode-platform/security) of the repository. Say
+[Security tab](https://github.com/neithly-com/neithly-studio/security) of the repository. Say
 what you did, what happened, and which commit you tried. Never attach real keys or data.
 
 Only the latest commit of `main` is supported.

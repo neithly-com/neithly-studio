@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   sign:
-    if: contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository)
+    if: github.repository == 'neithly-com/neithly-studio'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: eunbi

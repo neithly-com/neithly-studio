@@ -1,5 +1,5 @@
 # The tool in one image (ADR 0021): Caddy, the API, the executor, Postgres and Valkey, which a
-# small supervisor starts. Published at ghcr.io/neithly-com/nocode-platform (ADR 0040); from the
+# small supervisor starts. Published at ghcr.io/neithly-com/neithly-studio (ADR 0040); from the
 # root of the repository:
 #   docker build -t neithly-studio .
 #   docker run -d --name neithly-studio --restart unless-stopped -p 80:80 -p 443:443 -v neithly-studio-data:/data neithly-studio
@@ -91,7 +91,7 @@ ARG TOOL_VERSION=""
 ARG TOOL_COMMIT=""
 ARG TOOL_CHANNEL=""
 ENV TOOL_VERSION=$TOOL_VERSION TOOL_COMMIT=$TOOL_COMMIT TOOL_CHANNEL=$TOOL_CHANNEL
-LABEL org.opencontainers.image.source="https://github.com/neithly-com/nocode-platform" \
+LABEL org.opencontainers.image.source="https://github.com/neithly-com/neithly-studio" \
       org.opencontainers.image.version=$TOOL_VERSION \
       org.opencontainers.image.revision=$TOOL_COMMIT
 
