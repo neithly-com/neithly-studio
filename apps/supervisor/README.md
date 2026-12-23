@@ -5,6 +5,11 @@ The process of the image of the tool (ADR 0021), under `tini`. Node runs it as i
 
 ## What it does
 
+0. **Guards** (`guard.ts`), before anything is written: the lock of the volume (`flock`, held by a
+   child that ends with the supervisor, so no file is left to block a start), the check that the
+   data is not newer than the image (`/data/.data-version.json` holds the newest migration the API
+   of an image applied; written once the API answers), and a warning when `/data` is not a named
+   volume.
 1. **The volume**: the folders of `/data`, each with its owner (`postgres`, `valkey`, `caddy`), and
    `/data/secrets.json`, which only root can read, made at the first start.
 2. **Postgres**: `initdb` the first time, its access rules (the superuser by its system user only,

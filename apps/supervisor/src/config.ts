@@ -22,6 +22,12 @@ export type Service = {
 export const PATHS = {
   data: "/data",
   secrets: "/data/secrets.json",
+  /** Held while a container runs on the volume (`guard.ts`). */
+  lock: "/data/.supervisor.lock",
+  /** The newest migration the data went through, so an older image refuses it. */
+  stamp: "/data/.data-version.json",
+  /** The migrations the API of this image applies. */
+  migrations: "/app/api/dist/migrations",
   postgres: "/data/postgres",
   valkey: "/data/valkey",
   valkeyConfig: "/data/valkey/valkey.conf",
