@@ -136,6 +136,8 @@
     "typeChange": "type changed: the migration fails if a value cannot be converted, and may round or cut the others",
     "dropColumn": "deleted, with its values",
     "dropTable": "deleted, with its rows",
+    "dropSchema": "schema deleted, with all its tables and their rows",
+    "dropWorkflowSchema": "schema deleted, with all the tables of the workflow engine and their runs: the application no longer starts without them",
     "addCheck": "rule “{{constraint}}” added: the migration fails if a row of “{{table}}” breaks it",
     "addUnique": "made unique: the migration fails if two rows of “{{table}}” have the same value"
   },
