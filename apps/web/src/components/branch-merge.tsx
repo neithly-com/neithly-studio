@@ -304,11 +304,16 @@ export function BranchMergeDialog({
                   name: refused.name,
                 })}
               >
-                {t("fixMigration:refused.body", {
-                  environment: dev.name,
-                  count: refused.count,
-                  tables: t("fixMigration:tablesCount", { count: refused.tables }),
-                })}
+                {t(
+                  refused.count === 0
+                    ? "fixMigration:refused.statementBody"
+                    : "fixMigration:refused.body",
+                  {
+                    environment: dev.name,
+                    count: refused.count,
+                    tables: t("fixMigration:tablesCount", { count: refused.tables }),
+                  },
+                )}
               </Consequence>
             )}
             {rowWarnings.length > 0 && (

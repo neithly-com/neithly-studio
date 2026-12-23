@@ -181,7 +181,7 @@ export function FixMigration({
       {state.state === "blocked" && (
         <>
           <p className="text-sm text-muted-foreground">
-            {t("intro", {
+            {t(columns.length === 0 ? "introStatement" : "intro", {
               context,
               count: columns.length,
               tables: t("tablesCount", { count: tables.size }),

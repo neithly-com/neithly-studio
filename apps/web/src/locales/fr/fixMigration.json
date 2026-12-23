@@ -3,7 +3,7 @@
   "back": "Retour",
   "loading": "Essai des migrations sur les lignes de {{environment}}…",
   "loadFailed": "Les migrations n'ont pas pu être essayées : {{why}}",
-  "intro_zero": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : aucune colonne ne la bloque, une instruction de la migration échoue (ci-dessous). La correction s'écrit sur {{branch}}, la branche que vous fusionnez.",
+  "introStatement": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : aucune colonne ne la bloque, une instruction de la migration échoue (ci-dessous). La correction s'écrit sur {{branch}}, la branche que vous fusionnez.",
   "intro_one": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait 1 colonne dans {{tables}}. La correction s'écrit sur {{branch}}, la branche que vous fusionnez.",
   "intro_other": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
   "columns": {
@@ -85,14 +85,14 @@
   "title": "Corriger la migration {{names}}",
   "refused": {
     "title": "{{environment}} refuserait la migration {{name}}",
-    "body_zero": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : une instruction de la migration échoue, sur aucune colonne. Rien n'a été changé sur {{environment}}.",
+    "statementBody": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : une instruction de la migration échoue, sur aucune colonne. Rien n'a été changé sur {{environment}}.",
     "body_one": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : 1 colonne dans {{tables}} la bloque. Rien n'a été changé sur {{environment}}.",
     "body_many": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
     "body_other": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
     "fix": "Corriger la migration"
   },
   "blocked": {
-    "text_zero": "{{environment}} est bloqué : après le push sur {{branch}}, une instruction de la migration {{name}} échoue.",
+    "statementBlocked": "{{environment}} est bloqué : après le push sur {{branch}}, une instruction de la migration {{name}} échoue.",
     "text_one": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur 1 colonne dans {{tables}}.",
     "text_many": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur {{count, number}} colonnes dans {{tables}}.",
     "text_other": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur {{count, number}} colonnes dans {{tables}}.",
@@ -102,7 +102,7 @@
   "tablesCount_one": "{{count, number}} table",
   "tablesCount_many": "{{count, number}} tables",
   "tablesCount_other": "{{count, number}} tables",
-  "intro_merged_zero": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : aucune colonne ne la bloque, une instruction de la migration échoue (ci-dessous). La correction s'écrit sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrée.",
+  "introStatement_merged": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : aucune colonne ne la bloque, une instruction de la migration échoue (ci-dessous). La correction s'écrit sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrée.",
   "intro_merged_one": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait 1 colonne dans {{tables}}. La correction s'écrit sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrée.",
   "intro_merged_many": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrées.",
   "intro_merged_other": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrées.",
