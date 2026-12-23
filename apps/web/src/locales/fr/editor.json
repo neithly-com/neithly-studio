@@ -22,7 +22,8 @@
       "deployed": "Déployé <when/>",
       "runs": "Fait tourner <code>{{branch}}</code> ·",
       "runsAt": "Fait tourner <code>{{branch}}</code> à <code>{{commit}}</code> ·",
-      "open": "Ouvrir {{environment}}"
+      "open": "Ouvrir {{environment}}",
+      "noBranch": "La branche {{branch}} n'existe pas encore : Dev se déploie dès qu'elle existe."
     },
     "checks": {
       "none": "Pas encore lancées : « Vérifier » les lance, sous « Non vérifiée » en haut de la page.",
@@ -46,7 +47,10 @@
     },
     "create": {
       "title": "Créer",
-      "hint": "Ou par un clic droit sur un dossier de l'explorateur."
+      "hint": "Ou par un clic droit sur un dossier de l'explorateur.",
+      "protected": "{{branch}} est protégée : rien n'y est écrit.",
+      "devMissing": "Le travail se fait sur une branche à côté, comme {{dev}}. La branche {{dev}} n'existe pas encore.",
+      "makeDev": "Créer la branche {{dev}}"
     },
     "shortcuts": "Raccourcis",
     "keys": {

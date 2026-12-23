@@ -410,6 +410,64 @@ describe("the home of the editor", () => {
   });
 });
 
+describe("a repository that has no branch for Dev", () => {
+  // Opened by hand on a repository imported with no `dev`, the editor said nothing of why Dev did
+  // not deploy and offered no way out (test of 2026-12-23, H3).
+  const made: unknown[] = [];
+
+  beforeEach(() => {
+    made.length = 0;
+    project = {
+      ...withProduction(true),
+      environments: [...withProduction(true).environments, { ...DEV, branch: "dev" }],
+    };
+    dev = {
+      branch: "dev",
+      head: null,
+      commit: null,
+      deployedAt: null,
+      job: null,
+      applications: [],
+    };
+    worker.use(
+      http.post("*/projects/:projectId/repository/branches", async ({ request }) => {
+        made.push(await request.json());
+        return HttpResponse.json({ name: "dev", head: HEAD }, { status: 201 });
+      }),
+    );
+  });
+
+  it("says why Dev has not deployed, and makes the branch from the default one", async () => {
+    const screen = await renderApp(editor);
+    await expect
+      .element(
+        screen.getByText("La branche dev n'existe pas encore : Dev se déploie dès qu'elle existe."),
+      )
+      .toBeVisible();
+    const create = screen.getByRole("region", { name: "Créer" });
+    await expect.element(create.getByText("main est protégée : rien n'y est écrit.")).toBeVisible();
+    await create.getByRole("button", { name: "Créer la branche dev" }).click();
+    await expect.poll(() => made).toEqual([{ name: "dev", from: "main" }]);
+  });
+
+  it("says nothing of it when the branch of Dev is there", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...repository,
+          workspace: {
+            ...repository.workspace!,
+            branches: [...repository.workspace!.branches, { name: "dev", head: HEAD }],
+          },
+        }),
+      ),
+    );
+    const screen = await renderApp(editor);
+    await expect.element(screen.getByRole("region", { name: "Créer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Créer la branche dev" }).elements()).toEqual([]);
+  });
+});
+
 describe("the state on the home of the editor", () => {
   const ENDED = "2026-12-07T09:00:00.000Z";
   const step = (name: Job["steps"][number]["name"], status: Job["steps"][number]["status"]) => ({
