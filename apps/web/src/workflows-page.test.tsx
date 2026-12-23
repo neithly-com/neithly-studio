@@ -890,6 +890,23 @@ describe("the workflows of an environment", () => {
       .toBeVisible();
   });
 
+  it("claims no absence of workflow when the descriptions could not be read", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
+        HttpResponse.json({ statusCode: 500, message: "Internal" }, { status: 500 }),
+      ),
+      getListEnvironmentWorkflowsMockHandler({ workflows: [] }),
+    );
+    const screen = await renderApp(page);
+
+    await expect
+      .element(screen.getByRole("main").getByRole("alert"))
+      .toMatchTextContent(/descriptions des API n'ont pas pu se lire/);
+    await expect
+      .element(screen.getByRole("heading", { name: /Aucun workflow/ }))
+      .not.toBeInTheDocument();
+  });
+
   it("says the descriptions of the APIs could not be read, and lists the workflows of the database", async () => {
     let failing = true;
     worker.use(

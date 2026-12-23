@@ -320,10 +320,11 @@ export function NewWorkflowDialog({
         setFailure(t("failed", { reason: pieceRefusal(error) }));
         return;
       }
-      // The API just made was not there to be read: asked now, or its route would be public.
+      // Read as it is now when none was seen: an API made a moment ago, by this window or by an
+      // earlier try of it, was not there to be read, and its route would be public.
       const keyedNow =
         keyed ||
-        (bringsApi &&
+        (trigger === "http" &&
           (await readShown(projectId, branch, guardPathOf(workflow.folder)).then(
             (shown) => shown !== null && servesKey(shown.text),
           )));

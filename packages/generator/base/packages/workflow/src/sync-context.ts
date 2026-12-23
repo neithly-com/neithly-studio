@@ -529,16 +529,17 @@ async function countEnd(deps: SyncDeps, slug: string, problem?: CallProblem) {
  */
 async function keepProblem(deps: SyncDeps, slug: string, { status, message }: CallProblem) {
   try {
-    // One statement: the deletion does not see the row just written, so it leaves one less.
     await deps.store.db.execute(sql`
-      with kept as (
-        insert into wf.sync_failures (slug, at, status, message, trace_id)
-        values (${slug}, clock_timestamp(), ${status}, ${message}, ${deps.traceId?.() ?? null})
-      )
+      insert into wf.sync_failures (slug, at, status, message, trace_id)
+      values (${slug}, clock_timestamp(), ${status}, ${message}, ${deps.traceId?.() ?? null})
+    `);
+    // A statement of its own, which sees the row just written: ranked with the others, a refusal
+    // that comes after KEPT_PROBLEMS failures is the one dropped.
+    await deps.store.db.execute(sql`
       delete from wf.sync_failures where id in (
         select id from wf.sync_failures where slug = ${slug}
         order by (status not between 400 and 499) desc, at desc, id desc
-        offset ${KEPT_PROBLEMS - 1}
+        offset ${KEPT_PROBLEMS}
       )
     `);
   } catch (error) {

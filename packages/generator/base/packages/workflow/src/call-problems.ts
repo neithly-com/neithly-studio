@@ -103,7 +103,7 @@ const cut = (said: string) =>
 
 /** The cause of a call answered before its workflow ran: what the answer said. */
 export function problemOfAnswer(status: number, message: string): CallProblem {
-  return { status, message: cut(message) };
+  return { status, message: cut(message.replaceAll("\0", "")) };
 }
 
 /** A refusal is what the caller asked wrongly (4xx); anything else that threw is a failure. */

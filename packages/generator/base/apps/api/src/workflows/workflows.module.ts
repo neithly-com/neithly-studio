@@ -179,9 +179,18 @@ export class Workflows {
             ...definition,
             run: (_ctx, parsed) => instance().run(parsed, caller),
           };
+    const key = requestKey();
+    const started = markStarted();
     return this.engine.runSync(called as WorkflowDefinition<Output>, input, {
-      ...requestKey(),
-      onRun: markStarted(),
+      ...key,
+      onRun: started,
+      // A repeat answered from its key runs nothing: the first call was counted, this one is not.
+      ...(key && {
+        onReplay: () => {
+          key.onReplay();
+          started();
+        },
+      }),
     });
   }
 }

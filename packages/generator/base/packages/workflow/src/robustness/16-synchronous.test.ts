@@ -693,6 +693,20 @@ describe("the calls of a workflow run in the request, counted", () => {
     expect(problems.map((problem) => problem.status)).toEqual([...Array(19).fill(401), 500]);
   });
 
+  it("drop a refusal that comes after as many failures as are kept", async () => {
+    const engine = await engineFor();
+    for (let n = 0; n < 20; n += 1) {
+      await engine.runSync(testWorkflow("login", boom()), {}).catch(() => undefined);
+    }
+    const refuses = testWorkflow("login", async () => {
+      throw new WorkflowError(401, "Wrong email or password");
+    });
+    await engine.runSync(refuses, {}).catch(() => undefined);
+
+    const { problems } = await createAdmin(t.db, { app: { id: "api" } }).callProblems("login");
+    expect(problems.map((problem) => problem.status)).toEqual(Array(20).fill(500));
+  });
+
   it("leave out what ended before the last hours, and read no refusal in an older row", async () => {
     await t.db.execute(sql`
       insert into wf.sync_counts (slug, at, completed, failed) values
