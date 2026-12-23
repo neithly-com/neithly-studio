@@ -115,6 +115,14 @@ Une étape écrite avec `transactional: true` marche comme avant.
    ligne dont elle dépend (`select … for update`), la revérifie puis écrit, le tout dans une
    transaction.
 
+## Changer une route
+
+Dans l'onglet **Réglages** d'un workflow HTTP, **Route** donne sa **Méthode** et son **Chemin**. Les changer écrit ensemble, en brouillons, le workflow et le contrôleur de son module : changée d'un côté seulement, la route répondrait 404. Là où aucun contrôleur du projet ne la sert, la route est en lecture seule et la vue Code dit ce qu'il y a. L'**Accès** est [un réglage à part](access.md).
+
+## Champs rendus
+
+Un ajout, une mise à jour et une suppression proposent **Champs rendus** : les colonnes de la ligne que l'étape rend aux suivantes. Sans aucune, l'étape ne rend rien.
+
 ## Ce qu'une route refuse
 
 Une route répond 400 à une entrée non valide, et à un corps avec un champ qu'elle ne prend pas : un
