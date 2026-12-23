@@ -27,7 +27,7 @@ The key of a table is changed in the Code view.
 
 The options of a column are tags: **Optional**, **Unique**, **Private**, **List of values**, **Primary key**. In **New table**, they sit in one field of the column; in the form of a table, they are the tags of its row, and the **+** at the end adds one. Two tags that exclude each other say why (_not with Unique_, _not with a list_). Changing the type opens a popover from the type itself.
 
-On a narrow window, the buttons of a column move into its **⋯** menu (**Actions of the column**).
+On a narrow window, the buttons of a column move into its **⋯** menu (**Actions of** and the column name).
 
 A relation says **On delete**, in the table form and in the type popover: **Refuse** (the row cannot be deleted while another points at it), **Delete these rows too**, or **Empty the field**.
 

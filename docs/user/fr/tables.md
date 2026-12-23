@@ -27,7 +27,7 @@ La clé d'une table se change dans la vue Code.
 
 Les options d'une colonne sont des étiquettes : **Facultatif**, **Unique**, **Privée**, **Liste de valeurs**, **Clé primaire**. Dans **Nouvelle table**, elles sont dans un seul champ de la colonne ; dans le formulaire d'une table, ce sont les étiquettes de sa ligne, et le **+** en bout de ligne en ajoute une. Deux étiquettes qui s'excluent disent pourquoi (_pas avec Unique_, _pas avec une liste_). Changer le type ouvre une fenêtre depuis le type lui-même.
 
-Dans une fenêtre étroite, les boutons d'une colonne passent dans son menu **⋯** (**Actions de la colonne**).
+Dans une fenêtre étroite, les boutons d'une colonne passent dans son menu **⋯** (**Actions de** et le nom de la colonne).
 
 Une relation dit **À la suppression**, dans le formulaire de la table et dans la fenêtre du type : **Refuser** (la ligne ne peut pas être supprimée tant qu'une autre la désigne), **Supprimer aussi ces lignes**, ou **Vider le champ**.
 
