@@ -32,11 +32,9 @@ La page du projet montre chaque application dans chaque environnement.
 | En-tête d'un environnement    | Son nom (un lien vers son tableau de bord), son état, la branche qu'il suit, un cadenas s'il est protégé |
 | Une API dans un environnement | Le commit qui tourne, relié à l'hébergeur du dépôt distant, et la date de ce commit                      |
 
-Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages.
-
 ### Modifier une application
 
-La roue dentée de l'application, sur la page du projet, ouvre son onglet **Réglages**. Vous y changez son nom et son groupe (choisissez-en un, ou **Nouveau groupe…**). Son dossier et son type sont lus dans le code. Un site web, ou une application qui ne tourne pas, n'a pas d'onglets : ses réglages sont au bas de sa page.
+La roue dentée de l'application, sur la page du projet, ouvre son onglet **Réglages**, où vous changez son nom et son groupe. Son dossier et son type sont lus dans le code.
 
 ### Retirer une application
 
@@ -46,26 +44,19 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 
 ## La page des projets
 
-L'accueil liste les projets en **Cartes** ou en **Liste**. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux vues.
+L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé dans ce navigateur. Les cartes montrent trois environnements au plus (sans Local, puis **+N**).
 
-| Vue        | Ce qu'elle montre                                                                                                                                                 |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cartes** | Les environnements que le projet déploie (trois au plus, sans Local, puis **+N**), sa dernière ouverture et par qui                                               |
-| **Liste**  | Un projet par ligne, une colonne par environnement (un mot et une icône, un tiret quand rien n'y est déployé), et les accès à l'éditeur, aux runs et aux réglages |
-
-Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts et ouvre chacun sur l'environnement utilisé en dernier. **Tous les projets** mène aux autres.
+Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts.
 
 ## Étiquettes et groupes
 
 Dans les réglages d'un projet, **Général** contient ce que montre sa carte : une description, des étiquettes et un groupe.
 
-- **Ajouter une étiquette** : tapez-la, puis Entrée ou une virgule. Celles des autres projets sont proposées pendant la saisie.
-- **Retirer une étiquette** : sa poubelle rouge, ou Retour arrière dans le champ vide.
-- **Groupe** : choisissez-en un, ou **Nouveau groupe…**.
+Ajoutez une étiquette avec Entrée ou une virgule ; celles des autres projets sont proposées pendant la saisie.
 
 ## Les réglages
 
-Les réglages d'un projet, d'un environnement ou d'une application sont des cartes, une par sujet. Ce qui supprime ou abandonne demande d'abord, et dit ce qui est perdu (rouge), à vérifier (orange) et conservé (vert).
+Ce qui supprime ou abandonne demande d'abord, et dit ce qui est perdu (rouge), à vérifier (orange) et conservé (vert).
 
 Deux projets ne prennent jamais le même nom, majuscules ou non : le champ le dit, et rien n'est
 enregistré tant qu'un autre nom n'est pas saisi.

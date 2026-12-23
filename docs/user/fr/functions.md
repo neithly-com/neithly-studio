@@ -32,10 +32,7 @@ Dans l'organigramme, choisissez **Ajouter un nœud**. Sous **Fonctions du projet
 
 ## Lire et modifier une fonction
 
-| Vue                        | Ce que vous pouvez faire                                                       |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| **Organigramme**, **Pile** | Lire chaque méthode, choisie par son nom au-dessus du schéma. En lecture seule |
-| **Code**                   | Modifier la fonction, ajouter des étapes et des entrées                        |
+L'organigramme et la pile montrent une fonction en lecture seule ; modifiez-la, ajoutez des étapes et des entrées dans **Code**.
 
 ## À savoir
 

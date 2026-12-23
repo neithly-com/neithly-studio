@@ -4,7 +4,7 @@ Keep the tool up to date, and keep a copy of what it holds.
 
 ## Update
 
-**Preferences → Version of the tool** shows the version that runs, the newer one, what it brings and the commands below. The sidebar shows **New version** until you update.
+**Preferences → Version of the tool** shows the version that runs and the newer one. The sidebar shows **New version** until you update.
 
 | Setting          | Effect                                                                          |
 | ---------------- | ------------------------------------------------------------------------------- |
@@ -91,8 +91,7 @@ docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debia
   && docker start neithly-studio
 ```
 
-Put the name of your copy, twice. It is listed before anything is removed, which stops on most
-damaged copies. If the second command fails, the tool stays stopped: do not start it on a volume half
+Put the name of your copy, twice. If the second command fails, the tool stays stopped: do not start it on a volume half
 restored, run the command again, with another copy if need be. Without Compose, `backups` is the
 folder you gave the updater, such as `/srv/neithly-studio-backups`.
 

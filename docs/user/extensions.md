@@ -4,7 +4,7 @@ An extension teaches the tool something new: another kind of application (FastAP
 
 ## Extensions of your instance
 
-**Extensions**, at the bottom of the sidebar, shows each one as a card: official or community, what it brings, its version, and how many applications use it. They are always in the same order, by name; with a project open, the cards of the extensions it uses say so. A card opens the page of the extension: documentation, screenshots, versions, applications that use it, source and removal.
+**Extensions**, at the bottom of the sidebar, shows each one as a card; a card opens the page of the extension (documentation, versions, applications that use it, removal).
 
 The tool comes with none: NestJS and Vite are its own. The official extensions are in `neithly-com/neithly-studio-extensions`.
 
@@ -12,7 +12,7 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 
 **Discover** lists the public registry `neithly-com/neithly-studio-registry`. Search by word, or by who stands behind an extension (official, verified, community).
 
-1. Open an extension: what it asks for (tables, routes, variables, addresses), its versions, screenshots and README.
+1. Open an extension to read what it asks for (tables, routes, variables, addresses).
 2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so.
 
 A version the registry revokes is marked on its card, and its page asks you to update it.

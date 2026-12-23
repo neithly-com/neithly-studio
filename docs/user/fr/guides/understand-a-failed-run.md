@@ -6,7 +6,7 @@ Ouvrez **Runs** dans l'environnement, et choisissez **Échoué** dans le filtre 
 
 ## 2. Le lire
 
-Choisir un run ouvre un résumé à côté de la liste ; **Ouvrir en pleine page** montre tout le run, chaque étape sur une chronologie. Ouvrez celle qui a échoué : **Erreur** dit pourquoi elle a échoué, **Entrée** sur quoi elle travaillait, quand le run l'a gardé. **Organigramme** montre où le run s'est arrêté.
+Ouvrez le run échoué : **Erreur** dit pourquoi elle a échoué, **Entrée** sur quoi elle travaillait, quand le run l'a gardé. **Organigramme** montre où le run s'est arrêté.
 
 ## 3. Corriger et repartir
 

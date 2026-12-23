@@ -13,9 +13,9 @@ pnpm bootstrap
 pnpm dev
 ```
 
-`pnpm bootstrap` writes the `.env` files with passwords of their own, starts PostgreSQL and Valkey in
-Docker and applies the migrations. Run it again at any time: it keeps what exists. The other days,
-`pnpm infra:up` then `pnpm dev` are enough.
+`pnpm bootstrap` writes the `.env` files, starts PostgreSQL and Valkey in Docker and applies the
+migrations; run it again at any time, it keeps what exists. The other days, `pnpm infra:up` then
+`pnpm dev` are enough.
 
 PostgreSQL uses port 5432 and Valkey 6379: run `pnpm infra:down` in one project before starting
 another.
@@ -47,8 +47,4 @@ from `@repo/db` (`../private-column` inside `packages/db`; a module takes it fro
 password_hash: privateColumn(text().notNull()),
 ```
 
-The Database page hides it by default; the Columns panel shows it, and the choice is kept in the
-browser. A reader of the tool is never given what it holds. For everyone else, and for your own routes, it is a way of display, not of protection: the column is still read, written and exported
-as any other (an API route decides who sees it). In the form view of a table, each column offers the
-tag **Private** among its **Options** (the « + »), which writes or takes off the `privateColumn(…)`
-for you.
+The Database page hides it by default. A reader of the tool is never given what it holds. For everyone else, and for your own routes, it is a way of display, not of protection: the column is still read, written and exported as any other (an API route decides who sees it). In the form view of a table, the **Private** option writes or takes off the `privateColumn(…)` for you.

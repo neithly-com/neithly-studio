@@ -10,7 +10,7 @@ Créez un dépôt **vide**, et un jeton à droits fins avec **Contents** en lect
 
 Dans **Réglages du projet › Dépôt**, indiquez l'adresse `https` du dépôt, puis **Indiquer le jeton**. Le jeton est chiffré et n'est plus jamais affiché.
 
-Pour ajouter le fichier de CI de GitHub, cochez **Ajouter une CI (GitHub Actions)**.
+Cochez **Ajouter une CI (GitHub Actions)** pour ajouter son fichier.
 
 ## 3. Vérifier
 

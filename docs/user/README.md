@@ -25,14 +25,7 @@ For people who build applications with the tool. You need no knowledge of its ow
 This guide is also in the tool: **Guide**, at the bottom of the sidebar. The **?** at the top of a
 page opens the section about it. On a page of the guide, press `/` to search it.
 
-In the menu of your name, at the bottom of the sidebar:
-
-| Entry           | What it holds                                                                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Preferences** | Language, theme, density and dates, kept in your browser. At first the console speaks your browser's language (English or French), otherwise English  |
-| **Account**     | Image, name, email address, password, passkeys, GitHub account (where offered), signed-in devices, API keys, history of the account, and its deletion |
-| Shortcuts       | The list of keyboard shortcuts, also under `?`. `Ctrl K` goes anywhere                                                                                |
-| **Sign out**    | Ends your session                                                                                                                                     |
+Your preferences (language, theme, density, dates) are kept in your browser. `Ctrl K` goes anywhere.
 
 Changing your password or your address, or deleting your account, asks your current password again.
 Forgot your password? Ask an admin: in **People** they make a link that works once, for an hour.

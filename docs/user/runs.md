@@ -5,9 +5,7 @@ Find what happened in an environment, and act on it.
 ## Find a run
 
 **Runs** lists the runs of an environment, live. Filter by workflow, status, version, period,
-duration, error, input or step, and save a set of filters as a **view**. `j` and `k` go from one run
-to the next, with its details beside the list. The **⋯** of a run, or a right-click on it, opens its
-menu: open it, copy its id or link, show only its workflow, or act on it.
+duration, error, input or step, and save a set of filters as a **view**.
 
 | Status                        | Meaning                                            |
 | ----------------------------- | -------------------------------------------------- |
@@ -47,12 +45,8 @@ These counts need the [code of the tool up to date](branches.md#updating-the-cod
 
 ## Read a run
 
-Its page gives a timeline of the steps, what each one worked on, its result, its attempts and its
-error. The names that look like secrets (`password`, `token`, `apiKey`…) are masked in the inputs of
+Its page gives a timeline of the steps, with their inputs, results, attempts and errors. The names that look like secrets (`password`, `token`, `apiKey`…) are masked in the inputs of
 the steps. Other values are shown as they are: do not log what nobody should read.
-
-The detail of a step has tabs **Input**, **Output** and, for a step that failed, **Error**, as the
-answer of an API has them. The name of the workflow, at the top of the page, opens its page.
 
 **Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
 the branch of the environment has it (or the last commit that had it, for an old version): each
@@ -87,20 +81,16 @@ errors. For each API, it adds the requests, the response times, the memory and t
 measurements are kept in memory by the application and start again with it. For a longer history,
 [send them to an OpenTelemetry collector](code-reference.md#logs-and-traces).
 
-The console also calls each API, to read it. Its own calls are hidden from the routes and the logs;
-**Show the console's calls** brings them back.
+The console also calls each API, to read it. Its own calls are hidden from the routes and the logs (**Show the console's calls** brings them back).
 
 ## The database
 
-**Database** opens on a card per table, with a search. A card shows a row as an object: each column, its type, `?` when it may be null, its key and the table it points to. Its **Schema** tab draws the tables on a canvas and lights the relations under the pointer.
+**Database** opens on a card per table, with a search.
 
 | In the rows of a table | What it does                                                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Extension tag          | Marks a table an extension brought                                                                                   |
 | Private column         | Starts hidden (`privateColumn(…)`, see [private columns](your-code.md#a-private-column)); the Columns panel shows it |
 | Related value          | Opens that row in a drawer, read only; its own related values open the next one                                      |
-| **Filter**             | Filters joined by "and" or "or", in groups that nest, like the condition of an If                                    |
-| Views                  | A sort and filters kept under a name, in this browser                                                                |
 | Add, change, delete    | One row at a time, as a form or as JSON. **There is no undo**                                                        |
 | Import                 | A file (CSV, TXT, JSON, or the `INSERT` of a SQL file) or pasted cells                                               |
 

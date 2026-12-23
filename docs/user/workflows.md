@@ -20,26 +20,24 @@ For long work started by a request, let the request emit an event, and respond a
 
 A workflow that runs in the request leaves no run: the Workflows page counts its calls by the hour, with the failures, and its page lists the last calls refused or failed ([Route calls](runs.md#route-calls)).
 
-The page of a workflow shows its steps as the branch of the environment has them, read only: flowchart, stack or **Code**. **Open in the editor** changes it.
-
 ## Parts
 
-| Part                                                    | What it does                                                                                                                                                                                    |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Code step**                                           | Runs your code, and records its result                                                                                                                                                          |
-| **HTTP call**                                           | Calls another service                                                                                                                                                                           |
-| Database steps                                          | Read, insert (or update the row already there: pick the column that finds it and the columns to update), update or delete rows                                                                  |
-| **Function**                                            | Uses a function shared by several workflows                                                                                                                                                     |
-| **Extension** nodes                                     | Run a node of a module added to the project, grouped by category                                                                                                                                |
-| **If**, **Switch**, **For each**, **While**, **Repeat** | Choose and loop; **Switch** goes to the case that matches a value (its drawer adds, renames and removes the cases), **While** repeats as long as a condition holds (it starts false: change it) |
-| **Sleep**                                               | Pauses the run, for minutes or for months, without using a process                                                                                                                              |
-| **Wait**                                                | Waits for an event, for a limited time; its drawer chooses the event among those of the application                                                                                             |
-| **Emit**                                                | Emits an event, which its drawer can change for another one                                                                                                                                     |
-| **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                                                                              |
-| **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value (added from the « + » menu, group End; a Return's drawer is a form: one field per entry of what it gives back)                                    |
-| **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                                                                 |
-| **Wait for its turn**                                   | In a Transaction: one request at a time for the same value, the others go on; it is let go when the block ends                                                                                  |
-| **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                                                                        |
+| Part                                                    | What it does                                                                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Code step**                                           | Runs your code, and records its result                                                                                                         |
+| **HTTP call**                                           | Calls another service                                                                                                                          |
+| Database steps                                          | Read, insert (or update the row already there: pick the column that finds it and the columns to update), update or delete rows                 |
+| **Function**                                            | Uses a function shared by several workflows                                                                                                    |
+| **Extension** nodes                                     | Run a node of a module added to the project, grouped by category                                                                               |
+| **If**, **Switch**, **For each**, **While**, **Repeat** | Choose and loop; **Switch** goes to the case that matches a value, **While** repeats as long as a condition holds (it starts false: change it) |
+| **Sleep**                                               | Pauses the run, for minutes or for months, without using a process                                                                             |
+| **Wait**                                                | Waits for an event, for a limited time                                                                                                         |
+| **Emit**                                                | Emits an event                                                                                                                                 |
+| **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                             |
+| **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value                                                                                                  |
+| **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                |
+| **Wait for its turn**                                   | In a Transaction: one request at a time for the same value, the others go on; it is let go when the block ends                                 |
+| **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                       |
 
 A code step that does several things lists them under its card, in the order of its code: its queries,
 its calls and its emissions, and its refusals, each as a red row (« If `input.endDate < input.startDate`
@@ -47,8 +45,6 @@ its calls and its emissions, and its refusals, each as a red row (« If `input.e
 or with an exception of Nest (`BadRequestException`, `NotFoundException`, `ConflictException`…) is
 read the same, and so is one written directly in the workflow's `run`. What the console does not
 recognise stays a « Code » row.
-
-Deleting a step asks nothing: a message with **Undo** stays for 8 seconds and puts it back.
 
 The editor marks a part before anything runs, and says why when the pointer rests on the mark: a read
 of one row with no condition, a loop whose condition is always true or that nothing in the loop
@@ -73,14 +69,8 @@ The drawer of an **HTTP call** has two modes.
 ### Launching another workflow
 
 **Launch a workflow** starts any other workflow of the application, however that one starts (an
-event, a route, by hand). Its drawer has a select of the workflows, and gives the input that workflow
-asks for, field by field. The launched run is a run of its own: this one does not wait for it, and
+event, a route, by hand). The launched run is a run of its own: this one does not wait for it, and
 its failure does not fail this one. A workflow that would lead back to this one is not offered.
-
-A node of a database read is named after its table (`order`, `orderList`), and what it reads is
-offered with the columns of that table. **For each** asks for the list it goes over. A condition on a
-row that may be missing is marked: its drawer adds the failure for that case. The end of a route's
-workflow says when nothing is sent back to the caller, and returns the last result in a click.
 
 ### Writing all or nothing
 
@@ -120,11 +110,11 @@ The Problems panel warns you when it recognises such a case, and offers the fix 
 
 ## Change a route
 
-In the **Settings** tab of an HTTP workflow, **Route** gives its **Method** and its **Path**. Changing them writes the workflow and the controller of its module, as drafts, together: changed on one side only, the route would answer 404. Where no controller of the project serves it, the route is read only and the Code view says what is there. **Access** is [its own setting](access.md).
+In the **Settings** tab of an HTTP workflow, changing the **Method** or the **Path** of the route writes the workflow and the controller of its module, as drafts, together: changed on one side only, the route would answer 404. Where no controller of the project serves it, the route is read only and the Code view says what is there. **Access** is [its own setting](access.md).
 
 ## Fields returned
 
-An insert, an update and a delete offer **Fields returned**: the columns of the row that the step gives back to the next ones. With none picked, the step returns nothing.
+An insert, an update and a delete offer **Fields returned**: the columns of the row that the step gives back to the next ones.
 
 ## What a route refuses
 

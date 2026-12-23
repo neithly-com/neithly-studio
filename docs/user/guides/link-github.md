@@ -10,7 +10,7 @@ Create an **empty** repository, and a fine-grained token with **Contents** in re
 
 In **Project settings › Repository**, give the `https` address of the repository, then **Give the token**. The token is encrypted and never shown again.
 
-To add the CI file of GitHub, tick **Add a CI (GitHub Actions)**.
+Tick **Add a CI (GitHub Actions)** to add its file.
 
 ## 3. Check
 

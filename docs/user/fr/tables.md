@@ -6,14 +6,9 @@ Une table peut être créée avant toute API ; la fenêtre dit alors que rien ne
 
 ## Les colonnes
 
-| Vous voulez…                        | Faites ceci                                                                                          |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Ajouter une colonne vite            | **Ajouter une colonne** : un texte facultatif nommé `colonne_1`, à renommer et retyper dans sa ligne |
-| Tout choisir d'abord                | **Décrire une nouvelle colonne**                                                                     |
-| Limiter à une liste de valeurs      | Cochez **Une liste de valeurs** (sans valeur par défaut, pas pour une relation)                      |
-| Changer une valeur par défaut       | Le crayon à côté, puis Entrée                                                                        |
-| Vérifier un texte                   | Un **Format** (e-mail, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux              |
-| Documenter une table ou une colonne | Le bouton livre : un nom d'affichage et une documentation, gardés en commentaires dans le code       |
+- **Une liste de valeurs** n'a pas de valeur par défaut et n'est pas pour une relation.
+- Un texte se vérifie par un **Format** (e-mail, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux.
+- Un nom d'affichage et une documentation, par le bouton livre, sont gardés en commentaires dans le code.
 
 ## Renommer ou changer une colonne
 
@@ -27,11 +22,9 @@ La clé d'une table se change dans la vue Code.
 
 ## Options d'une colonne
 
-Les options d'une colonne sont des étiquettes : **Facultatif**, **Unique**, **Privée**, **Liste de valeurs**, **Clé primaire**. Dans **Nouvelle table**, elles sont dans un seul champ de la colonne ; dans le formulaire d'une table, ce sont les étiquettes de sa ligne, et le **+** en bout de ligne en ajoute une. Deux étiquettes qui s'excluent disent pourquoi (_pas avec Unique_, _pas avec une liste_). Changer le type ouvre une fenêtre depuis le type lui-même.
+Les options d'une colonne sont des étiquettes : **Facultatif**, **Unique**, **Privée**, **Liste de valeurs**, **Clé primaire** ; le **+** en bout de ligne en ajoute une.
 
-Dans une fenêtre étroite, les boutons d'une colonne passent dans son menu **⋯** (**Actions de** et le nom de la colonne).
-
-Une relation dit **À la suppression**, dans le formulaire de la table et dans la fenêtre du type : **Refuser** (la ligne ne peut pas être supprimée tant qu'une autre la désigne), **Supprimer aussi ces lignes**, ou **Vider le champ**.
+Une relation dit **À la suppression** : **Refuser** (la ligne ne peut pas être supprimée tant qu'une autre la désigne), **Supprimer aussi ces lignes**, ou **Vider le champ**.
 
 Une ligne qui en désigne une autre est nommée par une colonne dont le nom distingue les lignes (nom, titre, e-mail…), seule. Sans elle, elle est nommée par le début de sa clé, à côté du texte.
 

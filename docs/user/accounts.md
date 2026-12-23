@@ -61,9 +61,7 @@ It prints a link that works once, for an hour. The password stays until the link
 
 ## Sign in with a passkey
 
-In **Account**, **Passkeys**: give one a name (the device, say) and choose **Make a passkey**. The browser asks for your fingerprint, your face, a PIN or your password manager. Then **Sign in with a passkey** on the sign-in screen needs no password.
-
-A passkey works only at the address of the tool where it was made, over HTTPS (or on localhost). If the tool moves to another name, sign in with your password and make your passkeys again.
+Make one in **Account**, **Passkeys**. It works only at the address of the tool where it was made, over HTTPS (or on localhost): if the tool moves to another name, sign in with your password and make your passkeys again.
 
 ## Sign in with GitHub
 

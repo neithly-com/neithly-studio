@@ -15,7 +15,7 @@ pnpm --filter @repo/mcp build
 
 ## 2. Faire une clé
 
-Dans **Compte > Clés d'API**, tapez un **Nom de la clé**, choisissez **Lecture seule** pour commencer, puis **Faire une clé d'API**. Copiez-la : elle n'est affichée qu'une fois.
+Dans **Compte > Clés d'API**, faites une clé, **Lecture seule** pour commencer. Copiez-la : elle n'est affichée qu'une fois.
 
 ## 3. La déclarer à l'assistant
 

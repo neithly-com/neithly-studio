@@ -62,11 +62,7 @@ The secret travels in the `x-apps-secret` header, which is never logged.
 ## Who can call a route
 
 A route that a workflow answers is public until you protect it: choose **Protected by the key** in its **Access** ([who may call a route](access.md)). In the code, that is `@ForKey()` on the method of the controller that runs the workflow.
-A protected route answers only a caller that sends the key of the API in the `x-api-key` header, and
-refuses the others with a 401. The key is `API_KEY`: give it to those who call, and keep it apart
-from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`, a protected route refuses every
-call. The OpenAPI of the API says which routes need the key. A route can also ask for a
-[signed-in user](access.md).
+A protected route answers only a caller that sends the key of the API (`API_KEY`) in the `x-api-key` header, and refuses the others with a 401. Keep it apart from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`, a protected route refuses every call. A route can also ask for a [signed-in user](access.md).
 
 A route written by hand in a workflow also needs its method in the application's controller: without
 it, the application answers 404, and the Problems panel warns of it.
@@ -96,8 +92,7 @@ A module may need a secret of its own that nobody has to choose, such as `BASIC_
 signs the tokens of Basic Auth. It keeps the same value from one start to the next, so people stay
 signed in.
 
-**Send the request**, in the test mode, gives a protected route the key of the application: you have
-nothing to copy.
+The test mode gives a protected route the key of the application: you have nothing to copy.
 
 ## The tests of a workflow
 
@@ -117,8 +112,7 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-The starter repository has a GitHub workflow that runs the same checks. The tool writes and commits
-its `pnpm-lock.yaml`, which that workflow and the Docker image of each application need.
+The starter repository has a GitHub workflow that runs the same checks.
 
 `pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in your database while its tables
 are empty; `pnpm db:seed --reset` empties every table first, never under `NODE_ENV=production`.
