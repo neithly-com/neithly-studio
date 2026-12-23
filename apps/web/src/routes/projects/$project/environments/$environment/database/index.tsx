@@ -109,7 +109,9 @@ function ThroughAnApi({
   const up =
     lastUpOf(health.data) ??
     (health.data.environment.state === "unread" && answering
-      ? { revision: answering.revision ?? 0 }
+      ? // 0 when the API gave none: the revision only gates features and words the « outdated »
+        // answer, which the server itself raises.
+        { revision: answering.revision ?? 0 }
       : undefined);
   return (
     <>

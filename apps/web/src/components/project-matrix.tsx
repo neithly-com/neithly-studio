@@ -354,7 +354,6 @@ function ApplicationHead({
   );
 }
 
-/** The commit an API runs, as git abbreviates it, linked to its page at the host when known. */
 /** Whether a look is that of an application that answers. */
 const isUp = (look: ApplicationLook) => look.tone === "text-status-completed" && look.disc === null;
 
@@ -367,6 +366,7 @@ const deployFailedLook = (up: ApplicationLook): ApplicationLook => ({
   short: i18n.t("projects:matrix.deployFailed"),
 });
 
+/** The commit an API runs, as git abbreviates it, linked to its page at the host when known. */
 function CommitOf({
   commit,
   remote,
@@ -614,7 +614,10 @@ function Cell({
           <Trans
             t={t}
             i18nKey="matrix.deployFailedDetail"
-            values={{ runs: stale.runs!.slice(0, 7), failed: (stale.failed ?? "").slice(0, 7) }}
+            values={{
+              runs: (stale.runs ?? "").slice(0, 7),
+              failed: (stale.failed ?? "").slice(0, 7),
+            }}
             components={{ date: stale.endedAt ? <Time value={stale.endedAt} /> : <span /> }}
           />
         ) : state?.state === "refused" && !environment.deployedByTool && !deploying ? (
