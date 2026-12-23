@@ -140,7 +140,8 @@
     "dropColumn": "supprimée, avec ses valeurs",
     "dropTable": "supprimée, avec ses lignes",
     "addCheck": "règle « {{constraint}} » ajoutée : la migration échoue si une ligne de « {{table}} » ne la respecte pas",
-    "addUnique": "rendue sans doublon : la migration échoue si deux lignes de « {{table}} » ont la même valeur"
+    "addUnique": "rendue sans doublon : la migration échoue si deux lignes de « {{table}} » ont la même valeur",
+    "rowsRewritten": "valeurs écrites dans les lignes existantes de « {{table}} » : Staging et Production la jouent sur leurs propres lignes, qui peuvent différer"
   },
   "rows": {
     "statementGone": "La migration n'a plus cette instruction telle que drizzle-kit l'écrit : corrigez-la dans l'éditeur.",

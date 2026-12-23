@@ -33,6 +33,7 @@ export const HELP_OF: Readonly<Record<string, { page: GuidePage; section?: strin
   [`${ENVIRONMENT}/runs/$runId/`]: { page: "runs", section: "read-a-run" },
   [`${ENVIRONMENT}/monitoring/`]: { page: "runs", section: "monitoring" },
   [`${ENVIRONMENT}/database/`]: { page: "runs", section: "the-database" },
+  [`${ENVIRONMENT}/migration/`]: { page: "environments", section: "when-a-migration-blocks-dev" },
 };
 
 /**

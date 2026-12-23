@@ -55,7 +55,7 @@ import {
   SESSIONS_PER_PROJECT,
 } from "#src/language-servers/language-server";
 import { Locks } from "#src/locks";
-import { type Fix, FixRefused, fixStatements } from "#src/migrations/migration-fix";
+import { type Fix, FixRefused, fixStatements, literal } from "#src/migrations/migration-fix";
 import { fixTableFile } from "#src/migrations/migration-fix-tables";
 import {
   asNew,
@@ -1372,6 +1372,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           (chosen.action === "value" && blocker.kind === "required");
         if (!allowed) {
           throw new Conflict(`${key(blocker)} cannot be fixed that way`, "fix_refused");
+        }
+        if (chosen.action === "value") {
+          // Before anything is committed: a value no row could take stops here.
+          try {
+            literal(blocker.type, chosen.value, blocker.choices);
+          } catch (error) {
+            if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
+            throw error;
+          }
         }
         fills.push({ fix: chosen, blocker });
       }

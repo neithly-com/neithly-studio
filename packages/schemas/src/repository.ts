@@ -996,6 +996,7 @@ export const MIGRATION_WARNING_KINDS = [
   "drop_table",
   "add_check",
   "add_unique",
+  "rows_rewritten",
 ] as const;
 
 /** One of them, in a migration file of the branch: its table, and its column but for a table. */

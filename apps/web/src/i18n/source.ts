@@ -14,6 +14,7 @@ import errors from "../locales/en/errors.json";
 import events from "../locales/en/events.json";
 import extensions from "../locales/en/extensions.json";
 import fields from "../locales/en/fields.json";
+import fixMigration from "../locales/en/fixMigration.json";
 import flow from "../locales/en/flow.json";
 import monitoring from "../locales/en/monitoring.json";
 import parts from "../locales/en/parts.json";
@@ -47,6 +48,7 @@ export const SOURCE_WORDS = {
   events,
   extensions,
   fields,
+  fixMigration,
   flow,
   forms,
   monitoring,

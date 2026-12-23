@@ -150,6 +150,17 @@ export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "
     search: tab === undefined ? {} : { tab },
   });
 
+/**
+ * The page that fixes the migrations of a branch that Dev would refuse (ADR 0086): the branch
+ * being merged, which the page tries on Dev's rows.
+ */
+export const fixMigrationLink = ({ project, environment }: EnvironmentSlugs, branch: string) =>
+  linkOptions({
+    to: "/projects/$project/environments/$environment/migration",
+    params: { project, environment },
+    search: { branch },
+  });
+
 /** The Flux of an environment, a workflow chosen in it, or its chains filtered. */
 export const fluxLink = (
   { project, environment }: EnvironmentSlugs,
