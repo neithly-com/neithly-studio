@@ -77,7 +77,16 @@ function HealthCell({
  * that failed, what is late. With no API deployed, the applications alone: nothing is said of what
  * is not there.
  */
-export function HealthBand({ ids, health }: { ids: EnvironmentPlace; health: EnvironmentHealth }) {
+export function HealthBand({
+  ids,
+  health,
+  noWorkflow = false,
+}: {
+  ids: EnvironmentPlace;
+  health: EnvironmentHealth;
+  /** The runs are unread because the code declares no workflow: nothing is down. */
+  noWorkflow?: boolean;
+}) {
   const { t } = useTranslation(["dashboard", "common"]);
   const look = overallOf(health, false);
   const environment = health.environment;
@@ -101,6 +110,7 @@ export function HealthBand({ ids, health }: { ids: EnvironmentPlace; health: Env
               ids={ids}
               up={up}
               answering={health.applications.some((application) => application.state === "up")}
+              noWorkflow={noWorkflow}
             />
             <WatchCell ids={ids} up={up} />
           </>
@@ -114,13 +124,15 @@ function FailuresCell({
   ids,
   up,
   answering,
+  noWorkflow,
 }: {
   ids: EnvironmentPlace;
   up: UpState | undefined;
+  noWorkflow: boolean;
   /** Whether an API of the environment answers: its runs may still not read. */
   answering: boolean;
 }) {
-  const { t } = useTranslation("dashboard");
+  const { t } = useTranslation(["dashboard", "common"]);
   const workflows = useListEnvironmentWorkflows(ids.projectId, ids.environmentId, {
     query: { ...environmentQuery, enabled: up !== undefined && (up.recent?.failed ?? 0) > 0 },
   });
@@ -128,7 +140,11 @@ function FailuresCell({
   if (!up) {
     return (
       <HealthCell label={t("health.failures")} value="—">
-        {answering ? t("health.runsUnread") : t("health.noAnswer")}
+        {noWorkflow
+          ? t("common:noWorkflowState.needs.runs")
+          : answering
+            ? t("health.runsUnread")
+            : t("health.noAnswer")}
       </HealthCell>
     );
   }

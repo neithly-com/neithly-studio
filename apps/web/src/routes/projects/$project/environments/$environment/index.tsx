@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
-import { useReadDev } from "#src/api/generated/api";
+import { useReadDev, useReadEnvironmentPlan } from "#src/api/generated/api";
 import { DevDeployment } from "#src/components/dev-deployment";
 import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
@@ -14,6 +14,7 @@ import {
   missingPlace,
 } from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
+import { describesNoWorkflow } from "#src/components/no-workflow-state";
 import {
   ApplicationCards,
   HealthBand,
@@ -63,6 +64,15 @@ function EnvironmentPage() {
   const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
   // Local (ADR 0020): read by this browser, once it has the key.
   const key = useLocalKey(ids.projectId, ids.environmentId);
+  // Unread because the code declares no workflow: nothing is down, the page says so as the other
+  // tabs do (H5, 23 Dec).
+  const plan = useReadEnvironmentPlan(ids.projectId, ids.environmentId, {
+    query: {
+      retry: false,
+      staleTime: 60_000,
+      enabled: place !== undefined && health.data?.environment.state === "unread",
+    },
+  });
   const crumbs = environmentCrumbs(
     ids,
     { project: project?.name, environment: environment?.name, missing },
@@ -98,6 +108,7 @@ function EnvironmentPage() {
   // Every API that answered nothing: what the first one says, and the key or address to mend.
   const unread =
     !asleep && data?.environment.state === "unread" ? data.environment.message : undefined;
+  const noWorkflow = unread !== undefined && describesNoWorkflow(plan.data);
   // One card in place of everything when nothing answers; asleep, Local has its own.
   // With web apps that answer and no API, the dashboard has them to show.
   const webOnly = outage?.kind === "none" && (data?.applications.length ?? 0) > 0;
@@ -223,14 +234,20 @@ function EnvironmentPage() {
                 />
               </p>
             )}
-            {unread !== undefined && (
+            {noWorkflow && (
+              <p className="text-sm text-muted-foreground">
+                {t("common:noWorkflowState.heading", { name: environment.name })}.{" "}
+                {t("common:noWorkflowState.needs.runs")}
+              </p>
+            )}
+            {unread !== undefined && !noWorkflow && (
               // Its APIs answer, their runs do not read.
               <LoadError onRetry={health.refetch} detail={unread} actions={toSettings}>
                 {t("page.runsUnread")}
               </LoadError>
             )}
             <>
-              <HealthBand ids={ids} health={data} />
+              <HealthBand ids={ids} health={data} noWorkflow={noWorkflow} />
               {/* Local is read by the browser: the tool never calls it, nor asks it which variables it lacks. */}
               {up && !local && <MissingVariables ids={ids} project={project} />}
               {up && (
