@@ -2,6 +2,8 @@
 
 Décrivez vos données dans un formulaire. Vous n'écrivez jamais de migration : après le commit, l'outil la génère et la commite aussi.
 
+Une table peut être créée avant toute API ; la fenêtre dit alors que rien ne la lit encore.
+
 ## Les colonnes
 
 - **Ajouter une colonne** écrit un texte facultatif nommé `colonne_1` : renommez, retypez et contraignez-le dans sa ligne.

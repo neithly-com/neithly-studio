@@ -442,12 +442,16 @@ export async function runSync<Output>(
   deps: SyncDeps,
   workflow: WorkflowDefinition<Output>,
   input: unknown,
+  onRun?: () => void,
 ): Promise<Output> {
   const parsed = workflow.input.parse(input);
   const turn = turnOf(workflow, parsed);
-  return turn === undefined
-    ? runCall(deps, workflow, parsed)
-    : deps.requestTurns.run(turn, (held) => runCall(deps, workflow, parsed, held));
+  // From here the call is counted by its end: a refusal before is for `countStopped`.
+  const call = (held?: HeldTurn) => {
+    onRun?.();
+    return runCall(deps, workflow, parsed, held);
+  };
+  return turn === undefined ? call() : deps.requestTurns.run(turn, call);
 }
 
 async function runCall<Output>(
@@ -487,6 +491,15 @@ async function runCall<Output>(
 }
 
 /**
+ * Counts a call of a route answered before its workflow ran (a key missing, a body its schema
+ * refuses, no turn), as the call that threw it would be.
+ */
+export async function countStoppedCall(deps: SyncDeps, slug: string, problem: CallProblem) {
+  await countEnd(deps, slug, problem);
+  await keepProblem(deps, slug, problem);
+}
+
+/**
  * A call records nothing, but its end is counted by slug and by 5 minutes, for the statistics
  * (revision 22), a refusal apart from a failure (revision 25). Best effort: a counter that cannot
  * be written never fails the call.
@@ -510,20 +523,23 @@ async function countEnd(deps: SyncDeps, slug: string, problem?: CallProblem) {
 }
 
 /**
- * Keeps why a call was refused or failed (revision 25), and drops those of its workflow past the
- * last `KEPT_PROBLEMS`. Best effort, as the counter is.
+ * Keeps why a call was refused or failed (revision 25), and drops those of its workflow past
+ * `KEPT_PROBLEMS`, refusals first: anyone can have a call refused, a missing key is enough, and
+ * such calls must not push the failures out. Best effort, as the counter is.
  */
 async function keepProblem(deps: SyncDeps, slug: string, { status, message }: CallProblem) {
   try {
-    // One statement: the deletion does not see the row just written, so it leaves one less.
     await deps.store.db.execute(sql`
-      with kept as (
-        insert into wf.sync_failures (slug, at, status, message, trace_id)
-        values (${slug}, clock_timestamp(), ${status}, ${message}, ${deps.traceId?.() ?? null})
-      )
+      insert into wf.sync_failures (slug, at, status, message, trace_id)
+      values (${slug}, clock_timestamp(), ${status}, ${message}, ${deps.traceId?.() ?? null})
+    `);
+    // A statement of its own, which sees the row just written: ranked with the others, a refusal
+    // that comes after KEPT_PROBLEMS failures is the one dropped.
+    await deps.store.db.execute(sql`
       delete from wf.sync_failures where id in (
         select id from wf.sync_failures where slug = ${slug}
-        order by at desc, id desc offset ${KEPT_PROBLEMS - 1}
+        order by (status not between 400 and 499) desc, at desc, id desc
+        offset ${KEPT_PROBLEMS}
       )
     `);
   } catch (error) {

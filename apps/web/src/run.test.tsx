@@ -985,6 +985,29 @@ describe("the page of a run", () => {
       .toBeVisible();
   });
 
+  it("says a sleep the test mode cut short, and how long it was planned for", async () => {
+    worker.use(
+      getReadEnvironmentStepMockHandler({
+        ...step,
+        kind: "sleep",
+        input: null,
+        output: null,
+        error: null,
+        startedAt: "2026-11-10T10:00:00.000Z",
+        plannedWakeAt: "2026-11-10T10:30:00.000Z",
+      }),
+    );
+    const screen = await renderApp(`${page}?step=label`);
+
+    await expect.element(screen.getByText("Écourtée par le mode test")).toBeVisible();
+    await expect
+      .element(screen.getByText("Durée prévue").element().nextElementSibling as HTMLElement)
+      .toMatchTextContent(/^30 min/);
+    await expect
+      .element(screen.getByText("Le journal n'a rien gardé d'autre de cette étape."))
+      .not.toBeInTheDocument();
+  });
+
   it("reads a run again while it is not finished", async () => {
     let reads = 0;
     worker.use(
@@ -1822,6 +1845,54 @@ export class FulfillOrderWorkflowV1 {
     await expect
       .element(stack.getByRole("button", { name: /label/ }))
       .toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("says on a transaction block that failed that it was rolled back, in both views", async () => {
+    const block = `import { Step, transaction } from "@repo/workflow";
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "fulfill-order", version: 1, trigger: { type: "event", event: "order.created" } })
+export class FulfillOrderWorkflowV1 {
+  async run() {
+    await transaction("bill", async () => {
+      await this.invoice();
+    });
+  }
+
+  @Step()
+  async invoice() {}
+}
+`;
+    const failed = { ...run.steps[1]!, key: "bill", kind: "transaction" as const };
+    worker.use(
+      getReadEnvironmentRunMockHandler({
+        ...run,
+        steps: [failed, { ...run.steps[1]!, key: "bill.invoice" }],
+      }),
+      http.get("*/projects/:projectId/repository/version-source", () =>
+        HttpResponse.json({
+          branch: "main",
+          inHead: false,
+          path: keptPath,
+          commit: OLD,
+          content: block,
+        }),
+      ),
+      ...sourceOf("commit"),
+    );
+    for (const [view, role, name] of [
+      ["pile", "list", "Pile de fulfill-order v1"],
+      ["organigram", "group", "Organigramme de fulfill-order"],
+    ] as const) {
+      const screen = await renderApp(`${page}?view=${view}`);
+      const root = screen.getByRole(role, { name });
+      await expect.element(root).toBeVisible();
+      // The block itself, not the button that folds it, which is named after it too.
+      const header = browser.elementLocator(root.element().querySelector('[data-node="bill"]')!);
+      await expect.element(header.getByText("Annulée")).toBeVisible();
+      await expect.element(header.getByRole("img", { name: "Échoué" })).toBeVisible();
+      await screen.unmount();
+    }
   });
 
   it("chooses a step from the flowchart, as a row of the timeline does", async () => {

@@ -31,6 +31,8 @@ export const wfSteps = wf.table(
     error: jsonb(),
     /** A sleep: when it wakes. A wait: when it gives up. */
     wakeAt: instant(),
+    /** A sleep or a wait the test mode cut short: when it was to wake (issue 1209). */
+    plannedWakeAt: instant(),
     /** A wait: the event it expects, and what the payload must contain. */
     eventId: uuid().references(() => wfEvents.id),
     match: jsonb(),

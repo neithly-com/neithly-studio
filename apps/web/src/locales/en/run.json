@@ -150,7 +150,10 @@
     "timedOut": "none: timed out",
     "match": "What the event must contain",
     "itsError": "Its error",
-    "nothingElse": "The log of the run kept nothing else of this step."
+    "nothingElse": "The log of the run kept nothing else of this step.",
+    "plannedDuration": "Planned duration",
+    "end": "End",
+    "cutByTestMode": "Cut short by the test mode"
   },
   "values": {
     "input": "Input",

@@ -428,6 +428,8 @@ export class DraftsService {
       drafts: (Omit<z.output<typeof saveDraftsSchema>["drafts"][number], "content"> & {
         content: string | null;
       })[];
+      /** Paths whose draft is given up with the same save. */
+      remove?: readonly string[];
     },
   ) {
     await this.repositories.existing(projectId);
@@ -485,6 +487,9 @@ export class DraftsService {
           );
         }
         saved.push(draftOf(row));
+      }
+      for (const path of body.remove ?? []) {
+        await tx.delete(draftsTable).where(this.where(projectId, body.branch, path));
       }
       return { drafts: saved };
     });

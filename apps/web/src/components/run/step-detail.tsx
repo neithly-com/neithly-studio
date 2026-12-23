@@ -302,9 +302,18 @@ function StepBlocks({
     data.match === null &&
     data.input === null &&
     data.output === null &&
-    data.error === null;
+    data.error === null &&
+    !data.plannedWakeAt;
   return (
     <>
+      {data.plannedWakeAt && data.startedAt && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border bg-card px-3 py-2.5 text-xs">
+          <dt className="text-muted-foreground">{t("step.plannedDuration")}</dt>
+          <dd>{formatMs(Date.parse(data.plannedWakeAt) - Date.parse(data.startedAt))}</dd>
+          <dt className="text-muted-foreground">{t("step.end")}</dt>
+          <dd>{t("step.cutByTestMode")}</dd>
+        </dl>
+      )}
       {data.event && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border bg-card px-3 py-2.5 text-xs">
           <dt className="text-muted-foreground">{t("step.eventAwaited")}</dt>

@@ -2178,7 +2178,9 @@ export function FilePane({
     <>
       {header}
       {/* A reader is told once, in the header of every page. */}
-      {readOnly !== undefined && canWrite && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
+      {readOnly !== undefined && canWrite && (
+        <Notice info>{t("file.readOnlyBecause", { reason: readOnly })}</Notice>
+      )}
       {migrationNote(path) !== undefined && <Notice info>{migrationNote(path)}</Notice>}
       {why !== undefined && <Notice>{t("save.failed", { reason: why })}</Notice>}
       {editedElsewhere && readOnly === undefined && (

@@ -95,10 +95,15 @@ export function problemOf(error: unknown): CallProblem {
   const { status, message } = read(error);
   // An error that repeats the message of Drizzle carries the statement and its values after it.
   const said = message.replace(/Failed query:.*/s, "Failed query").replaceAll("\0", "");
-  return {
-    status,
-    message: said.length > MAX_MESSAGE ? `${said.slice(0, MAX_MESSAGE - 1)}…` : said,
-  };
+  return { status, message: cut(said) };
+}
+
+const cut = (said: string) =>
+  said.length > MAX_MESSAGE ? `${said.slice(0, MAX_MESSAGE - 1)}…` : said;
+
+/** The cause of a call answered before its workflow ran: what the answer said. */
+export function problemOfAnswer(status: number, message: string): CallProblem {
+  return { status, message: cut(message.replaceAll("\0", "")) };
 }
 
 /** A refusal is what the caller asked wrongly (4xx); anything else that threw is a failure. */

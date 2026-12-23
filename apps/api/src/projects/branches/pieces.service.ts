@@ -148,11 +148,8 @@ export class PiecesService {
       else drafts.push({ ...now, path, content: null });
     }
     if (piece === "users") drafts.push(...(await this.runtime(projectId, branch, head, read)));
-    await this.drafts.saveMany(projectId, { branch, drafts });
+    await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
     await this.record(projectId, branch, title, apps, present, added);
-    for (const path of givenUp) {
-      await this.drafts.discard(projectId, branch, path);
-    }
     return { files: drafts.map((draft) => draft.path).toSorted() };
   }
 

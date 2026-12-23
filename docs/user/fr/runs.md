@@ -22,6 +22,8 @@ workflow, ou agir dessus.
 | **Échoué**                   | Fini sur une erreur                                     |
 | **Annulé**                   | Arrêté par quelqu'un                                    |
 
+Un sommeil ou une attente que le mode test a terminé plus tôt le dit dans son étape : **Durée prévue** et **Fin : Écourtée par le mode test** (une application dont le code de l'outil est à jour).
+
 ## Appels de routes
 
 Une route répond tout de suite : elle ne crée pas de run. **Runs › Appels de routes** compte les
@@ -40,9 +42,10 @@ lesquels.
 
 Choisissez un workflow pour lire, dans son onglet **Runs**, ses 20 derniers appels refusés ou échoués,
 avec leur cause. **Voir les logs** ouvre le journal de l'API sur les lignes de cette requête. Ce que
-l'appel a envoyé n'est pas gardé, car il peut contenir des données personnelles. Une requête arrêtée
-avant que le workflow commence (une clé absente, un corps que son schéma refuse) n'est pas comptée
-ici : lisez-la dans **Monitoring**.
+l'appel a envoyé n'est pas gardé, car il peut contenir des données personnelles. Les refus ne chassent jamais un échec de cette liste. Une requête arrêtée
+avant que le workflow commence (une clé absente, un corps que son schéma refuse, pas de tour) compte
+aussi, pour le workflow de sa route. Les routes des modules, comme une connexion, ne sont pas des
+workflows : lisez-les dans **Monitoring** et les logs.
 
 Ces comptes demandent une API de révision 25 :
 [mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool). Avant elle, les refus
@@ -60,7 +63,9 @@ comme la réponse d'une API. Le nom du workflow, en haut de la page, ouvre sa pa
 
 **Organigramme** et **Pile**, à côté de **Chronologie**, posent le run sur le code de sa propre
 version, tel que la branche de l'environnement l'a (ou le dernier commit qui l'avait, pour une
-ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte. Un
+ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte.
+Un bloc **Transaction** le dit aussi, et **Annulée** s'il a échoué : aucune écriture de ses étapes
+n'est gardée. Un
 clic sur une étape que le run a traversée ouvre son détail, comme dans la chronologie. Sans dépôt
 dans l'outil, seule la chronologie lit le run.
 

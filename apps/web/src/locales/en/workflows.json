@@ -16,8 +16,6 @@
   "applicationUnknown": "{{name}} (no application with this name)",
   "shown_one": "{{count, number}} workflow shown",
   "shown_other": "{{count, number}} workflows shown",
-  "none": "No workflows in {{name}}.",
-  "noneDeployedByTool": "No workflows in {{name}}. A workflow created in the editor arrives here once committed, at the next deployment.",
   "activity": {
     "runsOf_one": "{{count, number}} run of {{workflow}} in {{hours}} h",
     "runsOf_other": "{{count, number}} runs of {{workflow}} in {{hours}} h",

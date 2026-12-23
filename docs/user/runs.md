@@ -21,6 +21,8 @@ menu: open it, copy its id or link, show only its workflow, or act on it.
 | **Failed**                    | Ended on an error                                  |
 | **Cancelled**                 | Stopped by someone                                 |
 
+A sleep or a wait that the test mode ended early says so in its step: **Planned duration** and **End: Cut short by the test mode** (an app whose code of the tool is up to date).
+
 ## Route calls
 
 A route answers at once, so it creates no run. **Runs › Route calls** counts the calls of the last 24
@@ -38,8 +40,9 @@ runs and the calls together: "0 runs · 2 calls" under the count says which.
 
 Choose a workflow to read, in its **Runs** tab, its last 20 calls refused or failed, with their
 cause. **See the logs** opens the log of the API on the lines of that request. What the call was sent
-is not kept, since it may hold personal data. A request stopped before the workflow starts (a missing
-key, a body its schema refuses) is not counted here: read it in **Monitoring**.
+is not kept, since it may hold personal data. Refusals never push a failure out of this list. A request stopped before the workflow starts (a missing
+key, a body its schema refuses, no turn) counts too, for the workflow of its route. The routes of the
+modules, such as a sign-in, are not workflows: read them in **Monitoring** and the logs.
 
 These counts need an API of revision 25:
 [update the code of the tool](branches.md#updating-the-code-of-the-tool). Before it, the refusals are
@@ -56,7 +59,8 @@ answer of an API has them. The name of the workflow, at the top of the page, ope
 
 **Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
 the branch of the environment has it (or the last commit that had it, for an old version): each
-step says whether it is done, in progress, failed or not reached yet. A click on a step the run
+step says whether it is done, in progress, failed or not reached yet. A **Transaction** block says
+it too, and **Rolled back** when it failed: none of the writes of its steps was kept. A click on a step the run
 went through opens its detail, as in the timeline. Without a repository in the tool, only the
 timeline reads the run.
 

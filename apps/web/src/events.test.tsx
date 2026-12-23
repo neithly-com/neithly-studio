@@ -219,12 +219,9 @@ describe("the events of an environment", () => {
       }),
     );
     let screen = await renderApp(events);
+    // No workflow at all: the first one is what is missing.
     await expect
-      .element(
-        screen.getByText(
-          "Aucun événement : les workflows de Local n'en émettent ni n'en attendent, et aucune API n'en déclare.",
-        ),
-      )
+      .element(screen.getByRole("heading", { name: "Aucun workflow dans Local" }))
       .toBeVisible();
     await screen.unmount();
 

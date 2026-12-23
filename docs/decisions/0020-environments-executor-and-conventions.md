@@ -325,3 +325,20 @@ public address opened by hand and none. **Dev has no public address.**
 Rejected: an address with a random code (`/dev/<code>/…`), opened and closed by hand. It would serve a
 webhook or a site made outside the tool, which nobody needs yet, and would ask every installation
 behind an access proxy to let a path through. To be looked at again with the front applications.
+
+## The planned time of a wait cut short (22 December 2026)
+
+"Advance time" wrote over the only time a sleep or a wait had, so a delay of 30 minutes read as over
+in seconds with nothing saying why. The engine keeps it in a nullable column of `wf.steps`,
+`planned_wake_at`, written by "Advance time" alone; no existing row changes, and a project receives
+it with the update of the code of the tool. Approved by the owner with its diagram:
+
+```mermaid
+flowchart LR
+  A["Advance time (test mode)"] --> S["wf.steps: wake_at overwritten"]
+  S --> P["planned_wake_at: keeps the planned time"]
+  P --> C["Console: planned duration, cut short"]
+```
+
+Rejected: computing it from the duration in the code, which the journal does not keep and which a new
+version of the workflow may have changed.

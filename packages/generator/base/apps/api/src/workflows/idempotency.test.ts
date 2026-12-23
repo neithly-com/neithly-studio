@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 
 import { Body, Controller, Inject, type INestApplication, Module, Post } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { Db } from "@repo/db";
 import { WorkflowError } from "@repo/workflow";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { AppModule } from "#src/app.module";
 import { createOpenApiDocument } from "#src/app.setup";
+import { DB } from "#src/database";
 import { apiClient, startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
 import { Workflows, WorkflowsModule } from "#src/workflows/workflows.module";
@@ -105,7 +108,9 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     expect(invoiced.get("d")).toBeUndefined();
   });
 
-  it("answers a refusal of the workflow again without running it again", async () => {
+  it("answers a refusal of the workflow again without running it again, nor counting it again", async () => {
+    const db = app.get<Db>(DB);
+    await db.execute(sql`delete from wf.sync_counts where slug = 'idempotency-probe-invoice'`);
     const client = await apiClient(app);
     const send = () =>
       client
@@ -117,6 +122,16 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     const again = await send().expect(409);
     expect(again.headers["idempotent-replayed"]).toBe("true");
     expect(invoiced.get("refused")).toBe(1);
+
+    // A refusal of its own after the replay, waited for: the replay would be counted before it.
+    await client.post("/idempotency-probe/invoices").send({}).expect(400);
+    const refused = async () => {
+      const { rows } = await db.execute<{ refused: number }>(sql`
+        select sum(refused)::int as refused from wf.sync_counts
+        where slug = 'idempotency-probe-invoice'`);
+      return rows[0]?.refused;
+    };
+    await expect.poll(refused).toBe(2);
   });
 
   it("does not give the answer of a sender to another sender with the same key", async () => {

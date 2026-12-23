@@ -385,6 +385,8 @@ export const adminStepSchema = adminStepSummarySchema.extend({
   event: z.string().nullable(),
   match: value,
   matchedOccurrenceId: z.uuid().nullable(),
+  /** A sleep or a wait the test mode cut short: when it was to wake. Absent before the column. */
+  plannedWakeAt: instant.optional(),
 });
 
 /** Revision 1: how the engine is doing. */

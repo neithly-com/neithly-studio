@@ -1240,6 +1240,8 @@ export function createAdmin(
         output: readable(step.output),
         error: readable(step.error),
         wakeAt: step.wakeAt,
+        /** A sleep or a wait the test mode cut short: when it was to wake. */
+        plannedWakeAt: step.plannedWakeAt,
         startedAt: step.startedAt,
         finishedAt: step.finishedAt,
         /** A wait: the event it expects, what its payload must hold, the emission that came. */
