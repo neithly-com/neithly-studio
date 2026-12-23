@@ -29,25 +29,29 @@ async function scenes(page: Page, language: Language): Promise<void> {
   await visit(page, `${PROJECT}/editor?path=${encodeURIComponent(REMINDER)}`);
   await still(page, file("visual-editor-flowchart"), { x: 496, y: 46, width: 784, height: 738 });
 
-  // The panel of the latest failed run: why it failed, its steps and its input.
+  // The page of the latest failed run, where the guide reads why it failed and on what.
   await visit(page, `${PROJECT}/environments/dev/runs`);
   await page.getByRole("row").filter({ hasText: FAILED[language] }).first().click();
   await page.waitForTimeout(2000);
-  await still(page, file("understand-a-failed-run-panel"), {
-    x: 911,
+  const id = new URL(page.url()).searchParams.get("run");
+  await visit(page, `${PROJECT}/environments/dev/runs/${id}`);
+  await still(page, file("understand-a-failed-run-page"), {
+    x: 232,
     y: 46,
-    width: 369,
-    height: 468,
+    width: 1048,
+    height: 740,
   });
 
   await visit(page, `${PROJECT}/environments/dev/migration?branch=task%2Fowner-city`);
   await page.getByText("city", { exact: true }).first().waitFor();
   await page.waitForTimeout(800);
+  // Down to the buttons: the texts above them take more lines in some languages.
+  const last = (await page.locator("main button").last().boundingBox())!;
   await still(page, file("environments-fix-the-migration"), {
     x: 232,
     y: 62,
     width: 1032,
-    height: 346,
+    height: last.y + last.height + 16 - 62,
   });
 }
 
