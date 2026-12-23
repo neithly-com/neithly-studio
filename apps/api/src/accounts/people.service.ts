@@ -267,7 +267,7 @@ export class PeopleService {
       // role opens the tool with no password (D4).
       await this.log.note(
         { accountId: by.id, email: by.email, kind: "invitation_created", detail: role },
-        tx,
+        tx as unknown as Db,
       );
       return { ...this.invitationOf(row!, by.name, projects), token };
     });
