@@ -30,8 +30,10 @@ export class BranchesService {
    * Makes a branch at the head of another. The one an environment lacks, as its first promotion
    * makes it at a host, is refused what a merge into it is.
    */
-  async create(projectId: string, body: z.output<typeof newBranchSchema>) {
+  async create(projectId: string, body: z.output<typeof newBranchSchema>, viaKey = false) {
     await this.repositories.existing(projectId);
+    // The first promotion makes the branch of a protected environment: not for a key (ADR 0050).
+    if (viaKey) await this.branchCommits.refuseProtected(projectId, body.name);
     const [environment] = await this.db
       .select({ id: environmentsTable.id })
       .from(environmentsTable)

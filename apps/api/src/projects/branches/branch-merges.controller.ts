@@ -162,6 +162,13 @@ export class BranchMergesController {
     @Body({ schema: mergeMergeRequestSchema }) body: z.output<typeof mergeMergeRequestSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.merges.merge(projectId, source, target, body, commitAuthorOf(request));
+    return this.merges.merge(
+      projectId,
+      source,
+      target,
+      body,
+      commitAuthorOf(request),
+      request.viaKey === true,
+    );
   }
 }
