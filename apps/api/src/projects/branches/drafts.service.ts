@@ -1320,7 +1320,7 @@ function migrationMessage(hints: MigrationHint[]) {
   ].join("\n");
 }
 
-/** The message of the commit that removes migrations: which ones. */
+/** The message of the commit that corrects the columns Dev refuses: what each fix does. */
 const fixMessage = (fixes: MigrationFix[], undoAll: boolean | undefined) =>
   undoAll
     ? "fix: undo the changes of the tables that Dev refuses"
@@ -1336,6 +1336,7 @@ const fixMessage = (fixes: MigrationFix[], undoAll: boolean | undefined) =>
         ),
       ].join("\n");
 
+/** The message of the commit that removes migrations: which ones. */
 const removalMessage = (names: string[]) =>
   [
     "chore: remove the migrations that block Dev",

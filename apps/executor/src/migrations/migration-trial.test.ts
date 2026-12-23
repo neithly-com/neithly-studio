@@ -156,6 +156,26 @@ describe("the trial of the migrations Dev has not applied", { timeout: 60_000 },
     });
   });
 
+  it("counts two type changes of one trial, each with its own cast", async () => {
+    await withRows(async (client) => {
+      const trial = await tryMigrations(client, [
+        migration(
+          "20261204_two_casts",
+          'ALTER TABLE "products" ADD COLUMN "code" text DEFAULT \'zz\';',
+          'ALTER TABLE "products" ALTER COLUMN "price" SET DATA TYPE integer USING "price"::integer;',
+          'ALTER TABLE "products" ALTER COLUMN "code" SET DATA TYPE integer USING "code"::integer;',
+        ),
+      ]);
+      expect(trial).toMatchObject({
+        state: "blocked",
+        blockers: [
+          { kind: "type", column: "price", rows: 2 },
+          { kind: "type", column: "code", rows: 5 },
+        ],
+      });
+    });
+  });
+
   it("does not report what an earlier refusal made fail after it", async () => {
     await withRows(async (client) => {
       const trial = await tryMigrations(client, [

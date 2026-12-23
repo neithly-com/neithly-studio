@@ -190,7 +190,7 @@ async function describe(client: pg.Client, table: string, column: string, added:
 /** How many values of a column Postgres cannot read as the type it is to have. */
 async function unreadable(client: pg.Client, table: string, column: string, type: string) {
   // Each cast in its own block: the first that fails would end a plain query.
-  await client.query(`CREATE FUNCTION pg_temp.readable(value text) RETURNS boolean
+  await client.query(`CREATE OR REPLACE FUNCTION pg_temp.readable(value text) RETURNS boolean
     LANGUAGE plpgsql AS $f$ BEGIN PERFORM value::${type}; RETURN true; EXCEPTION WHEN others THEN RETURN false; END $f$`);
   return count(
     client,

@@ -1352,6 +1352,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       new Conflict("The columns Dev refuses are not these any more", "migrations_changed");
     const { trial, pending } = await this.tryPendingMigrations(id, input.branch);
     if (pending.length === 0) throw changed();
+    if (trial.state === "untried" && trial.reason === "busy") {
+      throw new Conflict("Dev is deploying: try again when it has ended", "migrations_changed");
+    }
     const fills: Fill[] = [];
     if (!fix.undoAll) {
       if (trial.state !== "blocked") throw changed();
