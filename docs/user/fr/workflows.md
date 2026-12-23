@@ -150,6 +150,9 @@ l’événement qui le lance, ou qui se lance lui-même, est arrêté là, et so
 **Transaction** où la limite est atteinte. Un workflow qui a besoin de plus indique `maxSteps` ou
 `maxEventChain` dans son code, dans `@Workflow`.
 
+Une route qui dépasse la limite répond `500` avec une phrase qui dit pourquoi : la limite et le moyen de la relever
+en développement, une phrase simple en production, où le détail du code reste dans les journaux.
+
 ## Défaire
 
 Une étape peut en avoir une autre qui la défait : rembourser pour débiter, annuler pour réserver.
