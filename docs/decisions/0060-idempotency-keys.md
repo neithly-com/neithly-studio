@@ -106,12 +106,3 @@ workflow run in the request has no run row, so it has nothing to hold a key.
 3. Generated front: the client sends the key (kept per intent, disabled button). Left to #931, with the front apps.
 4. Conditional write (plain Drizzle, no helper), and the new text of the warning.
 5. Console: stop offering « One at a time » for new workflows; guide and test plan.
-
-## Limits of a run (23 December 2026)
-
-Decided with the owner after a loop without end (9 000 steps in 45 seconds) and an event starting
-its own workflow (4 258 runs in 2 minutes): 10 000 steps per run and 20 events in a chain, both set
-per workflow (`maxSteps`, `maxEventChain`). The step limit stops the replay as a pause does, so that
-no `catch` of the workflow can loop on it, then fails the run. The length of a chain is read from the
-runs and emissions already recorded, so no migration; `launch` records no parent and is not counted: a
-workflow that launches itself is not limited (#1348).
