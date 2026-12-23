@@ -745,6 +745,8 @@ export const draftSchema = z.object({
    * or their account is gone.
    */
   savedByName: z.string().nullable().optional(),
+  /** Whether that person is the one reading: two accounts may bear one name. */
+  savedByMe: z.boolean().optional(),
   /** The columns renamed in it, told to drizzle-kit once it is committed. */
   renames: z.array(columnRenameSchema),
 });

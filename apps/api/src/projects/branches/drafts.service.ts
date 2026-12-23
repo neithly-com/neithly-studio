@@ -309,7 +309,7 @@ export class DraftsService {
     });
   }
 
-  async get(projectId: string, branch: string, path: string) {
+  async get(projectId: string, branch: string, path: string, account?: string) {
     await this.repositories.existing(projectId);
     const row = await this.row(projectId, branch, path);
     const [author] =
@@ -319,7 +319,11 @@ export class DraftsService {
             .select({ name: accountsTable.name })
             .from(accountsTable)
             .where(eq(accountsTable.id, row.savedByAccount));
-    return { ...draftOf(row), savedByName: author?.name ?? null };
+    return {
+      ...draftOf(row),
+      savedByName: author?.name ?? null,
+      savedByMe: account !== undefined && row.savedByAccount === account,
+    };
   }
 
   /**

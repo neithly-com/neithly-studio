@@ -16,11 +16,12 @@ flowchart TB
     T1["drafts: saved_by (tab)"] --> R1["GET draft: savedBy"]
   end
   subgraph After
-    T2["drafts: saved_by (tab), saved_by_account<br/>(account, emptied when it is deleted)"] --> R2["GET draft: savedBy, savedByName"]
+    T2["drafts: saved_by (tab), saved_by_account<br/>(account, emptied when it is deleted)"] --> R2["GET draft: savedBy, savedByName, savedByMe"]
   end
 ```
 
 - A typed save records the account. What no one typed (a merge, a move, a new element) records none.
+- The same read says whether it is the person asking (`savedByMe`): two accounts may bear one name.
 - Only the read of one draft says the name: it is what the console asks before it writes over one.
 - Merging two drafts needs no new route: it is the save over a draft saved since (ADR 0034). The
   console says the text to merge from: the one typed here when the other draft has its changes, else

@@ -120,8 +120,9 @@ export class DraftsController {
   readDraft(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: draftRefSchema }) query: z.output<typeof draftRefSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.get(projectId, query.branch, query.path);
+    return this.drafts.get(projectId, query.branch, query.path, request.account?.id);
   }
 
   @Put("drafts")

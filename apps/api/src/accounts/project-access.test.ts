@@ -325,17 +325,18 @@ describe("the projects an account reaches", () => {
       .set("Cookie", typist.cookie)
       .send({ ...draft, content: "# One\n", base: "a".repeat(40), baseSha: null })
       .expect(200);
-    const read = async () =>
-      (
-        await api()
-          .get(`/projects/${shop}/repository/drafts/file`)
-          .query(draft)
-          .set("Cookie", developer.cookie)
-          .expect(200)
-      ).body.savedByName;
-    expect(await read()).toBe("typist");
+    const read = async (cookie = developer.cookie) => {
+      const { body } = await api()
+        .get(`/projects/${shop}/repository/drafts/file`)
+        .query(draft)
+        .set("Cookie", cookie)
+        .expect(200);
+      return { name: body.savedByName, me: body.savedByMe };
+    };
+    expect(await read()).toEqual({ name: "typist", me: false });
+    expect(await read(typist.cookie)).toEqual({ name: "typist", me: true });
     await db.delete(accountsTable).where(eq(accountsTable.id, typist.id));
-    expect(await read()).toBeNull();
+    expect(await read()).toEqual({ name: null, me: false });
   });
 
   it("closes the language server of a project of others, and opens that of theirs", async () => {

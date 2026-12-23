@@ -79,6 +79,7 @@ interface FakeDraft {
   /** The tab whose typing saved it last; none by default. */
   savedBy?: string;
   savedByName?: string;
+  savedByMe?: boolean;
   /** The columns the tool renamed in it; none by default. */
   renames?: { table: string; from: string; to: string }[];
 }
@@ -119,6 +120,7 @@ const draftBody = (path: string, draft: FakeDraft) => ({
   updatedAt: draft.updatedAt ?? SAVED_AT,
   savedBy: draft.savedBy ?? null,
   savedByName: draft.savedByName ?? null,
+  savedByMe: draft.savedByMe ?? false,
   renames: draft.renames ?? [],
 });
 
@@ -1358,6 +1360,44 @@ describe("the drafts of the editor", () => {
     await expect
       .element(screen.getByRole("alertdialog", { name: "Remplacer le brouillon de Camille ?" }))
       .toBeVisible();
+  });
+
+  it("replaces nothing while the other draft is not read, and reads it again when asked", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    let answers = false;
+    worker.use(
+      http.get("*/projects/:projectId/repository/drafts/file", () =>
+        answers ? undefined : new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
+    await expect.element(asked.getByRole("alert")).toMatchTextContent(/n'a pas pu être lu/);
+    await expect
+      .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
+      .toBeDisabled();
+
+    answers = true;
+    await asked.getByRole("button", { name: "Réessayer" }).click();
+    // Theirs added one line to the committed file: what was typed here is no loss of theirs.
+    await expect.element(asked.getByText(/^1 ligne ajoutée, 0 ligne supprimée/)).toBeVisible();
+    await expect
+      .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
+      .toBeEnabled();
   });
 
   it("says a file is being edited elsewhere before anything is typed here, not one this tab or long ago saved (ADR 0019)", async () => {

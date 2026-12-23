@@ -2216,6 +2216,7 @@ export function FilePane({
             branch={branch}
             path={path}
             updatedAt={summary?.updatedAt}
+            original={original ?? ""}
             mine={typed ?? ""}
             refused={refusedElsewhere}
             merging={save.state === "saving"}
