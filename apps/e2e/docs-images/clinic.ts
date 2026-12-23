@@ -22,6 +22,8 @@ const WORDS = {
   en: {
     newWorkflow: "New workflow",
     schedule: "Schedule",
+    name: "Name",
+    path: "Path",
     addAtEnd: "Add a node at the end of the workflow",
     waitSearch: "wait",
     apiKeys: "API keys",
@@ -34,6 +36,8 @@ const WORDS = {
   fr: {
     newWorkflow: "Nouveau workflow",
     schedule: "Planifié",
+    name: "Nom",
+    path: "Chemin",
     addAtEnd: "Ajouter un nœud à la fin du workflow",
     waitSearch: "attendre",
     apiKeys: "Clés d'API",
@@ -58,14 +62,41 @@ async function element(page: Page, selector: ReturnType<Page["locator"]>, file: 
   await still(page, file, (await selector.boundingBox())!);
 }
 
+/** The address of a project with no application yet, made on the first run. */
+async function emptyProject(page: Page): Promise<string> {
+  const slug = "docs-empty";
+  const headers = { origin: WEB };
+  const listed = await page.request.get(`${WEB}/api/projects`);
+  const { projects } = (await listed.json()) as { projects: { slug: string }[] };
+  if (!projects.some((project) => project.slug === slug)) {
+    const made = await page.request.post(`${WEB}/api/projects`, {
+      data: { name: "Docs", slug, applications: [] },
+      headers,
+    });
+    const { id } = (await made.json()) as { id: string };
+    await page.request.put(`${WEB}/api/projects/${id}/repository`, {
+      data: { start: "empty" },
+      headers,
+    });
+  }
+  return `${WEB}/projects/${slug}`;
+}
+
 async function scenes(page: Page, language: Language): Promise<void> {
   const words = WORDS[language];
   const file = (name: string) => join(OUT, language, `${name}.webp`);
   const dialog = page.getByRole("dialog").last();
 
+  // The guide of the first project starts from a project with no application: the window then asks
+  // for the API too.
+  await visit(page, `${await emptyProject(page)}/editor`);
+  await page.getByRole("button", { name: words.newWorkflow }).click();
+  await dialog.getByLabel(words.name, { exact: true }).fill("Hello");
+  await dialog.getByLabel(words.path, { exact: true }).fill("/hello");
+  await element(page, dialog, file("first-project-new-workflow"));
+
   await visit(page, `${PROJECT}/editor`);
   await page.getByRole("button", { name: words.newWorkflow }).click();
-  await element(page, dialog, file("first-project-new-workflow"));
   await dialog.getByText(words.schedule, { exact: true }).click();
   await element(page, dialog, file("start-on-a-schedule-new-workflow"));
 
@@ -82,18 +113,21 @@ async function scenes(page: Page, language: Language): Promise<void> {
   // The editor only draws the lines near the view: scroll down until the step is drawn.
   const scroller = page.locator(".cm-scroller");
   await scroller.waitFor();
-  while ((await step.count()) === 0) {
+  for (let turn = 0; turn < 30 && (await step.count()) === 0; turn += 1) {
     await scroller.evaluate((view) => view.scrollBy(0, 300));
     await page.waitForTimeout(200);
   }
   await step.evaluate((line) => line.scrollIntoView({ block: "start" }));
   await page.waitForTimeout(800);
   const editor = (await page.locator(".cm-editor").boundingBox())!;
+  // Down to the end of a line, so that none is cut.
+  const last = page.locator(".cm-line").filter({ hasText: "This appointment is for a later day" });
+  const bottom = (await last.boundingBox())!;
   await still(page, file("workflows-step-code"), {
     x: editor.x,
     y: editor.y,
     width: 760,
-    height: 320,
+    height: bottom.y + 2 * bottom.height - editor.y,
   });
 
   await visit(page, `${PROJECT}/environments/dev/database`);
@@ -120,7 +154,14 @@ async function scenes(page: Page, language: Language): Promise<void> {
   await page.getByRole("textbox", { name: /JSON/ }).fill(JSON.stringify(owner, null, 2));
   await page.getByRole("button", { name: words.send }).click();
   await page.waitForTimeout(3000);
-  await still(page, file("first-project-test-mode"), { x: 896, y: 46, width: 384, height: 754 });
+  // Down to the status of the answer: its body is longer than the window.
+  const status = (await page.getByText(/HTTP 201/).boundingBox())!;
+  await still(page, file("first-project-test-mode"), {
+    x: 896,
+    y: 46,
+    width: 384,
+    height: status.y + status.height + 12 - 46,
+  });
 }
 
 const browser = await chromium.launch();
