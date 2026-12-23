@@ -23,6 +23,9 @@ Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a
 Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui donne : les autres ne sont nulle
 part dans sa console. Seul un administrateur crée un projet.
 
+Trois actions sont réservées aux administrateurs : supprimer un projet, changer une adresse ou la clé
+d'administration de Production, et retirer la protection d'un environnement.
+
 Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
 **Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
 sert qu'une fois et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-mail et

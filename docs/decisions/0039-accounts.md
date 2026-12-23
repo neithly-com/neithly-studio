@@ -30,9 +30,15 @@ is who, and what each may do.
 - **Roles** (#656), read from the database at each request, so a change applies at once:
   - a **reader** reads: the safe methods (GET, HEAD, OPTIONS), and the POSTs that only read, marked
     `@ForReaders()` (search, format);
-  - a **developer** does all but what is marked `@AdminOnly()`: the people and the invitations;
+  - a **developer** does all but what is marked `@AdminOnly()` (the people and the invitations) and
+    the three actions below;
   - an **admin** does all. The tool keeps one admin at least: a demotion or a removal that would
     leave none is refused (409), under a lock.
+- **What a developer does not do** (23 December 2026): delete a project, change the admin key or an
+  address of Production (a removal included), and take the protection of an environment away. They
+  cannot be undone or they expose Production, and they are rare, so an admin is not bothered. The API
+  refuses them (403 `admin_only`), whatever the screen shows. No new role, and no setting per action.
+  Production is the environment whose identifier is `production`.
 - **Invitations**: an admin makes a link for a role (`/invitations/<token>` in the console), valid
   7 days, shown once; the table keeps its SHA-256. Opening it, the person gives a name, an
   address and a password: the link is used up in the same transaction as the account is made.

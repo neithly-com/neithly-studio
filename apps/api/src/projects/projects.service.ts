@@ -189,6 +189,25 @@ function noManualDeployment(
 }
 
 /**
+ * What only an admin does to an environment (ADR 0039): take its protection away, and change the
+ * admin key or an address of Production, a removal included.
+ */
+function asksAnAdmin(
+  before: { slug: string; protected: boolean },
+  addresses: Map<string, string>,
+  body: z.output<typeof saveEnvironmentSchema>,
+) {
+  if (before.protected && body.protected === false) return true;
+  if (before.slug !== "production") return false;
+  return (
+    body.key !== undefined ||
+    body.deployments.some(
+      (input) => addresses.get(input.application) !== (input.deployed ? input.url : undefined),
+    )
+  );
+}
+
+/**
  * The type of an image by its first bytes, never by what the sender says: PNG, JPEG, GIF and WebP
  * each start with a signature.
  */
@@ -545,6 +564,7 @@ export class ProjectsService {
     projectId: string,
     environmentId: string,
     body: z.output<typeof saveEnvironmentSchema>,
+    { isAdmin }: { isAdmin: boolean },
   ): Promise<Environment> {
     const where = and(
       eq(environmentsTable.id, environmentId),
@@ -575,6 +595,8 @@ export class ProjectsService {
             deployedByTool: environmentsTable.deployedByTool,
             readByBrowser: environmentsTable.readByBrowser,
             branch: environmentsTable.branch,
+            slug: environmentsTable.slug,
+            protected: environmentsTable.protected,
           })
           .from(environmentsTable)
           .where(where);
@@ -582,6 +604,16 @@ export class ProjectsService {
           throw refuse.notFound("no_such_environment", "No such environment in this project");
         }
         noManualDeployment(before, body.deployments, body.key);
+        if (!isAdmin) {
+          const addresses = await tx
+            .select()
+            .from(deploymentsTable)
+            .where(eq(deploymentsTable.environmentId, environmentId));
+          const urls = new Map(addresses.map((row) => [row.applicationId, row.url]));
+          if (asksAnAdmin(before, urls, body)) {
+            throw refuse.forbidden("admin_only", "Only an admin may do this");
+          }
+        }
         // Dev deploys again when it runs another branch now: a new name, icon or protection
         // changes nothing of what it runs. Before the project has its code, it waits for it:
         // the repository, once made, deploys it on the branch saved here.
