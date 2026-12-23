@@ -241,7 +241,8 @@
     "mark": "{{name}} may be missing: the condition does not compile."
   },
   "end": {
-    "httpEmpty": "End · the response is empty",
+    "httpEmpty": "End · nothing is sent back to the caller",
+    "httpEmptyHint": "Add “Return” before the end to send a result back.",
     "giveBack": "Return {{name}}",
     "http": "End · the response is sent",
     "httpHint": "Started by HTTP: the response is what the workflow returns.",
@@ -492,11 +493,15 @@
     "headers": "Headers",
     "body": "Body",
     "inCode": "Its options are written in code: <code>{{code}}</code>. Change them in the Code view.",
+    "mode": "Where the call goes",
+    "modeApplication": "Project application",
+    "modeExternal": "External address",
+    "route": "Route",
+    "routeByHand": "Write another path…",
+    "parameter": "Value of :{{name}}",
     "application": "Application",
     "applicationRequired": "Required: the application this call goes to.",
-    "outside": "Another address (outside service)",
-    "path": "Path",
-    "applicationHint": "The address comes from {{variable}}: the tool sets it for Dev; for Staging and Production, you set it where you host them."
+    "path": "Path"
   },
   "whole": {
     "asJson": "{{name}} in JSON",

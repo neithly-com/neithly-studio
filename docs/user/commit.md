@@ -6,7 +6,7 @@ Your changes stay drafts until you commit them. Commits and merges are signed wi
 
 1. Open **Changes**: the drafts are listed by folder, each with its differences. Click a folder to fold or unfold it.
 2. Tick what goes into the commit.
-3. Read the warnings, then commit.
+3. Say what you changed in a few words (a type such as `feat:` or `fix:` only where the project asks for one), read the warnings, then commit.
 
 > After the commit, the checks run in the background and Dev is deployed again.
 

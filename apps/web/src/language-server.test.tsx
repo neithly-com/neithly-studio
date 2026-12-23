@@ -579,12 +579,12 @@ describe("the language server in the editor", () => {
       )
       .toBeVisible();
     await expect
-      .element(dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }))
+      .element(dialog.getByRole("button", { name: "Valider 1 fichier quand même" }))
       .toBeVisible();
     // Left out of the commit, the file is no longer named.
-    const message = dialog.getByRole("textbox", { name: /Message/ });
+    const message = dialog.getByRole("textbox", { name: "Ce que vous avez changé" });
     const top = message.element().getBoundingClientRect().top;
-    await dialog.getByRole("checkbox", { name: `Commiter ${PATH}` }).click();
+    await dialog.getByRole("checkbox", { name: `Valider ${PATH}` }).click();
     await expect.element(named).not.toBeInTheDocument();
     // The box keeps its height: the message does not move when the errors come or go (point 52).
     await expect.element(dialog.getByText("Aucun fichier n'est coché.")).toBeVisible();

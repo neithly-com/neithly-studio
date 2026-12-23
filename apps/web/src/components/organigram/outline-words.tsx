@@ -434,7 +434,7 @@ export function endOf(trigger: Trigger, empty = false): { text: string; title: s
     case "http":
       return {
         text: i18n.t(empty ? "parts:end.httpEmpty" : "parts:end.http"),
-        title: i18n.t("parts:end.httpHint"),
+        title: i18n.t(empty ? "parts:end.httpEmptyHint" : "parts:end.httpHint"),
       };
     case "event":
       return {

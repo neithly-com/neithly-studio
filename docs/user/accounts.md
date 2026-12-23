@@ -30,9 +30,9 @@ protection of an environment, taking it away or changing the branch it holds.
 
 To invite someone, choose **Invite someone**, pick a role and tick the projects, then
 **Create the link** and give it to the person as you like: no email is sent. The link works once, and
-ends after 7 days. The person opens it, gives a name, an email address and a password, and is signed
+ends after 7 days. The page of the link says who invites and to which projects (their name if there is one, two names and “and 8 other projects” past three). The person gives a name, an email address and a password, and is signed
 in, with their projects. **Invitations waiting** lists the links not used yet, with their role, their
-projects, who made them and when: copy a link again there, or revoke it.
+projects, who made them and when: copy a link again there, or revoke it: a question comes first, since a revoked link cannot be given back.
 
 The pencil of a person changes their role and their projects.
 

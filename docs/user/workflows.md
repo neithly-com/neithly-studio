@@ -60,9 +60,14 @@ changes, and an HTTP call with no address. A run that still goes round is cut at
 
 ### Calling a service
 
-The drawer of an **HTTP call** chooses the **Application** of the project it reaches, then the
-**Path**: the address is read from the variable `APP_URL_<SLUG>`, which the tool gives to Dev and
-which you set where you host Staging and Production. **Another address** takes any address. A route
+The drawer of an **HTTP call** has two modes. **Project application** chooses the **Application** it
+reaches, then a **Route** among those the workflows of that application answer: the route gives the
+method, and a route with a parameter (`/invoices/:id`) asks its value. An application whose routes
+are not read, or **Write another path…**, asks the method and the **Path**. The address is read from the
+variable `APP_URL_<SLUG>`, which the tool gives to Dev and which you set where you host Staging and
+Production. A route deleted or changed since the call was written shows as written, without a warning:
+the call fails with a 404 when it runs. **External address** takes any address and a method, and
+checks nothing. A route
 of the other application that only applications may call also needs their secret, added in the code
 (`appsHeaders()`). **New attempt** says how many times the call is tried: only when the server is down
 or does not answer, never on a 404 or a 422.
@@ -77,7 +82,7 @@ its failure does not fail this one. A workflow that would lead back to this one 
 A node of a database read is named after its table (`order`, `orderList`), and what it reads is
 offered with the columns of that table. **For each** asks for the list it goes over. A condition on a
 row that may be missing is marked: its drawer adds the failure for that case. The end of a route's
-workflow says when the response is empty, and returns the last result in a click.
+workflow says when nothing is sent back to the caller, and returns the last result in a click.
 
 ### Writing all or nothing
 

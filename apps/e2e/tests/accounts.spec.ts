@@ -107,7 +107,10 @@ test("an admin invites a developer and a reader by a link each; the three work a
     contexts.push(developerContext);
     const developerPage = await developerContext.newPage();
     await developerPage.goto(`/invitations/${developerLink.token}`);
-    await expect(developerPage.getByText("You are invited as Developer")).toBeVisible();
+    // The page says who invites and to which project, never a long list.
+    await expect(
+      developerPage.getByText(/invites you to join the project “.+” as Developer\./),
+    ).toBeVisible();
     await developerPage.getByLabel("Name").fill(who.developer.name);
     await developerPage.getByLabel("Email address").fill(who.developer.email);
     await developerPage.getByLabel("Password").fill(developerPassword);

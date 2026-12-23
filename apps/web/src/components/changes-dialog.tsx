@@ -651,7 +651,9 @@ export function ChangesDialog({
             id={`${id}-message`}
             value={message}
             rows={3}
-            placeholder={t("commit.example")}
+            placeholder={t(
+              convention.kind === "conventional" ? "commit.exampleConventional" : "commit.example",
+            )}
             aria-invalid={errors.message !== undefined}
             aria-describedby={convention.kind === "none" ? undefined : `${id}-convention`}
             onChange={(event) => setMessage(event.target.value)}

@@ -222,7 +222,7 @@ export class PeopleController {
   @ApiOkResponse({ standardSchema: invitationStateSchema.meta({ id: "InvitationState" }) })
   @ApiNotFoundResponse({ description: "Unknown, used or ended" })
   readInvitation(@Param({ schema: invitationToken }) { token }: z.output<typeof invitationToken>) {
-    return this.people.roleOf(token);
+    return this.people.previewOf(token);
   }
 
   /** The account of an invitation, signed in at once. */

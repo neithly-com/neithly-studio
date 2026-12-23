@@ -32,10 +32,10 @@ qu'elle protège.
 
 Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
 **Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
-sert qu'une fois et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-mail et
+sert qu'une fois et prend fin après 7 jours. La page du lien dit qui invite et dans quels projets (son nom s'il n'y en a qu'un, deux noms puis « et 8 autres projets » au-delà de trois). La personne donne un nom, une adresse e-mail et
 un mot de passe, et se retrouve connectée, avec ses projets. **Invitations en attente** liste les liens
 qui n'ont pas servi, avec leur rôle, leurs projets, qui les a faits et quand : copiez-y un lien de
-nouveau, ou révoquez-le.
+nouveau, ou révoquez-le : une question vient d'abord, car un lien révoqué ne se rend pas.
 
 Le crayon d'une personne change son rôle et ses projets.
 

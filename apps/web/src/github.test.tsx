@@ -131,7 +131,9 @@ describe("joining with GitHub", () => {
   it("is a link to the trip with the token of the invitation, and says why one ended", async () => {
     worker.use(
       http.get("*/session", () => HttpResponse.json(signedOut)),
-      http.get("*/session/invitations/:token", () => HttpResponse.json({ role: "reader" })),
+      http.get("*/session/invitations/:token", () =>
+        HttpResponse.json({ role: "reader", invitedBy: "Ada", projectCount: 0, projectNames: [] }),
+      ),
       enabled(),
     );
     history.replaceState(null, "", "/invitations/tok-1234567890123456789012?github=no-email");

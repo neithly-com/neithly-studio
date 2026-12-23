@@ -130,7 +130,7 @@ describe("the block editor on rows and lists", () => {
   it("says a run answers nothing, and returns its last result in a click", async () => {
     served.chargeOrder = workflowWith("    const order = await this.order(input.order_id);");
     const screen = await open(CHARGE_ORDER);
-    await expect.element(screen.getByText("Fin · la réponse est vide")).toBeVisible();
+    await expect.element(screen.getByText("Fin · rien n'est renvoyé à l'appelant")).toBeVisible();
     await screen.getByRole("button", { name: "Rendre order" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain("return order;");
     await expect.element(screen.getByText("Fin · la réponse part")).toBeVisible();
