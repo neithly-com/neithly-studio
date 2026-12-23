@@ -964,6 +964,7 @@ describe("the projects of the platform and their environments", () => {
         banner: null,
         bannerImageAt: null,
         iconImageAt: null,
+        lastOpened: null,
         description: "",
         tags: [],
         group: null,

@@ -432,6 +432,53 @@ export const petsTable = snakeCase.table("pets", {
     expect(textOf(unknown)).toContain("order.paid");
   });
 
+  const registry = {
+    "packages/workflow/src/registry.ts": "export interface Trigger {\n  schedule?: string;\n}\n",
+  };
+  const nightly = {
+    ...base,
+    folder: "apps/api/src/orders",
+    name: "Close orders",
+    trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+  };
+
+  it("create a workflow started on a schedule, with no route", async () => {
+    const { client, puts } = await connect(registry);
+    const result = await client.callTool({ name: "create_workflow", arguments: nightly });
+    expect(result.isError).toBeFalsy();
+    const written = puts[0]!.drafts.find((item) => item.path.endsWith("close-orders.workflow.ts"))!;
+    expect(written.content).toContain(
+      'trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" }',
+    );
+    expect(puts[0]!.drafts.map((item) => item.path)).not.toContain(CONTROLLER);
+  });
+
+  it("refuse a schedule where the engine of the project has none", async () => {
+    const { client, puts } = await connect();
+    const result = await client.callTool({ name: "create_workflow", arguments: nightly });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("does not start workflows on a schedule");
+    expect(puts).toHaveLength(0);
+  });
+
+  it.each([
+    ["six fields", "0 0 6 * * *", "Europe/Paris", "five fields"],
+    ["a field out of range", "0 25 * * *", "Europe/Paris", "never starts"],
+    ["a day that never comes", "0 6 31 2 *", "Europe/Paris", "never starts"],
+    ["an unknown time zone", "0 6 * * *", "Europe/Nowhere", "Europe/Nowhere"],
+  ])("refuse a schedule with %s", async (_, schedule, timezone, why) => {
+    const { client, puts } = await connect(registry);
+    const result = await client.callTool({
+      name: "create_workflows",
+      arguments: {
+        ...base,
+        workflows: [{ ...nightly, trigger: { type: "cron", schedule, timezone } }],
+      },
+    });
+    expect(textOf(result)).toContain(why);
+    expect(puts).toHaveLength(0);
+  });
+
   it("refuse a folder outside an application, and a folder with no module", async () => {
     const { client } = await connect();
     const outside = await client.callTool({

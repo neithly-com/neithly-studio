@@ -38,6 +38,7 @@ export const project: Project = {
   banner: null,
   bannerImageAt: null,
   iconImageAt: null,
+  lastOpened: null,
   createdAt: "2026-11-10T09:00:00.000Z",
   applications: [
     {

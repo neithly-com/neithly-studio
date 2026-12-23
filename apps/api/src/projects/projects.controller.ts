@@ -108,7 +108,7 @@ import {
 import { z } from "zod";
 
 import { ProjectAccess } from "#src/accounts/project-access";
-import { AdminRole, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { AdminRole, ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ViewsService } from "#src/projects/branches/views.service";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
@@ -350,6 +350,23 @@ export class ProjectsController {
   @invalid
   createProject(@Body({ schema: createProjectSchema }) body: z.output<typeof createProjectSchema>) {
     return this.projects.create(body);
+  }
+
+  /**
+   * Says the viewer opened the project (ADR 0079): a reader too, though it writes. An API key
+   * does not count, so that a script is not named on the card.
+   */
+  @Post(":projectId/opened")
+  @ForReaders()
+  @HttpCode(204)
+  @OnAProject("No such project", "projectId")
+  @ApiNoContentResponse({ description: "Kept" })
+  async recordProjectOpened(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Req() request: SignedInRequest,
+  ) {
+    if (request.viaKey) return;
+    await this.projects.recordOpened(projectId, request.account?.id);
   }
 
   /** The banner image or the icon image of a project: its bytes, as they were set. */
