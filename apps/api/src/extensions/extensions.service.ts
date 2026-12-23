@@ -22,7 +22,12 @@ import {
   type InstalledExtension,
   SOURCE_FILE,
 } from "@repo/extensions/store";
-import { sameRepository, type ExtensionItem, type InstallExtension } from "@repo/schemas";
+import {
+  currentRepository,
+  sameRepository,
+  type ExtensionItem,
+  type InstallExtension,
+} from "@repo/schemas";
 import { asc, eq, inArray } from "drizzle-orm";
 
 import type { Reach } from "#src/accounts/project-access";
@@ -178,7 +183,7 @@ export class ExtensionsService {
       description: extension.description ?? null,
       type: extension.kind,
       tier: official ? "official" : "community",
-      source,
+      source: { ...source, repository: currentRepository(source.repository) },
       family: extension.kind === "app-kind" ? extension.appKind.family : null,
       language: extension.kind === "app-kind" ? extension.appKind.language : null,
       targets: extension.targets ?? [],
