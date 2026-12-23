@@ -83,13 +83,13 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
   );
   read(
     "get_dev",
-    "Reads the Dev environment: the commit it runs, its latest deploy job, and each application with its status and the end of its output (why it stopped). Example: {projectId, environmentId}.",
+    "Reads the Dev environment: the commit it runs, its latest deploy job, and each application with its status and the end of its output (about 60 lines of its start-up log each: read it when an application stopped). `environmentId` is required: the environment of the project that is Dev, from list_environments. Example: {projectId, environmentId}.",
     { projectId, environmentId },
     (input) => [`${environment(input)}/dev`],
   );
   read(
     "read_rows",
-    'Reads rows of a table of an environment. `filter` is a JSON list, all kept: [{"column":"status","op":"eq","value":"paid"}]. Example: {projectId, environmentId, table: "orders", limit: 20}.',
+    'Reads rows of a table of an environment. `filter` is a string holding JSON, not a list: a JSON list of conditions, all kept, e.g. \'[{"column":"status","op":"eq","value":"paid"}]\'. Example: {projectId, environmentId, table: "orders", limit: 20}.',
     {
       projectId,
       environmentId,

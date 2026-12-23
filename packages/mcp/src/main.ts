@@ -8,7 +8,7 @@ export const USAGE = `neithly-studio-mcp: an MCP server that reads the projects 
 It speaks MCP on its standard input and output (stdio), so the assistant starts it. Set:
 
   NEITHLY_STUDIO_URL       the address of the API of the tool (default http://localhost:3000)
-  NEITHLY_STUDIO_API_KEY   an API key of the account to act as (Preferences > API keys in the console)
+  NEITHLY_STUDIO_API_KEY   an API key of the account to act as (Account > API keys in the console)
   NEITHLY_STUDIO_HEADERS   headers sent with every call, a JSON object, for a proxy in front of the tool
                    (Cloudflare Access: CF-Access-Client-Id and CF-Access-Client-Secret)
   NEITHLY_STUDIO_ALLOW_WRITES  "true" to give the assistant the tools that act (default: read only)

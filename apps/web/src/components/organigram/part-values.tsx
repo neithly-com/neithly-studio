@@ -79,6 +79,7 @@ import {
 } from "#src/components/organigram/part-settings";
 import {
   fitsType,
+  holdsMoment,
   parameterValueType,
   type ValueType,
   hasOwnFields,
@@ -120,6 +121,8 @@ import { cn } from "#src/lib/utils";
 /** A name the code has; the whole input or the signed-in user with what each field holds, in words. */
 export type OfferedName = ScopeName & {
   fieldTypes?: Readonly<Record<string, string>>;
+  /** What each field of the input holds, as its schema says it (a `datetime` is a text). */
+  fieldValueTypes?: Readonly<Record<string, ValueType & { optional?: true | undefined }>>;
   /** The table it holds a row of, and its columns. */
   row?: { table: string; fields: readonly string[] };
 };
@@ -404,6 +407,8 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 interface Suggestion {
   value: string;
   hint?: string | undefined;
+  /** What it holds, when its schema says it: a field of the input. */
+  valueType?: (ValueType & { optional?: true | undefined }) | undefined;
   /** Of another type than the field expects: shown greyed, after the others of its group. */
   dimmed?: true;
   /** A field of the name above it (`input.customer_id`): drawn in a sub-list under it. */
@@ -418,6 +423,38 @@ interface Suggestion {
 interface SuggestionGroup {
   value: string;
   items: Suggestion[];
+}
+
+/**
+ * Whether a suggestion fits a field. A field of the input that holds a day or a moment fits a field
+ * that expects a Date, written `new Date(…)` when it is picked (H2); a plain text does not. Any
+ * other field goes by the type TypeScript gives it.
+ */
+function fitsSuggestion(item: Suggestion, expected: ValueType | undefined) {
+  if (expected?.type === "date" && item.valueType) return holdsMoment(item.valueType);
+  return fitsType(item.hint, expected);
+}
+
+/**
+ * What a reference writes for a field: the reference itself, or `new Date(reference)` when a
+ * field of the input that holds a day or a moment goes to a field that expects a Date.
+ */
+function referenceInput(
+  groups: readonly SuggestionGroup[],
+  name: string,
+  expected: ValueType | undefined,
+): ValueInput {
+  const item = groups.flatMap((group) => group.items).find((one) => one.value === name);
+  return expected?.type === "date" &&
+    item?.valueType?.type === "text" &&
+    holdsMoment(item.valueType)
+    ? {
+        // An optional field left empty is no date: `new Date(undefined)` is an Invalid Date.
+        expression: item.valueType.optional
+          ? `${name} === undefined ? undefined : new Date(${name})`
+          : `new Date(${name})`,
+      }
+    : { reference: name };
 }
 
 /**
@@ -456,6 +493,7 @@ function referenceGroups(
       items.push({
         value: reference,
         hint: name.fieldTypes?.[reference.slice(name.name.length + 1)],
+        valueType: name.fieldValueTypes?.[reference.slice(name.name.length + 1)],
         nested: true,
         parent: name.name,
       });
@@ -465,7 +503,7 @@ function referenceGroups(
   // Those of another type go last in their group, in the order they had (#516).
   return [...groups].map(([value, items]): SuggestionGroup => {
     const marked = items.map((item): Suggestion =>
-      fitsType(item.hint, expected) ? item : { ...item, dimmed: true },
+      fitsSuggestion(item, expected) ? item : { ...item, dimmed: true },
     );
     return {
       value,
@@ -1087,7 +1125,7 @@ export function ValueEditor({
           className="font-mono"
           openOnClick={listOnClick}
           onChange={(next) => draft({ reference: next })}
-          onPick={(next) => write({ reference: next })}
+          onPick={(next) => write(referenceInput(groups, next, expected))}
           onKeyDown={keys}
           // Read only, nothing is asked: nothing would be written.
           onFocus={() => {

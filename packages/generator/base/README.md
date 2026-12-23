@@ -65,7 +65,7 @@ the database take them again (`docker/postgres/init/03-role-passwords.sh`), and 
 in the `.env` files that lead to it (`localhost` or `127.0.0.1`). An address that leads to another
 Postgres keeps its password.
 
-Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentation on `/docs`. On the
+Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentation on `/docs`, to anyone in development and to the admin key alone in production (`API_DOCS=on` opens it to anyone). On the
 following days, `pnpm infra:up` starts Postgres and Valkey again before `pnpm dev`. They take ports
 5432 and 6379: run one project at a time, after `pnpm infra:down` in the other.
 

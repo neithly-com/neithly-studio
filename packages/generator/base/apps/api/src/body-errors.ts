@@ -12,6 +12,7 @@ import {
 
 /** The request a body parser refused: what it said, kept for after the guards. */
 interface Refused extends IncomingMessage {
+  body?: unknown;
   bodyError?: { message: string; status?: number };
 }
 
@@ -51,15 +52,24 @@ export function deferBodyErrors(app: INestApplication) {
   }
 }
 
-/** Says the refusal of a body parser, after the guards: before the pipes read the body. */
+/**
+ * Says the refusal of a body parser, after the guards: before the pipes read the body. A request
+ * with no body at all reaches the pipes as `{}`, not as `undefined`: a route with no required
+ * field takes it, and one with a required field names it ("quantite: Required") instead of the
+ * bare "Required" that left the caller guessing which field, or that a body was expected (H10).
+ */
 @Injectable()
 export class BodyErrorInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler) {
-    const { bodyError } = context.switchToHttp().getRequest<Refused>();
+    const request = context.switchToHttp().getRequest<Refused>();
+    const { bodyError } = request;
     if (bodyError) {
       throw bodyError.status === undefined || bodyError.status === 400
         ? new BadRequestException(bodyError.message)
         : new HttpException(bodyError.message, bodyError.status);
+    }
+    if (request.body === undefined && request.method !== "GET" && request.method !== "HEAD") {
+      request.body = {};
     }
     return next.handle();
   }

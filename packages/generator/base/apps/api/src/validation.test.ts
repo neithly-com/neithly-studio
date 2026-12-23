@@ -14,6 +14,8 @@ const booking = z.object({
 
 const open = z.looseObject({ note: z.string() });
 
+const optional = z.object({ note: z.string().optional(), size: z.int().default(1) });
+
 const search = z.object({
   page: z.int().min(1).default(1),
   price: z.number().nullable().optional(),
@@ -27,6 +29,11 @@ class ValidationProbeController {
   @Get()
   searchProbe(@Query({ schema: search }) query: z.output<typeof search>) {
     return query;
+  }
+
+  @Post("optional")
+  probeOptional(@Body({ schema: optional }) body: z.output<typeof optional>) {
+    return body;
   }
 
   @Post("open")
@@ -87,6 +94,20 @@ describe("an input its schema refuses", () => {
     expect(wrongType.body.message).toEqual([
       "quantite: Invalid input: expected number, received string",
     ]);
+  });
+
+  // A POST with no body at all said a bare "Required", which named no field (H10).
+  it("takes a request with no body when no field of the route is required", async () => {
+    const { body } = await request(app.getHttpServer())
+      .post("/validation-probe/optional")
+      .expect(201);
+    expect(body).toEqual({ size: 1 });
+  });
+
+  it("names the field a request with no body leaves out", async () => {
+    const ID = "01900000-0000-7000-8000-0000000000a1";
+    const { body } = await request(app.getHttpServer()).post(`/validation-probe/${ID}`).expect(400);
+    expect(body.message).toEqual(["quantite: Required", "note: Required"]);
   });
 
   // A query is text: a GET route refused every number, boolean and list of its input.

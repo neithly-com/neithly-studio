@@ -143,7 +143,7 @@ export class AdminClient implements OnApplicationShutdown {
   }
 
   /** The OpenAPI document an API serves at /docs-json, of Dev with `dev` (AdminReader.openApi). */
-  openApi(url: string, options?: { dev?: boolean | undefined }) {
+  openApi(url: string, options?: { dev?: boolean | undefined; key?: string | undefined }) {
     return this.reader.openApi(url, options);
   }
 

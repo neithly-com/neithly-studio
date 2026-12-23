@@ -123,7 +123,12 @@ describe("which names fit a field by their type (#516)", () => {
     expect(fitsType("Record<string, number | string>", { type: "text" })).toBe(false);
     // An unknown type of a name, or of the field, holds nothing back.
     expect(fitsType("any", { type: "text" })).toBe(true);
-    expect(fitsType("number", { type: "date" })).toBe(true);
+    expect(fitsType("number", { type: "date" })).toBe(false);
+    // H2: the text of a `datetime` input field is no Date for a column in its mode "date".
+    expect(fitsType("string", { type: "date" })).toBe(false);
+    expect(fitsType("Date", { type: "date" })).toBe(true);
+    expect(fitsType("Date | null", { type: "date" })).toBe(true);
+    expect(fitsType("Date", { type: "text" })).toBe(false);
     expect(fitsType(undefined, { type: "text" })).toBe(true);
     expect(fitsType("number", undefined)).toBe(true);
   });
