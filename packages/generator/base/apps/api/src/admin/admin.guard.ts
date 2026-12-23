@@ -15,6 +15,14 @@ import { type ApiEnv, ENV } from "#src/env";
 /** Keys are compared by their digests: in a time that tells nothing of the key, whatever its length. */
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
+/** Whether `authorization` is `Bearer <key>` with the admin key: none given, none set, never. */
+export function holdsAdminKey(key: string | undefined, authorization: string | undefined) {
+  if (key === undefined) return false;
+  const header = authorization ?? "";
+  const given = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
+  return timingSafeEqual(digest(given), digest(key));
+}
+
 /**
  * The admin API answers whoever holds ADMIN_API_KEY, given as `Authorization: Bearer <key>`.
  * Without the variable it is closed, and answers as a route that does not exist.
