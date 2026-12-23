@@ -1,7 +1,7 @@
-import { inspect } from "node:util";
+import { type AddressInfo, connect } from "node:net";
 
 import "reflect-metadata";
-import { type AddressInfo, connect } from "node:net";
+import { inspect } from "node:util";
 
 import {
   Controller,
