@@ -28,7 +28,7 @@ The values of a node then offer `currentUser.id`, `currentUser.name` and `curren
 
 **Roles**, beside **Access**, says which roles the route accepts. Type a new one to create it. With **All**, any signed-in person may call; otherwise, someone with another role, or none, gets a 403.
 
-A person has one role at most, and none at their first call.
+A person has one role at most, and none at their first call. Where the sign-in method lets anyone sign up, **All** is open to any of them: give roles to a route that only your people may call.
 
 ## Try it in the test mode
 
