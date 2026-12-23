@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { rowOf } from "#src/components/organigram/add-part-menu";
+import { renamedFor } from "#src/components/organigram/part-values";
 import {
   AT,
   CHARGE_ORDER,
@@ -168,6 +169,27 @@ describe("the block editor on rows and lists", () => {
   });
 });
 
+describe("the table of a step", () => {
+  beforeEach(() => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([...INDEXED, table("ordersArchive"), table("orders")]),
+      ),
+    );
+  });
+
+  it("renames a step named after its table with the new table, not one named otherwise", async () => {
+    served.chargeOrder = workflowWith(condition);
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const table = screen.getByRole("combobox", { name: "Table" });
+    await table.fill("ordersArchive");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain("this.ordersArchive(");
+    expect(formats.at(-1)).toContain("from(ordersArchiveTable)");
+  });
+});
+
 it.each([
   ["orders", "order"],
   ["order_lines", "orderLine"],
@@ -179,4 +201,17 @@ it.each([
   ["statuses", "status"],
 ])("calls one row of %s %s", (table, name) => {
   expect(rowOf(table)).toBe(name);
+});
+
+it("renames a read or a list with its table only when its name came from the old one", () => {
+  const read = { operation: "read" } as Parameters<typeof renamedFor>[0];
+  const list = { operation: "list" } as Parameters<typeof renamedFor>[0];
+  expect(renamedFor(read, "order", "orders", "carts")).toEqual({ rename: "cart" });
+  expect(renamedFor(read, "order2", "orders", "carts")).toEqual({ rename: "cart" });
+  expect(renamedFor(list, "orderList", "orders", "carts")).toEqual({ rename: "cartList" });
+  expect(renamedFor(read, "firstOrder", "orders", "carts")).toEqual({});
+  expect(renamedFor(list, "order", "orders", "carts")).toEqual({});
+  expect(renamedFor({ operation: "insert" } as typeof read, "order", "orders", "carts")).toEqual(
+    {},
+  );
 });
