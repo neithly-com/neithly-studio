@@ -22,27 +22,42 @@ const CONNECTION_WORDS =
   /connection terminated|connection timeout|timeout exceeded when trying to connect|server closed the connection|the database system is (starting up|shutting down)|Client has encountered a connection error/i;
 
 /**
+ * Whether an error comes from the Postgres client: Drizzle's own error, or one raised inside `pg`.
+ * A refused connection to anything else (Valkey, an executor, GitHub) must stay what it is.
+ */
+function fromPostgres(error: { name?: unknown; stack?: unknown }) {
+  return (
+    error.name === "DrizzleQueryError" ||
+    (typeof error.stack === "string" &&
+      /node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?(pg|pg-pool)\//.test(error.stack))
+  );
+}
+
+/**
  * Whether an error is the database being out of reach, not a statement it refused: the error
- * itself, or one of its causes (Drizzle wraps the driver's error under `cause`).
+ * itself, or one of its causes (Drizzle wraps the driver's error under `cause`). The codes only
+ * Postgres says count anywhere; a system error (refused, reset…) counts when the error or a cause
+ * has a Postgres client behind it.
  */
 export function isDatabaseDown(error: unknown) {
-  for (let at = error, depth = 0; at && typeof at === "object" && depth < 5; depth += 1) {
-    const { code, message, cause, errors } = at as {
-      code?: unknown;
-      message?: unknown;
-      cause?: unknown;
-      errors?: unknown;
-    };
+  const chain: object[] = [];
+  const visit = (at: unknown, depth: number) => {
+    if (!at || typeof at !== "object" || depth >= 5) return;
+    chain.push(at);
+    const { cause, errors } = at as { cause?: unknown; errors?: unknown };
+    visit(cause, depth + 1);
+    if (Array.isArray(errors)) for (const inner of errors) visit(inner, depth + 1);
+  };
+  visit(error, 0);
+  const postgres = chain.some((at) => fromPostgres(at));
+  return chain.some((at) => {
+    const { code, message } = at as { code?: unknown; message?: unknown };
     if (typeof code === "string") {
-      if (CONNECTION_CODES.has(code) || SERVER_CODES.has(code) || code.startsWith("08"))
-        return true;
+      if (SERVER_CODES.has(code) || code.startsWith("08")) return true;
+      if (CONNECTION_CODES.has(code) && postgres) return true;
     }
-    if (typeof message === "string" && CONNECTION_WORDS.test(message)) return true;
-    // An AggregateError, as Node gives when a host has two addresses and none answers.
-    if (Array.isArray(errors) && errors.some((inner) => isDatabaseDown(inner))) return true;
-    at = cause;
-  }
-  return false;
+    return postgres && typeof message === "string" && CONNECTION_WORDS.test(message);
+  });
 }
 
 /**
