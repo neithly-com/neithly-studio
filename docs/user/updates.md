@@ -63,16 +63,16 @@ and the backup is yours to use. The updater is not updated by this button: run
 ### Restore a backup of the button
 
 The button keeps its copies of the volume in the `backups` folder, named by their date, such as
-`2026-12-23T04-10-00Z.tar`. Restoring one **replaces everything the tool holds now**: what was done
+`2026-12-23T04-10-00Z.tar.gz`. Restoring one **replaces everything the tool holds now**: what was done
 since the copy is lost. Keep a copy of the present data first ([Back up](updates.md#back-up)), then, from the
 folder that holds `backups`:
 
 ```bash
 docker stop neithly-studio
 docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
+  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
     && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data' \
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
   && docker start neithly-studio
 ```
 

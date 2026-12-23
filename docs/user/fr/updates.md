@@ -67,16 +67,16 @@ lancez `docker compose pull updater && docker compose up -d updater` de temps en
 ### Restaurer une sauvegarde du bouton
 
 Le bouton garde ses copies du volume dans le dossier `backups`, nommées par leur date, comme
-`2026-12-23T04-10-00Z.tar`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
+`2026-12-23T04-10-00Z.tar.gz`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
 qui a été fait depuis la copie est perdu. Gardez d'abord une copie des données actuelles
 ([Sauvegarder](updates.md#back-up)), puis, depuis le dossier qui contient `backups` :
 
 ```bash
 docker stop neithly-studio
 docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
+  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
     && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data' \
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
   && docker start neithly-studio
 ```
 
