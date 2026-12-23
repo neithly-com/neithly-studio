@@ -3981,12 +3981,13 @@ function TableChoice({
  * (`order` or `order2` for a read of `orders`, `orderList` for its rows): a name the person wrote
  * stays as it is.
  */
-function renamedFor(database: DbOperation, key: string, from: string, to: string) {
+export function renamedFor(database: DbOperation, key: string, from: string, to: string) {
   if (database.operation !== "read" && database.operation !== "list") return {};
   const suffix = database.operation === "list" ? "List" : "";
   const before = `${rowOf(from) ?? "row"}${suffix}`;
   const after = `${rowOf(to) ?? "row"}${suffix}`;
-  if (!new RegExp(`^${before}\\d*$`).test(key) || before === after) return {};
+  if (!new RegExp(`^${before.replaceAll(/\W/g, "\\$&")}\\d*$`).test(key) || before === after)
+    return {};
   return { rename: after };
 }
 
