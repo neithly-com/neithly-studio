@@ -414,7 +414,7 @@ describe("the workflow engine of the API", () => {
     expect(body).toMatchObject({ statusCode: 409, message: "Not enough stock" });
   });
 
-  it("answers a refusal without a message with one in French (test of 2026-12-13, J20)", async () => {
+  it("answers a refusal without a message with one of its own (test of 2026-12-13, J20)", async () => {
     const client = await apiClient(app);
 
     const { body } = await client.get("/probe/bare-refusal").expect(404);
