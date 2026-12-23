@@ -21,7 +21,8 @@
       "deployed": "Deployed <when/>",
       "runs": "Runs <code>{{branch}}</code> ·",
       "runsAt": "Runs <code>{{branch}}</code> at <code>{{commit}}</code> ·",
-      "open": "Open {{environment}}"
+      "open": "Open {{environment}}",
+      "noBranch": "The branch {{branch}} is not there yet: Dev deploys once it exists."
     },
     "checks": {
       "none": "Not started yet: “Check” starts them, under “Not checked” at the top of the page.",
@@ -45,7 +46,10 @@
     },
     "create": {
       "title": "Create",
-      "hint": "Or with a right click on a folder of the explorer."
+      "hint": "Or with a right click on a folder of the explorer.",
+      "protected": "{{branch}} is protected: nothing is written on it.",
+      "devMissing": "The work happens on a branch next to it, such as {{dev}}. The branch {{dev}} is not there yet.",
+      "makeDev": "Create the branch {{dev}}"
     },
     "shortcuts": "Shortcuts",
     "keys": {

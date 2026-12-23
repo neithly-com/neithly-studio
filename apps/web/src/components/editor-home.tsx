@@ -1,9 +1,10 @@
 import { kindOfPath } from "@repo/element-index";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   GitBranch,
+  GitBranchPlus,
   GitCommitHorizontal,
   SquareFunction,
   Table,
@@ -14,6 +15,8 @@ import { type ReactNode, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
+  createRepositoryBranch,
+  getGetRepositoryQueryKey,
   getReadRepositoryTreeQueryOptions,
   useListJobs,
   useReadDev,
@@ -22,6 +25,7 @@ import {
 import type { DraftsDraftsItem, Job, Project } from "#src/api/generated/api.schemas";
 import { BranchMenu } from "#src/components/branch-menu";
 import { running, STEP_NAMES } from "#src/components/checks-status";
+import { Consequence } from "#src/components/confirmation";
 import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages";
 import { KIND_WORDS } from "#src/components/element-heading";
 import { ElementIndexPanel } from "#src/components/element-index";
@@ -313,7 +317,11 @@ function DevState({
           <>
             {state.job === null ? (
               state.commit === null ? (
-                <Quiet>{t("home.dev.never")}</Quiet>
+                <Quiet>
+                  {state.head === null
+                    ? t("home.dev.noBranch", { branch: state.branch })
+                    : t("home.dev.never")}
+                </Quiet>
               ) : (
                 <p className="flex items-start gap-1.5">
                   <JobStatusIcon state="passed" className="mt-0.5" />
@@ -404,6 +412,61 @@ function ChecksState({ projectId, branch }: { projectId: string; branch: string 
   );
 }
 
+/**
+ * The branch Dev follows is not in the repository: said where the work is created, with the way
+ * out, the branch made from the default one and gone to. The tool makes it with a new project.
+ */
+function MakeDevBranch({
+  projectId,
+  branch,
+  dev,
+  from,
+  onMade,
+}: {
+  projectId: string;
+  branch: string;
+  dev: string;
+  from: string;
+  onMade: (branch: string) => void;
+}) {
+  const { t } = useTranslation("editor");
+  const queryClient = useQueryClient();
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  return (
+    <div className="flex flex-col gap-2">
+      <Consequence tone="warning" title={t("home.create.protected", { branch })}>
+        {t("home.create.devMissing", { dev })}
+      </Consequence>
+      <Button
+        size="sm"
+        className="self-start"
+        disabled={sending}
+        onClick={async () => {
+          setFailure(undefined);
+          setSending(true);
+          try {
+            await createRepositoryBranch(projectId, { name: dev, from });
+            await queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(projectId) });
+            onMade(dev);
+          } catch (error) {
+            setFailure(repositoryRefusal(error));
+          } finally {
+            setSending(false);
+          }
+        }}
+      >
+        <GitBranchPlus aria-hidden /> {t("home.create.makeDev", { dev })}
+      </Button>
+      {failure !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function EditorHome({
   project,
   workspace,
@@ -460,6 +523,11 @@ export function EditorHome({
   const branchId = useId();
   // The environment the tool deploys itself (ADR 0020), whatever branch it runs.
   const dev = project.environments.find((environment) => environment.deployedByTool);
+  // The branch Dev follows, when the repository has none of that name (an imported one).
+  const missingDevBranch =
+    dev?.branch != null && !workspace.branches.some((known) => known.name === dev.branch)
+      ? dev.branch
+      : undefined;
 
   return (
     // A page to read, in a column in the middle of the pane, in two columns when it is wide.
@@ -688,6 +756,15 @@ export function EditorHome({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
+              {missingDevBranch !== undefined && protectedBy !== undefined && (
+                <MakeDevBranch
+                  projectId={project.id}
+                  branch={branch}
+                  dev={missingDevBranch}
+                  from={workspace.defaultBranch}
+                  onMade={onBranch}
+                />
+              )}
             </Card>
           </WritersOnly>
 
