@@ -15,14 +15,19 @@ function bounds(field: { min?: number | undefined; max?: number | undefined }) {
   return min + max;
 }
 
+/**
+ * A moment is read with its offset as well as in UTC (`…T10:00:00+01:00` and `…T09:00:00Z` are
+ * the same instant): a caller in Paris writes the first (#1340). The response keeps the one
+ * form too, so that a field has the same code wherever it is read.
+ */
 function datetimeSchema(place: Place) {
   switch (place) {
     case "workflow":
-      return "z.iso.datetime().pipe(z.coerce.date())";
+      return "z.iso.datetime({ offset: true }).pipe(z.coerce.date())";
     case "payload":
       return "z.date()";
     default:
-      return "z.iso.datetime()";
+      return "z.iso.datetime({ offset: true })";
   }
 }
 

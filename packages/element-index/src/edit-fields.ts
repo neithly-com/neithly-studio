@@ -446,7 +446,10 @@ function retype(writer: Writer, field: FieldAt, type: FieldKind, values?: string
       ? `[${values.map(quoted).join(", ")}]`
       : type === "object"
         ? "{}"
-        : "";
+        : type === "datetime"
+          ? // A moment is written with its offset as well as in UTC: the same instant (#1340).
+            "{ offset: true }"
+          : "";
   // Its documentation, said of what it holds, stays with it.
   const kept = value.chain.methods
     .filter((method) => DOCUMENTS.has(method.name))
