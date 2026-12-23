@@ -14,12 +14,12 @@ import {
 } from "@repo/db";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
-import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
+import { hashPassword, NO_PASSWORD, noAccountHashOf } from "#src/accounts/passwords";
 import { resetLinkOf } from "#src/accounts/reset-link-of";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
@@ -48,7 +48,16 @@ const github = {
   },
 };
 
+// Every sign-in, wrong password or unknown address included, is one scrypt of 128 MB by design
+// (`passwords.ts`): about half a second here, several seconds on a loaded runner, and a test that
+// signs in six times takes six of them. The default 5 s is a guess about the machine, not about
+// what these tests check, so the budget follows the number of hashes instead.
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeAll(async () => {
+  // The hash an unknown address is compared with is made at the first such sign-in: made here, it
+  // is not counted in the time of the test that happens to come first.
+  await noAccountHashOf();
   app = await startApp({
     sessions: "real",
     override: (builder) => builder.overrideProvider(GithubClient).useValue(github),
