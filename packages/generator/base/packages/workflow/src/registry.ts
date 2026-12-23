@@ -53,6 +53,13 @@ export interface WorkflowDefinition<Output = unknown> {
    * `"order.id"`): those with the same value there. Together by default.
    */
   oneAtATime?: boolean | string | undefined;
+  /** The steps one run may do, its loops included: 10 000 by default. */
+  maxSteps?: number | undefined;
+  /**
+   * How long a chain of events may grow through this workflow: an event starts a run that emits
+   * one, and so on. 20 by default.
+   */
+  maxEventChain?: number | undefined;
   run: (ctx: WorkflowContext, input: never) => Promise<Output>;
 }
 
@@ -66,6 +73,8 @@ export function defineWorkflow<Schema extends z.ZodType, Output>(workflow: {
   /** True by default. */
   rollbackOnFailure?: boolean;
   oneAtATime?: boolean | string | undefined;
+  maxSteps?: number | undefined;
+  maxEventChain?: number | undefined;
   run: (ctx: WorkflowContext, input: z.output<Schema>) => Promise<Output>;
 }): WorkflowDefinition<Output> {
   return {

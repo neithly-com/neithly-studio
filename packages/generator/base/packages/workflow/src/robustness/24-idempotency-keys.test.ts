@@ -4,9 +4,10 @@ import { z } from "zod";
 
 import { WorkflowError } from "../errors";
 import { defineWorkflow } from "../registry";
+import { step, transaction } from "../steps";
 import { Store } from "../store";
 import { recordEffect } from "../testing/fixtures";
-import { useHarness } from "../testing/harness";
+import { type Gate, useHarness } from "../testing/harness";
 
 const t = useHarness();
 
@@ -240,5 +241,81 @@ describe("an idempotency key on a workflow run in a request", () => {
     expect(await store.deleteExpiredKeys(2)).toBe(2);
     expect(await store.deleteExpiredKeys(2)).toBe(1);
     expect(await store.deleteExpiredKeys(2)).toBe(0);
+  });
+});
+
+/** An order written in a transaction block, held in it or after it. */
+const booking = (gates: { inside?: Gate; after?: Gate; fail?: () => boolean } = {}) =>
+  defineWorkflow({
+    slug: "booking",
+    trigger: { type: "http" },
+    input: z.object({ order: z.string() }),
+    rollbackOnFailure: false,
+    run: async (ctx, { order }) => {
+      await transaction("save", async () => {
+        await step("write", () => recordEffect(ctx.db, order));
+        await gates.inside?.hold();
+      });
+      await gates.after?.hold();
+      if (gates.fail?.()) {
+        throw new Error("boom");
+      }
+      return { booked: order };
+    },
+  });
+
+/** What the death of a process leaves: nobody renews its key, and its lease runs out. */
+const abandonKeys = () =>
+  t.db.execute(
+    sql`update wf.idempotency_keys set holder = gen_random_uuid(), until = until - interval '1 hour'`,
+  );
+
+describe("a request with a key cut while its workflow runs a transaction block", () => {
+  it("runs again when nothing was committed, and writes once (X)", async () => {
+    const engine = await t.engine({ workflows: [], roles: false });
+    const inside = t.gate();
+    const options = { idempotencyKey: "cut-inside" };
+    const first = engine.runSync(booking({ inside }), { order: "o1" }, options);
+    const outcome = first.catch((error: unknown) => error);
+    await inside.reached;
+    await abandonKeys();
+
+    await expect(engine.runSync(booking(), { order: "o1" }, options)).resolves.toEqual({
+      booked: "o1",
+    });
+    // The first call, alive after all, must not commit beside the second.
+    inside.release();
+    await expect(outcome).resolves.toMatchObject({ status: 409 });
+    expect(await t.effectsOf("o1")).toHaveLength(1);
+  });
+
+  it("is refused once the block committed, rather than written twice (X)", async () => {
+    const engine = await t.engine({ workflows: [], roles: false });
+    const after = t.gate();
+    const options = { idempotencyKey: "cut-after" };
+    const first = engine.runSync(booking({ after }), { order: "o1" }, options);
+    await after.reached;
+    await abandonKeys();
+
+    await expect(engine.runSync(booking(), { order: "o1" }, options)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("already wrote its data"),
+    });
+    expect(await t.effectsOf("o1")).toHaveLength(1);
+    after.release();
+    await first;
+  });
+
+  it("keeps the key of a call that failed after its block committed (D)", async () => {
+    const engine = await t.engine({ workflows: [], roles: false });
+    const options = { idempotencyKey: "fails-after" };
+
+    await expect(
+      engine.runSync(booking({ fail: () => true }), { order: "o1" }, options),
+    ).rejects.toThrow("boom");
+    await expect(engine.runSync(booking(), { order: "o1" }, options)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(await t.effectsOf("o1")).toHaveLength(1);
   });
 });

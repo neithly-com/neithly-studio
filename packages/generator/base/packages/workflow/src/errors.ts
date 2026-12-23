@@ -11,6 +11,13 @@ export class WorkflowError extends Error {
   }
 }
 
+/** A failure that trying again would only repeat: no further attempt of its step. */
+export class FinalError extends Error {
+  readonly final = true;
+}
+
+export const isFinal = (error: unknown) => (error as { final?: unknown } | null)?.final === true;
+
 /**
  * A refusal that comes from the moment, not from the request: asking again later may be answered,
  * so an idempotency key does not keep it.

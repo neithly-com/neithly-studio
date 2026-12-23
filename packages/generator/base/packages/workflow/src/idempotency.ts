@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { decode, encode, type Json } from "./codec";
+import type { WorkflowDb } from "./context";
 import type { EngineLogger } from "./engine";
 import { WorkflowBusy, WorkflowError } from "./errors";
 import type { KeyName, Store } from "./store";
@@ -23,6 +24,9 @@ export interface IdempotencyOptions {
   waitMs: number;
 }
 
+/** Called in the transaction of a block of the call, before it commits. */
+export type CommitKey = (tx: WorkflowDb) => Promise<void>;
+
 export interface Replayed {
   /** Who sends the key: the same key of another sender is another key. */
   scope?: string;
@@ -32,6 +36,11 @@ export interface Replayed {
 
 const sameKeyOtherRequest = () =>
   new WorkflowError(422, "This idempotency key was used for another request.");
+const writtenWithoutAnswer = () =>
+  new WorkflowError(
+    409,
+    "A request with this key already wrote its data, but its answer was not kept: check the result before sending a new request.",
+  );
 const stillRunning = () =>
   new WorkflowBusy(409, "A request with this key is still running: try again in a moment.");
 
@@ -54,7 +63,8 @@ export function checkKey(key: string) {
 /**
  * Runs `work` once for a key: the first call runs it, those that come back with the same key and
  * the same input get what it gave, a refusal of the workflow included. A call that failed in
- * another way frees the key, so that asking again runs it.
+ * another way frees the key, so that asking again runs it, unless a transaction block of it has
+ * committed: it is then refused, rather than write twice.
  */
 export class Idempotency {
   private readonly store: Store;
@@ -71,7 +81,7 @@ export class Idempotency {
     slug: string,
     key: string,
     input: unknown,
-    work: () => Promise<T>,
+    work: (commit: CommitKey) => Promise<T>,
     { onReplay, scope = "" }: Replayed = {},
   ): Promise<T> {
     checkKey(key);
@@ -99,6 +109,9 @@ export class Idempotency {
           onReplay?.();
           return replay<T>(claim.response);
         }
+        if (claim.kind === "committed" && claim.lapsed) {
+          throw writtenWithoutAnswer();
+        }
         if (performance.now() + wait > deadline) {
           throw stillRunning();
         }
@@ -108,7 +121,13 @@ export class Idempotency {
     }
   }
 
-  private async hold<T>(name: KeyName, holder: string, work: () => Promise<T>) {
+  private async hold<T>(name: KeyName, holder: string, work: (commit: CommitKey) => Promise<T>) {
+    const commit: CommitKey = async (tx) => {
+      if (!(await this.store.commitKey(tx, name, holder))) {
+        // Another call took the key: this one must not write beside it.
+        throw stillRunning();
+      }
+    };
     const heartbeat = setInterval(
       () => {
         this.store.renewKey(name, holder, this.options.leaseMs).then(
@@ -127,7 +146,7 @@ export class Idempotency {
       let output: T;
       let stored: Json;
       try {
-        output = await work();
+        output = await work(commit);
         // Before the answer is given: an output that cannot be kept must free the key, not fail
         // after the effects with the key still held.
         stored = encode(output);

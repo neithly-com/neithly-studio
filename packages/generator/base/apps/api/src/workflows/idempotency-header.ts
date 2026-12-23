@@ -134,7 +134,7 @@ export function addIdempotencyHeader(
         in: "header",
         required: false,
         description:
-          "Makes the request safe to repeat: the same key with the same data gives the answer of the first request and runs nothing again. 1 to 255 printable characters, kept 24 hours.",
+          "Makes the request safe to repeat: the same key with the same data gives the answer of the first request and runs nothing again. A request cut or failed after a transaction block committed keeps its key: the next one is refused with a 409, so that nothing is written twice. Cut before that, it runs again. Outside of a transaction block, what was already done may be done twice. 1 to 255 printable characters, kept 24 hours.",
         schema: { type: "string", minLength: 1, maxLength: 255 },
       },
     ];
