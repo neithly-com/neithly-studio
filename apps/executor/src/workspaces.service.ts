@@ -1430,13 +1430,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     };
   }
 
-  /** Makes a branch from the default one when the repository lacks it. */
+  /**
+   * Makes a branch from the default one when the repository lacks it, and brings one that is
+   * still on the first commit up to the default branch: `dev` is made with the project, before
+   * its lockfile and its first migration are committed on the default branch (ADR 0072), and a
+   * deploy of Dev that found it there without them would not build.
+   */
   private async ensureBranch(projectId: string, branch: string, token: string | undefined) {
     const from = await this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return (await repository.head(branch)) === null ? repository.defaultBranch() : null;
     });
-    if (from === null) return;
+    if (from === null) {
+      await this.locks.run(projectId, async () => {
+        const { repository } = await this.repository(projectId);
+        const main = await repository.defaultBranch();
+        const head = await repository.head(main);
+        if (head === null || branch === main) return;
+        await this.published(repository, token, async (publish) => ({
+          moved: await repository.catchUpUntouched(branch, head, publish),
+        }));
+      });
+      return;
+    }
     try {
       await this.createBranch(projectId, { name: branch, from, token });
     } catch (error) {
