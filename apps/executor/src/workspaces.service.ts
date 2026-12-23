@@ -1552,6 +1552,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       // What the person decided for the columns Dev refuses goes into the SQL drizzle-kit wrote.
       rewrite: (changes: WrittenFile[]) =>
         refuseEngineDrops(fills.length > 0 ? fillMigrations(changes, fills) : changes),
+      // Without it, the migration refused stays in the folder: the job after the one that put the
+      // export back would find it, write the one that recreates the engine beside it, and commit
+      // both.
+      discard: (changes: WrittenFile[]) =>
+        this.removeInProject(
+          projectId,
+          changes.map((change) => join(work, change.path)),
+        ),
       folder: MIGRATIONS,
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
@@ -1613,6 +1621,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       readsOnly?: string;
       /** Changes what it wrote before it is committed: it throws to refuse the commit. */
       rewrite?: (changes: WrittenFile[]) => WrittenFile[];
+      /**
+       * Takes away from the folder what a refused commit leaves there: the folder of a branch is
+       * kept between jobs, and what is left would be committed by the next job with what it writes.
+       */
+      discard?: (changes: WrittenFile[]) => Promise<void>;
       /** What it says more of what it committed. */
       committed?: (changes: { path: string; content: string }[]) => string;
     },
@@ -1635,7 +1648,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       .filter((file) => known.get(file.path) !== file.sha)
       .map((file) => ({ path: file.path, content: file.content.toString("utf8") }));
     if (changes.length === 0) return { exitCode: 0, output: `${written.none}\n` };
-    changes = written.rewrite ? written.rewrite(changes) : changes;
+    try {
+      changes = written.rewrite ? written.rewrite(changes) : changes;
+    } catch (error) {
+      await written.discard?.(changes);
+      throw error;
+    }
     // On the commit it was written from: a branch that moved meanwhile refuses it.
     const result = await this.commit(projectId, {
       branch: job.branch,

@@ -1454,6 +1454,22 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         expect(held).toMatchObject({ status: "failed", held: "migration" });
         expect((await answer(port)).version).toBe("v1");
         expect((await dev(id)).commit).toBe(first);
+
+        // The export is back (another push): what the refused job wrote is not committed with the
+        // migration of the next one, which would have recreated the engine beside it.
+        const back = await commit(id, "dev", next, withDb("v4", "after"));
+        expect((await migrate(id)).status).toBe("passed");
+        const { body: left } = await call("get", `/v1/projects/${id}/files`)
+          .query({ branch: "dev" })
+          .expect(200);
+        const migrations = (left.paths as string[]).filter((path) =>
+          path.includes("db/migrations/"),
+        );
+        expect(migrations.toSorted()).toEqual([
+          "packages/db/migrations/after/migration.sql",
+          "packages/db/migrations/first/migration.sql",
+        ]);
+        expect(back).not.toBe(next);
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
