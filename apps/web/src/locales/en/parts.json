@@ -796,6 +796,7 @@
     "notRead": "The file is still being read: try again in a moment.",
     "stillChanging": "The code is still changing: try again in a moment.",
     "changedMeanwhile": "The code changed during the edit: try again.",
+    "engineOld": "The engine of this project does not have {{names}} yet. Update the code of the tool, in the settings of the project, then try again.",
     "gone": "This node is no longer in the code: it has changed since."
   },
   "links": {

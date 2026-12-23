@@ -387,6 +387,10 @@ export const worker = mockApi(
       entries: [],
     }),
   ),
+  // No draft of the files an edit reads: they are those of the branch.
+  http.get("*/projects/:projectId/repository/drafts/file", () =>
+    HttpResponse.json({ problem: "not_found" }, { status: 404 }),
+  ),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path")!;
     const content =
@@ -398,6 +402,8 @@ export const worker = mockApi(
         [LEGACY_SYNC]: LEGACY,
         [BILL_ORDER]: BILL,
         [COUNT_ORDER]: COUNT,
+        // What an edit reads before it imports from the engine.
+        "packages/workflow/src/index.ts": ENGINE_INDEX,
       }[path] ?? served.shipOrder;
     return HttpResponse.json({
       branch: "main",
@@ -410,6 +416,10 @@ export const worker = mockApi(
     });
   }),
 );
+
+/** The entry file of an engine that has every name an edit may import. */
+const ENGINE_INDEX =
+  'export { emit, group, launch, lock, sleep, Step, transaction, waitFor, WorkflowError } from "./steps";';
 
 /** An option of the menu that adds a part, by its label: the hint of the highlighted one aside. */
 export const label = (option: Element) => option.querySelector("span")?.textContent;

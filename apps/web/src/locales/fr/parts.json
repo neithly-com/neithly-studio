@@ -806,6 +806,7 @@
     "notRead": "Le fichier se lit encore : réessayez dans un instant.",
     "stillChanging": "Le code change encore : réessayez dans un instant.",
     "changedMeanwhile": "Le code a changé pendant la modification : réessayez.",
+    "engineOld": "Le moteur de ce projet n'a pas encore {{names}}. Mettez à jour le code de l'outil, dans les réglages du projet, puis réessayez.",
     "gone": "Ce nœud n'est plus dans le code : il a changé depuis."
   },
   "links": {
