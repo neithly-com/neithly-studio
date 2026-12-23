@@ -25,7 +25,7 @@ For people who build applications with the tool. No knowledge of its own code is
 This guide is also in the tool: **Guide**, at the bottom of the sidebar, and the **?** at the top of
 a page, which opens the section about it.
 
-The language, the theme, the density and the dates are in **Preferences**, and stay in your browser.
+The language, the theme, the density and the dates are in **Preferences**, and stay in your browser. Until you choose, the console speaks the language of your browser when it has it (English or French), and English otherwise.
 **Account**, **Preferences**, the shortcuts and **Sign out** are in the menu of your name, at the
 bottom of the sidebar.
 Your account is in **Account**: your image, name, email address and password (each line has an **Edit** button that opens its form in place), your passkeys, your

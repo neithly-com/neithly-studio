@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "#src/i18n/languages";
+import { browserLanguage, LANGUAGE_CODES } from "#src/i18n/languages";
 
 // What each viewer sets for themselves, kept in this browser: the theme, the density, how dates
 // and durations read, the live refresh, the shortcuts, the columns of the tables, the width of the
@@ -37,7 +37,9 @@ export type ColumnPreferences = z.infer<typeof columnsSchema>;
 const NO_LAYOUT: ColumnPreferences = columnsSchema.parse({});
 
 export const preferencesSchema = z.object({
-  language: z.enum(LANGUAGE_CODES).catch(DEFAULT_LANGUAGE),
+  // Not chosen yet (or not readable): the language of the browser, as the first account of a tool
+  // installed elsewhere is opened from it (campaign of December 2026, G50).
+  language: z.enum(LANGUAGE_CODES).catch(() => browserLanguage()),
   theme: z.enum(["dark", "light", "system"]).catch("dark"),
   density: z.enum(["compact", "comfort"]).catch("compact"),
   textSize: z.enum(["small", "medium", "large"]).catch("medium"),
