@@ -2482,6 +2482,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         env,
         account,
         maxMemory: DEV_MEMORY,
+        // A synchronous loop in a workflow freezes the process: only the executor can end that.
+        healthUrl: `http://127.0.0.1:${app.port}/health`,
         // A line in the logs of the tool at each stop, so that one is seen there too and not only
         // in the console's « Journaux » (first pass of the staging test of 2026-12-13). Without
         // what the application wrote: that is the project's data, kept out of these logs.
