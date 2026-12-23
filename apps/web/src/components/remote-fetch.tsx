@@ -37,7 +37,16 @@ export function useFetchRemote(projectId: string) {
     hideToast("remote-kept");
     try {
       const made = await recoverKeptHistory(projectId, { head });
-      void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(projectId) });
+      // (the key of the summary is a prefix of none of them: a predicate, as the changes dialog does)
+      void queryClient.invalidateQueries({
+        predicate: (query) => {
+          console.log("KEY", JSON.stringify(query.queryKey), query.getObserversCount());
+          return (
+            typeof query.queryKey[0] === "string" &&
+            query.queryKey[0].includes(`/projects/${projectId}/repository`)
+          );
+        },
+      });
       await state.refetch();
       showToast("remote-kept", {
         text: t("branch.recovered", { name: made.name }),
@@ -65,7 +74,12 @@ export function useFetchRemote(projectId: string) {
         await fetchRepository(projectId),
       );
       // The files and branches under it changed too: the tree must not show what the fetch took.
-      void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(projectId) });
+      // The key of the summary is a prefix of none of them: a predicate, as the changes dialog has.
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          typeof query.queryKey[0] === "string" &&
+          query.queryKey[0].includes(`/projects/${projectId}/repository`),
+      });
       void queryClient.invalidateQueries({
         queryKey: getReadRepositoryConnectionQueryKey(projectId),
       });

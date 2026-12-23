@@ -12,6 +12,7 @@ const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 
 let remoteState: () => Response | Promise<Response>;
 let fetched = 0;
+let treeReads = 0;
 let fetchedState: () => Response | Promise<Response>;
 
 const checkedAt = "2026-12-23T12:00:00.000Z";
@@ -66,18 +67,20 @@ const worker = mockApi(
       drafts: [],
     }),
   ),
-  http.get("*/projects/:projectId/repository/tree", ({ request }) =>
-    HttpResponse.json({
+  http.get("*/projects/:projectId/repository/tree", ({ request }) => {
+    treeReads += 1;
+    return HttpResponse.json({
       branch: new URL(request.url).searchParams.get("branch"),
       path: "",
       entries: [],
-    }),
-  ),
+    });
+  }),
 );
 
 describe("the commits the remote has that the branch does not", () => {
   beforeEach(() => {
     fetched = 0;
+    treeReads = 0;
     recovered = [];
     fetchedState = connected([]);
     worker.resetHandlers();
@@ -89,8 +92,12 @@ describe("the commits the remote has that the branch does not", () => {
 
     const badge = screen.getByRole("button", { name: "2 sur le distant" });
     await expect.element(badge).toBeVisible();
+    await expect.poll(() => treeReads).toBeGreaterThan(0);
+    const readBefore = treeReads;
     await badge.click();
     await expect.poll(() => fetched).toBe(1);
+    // The files are read again: the tree must not show what the fetch took.
+    await expect.poll(() => treeReads).toBeGreaterThan(readBefore);
     // Fetched: nothing is ahead any more.
     await expect
       .element(screen.getByRole("button", { name: /sur le distant/ }))
