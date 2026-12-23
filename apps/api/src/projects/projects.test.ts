@@ -9221,10 +9221,7 @@ describe("the checks of a project", () => {
       })
       .expect(400);
     // Staging has its branch with a pending migration: it may have applied it, so no fix.
-    await api()
-      .post(`/projects/${id}/repository/branches`)
-      .send({ name: "staging", from: "main" })
-      .expect(201);
+    // A project is created with its staging branch already (not created here, 409 otherwise).
     const { head } = await executor.status(id, { branch: "staging", paths: [] });
     await executor.commit(id, {
       branch: "staging",
