@@ -45,6 +45,7 @@ Les brouillons d'une branche sont partagés par toutes les personnes qui modifie
 - Si quelqu'un a enregistré un fichier depuis que vous l'avez ouvert, l'éditeur le dit avant que vous tapiez.
 - Votre prochain enregistrement n'écrase pas le sien : l'outil fusionne les deux textes, comme git.
 - Seules les lignes changées par les deux sont des conflits, marqués dans le fichier. Réglez-les avant le commit.
+- Si quelqu'un enregistre après votre dernier enregistrement, l'éditeur dit qui et quand. **Fusionner les deux** réunit les textes, et **Reprendre son brouillon** affiche le sien. **Garder mon texte…** montre d'abord les lignes qui disparaîtraient du sien, puis le remplace.
 
 ## Documentation
 

@@ -3,12 +3,16 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import {
+  getListEnvironmentRowsMockHandler,
   getListProjectsMockHandler,
+  getReadEnvironmentTablesMockHandler,
+  getResetTestDatabaseMockHandler,
   getSaveEnvironmentMockHandler,
+  getReadDevVariablesMockHandler,
   getTestConnectionMockHandler,
 } from "#src/api/generated/api.msw";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
-import { linkedRepository, MAIN_API, project } from "#src/test-fixtures";
+import { linkedRepository, MAIN_API, project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const KEY = "a-key-of-the-admin-api-for-the-tests-only";
@@ -89,6 +93,8 @@ const worker = mockApi(
           : { state: "up", self: "api", revision: 2, ms: 84 },
       ),
   ),
+  // Dev lists its variables (ADR 0084): none, unless a test says otherwise.
+  getReadDevVariablesMockHandler({ variables: [] }),
   http.get("*/projects/:projectId/environments/:environmentId/*", () =>
     HttpResponse.json(
       { statusCode: 424, problem: "unreachable", message: "not in the test" },
@@ -943,5 +949,246 @@ describe("the settings of an environment the tool reads", () => {
       );
     expect(guard.elements()).toHaveLength(1);
     expect(screen.getByText("À venir").query()).toBeNull();
+  });
+});
+
+describe("what a protected environment and Production ask", () => {
+  const asDeveloper = () =>
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+
+  it("asks the name of a protected environment before it forgets an application", async () => {
+    let puts = 0;
+    worker.use(
+      getSaveEnvironmentMockHandler(() => {
+        puts += 1;
+        return production;
+      }),
+    );
+    const screen = await renderApp(settingsOf(production));
+    await screen.getByRole("switch", { name: "Site : Déployée dans Production" }).click();
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    const dialog = screen.getByRole("alertdialog", { name: "Retirer Site de Production ?" });
+    const confirm = dialog.getByRole("button", { name: "Retirer de Production" });
+    await expect.element(confirm).toBeDisabled();
+    await dialog.getByRole("textbox").fill("production");
+    await expect.element(confirm).toBeDisabled();
+    expect(puts).toBe(0);
+    await dialog.getByRole("textbox").fill("Production");
+    await confirm.click();
+
+    await expect.poll(() => puts).toBe(1);
+  });
+
+  it("leaves the addresses, the key and the protection of Production to an admin", async () => {
+    asDeveloper();
+    const screen = await renderApp(settingsOf(production));
+
+    await expect.element(screen.getByRole("textbox", { name: "Adresse" }).first()).toBeDisabled();
+    await expect
+      .element(screen.getByRole("switch", { name: "API principale : Déployée dans Production" }))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByRole("switch", { name: /API principale.*Connectée/ }))
+      .toBeDisabled();
+    await expect.element(screen.getByRole("switch", { name: "Protégé" })).toBeDisabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Remplacer la clé de l'environnement" }))
+      .toBeDisabled();
+  });
+
+  it("leaves the branch of a protected environment to an admin", async () => {
+    asDeveloper();
+    const screen = await renderApp(settingsOf(staging));
+
+    await expect.element(screen.getByLabelText("Branche du dépôt")).toBeDisabled();
+  });
+
+  it("says that an address is already that of another environment", async () => {
+    const screen = await renderApp(settingsOf(staging));
+    await screen.getByRole("switch", { name: "API principale : Déployée dans Staging" }).click();
+    await screen
+      .getByRole("textbox", { name: "Adresse" })
+      .first()
+      .fill("https://api.boutique.example/");
+
+    await expect
+      .element(screen.getByText("Cette adresse est aussi celle de Production"))
+      .toBeVisible();
+  });
+
+  it("says what a certificate not trusted asks, and each field in its words", async () => {
+    worker.use(
+      getTestConnectionMockHandler({
+        state: "unreachable",
+        message: "https://api.boutique.example cannot be reached: DEPTH_ZERO_SELF_SIGNED_CERT",
+        ms: 3,
+      }),
+    );
+    const screen = await renderApp(settingsOf(production));
+    const test = screen.getByRole("button", { name: /^Tester la connexion .*API principale/ });
+    await test.click();
+    await expect
+      .element(screen.getByText("Le certificat de https://api.boutique.example n'est pas reconnu"))
+      .toBeVisible();
+
+    await screen.getByRole("textbox", { name: "Adresse" }).first().fill("api.example");
+    // A new address asks the key again before it can be tested.
+    await screen.getByLabelText("Clé d'administration").fill(KEY);
+    await test.click();
+    await expect.element(screen.getByText("Une adresse en http:// ou https://")).toBeVisible();
+    expect(screen.getByText(/url:/).elements()).toEqual([]);
+  });
+
+  it("resets the database of Dev once its name is typed, saying what goes", async () => {
+    let resets = 0;
+    const deployed: Environment = {
+      ...dev,
+      deployments: [
+        { applicationId: MAIN_API, url: "http://127.0.0.1:4100", connected: true, keySetAt: null },
+      ],
+    };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...boutique, environments: [local, deployed, staging, production] }],
+      }),
+      getReadEnvironmentTablesMockHandler({
+        writes: true,
+        tables: [
+          { name: "orders", columns: [], primaryKey: [], foreignKeys: [] },
+          { name: "stock", columns: [], primaryKey: [], foreignKeys: [] },
+        ],
+      }),
+      getListEnvironmentRowsMockHandler({ rows: [], total: 21 }),
+      getResetTestDatabaseMockHandler(() => {
+        resets += 1;
+      }),
+    );
+    const screen = await renderApp(settingsOf(dev));
+    await screen.getByRole("button", { name: "Remettre à zéro…" }).click();
+
+    const dialog = screen.getByRole("alertdialog", { name: "Remettre la base de Dev à zéro ?" });
+    await expect
+      .element(dialog.getByText("Toutes les lignes des 2 tables de Dev (42 lignes)"))
+      .toBeVisible();
+    await dialog.getByRole("textbox").fill("Dev");
+    expect(resets).toBe(0);
+    await dialog.getByRole("button", { name: "Remettre à zéro" }).click();
+
+    await expect.element(screen.getByText("Base remise à zéro.")).toBeVisible();
+    expect(resets).toBe(1);
+  });
+});
+
+// Given here, a value goes to Dev and is never shown again (ADR 0084).
+describe("the variables of Dev", () => {
+  const variables = [
+    {
+      name: "CARRIER_URL",
+      source: "user" as const,
+      defined: false,
+      stored: false,
+      readBy: { workflows: ["Suivre un colis"], places: 3 },
+    },
+    {
+      name: "SMTP_URL",
+      source: "user" as const,
+      defined: true,
+      stored: true,
+      readBy: { workflows: [], places: 0 },
+    },
+    {
+      name: "API_KEY",
+      source: "tool" as const,
+      defined: true,
+      stored: true,
+      readBy: { workflows: [], places: 0 },
+    },
+  ];
+
+  function watched() {
+    const sent: unknown[] = [];
+    worker.use(
+      getReadDevVariablesMockHandler({ variables }),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return dev;
+      }),
+    );
+    return sent;
+  }
+
+  it("says what is missing and who reads it, and sends what is typed or taken back", async () => {
+    const sent = watched();
+    const screen = await renderApp(settingsOf(dev));
+
+    await expect.element(screen.getByText("manquante")).toBeVisible();
+    await expect
+      .element(screen.getByText("Lue par le workflow « Suivre un colis » (3 endroits du code)."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Valeur de API_KEY" }))
+      .not.toBeInTheDocument();
+    await screen
+      .getByRole("textbox", { name: "Valeur de CARRIER_URL" })
+      .fill("https://carrier.test");
+    await screen.getByRole("button", { name: "Retirer SMTP_URL" }).click();
+    await screen.getByRole("button", { name: "Ajouter une variable" }).click();
+    await screen.getByRole("textbox", { name: "Nom de la nouvelle variable 1" }).fill("REGION");
+    await screen.getByRole("textbox", { name: "Valeur de la nouvelle variable 1" }).fill("eu");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([
+      {
+        variables: {
+          set: [
+            { name: "CARRIER_URL", value: "https://carrier.test" },
+            { name: "REGION", value: "eu" },
+          ],
+          remove: ["SMTP_URL"],
+        },
+      },
+    ]);
+  });
+
+  it("forgets what was typed for a value that no longer opens, once it is removed", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getReadDevVariablesMockHandler({
+        variables: [{ ...variables[0]!, stored: true }],
+      }),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return dev;
+      }),
+    );
+    const screen = await renderApp(settingsOf(dev));
+
+    await screen.getByRole("textbox", { name: "Valeur de CARRIER_URL" }).fill("typed");
+    await screen.getByRole("button", { name: "Retirer CARRIER_URL" }).click();
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([{ variables: { set: [], remove: ["CARRIER_URL"] } }]);
+  });
+
+  it("refuses a name the tool sets, on its field", async () => {
+    const sent = watched();
+    const screen = await renderApp(settingsOf(dev));
+
+    await screen.getByRole("button", { name: "Ajouter une variable" }).click();
+    await screen
+      .getByRole("textbox", { name: "Nom de la nouvelle variable 1" })
+      .fill("DATABASE_URL");
+    await screen.getByRole("textbox", { name: "Valeur de la nouvelle variable 1" }).fill("x");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("L'outil pose lui-même cette variable")).toBeVisible();
+    expect(sent).toEqual([]);
   });
 });

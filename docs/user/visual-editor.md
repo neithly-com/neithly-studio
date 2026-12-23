@@ -4,7 +4,7 @@ Draw a workflow as a flowchart or a stack. Both are read from the code and writt
 
 ## Views
 
-A workflow opens in its flowchart, until you choose another view. Your choice is kept in this browser. Code with no visual form shows as a **Code** node, kept as it is.
+A workflow opens in its flowchart, until you choose another view. Your choice is kept in this browser. Code with no visual form shows as a **Code** node, kept as it is. Its drawer has the code in colour: TypeScript proposes the variables, properties and functions as you type, and an error (a missing parenthesis, a text that is multiplied) is said under the field before anything is written. A calculation is written there, in TypeScript.
 
 Functions and controllers have the same views, to read only: pick a step or a route by its name above the chart. A part opens its line in the [Code view](code-view.md).
 

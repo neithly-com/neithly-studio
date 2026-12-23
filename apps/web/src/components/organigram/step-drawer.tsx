@@ -1,4 +1,10 @@
-import { blockCode, methodCode, type OutlineNode, type PartPlace } from "@repo/element-index";
+import {
+  blockCode,
+  methodCode,
+  type OutlineNode,
+  type PartPlace,
+  type ValueInput,
+} from "@repo/element-index";
 import { Code, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -94,6 +100,9 @@ function Row({
     </div>
   );
 }
+
+/** The code a place is given: the sentinel of a question, an expression, is the whole of it. */
+const codeOf = (value: ValueInput) => ("expression" in value ? value.expression : "");
 
 /**
  * The drawer of a part of the organigramme or the pile: its settings, which it writes in the code
@@ -208,6 +217,9 @@ export function StepDrawer({
       <CodeBlockField
         current={shown}
         editOf={(code) => ({ kind: "method", ...part, code })}
+        place={(value) => ({ kind: "method", ...part, code: codeOf(value) })}
+        completeAt={values?.completeAt}
+        diagnoseAt={values?.diagnoseAt}
         disabled={disabled}
         onEdit={onEdit}
         onOpen={() => onShowCode(place.line)}
@@ -310,6 +322,9 @@ export function StepDrawer({
                   <CodeBlockField
                     current={blockCode(text, node.at)}
                     editOf={(code) => ({ kind: "code", ...part, code })}
+                    place={(value) => ({ kind: "code", ...part, code: codeOf(value) })}
+                    completeAt={values?.completeAt}
+                    diagnoseAt={values?.diagnoseAt}
                     disabled={disabled}
                     onEdit={onEdit}
                     onOpen={() => onShowCode(place.line)}

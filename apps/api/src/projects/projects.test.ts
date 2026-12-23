@@ -15,6 +15,7 @@ import {
   type Db,
   deploymentsTable,
   environmentsTable,
+  environmentVariablesTable,
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
@@ -9414,6 +9415,78 @@ describe("the Dev of a project", () => {
     // Saved again on the same branch: nothing to deploy.
     await api().put(path).send({ name: "Dev", branch: "main", deployments: [] }).expect(200);
     expect(deploys(id)).toBe(2);
+  });
+
+  // Given once (ADR 0084), a value reaches the applications at each deploy, and no page.
+  it("gives Dev the variables saved, sealed, and never says their values", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const path = `/projects/${id}/environments/${environment.id}`;
+    const save = (variables: object) =>
+      api().put(path).send({ name: "Dev", deployments: [], variables });
+    await push(
+      executor,
+      id,
+      { "apps/api/.env.example": "CARRIER_URL=https://carrier.test\n" },
+      "dev",
+    );
+    const list = async () => (await api().get(`${path}/dev/variables`).expect(200)).body.variables;
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", source: "user", defined: false }),
+    );
+
+    await save({ set: [{ name: "CARRIER_URL", value: "https://secret.example" }] }).expect(200);
+    expect(deploys(id)).toBe(2);
+    expect(executor.devs.get(id)).toMatchObject({
+      variables: { CARRIER_URL: "https://secret.example" },
+    });
+    const rows = await db.select().from(environmentVariablesTable);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.value).not.toContain("secret.example");
+    const listed = await list();
+    expect(listed).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", source: "user", defined: true }),
+    );
+    expect(listed).toContainEqual(
+      expect.objectContaining({ name: "DATABASE_URL", source: "tool", defined: true }),
+    );
+    expect(JSON.stringify(listed)).not.toContain("secret.example");
+
+    // Read in any language, and not by the files that only say its name.
+    await push(executor, id, { "apps/api/main.py": 'os.environ["CARRIER_URL"]\n' }, "dev");
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", readBy: { workflows: [], places: 1 } }),
+    );
+    // A value that no longer opens is still listed, to be given again or removed.
+    await db.update(environmentVariablesTable).set({ value: "v2.sealed.with.another" });
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", defined: false, stored: true }),
+    );
+
+    await save({ remove: ["CARRIER_URL"] }).expect(200);
+    expect(await db.select().from(environmentVariablesTable)).toEqual([]);
+    expect(executor.devs.get(id)).toMatchObject({ variables: {} });
+  });
+
+  it("refuses a variable the tool sets, and variables outside Dev", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    for (const name of ["DATABASE_URL", "NODE_OPTIONS", "VALKEY_URL", "1ST", "A B"]) {
+      await api()
+        .put(`/projects/${id}/environments/${environment.id}`)
+        .send({ name: "Dev", deployments: [], variables: { set: [{ name, value: "x" }] } })
+        .expect(400);
+    }
+    const staging = (await read(id)).environments.find(
+      (item: { slug: string }) => item.slug === "staging",
+    );
+    const { body } = await api()
+      .put(`/projects/${id}/environments/${staging.id}`)
+      .send({ name: "Staging", deployments: [], variables: { set: [{ name: "A", value: "x" }] } })
+      .expect(400);
+    expect(body.problem).toBe("only_dev_takes_variables");
+    await api().get(`/projects/${id}/environments/${staging.id}/dev/variables`).expect(404);
+    expect(await db.select().from(environmentVariablesTable)).toEqual([]);
   });
 
   it("deploys once more when the addresses cannot be written, then stops", async () => {

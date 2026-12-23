@@ -19,6 +19,9 @@ A version the registry revokes is marked on its card, and its page asks you to u
 
 ## Import from GitHub
 
+Only an admin installs, updates and uninstalls extensions. Anyone who writes adds an installed module to
+their projects.
+
 1. Choose **Import an extension** and give a public GitHub repository, at its latest version or one you choose.
 2. Pick an extension in the list (each is named by its folder, such as `app-kinds/fastapi`), then install it.
 
@@ -59,5 +62,8 @@ pnpm neithly-studio extension init <folder> --id <owner>/<name>
 pnpm neithly-studio extension build
 pnpm neithly-studio extension check
 ```
+
+A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
+notice goes with your code.
 
 `build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.

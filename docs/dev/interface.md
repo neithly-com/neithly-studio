@@ -89,11 +89,17 @@ forms; this guide says how they look and respond.
 - What can be undone from the page happens at once, with no question: a toast says what was done and
   offers **Undo** for 8 seconds (a step deleted from a workflow).
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
-  (`confirm-deletion.tsx` for what has a name to type). Every such dialog is built on
+  (`confirm-deletion.tsx` to delete, in two steps with its name; `typed-confirmation.tsx` for another
+  action on a protected place, one dialog with its name to type). Every such dialog is built on
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
+- Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
+  (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
+- The files of a commit are grouped by folder, each one folded or open, and a file with errors says
+  how many; the errors are listed under the message with their file and line (`commit-files.tsx`,
+  `commit-checks.tsx`).
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened

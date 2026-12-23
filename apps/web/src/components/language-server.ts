@@ -10,7 +10,6 @@ import { type Diagnostic, forceLinting, linter } from "@codemirror/lint";
 import { type Extension, Facet, StateEffect, type Text } from "@codemirror/state";
 import { type EditorView, hoverTooltip, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 
-import type { CodeError } from "#src/components/problems/listed";
 import { styleOf } from "#src/lib/editor/code-tokens";
 import {
   type CompletionAnswer,
@@ -50,18 +49,25 @@ type DiagnosticReport = {
 
 const SEVERITIES = ["error", "error", "warning", "info", "hint"] as const;
 
-/** The errors of a file no editor shows; none said when the server does not answer. */
-export async function errorsFound(client: LanguageServerClient, path: string) {
+/** An error of TypeScript in a file, its line counted from 0. */
+export interface FileError {
+  line: number;
+  character: number;
+  message: string;
+}
+
+/** The errors of a file no editor shows: undefined when the server does not answer. */
+export async function errorsOf(
+  client: LanguageServerClient,
+  path: string,
+): Promise<FileError[] | undefined> {
   try {
     const report = await client.request<DiagnosticReport | null>("textDocument/diagnostic", {
       textDocument: { uri: `${ROOT}${path}` },
     });
     return (report?.items ?? [])
       .filter((item) => SEVERITIES[item.severity ?? 1] === "error")
-      .map((item): CodeError => ({
-        line: item.range.start.line + 1,
-        message: plainMessage(item.message) ?? item.message,
-      }));
+      .map(({ range, message }) => ({ ...range.start, message }));
   } catch {
     return undefined;
   }

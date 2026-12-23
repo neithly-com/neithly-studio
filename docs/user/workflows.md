@@ -109,7 +109,10 @@ A step written with `transactional: true` works as before.
    time. After the last one, the failure goes up to the workflow, unless the step says to continue.
 4. **Two requests at once.** A double click, a client that retries, or two people can start the
    same workflow together. A client that sends the same `Idempotency-Key` header with a request gets
-   the answer of the first one and starts nothing again. For two people who change the same row, make
+   the answer of the first one and starts nothing again. If the server stops in the middle of the
+   first one, the next request with its key runs the workflow again: what a **Transaction** block
+   wrote is never written twice (the request is refused with 409 if the block had already kept its
+   writes; the same when it fails after the block kept them), but **outside of a Transaction, what was already done can be done twice**. For two people who change the same row, make
    the write conditional (update the row only if it is still as the workflow read it). To add a row that depends on a
    total, or that must not overlap another, such as a booking of an item for dates, put the steps in a
    **Transaction** and start it with **Wait for its turn** on what the requests have in common (the
@@ -134,6 +137,18 @@ A route answers 400 to an input that is not valid, and to a body with a field it
 mistyped field is never dropped without a word. A route that receives more than it reads, such as the
 webhook of another service, writes its body with `z.looseObject` in the code. When the database is
 away, or still busy with other requests after several tries, a route answers 503.
+
+A step with several attempts is tried again when it fails. An HTTP call is tried again only when the
+service is down or does not answer in time (a 5xx, a network failure, 408, 409, 425 or 429): any other
+refusal, such as 404 or 422, would get the same answer.
+
+## What stops a loop without end
+
+A run stops, as failed, after **10 000 steps**: a loop whose condition stays true ends there. A chain
+of **20 events** is the longest: a workflow that emits the event that starts it is stopped at the
+21st, which its run says. What was already written stays, but for the **Transaction** block the limit
+is reached in. A workflow that needs more says `maxSteps` or `maxEventChain` in its code, in
+`@Workflow`.
 
 ## Undo
 

@@ -21,7 +21,13 @@ Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a
   mention **Lecture seule** en haut, sans les boutons qui écrivent.
 
 Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui donne : les autres ne sont nulle
-part dans sa console. Seul un administrateur crée un projet.
+part dans sa console. Seul un administrateur crée un projet, et seul un administrateur importe, met à jour ou
+désinstalle une extension : tous les projets de l'outil la reçoivent.
+
+Trois choses sont réservées aux administrateurs : supprimer un projet ; ce que lit la Production (ses
+adresses, sa clé d'administration, les applications connectées, et le retrait d'une application
+qu'elle déploie) ; et la protection d'un environnement, qu'on la retire ou qu'on change la branche
+qu'elle protège.
 
 Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
 **Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
@@ -44,7 +50,7 @@ Autres choses qu'un administrateur fait à quelqu'un d'autre, depuis le **…** 
   personne partout, tout de suite, pour un compte qui pourrait être en d'autres mains. Aucun e-mail
   n'est envoyé : donnez le lien comme vous voulez, il n'est montré qu'une fois.
 - **Désactiver le compte** : la personne est déconnectée tout de suite et ne peut plus se connecter, ni par mot de
-  passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous le **Réactiviez**. Rien de ce qu'elle a
+  passe, clé d'accès, clé d'API ou GitHub (là où l'outil le propose), jusqu'à ce que vous le **Réactiviez**. Rien de ce qu'elle a
   fait n'est perdu.
 - **Transmettre le rôle d'administrateur** : elle devient administrateur et vous devenez développeur, en un seul geste.
   Vous gardez tous les projets.
@@ -52,10 +58,23 @@ Autres choses qu'un administrateur fait à quelqu'un d'autre, depuis le **…** 
   qu'elle a fait dans les projets reste.
 
 **Activité**, en bas de la page, liste les connexions et changements sensibles de tous les comptes (mot de passe, adresse,
-rôle, projets, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
+rôle, projets, clés d'accès, GitHub là où il est proposé, appareils déconnectés), gardés 180 jours.
 
 Un nouveau mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie
 (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.
+
+### Quand le seul administrateur a perdu son mot de passe
+
+Personne d'autre ne peut faire son lien depuis **Personnes**. La personne qui gère le serveur le fait
+là-bas :
+
+```bash
+docker exec neithly-studio node /app/supervisor/src/reset-password.ts vous@exemple.com
+```
+
+La commande affiche un lien qui ne sert qu'une fois, pendant une heure. Le mot de passe reste le même
+tant que le lien n'a pas servi, et **Activité** note qu'un lien a été fait. Sans nom de domaine
+(`SITE_ADDRESS`), mettez l'adresse à laquelle vous ouvrez l'outil à la place de celle entre `<` et `>`.
 
 ## Se connecter avec une clé d'accès
 

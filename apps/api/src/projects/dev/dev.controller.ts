@@ -19,9 +19,16 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import { deployDevSchema, devStateSchema, jobSchema, repositoryErrorSchema } from "@repo/schemas";
+import {
+  deployDevSchema,
+  devStateSchema,
+  devVariablesSchema,
+  jobSchema,
+  repositoryErrorSchema,
+} from "@repo/schemas";
 import { z } from "zod";
 
+import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
@@ -60,6 +67,7 @@ export class DevController {
   constructor(
     @Inject(DevService) private readonly dev: DevService,
     @Inject(EnvironmentHealthService) private readonly health: EnvironmentHealthService,
+    @Inject(DevVariablesService) private readonly variables: DevVariablesService,
   ) {}
 
   /** The commit Dev runs, the head of its branch, its latest deploy, and each application. */
@@ -69,6 +77,17 @@ export class DevController {
   @ApiOkResponse({ standardSchema: devStateSchema.meta({ id: "DevState" }) })
   readDev(@Param({ schema: environmentParams }) params: z.output<typeof environmentParams>) {
     return this.dev.state(params.projectId, params.environmentId);
+  }
+
+  /** The variables of Dev: those its code expects and those it was given. Never a value. */
+  @Get("variables")
+  @OnDev()
+  @SerializeOptions({ schema: devVariablesSchema })
+  @ApiOkResponse({ standardSchema: devVariablesSchema.meta({ id: "DevVariables" }) })
+  readDevVariables(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+  ) {
+    return this.variables.read(params.projectId, params.environmentId);
   }
 
   /** Deploys Dev again from the head of its branch: 202, and the job to follow. */

@@ -45,6 +45,23 @@ A project has a single Dev, shared by everyone who edits it: the server runs one
 project, not one per person. What one person deploys to Dev is what the others see there. To try
 something on your own, use your Local.
 
+### Variables of Dev
+
+Code that reads a variable of its own, such as `CARRIER_URL`, gets it from **Variables** in the
+settings of Dev. The card lists what the code expects, says what is missing and which workflows read
+it, and **Add a variable** gives any other one. **Save** deploys Dev again with the new values.
+
+A value is never shown again: replace it or remove it. The tool makes some variables itself
+(`API_KEY`, `DATABASE_URL`, the secrets of modules) and refuses those it sets. Staging and Production
+get their variables from your host.
+
+### Start again from an empty database
+
+In the settings of Dev, **Reset** empties its database: the rows of the tables, the runs and the
+events. The dialog says how many rows go, and asks you to type the name of the environment. Tables
+and code do not change, and the test data of the project is written again. A protected environment is
+not reset.
+
 ### When a migration blocks Dev
 
 | The tool says                                    | What to do                                                                                                                                                                                                                                                                                   |
@@ -77,7 +94,12 @@ the commit it runs is not the head of the branch yet, and you deploy again with 
 only one that follows its branch by itself.
 
 Mark it as **protected**. Its branch becomes read-only in the editor, and each action on its runs
-asks you to type its name.
+asks you to type its name, as does removing an application from it. Only an admin takes the protection
+away or changes the branch of a protected environment. Only an admin changes the addresses, the key
+and the connected applications of Production, or removes from the project an application it deploys.
+
+When the address of an application is already that of another environment, the settings say so: both
+would read the same data.
 
 A key only goes to the address it was given for: change the address, and the tool asks for the key
 again.

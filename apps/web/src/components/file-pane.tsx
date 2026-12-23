@@ -98,6 +98,7 @@ import {
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
 import {
   completerIn,
+  diagnoserIn,
   positionAt,
   useExpressionDocument,
   valueStart,
@@ -132,6 +133,7 @@ import {
 import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { SavedElsewhere } from "#src/components/saved-elsewhere";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -173,6 +175,7 @@ import {
 } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
+import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
@@ -1275,6 +1278,7 @@ export function FilePane({
         return column && columnValueType(column);
       },
       completeAt: expressions ? completerIn(expressions, path, outline.text) : undefined,
+      diagnoseAt: diagnoserIn(expressions, path, outline.text),
       // Found when it is asked for: the writer runs on the file once per click, not per render.
       showAt:
         (...places) =>
@@ -1330,15 +1334,20 @@ export function FilePane({
   /**
    * The write of a text, run by the queue: a save as a draft, or the draft given up when the text
    * is the file as read. It reads what is known when it runs, not when it was typed. `over` keeps
-   * the text over a draft saved elsewhere since (« Garder ce texte »).
+   * the text over a draft saved elsewhere since (« Garder mon texte »). `mergedFrom` puts the two
+   * together instead (« Fusionner les deux »), from that text.
    */
   const persist =
-    (text: string, over = false) =>
+    (text: string, over = false, mergedFrom?: string) =>
     async () => {
       const now = latest.current;
       if (!now.base) return;
+      // A merge is always sent: given up, it would take the draft saved elsewhere with it.
       const unchanged =
-        now.original !== undefined && text === now.original && now.base.baseSha === now.fileSha;
+        mergedFrom === undefined &&
+        now.original !== undefined &&
+        text === now.original &&
+        now.base.baseSha === now.fileSha;
       if (unchanged) {
         // Whether the list has the draft yet or not: a discard of no draft does no harm.
         await discardDraft(project.id, { branch, path });
@@ -1353,7 +1362,7 @@ export function FilePane({
           base: now.base.base,
           baseSha: now.base.baseSha,
           ...previousOf(over),
-          ...ancestorOf(over),
+          ...(mergedFrom === undefined ? ancestorOf(over) : { ancestor: mergedFrom }),
           savedBy: TAB_ID,
           renames,
         });
@@ -1618,6 +1627,15 @@ export function FilePane({
     dropWaiting();
     setFailure(undefined);
     queue.save(persist(text, true), text);
+  };
+
+  /** What is typed here and the draft saved elsewhere, put together by the server (ADR 0034). */
+  const mergeElsewhere = (theirs: string) => {
+    const text = pending.current ?? typed;
+    if (text === undefined) return;
+    dropWaiting();
+    setFailure(undefined);
+    queue.save(persist(text, false, mergeAncestor(original ?? "", text, theirs)), text);
   };
 
   const merge = async () => {
@@ -2343,15 +2361,19 @@ export function FilePane({
       )}
       {(savedElsewhere || refusedElsewhere) && readOnly === undefined && (
         <Notice key="elsewhere">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {t(refusedElsewhere ? "save.refusedElsewhere" : "save.savedElsewhere")}
-            <Button size="sm" variant="outline" onClick={takeSaved}>
-              <RefreshCw aria-hidden /> {t("save.takeSaved")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={keepTyped}>
-              {t("save.keepTyped")}
-            </Button>
-          </span>
+          <SavedElsewhere
+            projectId={project.id}
+            branch={branch}
+            path={path}
+            updatedAt={summary?.updatedAt}
+            original={original ?? ""}
+            mine={typed ?? ""}
+            refused={refusedElsewhere}
+            merging={save.state === "saving"}
+            onMerge={mergeElsewhere}
+            onTake={takeSaved}
+            onKeep={keepTyped}
+          />
         </Notice>
       )}
       {offerMerge ? (

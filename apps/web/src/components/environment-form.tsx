@@ -5,7 +5,13 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { getListProjectsQueryKey, saveEnvironment, useGetRepository } from "#src/api/generated/api";
+import {
+  getListProjectsQueryKey,
+  getReadDevVariablesQueryKey,
+  getReadEnvironmentHealthQueryKey,
+  saveEnvironment,
+  useGetRepository,
+} from "#src/api/generated/api";
 import type { Environment, Project, Projects } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { BranchSelect } from "#src/components/branch-select";
@@ -35,8 +41,11 @@ import {
   useConnectionTests,
   waitsForKey,
 } from "#src/components/deployment-fields";
+import { DevReset } from "#src/components/dev-reset";
+import { DevVariablesCard, emptyVariables, variablesChange } from "#src/components/dev-variables";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { TypedConfirmation } from "#src/components/typed-confirmation";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
@@ -47,7 +56,7 @@ import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { overviewLink } from "#src/lib/links";
-import { useCanWrite } from "#src/lib/rights";
+import { useCanWrite, useIsAdmin } from "#src/lib/rights";
 import { useStaysOn } from "#src/lib/ui/stays-on";
 import { cn } from "#src/lib/utils";
 
@@ -144,12 +153,19 @@ export function EnvironmentForm({
   const kind = kindOf(environment);
   const [drafts, setDrafts] = useState(() => draftsOf(project, environment));
   const [keyDraft, setKeyDraft] = useState<KeyDraft>(emptyKey);
+  const [variables, setVariables] = useState(emptyVariables);
   const [errors, setErrors] = useState<Errors>({});
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const canWrite = useCanWrite();
+  const isAdmin = useIsAdmin();
+  // What only an admin changes of Production (ADR 0039): its addresses and its key.
+  const frozen = !isAdmin && environment.slug === "production";
+  // The branch a protected environment holds is part of its protection.
+  const frozenBranch = !isAdmin && environment.protected;
+  const [removing, setRemoving] = useState<string>();
   const locked = sending || !canWrite;
   const [failures, setFailures] =
     useState<{ application: DeploymentApplication; text: string }[]>();
@@ -196,6 +212,7 @@ export function EnvironmentForm({
     deployments: (byTool ? [] : project.applications).map((application) =>
       deploymentInput(application.id, draftOf(application.id)),
     ),
+    ...(byTool ? { variables: variablesChange(variables)?.variables } : {}),
   });
 
   const check = () => {
@@ -203,11 +220,16 @@ export function EnvironmentForm({
     // A deployment is named by its application, as its fields are.
     const found: Errors = parsed.success
       ? {}
-      : fieldErrors(parsed.error.issues, ([first, index, field]) =>
-          first === "deployments" && typeof index === "number"
-            ? `${project.applications[index]?.id}.${String(field)}`
-            : String(first),
-        );
+      : fieldErrors(parsed.error.issues, ([first, index, field]) => {
+          if (first === "deployments" && typeof index === "number") {
+            return `${project.applications[index]?.id}.${String(field)}`;
+          }
+          // `variables.set.<n>.value`: the field the value was typed in.
+          if (first === "variables" && typeof field === "number") {
+            return variablesChange(variables)?.fields[field] ?? "variables";
+          }
+          return String(first);
+        });
     // The key is the server's to require; said here first, by its field. Local has none: the
     // browser keeps it.
     for (const application of takesKey ? apis : []) {
@@ -255,11 +277,21 @@ export function EnvironmentForm({
           },
       );
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+      // The bar said what the old settings answered until the next read.
+      void queryClient.invalidateQueries({
+        queryKey: getReadEnvironmentHealthQueryKey(project.id, environment.id),
+      });
       if (!stays(from)) {
         // Left meanwhile: saved all the same, and the viewer stays where they went.
         return;
       }
-      // The key is sealed: its field empty, the kept one said.
+      if (byTool) {
+        void queryClient.invalidateQueries({
+          queryKey: getReadDevVariablesQueryKey(project.id, environment.id),
+        });
+      }
+      // The values are not shown again, and the key is sealed: fields empty, the kept ones said.
+      setVariables(emptyVariables());
       setDrafts(draftsOf(project, result));
       setKeyDraft(emptyKey());
       setSaved(true);
@@ -270,11 +302,38 @@ export function EnvironmentForm({
     }
   };
 
-  const save = async () => {
+  /** The applications this save takes away from the environment. */
+  const removed = byTool
+    ? []
+    : project.applications.filter(
+        (application) => keptOf(application.id) && !draftOf(application.id).deployed,
+      );
+
+  const sameAs = (applicationId: string) => {
+    const address = (url: string) => url.trim().replace(/\/+$/, "");
+    const draft = draftOf(applicationId);
+    if (byTool || byBrowser || !draft.deployed || draft.url.trim() === "") return undefined;
+    return project.environments.find(
+      (other) =>
+        other.id !== environment.id &&
+        !other.deployedByTool &&
+        !other.readByBrowser &&
+        other.deployments.some(
+          (one) => one.applicationId === applicationId && address(one.url) === address(draft.url),
+        ),
+    )?.name;
+  };
+
+  const save = async (confirmed = false) => {
     const from = here();
     setFailure(undefined);
     setSaved(false);
     if (!check()) {
+      return;
+    }
+    // A protected environment asks its name before it forgets an application.
+    if (!confirmed && environment.protected && removed.length > 0) {
+      setRemoving(removed.map((application) => application.name).join(", "));
       return;
     }
     setSending(true);
@@ -455,7 +514,7 @@ export function EnvironmentForm({
                         ? t("form.branchMissing", { branch })
                         : undefined
                     }
-                    disabled={locked}
+                    disabled={locked || frozenBranch}
                     invalid={errors.branch !== undefined}
                     aria-describedby={canWrite ? `${id}-branch-description` : undefined}
                     onValueChange={(next) => {
@@ -467,6 +526,7 @@ export function EnvironmentForm({
                   <Input
                     id={`${id}-branch`}
                     value={branch}
+                    disabled={frozenBranch}
                     placeholder={byTool ? "dev" : "main"}
                     autoComplete="off"
                     spellCheck={false}
@@ -500,14 +560,16 @@ export function EnvironmentForm({
                     id={`${id}-protected-description`}
                     className="text-sm text-muted-foreground"
                   >
-                    {t("form.protectedHint")}
+                    {!isAdmin && environment.protected
+                      ? t("form.protectedAdmin")
+                      : t("form.protectedHint")}
                   </span>
                 </span>
                 <Switch
                   id={`${id}-protected`}
                   aria-labelledby={`${id}-protected-label`}
                   checked={protectedBranch}
-                  disabled={locked}
+                  disabled={locked || (!isAdmin && environment.protected)}
                   aria-describedby={`${id}-protected-description`}
                   onCheckedChange={(checked) => {
                     setProtectedBranch(checked);
@@ -517,6 +579,22 @@ export function EnvironmentForm({
               </label>
             </div>
           </section>
+
+          {byTool && (
+            <DevVariablesCard
+              projectId={project.id}
+              environmentId={environment.id}
+              draft={variables}
+              errors={errors}
+              disabled={locked}
+              onChange={(draft) => {
+                setVariables(draft);
+                setSaved(false);
+              }}
+            />
+          )}
+
+          {byTool && <DevReset project={project} environment={environment} />}
 
           <section aria-labelledby={`${id}-apps`} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -529,6 +607,9 @@ export function EnvironmentForm({
                   ` · ${byBrowser ? t("form.addressesLocal") : t("form.addressesIn", { where })}`}
               </p>
             </div>
+            {frozen && canWrite && (
+              <p className="text-sm text-muted-foreground">{t("form.productionAdmin")}</p>
+            )}
             {takesKey && apis.length > 0 && (
               <div className="rounded-lg border bg-card p-4">
                 <EnvironmentKeyField
@@ -537,6 +618,7 @@ export function EnvironmentForm({
                   sealedAt={sealedAt}
                   moved={moved}
                   error={errors.key}
+                  frozen={frozen}
                 />
               </div>
             )}
@@ -574,6 +656,8 @@ export function EnvironmentForm({
                     onChange={(value) => change(application.id, value)}
                     browser={byBrowser}
                     disabled={locked}
+                    frozen={frozen}
+                    sameAs={sameAs(application.id)}
                     test={tests.tests[application.id]}
                     onTest={() =>
                       void tests.run(
@@ -659,6 +743,21 @@ export function EnvironmentForm({
           </div>
         </WritersOnly>
       </form>
+
+      <TypedConfirmation
+        open={removing !== undefined}
+        onClose={() => setRemoving(undefined)}
+        title={t("removal.title", { names: removing, where: environment.name })}
+        name={environment.name}
+        risk="warning"
+        lostTitle={t("removal.changes")}
+        lost={t("removal.lost", { count: removed.length, where: environment.name })}
+        kept={t("removal.kept", { count: removed.length })}
+        action={t("removal.confirm", { where: environment.name })}
+        onConfirm={() => {
+          void save(true);
+        }}
+      />
 
       <DialogShell
         alert

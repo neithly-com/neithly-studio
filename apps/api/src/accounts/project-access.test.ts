@@ -10,6 +10,9 @@ import {
   projectMembersTable,
   projectsTable,
   repositoriesTable,
+  applicationsTable,
+  deploymentsTable,
+  environmentsTable,
 } from "@repo/db";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -279,8 +282,25 @@ describe("the projects an account reaches", () => {
       .expect(201);
   });
 
+  // Every project of the tool gets an extension, those of others included.
+  it("lets only an admin import or remove an extension", async () => {
+    for (const { cookie } of [developer, reader]) {
+      const imported = await api().post("/extensions").set("Cookie", cookie).send({}).expect(403);
+      expect(imported.body.problem).toMatch(/^(admin_only|reader_read_only)$/);
+      await api().delete("/extensions/fastapi").set("Cookie", cookie).expect(403);
+    }
+    await api().post("/extensions").set("Cookie", admin.cookie).send({}).expect(400);
+    // An admin's key too: this asks the role, not someone signed in.
+    await api()
+      .post("/extensions")
+      .set(await keyOf(admin.cookie))
+      .send({})
+      .expect(400);
+  });
+
   it("asks nothing while the tool has no account", async () => {
     await db.delete(accountsTable);
+    await api().post("/extensions").send({}).expect(400);
     expect(await seenBy({})).toEqual(["secret", "shop"]);
     await api().get(`/projects/${secret}/views`).expect(200);
     await api().post("/projects").send({ name: "First", applications: [] }).expect(201);
@@ -312,6 +332,31 @@ describe("the projects an account reaches", () => {
     expect(await unread(admin)).toBe(2);
     expect(await unread(developer)).toBe(1);
     expect(await unread(reader)).toBe(0);
+  });
+
+  it("names who typed the last save of a draft, until their account is gone", async () => {
+    await db.insert(repositoriesTable).values({ projectId: shop });
+    await assign(developer.id, shop);
+    const typist = await signedIn("typist");
+    await assign(typist.id, shop);
+    const draft = { branch: "main", path: "README.md" };
+    await api()
+      .put(`/projects/${shop}/repository/drafts`)
+      .set("Cookie", typist.cookie)
+      .send({ ...draft, content: "# One\n", base: "a".repeat(40), baseSha: null })
+      .expect(200);
+    const read = async (cookie = developer.cookie) => {
+      const { body } = await api()
+        .get(`/projects/${shop}/repository/drafts/file`)
+        .query(draft)
+        .set("Cookie", cookie)
+        .expect(200);
+      return { name: body.savedByName, me: body.savedByMe };
+    };
+    expect(await read()).toEqual({ name: "typist", me: false });
+    expect(await read(typist.cookie)).toEqual({ name: "typist", me: true });
+    await db.delete(accountsTable).where(eq(accountsTable.id, typist.id));
+    expect(await read()).toEqual({ name: null, me: false });
   });
 
   it("closes the language server of a project of others, and opens that of theirs", async () => {
@@ -588,5 +633,135 @@ describe("the invitations and their projects", () => {
       .expect(404);
     expect(body.problem).toBe("no_such_project");
     expect(await db.select().from(invitationsTable)).toEqual([]);
+  });
+});
+
+describe("what only an admin does to a project", () => {
+  async function environment(slug: string, protectedBranch = false) {
+    const [row] = await db
+      .insert(environmentsTable)
+      .values({ projectId: shop, slug, name: slug, protected: protectedBranch })
+      .returning();
+    const [web] = await db
+      .insert(applicationsTable)
+      .values({ projectId: shop, slug: `web-${slug}`, name: `Web ${slug}`, type: "web" })
+      .returning();
+    await db.insert(deploymentsTable).values({
+      projectId: shop,
+      environmentId: row!.id,
+      applicationId: web!.id,
+      url: "https://app.example.com",
+    });
+    return { id: row!.id, slug, web: web!.id };
+  }
+
+  type Environment = Awaited<ReturnType<typeof environment>>;
+
+  /** The environment as its form sends it, `change` over what it has. */
+  async function save(who: Person, { id, slug, web }: Environment, change: object = {}) {
+    const rows = await db.select().from(applicationsTable);
+    return api()
+      .put(`/projects/${shop}/environments/${id}`)
+      .set("Cookie", who.cookie)
+      .send({
+        name: slug,
+        deployments: rows.map((application) =>
+          application.id === web
+            ? { application: web, deployed: true, url: "https://app.example.com" }
+            : { application: application.id, deployed: false },
+        ),
+        ...change,
+      });
+  }
+
+  const elsewhere = ({ web }: Environment) => ({
+    deployments: [{ application: web, deployed: true, url: "https://other.example.com" }],
+  });
+
+  beforeEach(() => assign(developer.id, shop));
+
+  it("lets an admin alone delete a project", async () => {
+    const { body } = await api()
+      .delete(`/projects/${shop}`)
+      .set("Cookie", developer.cookie)
+      .expect(403);
+    expect(body.problem).toBe("admin_only");
+    expect(await db.select().from(projectsTable)).toHaveLength(2);
+  });
+
+  it("lets an admin alone change the address or the key of Production", async () => {
+    const production = await environment("production");
+    for (const change of [
+      elsewhere(production),
+      { deployments: [{ application: production.web, deployed: false }] },
+      { key: "k".repeat(32) },
+    ]) {
+      const response = await save(developer, production, change);
+      expect([response.status, response.body.problem]).toEqual([403, "admin_only"]);
+    }
+    expect(await db.select().from(deploymentsTable)).toMatchObject([
+      { url: "https://app.example.com" },
+    ]);
+    expect((await save(admin, production, elsewhere(production))).status).toBe(200);
+  });
+
+  it("lets a developer change the rest of Production, and the addresses elsewhere", async () => {
+    const production = await environment("production");
+    expect((await save(developer, production, { name: "Live" })).status).toBe(200);
+    const staging = await environment("staging");
+    const moved = await save(developer, staging, {
+      deployments: [
+        { application: production.web, deployed: false },
+        { application: staging.web, deployed: true, url: "https://other.example.com" },
+      ],
+    });
+    expect(moved.status).toBe(200);
+  });
+
+  it("lets an admin alone take the protection of an environment away", async () => {
+    const staging = await environment("staging", true);
+    const refused = await save(developer, staging, { protected: false });
+    expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+    expect((await save(developer, staging, { protected: true })).status).toBe(200);
+    expect((await save(admin, staging, { protected: false })).status).toBe(200);
+    expect((await save(developer, staging, { protected: true })).status).toBe(200);
+  });
+
+  it("lets an admin alone change the branch a protected environment holds", async () => {
+    const staging = await environment("staging", true);
+    for (const branch of ["elsewhere", "dev"]) {
+      const refused = await save(developer, staging, { branch });
+      expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+    }
+    expect((await save(admin, staging, { branch: "elsewhere" })).status).toBe(200);
+    expect((await save(developer, staging, { branch: "elsewhere" })).status).toBe(200);
+  });
+
+  it("lets an admin alone disconnect an application of Production", async () => {
+    const production = await environment("production");
+    const refused = await save(developer, production, {
+      deployments: [
+        {
+          application: production.web,
+          deployed: true,
+          url: "https://app.example.com",
+          connected: false,
+        },
+      ],
+    });
+    expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+  });
+
+  it("lets an admin alone remove an application that Production deploys", async () => {
+    const production = await environment("production");
+    const staging = await environment("staging");
+    const remove = (who: Person, application: string) =>
+      api().delete(`/projects/${shop}/applications/${application}`).set("Cookie", who.cookie);
+
+    const refused = await remove(developer, production.web);
+    expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+    expect(await db.select().from(deploymentsTable)).toHaveLength(2);
+    expect((await remove(developer, staging.web)).status).toBe(204);
+    expect((await remove(admin, production.web)).status).toBe(204);
   });
 });

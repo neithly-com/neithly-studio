@@ -1,14 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, passwordResetsTable } from "@repo/db";
-import { PASSWORD_RESET_MINUTES, type resetPasswordSchema } from "@repo/schemas";
+import type { resetPasswordSchema } from "@repo/schemas";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { accountOf } from "#src/accounts/account-row";
 import { AccountsService } from "#src/accounts/accounts.service";
-import { invitationHashOf, newInvitationToken } from "#src/accounts/invitations";
+import { invitationHashOf } from "#src/accounts/invitations";
 import { checkPassword } from "#src/accounts/password-rules";
-import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
+import { hashPassword } from "#src/accounts/passwords";
+import { makeResetLink } from "#src/accounts/reset-link";
 import { SecurityLog } from "#src/accounts/security-log";
 import { DB } from "#src/database";
 import { refuse } from "#src/refusals";
@@ -31,33 +32,9 @@ export class PasswordResetsService {
    * now: for an account that may be in other hands, rather than one that was only forgotten.
    */
   async create(accountId: string, by: string, force: boolean) {
-    const token = newInvitationToken();
-    const expiresAt = new Date(Date.now() + PASSWORD_RESET_MINUTES * 60 * 1000);
-    await this.db.transaction(async (tx) => {
-      const [row] = await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId));
-      if (!row) throw refuse.notFound("no_such_person", "No such person");
-      await tx.delete(passwordResetsTable).where(eq(passwordResetsTable.accountId, accountId));
-      await tx
-        .insert(passwordResetsTable)
-        .values({ accountId, tokenHash: invitationHashOf(token), expiresAt });
-      if (force) {
-        await tx
-          .update(accountsTable)
-          .set({ passwordHash: NO_PASSWORD })
-          .where(eq(accountsTable.id, accountId));
-      }
-      await this.log.note(
-        {
-          accountId,
-          email: row.email,
-          kind: force ? "password_reset_forced" : "password_reset_made",
-          actorId: by,
-        },
-        tx as unknown as Db,
-      );
-    });
+    const link = await makeResetLink(this.db, accountId, { by, force });
     if (force) await this.accounts.closeSessions(accountId);
-    return { token, expiresAt: expiresAt.toISOString() };
+    return link;
   }
 
   /** For the page of the link: whose it is. One answer for a link unknown, used or ended. */

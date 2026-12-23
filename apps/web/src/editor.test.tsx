@@ -78,6 +78,8 @@ interface FakeDraft {
   updatedAt?: string;
   /** The tab whose typing saved it last; none by default. */
   savedBy?: string;
+  savedByName?: string;
+  savedByMe?: boolean;
   /** The columns the tool renamed in it; none by default. */
   renames?: { table: string; from: string; to: string }[];
 }
@@ -117,6 +119,8 @@ const draftBody = (path: string, draft: FakeDraft) => ({
   baseSha: draft.kind === "added" ? null : SHA,
   updatedAt: draft.updatedAt ?? SAVED_AT,
   savedBy: draft.savedBy ?? null,
+  savedByName: draft.savedByName ?? null,
+  savedByMe: draft.savedByMe ?? false,
   renames: draft.renames ?? [],
 });
 
@@ -1233,14 +1237,20 @@ describe("the drafts of the editor", () => {
     serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
     await userEvent.keyboard(" encore");
     const told = screen.getByText(
-      /^Brouillon non enregistré : ce brouillon a été enregistré ailleurs/,
+      /^Brouillon non enregistré : ce fichier a été enregistré ailleurs/,
     );
     await expect.element(told).toBeVisible();
     expect(serverDrafts.get(path)?.content).toBe(theirs);
     expect(editorText()).toContain("// ici encore");
 
-    // « Garder ce texte » writes it over theirs.
-    await screen.getByRole("button", { name: "Garder ce texte" }).click();
+    // « Garder mon texte » says what theirs loses, and writes over it once that is asked again.
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
+    await expect
+      .element(asked.getByRole("list", { name: "Lignes de l'autre brouillon" }))
+      .toMatchTextContent(/\+ \/\/ ailleurs/);
+    expect(serverDrafts.get(path)?.content).toBe(theirs);
+    await asked.getByRole("button", { name: "Remplacer ce brouillon" }).click();
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// ici encore");
     expect(saves.at(-1)).not.toHaveProperty("previous");
     await expect.element(told).not.toBeInTheDocument();
@@ -1250,14 +1260,14 @@ describe("the drafts of the editor", () => {
     await screen.queryClient.invalidateQueries({
       queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
     });
-    await expect.element(screen.getByText(/^Ce brouillon a été enregistré ailleurs/)).toBeVisible();
-    // « Reprendre le brouillon enregistré » shows theirs, and drops what was typed here.
+    await expect.element(screen.getByText(/^Ce fichier a été enregistré ailleurs/)).toBeVisible();
+    // « Reprendre l'autre brouillon » shows theirs, and drops what was typed here.
     const before = saves.length;
-    await screen.getByRole("button", { name: "Reprendre le brouillon enregistré" }).click();
+    await screen.getByRole("button", { name: "Reprendre l'autre brouillon" }).click();
     await expect.poll(editorText).toContain("// ailleurs");
     expect(editorText()).not.toContain("// ici");
     await expect
-      .element(screen.getByText(/ce brouillon a été enregistré ailleurs/))
+      .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
       .not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(saves.length).toBe(before);
@@ -1294,6 +1304,124 @@ describe("the drafts of the editor", () => {
     expect(mergedOver[0]).toContain("// ici");
     await expect.poll(editorText).toContain("// ailleurs");
     expect(editorText()).toContain("// ici encore");
+  });
+
+  // « Garder ce texte » was the only way to keep one's lines, and dropped theirs (G3).
+  it.each([
+    ["written over this one, merged from this one", `${MODULE}// ici\n// ailleurs\n`, "// ici"],
+    ["written without this one, merged from the committed file", `// ailleurs\n${MODULE}`, ""],
+  ])("puts the two drafts together when asked: theirs %s", async (_, theirs, added) => {
+    resetDrafts();
+    mergedOver.length = 0;
+    mergeStaleSaves = true;
+    onTestFinished(() => {
+      mergeStaleSaves = false;
+    });
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await screen.getByRole("button", { name: "Fusionner les deux" }).click();
+    await expect.poll(() => mergedOver).toEqual([`${MODULE}${added}`]);
+    await expect.poll(editorText).toContain("// ailleurs");
+    await expect
+      .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
+      .not.toBeInTheDocument();
+  });
+
+  it("names who saved the draft elsewhere, in the notice and in what it asks", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+      savedByName: "Camille",
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await expect.element(screen.getByText(/^Camille a enregistré ce fichier/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Reprendre son brouillon" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    await expect
+      .element(screen.getByRole("alertdialog", { name: "Remplacer le brouillon de Camille ?" }))
+      .toBeVisible();
+  });
+
+  it("says a draft saved from another tab of the same account is the reader's own", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+      savedByName: "Camille",
+      savedByMe: true,
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await expect
+      .element(screen.getByText(/^Vous avez enregistré ce fichier dans un autre onglet/))
+      .toBeVisible();
+  });
+
+  it("replaces nothing while the other draft is not read, and reads it again when asked", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    let answers = false;
+    worker.use(
+      http.get("*/projects/:projectId/repository/drafts/file", () =>
+        answers ? undefined : new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await screen.getByRole("button", { name: "Garder mon texte…" }).click();
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
+    await expect.element(asked.getByRole("alert")).toMatchTextContent(/n'a pas pu être lu/);
+    await expect
+      .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
+      .toBeDisabled();
+
+    answers = true;
+    await asked.getByRole("button", { name: "Réessayer" }).click();
+    // Theirs added one line to the committed file: what was typed here is no loss of theirs.
+    await expect.element(asked.getByText(/^1 ligne ajoutée, 0 ligne supprimée/)).toBeVisible();
+    await expect
+      .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
+      .toBeEnabled();
   });
 
   it("says a file is being edited elsewhere before anything is typed here, not one this tab or long ago saved (ADR 0019)", async () => {
@@ -1840,7 +1968,7 @@ describe("the drafts of the editor", () => {
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     // No TypeScript has looked (a JSON file): the row never says there is no error.
     await expect
-      .element(dialog.getByText("TypeScript ne vérifie pas les fichiers ouverts de l'éditeur."))
+      .element(dialog.getByText("Aucun fichier TypeScript dans ce commit."))
       .toBeVisible();
     await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
     // Asked once, as beside the tabs: nothing brings the change back.
@@ -1903,6 +2031,8 @@ describe("the drafts of the editor", () => {
     await expect
       .element(dialog.getByText(/^Ce fichier n'est plus sur la branche main/))
       .toBeVisible();
+    // The files of the root are folded: nothing in them needs a look.
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await dialog.getByRole("button", { name: /logo\.png/ }).click();
     await expect
       .element(dialog.getByText("Fichier binaire (2 ko) : ses changements ne se montrent pas ici."))
@@ -1955,6 +2085,8 @@ describe("the drafts of the editor", () => {
       .element(dialog.getByRole("button", { name: "Commiter 4 fichiers", exact: true }))
       .toBeVisible();
 
+    // The root, folded, and the folder of the tables, shown open, then the root opened.
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     // A file nothing imports is left out without a word.
     await dialog.getByRole("checkbox", { name: "Commiter package.json" }).click();
     await expect
@@ -2490,12 +2622,12 @@ describe("the drafts of the editor", () => {
       .element(dialog.getByRole("checkbox", { name: "Commiter apps/api/app.module.ts" }))
       .toBeDisabled();
     await expect.element(dialog.getByText("À fusionner dans l'éditeur")).toBeVisible();
+    await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await expect
       .element(dialog.getByRole("checkbox", { name: "Commiter package.json" }))
       .toBeChecked();
-    await dialog.getByRole("button", { name: /package\.json/ }).click();
+    await dialog.getByRole("button", { name: /^M.*package\.json/ }).click();
     await expect.element(dialog.getByText('  "name": "commité"')).toBeVisible();
-    await expect.element(dialog.getByText("+1 −1")).toBeVisible();
 
     // Nothing is sent without a message.
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();

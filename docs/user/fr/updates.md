@@ -62,6 +62,36 @@ de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle ver
 modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
 lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
+### Restaurer une sauvegarde du bouton
+
+Le bouton garde ses copies du volume dans le dossier `backups`, nommées par leur date, comme
+`2026-12-23T04-10-00Z.tar`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
+qui a été fait depuis la copie est perdu. Gardez d'abord une copie des données actuelles
+([Sauvegarder](updates.md#back-up)), puis, depuis le dossier qui contient `backups` :
+
+```bash
+docker stop neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
+  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
+    && find /data -mindepth 1 -delete \
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data' \
+  && docker start neithly-studio
+```
+
+Mettez le nom de votre copie, aux deux endroits. Son contenu est listé avant que rien ne soit effacé,
+ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne
+le démarrez pas sur un volume à moitié restauré, relancez la commande, avec une autre copie au besoin.
+Sans Compose, `backups` est le dossier que vous avez donné à l'updater, comme
+`/srv/neithly-studio-backups`.
+
+Une copie va avec la version qui l'a faite. Après une mise à jour ratée, la version précédente tourne
+déjà. Après une mise à jour réussie, revenez d'abord à la version précédente : avec Compose, mettez son
+étiquette, comme `v2026.12.20`, dans `image:` de l'outil, puis lancez
+`docker compose up --no-start neithly-studio` avant les commandes ci-dessus. Sans Compose, lancez
+`docker rm -f neithly-studio`, puis votre commande `docker run` avec cette étiquette, écrite
+`docker create` et sans `-d`. `dev` et `staging` n'ont pas d'étiquette pour une version antérieure :
+construisez l'image depuis son commit.
+
 ## Vous veniez de No-code platform
 
 L'outil s'appelait No-code platform avant de devenir Neithly Studio. Une installation faite alors se

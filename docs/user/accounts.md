@@ -21,7 +21,12 @@ An admin opens **People** in the sidebar. Each person has a role:
   the top, without the buttons that write.
 
 A developer or a reader sees only the projects an admin gives them: the others are nowhere in their
-console. Only an admin creates a project.
+console. Only an admin creates a project, and only an admin imports, updates or uninstalls an extension:
+every project of the tool gets it.
+
+Three things are for admins alone: deleting a project; what Production reads (its addresses, its
+admin key, which applications are connected, and removing an application it deploys); and the
+protection of an environment, taking it away or changing the branch it holds.
 
 To invite someone, choose **Invite someone**, pick a role and tick the projects, then
 **Create the link** and give it to the person as you like: no email is sent. The link works once, and
@@ -40,18 +45,30 @@ Other things an admin does to someone else, from the **…** of their row in **P
 - **Reset the password**: makes a link for someone who forgot theirs. It works once and ends after an
   hour. Choosing **Stop the current password** also signs them out everywhere now, for an account that
   may be in other hands. No email is sent: give the link as you like, it is shown only once.
-- **Disable the account**: the person is signed out at once and cannot sign in again, by password, passkey, GitHub
-  or API key, until you **Enable** it. Nothing they made is lost.
+- **Disable the account**: the person is signed out at once and cannot sign in again, by password, passkey, API key
+  or GitHub (where the tool offers it), until you **Enable** it. Nothing they made is lost.
 - **Hand the admin role over**: they become an admin and you become a developer, in one move. You keep
   every project there is.
 - **Remove from the tool**: the person is signed out at once and their account is closed; what they did
   in the projects stays.
 
 **Activity**, at the bottom of the page, lists the sign-ins and sensitive changes of every account (password, address, role,
-projects, passkeys, GitHub, devices signed out), kept for 180 days.
+projects, passkeys, GitHub where offered, devices signed out), kept for 180 days.
 
 A new password must be 8 characters at least, not one that everybody tries first (`password123`,
 `12345678`…), and not made of the person's name or email address.
+
+### When the only admin lost their password
+
+No one else can make their link from **People**. Whoever runs the server does it there:
+
+```bash
+docker exec neithly-studio node /app/supervisor/src/reset-password.ts you@example.com
+```
+
+It prints a link that works once, for an hour. The password stays as it is until the link is used, and
+**Activity** notes that a link was made. Without a domain (`SITE_ADDRESS`), put the address you open
+the tool at in place of the one between `<` and `>`.
 
 ## Sign in with a passkey
 

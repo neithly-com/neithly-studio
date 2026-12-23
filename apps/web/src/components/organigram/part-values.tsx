@@ -45,6 +45,7 @@ import {
   ANY_FIELD,
   type Complete,
   type CompleteAt,
+  type DiagnoseAt,
   type Place,
   useFieldsOf,
 } from "#src/components/organigram/expression-completion";
@@ -147,6 +148,8 @@ export interface ValuesContext {
   workflows?: readonly KnownWorkflow[] | undefined;
   /** What TypeScript proposes in an expression, at the first of its places the writer takes. */
   completeAt?: CompleteAt | undefined;
+  /** What TypeScript refuses in the code of a block or a step, at its place. */
+  diagnoseAt?: DiagnoseAt | undefined;
   /** Opens the Code view at a value, at the first of its places the writer takes. */
   showAt?: ShowAt | undefined;
 }

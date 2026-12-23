@@ -567,10 +567,15 @@ describe("the language server in the editor", () => {
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     const named = dialog.getByRole("list", { name: "Erreurs TypeScript" });
-    await expect.element(named).toHaveTextContent("1 erreur TypeScript dans main.ts");
+    await expect
+      .element(dialog.getByText("1 erreur TypeScript dans le fichier du commit"))
+      .toBeVisible();
+    await expect.element(named).toMatchTextContent(/^main\.ts:\d+ /);
     await expect
       .element(
-        dialog.getByText("Les vérifications du commit les trouveront aussi.", { exact: false }),
+        dialog.getByText("Les vérifications du commit échoueront sur ces erreurs.", {
+          exact: false,
+        }),
       )
       .toBeVisible();
     await expect
@@ -581,16 +586,134 @@ describe("the language server in the editor", () => {
     const top = message.element().getBoundingClientRect().top;
     await dialog.getByRole("checkbox", { name: `Commiter ${PATH}` }).click();
     await expect.element(named).not.toBeInTheDocument();
-    // The row stays, one line tall: the message does not move when the errors come or go (point 52).
-    await expect
-      .element(dialog.getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur."))
-      .toBeVisible();
+    // The box keeps its height: the message does not move when the errors come or go (point 52).
+    await expect.element(dialog.getByText("Aucun fichier n'est coché.")).toBeVisible();
     expect(message.element().getBoundingClientRect().top).toBe(top);
-    // Its one line fits the row: nothing is cut or scrolled when there is no error.
-    const row = dialog
-      .getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur.")
-      .element().parentElement!;
-    expect(row.scrollHeight).toBeLessThanOrEqual(row.clientHeight);
+  });
+
+  describe("the checks of the files of a commit", () => {
+    const stamped = {
+      encoding: "utf-8",
+      base: HEAD,
+      baseSha: "a".repeat(40),
+      updatedAt: "2026-12-13T10:00:00.000Z",
+    };
+    /** A commit of one file no pane ever showed, its draft read once `held` lets go. */
+    const commitOf = (path: string, content: string, held?: Promise<void>) =>
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [{ ...stamped, path, kind: "modified", stale: false, conflicted: false }],
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", async () => {
+          await held;
+          return HttpResponse.json({ ...stamped, path, branch: "main", content });
+        }),
+      );
+    const opened = async () => {
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 1" }).click();
+      return screen.getByRole("dialog", { name: "Changements sur main" });
+    };
+
+    it("asks a file never opened, once every draft it may import is told to TypeScript", async () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // Answered even when an assertion fails first: a request left held keeps the worker up.
+      onTestFinished(() => release());
+      const main = "apps/api/src/main.ts";
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, PAID_EVENT].map((path) => ({
+              ...stamped,
+              path,
+              kind: "modified",
+              stale: false,
+              conflicted: false,
+            })),
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", async ({ request }) => {
+          const path = new URL(request.url).searchParams.get("path")!;
+          // The imported one is held: the file that imports it is read already.
+          if (path === PAID_EVENT) await held;
+          return HttpResponse.json({
+            ...stamped,
+            path,
+            branch: "main",
+            content: path === main ? 'const count: number = "trois";\n' : PAID_EVENT_TEXT,
+          });
+        }),
+      );
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 2" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+      await expect.element(dialog.getByText('const count: number = "trois";')).toBeVisible();
+      await expect.element(dialog.getByText("Vérification de TypeScript…")).toBeVisible();
+      await expect
+        .poll(() => received.some((message) => message.method === "initialized"))
+        .toBe(true);
+      // Long enough for a question to leave, were it not held back: nothing says it never will.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(received.filter((message) => message.method === "textDocument/diagnostic")).toEqual(
+        [],
+      );
+      release();
+      await expect
+        .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
+        .toMatchTextContent(/^main\.ts:1 /);
+    });
+
+    it("never waits for a draft that cannot be read", async () => {
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts/file", () =>
+          HttpResponse.json({ statusCode: 404 }, { status: 404 }),
+        ),
+      );
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
+        .toBeVisible();
+    });
+
+    it("recalls the warnings of the editor, by file", async () => {
+      commitOf(
+        "apps/api/src/billing/billing.workflow.ts",
+        `export const billing = defineWorkflow({
+  name: "billing",
+  trigger: orderPaid,
+  concurrency: { key: (input) => input.orderId, limit: 1 },
+  run: async ({ step, input }) => {
+    await step("send", () => sendInvoice(input));
+  },
+});
+`,
+      );
+      const dialog = await opened();
+      await expect.element(dialog.getByText(/avertissement/)).toBeVisible();
+      await expect
+        .element(dialog.getByRole("button", { name: "billing.workflow.ts" }))
+        .toBeVisible();
+    });
+
+    it("never says there is no error when TypeScript does not start", async () => {
+      closeWith = 4500;
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
+        .toBeVisible();
+      await expect.element(dialog.getByText(/Aucune erreur/)).not.toBeInTheDocument();
+    });
   });
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,

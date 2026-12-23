@@ -84,7 +84,7 @@ export class EnvironmentVariablesService {
    * What the code of an application expects (`expectedVariables`): none where it has neither a
    * `.env.example` nor a module.
    */
-  private async declared(projectId: string, branch: string, slug: string) {
+  async declared(projectId: string, branch: string, slug: string) {
     const [example, lock] = await Promise.all([
       this.text(projectId, branch, `apps/${slug}/.env.example`),
       this.lockText(projectId, branch),
@@ -95,7 +95,7 @@ export class EnvironmentVariablesService {
   }
 
   /** The lock of the modules, under its name or the one it had before the rename. */
-  private async lockText(projectId: string, branch: string) {
+  async lockText(projectId: string, branch: string) {
     const OLD_lock = "nocode.extensions.json";
     return (
       (await this.text(projectId, branch, "neithly-studio.extensions.json")) ??

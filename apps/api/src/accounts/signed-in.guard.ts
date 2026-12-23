@@ -150,6 +150,8 @@ export class SignedInGuard implements CanActivate {
     }
     // After the reader, who is told the same as for any other write.
     if (who.role !== "admin" && this.reflector.getAllAndOverride<boolean>(ADMIN_ROLE, where)) {
+      // A route of a project they do not reach says no more than the others do of it.
+      await this.checkProject(who, request.params);
       throw refuse.forbidden("admin_only", "Only an admin may do this");
     }
     await this.checkProject(who, request.params);

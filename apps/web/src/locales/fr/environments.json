@@ -132,7 +132,9 @@
     "title": "Réglages de l'environnement {{name}}",
     "titleHint": "Chaque connexion est testée avant d'enregistrer.",
     "notConnected": "non connectée : pas testée",
-    "noneConnected": "Aucune application connectée : rien à tester."
+    "noneConnected": "Aucune application connectée : rien à tester.",
+    "protectedAdmin": "Lecture seule dans l'éditeur. Seul un administrateur retire la protection ou change sa branche.",
+    "productionAdmin": "Seul un administrateur change les adresses et la clé de Production."
   },
   "test": {
     "up": "Répond · révision {{revision}} · {{ms}} ms",
@@ -144,7 +146,9 @@
     "impossible": "Échec : test impossible",
     "failedShort": "Échec : {{problem}}",
     "responds": "répond",
-    "failedAs": "Échec : se présente comme {{self}}"
+    "failedAs": "Échec : se présente comme {{self}}",
+    "certificate": "Le certificat de {{url}} n'est pas reconnu",
+    "certificateHint": "Il est auto-signé ou expiré. Corrigez le certificat de l'application ; l'outil ne contourne pas la vérification."
   },
   "key": {
     "sealed": "Clé enregistrée<hint> · scellée le {{day}} : elle ne se lit plus</hint>",
@@ -169,7 +173,49 @@
     "none": "Non déployée : l'outil n'a pas d'adresse pour elle dans {{where}}.",
     "connected": "<hidden>{{name}} : </hidden>Connectée à l'outil",
     "connectedHint": "L'outil la lit par son API d'administration : sa console s'affiche ici.",
-    "notConnectedHint": "L'outil ne lui envoie rien : elle peut tourner sur n'importe quel serveur, sans adresse publique. Elle n'a pas de console, seulement ses infos dans la barre de navigation."
+    "notConnectedHint": "L'outil ne lui envoie rien : elle peut tourner sur n'importe quel serveur, sans adresse publique. Elle n'a pas de console, seulement ses infos dans la barre de navigation.",
+    "deployedHint": "Décochée, l'outil n'a pas d'adresse pour elle dans {{where}}.",
+    "sameAs": "Cette adresse est aussi celle de {{other}}",
+    "sameAsHint": "{{where}} et {{other}} liraient les mêmes données. Donnez à chaque environnement sa propre instance."
+  },
+  "variables": {
+    "toolName": "L'outil pose lui-même cette variable : ce que vous donnez est ignoré.",
+    "title": "Variables",
+    "hint": "lues par les applications de Dev au démarrage",
+    "loading": "Lecture des variables…",
+    "loadError": "Les variables n'ont pas pu être lues.",
+    "state": {
+      "missing": "manquante",
+      "defined": "définie",
+      "tool": "générée par l'outil"
+    },
+    "apiKey": "Secrète : l'outil ne l'affiche jamais. Le mode test l'ajoute à vos requêtes.",
+    "database": "La base de Dev, à part de Staging et de Production.",
+    "generated": "Secrète : l'outil la génère et ne l'affiche jamais.",
+    "kept": "Valeur enregistrée : elle n'est plus affichée.",
+    "removed": "Retirée à l'enregistrement.",
+    "value": "Valeur de {{name}}",
+    "valuePlaceholder": "Valeur",
+    "namePlaceholder": "NOM",
+    "newName": "Nom de la nouvelle variable {{number}}",
+    "newValue": "Valeur de la nouvelle variable {{number}}",
+    "drop": "Ne pas ajouter la variable {{number}}",
+    "replace": "Remplacer",
+    "replaceNamed": "Remplacer la valeur de {{name}}",
+    "remove": "Retirer",
+    "removeNamed": "Retirer {{name}}",
+    "keep": "Annuler",
+    "undo": "Annuler",
+    "undoNamed": "Garder {{name}}",
+    "add": "Ajouter une variable",
+    "restarts": "Dev redémarre à l'enregistrement.",
+    "readByNone": "Le code de la branche ne la lit pas.",
+    "readByCode_one": "Lue par le code ({{count}} endroit).",
+    "readByCode_many": "Lue par le code ({{count}} endroits).",
+    "readByCode_other": "Lue par le code ({{count}} endroits).",
+    "readByWorkflow_one": "Lue par le workflow « {{names}} » ({{count}} endroit du code).",
+    "readByWorkflow_many": "Lue par le workflow « {{names}} » ({{count}} endroits du code).",
+    "readByWorkflow_other": "Lue par le workflow « {{names}} » ({{count}} endroits du code)."
   },
   "dev": {
     "status": {
@@ -293,5 +339,39 @@
       "heading": "Aucune API dans {{name}}",
       "body": "Cette page lit les API, et un site web n'en a pas."
     }
+  },
+  "typed": {
+    "label": "Tapez <code>{{name}}</code> pour confirmer"
+  },
+  "removal": {
+    "title": "Retirer {{names}} de {{where}} ?",
+    "changes": "Ce qui change",
+    "lost_one": "L'outil ne lira plus cette application dans {{where}} : ses workflows, ses runs et ses tables n'y apparaîtront plus.",
+    "lost_many": "L'outil ne lira plus ces applications dans {{where}} : leurs workflows, leurs runs et leurs tables n'y apparaîtront plus.",
+    "lost_other": "L'outil ne lira plus ces applications dans {{where}} : leurs workflows, leurs runs et leurs tables n'y apparaîtront plus.",
+    "kept_one": "L'application continue de tourner chez votre hébergeur, et ses données avec.",
+    "kept_many": "Les applications continuent de tourner chez votre hébergeur, et leurs données avec.",
+    "kept_other": "Les applications continuent de tourner chez votre hébergeur, et leurs données avec.",
+    "confirm": "Retirer de {{where}}"
+  },
+  "reset": {
+    "title": "Base de données de {{where}}",
+    "hint": "Efface les lignes, les runs et les événements de {{where}}.",
+    "protected": "Environnement protégé : levez la protection pour la remettre à zéro.",
+    "done": "Base remise à zéro.",
+    "open": "Remettre à zéro…",
+    "question": "Remettre la base de {{where}} à zéro ?",
+    "lost": "Ce qui est effacé",
+    "rows": "Toutes les lignes des {{tables}} de {{where}} ({{rows}})",
+    "rowsUncounted": "Toutes les lignes des tables de {{where}}",
+    "tables_one": "{{count, number}} table",
+    "tables_many": "{{count, number}} tables",
+    "tables_other": "{{count, number}} tables",
+    "rowCount_one": "{{count, number}} ligne",
+    "rowCount_many": "{{count, number}} lignes",
+    "rowCount_other": "{{count, number}} lignes",
+    "runs": "Les runs et les événements de {{where}}",
+    "kept": "Les tables et le code ne changent pas, et les données de test du projet sont réécrites. Staging et Production ne sont pas touchés.",
+    "confirm": "Remettre à zéro"
   }
 }

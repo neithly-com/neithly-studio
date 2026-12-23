@@ -27,6 +27,7 @@ import {
   PROJECT,
   project,
   workflows,
+  signedIn,
 } from "#src/test-fixtures";
 import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
@@ -373,6 +374,37 @@ describe("the page of an application", () => {
     await expect
       .poll(() => screen.router.state.location.pathname)
       .toBe(`/projects/${project.slug}`);
+  });
+
+  it("leaves to an admin the removal of an application that Production deploys", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(
+        screen.getByText("Seul un administrateur retire une application déployée en Production."),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }))
+      .not.toBeInTheDocument();
   });
 
   it("says both branches when its folder is gone from that of Dev too (N3)", async () => {

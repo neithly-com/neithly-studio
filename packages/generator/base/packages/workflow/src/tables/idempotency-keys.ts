@@ -23,7 +23,8 @@ export const wfIdempotencyKeys = wf.table(
     key: text().notNull(),
     /** Of the input, so that a key used for another request is told from a repeat. */
     requestHash: text().notNull(),
-    state: text({ enum: ["running", "done"] }).notNull(),
+    /** `committed`: a transaction block of the call wrote, and no answer is kept yet. */
+    state: text({ enum: ["running", "committed", "done"] }).notNull(),
     /** The call that runs it, until it is over. */
     holder: uuid().notNull(),
     /** Until when a running call holds the key if its process dies; renewed as it runs. */

@@ -16,6 +16,7 @@ import { and, asc, eq, isNull, TransactionRollbackError } from "drizzle-orm";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { bestEffort, inBackground } from "#src/projects/background";
+import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
   type EnvironmentKey,
   environmentKey,
@@ -46,6 +47,8 @@ interface DevPlan {
   apis: { id: string; slug: string }[];
   key: string;
   keySetAt: Date;
+  /** The variables given to it (ADR 0084). */
+  variables: Record<string, string>;
 }
 
 /**
@@ -119,6 +122,7 @@ export class DevService {
       apis,
       key: kept?.key ?? randomBytes(32).toString("hex"),
       keySetAt: kept?.setAt ?? new Date(),
+      variables: await storedVariables(tx, this.vault, environment.id),
     };
   }
 
@@ -186,6 +190,7 @@ export class DevService {
     const { apps, job } = await this.executor.deployDev(projectId, {
       branch,
       apps: plan.apis.map((app) => ({ id: app.slug, adminKey: plan.key })),
+      variables: plan.variables,
       token: await this.repositories.remoteToken(projectId),
       anyway,
     });

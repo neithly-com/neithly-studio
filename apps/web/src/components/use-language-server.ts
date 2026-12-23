@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalSt
 import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { drafted } from "#src/components/index-with-drafts";
-import { errorsFound } from "#src/components/language-server";
+import { errorsOf } from "#src/components/language-server";
 import type { CodeError } from "#src/components/problems/listed";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
@@ -16,6 +16,7 @@ import {
   ROOT,
 } from "#src/lib/editor/language-server";
 import type { LanguageId } from "#src/lib/editor/open-files";
+import { plainMessage } from "#src/lib/editor/typescript-messages";
 
 /** The languages the language server reads, by the id the protocol gives them. */
 export const LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = {
@@ -289,7 +290,10 @@ export function useDraftsInServer(
     if (client.status !== "ready") return;
     const { shown } = latest.current;
     const count = async (path: string, gone: boolean) => {
-      const found = await errorsFound(client, path);
+      const found = (await errorsOf(client, path))?.map(({ line, message }) => ({
+        line: line + 1,
+        message: plainMessage(message) ?? message,
+      }));
       // Shown since: its editor counts them. A file discarded may be nowhere any more.
       if (latest.current.shown === path || (found === undefined && !gone)) return;
       latest.current.onErrors(path, found ?? []);

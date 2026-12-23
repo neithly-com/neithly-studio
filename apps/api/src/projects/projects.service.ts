@@ -39,6 +39,7 @@ import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { applicationOf } from "#src/projects/applications.service";
 import { DEV_BRANCH, DevService } from "#src/projects/dev/dev.service";
+import { writeVariables } from "#src/projects/dev/stored-variables";
 import {
   type EnvironmentKey,
   environmentKey,
@@ -186,6 +187,29 @@ function noManualDeployment(
       "An environment the browser reads takes no key: it stays in the browser",
     );
   }
+}
+
+/**
+ * What a developer may not do by saving an environment (ADR 0039): lift its protection or move the
+ * branch it protects, and in Production change an address, whether it is connected, or the key.
+ */
+function asksAnAdmin(
+  before: { slug: string; protected: boolean; branch: string | null },
+  rows: { applicationId: string; url: string; connected: boolean }[],
+  body: z.output<typeof saveEnvironmentSchema>,
+) {
+  if (before.protected) {
+    if (body.protected === false) return true;
+    if (body.branch !== undefined && body.branch !== before.branch) return true;
+  }
+  if (before.slug !== "production") return false;
+  if (body.key !== undefined) return true;
+  const existing = new Map(rows.map((row) => [row.applicationId, row]));
+  return body.deployments.some((input) => {
+    const row = existing.get(input.application);
+    if (!input.deployed) return row !== undefined;
+    return row?.url !== input.url || row.connected !== (input.connected ?? true);
+  });
 }
 
 /**
@@ -545,6 +569,7 @@ export class ProjectsService {
     projectId: string,
     environmentId: string,
     body: z.output<typeof saveEnvironmentSchema>,
+    { isAdmin }: { isAdmin: boolean },
   ): Promise<Environment> {
     const where = and(
       eq(environmentsTable.id, environmentId),
@@ -565,6 +590,7 @@ export class ProjectsService {
       if (!environment) {
         throw refuse.notFound("no_such_environment", "No such environment in this project");
       }
+      if (body.variables) await writeVariables(tx, this.vault, environmentId, body.variables);
       return environment;
     };
     try {
@@ -575,6 +601,8 @@ export class ProjectsService {
             deployedByTool: environmentsTable.deployedByTool,
             readByBrowser: environmentsTable.readByBrowser,
             branch: environmentsTable.branch,
+            slug: environmentsTable.slug,
+            protected: environmentsTable.protected,
           })
           .from(environmentsTable)
           .where(where);
@@ -582,13 +610,32 @@ export class ProjectsService {
           throw refuse.notFound("no_such_environment", "No such environment in this project");
         }
         noManualDeployment(before, body.deployments, body.key);
+        const { variables } = body;
+        const givesVariables =
+          variables !== undefined && variables.set.length + variables.remove.length > 0;
+        if (givesVariables && !before.deployedByTool) {
+          throw refuse.badRequest(
+            "only_dev_takes_variables",
+            "Only an environment the tool deploys takes variables",
+          );
+        }
+        if (!isAdmin) {
+          const rows = await tx
+            .select()
+            .from(deploymentsTable)
+            .where(eq(deploymentsTable.environmentId, environmentId));
+          if (asksAnAdmin(before, rows, body)) {
+            throw refuse.forbidden("admin_only", "Only an admin may do this");
+          }
+        }
         // Dev deploys again when it runs another branch now: a new name, icon or protection
         // changes nothing of what it runs. Before the project has its code, it waits for it:
         // the repository, once made, deploys it on the branch saved here.
         if (
           before.deployedByTool &&
-          body.branch !== undefined &&
-          (before.branch ?? DEV_BRANCH) !== (body.branch ?? DEV_BRANCH) &&
+          (givesVariables ||
+            (body.branch !== undefined &&
+              (before.branch ?? DEV_BRANCH) !== (body.branch ?? DEV_BRANCH))) &&
           (await this.hasRepository(tx, projectId))
         ) {
           return true;

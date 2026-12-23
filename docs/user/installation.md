@@ -20,7 +20,8 @@ Install [Docker Engine](https://docs.docker.com/engine/install/). Then, two sett
 
 ## 2. Start the tool
 
-The image is published at `ghcr.io/neithly-com/nocode-platform`. `latest` is the last release. The
+The image is published at `ghcr.io/neithly-com/nocode-platform`. `latest` is the last release. It
+runs on x86-64 and ARM (`arm64`) servers. The
 way we recommend is Docker Compose, with the tool and its updater (the container that makes the
 **Update the tool** button of the console work). Put this in `compose.yaml`, and a secret of 16
 characters or more in `.env` next to it (`UPDATER_SECRET=…`), then run `docker compose up -d`:

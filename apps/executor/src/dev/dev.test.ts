@@ -828,6 +828,28 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     await app?.close();
   });
 
+  // ADR 0084: what a person gave Dev reaches its applications, never over what the tool sets.
+  it("starts each application with the variables given, the tool's own winning over them", async () => {
+    const { id } = await project();
+    try {
+      const { body } = await call("put", `/v1/projects/${id}/dev`)
+        .send({
+          branch: "dev",
+          apps: [{ id: "api", adminKey }],
+          variables: { APPS_SECRET: "mine", APP_URL_API: "mine", APP_URL_PAYMENTS: "given" },
+        })
+        .expect(202);
+      await ended(id, body.job.id);
+      const port = body.apps[0].port as number;
+      expect(await answer(port)).toMatchObject({
+        appsSecret: appsSecretOf(adminKey),
+        apps: [`APP_URL_API=http://127.0.0.1:${port}`, "APP_URL_PAYMENTS=given"],
+      });
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`);
+    }
+  });
+
   it("builds the branch, makes its bases, and starts each application with what it needs", async () => {
     const { id, head } = await project();
     try {

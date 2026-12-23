@@ -1,10 +1,12 @@
+import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import { useReadEnvironmentVariables } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
+import { sentenceLink } from "#src/components/ui/text-link";
 import { listOf } from "#src/lib/format";
-import type { EnvironmentPlace } from "#src/lib/links";
+import { type EnvironmentPlace, environmentSettingsLink } from "#src/lib/links";
 
 /**
  * The variables the code of an application expects that its environment has no value for: their
@@ -12,6 +14,8 @@ import type { EnvironmentPlace } from "#src/lib/links";
  * an API too old to tell, leaves the page as it was, and nothing missing says nothing.
  */
 export function MissingVariables({ ids, project }: { ids: EnvironmentPlace; project: Project }) {
+  // Dev takes its values in its settings (ADR 0084); the others where they are hosted.
+  const environment = project.environments.find((item) => item.id === ids.environmentId);
   const { t } = useTranslation("dashboard");
   const read = useReadEnvironmentVariables(ids.projectId, ids.environmentId, {
     query: { retry: false, staleTime: 60_000 },
@@ -45,7 +49,27 @@ export function MissingVariables({ ids, project }: { ids: EnvironmentPlace; proj
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted-foreground">{t("variables.hint")}</p>
+        <p className="text-xs text-muted-foreground">
+          {environment?.deployedByTool ? (
+            <Trans
+              t={t}
+              i18nKey="variables.hintByTool"
+              components={{
+                to: (
+                  <Link
+                    {...environmentSettingsLink({
+                      project: project.slug,
+                      environment: environment.slug,
+                    })}
+                    className={sentenceLink}
+                  />
+                ),
+              }}
+            />
+          ) : (
+            t("variables.hint")
+          )}
+        </p>
       </div>
     </section>
   );

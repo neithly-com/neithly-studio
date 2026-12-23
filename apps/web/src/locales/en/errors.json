@@ -94,6 +94,8 @@
     "last_admin": "The tool needs one admin at least.",
     "last_sign_in_method": "This is the only way this account signs in: set a password first.",
     "new_address_needs_key": "A new address needs the key again: a kept key never goes to another address.",
+    "only_dev_takes_variables": "Only Dev is given variables here.",
+    "too_many_variables": "Dev takes at most {{max}} variables.",
     "no_api_deployed": "No API of this id is deployed in this environment.",
     "no_host": "The request names no host.",
     "no_key_here": "The platform keeps no key for this application here: give it.",

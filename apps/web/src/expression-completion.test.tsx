@@ -57,6 +57,7 @@ export class ShipOrderWorkflow {
       await emit("order.shipped", { order_id: input.order_id, amount: input.amount });
     }
     const label = await this.label(input.order_id);
+    const total = input.amount * 2;
     return label;
   }
 
@@ -347,9 +348,26 @@ const server = lsp.addEventListener("connection", ({ client }) => {
         }
         break;
       }
-      case "textDocument/diagnostic":
-        answer({ kind: "full", items: [] });
+      case "textDocument/diagnostic": {
+        // An unknown member of `input` is refused, as TypeScript refuses it.
+        const text = open.get(uri) ?? "";
+        const at = text.indexOf("input.nom");
+        answer({
+          kind: "full",
+          items:
+            at < 0 || !uri.includes("__expr__")
+              ? []
+              : [
+                  {
+                    range: { start: lspPosition(text, at + 6), end: lspPosition(text, at + 9) },
+                    severity: 1,
+                    message:
+                      "Property 'nom' does not exist on type '{ order_id: string; amount: number; }'.",
+                  },
+                ],
+        });
         break;
+      }
       default:
         if (message.id !== undefined) answer(null);
     }
@@ -501,6 +519,49 @@ const condition = async (screen: Screen, { choose = true } = {}) => {
 
 /** Ctrl Espace: asks TypeScript where the caret is. */
 const invoke = () => userEvent.keyboard("{Control>} {/Control}");
+
+/** The drawer of the block of code of the workflow, and its field of code. */
+const block = async (screen: Screen) => {
+  await screen.getByRole("button", { name: /^Code const total/ }).click();
+  const drawer = screen.getByRole("complementary", { name: /Code/ });
+  return { drawer, field: drawer.getByRole("textbox") };
+};
+
+describe("the code of a block in the drawer", () => {
+  it("offers what TypeScript proposes in the code typed, as the value fields do", async () => {
+    const screen = await open();
+    const { field } = await block(screen);
+    await field.fill("const total = input.");
+
+    await expect.poll(options, SOON).toEqual(["amount", "order_id"]);
+    const asked = questions().at(-1)!;
+    const line = asked.text?.split("\n")[asked.params!.position!.line];
+    expect(line).toBe("    const total = input.");
+  });
+
+  it("says under the field what the writer cannot read, before anything is written", async () => {
+    const screen = await open();
+    const { drawer, field } = await block(screen);
+    await field.fill("const total = (input.amount * 2;");
+
+    await expect
+      .element(
+        drawer.getByText("Ce code ne se lit pas : corrigez-le, ou écrivez-le dans la vue Code."),
+      )
+      .toBeVisible();
+    await pause(800);
+    expect(saves).toEqual([]);
+  });
+
+  it("says under the field what TypeScript refuses in the code typed", async () => {
+    const screen = await open();
+    const { drawer, field } = await block(screen);
+    await field.fill("const total = input.nom * 2;");
+
+    await expect.element(drawer.getByText(/Property 'nom' does not exist/)).toBeVisible();
+    expect(saves).toEqual([]);
+  });
+});
 
 describe("the completion of an expression in the drawer", () => {
   it("asks TypeScript in a copy beside the file, the value typed in its place, the file itself untouched", async () => {

@@ -7,6 +7,14 @@ import { getReadSessionQueryOptions, useReadSession } from "#src/api/generated/a
  * no account yet, as the API accepts it.
  */
 export function useCanCreateProjects() {
+  return useIsAdmin();
+}
+
+/**
+ * Whether the viewer is an admin, or opens a tool that has no account yet: what only an admin does
+ * (ADR 0039) is theirs, as the API accepts it.
+ */
+export function useIsAdmin() {
   const account = useReadSession().data?.account;
   return !account || account.role === "admin";
 }

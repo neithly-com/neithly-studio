@@ -72,6 +72,10 @@ COPY --from=build /prod/executor/node_modules /app/executor/node_modules
 COPY --from=build /repo/apps/executor/dist /app/executor/dist
 COPY --from=build /repo/apps/web/dist /srv
 COPY LICENSE LICENSING.md /app/
+# The licences of the programs copied above ask to go with them; those of the npm packages are in
+# their folders, and the Debian ones under /usr/share/doc.
+COPY --from=node /usr/local/LICENSE /app/licenses/node.txt
+COPY docker/licenses /app/licenses
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile
 # Node runs the supervisor as it is: it has no dependency.
 COPY apps/supervisor/package.json /app/supervisor/
