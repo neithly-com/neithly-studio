@@ -761,6 +761,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       live,
     );
     if (!formatted) return checked;
+    // The format's exit code wins when both fail: the first thing the CI of the project says.
     return {
       exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
       output: tail(`${formatted.output}\n${checked.output}`),
