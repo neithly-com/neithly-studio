@@ -54,6 +54,15 @@ function refuseEnvFile(file: string) {
   }
 }
 
+/** Refuses a path inside `node_modules`: the packages are installed, never written by hand (C11). */
+function refuseInstalledPackage(file: string) {
+  if (file.split("/").includes("node_modules")) {
+    throw new ApiError(
+      `${file} is inside node_modules: packages are installed from package.json, not written as files.`,
+    );
+  }
+}
+
 /**
  * The tools that read and write the code of a project (ADR 0050), as the explorer and the editor
  * do: a write is a draft of a branch, formatted by the project's formatter and read again by the
@@ -222,6 +231,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       check?: boolean;
     }) => {
       refuseEnvFile(at);
+      refuseInstalledPackage(at);
       // Taken now: what the save itself takes counts in the time a client waits.
       const deadline = Date.now() + CHECK_WAIT_MS;
       let body = content;
@@ -290,6 +300,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       to: string;
     }) => {
       refuseEnvFile(to);
+      refuseInstalledPackage(to);
       return api.send("POST", `${repository(project)}/drafts/move`, { branch: name, from, to });
     },
   );
