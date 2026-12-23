@@ -101,16 +101,16 @@ describe("the Transaction block", () => {
     await screen.getByRole("button", { name: "Dans la transaction", exact: true }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter dans la transaction de close" });
     await menu.getByRole("option", { name: "Attendre son tour", exact: true }).click();
-    await expect.poll(code, SOON).toContain('await lock("items", input.id);');
+    await expect.poll(code, SOON).toContain('await lock("invoices", input.invoice_id);');
     expect(code()).toMatch(/import \{[^}]*\block\b[^}]*\} from "@repo\/workflow";/);
 
     // Its drawer says what it waits on, and writes what is changed there.
     const drawer = screen.getByRole("complementary", { name: /Attendre son tour/ });
     const scope = drawer.getByRole("textbox", { name: "De", exact: true });
-    await expect.element(scope, SOON).toHaveValue("items");
+    await expect.element(scope, SOON).toHaveValue("invoices");
     await scope.fill("equipment");
     await userEvent.keyboard("{Enter}");
-    await expect.poll(code, SOON).toContain('await lock("equipment", input.id);');
+    await expect.poll(code, SOON).toContain('await lock("equipment", input.invoice_id);');
 
     // Outside of a block it would be let go at once: the menu does not offer it.
     await userEvent.keyboard("{Escape}");

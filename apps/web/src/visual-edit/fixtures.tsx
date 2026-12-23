@@ -150,6 +150,13 @@ export const FORMATTED = "// formatted\n";
 /** SHIP_ORDER as typed in the Code view: the formatter changes it near its top and its end. */
 export const UNTIDY = TEXT.replace("import {", "import  {");
 
+/** `label` without its call: an HTTP call chooses its « Nouvel essai », another step types them. */
+export const asCode = (text: string) =>
+  text.replace(
+    'return httpRequest({ method: "POST", url: "https://carrier.example/labels" });',
+    "",
+  );
+
 /** What the fake API saw: the files it formatted, the drafts it saved. */
 export const formats: string[] = [];
 export const saves: string[] = [];

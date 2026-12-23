@@ -574,7 +574,12 @@ describe("the pile of a workflow", () => {
     await expect.element(pile.getByRole("button", { name: /^relancer / })).toBeVisible();
     await expect.element(pile.getByRole("button", { name: /^validee / })).toBeVisible();
     await expect
-      .element(pile.getByRole("button", { name: /^Répéter tant que validation est vide$/ }))
+      .element(
+        pile.getByRole("button", {
+          // Nothing in it changes `validation`: it says so (G25).
+          name: /^Répéter tant que validation est vide Avertissement : Rien dans la boucle ne change la condition.*10 000 étapes\.$/,
+        }),
+      )
       .toBeVisible();
     await expect.element(pile.getByRole("button", { name: /^pause / })).toBeVisible();
     // On its words, not its pills: a click on a pill goes to the constant it names.

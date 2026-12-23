@@ -385,9 +385,9 @@ function partOf(
       return { kind: "try" };
     case "transaction":
       return { kind: "transaction", key: "save" };
-    // Its value is the first thing to change: the id of the input is the usual one to wait on.
+    // No value: the writer waits on a row read before, or a field of the input, that the code has.
     case "lock":
-      return { kind: "lock", scope: "items", value: "input.id" };
+      return { kind: "lock", scope: "items" };
     case "group":
       return { kind: "group", key: "group" };
     case "sleep":

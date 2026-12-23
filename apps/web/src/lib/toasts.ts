@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 // The toasts (#471): what an action said, at the bottom right, closed by its button or by itself.
 // A component owns the state of its notice and shows it here by a key; closing a toast, by hand or
@@ -6,12 +6,16 @@ import { useEffect, useSyncExternalStore } from "react";
 
 export interface ToastAction {
   label: string;
+  icon?: ReactNode;
   onClick: () => void;
   disabled?: boolean;
 }
 
 export interface Toast {
   text: string;
+  /** The part of the text that names what it is about, in bold. */
+  emphasis?: string;
+  icon?: ReactNode;
   /** A failure is read at once (`alert`) and stays longer. */
   tone?: "info" | "error";
   action?: ToastAction;

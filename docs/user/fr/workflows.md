@@ -56,6 +56,21 @@ levé avec `WorkflowError` ou avec une exception de Nest (`BadRequestException`,
 `ConflictException`…) est lu de la même façon, ainsi que celui écrit directement dans le `run` du
 workflow. Ce que la console ne reconnaît pas reste une ligne « Code ».
 
+Supprimer une étape ne demande rien : un message avec **Annuler** reste 8 secondes et la remet.
+
+L'éditeur signale un nœud avant toute exécution, et dit pourquoi au survol de la marque : la lecture
+d'une ligne sans condition, une boucle dont la condition est toujours vraie ou que rien dans la boucle
+ne change, et un appel HTTP sans adresse. Un run qui tourne quand même est coupé à 10 000 étapes.
+
+### Appeler un service
+
+Le tiroir d'un **Appel HTTP** choisit l'**Application** du projet qu'il joint, puis le **Chemin** :
+l'adresse est lue dans la variable `APP_URL_<SLUG>`, que l'outil donne à Dev et que vous réglez là où
+vous hébergez Staging et Production. **Autre adresse** prend n'importe quelle adresse. Une route de
+l'autre application réservée aux applications demande aussi leur secret, ajouté dans le code
+(`appsHeaders()`). **Nouvel essai** dit combien de fois l'appel est fait : seulement si le serveur est
+en panne ou ne répond pas, jamais sur une erreur 404 ou 422.
+
 ### Lancer un autre workflow
 
 **Lancer un workflow** démarre n'importe quel autre workflow de l'application, quelle que soit la
@@ -110,7 +125,7 @@ Une étape écrite avec `transactional: true` marche comme avant.
    **Attendre son tour** sur ce que les demandes ont en commun (l'objet). Les demandes pour le même
    objet passent l'une après l'autre, les autres n'attendent pas ; après 10 secondes, une demande
    reçoit 409, qui veut dire « réessayez ». Le panneau Problèmes le propose en un clic
-   (« Protéger par item_id »). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
+   (« Faire attendre la seconde »). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
    prend une colonne unique. Le panneau Problèmes vous prévient quand il reconnaît ce cas. Il cesse une fois que l'étape verrouille la
    ligne dont elle dépend (`select … for update`), la revérifie puis écrit, le tout dans une
    transaction.

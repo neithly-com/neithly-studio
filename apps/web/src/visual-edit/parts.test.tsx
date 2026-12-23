@@ -33,21 +33,11 @@ import {
 vi.mock("@repo/element-index", { spy: true });
 
 describe("adding, removing and renaming parts", () => {
-  it("removes a part from its drawer once asked, with what nothing reads any more", async () => {
+  it("removes a part from its drawer at once, with what nothing reads any more", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     await drawer.getByRole("button", { name: "Supprimer" }).click();
-    const asked = drawer.getByRole("group", { name: "Supprimer ce nœud" });
-    await expect.element(asked).toBeVisible();
-    expect(asked.element().textContent).toContain(
-      "Les méthodes et les imports que plus rien n'utilise partent avec.",
-    );
-    // Annuler keeps it.
-    await asked.getByRole("button", { name: "Annuler" }).click();
-    expect(served.formatRequests).toBe(0);
-    await drawer.getByRole("button", { name: "Supprimer" }).click();
-    await drawer.getByRole("button", { name: "Oui, supprimer" }).click();
 
     await expect.poll(code, SOON).not.toContain("this.label()");
     expect(code()).not.toContain("async label()");
@@ -1138,33 +1128,17 @@ describe("adding, removing and renaming parts", () => {
       .toContain('await this.print();\n        await sleep("1h", { key: "pause" });');
   });
 
-  it("moves the focus into the confirmation of a removal, and back when it is not made", async () => {
+  it("keeps the focus on Supprimer when a removal is refused", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     const remove = () => drawer.getByRole("button", { name: "Supprimer", exact: true });
-    await remove().click();
-    const asked = drawer.getByRole("group", { name: "Supprimer ce nœud" });
-    // The safe choice first.
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(asked.getByRole("button", { name: "Annuler" }).element());
-    // Échap there cancels it, and leaves the drawer open.
-    await userEvent.keyboard("{Escape}");
-    await expect.element(asked).not.toBeInTheDocument();
-    await expect.element(drawer).toBeVisible();
-    await expect.poll(() => document.activeElement).toBe(remove().element());
-
-    await remove().click();
-    await asked.getByRole("button", { name: "Annuler" }).click();
-    await expect.poll(() => document.activeElement).toBe(remove().element());
 
     // Refused: said, and the focus back on Supprimer.
     vi.mocked(elementIndex.editWorkflow).mockImplementationOnce(() => ({
       refused: "Cette partie ne se supprime pas ici.",
     }));
     await remove().click();
-    await drawer.getByRole("button", { name: "Oui, supprimer" }).click();
     await expect
       .element(drawer.getByRole("alert"), SOON)
       .toHaveTextContent("Cette partie ne se supprime pas ici.");

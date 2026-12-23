@@ -35,6 +35,8 @@ import {
   GitMerge,
   List,
   LoaderCircle,
+  Lock,
+  TriangleAlert,
   RefreshCw,
   Search,
   Table,
@@ -107,9 +109,13 @@ import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
 import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
-import type { KnownTable, ValuesContext } from "#src/components/organigram/part-values";
+import type {
+  KnownApplication,
+  KnownTable,
+  ValuesContext,
+} from "#src/components/organigram/part-values";
 import { Pile } from "#src/components/organigram/pile";
-import { ProblemsContext } from "#src/components/organigram/problem-mark";
+import { PartName, ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
 import { RouteField } from "#src/components/organigram/route-field";
 import { StartField } from "#src/components/organigram/start-field";
@@ -148,6 +154,7 @@ import {
   type useLanguageServer,
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
+import { useFrameworkOf } from "#src/lib/applications-read";
 import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
 import { isIdentifier } from "#src/lib/editor/code-locations";
@@ -984,6 +991,14 @@ export function FilePane({
     [index.drafts, project.id, branch, path],
   );
 
+  const frameworkOf = useFrameworkOf(project.id);
+  // The other APIs of the project, which an HTTP call can name. As text: the list changes only
+  // when what it says does.
+  const otherApis = JSON.stringify(
+    project.applications
+      .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
+      .map((one) => ({ slug: one.slug, name: one.name, framework: frameworkOf(one.id) })),
+  );
   // What the values of a part can refer to: the names of the file where it is, the fields of the
   // input and of the event it emits or waits for (V3-valeur); what TypeScript proposes in an
   // expression, for the text the outline was read in, and where a value is in it.
@@ -1086,6 +1101,7 @@ export function FilePane({
             : undefined,
       workflows,
       events,
+      applications: JSON.parse(otherApis) as KnownApplication[],
       // By the import of the file, as the index names the table: none when it does not know it.
       tables,
       tableColumns: (node) => {
@@ -1151,7 +1167,19 @@ export function FilePane({
           showCodeNow.current(line + 1, character);
         },
     };
-  }, [outline, events, workflows, started, workflow, expressions, path, index.data, tables, t]);
+  }, [
+    outline,
+    events,
+    workflows,
+    started,
+    workflow,
+    expressions,
+    path,
+    index.data,
+    tables,
+    t,
+    otherApis,
+  ]);
 
   // What a link of the documentation can name: the workflows, routes and events of the branch.
   const targets = useMemo(() => linkTargets(index.data?.elements ?? []), [index.data]);
@@ -1989,6 +2017,7 @@ export function FilePane({
                       const serial = visual.open(node);
                       setOpenFor(why && { serial, why });
                     }}
+                    onRemove={(node) => void visual.remove(node)}
                     onShowCode={showCode}
                   >
                     <div className="h-full">
@@ -2219,7 +2248,11 @@ export function FilePane({
         conflicted && <Notice key="conflicts">{t("file.conflicts")}</Notice>
       )}
       {[...(elementFile?.problems ?? []), ...hidden].map((problem) => (
-        <Notice key={`${problem.code}:${problem.at?.from ?? 0}`}>{saidText(problem)}</Notice>
+        <Notice key={`${problem.code}:${problem.at?.from ?? 0}`}>
+          {/* Which part of the organigramme it is, as its row names it. */}
+          {outline && <PartName outline={outline} problem={problem} />}
+          {saidText(problem)}
+        </Notice>
       ))}
       {gaps.map(({ problem, missing }) => (
         <Notice key={problem.message}>
@@ -2242,11 +2275,19 @@ export function FilePane({
       {turns.map((problem) => (
         <Notice key={problem.message}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{saidText(problem)}</span>
+            <span>
+              {problem.protect && (
+                <TriangleAlert
+                  aria-hidden
+                  className="mr-2 inline size-4 align-[-3px] text-amber-500"
+                />
+              )}
+              {saidText(problem)}
+            </span>
             {/* The parts from the read to the write in a block that waits for its turn (ADR 0078). */}
             {problem.protect && (
               <Button
-                variant="outline"
+                variant="default"
                 size="xs"
                 disabled={locked}
                 onClick={() => {
@@ -2263,8 +2304,11 @@ export function FilePane({
                     .then(setProtectRefused);
                 }}
               >
-                {t("file.protectBy", { value: problem.protect.value.replace(/^input\./, "") })}
+                <Lock aria-hidden /> {t("file.protect")}
               </Button>
+            )}
+            {problem.protect && (
+              <span className="text-xs text-muted-foreground">{t("file.protectHint")}</span>
             )}
             {problem.protect && protectRefused && (
               <span className="text-destructive">{protectRefused}</span>

@@ -15,6 +15,7 @@ import {
 } from "#src/components/organigram/use-visual-edits";
 import { project } from "#src/test-fixtures";
 import {
+  asCode,
   COUNT_CODE,
   COUNT_ORDER,
   REFUND_ORDER,
@@ -113,7 +114,7 @@ describe("a protected branch", () => {
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     await expect.element(drawer.getByText(/^Lecture seule : branche protégée/)).toBeVisible();
-    await expect.element(drawer.getByRole("textbox", { name: "Essais" })).toBeDisabled();
+    await expect.element(drawer.getByRole("combobox", { name: "Nouvel essai" })).toBeDisabled();
     // A choice is said disabled, to the keyboard too.
     await expect
       .element(drawer.getByRole("button", { name: "Continuer avec une valeur" }))
@@ -197,9 +198,10 @@ describe("a protected branch", () => {
         ],
       }),
     );
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     await expect.element(drawer.getByText(/^Lecture seule : branche protégée/)).toBeVisible();
     await expect.element(drawer.getByRole("button", { name: "Un essai de plus" })).toBeDisabled();
     await expect.element(drawer.getByRole("button", { name: "Un essai de moins" })).toBeDisabled();

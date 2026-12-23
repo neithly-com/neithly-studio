@@ -86,6 +86,8 @@ forms; this guide says how they look and respond.
   of reach on a laptop screen. Every dialog is a `DialogShell` with `p-5`.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
+- What can be undone from the page happens at once, with no question: a toast says what was done and
+  offers **Undo** for 8 seconds (a step deleted from a workflow).
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
   (`confirm-deletion.tsx` for what has a name to type). Every such dialog is built on
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip

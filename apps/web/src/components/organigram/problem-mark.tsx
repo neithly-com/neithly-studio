@@ -1,8 +1,9 @@
-import type { OutlineNode } from "@repo/element-index";
+import { type OutlineNode, walkOutline } from "@repo/element-index";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { createContext, use } from "react";
 import { useTranslation } from "react-i18next";
 
+import { describe } from "#src/components/organigram/outline-words";
 import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
@@ -86,5 +87,38 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
     >
       <title>{saidText(worst)}</title>
     </Icon>
+  );
+}
+
+/** The problems whose line under the file names the part they are on, as the organigramme does. */
+const NAMED = new Set(["endless-loop", "http-no-address", "read-no-condition"]);
+
+/** The part a problem is in, before its sentence: the innermost that holds its place. */
+export function PartName({
+  outline,
+  problem,
+}: {
+  outline: { nodes: OutlineNode[] };
+  problem: { code: string; at?: { from: number; to: number } | undefined };
+}) {
+  const { at } = problem;
+  if (!at || !NAMED.has(problem.code)) return null;
+  let inner: OutlineNode | undefined;
+  walkOutline(outline.nodes, (node) => {
+    const method = node.kind === "step" ? node.method : undefined;
+    const holds = [node.at, method].some(
+      (range) => range && at.from >= range.from && at.from <= range.to,
+    );
+    if (holds) inner = node;
+  });
+  if (!inner) return null;
+  const { title, detail } = describe(inner);
+  return (
+    <>
+      <TriangleAlert aria-hidden className="mr-2 inline size-4 align-[-3px] text-amber-500" />
+      <span className="mr-2 font-mono text-xs text-muted-foreground">
+        {inner.kind === "for" ? `${title} ${detail ?? ""}` : title}
+      </span>
+    </>
   );
 }

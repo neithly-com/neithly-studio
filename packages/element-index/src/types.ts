@@ -105,6 +105,8 @@ export interface HttpRequest {
   /** The method as written, when it is not a string the reader reads (a variable). */
   methodCode?: string;
   url?: Value;
+  /** The application of the project the address names, and the path in it. */
+  application?: { slug: string; path: string };
   headers?: Fields;
   body?: Fields | { value: Value };
 }

@@ -49,7 +49,10 @@ export function ConditionForm({
   side,
   start = "input",
   onWrite,
+  loop = false,
 }: {
+  /** The condition of a loop: left empty, the loop never ends. */
+  loop?: boolean;
   /** How a side is given: a value of the drawer, with the names it can refer to. */
   side: ConditionSide;
   /** The condition, as written. */
@@ -87,7 +90,11 @@ export function ConditionForm({
         disabled={disabled || busy}
         onChange={write}
         newLeaf={() => ({ left: start, operator: "===", right: "null" })}
-        empty={<span className="text-xs text-muted-foreground">{t("conditionForm.always")}</span>}
+        empty={
+          <span className="text-xs text-muted-foreground">
+            {t(loop ? "conditionForm.alwaysLoop" : "conditionForm.always")}
+          </span>
+        }
         renderLeaf={(item, change) => (
           // A condition as a filter of a read lays one out (#518, page 15): what is compared,
           // the comparison, then the value, each a field of the whole width.

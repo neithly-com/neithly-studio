@@ -1,6 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { appAddressCode, APPS_MODULE } from "./app-address";
 import type { ValueEdit, ValueInput } from "./edit";
+import { dropUnusedImports, ensureImport } from "./edit-imports";
 import { setOption, setProperty } from "./edit-options";
 import { type Values, valuesAt } from "./edit-pass";
 import {
@@ -80,7 +82,12 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       break;
     case "request": {
       const { options, values, workflow } = requestOf(writer, edit.at, edit.undo);
-      if (edit.method === undefined && edit.url === undefined && edit.body === undefined) {
+      if (
+        edit.method === undefined &&
+        edit.url === undefined &&
+        edit.application === undefined &&
+        edit.body === undefined
+      ) {
         refuse(say("value.requestOne"));
       }
       // A shorthand `{ method, url }` becomes `method: …`, as a field does.
@@ -91,7 +98,19 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       if (edit.url !== undefined) {
         freeOf(writer, workflow, options, "url");
         const code = values.code(edit.url, "L'adresse");
+        const before = writer.source.properties(options).get("url");
         setProperty(writer, options, "url", code, keep, { fields: true });
+        // An address written over one of an application: its helper goes with its last use.
+        if (before) dropUnusedImports(writer, [before]);
+      }
+      if (edit.application !== undefined) {
+        freeOf(writer, workflow, options, "url");
+        const { slug, path } = edit.application;
+        const code = appAddressCode(slug, path);
+        if (code === undefined) refuse(say("value.path"));
+        checkExpression(code, say("value.path"));
+        setProperty(writer, options, "url", code, keep, { fields: true });
+        ensureImport(writer, "appUrl", APPS_MODULE);
       }
       if (edit.body !== undefined) {
         // A body that calls a step would take the step away with it.

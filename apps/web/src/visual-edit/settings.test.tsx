@@ -10,6 +10,7 @@ import { setPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
 import { giveUpDraft, pick, renderApp } from "#src/testing";
 import {
+  asCode,
   AT,
   BILL_ORDER,
   CHARGE,
@@ -1098,9 +1099,10 @@ ${shape}
   });
 
   it("says why a field of a step's drawer left for another tab was refused, back on its steps", async () => {
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await attempts.fill("0");
     // Left for another tab: the field writes what is typed in it, which the writer refuses.
@@ -1651,11 +1653,12 @@ ${shape}
   });
 
   it("writes a setting of a step typed as « Fusionner » starts before the server merges", async () => {
-    const text = TEXT.replace('slug: "ship-order",', 'slug: "ship-order", version: 1,');
+    const text = asCode(TEXT).replace('slug: "ship-order",', 'slug: "ship-order", version: 1,');
     const draft = staleDraft(1500, { path: SHIP_ORDER, text });
+    served.shipOrder = text;
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     await drawer.getByRole("textbox", { name: "Essais" }).fill("5");
     // Leaving Essais for the button writes it, held: typed in the next field meanwhile.
     const release = holdFormat();

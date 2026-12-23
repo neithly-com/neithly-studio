@@ -51,21 +51,11 @@ describe("the menu of a right click on a part", () => {
     await expect.poll(code, SOON).toContain('key: "pause"');
   });
 
-  it("opens the drawer on the question of its deletion, which still asks first", async () => {
+  it("deletes the part at once, with no question", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Supprimer" }).click();
 
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
-    const asked = drawer.getByRole("group", { name: "Supprimer ce nœud" });
-    await expect.element(asked).toBeVisible();
-    // On its safe answer: nothing is deleted by a second Entrée.
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(asked.getByRole("button", { name: "Annuler" }).element());
-    expect(code()).toContain("this.label()");
-
-    await asked.getByRole("button", { name: "Oui, supprimer" }).click();
     await expect.poll(code, SOON).not.toContain("this.label()");
   });
 

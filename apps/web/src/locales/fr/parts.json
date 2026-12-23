@@ -339,13 +339,10 @@
     "addAndDelete": "Ajouter et supprimer",
     "addAfter": "Ajouter après",
     "delete": "Supprimer",
-    "deletePart": "Supprimer ce nœud",
-    "yesDelete": "Oui, supprimer",
     "views": {
       "form": "Formulaire",
       "code": "Code"
     },
-    "confirmDelete": "Supprimer <part>{{name}}</part> ? Les méthodes et les imports que plus rien n'utilise partent avec. Ctrl Z dans la vue Code la remet.",
     "in": {
       "group": "Dans le groupe",
       "transaction": "Dans la transaction",
@@ -501,7 +498,12 @@
     "address": "Adresse",
     "headers": "En-têtes",
     "body": "Corps",
-    "inCode": "Ses options sont écrites en code : <code>{{code}}</code>. Modifiez-les dans la vue Code."
+    "inCode": "Ses options sont écrites en code : <code>{{code}}</code>. Modifiez-les dans la vue Code.",
+    "application": "Application",
+    "applicationRequired": "Obligatoire : l'application que cet appel joint.",
+    "outside": "Autre adresse (service extérieur)",
+    "path": "Chemin",
+    "applicationHint": "L'adresse vient de {{variable}} : l'outil la donne à Dev ; en Staging et en Production, c'est à vous de la régler là où vous les hébergez."
   },
   "whole": {
     "asJson": "{{name}} en JSON",
@@ -680,6 +682,7 @@
     "sameAsEmpty": "Égal à rien revient à « est vide » : le titre le dit.",
     "sameAsNotEmpty": "Différent de rien revient à « n'est pas vide » : le titre le dit.",
     "always": "Toujours vrai : ajoutez une condition pour choisir la branche.",
+    "alwaysLoop": "Toujours vraie : sans condition, la boucle ne s'arrête jamais.",
     "comparisons": {
       "eq": "est égal à",
       "ne": "est différent de",
@@ -691,6 +694,7 @@
     "condition": "Condition {{number}}"
   },
   "conditionHint": "Vraie : Alors ; fausse : Sinon.",
+  "loopHint": "Répété tant que c'est vrai : quelque chose dans la boucle doit la rendre fausse, sinon elle ne s'arrête jamais.",
   "settings": {
     "unit": "{{name}} : unité",
     "identifier": "Identifiant",
@@ -717,7 +721,16 @@
     "days": "j",
     "noTimeout": "aucun",
     "timeoutHint": "Passé ce délai, la valeur est vide (null).",
-    "timeoutHintAbsent": "Passé ce délai, la valeur est vide (null). Vide : il attend sans fin."
+    "timeoutHintAbsent": "Passé ce délai, la valeur est vide (null). Vide : il attend sans fin.",
+    "retry": "Nouvel essai",
+    "noRetry": "Aucun",
+    "noRetryHint": "L'appel est fait une fois.",
+    "tries_one": "{{count}} essai",
+    "tries_many": "{{count}} essais",
+    "tries_other": "{{count}} essais",
+    "retryHint_one": "{{count}} fois.",
+    "retryHint_many": "{{count}} fois, seulement si le serveur est en panne ou ne répond pas. Pas sur une erreur 404 ou 422.",
+    "retryHint_other": "{{count}} fois, seulement si le serveur est en panne ou ne répond pas. Pas sur une erreur 404 ou 422."
   },
   "workflow": {
     "readOnly": "Lecture seule",
@@ -914,5 +927,12 @@
     "change": "Changer le départ",
     "noInput": "Sans entrée : un départ planifié ne reçoit aucune donnée.",
     "inCode": "Son horaire est écrit en code : il se lit dans la vue Code."
+  },
+  "removed": {
+    "step": "Étape {{name}} supprimée",
+    "part": "Nœud {{name}} supprimé",
+    "undo": "Annuler",
+    "close": "Fermer",
+    "tooLate": "Le code a changé depuis : Ctrl Z dans la vue Code la remet."
   }
 }

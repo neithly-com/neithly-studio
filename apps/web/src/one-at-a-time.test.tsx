@@ -184,15 +184,13 @@ describe("a workflow whose runs go one at a time", () => {
     const screen = await open();
     await screen.getByRole("tab", { name: "Réglages" }).click();
 
-    await expect
-      .element(screen.getByText("Si book est lancé deux fois", { exact: false }))
-      .toBeVisible();
+    await expect.element(screen.getByText("Deux demandes de book", { exact: false })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Un seul à la fois" }).query()).toBeNull();
   });
 
   it("mends the warning in one click: its parts in a block that waits for its turn on the field", async () => {
     const screen = await open();
-    await screen.getByRole("button", { name: "Protéger par equipment_id" }).click();
+    await screen.getByRole("button", { name: "Faire attendre la seconde" }).click();
 
     await expect
       .poll(() => text, SOON)
@@ -204,7 +202,7 @@ describe("a workflow whose runs go one at a time", () => {
     );
     // The warning goes with the wait it asked for.
     await expect
-      .poll(() => screen.getByText("Si book est lancé deux fois", { exact: false }).query(), SOON)
+      .poll(() => screen.getByText("Deux demandes de book", { exact: false }).query(), SOON)
       .toBeNull();
   });
 

@@ -920,6 +920,47 @@ function SwitchCases({
   );
 }
 
+/** The numbers of tries the list offers; another one the code has stays in it. */
+const TRIES = [1, 2, 3, 5, 10];
+
+/**
+ * How many times an HTTP call is tried (G30), and when: the engine tries it again only when the
+ * service did not answer or says it failed itself.
+ */
+function RetryChoice({
+  attempts,
+  disabled,
+  onChoose,
+}: {
+  attempts: number;
+  disabled: boolean;
+  onChoose: (attempts: number) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation("parts");
+  const tries = [...new Set([...TRIES, attempts])].toSorted((a, b) => a - b);
+  const labelOf = (count: number) =>
+    count === 1 ? t("settings.noRetry") : t("settings.tries", { count });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <ChoiceSelect
+        label={t("settings.retry")}
+        value={labelOf(attempts)}
+        options={tries.map(labelOf)}
+        disabled={disabled}
+        rootClassName="w-full"
+        className="w-full"
+        onChoose={async (label) => {
+          const next = tries.find((each) => labelOf(each) === label);
+          return next === undefined ? undefined : onChoose(next);
+        }}
+      />
+      <p className="text-xs text-muted-foreground">
+        {attempts === 1 ? t("settings.noRetryHint") : t("settings.retryHint", { count: attempts })}
+      </p>
+    </div>
+  );
+}
+
 /** The settings of a part, its name aside. */
 function Settings({
   node,
@@ -941,23 +982,37 @@ function Settings({
       const skips = node.skipWith !== undefined;
       return (
         <ParameterGroup group="retries" title={t("groups.retries")}>
-          <SettingField
-            label={t("settings.attempts")}
-            value={node.attempts === undefined ? undefined : String(node.attempts)}
-            asCode={node.asCode?.attempts}
-            placeholder="1"
-            inputMode="numeric"
-            stepper={{ min: 1, less: t("settings.fewer"), more: t("settings.more") }}
-            hint={t("settings.attemptsHint")}
-            disabled={disabled}
-            onCommit={(next) =>
-              onEdit({
-                kind: "attempts",
-                ...part,
-                attempts: next === "" ? undefined : integer(next),
-              })
-            }
-          />
+          {node.does === "http" && node.asCode?.attempts === undefined ? (
+            <RetryChoice
+              attempts={node.attempts ?? 1}
+              disabled={disabled}
+              onChoose={(attempts) =>
+                onEdit({
+                  kind: "attempts",
+                  ...part,
+                  attempts: attempts === 1 ? undefined : attempts,
+                })
+              }
+            />
+          ) : (
+            <SettingField
+              label={t("settings.attempts")}
+              value={node.attempts === undefined ? undefined : String(node.attempts)}
+              asCode={node.asCode?.attempts}
+              placeholder="1"
+              inputMode="numeric"
+              stepper={{ min: 1, less: t("settings.fewer"), more: t("settings.more") }}
+              hint={t("settings.attemptsHint")}
+              disabled={disabled}
+              onCommit={(next) =>
+                onEdit({
+                  kind: "attempts",
+                  ...part,
+                  attempts: next === "" ? undefined : integer(next),
+                })
+              }
+            />
+          )}
           <DurationField
             label={t("settings.backoff")}
             value={node.backoff}

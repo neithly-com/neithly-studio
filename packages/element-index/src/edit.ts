@@ -102,8 +102,11 @@ export type NewPart =
   | { kind: "emit"; event: Imported }
   /** A direct launch of another workflow of the application, by its slug: `launch("ship", {})`. */
   | { kind: "launch"; workflow: string }
-  /** `lock("items", input.item_id)`, in a transaction: `value` is an expression of the code. */
-  | { kind: "lock"; scope: string; value: string }
+  /**
+   * `lock("items", input.item_id)`, in a transaction: `value` is an expression of the code; with
+   * none, the writer chooses it and its scope among what the code has there.
+   */
+  | { kind: "lock"; scope: string; value?: string }
   | { kind: "fail"; status: number; message: string }
   /** A bare `return {};`: its drawer gives what it returns. */
   | { kind: "return"; value?: string }
@@ -321,6 +324,8 @@ export type ValueEdit =
       kind: "request";
       method?: string;
       url?: ValueInput;
+      /** The address as `path` in another application of the project, in place of `url`. */
+      application?: { slug: string; path: string };
       body?: ValueInput | null;
     } & PartAt)
   /**
