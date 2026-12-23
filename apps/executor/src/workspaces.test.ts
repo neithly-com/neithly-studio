@@ -1284,6 +1284,8 @@ describe("linking a remote", () => {
     const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
     expect(refused.body).toMatchObject({ reason: "refused" });
     expect(refused.body.title).toContain("workflow files need their own right");
+    // The server's words alone, for the console to show as they are.
+    expect(refused.body.said).toBe("workflow files need their own right");
   });
 
   it("adds the commit asked with a link, and drops it if the push is refused", async () => {

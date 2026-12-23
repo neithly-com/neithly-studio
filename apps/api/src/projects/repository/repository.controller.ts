@@ -39,6 +39,7 @@ import {
   commitDatesQuerySchema,
   commitDatesSchema,
   createdBranchSchema,
+  recoverHistorySchema,
   createRepositorySchema,
   deleteBranchSchema,
   deletedBranchSchema,
@@ -294,6 +295,19 @@ export class RepositoryController {
       this.dev.inBackground(projectId, () => this.dev.afterFetch(projectId, workspace));
     }
     return repository;
+  }
+
+  /** Brings a history kept by a fetch (a rewritten remote) back as a branch, on the remote too. */
+  @Post("kept-histories")
+  @OnTheRepository()
+  @SerializeOptions({ schema: createdBranchSchema })
+  @ApiCreatedResponse({ standardSchema: createdBranchSchema.meta({ id: "RecoveredBranch" }) })
+  @ApiConflictResponse({ description: "The branch exists already", standardSchema: error })
+  recoverKeptHistory(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: recoverHistorySchema }) body: z.output<typeof recoverHistorySchema>,
+  ) {
+    return this.repositories.recoverHistory(projectId, body);
   }
 
   @Post("branches")

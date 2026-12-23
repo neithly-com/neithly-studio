@@ -32,6 +32,7 @@
     "branchMoved": "One of the branches has changed since it was read: the page has read them again, check before you merge again.",
     "remoteMoved": "The branch changed on the remote repository: the tool has fetched it, and the page has read it again. Check before you merge again.",
     "remoteRefused": "The remote repository refused the merged branch: nothing is merged. Its rules (a hook, a protection) say why.",
+    "remoteRefusedSaying": "The remote repository refused the merged branch: “{{said}}”. Nothing is merged.",
     "conflict": "Some files change on both sides: the merge wrote nothing."
   },
   "branchMerge": {

@@ -9,7 +9,7 @@
   "refusal": {
     "executorUnavailable": "Le serveur d'exécution ne répond pas : réessayez dans un instant.",
     "remoteAuth": "Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
-    "remoteUnavailable": "Le dépôt distant ne répond pas : vérifiez son adresse.",
+    "remoteUnavailable": "Le dépôt distant ne répond pas. Rien n'est perdu : votre brouillon est gardé, et le commit pourra être refait quand il répondra.",
     "remoteRejected": "Le dépôt distant a refusé l'opération.",
     "remoteMoved": "Le dépôt distant a changé : récupérez-le, puis recommencez.",
     "notEmpty": "Ce dépôt n'est pas vide : donnez un dépôt vide, ou partez d'un dépôt existant.",
@@ -32,6 +32,7 @@
     "migrationsChanged": "Ces migrations ont changé depuis, ou un déploiement est en cours : attendez sa fin, puis rouvrez cette fenêtre.",
     "migrationsElsewhere": "Un autre environnement a peut-être appliqué une de ces migrations.",
     "remoteRefused": "Le dépôt distant a refusé : ses règles (une protection, un hook) disent pourquoi. Rien n'a changé.",
+    "remoteRefusedSaying": "Le dépôt distant a refusé : « {{said}} ». Rien n'a changé.",
     "tooLarge": "Ce fichier est trop gros pour un brouillon : plus de 2 Mo.",
     "unformatted": "Ce code ne se formate pas : {{said}}",
     "tooNested": "Ce code est trop imbriqué pour être formaté.",

@@ -60,7 +60,9 @@ export function repositoryRefusal(error: unknown) {
     case "remote_workflows":
       return i18n.t("repository:refusal.remoteWorkflows");
     case "remote_refused":
-      return i18n.t("repository:refusal.remoteRefused");
+      return said
+        ? i18n.t("repository:refusal.remoteRefusedSaying", { said })
+        : i18n.t("repository:refusal.remoteRefused");
     case "too_large":
       return i18n.t("repository:refusal.tooLarge");
     case "unformatted":

@@ -9,7 +9,7 @@
   "refusal": {
     "executorUnavailable": "The execution server is not responding: try again in a moment.",
     "remoteAuth": "The remote repository refuses the token: it must be able to read and push on this repository.",
-    "remoteUnavailable": "The remote repository is not responding: check its address.",
+    "remoteUnavailable": "The remote repository is not responding. Nothing is lost: your draft is kept, and the commit can be made again once it answers.",
     "remoteRejected": "The remote repository refused the operation.",
     "remoteMoved": "The remote repository has changed: fetch it, then start again.",
     "notEmpty": "This repository is not empty: give an empty one, or start from an existing repository.",
@@ -32,6 +32,7 @@
     "migrationsChanged": "These migrations changed since, or a deployment is running: wait for its end, then open this window again.",
     "migrationsElsewhere": "Another environment may have applied one of these migrations.",
     "remoteRefused": "The remote repository refused: its rules (a protection, a hook) say why. Nothing changed.",
+    "remoteRefusedSaying": "The remote repository refused: “{{said}}”. Nothing changed.",
     "tooLarge": "This file is too large for a draft: more than 2 MB.",
     "unformatted": "This code cannot be formatted: {{said}}",
     "tooNested": "This code is nested too deep to be formatted.",
