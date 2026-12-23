@@ -12,6 +12,7 @@ import {
   StatWindowError,
 } from "./admin";
 import { beatInstance } from "./instances";
+import { MASK } from "./steps";
 import { wfEventOccurrences } from "./tables";
 import { testEvent, testWorkflow } from "./testing/fixtures";
 import { useHarness } from "./testing/harness";
@@ -353,6 +354,30 @@ describe("the reads of the admin API", () => {
       error: null,
       event: null,
     });
+  });
+
+  // The input is kept whole, for a replay: the admin API masks it for whoever reads.
+  it("shows no secret of an input or a payload, and finds no run by one", async () => {
+    const wf = await engine();
+    const given = { email: "ada@example.com", password: 'hu"nter2 hunter2' };
+    const id = await wf.trigger(ship.slug, given);
+    await wf.execute(id);
+    await wf.emit(paid.name, { orderId: 1, apiKey: "sk-1234" });
+    const admin = createAdmin(t.db);
+    const found = async (input: string) =>
+      (await admin.runs({ input, limit: 10 })).runs.map((run) => run.id);
+
+    expect((await admin.run(id))?.input).toEqual({ email: "ada@example.com", password: MASK });
+    expect((await admin.step(id, "label"))?.input).toEqual({
+      email: "ada@example.com",
+      password: MASK,
+    });
+    expect((await admin.emissions({ limit: 10 })).emissions[0]?.payload).toEqual({
+      orderId: 1,
+      apiKey: MASK,
+    });
+    expect(await found("ada@")).toEqual([id]);
+    expect(await found("hunter2")).toEqual([]);
   });
 
   it("reads a wait with its event and what the payload must hold", async () => {
