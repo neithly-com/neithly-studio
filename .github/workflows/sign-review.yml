@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   sign:
-    if: github.repository == 'neithly-com/nocode-platform'
+    if: contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: eunbi
@@ -47,7 +47,7 @@ jobs:
         with:
           app-id: ${{ vars.EUNBI_APP_ID }}
           private-key: ${{ secrets.EUNBI_PRIVATE_KEY }}
-          repositories: nocode-platform
+          repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
 
       - name: Sign the verdicts

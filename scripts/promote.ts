@@ -20,7 +20,8 @@ import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-const REPOSITORY = "neithly-com/nocode-platform";
+// A workflow says which repository it runs in, whatever its name; `pnpm promote` by hand does not.
+const REPOSITORY = process.env.GITHUB_REPOSITORY ?? "neithly-com/nocode-platform";
 const MIGRATIONS = "packages/db/migrations";
 const REVISION_FILE = "packages/generator/base/packages/workflow/src/admin.ts";
 
