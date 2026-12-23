@@ -269,6 +269,8 @@ export function endlessLoop(
     (node) => source.of(node) !== "undefined",
   );
   if (reads.length === 0) return undefined;
+  // `while (--left > 0)` moves itself.
+  if (changes.some((one) => inside(one.node, condition))) return undefined;
   // What the loop runs at each turn: its condition, its body and the step of a `for`.
   const turn = (node: SyntaxNode) =>
     inside(node, body) || (spec !== null && inside(node, spec) && node.from > condition.to);
@@ -286,12 +288,22 @@ export function endlessLoop(
         if (FUNCTIONS.has(parent.name)) return undefined;
       }
     }
-    // An object read by a field: the loop that hands it on may have it changed there.
+    // An object read by a field: a method of it (`page.next()`), or whoever it is handed to, in
+    // the loop or in a function of `run`, may change it.
     if (read.parent?.name !== "MemberExpression") continue;
-    const handed = findAll(body, (node) => node.name === "VariableName").some(
-      (node) => source.of(node) === name && node.parent?.name !== "MemberExpression",
+    const called = findAll(run, (node) => node.name === "CallExpression").some((node) => {
+      const callee = node.firstChild;
+      const on = callee?.name === "MemberExpression" ? rootOf(callee) : undefined;
+      return turn(node) && on !== undefined && source.of(on) === name;
+    });
+    const handed = findAll(run, (node) => node.name === "VariableName").some(
+      (node) =>
+        source.of(node) === name &&
+        node.parent?.name !== "MemberExpression" &&
+        (turn(node) ||
+          [...ancestorsOf(node)].some((one) => FUNCTIONS.has(one.name) && inside(one, run))),
     );
-    if (handed) return undefined;
+    if (called || handed) return undefined;
   }
   return "unchanged";
 }

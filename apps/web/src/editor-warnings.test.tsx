@@ -166,6 +166,24 @@ describe("an HTTP call", () => {
 });
 
 describe("a step deleted", () => {
+  it("leaves the code as it is when it changed since, and says so", async () => {
+    const { screen, organigram } = await open();
+    await organigram.getByRole("button", { name: /^readParcel/ }).click({ button: "right" });
+    await screen.getByRole("menuitem", { name: "Supprimer" }).click();
+    await expect.poll(() => text).not.toContain("readParcel");
+
+    await organigram.getByRole("button", { name: /askCarrier/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "askCarrier · Appel HTTP" });
+    await drawer.getByRole("combobox", { name: "Nouvel essai" }).click();
+    await screen.getByRole("option", { name: "3 essais" }).click();
+    await expect.poll(() => text).toContain("attempts: 3");
+
+    await screen.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expect.element(screen.getByText(/^Le code a changé depuis/)).toBeVisible();
+    expect(text).toContain("attempts: 3");
+    expect(text).not.toContain("readParcel");
+  });
+
   it("is gone at once, and comes back with « Annuler »", async () => {
     const { screen, organigram } = await open();
     await organigram.getByRole("button", { name: /^readParcel/ }).click({ button: "right" });
