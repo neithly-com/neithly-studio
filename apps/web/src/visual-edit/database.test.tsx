@@ -693,6 +693,41 @@ type Input = z.output<typeof chargeInput>;
     '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))\n      .limit(1);',
   );
 
+  it("takes off the condition asked, not the one that has its place by now, when a click follows an edit at once", async () => {
+    served.chargeOrder = STOCK.replace(
+      ".where(eq(ordersTable.id, orderId))\n      .limit(1);",
+      '.where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3)))\n      .limit(1);',
+    ).replace('import { eq } from "drizzle-orm";', 'import { and, eq, lt } from "drizzle-orm";');
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const root = drawer.getByRole("region", { name: "Où" }).element();
+    const button = (column: string) =>
+      root.querySelector<HTMLButtonElement>(
+        `button[aria-label="Retirer la condition sur ${column}"]`,
+      );
+    // The first goes. The second is clicked in the very frame its button is enabled again: the code
+    // is not read again yet, so the drawer still draws `status` second, where `total_cents` is by
+    // now. A person cannot click that fast, a loaded machine makes the frame last.
+    button("id")!.click();
+    await new Promise<void>((resolve) => {
+      const seen = new MutationObserver(() => {
+        const now = button("status");
+        if (now && !now.disabled && now.getAttribute("aria-disabled") !== "true") {
+          seen.disconnect();
+          now.click();
+          resolve();
+        }
+      });
+      seen.observe(root, { subtree: true, attributes: true, childList: true });
+    });
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".where(lt(ordersTable.total_cents, 3))");
+    expect(formats.at(-1)).not.toContain('ordersTable.status, "paid"');
+    expect(formats).toHaveLength(2);
+  });
+
   it("draws one « et » or « ou » at the top of each level, no name for a group, and groups in groups (#517)", async () => {
     served.chargeOrder = GROUPED;
     const screen = await open(CHARGE_ORDER);
