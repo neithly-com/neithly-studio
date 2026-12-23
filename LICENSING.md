@@ -41,4 +41,7 @@ licence of the tool does not reach your projects.
 ## Third parties
 
 The libraries, fonts and programs the tool uses keep their own licences. The web console lists those
-of its bundle in `licenses.md` and of its fonts in `font-licenses.txt`, and the Docker image keeps the licence files of its packages.
+of its bundle in `licenses.md` and of its fonts in `font-licenses.txt`, and the Docker image keeps the licence files of its packages. The licences of Node, Valkey and
+Caddy are in `/app/licenses` of the image; the notice of Apache ECharts is served as `/notices.txt`.
+The other programs of the image come from Debian, with their licences under `/usr/share/doc` and
+their sources at [sources.debian.org](https://sources.debian.org).

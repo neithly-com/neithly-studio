@@ -86,6 +86,7 @@ const IMAGE_BUILDS = ["@repo/api#build", "@repo/web#build", "@repo/executor#buil
 const isImageFile = (file: string) =>
   ["Dockerfile", ".dockerignore", "turbo.json", "LICENSE"].includes(file) ||
   /^apps\/(supervisor|updater)\//.test(file) ||
+  file.startsWith("docker/licenses/") ||
   isGuide(file);
 
 /** A test, which no image runs. The bootstrap runs some, so it still counts them. */
