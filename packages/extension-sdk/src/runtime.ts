@@ -61,8 +61,9 @@ export type MountedRoute = {
 const RANK = { first: 0, last: 2 };
 
 /**
- * The hooks of the extensions at a point, each with its extension, in the order they run: those that ask to be first, those
- * that ask nothing, those that ask to be last, and among them the order of the list.
+ * The hooks of the extensions at a point, each with its extension, in the order they run: those
+ * that ask to be first, those that ask nothing, those that ask to be last, and among them the order
+ * of the list.
  */
 export function hooksAt<At extends ExtensionHook["at"]>(
   extensions: readonly InstalledExtension[],
@@ -78,12 +79,16 @@ export function hooksAt<At extends ExtensionHook["at"]>(
     .sort((a, b) => rank(a.hook) - rank(b.hook));
 }
 
+/** Whether a path is one of the admin API, as Express matches it: whatever the case. */
+export const isAdminPath = (path: string) => /^\/admin\/v1(\/|$)/i.test(path);
+
 /**
  * What no extension sees at `api.request@1`: one that answers everything would cut the application
- * off from the tool (its admin API), or have it restarted (its health). As Express matches them,
- * whatever the case and a slash at the end; a route of the project such as `/health/visits` is seen.
+ * off from the tool (its admin API), or have it restarted (the reading of its health). Whoever calls
+ * this must let nothing else answer under the admin API: that route would skip the hooks.
  */
-const UNHOOKED = /^\/(health\/?|admin\/v1(\/.*)?)$/i;
+const isUnhooked = ({ method, path }: ExtensionRequest) =>
+  isAdminPath(path) || (/^(GET|HEAD)$/i.test(method) && /^\/health\/?$/i.test(path));
 
 /** A hook that threw, and the extension it is from. */
 export class HookError extends Error {
@@ -102,7 +107,7 @@ export async function answerBefore(
   services: Record<string, unknown>,
   environment: Record<string, string | undefined> = process.env,
 ): Promise<RouteResult | undefined> {
-  if (UNHOOKED.test(request.path)) return undefined;
+  if (isUnhooked(request)) return undefined;
   for (const { extension, hook } of hooksAt(extensions, "api.request@1")) {
     try {
       const result = await hook.run(request, contextOf(extension, services, environment));

@@ -34,7 +34,6 @@ case to `apply.ts`.
 | `id`                       | `api.request@1`                                                                                                                  |
 | `operation`                | The operation that reaches it: `route`, `provider`, `node`, `table`, `hook`                                                      |
 | `provider`                 | For the operation `provider`, the kind of provider it takes                                                                      |
-| `label`, `note`            | For `hook`: what it lets an extension do and what to know of it, said in the preview                                             |
 | `since`                    | For `hook`: the first version of the tool that has it                                                                            |
 | `dependencies`, `tsconfig` | For `hook`: the packages of the framework and the TypeScript configuration its files need, given to the package of the extension |
 
@@ -55,11 +54,13 @@ itself, `db.*` and `workflow.*` belong to the project.
   the code of an extension lacks today (ADR 0051, Security): it makes it visible. ADR 0051 wrote
   this example `api.imports@1`; the new name does not suggest that it works elsewhere.
 - **`api.request@1`** takes a function called before each request, for the routes of the application
-  and of the extensions. It lets the request go on, or answers in its place. It never sees
-  `/admin/v1` nor `/health`: an extension must not cut the application off from the tool, nor have it
-  restarted. If it throws, that request gets a 500 and the log names the extension.
-  Only the address `/health` itself is kept from it: `/health/visits` may be a route of the project.
-  It is not given the body, which a route validates.
+  and of the extensions. It lets the request go on, or answers in its place. It never sees the
+  admin API (`/admin/v1`) nor a reading of `/health`: an extension must not cut the application off
+  from the tool, nor have it restarted. If it throws, that request gets a 500 and the log names the
+  extension. `POST /health` and `/health/visits` may be routes of the project: it sees them. While
+  an extension is at this point, only the controllers of `admin/v1` answer under `/admin/v1`: a route
+  such as `/:tenant/v1/orders` would run there unseen, so it answers a 404. The path it is given is
+  the one the application finds the route by, and it is not given the body, which a route validates.
 
 **An operation is applied or refused, never ignored.** Each operation that links something needs a
 point the application has; otherwise the preview says which is missing and nothing is written.
@@ -96,7 +97,7 @@ have to record it.
 
 - `src/extensions.ts`, which the tool owns and writes whole, gets the hooks beside the routes.
 - `ExtensionsModule` reads them there: the modules join its own imports; the functions of
-  `api.request@1` become one middleware. NestJS registers middleware before it calls the start-up
+  `api.request@1` become one middleware, after the one that logs the requests. NestJS registers middleware before it calls the start-up
   hook in which the routes of extensions are mounted, so theirs are covered too (read in
   `@nestjs/core` 12.3.2; a test will hold it).
 - **`app.module.ts` does not change**, in new projects or existing ones, since `forRoot` receives

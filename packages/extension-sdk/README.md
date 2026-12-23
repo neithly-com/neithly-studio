@@ -115,9 +115,14 @@ export default defineHook({ at: "nestjs.imports@1", module: AuditModule });
 - The manifest names the point in `permissions.hooks`, and asks in `engines.nocode` for a version of
   the tool that has it: `nocode extension check` says which.
 - A function at `api.request@1` is given the method, the path, the headers and the address of the
-  caller, not the body, and the same `env`, `settings` and `services` as a route. It never sees
-  `/admin/v1` nor `/health`, which the tool needs. When it throws, the request gets a 500 and the
-  log names the extension.
+  caller, not the body, and the same `env`, `settings` and `services` as a route. When it throws, the
+  request gets a 500 and the log names the extension.
+- The path is the one the application finds the route by, without a slash at its end. Its case is that
+  of the client, and a route answers whatever the case: compare it with `path.toLowerCase()`, or
+  `/Orders` passes a hook that guards `/orders`.
+- It never sees what the tool needs: the admin API (`/admin/v1`) and `GET /health`. While an extension
+  is at this point, no other route of the application answers under `/admin/v1`. Nor does it see the
+  documentation of the API (`/docs`, `/docs-json`), which is served before any of this.
 - A module at `nestjs.imports@1` may import `@nestjs/common` and `@nestjs/core`, which the project gives it. It is not
   given the settings nor the services of a route: it reads its variables in `process.env`, and
   `include` picks another file by setting.

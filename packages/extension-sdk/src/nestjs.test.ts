@@ -1,14 +1,16 @@
 import "reflect-metadata";
-import { get } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 
 import {
   Controller,
+  type DynamicModule,
   type ExecutionContext,
   Get,
   Logger,
+  type MiddlewareConsumer,
   Module,
   type OnModuleInit,
+  Put,
 } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -475,18 +477,31 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
     });
 
   /** An application with routes of its own, beside those of the extensions. */
-  async function withRoutes(extensions: InstalledExtension[]) {
-    class Own {}
-    for (const path of ["orders", "health", "health/visits", "admin/v1/runs"]) {
-      const name = `own ${path}`;
-      const own = { value: () => "own", writable: true, configurable: true };
-      Object.defineProperty(Own.prototype, name, own);
-      Get(path)(Own.prototype, name, own);
-    }
-    Controller()(Own);
+  async function withRoutes(extensions: InstalledExtension[], modules: DynamicModule[] = []) {
+    const controller = (prefix: string, routes: [typeof Get, string][]) => {
+      class Own {}
+      for (const [method, path] of routes) {
+        const name = `own ${path}`;
+        const own = { value: () => "own", writable: true, configurable: true };
+        Object.defineProperty(Own.prototype, name, own);
+        method(path)(Own.prototype, name, own);
+      }
+      Controller(prefix)(Own);
+      return Own;
+    };
     const moduleRef = await Test.createTestingModule({
-      imports: [ExtensionsModule.forRoot(extensions)],
-      controllers: [Own],
+      imports: [ExtensionsModule.forRoot(extensions), ...modules],
+      controllers: [
+        controller("health", [[Get, ""]]),
+        controller("admin/v1", [[Get, "runs"]]),
+        // As a project may have: parameters that the paths of the tool fit too.
+        controller("", [
+          [Get, "orders"],
+          [Get, "health/visits"],
+          [Put, ":slug"],
+          [Get, ":tenant/v1/orders"],
+        ]),
+      ],
     }).compile();
     const nest = moduleRef.createNestApplication({ logger: false });
     await nest.init();
@@ -527,18 +542,87 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
     await request(server).get("/health/visits").set("x-stop", "one").expect(418);
   });
 
-  it("see the path the application answers when the client sends the whole address", async () => {
+  it("see the other routes that the paths of the tool fit, or keep them from answering", async () => {
+    const seen: string[] = [];
+    const tenant = defineRoute({
+      method: "GET",
+      path: "/:tenant/v1/hello",
+      summary: "Greets a tenant",
+      access: "public",
+      handle: () => ({ status: 200, body: "hello" }),
+    });
+    const server = await withRoutes([
+      stopping("one", seen),
+      demo({ slug: "two", routes: [tenant] }),
+    ]);
+    for (const path of ["/health", "/HEALTH/"]) {
+      await request(server).put(path).set("x-stop", "one").expect(418);
+    }
+    for (const path of ["orders", "hello"]) {
+      await request(server).get(`/acme/v1/${path}`).expect(200);
+      await request(server).get(`/acme/v1/${path}`).set("x-stop", "one").expect(418);
+      await request(server).get(`/admin/v1/${path}`).expect(404);
+      await request(server).get(`/ADMIN/v1/${path}/`).expect(404);
+    }
+  });
+
+  it("see the path the application answers, however the client writes the address", async () => {
     const seen: string[] = [];
     const server = await withRoutes([stopping("one", seen)]);
     const { port } = server.listen(0).address() as AddressInfo;
-    const status = await new Promise((resolve, reject) => {
-      get({ port, path: "http://elsewhere/orders", headers: { "x-stop": "one" } }, (response) => {
-        response.resume();
-        resolve(response.statusCode);
-      }).on("error", reject);
-    });
-    expect(status).toBe(418);
-    expect(seen).toEqual(["one GET /orders"]);
+    const statusOf = (path: string, headers = {}) =>
+      new Promise((resolve, reject) => {
+        // Written as it is: the client of Node would refuse some of them.
+        const socket = connect(port, "127.0.0.1", () => {
+          const lines = { host: "x", connection: "close", ...headers };
+          const head = Object.entries(lines).map(([name, value]) => `${name}: ${value}`);
+          socket.write([`GET ${path} HTTP/1.1`, ...head, "", ""].join("\r\n"));
+        });
+        let answer = "";
+        socket.on("data", (data) => (answer += data));
+        socket.on("end", () => resolve(Number(answer.split(" ")[1])));
+        socket.on("error", reject);
+      });
+    for (const path of [
+      "/orders/",
+      "/orders?page=/health",
+      "/orders#a",
+      "http://elsewhere/orders",
+      "ws://elsewhere/orders",
+      "ws://elsewhere/orders?a#b",
+    ]) {
+      seen.length = 0;
+      // The route answers that address, so the hook must see it as the path of the route.
+      expect([path, await statusOf(path)]).toEqual([path, 200]);
+      expect([path, await statusOf(path, { "x-stop": "one" })]).toEqual([path, 418]);
+      expect(seen).toEqual(["one GET /orders", "one GET /orders"]);
+    }
+  });
+
+  it("are given what the request is, not what it carries", async () => {
+    const given: string[][] = [];
+    const run = (asked: object) => void given.push(Object.keys(asked).toSorted());
+    const hooks = [defineHook({ at: "api.request@1", run })];
+    const server = await withRoutes([demo({ slug: "one", hooks })]);
+    await request(server).post("/hello?a=1").send({ name: "Ada" }).expect(200);
+    expect(given).toEqual([["headers", "ip", "method", "path"]]);
+  });
+
+  it("run after the middleware of the global modules, which log the requests they answer", async () => {
+    const logged: string[] = [];
+    class Logging {
+      configure(consumer: MiddlewareConsumer) {
+        consumer
+          .apply((asked: { originalUrl: string }, _: unknown, next: () => void) => {
+            logged.push(asked.originalUrl);
+            next();
+          })
+          .forRoutes("{*path}");
+      }
+    }
+    const server = await withRoutes([stopping("one", [])], [{ module: Logging, global: true }]);
+    await request(server).get("/orders").set("x-stop", "one").expect(418);
+    expect(logged).toEqual(["/orders"]);
   });
 
   it("run in the order they ask, and stop at the first that answers", async () => {

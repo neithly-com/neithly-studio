@@ -1,22 +1,26 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
+  type CanActivate,
   type DynamicModule,
+  type ExecutionContext,
   Inject,
   type InjectionToken,
   Logger,
   type MiddlewareConsumer,
   type NestModule,
+  NotFoundException,
   type OnModuleInit,
 } from "@nestjs/common";
-import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
+import { APP_GUARD, HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
-import type { RouteResult } from "./index";
+import type { ExtensionRequest, RouteResult } from "./index";
 import {
   answerBefore,
   HookError,
   hooksAt,
   type InstalledExtension,
+  isAdminPath,
   lendToNodes,
   type PersonCheck,
   type RawRequest,
@@ -49,7 +53,7 @@ type Request = IncomingMessage & {
   params?: unknown;
   ip?: string;
   path?: string;
-  originalUrl?: string;
+  baseUrl?: string;
 };
 
 function headersOf(request: IncomingMessage) {
@@ -61,27 +65,30 @@ function headersOf(request: IncomingMessage) {
   );
 }
 
-function rawOf(request: Request): RawRequest {
+/**
+ * What a request is, without what it carries. Its path is the one Express finds the route by, which
+ * reads the address its own way (`ws://host/orders`, `/orders#a`): reading it here again could let a
+ * hook judge another path than the one that answers. Nest mounts a middleware on the whole path, so
+ * a part of it is in `baseUrl`. A slash at the end changes no route: it is left out.
+ */
+function requestOf(request: Request): ExtensionRequest {
+  const path = `${request.baseUrl ?? ""}${request.path ?? (request.url ?? "/").split("?")[0]!}`;
   return {
     method: request.method ?? "GET",
-    path: request.path ?? (request.url ?? "/").split("?")[0]!,
+    path: path.replace(/(?<=.)\/$/, ""),
     headers: headersOf(request),
     ip: request.ip ?? request.socket.remoteAddress,
+  };
+}
+
+function rawOf(request: Request): RawRequest {
+  return {
+    ...requestOf(request),
     body: request.body,
     query: request.query ?? {},
     params: request.params ?? {},
   };
 }
-
-/**
- * The path of a request in a middleware, whose `path` starts where Nest mounted it: from the whole
- * address, which a client may also send with its host.
- */
-const wholePath = (request: Request) =>
-  (request.originalUrl ?? request.url ?? "/")
-    .replace(/^https?:\/\/[^/?]*/i, "")
-    .split("?")[0]!
-    .replace(/^(?!\/)/, "/");
 
 /**
  * The error as the log keeps it. That of a query carries the statement and its values (an email, a
@@ -96,6 +103,7 @@ function loggable(error: unknown) {
 class ExtensionRoutes implements OnModuleInit {
   private readonly limiter = new RateLimiter();
   private readonly logger = new Logger("Extensions");
+  private readonly hooked: boolean;
   private check: PersonCheck | undefined;
 
   constructor(
@@ -103,7 +111,9 @@ class ExtensionRoutes implements OnModuleInit {
     private readonly tokens: Record<string, InjectionToken>,
     private readonly host: HttpAdapterHost,
     private readonly modules: ModuleRef,
-  ) {}
+  ) {
+    this.hooked = hooksAt(extensions, "api.request@1").length > 0;
+  }
 
   /** The providers of the app lent to the extensions, by name. */
   services(): Record<string, unknown> {
@@ -128,6 +138,10 @@ class ExtensionRoutes implements OnModuleInit {
         | "delete";
       adapter[method](mounted.path, async (request: Request, response: ServerResponse) => {
         try {
+          if (this.hooked && isAdminPath(requestOf(request).path)) {
+            const message = "This path is kept for the admin API";
+            return this.reply(response, { status: 404, body: { message } });
+          }
           const result = await runRoute(
             mounted,
             rawOf(request),
@@ -161,16 +175,14 @@ class ExtensionRoutes implements OnModuleInit {
     adapter.reply(response, result.body ?? "", result.status);
   }
 
-  /** What runs before each request: the hooks at `api.request@1`, none when no extension has one. */
+  /** What runs before each request: the hooks at `api.request@1`. */
   beforeRequests() {
-    if (hooksAt(this.extensions, "api.request@1").length === 0) return undefined;
     let services: Record<string, unknown> | undefined;
     return async (request: Request, response: ServerResponse, next: () => void) => {
       let result: RouteResult | undefined;
       try {
         services ??= this.services();
-        const seen = { ...rawOf(request), path: wholePath(request) };
-        result = await answerBefore(seen, this.extensions, services);
+        result = await answerBefore(requestOf(request), this.extensions, services);
       } catch (error) {
         // That request fails, and the log names the extension: the route is not left unguarded.
         const extension = error instanceof HookError ? error.extension : undefined;
@@ -211,27 +223,57 @@ class ExtensionRoutes implements OnModuleInit {
  */
 export const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
-export class ExtensionsModule implements NestModule {
+/**
+ * The hooks at `api.request@1` as one middleware. Nest registers the middleware of the modules before
+ * it mounts any route, those of the extensions included (`onModuleInit`): it stands before them all.
+ *
+ * In a module of its own, which is not global: Nest registers the middleware of the global modules
+ * first, so the one that logs the requests sees those a hook answers too.
+ */
+class RequestHooksModule implements NestModule {
   constructor(private readonly routes: ExtensionRoutes) {}
 
-  /**
-   * Nest registers the middleware of the modules before it mounts any route, those of the
-   * extensions included (`onModuleInit`): one that answers stands before them all.
-   */
   configure(consumer: MiddlewareConsumer) {
-    const before = this.routes.beforeRequests();
-    if (before) consumer.apply(before).forRoutes("{*path}");
+    consumer.apply(this.routes.beforeRequests()).forRoutes("{*path}");
   }
+}
 
+/** The paths of a controller, as its decorator keeps them. */
+const pathsOf = (controller: object) =>
+  [Reflect.getMetadata("path", controller) as string | string[] | undefined].flat();
+
+/**
+ * The hooks leave out the admin API by its path, before the route is known. Another route that would
+ * answer there (`/:tenant/v1/orders`, to `/admin/v1/orders`) would then run with no hook: it answers
+ * a 404, as if it were not there.
+ */
+const adminOnly: CanActivate = {
+  canActivate(context: ExecutionContext) {
+    if (context.getType() !== "http") return true;
+    const { method, path } = requestOf(context.switchToHttp().getRequest<Request>());
+    const served = pathsOf(context.getClass()).some((each) =>
+      isAdminPath(`/${(each ?? "").replace(/^\//, "")}`),
+    );
+    if (isAdminPath(path) && !served) throw new NotFoundException(`Cannot ${method} ${path}`);
+    return true;
+  },
+};
+
+export class ExtensionsModule {
   static forRoot(
     extensions: readonly InstalledExtension[],
     options: { services?: Record<string, InjectionToken> } = {},
   ): DynamicModule {
+    const hooked = hooksAt(extensions, "api.request@1").length > 0;
     return {
       module: ExtensionsModule,
       global: true,
-      imports: hooksAt(extensions, "nestjs.imports@1").map(({ hook }) => hook.module),
+      imports: [
+        ...hooksAt(extensions, "nestjs.imports@1").map(({ hook }) => hook.module),
+        ...(hooked ? [RequestHooksModule] : []),
+      ],
       providers: [
+        ...(hooked ? [{ provide: APP_GUARD, useValue: adminOnly }] : []),
         {
           provide: EXTENSION_USERS,
           inject: [HttpAdapterHost, ModuleRef],
@@ -245,4 +287,4 @@ export class ExtensionsModule implements NestModule {
 }
 
 // As a decorator would: this package compiles without them.
-Inject(EXTENSION_USERS)(ExtensionsModule, undefined, 0);
+Inject(EXTENSION_USERS)(RequestHooksModule, undefined, 0);
