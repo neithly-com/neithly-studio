@@ -19,9 +19,8 @@ with the rights of the account you give it. By default it writes nothing.
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.
-2. In **Account > API keys**, make a key: give it a name, choose **Read and write** (the default)
-   or **Read only** if the assistant should only read, and copy its text: it is shown once, and the
-   tool keeps no copy. Close the box once it is copied. A key opens the whole API of the tool with
+2. In **Account > API keys**, make a key (**Read and write** is the default; **Read only** if the assistant should only read) and copy
+   its text: it is shown once, and the tool keeps no copy. A key opens the whole API of the tool with
    your rights, not only the MCP server, so keep it as secret as a password.
 3. Tell your assistant to start it. For Claude Code:
 
@@ -34,8 +33,7 @@ claude mcp add neithly-studio \
 
 `NEITHLY_STUDIO_URL` is the address of the API of the tool. The key has the rights of your account, or
 those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
-same menu when you stop using it: it stops working at once. The menu shows when each key was last
-used.
+same menu when you stop using it: it stops working at once.
 
 Keep the key out of files you commit.
 
@@ -73,16 +71,14 @@ environment, which the tool refuses.
 | `commit_changes`                                             | Runs the checks (40 s at most; `skipChecks` skips them), then commits |
 | `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration   |
 
-Each `write_file` is read again by the checks of the editor and answers with their problems, with
-the place and the sentence you would see: the assistant can correct them. Code that cannot even be
-parsed is refused with the formatter's message, and nothing is saved. `read_index` also warns about a
-module that nothing imports. Neither checks types or imports: run the checks of the branch for that.
+Each `write_file` answers with the problems the checks of the editor find, so the assistant can
+correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`
+nor `read_index` checks types or imports: run the checks of the branch for that.
 
 ## Creating elements
 
-The same generators as the **new workflow / event / function / table** windows of the editor, with
-writes allowed. They find the module, the schema and the controller as the windows do, write all
-the files together as drafts, and answer with the editor's problems, if any.
+The same generators as the **new workflow / event / function / table** windows of the editor: all
+the files are written together, as drafts.
 
 | Tool              | What it creates                                                     |
 | ----------------- | ------------------------------------------------------------------- |

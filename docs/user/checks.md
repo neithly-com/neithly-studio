@@ -5,15 +5,14 @@ The `neithly-studio check` command finds problems before you push or deploy.
 ## Checking your code
 
 `neithly-studio check` reads the code of your working tree as the editor does and lists its problems, one per
-line with its file and line. It needs no network and no key, and changes nothing.
+line with its file and line. It needs no network and no key.
 
 ```bash
 pnpm neithly-studio check
 ```
 
 Errors (a workflow declared twice, say) make it exit with 1; warnings are shown and do not fail it. It
-exits with 2 if the folder cannot be read. `--json` prints the same as JSON, for a CI, and `--root
-<folder>` reads another folder than the current one.
+exits with 2 if the folder cannot be read. `--json` prints JSON, for a CI; `--root <folder>` reads another folder.
 
 ## Checking an environment before you deploy
 
@@ -55,4 +54,4 @@ blocked are listed too, and do not fail the check.
 | 1         | A deployment would break something: variables missing, or runs left without their code                     |
 | 2         | Something could not be checked (an application does not answer, or is too old), or the command was misused |
 
-`--json` prints the same as JSON, for a CI. `--root <folder>` reads another folder than the current one.
+`--json` and `--root <folder>` work as above.

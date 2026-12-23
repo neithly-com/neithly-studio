@@ -4,7 +4,7 @@ Une extension apprend quelque chose à l'outil : un autre genre d'application (F
 
 ## Les extensions de votre instance
 
-**Extensions**, en bas de la barre latérale, montre chacune en carte : officielle ou communautaire, ce qu'elle apporte, sa version, et combien d'applications s'en servent. Elles sont toujours dans le même ordre, par nom ; avec un projet ouvert, les cartes de celles qu'il utilise le disent. Une carte ouvre la page de l'extension : documentation, captures, versions, applications qui l'utilisent, source et retrait.
+**Extensions**, en bas de la barre latérale, montre chacune en carte ; une carte ouvre la page de l'extension (documentation, versions, applications qui l'utilisent, retrait).
 
 L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/neithly-studio-extensions`.
 
@@ -12,7 +12,7 @@ L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions off
 
 **Découvrir** liste le registre public `neithly-com/neithly-studio-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
 
-1. Ouvrez une extension : ce qu'elle demande (tables, routes, variables, adresses), ses versions, ses captures et son README.
+1. Ouvrez une extension pour lire ce qu'elle demande (tables, routes, variables, adresses).
 2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.
 
 Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.

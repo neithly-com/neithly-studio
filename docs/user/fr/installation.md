@@ -120,7 +120,7 @@ Le conteneur est `healthy` dès que l'API répond.
 
 La même console dans une fenêtre à part. Elle ne contient aucun serveur : l'outil doit tourner d'abord (étapes 1 à 3, puis [votre compte](accounts.md)).
 
-1. Téléchargez l'installeur : le bouton **Application bureau** à droite de la barre du haut (il disparaît une fois pressé), **Préférences** › **Application de bureau**, ou la [dernière version](https://github.com/neithly-com/neithly-studio/releases/latest).
+1. Téléchargez l'installeur dans **Préférences** › **Application de bureau**, ou sur la [dernière version](https://github.com/neithly-com/neithly-studio/releases/latest).
 2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois.
 3. L'application ouvre `http://localhost:8080`. Si votre outil est ailleurs, elle demande son adresse ; **Fichier → Change the server…** (`Ctrl Maj S`, `Cmd Maj S` sous macOS) la redemande.
 

@@ -6,14 +6,11 @@ A table can be made before any API; the window then says that nothing reads it y
 
 ## Columns
 
-| You want to…                 | Do this                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------ |
-| Add a column quickly         | **Add a column**: an optional text named `column_1`, to rename and retype in its row |
-| Choose everything first      | **Describe a new column**                                                            |
-| Limit to a list of values    | Tick **A list of values** (no default value, not for a relation)                     |
-| Change a default             | The pencil beside it, then Enter                                                     |
-| Check a text                 | A **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both         |
-| Document a table or a column | The book button: a display name and documentation, kept as comments in the code      |
+- **Add a column** makes an optional text named `column_1`, to rename and retype in its row.
+- To change a default, use the pencil beside it, then Enter.
+- **A list of values** has no default value and is not for a relation.
+- A text is checked by a **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both.
+- A display name and documentation, from the book button, are kept as comments in the code.
 
 ## Rename or change a column
 
@@ -27,11 +24,9 @@ The key of a table is changed in the Code view.
 
 ## Options of a column
 
-The options of a column are tags: **Optional**, **Unique**, **Private**, **List of values**, **Primary key**. In **New table**, they sit in one field of the column; in the form of a table, they are the tags of its row, and the **+** at the end adds one. Two tags that exclude each other say why (_not with Unique_, _not with a list_). Changing the type opens a popover from the type itself.
+The options of a column are tags: **Optional**, **Unique**, **Private**, **List of values**, **Primary key**; the **+** at the end of a row adds one.
 
-On a narrow window, the buttons of a column move into its **⋯** menu (**Actions of** and the column name).
-
-A relation says **On delete**, in the table form and in the type popover: **Refuse** (the row cannot be deleted while another points at it), **Delete these rows too**, or **Empty the field**.
+A relation says **On delete**: **Refuse** (the row cannot be deleted while another points at it), **Delete these rows too**, or **Empty the field**.
 
 A row that points at another is named by a column whose name tells rows apart (name, title, email…), alone. Without one, it is named by the start of its key, beside the text.
 

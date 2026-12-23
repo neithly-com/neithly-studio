@@ -120,7 +120,7 @@ The container is `healthy` once the API responds.
 
 The same console in a window of its own. It holds no server: the tool must run first (steps 1 to 3, then [your account](accounts.md)).
 
-1. Download the installer: the **Desktop app** button at the right of the top bar (it goes once pressed), **Preferences** › **Desktop application**, or the [last release](https://github.com/neithly-com/neithly-studio/releases/latest).
+1. Download the installer from **Preferences** › **Desktop application**, or from the [last release](https://github.com/neithly-com/neithly-studio/releases/latest).
 2. Open it. The installers are not signed yet, so the system warns the first time.
 3. It opens `http://localhost:8080`. If your tool is elsewhere, it asks for its address; **File → Change the server…** (`Ctrl Shift S`, `Cmd Shift S` on macOS) asks again.
 

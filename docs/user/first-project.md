@@ -8,9 +8,8 @@ Only an admin creates a project; the others see those an admin gives them.
 
 1. On the home page, choose **New project** and give it a name no other project has.
 2. Keep **Start from scratch**: the tool writes a starter repository on its server. You can link it to GitHub or another host now or later.
-3. Choose **Create the project**.
 
-The project starts empty: no application, no database. Its home offers **New application**, which brings what an API needs; the database and the workflows come with the first table or workflow. The window says what it adds; those files are drafts, committed with yours.
+The project starts empty: no application, no database. **New application** brings what an API needs; the database and the workflows come with the first table or workflow. Those files are drafts, committed with yours.
 
 | You have                 | What it is                                                                       |
 | ------------------------ | -------------------------------------------------------------------------------- |
@@ -24,25 +23,17 @@ A workflow runs in an API. In a project with none yet, **New workflow** from the
 
 1. In the explorer, right-click `apps/api/src` and choose **New workflow**.
 2. Name it, choose **HTTP request**, the method `POST` and a path such as `/hello`. **Access** says who may call it: the key of the API (the default), a [signed-in user](access.md) or anyone.
-3. Choose **Create**: the workflow opens as a flowchart.
-4. Add a node with a **+**: a code step, a condition, a sleep, an HTTP call… Select a node to change it.
+3. Choose **Create**: the workflow opens as a flowchart. Add nodes with a **+**.
 
 **Stack** and **Code** show the same file.
 
 ## 3. Commit
 
-Everything so far is a draft. Open **Changes**, read the differences, write a message and commit. The tool checks the types, the lint and the build, writes a migration if you changed a table, then deploys Dev.
+Everything so far is a draft. Open **Changes**, write a message and commit. The tool checks the types, the lint and the build, writes a migration if you changed a table, then deploys Dev.
 
 ## 4. Run it
 
-Choose **Open the test mode** at the top of the editor: it drives the environment shown in the sidebar, Dev here. Pick your workflow, fill in the request and send it: the answer shows under the request.
-
-| In the test mode  | What it does                                               |
-| ----------------- | ---------------------------------------------------------- |
-| **Add a header**  | Sends headers of your own with a route                     |
-| The commit of Dev | Says which commit runs, or that it is deploying            |
-| **Redeploy**      | Offered when the branch has moved past that commit         |
-| A run             | Shows what it was given, and what it gave or why it failed |
+Choose **Open the test mode** at the top of the editor: it drives the environment shown in the sidebar, Dev here. Pick your workflow, fill in the request and send it; **Add a header** sends headers of your own with a route. **Redeploy** is offered when the branch has moved past the commit Dev runs.
 
 A workflow that answers in the request leaves no run. To see one, create a workflow started by an **event** and emit the event from the test mode: the run shows step by step, and you can move time forward instead of waiting for a sleep.
 

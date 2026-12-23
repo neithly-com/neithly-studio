@@ -61,9 +61,7 @@ La commande affiche un lien qui ne sert qu'une fois, pendant une heure. Le mot d
 
 ## Se connecter avec une clé d'accès
 
-Dans **Compte**, **Clés d'accès** : donnez un nom à une clé (l'appareil, par exemple) et choisissez **Faire une clé d'accès**. Le navigateur demande votre empreinte, votre visage, un code ou votre gestionnaire de mots de passe. **Se connecter avec une clé d'accès**, sur l'écran de connexion, ne demande plus de mot de passe.
-
-Une clé d'accès ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost). Si l'outil change de nom, connectez-vous avec votre mot de passe et refaites vos clés.
+Faites-en une dans **Compte**, **Clés d'accès**. Elle ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost) : si l'outil change de nom, connectez-vous avec votre mot de passe et refaites vos clés.
 
 ## Se connecter avec GitHub
 

@@ -32,10 +32,7 @@ In the flowchart, choose **Add a node**. Under **Functions of the project**, eac
 
 ## Read and change a function
 
-| View                     | What you can do                                                   |
-| ------------------------ | ----------------------------------------------------------------- |
-| **Flowchart**, **Stack** | Read each method, chosen by its name above the diagram. Read only |
-| **Code**                 | Change the function, add steps and inputs                         |
+The flowchart and the stack show a function read only; change it, add steps and inputs in **Code**.
 
 ## What to know
 

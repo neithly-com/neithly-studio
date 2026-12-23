@@ -32,18 +32,9 @@ En haut de chaque page d'un projet, des badges disent si le serveur d'exécution
 | `staging` | Staging      | Une fusion de `dev`           |
 | `main`    | Production   | Une fusion de `staging`       |
 
-C'est le réglage par défaut. Les branches se créent, se téléchargent et se suppriment dans l'éditeur,
-depuis son menu des branches ([Fusionner des branches](commit.md#merge-branches)), pas dans les
-réglages. Changez la branche d'un environnement dans ses réglages (**Réglages de
-l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
-seule dans l'éditeur.
+C'est le réglage par défaut. Les branches se créent et se suppriment dans l'éditeur, depuis son menu des branches, pas dans les réglages. Changez la branche d'un environnement dans ses **Réglages de l'environnement**. La branche d'un environnement **protégé** est en lecture seule dans l'éditeur.
 
-Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt** dit aussi, pour la branche
-de chaque environnement, sous la réponse de l'outil, si l'hébergeur la protège : l'outil interroge l'API de l'hébergeur, avec le
-jeton du dépôt, et n'y change jamais une règle. Une branche que l'outil protège et que l'hébergeur
-laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est refusé. Un jeton qui ne
-peut pas lire les protections affiche « Hébergeur : non lue », avec la raison ; les autres hébergeurs
-n'affichent rien.
+Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt** dit aussi si l'hébergeur protège la branche de chaque environnement. L'outil ne fait que le lire, avec le jeton du dépôt, et n'y change jamais une règle. Une branche que l'outil protège et que l'hébergeur laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est refusé. Un jeton qui ne peut pas lire les protections affiche « Hébergeur : non lu », avec la raison.
 
 ## Commits poussés ailleurs
 
@@ -66,4 +57,4 @@ Elle attend pendant que l'outil écrit la migration du dernier commit. Quand cet
 
 Un projet a sa propre copie du moteur de workflows et de l'API d'administration. Quand l'outil en apporte une nouvelle version, **Réglages du projet** › **Mise à jour** la propose, comme une branche à relire et fusionner qui garde vos changements.
 
-L'onglet compare la branche que Dev fait tourner (choisissez-en une autre en haut). Il dit quand l'outil y a écrit son code pour la dernière fois et si la branche est à jour. Avant de créer la branche, il liste ce que la mise à jour touche par genre de fichier (moteur de workflows, API d'administration, migrations, configuration, autres), depuis quand le projet n'a pas eu le code de l'outil, et ce que veut dire prendre ou non chaque genre. Il signale un risque plus élevé quand vous et l'outil avez changé les mêmes fichiers, ou quand une migration l'accompagne. Le risque vient en premier, dans un bloc orange ; chaque sorte de fichier est une carte à ouvrir pour lire ce que veut dire prendre la mise à jour ou non ; les fichiers à régler sont des cartes à part, qui disent chacune si elles sont réglées.
+L'onglet compare la branche que Dev fait tourner (choisissez-en une autre en haut). Avant de créer la branche, il liste ce que la mise à jour touche par genre de fichier (moteur de workflows, API d'administration, migrations, configuration, autres) et ce que veut dire prendre ou non chaque genre. Il signale un risque plus élevé, dans un bloc orange, quand vous et l'outil avez changé les mêmes fichiers, ou quand une migration l'accompagne. Les fichiers à régler sont des cartes à part.

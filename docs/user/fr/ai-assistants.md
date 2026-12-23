@@ -19,11 +19,10 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 ## Le mettre en place
 
 1. Dans le dépôt de l'outil, construisez le serveur : `pnpm --filter @repo/mcp build`.
-2. Dans **Compte > Clés d'API**, faites une clé : donnez-lui un nom, choisissez **Lecture et
-   écriture** (par défaut) ou **Lecture seule** si l'assistant ne doit que lire, et copiez son
-   texte : il n'est montré qu'une fois, l'outil n'en garde aucune copie. Fermez le cadre une fois
-   le texte copié. Une clé ouvre toute l'API de l'outil avec vos droits, pas seulement le serveur
-   MCP : gardez-la aussi secrète qu'un mot de passe.
+2. Dans **Compte > Clés d'API**, faites une clé (**Lecture et écriture** par défaut ; **Lecture seule** si l'assistant ne doit que lire)
+   et copiez son texte : il n'est montré qu'une fois, l'outil n'en garde aucune copie. Une clé ouvre
+   toute l'API de l'outil avec vos droits, pas seulement le serveur MCP : gardez-la aussi secrète
+   qu'un mot de passe.
 3. Dites à votre assistant de le lancer. Pour Claude Code :
 
 ```bash
@@ -35,8 +34,7 @@ claude mcp add neithly-studio \
 
 `NEITHLY_STUDIO_URL` est l'adresse de l'API de l'outil. La clé a les droits de votre compte, ou ceux d'un
 Lecteur si elle est en lecture seule ; elle ne gère jamais les personnes ni les autres clés.
-Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt. Le
-menu montre quand chaque clé a servi pour la dernière fois.
+Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt.
 
 Gardez la clé hors des fichiers que vous commitez.
 
@@ -74,18 +72,15 @@ branche sauf celles d'un environnement protégé, que l'outil refuse.
 | `commit_changes`                                             | Lance les contrôles (40 s au plus ; `skipChecks` les saute), puis commite           |
 | `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion lance les contrôles et demande avant une migration risquée |
 
-Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
-l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même
-pas est refusé avec le message du formateur, et rien n'est enregistré. `read_index` signale aussi un
-module que rien n'importe. Ni l'un ni l'autre ne vérifie les types ou les imports : lancez pour cela
-les vérifications de la branche.
+Chaque `write_file` répond avec les problèmes que trouvent les vérifications de l'éditeur, pour que
+l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'est enregistré. `read_index` signale aussi un module que rien n'importe. Ni
+`write_file` ni `read_index` ne vérifient les types ou les imports : lancez pour cela les
+vérifications de la branche.
 
 ## Créer des éléments
 
 Les mêmes générateurs que les fenêtres **nouveau workflow / événement / fonction / table** de
-l'éditeur, avec les écritures permises. Ils trouvent le module, le schéma et le contrôleur comme les
-fenêtres, écrivent tous les fichiers ensemble en brouillons, et répondent avec les problèmes de
-l'éditeur, s'il y en a.
+l'éditeur : tous les fichiers sont écrits ensemble, en brouillons.
 
 | Outil             | Ce qu'il crée                                                          |
 | ----------------- | ---------------------------------------------------------------------- |

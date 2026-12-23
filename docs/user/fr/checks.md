@@ -5,7 +5,7 @@ La commande `neithly-studio check` trouve les problèmes avant de pousser ou de 
 ## Vérifier votre code
 
 `neithly-studio check` lit le code de votre copie de travail comme le fait l’éditeur et liste ses problèmes, un
-par ligne avec son fichier et sa ligne. Il n’a besoin ni du réseau ni d’une clé, et ne change rien.
+par ligne avec son fichier et sa ligne. Il n’a besoin ni du réseau ni d’une clé.
 
 ```bash
 pnpm neithly-studio check
@@ -13,8 +13,7 @@ pnpm neithly-studio check
 
 Une erreur (un workflow déclaré deux fois, par exemple) le fait sortir avec le code 1 ; les
 avertissements sont affichés et ne le font pas échouer. Il sort avec 2 si le dossier ne peut pas être
-lu. `--json` donne la même chose en JSON, pour une CI, et `--root <dossier>` lit un autre dossier que
-le dossier courant.
+lu. `--json` donne du JSON, pour une CI ; `--root <dossier>` lit un autre dossier.
 
 ## Vérifier un environnement avant de déployer
 
@@ -57,4 +56,4 @@ fait l’éditeur, ou annulez d’abord ces runs. Les runs déjà bloqués sont 
 | 1              | Un déploiement casserait quelque chose : variables manquantes, ou runs privés de leur code                    |
 | 2              | Quelque chose n’a pas pu être vérifié (une application ne répond pas, ou est trop ancienne), ou mauvais appel |
 
-`--json` écrit la même chose en JSON, pour une CI. `--root <dossier>` lit un autre dossier que le dossier courant.
+`--json` et `--root <dossier>` fonctionnent comme plus haut.

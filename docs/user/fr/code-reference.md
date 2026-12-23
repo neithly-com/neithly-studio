@@ -64,10 +64,7 @@ Le secret voyage dans l'en-tête `x-apps-secret`, qui n'est jamais journalisé.
 Une route qu'un workflow sert est publique tant que vous ne la protégez pas : choisissez
 **Protégée par la clé** dans son **Accès** ([qui peut appeler une route](access.md)). Dans le code, c'est
 `@ForKey()` sur la méthode du contrôleur qui lance le workflow. Une route protégée ne répond qu'à un appelant qui envoie la clé de
-l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est `API_KEY` : donnez-la
-à ceux qui appellent, et gardez-la à part de `ADMIN_API_KEY`, que seul l'outil utilise. Sans
-`API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de l'API dit quelles routes
-demandent la clé. Une route peut aussi demander un [utilisateur connecté](access.md).
+l'API (`API_KEY`) dans l'en-tête `x-api-key`, et refuse les autres par un 401. Gardez-la à part de `ADMIN_API_KEY`, que seul l'outil utilise. Sans `API_KEY`, une route protégée refuse tous les appels. Une route peut aussi demander un [utilisateur connecté](access.md).
 
 Une route écrite à la main dans un workflow a aussi besoin de sa méthode dans le contrôleur de
 l'application : sans elle, l'application répond 404, et le panneau Problèmes le signale.
@@ -97,8 +94,7 @@ Un module peut demander un secret que personne n'a à choisir, comme `BASIC_AUTH
 les jetons de Basic Auth. Il garde la même valeur d'un démarrage à l'autre : les personnes restent
 connectées.
 
-**Envoyer la requête**, dans le mode test, donne à une route protégée la clé de l'application : vous
-n'avez rien à copier.
+Le mode test donne à une route protégée la clé de l'application : vous n'avez rien à copier.
 
 ## Les tests d'un workflow
 
@@ -119,8 +115,7 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications. L’outil écrit et commite
-son `pnpm-lock.yaml`, dont ce workflow et l’image Docker de chaque application ont besoin.
+Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications. L'outil écrit et commite son `pnpm-lock.yaml`, dont ce workflow et l'image Docker de chaque application ont besoin.
 
 `pnpm db:seed` écrit les données d’exemple de `packages/db/src/seed.ts` dans votre base tant que ses
 tables sont vides ; `pnpm db:seed --reset` vide d’abord toutes les tables, jamais avec `NODE_ENV=production`.
