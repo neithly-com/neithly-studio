@@ -20,6 +20,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { byVersion, type Fetch, GitHub } from "#src/extensions/github";
+import type { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import type { ExecutorClient } from "#src/projects/repository/executor-client";
 import { FakeExecutor } from "#src/projects/repository/executor.fixture";
@@ -98,10 +99,16 @@ function service(
   installed: string,
   uses: Record<string, ExtensionItem["uses"]> = {},
   toolVersion?: string,
+  /** The projects whose branches have each module, by its key. */
+  added: Record<string, { projectId: string; projectName: string; branches: string[] }[]> = {},
 ) {
   class Testing extends ExtensionsService {
     protected override async uses() {
       return { byKind: new Map(Object.entries(uses)), unread: 0 };
+    }
+
+    protected override async addedTo(key: string) {
+      return added[key] ?? [];
     }
   }
   const store = new ExtensionStore(installed);
@@ -116,6 +123,7 @@ function service(
       gitHub,
       executor as unknown as ExecutorClient,
       { TOOL_VERSION: toolVersion },
+      {} as ProjectExtensionsService,
     ),
   };
 }
@@ -368,6 +376,65 @@ describe("the extensions of the instance", () => {
     expect(await install(undefined)).toMatchObject({ id: "alice--basic-auth" });
   });
 
+  it("refuses at the import a module whose plan does more than its permissions say, and one that depends on another (E7, E8)", async () => {
+    const module = {
+      manifest: 2,
+      kind: "module",
+      id: "alice/hello",
+      name: "Hello",
+      version: "1.0.0",
+      targets: ["nestjs"],
+      permissions: { routes: ["GET /hello"] },
+    };
+    const plan = (path: string) =>
+      JSON.stringify({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/hello.route.ts"] },
+          { op: "route", method: "GET", path, file: "src/hello.route.ts" },
+        ],
+      });
+    const install = (files: Record<string, string>) =>
+      service(github(files).gitHub, temporary()).extensions.install({
+        repository: "alice/extensions",
+        folder: "",
+        ref: "main",
+      });
+    const sources = { "src/hello.route.ts": "export default 1;\n" };
+
+    await expect(
+      install({
+        ...sources,
+        "extension.json": JSON.stringify(module),
+        "plans/default.json": plan("/steal"),
+      }),
+    ).rejects.toMatchObject({
+      problem: "invalid_extension",
+      message: expect.stringContaining("permissions.routes does not name GET /steal"),
+    });
+    expect(
+      await install({
+        ...sources,
+        "extension.json": JSON.stringify(module),
+        "plans/default.json": plan("/hello"),
+      }),
+    ).toMatchObject({ id: "alice--hello" });
+    await expect(
+      install({
+        ...sources,
+        "extension.json": JSON.stringify({
+          ...module,
+          dependencies: { "neithly-com/basic-auth": "^1" },
+        }),
+        "plans/default.json": plan("/hello"),
+      }),
+    ).rejects.toMatchObject({
+      problem: "invalid_extension",
+      message: expect.stringContaining("cannot depend on each other"),
+    });
+  });
+
   it("offers the latest earlier version a tool too old for the latest accepts, if any", async () => {
     const module = (version: string, nocode?: string) =>
       JSON.stringify({
@@ -487,6 +554,41 @@ describe("the extensions of the instance", () => {
     expect(existsSync(join(installed, "alice--django"))).toBe(false);
     // Its tools go with it, unless another extension names them.
     expect(executor.prunes).toBe(1);
+  });
+
+  it("refuses to remove a module that a branch of a project has, and says where (E6)", async () => {
+    const installed = temporary();
+    const module = {
+      manifest: 2,
+      kind: "module",
+      id: "alice/hello",
+      name: "Hello",
+      version: "1.0.0",
+      targets: ["nestjs"],
+    };
+    const { gitHub } = github({ "extension.json": JSON.stringify(module) });
+    const projects = {
+      "alice--hello": [{ projectId: "p1", projectName: "Boutique", branches: ["dev", "staging"] }],
+    };
+    const { extensions, store } = service(gitHub, installed, {}, undefined, projects);
+    await extensions.install({ repository: "alice/extensions", folder: "", ref: "main" });
+
+    const refused = await extensions.remove("alice--hello").catch((error: Error) => error);
+    expect(refused).toMatchObject({ problem: "in_use" });
+    expect((refused as Error).message).toBe(
+      "Hello is added to Boutique (dev, staging): remove it there first",
+    );
+    // A project the person does not reach holds it too, and is not named to them.
+    const hidden = await extensions
+      .remove("alice--hello", new Set())
+      .catch((error: Error) => error);
+    expect((hidden as Error).message).toMatch(/others in projects you are not assigned to/);
+    expect((hidden as Error).message).not.toContain("Boutique");
+    expect(store.find("alice--hello")).toBeDefined();
+
+    const free = service(gitHub, installed);
+    await free.extensions.remove("alice--hello");
+    expect(free.store.find("alice--hello")).toBeUndefined();
   });
 
   it("removes and installs all the same when the executor cannot remove the tools", async () => {
