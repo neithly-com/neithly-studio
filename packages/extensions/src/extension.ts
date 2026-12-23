@@ -316,6 +316,24 @@ export const extensionSchema = z.unknown().transform((manifest, context) => {
     });
     return z.NEVER;
   }
+  // An unknown key of a manifest is left out when it is read: one that promises something the
+  // tool does not do would be dropped without a word (E8). Extensions do not depend on each other.
+  for (const key of ["dependencies", "requires"]) {
+    if (
+      typeof manifest === "object" &&
+      manifest !== null &&
+      key in manifest &&
+      version !== undefined
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message:
+          "Extensions cannot depend on each other in this version: remove it, and have the extension carry what it needs",
+      });
+      return z.NEVER;
+    }
+  }
   // Read by the version it says, so that its issues are those of that version, not of a union.
   const read =
     version === undefined
