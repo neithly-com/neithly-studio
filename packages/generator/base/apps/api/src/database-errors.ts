@@ -106,9 +106,8 @@ function loggedError(error: DrizzleQueryError): Error {
   const message = String(cause["code"]).startsWith("22")
     ? said.replace(/"[\s\S]*"/, '"[redacted]"')
     : said;
-  const frames = String(cause["stack"] ?? "")
-    .split("\n")
-    .filter((line) => /^\s+at /.test(line));
+  const stack = typeof cause["stack"] === "string" ? cause["stack"] : "";
+  const frames = stack.split("\n").filter((line) => /^\s+at /.test(line));
   const logged = Object.assign(new Error(message), { query: error.query });
   logged.stack = [`Error: ${message}`, ...frames].join("\n");
   for (const name of NAMES) {
