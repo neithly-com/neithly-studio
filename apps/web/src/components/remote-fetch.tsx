@@ -33,20 +33,20 @@ export function useFetchRemote(projectId: string) {
   const state = useRemoteState(projectId);
   const [fetching, setFetching] = useState(false);
 
+  // Everything read of the repository may have changed: its branches, its files, its tree. The key
+  // of the summary is a prefix of none of them, so a predicate on the path, as the changes dialog.
+  const refreshRepository = () =>
+    void queryClient.invalidateQueries({
+      predicate: (query) =>
+        typeof query.queryKey[0] === "string" &&
+        query.queryKey[0].includes(`/projects/${projectId}/repository`),
+    });
+
   const recover = async (head: string) => {
     hideToast("remote-kept");
     try {
       const made = await recoverKeptHistory(projectId, { head });
-      // (the key of the summary is a prefix of none of them: a predicate, as the changes dialog does)
-      void queryClient.invalidateQueries({
-        predicate: (query) => {
-          console.log("KEY", JSON.stringify(query.queryKey), query.getObserversCount());
-          return (
-            typeof query.queryKey[0] === "string" &&
-            query.queryKey[0].includes(`/projects/${projectId}/repository`)
-          );
-        },
-      });
+      refreshRepository();
       await state.refetch();
       showToast("remote-kept", {
         text: t("branch.recovered", { name: made.name }),
@@ -73,13 +73,7 @@ export function useFetchRemote(projectId: string) {
         getGetRepositoryQueryKey(projectId),
         await fetchRepository(projectId),
       );
-      // The files and branches under it changed too: the tree must not show what the fetch took.
-      // The key of the summary is a prefix of none of them: a predicate, as the changes dialog has.
-      void queryClient.invalidateQueries({
-        predicate: (query) =>
-          typeof query.queryKey[0] === "string" &&
-          query.queryKey[0].includes(`/projects/${projectId}/repository`),
-      });
+      refreshRepository();
       void queryClient.invalidateQueries({
         queryKey: getReadRepositoryConnectionQueryKey(projectId),
       });
