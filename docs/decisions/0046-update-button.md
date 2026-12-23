@@ -17,7 +17,8 @@ hold it.
   offers no button and the instance is updated as before. It has no dependency, speaks to the Docker
   Engine over its socket, and listens on a private network.
 - **Only an Admin triggers it.** The API checks the role (ADR 0039) and calls the updater with a
-  shared secret (`UPDATER_SECRET`, at least 16 characters, bearer). The updater trusts that call and
+  shared secret (`UPDATER_SECRET`, at least 16 characters, bearer). Only `GET /health` wants none: the
+  image's health check asks it when the tool's port does not answer, as in the updater's container. The updater trusts that call and
   nothing else; it is never published to the internet.
 - **The update**, in this order:
   1. pull the image the container was made from: if it is the one that runs, stop there, the tool

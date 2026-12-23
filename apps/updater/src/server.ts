@@ -20,7 +20,7 @@ function send(response: ServerResponse, status: number, body: unknown) {
 /**
  * What the API of the tool calls (ADR 0046): `GET /status`, and `POST /update`, which starts an
  * update and answers at once. Both want the secret of the updater as a bearer token; the API
- * decides who may ask, and says so (an Admin).
+ * decides who may ask, and says so (an Admin). `GET /health` wants none: it is Docker's check.
  */
 export function updaterServer(secret: string, updating: Updating, now = () => new Date()): Server {
   let status: Status = { state: "idle" };
@@ -56,6 +56,10 @@ export function updaterServer(secret: string, updating: Updating, now = () => ne
   if (updating.resume) launch((report) => updating.resume!(report));
 
   return createServer((request, response) => {
+    if (request.method === "GET" && request.url === "/health") {
+      send(response, 200, { status: "ok" });
+      return;
+    }
     if (!authorized(request)) {
       send(response, 401, { error: "unauthorized" });
       return;
