@@ -41,6 +41,21 @@ const sourceSchema = z.object({
 });
 export type ExtensionSource = z.infer<typeof sourceSchema>;
 
+/** The official repository under the name it had, which the sources written before still hold. */
+const OLD_REPOSITORIES: Record<string, string> = {
+  "neithly-com/nocode-platform-extensions": "neithly-com/neithly-studio-extensions",
+};
+
+const current = (repository: string) => {
+  const name = repository.toLowerCase();
+  return OLD_REPOSITORIES[name] ?? name;
+};
+
+/** Whether two `owner/name` are one repository: GitHub ignores their case, and follows a rename. */
+export function sameRepository(left: string, right: string): boolean {
+  return current(left) === current(right);
+}
+
 /**
  * The extensions of an instance (ADR 0036): those imported into `dir`, one folder each, beside the
  * file that says where it came from. The tool itself ships none: an extension, the official ones

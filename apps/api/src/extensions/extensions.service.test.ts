@@ -63,24 +63,25 @@ function archive(files: Record<string, string | { link: string }>) {
   return readFileSync(join(dir, "a.tar.gz"));
 }
 
-/** GitHub as a repository `alice/extensions` with `tags`, whose every ref is at COMMIT. */
+/** GitHub as a repository, `alice/extensions` if not told, with `tags`, whose every ref is at COMMIT. */
 function github(
   files: Record<string, string | { link: string }>,
   tags = ["v1.0.0", "v0.9.0"],
   /** The files of earlier tags, read one by one: a tag maps a path to its text. */
   earlier: Record<string, Record<string, string>> = {},
+  repository = "alice/extensions",
 ) {
   const asked: string[] = [];
   const bytes = archive(files);
   const get: Fetch = async (url) => {
     asked.push(url);
-    if (!url.includes("alice/extensions")) return new Response("", { status: 404 });
+    if (!url.includes(repository)) return new Response("", { status: 404 });
     const content = /\/contents\/(.+)\?ref=(.+)$/.exec(url);
     if (content) {
       const text = earlier[decodeURIComponent(content[2]!)]?.[decodeURIComponent(content[1]!)];
       return text === undefined ? new Response("", { status: 404 }) : new Response(text);
     }
-    if (url.endsWith("/repos/alice/extensions")) return Response.json({ default_branch: "main" });
+    if (url.endsWith(`/repos/${repository}`)) return Response.json({ default_branch: "main" });
     if (url.includes("/tags")) return Response.json(tags.map((name) => ({ name })));
     if (url.includes("/commits/")) {
       return url.endsWith("/nope") ? new Response("", { status: 422 }) : new Response(COMMIT);
@@ -150,7 +151,7 @@ describe("the extensions of the instance", () => {
       expect.objectContaining({
         id: "neithly-com--fastapi",
         tier: "official",
-        source: expect.objectContaining({ repository: "neithly-com/nocode-platform-extensions" }),
+        source: expect.objectContaining({ repository: "neithly-com/neithly-studio-extensions" }),
         model: true,
         tools: [{ name: "uv", version: "0.14.0" }],
         uses: [use],
@@ -225,6 +226,20 @@ describe("the extensions of the instance", () => {
       ).extensions.install({ repository: "alice/extensions", folder: "", ref: "main" });
     await install("1.0.0");
     expect((await install("1.1.0")).version).toBe("1.1.0");
+  });
+
+  it("updates one installed under the former name of the official repository", async () => {
+    const installed = temporary();
+    const install = (repository: string, version: string) =>
+      service(
+        github({ "extension.json": JSON.stringify(django(version)) }, undefined, {}, repository)
+          .gitHub,
+        installed,
+      ).extensions.install({ repository, folder: "", ref: "main" });
+    await install("neithly-com/nocode-platform-extensions", "1.0.0");
+    const updated = await install("neithly-com/neithly-studio-extensions", "1.1.0");
+    expect(updated.version).toBe("1.1.0");
+    expect(updated.source.repository).toBe("neithly-com/neithly-studio-extensions");
   });
 
   it("updates one imported before the key was its folder name in the folder it is in, so that the update is the one read", async () => {

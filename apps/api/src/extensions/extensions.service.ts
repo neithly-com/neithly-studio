@@ -21,6 +21,7 @@ import {
   ExtensionStore,
   type InstalledExtension,
   SOURCE_FILE,
+  sameRepository,
 } from "@repo/extensions/store";
 import type { ExtensionItem, InstallExtension } from "@repo/schemas";
 import { asc, eq, inArray } from "drizzle-orm";
@@ -275,7 +276,7 @@ export class ExtensionsService {
       }
     }
     const known = this.store.find(extension.key);
-    if (known && known.source.repository !== repository) {
+    if (known && !sameRepository(known.source.repository, repository)) {
       return {
         ok: false,
         problem: "id_taken",
