@@ -102,13 +102,25 @@ export class AccountsService {
     return { account, token: await this.openSession(account.id, userAgent) };
   }
 
+  /**
+   * Signs in with a password. Failures are counted so that guessing stays slow, and so that a
+   * stranger who fails on purpose never keeps the owner out: a browser that signed in before
+   * (`known`, see known-device.ts) is not held by the failures of the others, only by its own,
+   * which only a holder of its cookie can make. Everyone else waits after 5 failures of their
+   * client, and after 50 of any client (a guesser changes client).
+   */
   async signIn(
     { email, password }: z.output<typeof signInSchema>,
     userAgent?: string | null,
     client = "",
+    isKnown: (account: { id: string; passwordHash: string }) => boolean = () => false,
   ) {
-    const own = `${client} ${email}`;
-    const wait = Math.max(this.limit.waitFor(own), this.limit.waitFor(email, MAX_FAILURES_OF_ALL));
+    const [row] = await this.db.select().from(accountsTable).where(eq(accountsTable.email, email));
+    const known = row !== undefined && isKnown(row);
+    const own = known ? `device ${row.id}` : `${client} ${email}`;
+    const wait = known
+      ? this.limit.waitFor(own)
+      : Math.max(this.limit.waitFor(own), this.limit.waitFor(email, MAX_FAILURES_OF_ALL));
     if (wait > 0) {
       throw refuse.tooMany(
         "too_many_sign_ins",
@@ -116,17 +128,20 @@ export class AccountsService {
         { minutes: Math.ceil(wait / 60_000) },
       );
     }
-    const [row] = await this.db.select().from(accountsTable).where(eq(accountsTable.email, email));
     const right = await verifyPassword(password, row?.passwordHash ?? (await noAccountHashOf()));
     if (!row || !right) {
       this.limit.failed(own);
-      this.limit.failed(email);
+      if (!known) this.limit.failed(email);
       if (row)
         await this.log.note({ accountId: row.id, email, kind: "sign_in_refused", userAgent });
       throw new WrongSignIn();
     }
     this.limit.succeeded(own);
-    return { account: accountOf(row), token: await this.openSession(row.id, userAgent) };
+    return {
+      account: accountOf(row),
+      token: await this.openSession(row.id, userAgent),
+      device: { id: row.id, passwordHash: row.passwordHash },
+    };
   }
 
   /**
