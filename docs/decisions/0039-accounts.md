@@ -68,9 +68,9 @@ is who, and what each may do.
   `X-Forwarded-Proto` as for passkeys. An account made by an invitation takes the primary
   _verified_ address of GitHub (none: refused, the invitation is kept), and has no password
   (`none`, which no password matches): unlinking it needs a passkey first, or it locks out.
-- **Failed sign-ins are counted by address**, in memory: after 5 in 15 minutes the address waits.
-  The tool is one process (ADR 0021); a restart gives a guesser 5 more tries, not a way in. An
-  unknown address costs the same scrypt as a wrong password, and gets the same answer.
+- **Failed sign-ins are counted by address**, in memory (revised below: for each client of an
+  address). The tool is one process (ADR 0021); a restart gives a guesser more tries, not a way in.
+  An unknown address costs the same scrypt as a wrong password, and gets the same answer.
 
 ## Consequences
 
@@ -86,3 +86,16 @@ is who, and what each may do.
   commit, merge and settled conflict made from the console with the account of the request, and
   ignores any `author` in a body. A request with no account (an installation that has none yet) is
   signed by the tool itself (`PLATFORM_AUTHOR`).
+
+## Revision of 23 December 2026: failed sign-ins are counted for each client
+
+Counted by address alone, five wrong passwords from anyone made the owner of the address wait, an
+admin included.
+
+- **A client waits after 5 failures for an address in 15 minutes; every client waits after 50** for
+  that address, so that a guesser who changes client is stopped still.
+- The client is the address the request comes from. From this machine, that is Caddy (ADR 0021),
+  and the client is the one it adds last to `X-Forwarded-For`.
+- Behind another proxy or a tunnel in front of the tool, Caddy sees that one only: every visitor is
+  then one client, and the limit is that of 5 failures, as before. Naming the proxies Caddy trusts
+  would lift it; no setting does yet.

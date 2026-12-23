@@ -18,7 +18,7 @@ An admin opens **People** in the sidebar. Each person has a role:
 - **Admin** sees every project, creates them, and manages the people. At least one admin who can sign in always remains.
 - **Developer** edits the code, deploys and acts on the runs of their projects.
 - **Reader** reads their projects and changes nothing: the pages show all they hold, marked **Read only** at
-  the top, without the buttons that write.
+  the top, without the buttons that write. The data of a private column is not given to them.
 
 A developer or a reader sees only the projects an admin gives them: the others are nowhere in their
 console. Only an admin creates a project, and only an admin imports, updates or uninstalls an extension:

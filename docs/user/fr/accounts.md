@@ -18,7 +18,8 @@ Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a
 - **Administrateur** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins qui peut se connecter.
 - **Développeur** modifie le code, déploie et agit sur les runs de ses projets.
 - **Lecteur** lit ses projets et ne change rien : les pages montrent tout ce qu'elles contiennent, avec la
-  mention **Lecture seule** en haut, sans les boutons qui écrivent.
+  mention **Lecture seule** en haut, sans les boutons qui écrivent. Les données d'une colonne privée ne lui sont
+  pas données.
 
 Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui donne : les autres ne sont nulle
 part dans sa console. Seul un administrateur crée un projet, et seul un administrateur importe, met à jour ou

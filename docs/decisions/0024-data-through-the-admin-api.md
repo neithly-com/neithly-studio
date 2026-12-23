@@ -94,8 +94,9 @@ and come with stage 10 of the roadmap.
 - **Private columns (revision 23, `tables.private`).** The code marks a column with
   `privateColumn(text().notNull())`, a function around the builder (a builder takes no method, and
   `private` is a reserved word). The admin API says `private: true` on it; the console starts it
-  hidden (the column layout's default), and its panel of the columns shows it. Display only: no
-  value is withheld by the API, which stays a read of the data under its admin key. The drawer of a
+  hidden (the column layout's default), and its panel of the columns shows it. The
+  project's admin API gives every value under its key; since 23 December 2026 the tool withholds
+  them from its readers, with any sort or filter on such a column. The drawer of a
   related row leaves private columns out. The element index reads `privateColumn(…)` as the column
   it wraps, and the edits of the form work inside the call.
 - **Grouped filters (revision 24, `rows.groups`).** An item of the `filter` list is a filter or a

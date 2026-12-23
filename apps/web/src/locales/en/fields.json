@@ -264,6 +264,6 @@
     "notWithList": "not with a list",
     "notWithUnique": "not with Unique",
     "label": "Options",
-    "privateHint": "The console hides it by default; the Columns panel shows it. Nothing is withheld by the API."
+    "privateHint": "The console hides it by default; the Columns panel shows it. A reader of the tool gets none of it."
   }
 }

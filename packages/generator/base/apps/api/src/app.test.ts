@@ -8,6 +8,7 @@ import {
   Global,
   type INestApplication,
   Module,
+  Req,
   SerializeOptions,
   type Type,
 } from "@nestjs/common";
@@ -32,6 +33,11 @@ const declared = z.object({ id: z.string() }).meta({ id: "ProbeDeclared" });
 /** A route with a parameter written before a literal one, as workflows sorted by id can be. */
 @Controller("probe")
 class RouteProbeController {
+  @Get("caller/address")
+  probeCaller(@Req() caller: { ip?: string }) {
+    return { ip: caller.ip };
+  }
+
   @Get(":id")
   probeById() {
     return { route: "by id" };
@@ -109,6 +115,15 @@ describe("API", () => {
     const { body } = await request(app.getHttpServer()).get("/probe/latest").expect(200);
 
     expect(body).toEqual({ route: "latest" });
+  });
+
+  it("takes the caller a proxy of the private network names, for its rate limits", async () => {
+    const { body } = await request(app.getHttpServer())
+      .get("/probe/caller/address")
+      .set("X-Forwarded-For", "192.0.2.7")
+      .expect(200);
+
+    expect(body).toEqual({ ip: "192.0.2.7" });
   });
 
   // What the guide asks of a route written by hand (« Who can call a route »).

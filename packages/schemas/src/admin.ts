@@ -676,6 +676,15 @@ export function filtersUseGroups(text: string | undefined) {
   return parsedFilters(text)?.some((node) => "all" in node || "any" in node) ?? false;
 }
 
+/** The columns a list of filters in JSON reads, those of its groups included. */
+export function filteredColumns(text: string | undefined) {
+  const columns = (nodes: readonly RowFilterNode[]): string[] =>
+    nodes.flatMap((node) =>
+      "all" in node ? columns(node.all) : "any" in node ? columns(node.any) : [node.column],
+    );
+  return columns(parsedFilters(text) ?? []);
+}
+
 /** Revision 6: what the platform asks of a page of rows, which it relays as it is. */
 export const rowsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_ROWS).optional(),

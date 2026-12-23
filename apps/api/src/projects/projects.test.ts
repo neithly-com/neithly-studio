@@ -3238,6 +3238,34 @@ describe("the projects of the platform and their environments", () => {
       expect(received).toEqual([]);
     });
 
+    it("never gives a reader what a private column holds, nor sorts or filters on it", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      const status = tables.tables[0]!.columns[2]!;
+      status.private = true;
+      onTestFinished(() => void delete status.private);
+      const read = vi
+        .spyOn(app.get(SessionReader), "read")
+        .mockResolvedValue({ ...TEST_ACCOUNT, role: "reader" });
+      onTestFinished(() => read.mockRestore());
+      const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+      onTestFinished(() => assigned.mockRestore());
+      rows.rows[0]!.status = "paid";
+      onTestFinished(() => void delete rows.rows[0]!.status);
+
+      const page = await api().get(orders).expect(200);
+      expect(page.body.rows).toEqual([{ id: RUN, product_id: null }]);
+      for (const query of [
+        "sort=status",
+        `filter=${encodeURIComponent(JSON.stringify([{ any: [{ column: "status", op: "eq", value: "paid" }] }]))}`,
+      ]) {
+        const refused = await api().get(`${orders}?${query}`).expect(403);
+        expect(refused.body.problem).toBe("private_column");
+      }
+    });
+
     it("relays a row added, changed or deleted, its body as it is, each sent once", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },

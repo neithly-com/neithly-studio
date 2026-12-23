@@ -28,7 +28,7 @@ Les valeurs d'un nœud proposent alors `currentUser.id`, `currentUser.name` et `
 
 **Rôles**, à côté d'**Accès**, dit quels rôles la route accepte. Tapez un nouveau rôle pour le créer. Avec **Tous**, toute personne connectée peut appeler ; sinon, une personne qui a un autre rôle, ou aucun, reçoit un 403.
 
-Une personne a un seul rôle au plus, et aucun à son premier appel.
+Une personne a un seul rôle au plus, et aucun à son premier appel. Quand la méthode de connexion laisse n’importe qui s’inscrire, **Tous** est ouvert à tous ces comptes : donnez des rôles à une route réservée à vos utilisateurs.
 
 ## L'essayer dans le mode test
 

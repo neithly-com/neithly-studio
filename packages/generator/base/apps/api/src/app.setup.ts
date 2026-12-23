@@ -51,6 +51,10 @@ export function configureApp(app: INestApplication) {
   // failed migration stopped the API without a word: Dev showed only its exit code (test of
   // 2026-12-14, J33). Nest's own lines of the start, kept back for this logger, are written now.
   app.flushLogs();
+  // Behind a proxy of this machine or of its private network, the caller is the one the proxy
+  // names: else every visitor shares one address, and one rate limit. A caller that reaches the
+  // app from a public address is taken for itself, whatever it claims.
+  app.getHttpAdapter().getInstance().set("trust proxy", "loopback, linklocal, uniquelocal");
   const development = app.get<ApiEnv>(ENV).NODE_ENV !== "production";
   // Before every other rule: the console of the platform reads Local from a browser.
   if (development) app.use(localCors);

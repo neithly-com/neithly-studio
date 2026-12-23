@@ -185,7 +185,8 @@ export function stepInfo(): StepInfo {
 /** What a key that says a secret shows in the journal. */
 export const MASK = "••••";
 
-const SECRET = /token|password|passwd|secret|api[-_]?key|authorization|cookie/i;
+export const SECRET_KEYS = "token|password|passwd|secret|api[-_]?key|authorization|cookie";
+const SECRET = new RegExp(SECRET_KEYS, "i");
 
 const ADDRESS = /^https?:\/\//i;
 

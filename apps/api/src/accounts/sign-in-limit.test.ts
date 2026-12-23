@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FAILURE_WINDOW_MS, MAX_FAILURES, SignInLimit } from "#src/accounts/sign-in-limit";
+import {
+  clientOf,
+  FAILURE_WINDOW_MS,
+  MAX_FAILURES,
+  SignInLimit,
+} from "#src/accounts/sign-in-limit";
 
 describe("SignInLimit", () => {
   it(`lets an address try ${MAX_FAILURES} times, then makes it wait the end of the window`, () => {
@@ -23,5 +28,19 @@ describe("SignInLimit", () => {
     limit.succeeded("a@b.c");
     limit.failed("a@b.c");
     expect(limit.waitFor("a@b.c")).toBe(0);
+  });
+});
+
+describe("clientOf", () => {
+  const from = (remoteAddress: string, forwarded?: string) =>
+    clientOf({
+      headers: forwarded === undefined ? {} : { "x-forwarded-for": forwarded },
+      socket: { remoteAddress } as never,
+    });
+
+  it("reads what the proxy of this machine added last, and nothing another client says", () => {
+    expect(from("127.0.0.1", "10.0.0.1, 192.0.2.7")).toBe("192.0.2.7");
+    expect(from("::1")).toBe("::1");
+    expect(from("203.0.113.9", "192.0.2.7")).toBe("203.0.113.9");
   });
 });
