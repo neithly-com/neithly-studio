@@ -208,3 +208,41 @@ export async function gateOnChecks(
         : `The checks were still running: get_job ${result.jobId}`,
   };
 }
+
+const EDITOR_READ_LIMIT = 100;
+
+/**
+ * The problems the editor shows in the TypeScript files a commit or a merge brings, and only
+ * those: the errors of a file nobody touched are not the author's to fix, so they never stop
+ * anything. The checks of the project do not see them (the rule about an effect outside a step is
+ * the editor's own), so the gate reads them here. `committed` reads the files of the branch, not
+ * its drafts.
+ */
+export async function editorProblemsOf(
+  api: Api,
+  project: string,
+  branch: string,
+  paths: string[],
+  { committed }: { committed: boolean },
+) {
+  const errors: ReturnType<typeof problemsOf> extends (infer P)[]
+    ? (P & { path: string })[]
+    : never = [];
+  const warnings: typeof errors = [];
+  for (const path of paths.filter((one) => one.endsWith(".ts")).slice(0, EDITOR_READ_LIMIT)) {
+    let text: string | undefined;
+    if (committed) {
+      const file = await orMissing<FileRead>(
+        api.get(`${repository(project)}/file`, { branch, path }),
+      );
+      text = file && file.encoding === "utf-8" ? (file.content ?? undefined) : undefined;
+    } else {
+      text = (await readShown(api, project, branch, path))?.text;
+    }
+    if (text === undefined) continue;
+    for (const problem of problemsOf(path, text)) {
+      (problem.severity === "error" ? errors : warnings).push({ path, ...problem });
+    }
+  }
+  return { errors, warnings };
+}
