@@ -36,7 +36,7 @@ L'outil construit la branche `dev` et fait tourner chaque API avec une base de d
 | Données               | Des données de test, que vous pouvez remettre à zéro                                                                                                                          |
 | Plusieurs personnes   | Un seul Dev par projet, partagé : ce que l'une déploie, les autres le voient. Pour essayer seul·e, utilisez votre Local                                                       |
 
-Dev continue de répondre avec le code d'avant un déploiement en échec. La vue d'ensemble du projet le dit en orange, **Déploiement en échec**, avec le commit qu'il fait tourner et celui qui a échoué, au lieu de « Répond ».
+Dev continue de répondre avec le code d'avant un déploiement en échec. La vue d'ensemble du projet le dit en orange, **Déploiement en échec**, avec le commit qu'il fait tourner et celui qui a échoué, au lieu de « Répond ». Il en va de même pour une application dont la base ou la file d'attente est coupée : elle répond à son API d'administration avec ce qu'elle garde en mémoire, donc l'outil lit aussi son `/health`, et dit que l'application est en échec en nommant la dépendance coupée.
 
 ### Variables de Dev
 
