@@ -36,5 +36,5 @@ Dans le menu de votre nom, en bas de la barre latérale :
 | **Se déconnecter** | Termine votre session                                                                                                                                                  |
 
 Changer votre mot de passe ou votre adresse, ou supprimer votre compte, redemande votre mot de passe
-actuel. Mot de passe oublié ? Demandez à un administrateur : dans **Personnes**, il vous fait un lien
+actuel. Mot de passe oublié ? Demandez à un administrateur : dans **Administration**, onglet **Personnes**, il vous fait un lien
 qui ne sert qu'une fois, pendant une heure.

@@ -526,7 +526,7 @@ describe("what an admin does to a person", () => {
         }),
       ),
     );
-    const screen = await renderApp("/people");
+    const screen = await renderApp("/people?tab=activity");
     await expect.element(screen.getByText(/Compte désactivé/)).toBeVisible();
     await expect.element(screen.getByText(/par Ada Lovelace/)).toBeVisible();
   });

@@ -106,6 +106,19 @@ describe("the people page", () => {
     expect(ada.getByRole("button").elements()).toHaveLength(0);
   });
 
+  it("keeps the activity on its own tab, and the invite button on the people tab", async () => {
+    people();
+    const screen = await renderApp("/people");
+    await expect.element(screen.getByRole("tab", { name: "Personnes" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Inviter quelqu'un" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Activité" }).elements()).toHaveLength(0);
+
+    await screen.getByRole("tab", { name: "Activité" }).click();
+    await expect.element(screen.getByText("Rien pour l'instant.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Inviter quelqu'un" }).elements()).toHaveLength(0);
+    await expect.poll(() => screen.router.state.location.search).toEqual({ tab: "activity" });
+  });
+
   it("warns of a person who has no project", async () => {
     people({ grace: { ...GRACE, projectIds: [] } });
     const screen = await renderApp("/people");

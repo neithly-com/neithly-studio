@@ -203,7 +203,7 @@
   },
   "danger": {
     "title": "Supprimer le compte",
-    "onlyAdmin": "Vous êtes le seul administrateur à pouvoir vous connecter, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Personnes</people>.",
+    "onlyAdmin": "Vous êtes le seul administrateur à pouvoir vous connecter, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Administration</people>.",
     "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste.",
     "button": "Supprimer mon compte",
     "dialogTitle": "Supprimer votre compte ?",
