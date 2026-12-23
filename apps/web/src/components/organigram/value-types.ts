@@ -72,6 +72,37 @@ export const holdsMoment = (value: ValueType) =>
   (value.type === "date" ||
     (value.type === "text" && (value.format === "date" || value.format === "datetime")));
 
+/**
+ * Whether a value the schema of the input describes (a field, or the input whole) can be given to
+ * a value of `expected` as it is, or once `new Date(…)` is put around it (H2). Certain, unlike
+ * {@link fitsType}, which goes by the name TypeScript gives: a field of the input has its type
+ * written by its own schema, so one that does not fit is refused, where a name of another type is
+ * only greyed. A field whose code is not read (`code`) and a field with nothing expected of it fit.
+ */
+export function valueFits(held: ValueType, expected: ValueType | undefined): boolean {
+  if (!expected || held.type === "code" || expected.type === "code") return true;
+  if (Boolean(held.array) !== Boolean(expected.array)) return false;
+  switch (expected.type) {
+    case "date":
+      return holdsMoment(held);
+    case "text":
+      // A union of texts is a text; a Date is not one, and neither is a number.
+      return held.type === "text" || held.type === "enum";
+    case "number":
+    case "boolean":
+      return held.type === expected.type;
+    case "enum":
+      if (held.type !== "enum") return false;
+      return (
+        held.values === undefined ||
+        expected.values === undefined ||
+        held.values.every((one) => expected.values?.includes(one))
+      );
+    case "object":
+      return held.type === "object";
+  }
+}
+
 /** A text of TypeScript written without an escape: `"paid"`, `'paid'`. */
 const LITERAL = /^\s*(?:"([^"\\n]*)"|'([^'\\n]*)')\s*$/;
 
