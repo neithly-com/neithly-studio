@@ -46,3 +46,44 @@ export function installDue(
 export function countable<T extends { message: string }>(errors: readonly T[], due: boolean): T[] {
   return due ? errors.filter((error) => !isMissingModule(error.message)) : [...errors];
 }
+
+/**
+ * A `tsconfig*.json`: what TypeScript reads to know how a folder is made. Not `package.json`: one
+ * drafted alone (a package added to an application that exists) leaves the rest as it was read.
+ */
+const CONFIG_FILES = /(?:^|\/)tsconfig[^/]*\.json$/;
+
+/**
+ * Whether TypeScript reads a file without the configuration of its folder (H1). Nothing sends a
+ * draft of `tsconfig` to it, it reads the committed ones: a file under a
+ * configuration that is still a new draft (a new project, a new application) is checked with
+ * none, so « #src » paths, Node types and decorators all fail, with errors no code has.
+ */
+export function unreadConfig(path: string, drafts: readonly { path: string; kind: string }[]) {
+  return drafts.some((draft) => {
+    if (draft.kind !== "added" || !CONFIG_FILES.test(draft.path)) return false;
+    const folder = draft.path.slice(0, Math.max(0, draft.path.lastIndexOf("/")));
+    return folder === "" || path.startsWith(`${folder}/`);
+  });
+}
+
+/**
+ * Whether the errors of a file are left out entirely: the packages are not installed (or are being
+ * installed), or its configuration is a draft TypeScript does not read. Whatever it says then is
+ * what the missing install or configuration causes, not the code. Once both are there, every error
+ * is counted, and drawn.
+ */
+export function silenced(
+  path: string,
+  status: LanguageServerStatus,
+  drafts: readonly { path: string; kind: string }[],
+  installRunning = false,
+) {
+  return (
+    installRunning ||
+    status === "not-installed" ||
+    status === "installing" ||
+    status === "install-failed" ||
+    unreadConfig(path, drafts)
+  );
+}

@@ -495,6 +495,25 @@ describe("the language server in the editor", () => {
       release();
     });
 
+    // H1: a new project has no configuration TypeScript reads before its first commit: « #src »
+    // paths and Node types fail, 181 errors on a project whose checks pass. A real error shows
+    // once the commit has brought the configuration.
+    it("counts and draws no error while the configuration of the files is a draft", async () => {
+      const release = heldEvent(["tsconfig.json"]);
+      const screen = await renderApp(page);
+
+      await expect.element(screen.getByRole("treeitem", { name: /^main\.ts/ })).toBeVisible();
+      await expect
+        .poll(() => received.some((m) => m.method === "textDocument/diagnostic" && asksMain(m)))
+        .toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await expect
+        .element(screen.getByRole("button", { name: /erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      expect(document.querySelectorAll(".cm-lintRange-error")).toHaveLength(0);
+      release();
+    });
+
     it("counts again the errors of a file left since", async () => {
       const release = heldEvent();
       const screen = await renderApp(page);
