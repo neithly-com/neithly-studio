@@ -155,8 +155,8 @@ autre refus, comme un 404 ou un 422, aurait la même réponse.
 ## Ce qui arrête une boucle sans fin
 
 Un run s’arrête, en échec, après **10 000 étapes** : une boucle dont la condition reste vraie finit
-là. Une chaîne de **20 événements** est la plus longue : un workflow qui émet l’événement qui le
-lance est arrêté au 21e, et son run le dit. Ce qui était déjà écrit le reste, sauf pour le bloc
+là. Une chaîne de **20** événements et lancements est la plus longue : un workflow qui émet
+l’événement qui le lance, ou qui se lance lui-même, est arrêté là, et son run le dit. Ce qui était déjà écrit le reste, sauf pour le bloc
 **Transaction** où la limite est atteinte. Un workflow qui a besoin de plus indique `maxSteps` ou
 `maxEventChain` dans son code, dans `@Workflow`.
 

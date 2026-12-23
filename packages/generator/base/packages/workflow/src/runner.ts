@@ -479,19 +479,24 @@ class DurableContext implements EngineContext {
     this.execution.done += 1;
   }
 
+  /** The workflows whose runs led to this one, read once: nothing changes them afterwards. */
+  private async chain(db: WorkflowDb = this.store.db) {
+    const { execution, store, runId } = this;
+    return (execution.chain ??= await engineCall(execution, () =>
+      store.eventChainOf(db, runId, execution.maxEventChain),
+    ));
+  }
+
   /** Refuses the emission that would start a run past the longest chain of events allowed. */
   private async assertChain(event: string, db: WorkflowDb = this.store.db) {
-    const { execution, store, runId } = this;
+    const { execution, store } = this;
     const { maxEventChain } = execution;
-    execution.chain ??= await engineCall(execution, () =>
-      store.eventChainOf(db, runId, maxEventChain),
-    );
-    const { chain } = execution;
+    const chain = await this.chain(db);
     if (chain.length < maxEventChain) {
       return;
     }
     if (await engineCall(execution, () => store.startsRuns(db, event))) {
-      throw new EventChainTooLong(event, maxEventChain, chain);
+      throw new EventChainTooLong(`${event} was not emitted`, maxEventChain, chain);
     }
   }
 
@@ -1387,6 +1392,11 @@ class DurableContext implements EngineContext {
     }
     if (this.execution.steps.get(key)?.status === "completed") {
       return;
+    }
+    const { maxEventChain } = this.execution;
+    const chain = await this.chain();
+    if (chain.length >= maxEventChain) {
+      throw new EventChainTooLong(`${workflow} was not launched`, maxEventChain, chain);
     }
     // The idempotency key makes a replay after a crash between the two writes find the run it
     // already started instead of starting a second one.

@@ -165,3 +165,74 @@ describe("a chain of events", () => {
     expect((await t.stepOf(failed!.id, "again")).attempts).toBe(1);
   });
 });
+
+/** Launches itself, or `partner`, which launches it back: without a limit, runs without end. */
+const relaunching = (slug: string, partner = slug) =>
+  defineWorkflow({
+    slug,
+    trigger: { type: "cron" },
+    input: z.unknown(),
+    maxEventChain: 3,
+    run: async (ctx) => {
+      await ctx.step("again", () => ctx.launch(partner, {}), { attempts: 3 });
+    },
+  });
+
+describe("a chain of launches", () => {
+  it.each([
+    ["itself", [relaunching("ping")]],
+    ["each other", [relaunching("ping", "pong"), relaunching("pong", "ping")]],
+  ])("stops at the same limit, workflows launching %s (B)", async (_, workflows) => {
+    const engine = await t.engine({ workflows, roles: false });
+    await engine.trigger("ping", {});
+
+    // Bounded, so that a chain nothing stops fails the test rather than hanging it.
+    for (let turn = 0; turn < 8; turn += 1) {
+      const pending = (await t.allRuns()).filter((run) => run.status === "pending");
+      for (const run of pending) await engine.execute(run.id);
+    }
+
+    const all = await t.allRuns();
+    // The one triggered, and three launched.
+    expect(all).toHaveLength(4);
+    const [failed, ...others] = all.filter((run) => run.status === "failed");
+    expect(others).toEqual([]);
+    expect(failed?.error).toMatchObject({
+      name: "EventChainTooLong",
+      message: expect.stringContaining("was not launched"),
+    });
+    expect((await t.stepOf(failed!.id, "again")).attempts).toBe(1);
+  });
+});
+
+describe("a chain of both", () => {
+  it("counts each emission and each launch as one link (B)", async () => {
+    const listener = defineWorkflow({
+      slug: "listener",
+      trigger: { type: "event", event: ping.name },
+      input: ping.schema,
+      maxEventChain: 4,
+      run: (ctx) => ctx.launch("emitter", {}),
+    });
+    const emitter = defineWorkflow({
+      slug: "emitter",
+      trigger: { type: "cron" },
+      input: z.unknown(),
+      maxEventChain: 4,
+      run: (ctx) => ctx.emit(ping.name, {}),
+    });
+    const workflows = [listener, emitter];
+    const engine = await t.engine({ workflows, events: [ping], roles: false });
+    await engine.emit(ping.name, {});
+
+    for (let turn = 0; turn < 10; turn += 1) {
+      await engine.dispatchOnce();
+      const pending = (await t.allRuns()).filter((run) => run.status === "pending");
+      for (const run of pending) await engine.execute(run.id);
+    }
+
+    const all = await t.allRuns();
+    expect(all).toHaveLength(4);
+    expect(all.filter((run) => run.status === "failed")).toHaveLength(1);
+  });
+});

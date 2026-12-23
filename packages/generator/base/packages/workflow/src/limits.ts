@@ -18,16 +18,19 @@ export class StepLimitReached extends Error {
   }
 }
 
-/** The emission that would make the chain longer than allowed: not tried again, the same each time. */
+/**
+ * The emission or launch that would make the chain longer than allowed: not tried again, the same
+ * each time.
+ */
 export class EventChainTooLong extends Error {
   override readonly name = "EventChainTooLong";
   readonly final = true;
 
-  constructor(event: string, limit: number, workflows: readonly string[]) {
+  constructor(refused: string, limit: number, workflows: readonly string[]) {
     const shown = workflows.slice(-CHAIN_SHOWN);
     const start = workflows.length > shown.length ? "… → " : "";
     super(
-      `Event chain too long (${limit}): ${event} was not emitted, after ${start}${shown.join(" → ")}. Set maxEventChain on the workflow if it needs more.`,
+      `Chain too long (${limit}): ${refused}, after ${start}${shown.join(" → ")}. Set maxEventChain on the workflow if it needs more.`,
     );
   }
 }

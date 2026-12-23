@@ -145,8 +145,8 @@ refusal, such as 404 or 422, would get the same answer.
 ## What stops a loop without end
 
 A run stops, as failed, after **10 000 steps**: a loop whose condition stays true ends there. A chain
-of **20 events** is the longest: a workflow that emits the event that starts it is stopped at the
-21st, which its run says. What was already written stays, but for the **Transaction** block the limit
+of **20** events and launches is the longest: a workflow that emits the event that starts it, or
+launches itself, is stopped there, and its run says it. What was already written stays, but for the **Transaction** block the limit
 is reached in. A workflow that needs more says `maxSteps` or `maxEventChain` in its code, in
 `@Workflow`.
 
