@@ -236,6 +236,7 @@ class WorkflowEventsModule {}
           ),
           events: catalog.events,
           logger: new Logger("Workflows"),
+          retentionDays: env.RUN_RETENTION_DAYS,
           // What leads from a refused or failed call to its lines of the log.
           traceId: () => trace.getActiveSpan()?.spanContext().traceId,
           // The breakpoints of the test mode: in development, or where ADMIN_TEST_MODE opens it.

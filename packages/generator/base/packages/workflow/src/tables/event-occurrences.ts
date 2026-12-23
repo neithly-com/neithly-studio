@@ -33,6 +33,10 @@ export const wfEventOccurrences = wf.table(
       .where(sql`${table.dispatchedAt} is null`),
     // The emissions that arrived before their wait.
     index().on(table.eventId, table.seq),
+    // The emissions of a run, which its deletion sets to null.
+    index()
+      .on(table.sourceRunId)
+      .where(sql`${table.sourceRunId} is not null`),
     // The correlation of the waits: `payload @> match`.
     index().using("gin", table.payload),
   ],

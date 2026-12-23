@@ -43,6 +43,10 @@ export const wfSteps = wf.table(
   },
   (table) => [
     primaryKey({ columns: [table.runId, table.stepKey] }),
+    // The waits an emission released, which its deletion sets to null.
+    index()
+      .on(table.matchedOccurrenceId)
+      .where(sql`${table.matchedOccurrenceId} is not null`),
     // An emission releases one wait of a run, at most.
     uniqueIndex()
       .on(table.runId, table.matchedOccurrenceId)
