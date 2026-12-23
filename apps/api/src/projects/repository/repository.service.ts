@@ -813,9 +813,10 @@ export class RepositoryService {
   }
 
   /**
-   * Writes the first migration of a project again when the tool tried and failed, before Dev
-   * deploys `devBranch`: its build needs one, and no commit of a table may come to write it
-   * (#1154). Nothing while a job runs, once one passed, or once the branch has a migration.
+   * Writes the first migration of a project again before Dev deploys `devBranch`: its build needs
+   * one, and no commit of a table may come to write it (#1154). Nothing while a job runs, once one
+   * passed, or once the branch has a migration. With no job kept, as after a restart of the
+   * executor (#1192), only for a database in a repository the tool made.
    */
   async retryFirstMigration(projectId: string, devBranch: string) {
     const { branches, defaultBranch } = await this.executor.describeWorkspace(projectId);
@@ -823,14 +824,32 @@ export class RepositoryService {
     const branch = branches.some((known) => known.name === devBranch) ? devBranch : defaultBranch;
     const { jobs } = await this.executor.jobs(projectId, undefined, "migrations");
     const tried = jobs.filter((job) => job.branch === branch || job.branch === defaultBranch);
-    if (tried.length === 0 || tried.some((job) => job.status !== "failed")) return;
-    try {
-      await this.executor.tree(projectId, branch, "packages/db/migrations");
-      return;
-    } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
-    }
+    if (tried.some((job) => job.status !== "failed")) return;
+    if (await this.has(projectId, branch, "packages/db/migrations")) return;
+    if (tried.length === 0 && !(await this.toolMadeDatabase(projectId, branch))) return;
     await this.startFirstMigration(projectId, branch, this.token(await this.existing(projectId)));
+  }
+
+  /** Whether the branch has the database of the tool, in a repository the tool wrote. */
+  private async toolMadeDatabase(projectId: string, branch: string) {
+    if (!(await this.piecesOn(projectId, branch)).includes("database")) return false;
+    const { commit } = await this.executor.toolCode(projectId, {
+      branch,
+      email: PLATFORM_AUTHOR.email,
+      subjects: TOOL_SUBJECTS,
+    });
+    return commit !== null;
+  }
+
+  /** Whether a folder is on a branch. */
+  private async has(projectId: string, branch: string, folder: string) {
+    try {
+      await this.executor.tree(projectId, branch, folder);
+      return true;
+    } catch (error) {
+      if (error instanceof ExecutorError && error.statusCode === 404) return false;
+      throw error;
+    }
   }
 
   private startFirstMigration(projectId: string, branch: string, token: string | undefined) {

@@ -295,6 +295,15 @@ export const extensionPreviewSchema = z.object({
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),
+  /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */
+  hooks: z.array(
+    z.object({
+      at: z.string(),
+      /** The names of the extensions that run there before it, and after it. */
+      before: z.array(z.string()),
+      after: z.array(z.string()),
+    }),
+  ),
   dependencies: z.array(z.string()),
   /** Why it cannot be added as asked: nothing would be written. */
   problems: z.array(z.string()),

@@ -12,6 +12,8 @@ export const PLAN_VERSION = 1;
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+/** The name of a hook point and its version. */
+export const HOOK_POINT = /^[a-z]+(\.[a-z-]+)+@[1-9]\d*$/;
 
 /**
  * A file of the package, relative to its root: no absolute path, no `..`, no backslash. Every path
@@ -71,11 +73,11 @@ const operationSchema = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("hook"),
-    /** A named, versioned hook point of the generator base: `api.imports@1`. */
-    at: z.string().regex(/^[a-z]+(\.[a-z-]+)+@[1-9]\d*$/),
-    import: z.string().regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/),
-    /** A module of the package: `@repo/<slug>` or one of its files. */
-    from: z.string().regex(/^@repo\/[a-z][a-z0-9-]*(\/[A-Za-z0-9_./-]+)?$/),
+    /** A named, versioned hook point of the application (ADR 0076): `nestjs.imports@1`. */
+    at: z.string().regex(HOOK_POINT),
+    file: packagePath,
+    /** Among the extensions at the same point: before or after the others, else by their keys. */
+    order: z.enum(["first", "last"]).optional(),
   }),
 ]);
 export type PlanOperation = z.infer<typeof operationSchema>;
@@ -100,15 +102,15 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   provider: [".provider.ts"],
   node: [".node.ts"],
   workflow: [".workflow.ts", ".function.ts", ".event.ts"],
+  hook: [".hook.ts"],
 };
 
 /**
- * What is wrong with a plan for the extension of `slug` (its name) and `key` (its owner and its
- * name, which name its package), one line each, beyond its shape: a name without the prefix of the
- * extension, a file the plan does not copy or of the wrong suffix, a
- * hook into another package, the same table, route or variable twice.
+ * What is wrong with a plan for the extension of `slug` (its name), one line each, beyond its shape:
+ * a name without the prefix of the extension, a file the plan does not copy or of the wrong suffix,
+ * the same table, route or variable twice.
  */
-export function problemsOfPlan(plan: Plan, slug: string, key = slug): string[] {
+export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const problems: string[] = [];
   const tablePrefix = `${slug.replaceAll("-", "_")}_`;
   const envPrefix = `${slug.toUpperCase().replaceAll("-", "_")}_`;
@@ -155,13 +157,6 @@ export function problemsOfPlan(plan: Plan, slug: string, key = slug): string[] {
           `provider ${operation.kind} ${operation.name}`,
           `The provider ${operation.kind} ${operation.name}`,
         );
-        break;
-      case "hook":
-        if (operation.from !== `@repo/${key}` && !operation.from.startsWith(`@repo/${key}/`)) {
-          problems.push(
-            `${at}.from: a hook imports from the package of the extension, @repo/${key}`,
-          );
-        }
         break;
     }
   }

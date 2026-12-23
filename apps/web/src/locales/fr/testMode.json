@@ -87,6 +87,9 @@
     "hintTyped": "Va dans le chemin à la place de :{{name}} (<type/>)."
   },
   "request": {
+    "as": "En tant que",
+    "asNoOne": "Personne",
+    "asFailed": "Les personnes de cet environnement n'ont pas pu être lues.",
     "method": "Méthode",
     "path": "Chemin",
     "asIs": "Envoyé tel quel, en JSON.",

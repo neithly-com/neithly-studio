@@ -110,6 +110,8 @@ export interface TestCall<Schema extends z.ZodType> {
   /** None: a route that answers 204, of which nothing is read. */
   schema?: Schema;
   timeoutMs?: number;
+  /** What the call asks of the project beyond the test mode, which an older one would leave out. */
+  needs?: AdminFeature;
 }
 
 /**
@@ -513,9 +515,17 @@ export class AdminReader {
   async test<Schema extends z.ZodType>(
     target: AdminTarget,
     path: string,
-    { method = "GET", body, query = {}, schema, timeoutMs = this.timeoutMs }: TestCall<Schema> = {},
+    {
+      method = "GET",
+      body,
+      query = {},
+      schema,
+      timeoutMs = this.timeoutMs,
+      needs = "test",
+    }: TestCall<Schema> = {},
   ): Promise<z.output<Schema>> {
     let meta = await this.require(target, "test");
+    if (needs !== "test") await this.require(target, needs);
     if (meta.test !== true) {
       meta = await this.meta(target, { fresh: true });
     }

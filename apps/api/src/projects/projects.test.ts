@@ -523,7 +523,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people", "test.as"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -964,6 +964,7 @@ describe("the projects of the platform and their environments", () => {
         banner: null,
         bannerImageAt: null,
         iconImageAt: null,
+        lastOpened: null,
         description: "",
         tags: [],
         group: null,
@@ -9431,7 +9432,43 @@ describe("the Dev of a project", () => {
     expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
   });
 
-  it("writes it on the default branch while Dev has no branch yet, and nothing with no job kept", async () => {
+  it("writes it too when no job of it was kept, as after a restart of the executor (#1192)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    executor.jobsOf.delete(id);
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    const asked = executor.migrations.filter((migration) => migration.projectId === id);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toMatchObject({ branch: "dev", name: "init" });
+  });
+
+  it("writes none in a repository the tool did not make, database or not", async () => {
+    const url = "https://git.example.com/team/imported.git";
+    const token = "a-token-of-the-tests";
+    const { id } = await project({ repository: false });
+    executor.remotes.set(url, { defaultBranch: "main", branches: new Map(), token });
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "remote", remote: { url, token } })
+      .expect(201);
+    await executor.commit(id, {
+      branch: "main",
+      parent: null,
+      message: "feat: our own database",
+      author: { name: "Ada", email: "ada@example.com" },
+      token,
+      changes: [{ path: "packages/db/package.json", content: "{}\n" }],
+    });
+    const environment = await devOf(id);
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations.filter((migration) => migration.projectId === id)).toEqual([]);
+  });
+
+  it("writes it on the default branch while Dev has no branch yet", async () => {
     const { id } = await project();
     const environment = await devOf(id);
     const redeploy = () =>
@@ -9439,15 +9476,7 @@ describe("the Dev of a project", () => {
     const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
     executor.workspaces.get(id)!.branches.delete("dev");
 
-    // A repository the tool never tried to migrate, an imported one say: left as it is.
-    const jobs = executor.jobsOf.get(id)!;
-    executor.jobsOf.delete(id);
-    await redeploy();
-    expect(asked()).toHaveLength(1);
-
-    for (const job of jobs) job.status = "failed";
-    executor.jobsOf.set(id, jobs);
-    executor.workspaces.get(id)!.branches.delete("dev");
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
     await redeploy();
     expect(asked()[1]).toMatchObject({ branch: "main" });
   });
@@ -10261,6 +10290,8 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
   /** A project of revision 7, whose test mode is open unless a test closes it. */
   let devTestOpen = true;
+  /** A feature this Dev does not serve, its project being older. */
+  let devLacks: string | undefined;
   /** What the test mode of the fake app answers, by method and path (its query left out). */
   let devAnswers: Record<string, { status: number; body?: unknown; delayMs?: number }> = {};
   /** What the fake app was asked, its meta left out. */
@@ -10274,7 +10305,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
       api: "admin",
       version: 1,
       revision: 7,
-      features: ADMIN_FEATURES.filter((feature) => !feature.startsWith("tables")),
+      features: ADMIN_FEATURES.filter((name) => !name.startsWith("tables") && name !== devLacks),
       limits: { runs: 100, steps: 2000 },
       now: "2026-12-09T10:00:00.000Z",
       app: { id: "api" },
@@ -10413,6 +10444,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
   beforeEach(async () => {
     devTestOpen = true;
+    devLacks = undefined;
     devAnswers = {};
     devReceived.length = 0;
     app.get(AdminClient).forget();
@@ -10544,6 +10576,25 @@ describe("the test mode of an environment, relayed by the platform", () => {
         body: { method: "POST", path: "/orders", body: { product: 1 } },
       },
     ]);
+  });
+
+  it("calls a route as a person where the project can, and says to update one that cannot", async () => {
+    devAnswers = {
+      "POST /admin/v1/test/request": {
+        status: 200,
+        body: { status: 200, contentType: null, body: "", truncated: false, ms: 1 },
+      },
+    };
+    const asked = { method: "GET", path: "/me", as: "basic-auth:lea" };
+    await api().post(testOf("dev", "request")).send(asked).expect(200);
+    expect(devReceived.at(-1)).toMatchObject({ body: asked });
+
+    devReceived.length = 0;
+    devLacks = "test.as";
+    app.get(AdminClient).forget();
+    const { body } = await api().post(testOf("dev", "request")).send(asked).expect(424);
+    expect(body.problem).toBe("outdated");
+    expect(devReceived).toEqual([]);
   });
 
   it("checks what it sends before Dev is asked: 400, nothing sent", async () => {

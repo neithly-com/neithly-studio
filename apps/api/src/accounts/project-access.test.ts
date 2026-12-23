@@ -335,6 +335,39 @@ describe("the projects an account reaches", () => {
   });
 });
 
+describe("the last opening of a project", () => {
+  const lastOpened = async () => {
+    const { body } = await api().get("/projects").set("Cookie", admin.cookie).expect(200);
+    return body.projects.find(({ id }: { id: string }) => id === shop).lastOpened;
+  };
+
+  it("keeps who opened it last, a reader too, and names them to the others", async () => {
+    await assign(developer.id, shop);
+    await assign(reader.id, shop);
+    expect(await lastOpened()).toBeNull();
+    await api().post(`/projects/${shop}/opened`).set("Cookie", developer.cookie).expect(204);
+    await api().post(`/projects/${shop}/opened`).set("Cookie", reader.cookie).expect(204);
+    expect(await lastOpened()).toEqual({
+      at: expect.any(String),
+      by: { id: reader.id, name: "reader" },
+    });
+  });
+
+  it("keeps the date with no name once the account is removed", async () => {
+    await assign(developer.id, shop);
+    await api().post(`/projects/${shop}/opened`).set("Cookie", developer.cookie).expect(204);
+    await db.delete(accountsTable).where(eq(accountsTable.id, developer.id));
+    expect(await lastOpened()).toEqual({ at: expect.any(String), by: null });
+  });
+
+  it("is not kept for a key, nor for a project the viewer does not reach", async () => {
+    const key = await keyOf(admin.cookie);
+    await api().post(`/projects/${shop}/opened`).set(key).expect(204);
+    await api().post(`/projects/${shop}/opened`).set("Cookie", developer.cookie).expect(404);
+    expect(await lastOpened()).toBeNull();
+  });
+});
+
 describe("assigning the projects", () => {
   const change = (person: Person, body: object, by = admin) =>
     api().patch(`/people/${person.id}`).set("Cookie", by.cookie).send(body);

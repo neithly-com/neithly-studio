@@ -1237,6 +1237,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@repo/extensions':
+        specifier: workspace:*
+        version: link:../extensions
       '@repo/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
@@ -1286,6 +1289,9 @@ importers:
       '@repo/element-index':
         specifier: workspace:*
         version: link:../element-index
+      cron-parser:
+        specifier: 'catalog:'
+        version: 5.10.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7

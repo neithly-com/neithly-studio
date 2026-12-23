@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { defineProvider, defineRoute } from "./index";
-import { authenticate, callRoute, RateLimiter } from "./testing";
+import { defineHook, defineProvider, defineRoute } from "./index";
+import { authenticate, callHook, callRoute, RateLimiter } from "./testing";
 
 const greet = defineRoute({
   method: "POST",
@@ -89,6 +89,21 @@ describe("calling a route in a test", () => {
     expect(await callRoute(admin, {}, { settings: { admin: false } })).toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("calling a hook in a test", () => {
+  it("gives its answer, or none when the request goes on", async () => {
+    const hook = defineHook({
+      at: "api.request@1",
+      run: ({ ip }, { env }) => (ip === env.BLOCKED ? { status: 403 } : undefined),
+    });
+    const env = { BLOCKED: "10.0.0.1" };
+    expect(await callHook(hook, { path: "/orders" }, { env })).toBeUndefined();
+    expect(await callHook(hook, { path: "/orders", ip: "10.0.0.1" }, { env })).toEqual({
+      status: 403,
+    });
+    expect(await callHook(hook, { path: "/health", ip: "10.0.0.1" }, { env })).toBeUndefined();
   });
 });
 

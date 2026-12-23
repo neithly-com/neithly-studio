@@ -41,6 +41,21 @@ type Settings = Record<string, boolean | string>;
 /** What the person renamed of the tables, by the name the module gives them. */
 type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
 
+/**
+ * What each hook point lets an extension do, and what to know of it before accepting it (ADR 0076).
+ * One that is not here, of a newer API, is said by its name.
+ */
+const HOOK_POINT_TEXTS = {
+  "nestjs.imports@1": {
+    label: "add.hookPoints.nestjsModule",
+    note: "add.hookPoints.nestjsModuleNote",
+  },
+  "api.request@1": { label: "add.hookPoints.apiRequest", note: undefined },
+} as const;
+
+const textsOf = (at: string) =>
+  at in HOOK_POINT_TEXTS ? HOOK_POINT_TEXTS[at as keyof typeof HOOK_POINT_TEXTS] : undefined;
+
 /** The settings of a module at their defaults: what the plan is before the person picks. */
 const defaultsOf = (extension: ExtensionItem): Settings =>
   Object.fromEntries(extension.planSettings.map((setting) => [setting.name, setting.default]));
@@ -504,6 +519,21 @@ function Preview({
           branch,
         })}
       </p>
+      <Listed
+        title={t("add.hooks")}
+        words
+        items={preview.hooks.map(({ at, before, after }) => {
+          const texts = textsOf(at);
+          const hook = texts ? t(texts.label) : at;
+          const details = [
+            ...(texts?.note ? [t(texts.note)] : []),
+            // Those that run before it: it comes after them.
+            ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
+            ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),
+          ].join(", ");
+          return details === "" ? hook : t("add.hookDetails", { hook, details });
+        })}
+      />
       {renames !== undefined && preview.renamable.length > 0 ? (
         <TableNames preview={preview} renames={renames} onRename={onRename} />
       ) : (
@@ -612,12 +642,21 @@ function TableNames({
   );
 }
 
-function Listed({ title, items }: { title: string; items: string[] }) {
+function Listed({
+  title,
+  items,
+  words = false,
+}: {
+  title: string;
+  items: string[];
+  /** Read as a sentence, not as code. */
+  words?: boolean;
+}) {
   if (items.length === 0) return null;
   return (
     <p>
       <span className="text-muted-foreground">{title} </span>
-      <span className="font-mono text-xs">{items.join(", ")}</span>
+      <span className={words ? undefined : "font-mono text-xs"}>{items.join(", ")}</span>
     </p>
   );
 }

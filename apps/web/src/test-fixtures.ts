@@ -38,6 +38,7 @@ export const project: Project = {
   banner: null,
   bannerImageAt: null,
   iconImageAt: null,
+  lastOpened: null,
   createdAt: "2026-11-10T09:00:00.000Z",
   applications: [
     {
@@ -191,6 +192,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "checkHealth",
       module: null,
       system: false,
+      signedIn: false,
       summary: null,
       description: null,
       parameters: [],
@@ -203,6 +205,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "payOrder",
       module: "orders",
       system: false,
+      signedIn: false,
       summary: "Payer une commande",
       description: "Encaisse le **paiement** de la commande.",
       parameters: [

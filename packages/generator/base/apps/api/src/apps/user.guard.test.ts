@@ -6,7 +6,13 @@ import { eq, like } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Caller, type CurrentUser, ForUser } from "#src/apps/user.guard";
+import {
+  Caller,
+  type CurrentUser,
+  ForUser,
+  People,
+  TEST_CALLER_HEADER,
+} from "#src/apps/user.guard";
 import { DB } from "#src/database";
 import { startApp } from "#src/testing";
 
@@ -249,5 +255,54 @@ describe("the routes of the extensions", () => {
     expect(await check?.(ada)).toMatchObject({ role: SELLER });
     await set("ada", { blocked: true });
     expect(await check?.(ada)).toMatchObject({ refused: { status: 403 } });
+  });
+});
+
+describe("a person lent to a request of the test mode", () => {
+  const send = (path: string, headers: Record<string, string>) =>
+    request(app.getHttpServer()).get(path).set(headers);
+  const lend = async (name: string) => {
+    const lent = await app.get(People).lend(id(name));
+    if (!lent) throw new Error(`${name} never signed in`);
+    return lent;
+  };
+
+  beforeEach(() =>
+    db.insert(authUsersTable).values([
+      { id: id("lea"), provider: "probe", name: "Lea", role: MANAGER },
+      { id: id("marc"), provider: "probe", name: "Marc", blocked: true },
+    ]),
+  );
+
+  it("is the caller of the route, without their token, and refused as anyone is", async () => {
+    await send("/probe/anyone", (await lend("lea")).headers).expect(200, {
+      id: id("lea"),
+      name: "Lea",
+      role: MANAGER,
+    });
+    await send("/probe/anyone", (await lend("marc")).headers).expect(403);
+    expect(await app.get(People).lend(id("nobody"))).toBeNull();
+  });
+
+  it("passes a controller and a route that both ask for a signed-in user", async () => {
+    await send("/probe-managers/restated", (await lend("lea")).headers).expect(200);
+    await set("lea", { role: SELLER });
+    await send("/probe-managers/restated", (await lend("lea")).headers).expect(403);
+  });
+
+  it("lets no one in by the header alone: an id, or a word that served or was ended", async () => {
+    const served = await lend("lea");
+    await send("/probe/anyone", served.headers).expect(200);
+    const ended = await lend("lea");
+    ended.end();
+
+    for (const headers of [
+      served.headers,
+      ended.headers,
+      { [TEST_CALLER_HEADER]: id("lea") },
+      { [TEST_CALLER_HEADER]: "undefined" },
+    ]) {
+      await send("/probe/anyone", headers).expect(401);
+    }
   });
 });

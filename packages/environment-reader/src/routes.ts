@@ -158,6 +158,21 @@ function parameterOf(document: OpenApiDocument, raw: unknown): UnreadParameter |
 /** The order of the methods on a path: as a reader expects them. */
 const rank = (method: string) => METHODS.indexOf(method.toLowerCase() as (typeof METHODS)[number]);
 
+/** Whether a route takes the bearer token of the API: what `@ForUser()` writes in the document. */
+function asksBearer(document: OpenApiDocument, security: unknown) {
+  return (
+    Array.isArray(security) &&
+    security.some(
+      (needed) =>
+        isObject(needed) &&
+        Object.keys(needed).some((name) => {
+          const scheme = targetOf(document, `#/components/securitySchemes/${name}`);
+          return isObject(scheme) && scheme.type === "http" && scheme.scheme === "bearer";
+        }),
+    )
+  );
+}
+
 /**
  * The routes of the API as its OpenAPI document gives them: what each takes (parameters, body)
  * and gives (responses), its summary and its documentation. The routes of the admin API (tagged
@@ -195,6 +210,7 @@ export function routesOf(document: OpenApiDocument): ApplicationRoute[] {
         // The generated controller of a module is tagged with its path.
         module: text(tags.find((tag) => typeof tag === "string" && tag !== "admin")),
         system,
+        signedIn: !system && asksBearer(document, operation.security),
         summary: text(operation.summary),
         description: text(operation.description),
         parameters: [...parameters.values()].map((parameter) => ({

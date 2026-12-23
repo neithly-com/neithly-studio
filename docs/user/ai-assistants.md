@@ -89,7 +89,7 @@ the files together as drafts, and answer with the editor's problems, if any.
 | `create_table`    | A table, its columns and relations (by the name of the other table) |
 | `create_event`    | An event and its payload                                            |
 | `create_function` | A function, for steps that several workflows share                  |
-| `create_workflow` | A workflow started by a request (with its route) or by an event     |
+| `create_workflow` | A workflow started by a request (with its route), an event or time  |
 
 Then the assistant fills the steps of a workflow with `write_file` and commits.
 

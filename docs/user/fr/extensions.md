@@ -31,7 +31,7 @@ Une extension est connue par son propriétaire et son nom (`neithly-com/basic-au
 Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
-2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
+2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. **Se branche sur** dit ce qu'il touche d'autre dans l'application, et quels modules y passent avant ou après lui : **chaque requête de l'API**, à laquelle il peut répondre à la place de vos routes, ou un **module NestJS**, qui peut tout modifier dans l'API : n'en ajoutez un que d'un auteur de confiance. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
 3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
 
 Un module est refusé, avant toute écriture, quand il se branche sur quelque chose que l'application n'a pas, ou quand un autre module de la même application répond déjà à l'une de ses routes. La fenêtre nomme la route et le module : donnez un autre chemin à cette route depuis **Routes** du module déjà là, fusionnez cette branche, puis ajoutez l'autre.
@@ -60,4 +60,4 @@ pnpm nocode extension build
 pnpm nocode extension check
 ```
 
-`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas.
+`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.

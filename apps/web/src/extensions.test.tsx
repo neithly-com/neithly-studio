@@ -145,7 +145,11 @@ const listedVersion = (version: string, more: object = {}) => ({
   revoked: false,
   verified: true,
   targets: ["nestjs"],
-  permissions: { tables: ["basic_auth_users"], routes: ["POST /auth/login"] },
+  permissions: {
+    hooks: ["nestjs.imports@1"],
+    tables: ["basic_auth_users"],
+    routes: ["POST /auth/login"],
+  },
   engines: { plan: "1" },
   docs: {
     icon: null,
@@ -544,6 +548,19 @@ describe("the import of an extension", () => {
   });
 });
 
+describe("what an extension asks for", () => {
+  it("names its hook points before its tables and its routes", async () => {
+    const screen = await renderApp("/extensions/neithly-com--basic-auth?tab=brings");
+    await expect.element(screen.getByText("nestjs.imports@1")).toBeVisible();
+    const asks = [...document.querySelectorAll("li:has(> code)")].map((row) => row.textContent);
+    expect(asks).toEqual([
+      "Prisenestjs.imports@1",
+      "Tablebasic_auth_users",
+      "RoutePOST /auth/login",
+    ]);
+  });
+});
+
 describe("adding a module to a project", () => {
   // A repository with its branches: the dialog asks on which one the module goes.
   beforeEach(() => {
@@ -584,6 +601,7 @@ describe("adding a module to a project", () => {
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],
+    hooks: [],
     dependencies: [],
     problems: [],
     warnings: [],
@@ -660,6 +678,39 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByRole("link", { name: "Ouvrir la branche dans l'éditeur" }))
       .toBeVisible();
+  });
+
+  it("says what it plugs into, and among which extensions of the application", async () => {
+    const hooks = [
+      { at: "api.request@1", before: [], after: ["Stripe", "GitHub Auth"] },
+      { at: "nestjs.imports@1", before: ["Basic Auth"], after: ["Stripe"] },
+      // Of an API newer than the console.
+      { at: "api.later@1", before: [], after: [] },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, hooks }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(
+        dialog.getByText(
+          "chaque requête de l'API (avant Stripe, GitHub Auth), module NestJS (peut tout modifier dans l'API, après Basic Auth, avant Stripe), api.later@1",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(dialog.getByText(/^Se branche sur/)).toBeVisible();
   });
 
   it("asks the branch the module goes on, the one the editor opens on by default", async () => {
