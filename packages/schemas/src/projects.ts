@@ -924,6 +924,8 @@ export const devVariablesSchema = z.object({
       /** `tool`: the tool makes it, and nobody gives it one. */
       source: z.enum(["user", "tool"]),
       defined: z.boolean(),
+      /** A value is kept for it, even one that no longer opens: it can be removed. */
+      stored: z.boolean(),
       readBy: z.object({
         /** The names of the workflows whose code reads it. */
         workflows: z.array(z.string()),

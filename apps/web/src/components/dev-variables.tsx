@@ -130,7 +130,11 @@ export function DevVariablesCard({
                   other.key === row.key ? { ...other, ...change } : other,
                 ),
               });
-            const problem = errors[`added.${row.key}`];
+            const made = data?.variables.some(
+              (variable) => variable.source === "tool" && variable.name === row.name.trim(),
+            );
+            const problem =
+              errors[`added.${row.key}`] ?? (made ? t("variables.toolName") : undefined);
             return (
               <div key={row.key} className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -214,7 +218,7 @@ function VariableRow({
   onRemove: (removed: boolean) => void;
 }) {
   const { t } = useTranslation("environments");
-  const { name, source, defined, readBy } = variable;
+  const { name, source, defined, stored, readBy } = variable;
   const tool = source === "tool";
   // A missing one has its field open at once.
   const field = canWrite && !tool && !removed && (!defined || value !== undefined);
@@ -268,9 +272,21 @@ function VariableRow({
               {t("variables.keep", { name })}
             </Button>
           )}
+          {!defined && stored && (
+            // Kept but no longer opened: given again, or taken back.
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={disabled}
+              aria-label={t("variables.removeNamed", { name })}
+              onClick={() => onRemove(true)}
+            >
+              {t("variables.remove")}
+            </Button>
+          )}
         </div>
       )}
-      {!tool && defined && !field && (
+      {!tool && stored && !field && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {locked(removed ? t("variables.removed") : t("variables.kept"))}
           {canWrite && (

@@ -230,6 +230,7 @@
     "intro_many": "{{count, number}} applications n’ont pas de valeur pour des variables que leur code attend.",
     "intro_other": "{{count, number}} applications n’ont pas de valeur pour des variables que leur code attend.",
     "hint": "Seuls les noms sont montrés, jamais une valeur : à renseigner là où cet environnement est hébergé.",
+    "hintByTool": "Seuls les noms sont montrés, jamais une valeur : à renseigner dans les <to>réglages de Dev</to>.",
     "missing": "{{application}} n’a pas de valeur pour {{names}}."
   }
 }

@@ -35,6 +35,15 @@ export async function storedVariables(db: Db | Tx, vault: KeyVault, environmentI
   return values;
 }
 
+/** The names given, whether or not their value still opens. */
+export async function storedNames(db: Db | Tx, environmentId: string) {
+  const rows = await db
+    .select({ name: environmentVariablesTable.name })
+    .from(environmentVariablesTable)
+    .where(eq(environmentVariablesTable.environmentId, environmentId));
+  return rows.map((row) => row.name);
+}
+
 /** Takes back the variables removed, then writes those given, sealed. */
 export async function writeVariables(
   tx: Tx,

@@ -1091,18 +1091,21 @@ describe("the variables of Dev", () => {
       name: "CARRIER_URL",
       source: "user" as const,
       defined: false,
+      stored: false,
       readBy: { workflows: ["Suivre un colis"], places: 3 },
     },
     {
       name: "SMTP_URL",
       source: "user" as const,
       defined: true,
+      stored: true,
       readBy: { workflows: [], places: 0 },
     },
     {
       name: "API_KEY",
       source: "tool" as const,
       defined: true,
+      stored: true,
       readBy: { workflows: [], places: 0 },
     },
   ];

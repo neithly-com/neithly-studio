@@ -33,8 +33,9 @@ flowchart TB
 - The names the tool sets itself (`API_KEY`, `DATABASE_URL`, `ADMIN_API_KEY`, `VALKEY_*`, `NODE_*`,
   `PORT`…) are refused, and the executor lays the tool's values over the given ones in any case.
 - Developers and admins give them, as the rest of the settings of Dev (ADR 0039).
-- Saving a change deploys Dev again, so that it applies at once. The migrations of a deploy do not
-  get them.
+- Saving a change deploys Dev again, so that it applies at once.
+- The migrations of a deploy and the checks do not get them: they run code with the database only,
+  as before, and no variable of the project is needed to apply a schema.
 
 ## Rejected
 

@@ -179,6 +179,7 @@
     "sameAsHint": "{{where}} et {{other}} liraient les mêmes données. Donnez à chaque environnement sa propre instance."
   },
   "variables": {
+    "toolName": "L'outil pose lui-même cette variable : ce que vous donnez est ignoré.",
     "title": "Variables",
     "hint": "lues par les applications de Dev au démarrage",
     "loading": "Lecture des variables…",

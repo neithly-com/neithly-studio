@@ -9452,6 +9452,17 @@ describe("the Dev of a project", () => {
     );
     expect(JSON.stringify(listed)).not.toContain("secret.example");
 
+    // Read in any language, and not by the files that only say its name.
+    await push(executor, id, { "apps/api/main.py": 'os.environ["CARRIER_URL"]\n' }, "dev");
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", readBy: { workflows: [], places: 1 } }),
+    );
+    // A value that no longer opens is still listed, to be given again or removed.
+    await db.update(environmentVariablesTable).set({ value: "v2.sealed.with.another" });
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", defined: false, stored: true }),
+    );
+
     await save({ remove: ["CARRIER_URL"] }).expect(200);
     expect(await db.select().from(environmentVariablesTable)).toEqual([]);
     expect(executor.devs.get(id)).toMatchObject({ variables: {} });

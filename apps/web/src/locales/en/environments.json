@@ -165,6 +165,7 @@
     "sameAsHint": "{{where}} and {{other}} would read the same data. Give each environment its own instance."
   },
   "variables": {
+    "toolName": "The tool sets this variable itself: what you give is ignored.",
     "title": "Variables",
     "hint": "read by the applications of Dev as they start",
     "loading": "Reading the variables…",

@@ -2165,10 +2165,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     );
     for (const app of config.apps) {
       const env = {
-        // First: a variable the tool sets below wins over the one given.
+        // What was given comes first: everything the tool sets after it wins (ADR 0082).
         ...config.variables,
         ...baseEnv(home),
-        // Then: a variable the tool sets below is never one of these.
+        // The secrets of the modules next: none of them is a variable the tool sets further down.
         ...Object.fromEntries(
           generated
             .filter((secret) => secret.apps.includes(app.id))
