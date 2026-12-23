@@ -7,6 +7,7 @@ import {
   invitationProjectsTable,
   invitationsTable,
   projectMembersTable,
+  projectsTable,
   sessionsTable,
 } from "@repo/db";
 import type {
@@ -42,6 +43,9 @@ import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { invitationBinding, KeyVault } from "#src/projects/repository/key-vault";
 import { refuse } from "#src/refusals";
+
+/** How many project names a link tells: past them, the page says how many more there are. */
+const INVITATION_PROJECT_NAMES = 3;
 
 function personOf(row: typeof accountsTable.$inferSelect, projectIds: string[]): Person {
   return {
@@ -329,11 +333,21 @@ export class PeopleService {
     if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
   }
 
-  /** The role a link gives, for its page: one answer for a token that is unknown, used or ended. */
-  async roleOf(token: string) {
+  /**
+   * What a link gives, for its page: the role, who made it and the projects it opens, as the
+   * names of the first few and how many there are. One answer for a token that is unknown, used
+   * or ended. Whoever holds the link reads the names of the person who invited them and of the
+   * projects they are invited to, nothing else of either.
+   */
+  async previewOf(token: string) {
     const [row] = await this.db
-      .select({ role: invitationsTable.role })
+      .select({
+        id: invitationsTable.id,
+        role: invitationsTable.role,
+        by: accountsTable.name,
+      })
       .from(invitationsTable)
+      .innerJoin(accountsTable, eq(accountsTable.id, invitationsTable.createdBy))
       .where(
         and(
           eq(invitationsTable.tokenHash, invitationHashOf(token)),
@@ -341,7 +355,18 @@ export class PeopleService {
         ),
       );
     if (!row) throw refuse.notFound("invitation_invalid", "This invitation is no longer valid");
-    return { role: row.role as Role };
+    const projects = await this.db
+      .select({ name: projectsTable.name })
+      .from(invitationProjectsTable)
+      .innerJoin(projectsTable, eq(projectsTable.id, invitationProjectsTable.projectId))
+      .where(eq(invitationProjectsTable.invitationId, row.id))
+      .orderBy(asc(projectsTable.name));
+    return {
+      role: row.role as Role,
+      invitedBy: row.by,
+      projectCount: projects.length,
+      projectNames: projects.slice(0, INVITATION_PROJECT_NAMES).map((project) => project.name),
+    };
   }
 
   /**

@@ -117,7 +117,15 @@ export const invitationParams = z.object({ invitationId: z.uuid() });
 export type Invitation = z.infer<typeof invitationSchema>;
 
 /** What the page of an invitation shows before the account is made. */
-export const invitationStateSchema = z.object({ role: roleSchema });
+export const invitationStateSchema = z.object({
+  role: roleSchema,
+  /** The name of the admin who made the link. */
+  invitedBy: z.string(),
+  /** How many projects the link opens; an admin's, or one with none chosen, opens none. */
+  projectCount: z.number().int().nonnegative(),
+  /** The first three, by name: past them the page says how many more, never a long list. */
+  projectNames: z.array(z.string()).max(3),
+});
 export const invitationToken = z.object({ token: z.string().min(20).max(200) });
 
 export const acceptInvitationSchema = firstAccountSchema.extend({

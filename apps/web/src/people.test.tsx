@@ -267,6 +267,16 @@ describe("the people page", () => {
     await expect.element(screen.getByText(`${location.origin}/invitations/tok-123`)).toBeVisible();
   });
 
+  it("makes one link for a double click on Create the link (G45)", async () => {
+    const sent = people();
+    const screen = await renderApp("/people");
+    await screen.getByRole("button", { name: "Inviter quelqu'un" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Inviter quelqu'un" });
+    await dialog.getByRole("button", { name: "Créer le lien" }).dblClick();
+    await expect.element(screen.getByRole("dialog", { name: "Le lien est prêt" })).toBeVisible();
+    expect(sent.filter((one) => (one as { method: string }).method === "POST")).toHaveLength(1);
+  });
+
   it("says what a waiting link gives, who made it, and copies it again", async () => {
     people();
     const screen = await renderApp("/people");
@@ -309,6 +319,15 @@ describe("the people page", () => {
     await expect.element(row.getByText(/^Ce lien date d'avant la mise à jour/)).toBeVisible();
     await expect.element(row.getByRole("button", { name: /^Copier/ })).not.toBeInTheDocument();
     await row.getByRole("button", { name: /^Révoquer l'invitation Développeur/ }).click();
+    // A link that is gone cannot be given back: nothing is sent before the question is answered.
+    const dialog = screen.getByRole("alertdialog");
+    await expect.element(dialog.getByText("Révoquer l'invitation Développeur ?")).toBeVisible();
+    expect(sent).toEqual([]);
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await row.getByRole("button", { name: /^Révoquer l'invitation Développeur/ }).click();
+    await screen.getByRole("alertdialog").getByRole("button", { name: "Révoquer" }).click();
     await expect
       .poll(() => sent)
       .toEqual([{ method: "DELETE", path: "invitations/inv-old", body: null }]);
@@ -333,7 +352,14 @@ describe("the page of an invitation", () => {
     const sent: unknown[] = [];
     worker.use(
       http.get("*/session", () => HttpResponse.json(signedOut)),
-      http.get("*/session/invitations/:token", () => HttpResponse.json({ role: "reader" })),
+      http.get("*/session/invitations/:token", () =>
+        HttpResponse.json({
+          role: "reader",
+          invitedBy: "Ada Lovelace",
+          projectCount: 0,
+          projectNames: [],
+        }),
+      ),
       http.post("*/session/invitations", async ({ request }) => {
         sent.push(await request.json());
         return HttpResponse.json(ADA, { status: 201 });
@@ -361,6 +387,49 @@ describe("the page of an invitation", () => {
         },
       ]);
   });
+
+  it.each([
+    [["Boutique"], 1, "Ada Lovelace vous invite à rejoindre le projet « Boutique » comme Lecteur."],
+    [
+      ["Boutique", "École"],
+      2,
+      "Ada Lovelace vous invite à rejoindre les projets « Boutique » et « École » comme Lecteur.",
+    ],
+    [
+      ["Atelier", "Boutique", "École"],
+      3,
+      "Ada Lovelace vous invite à rejoindre les projets « Atelier », « Boutique » et « École » comme Lecteur.",
+    ],
+    [
+      ["Atelier", "Boutique", "École"],
+      10,
+      "Ada Lovelace vous invite à rejoindre les projets « Atelier », « Boutique » et 8 autres projets comme Lecteur.",
+    ],
+    [
+      ["Atelier", "Boutique", "École"],
+      4,
+      "Ada Lovelace vous invite à rejoindre les projets « Atelier », « Boutique » et 2 autres projets comme Lecteur.",
+    ],
+    [[], 0, "Ada Lovelace vous invite à rejoindre l'outil comme Lecteur."],
+  ])(
+    "says who invites and to which projects, never the whole list (%j of %i)",
+    async (names, count, said) => {
+      worker.use(
+        http.get("*/session", () => HttpResponse.json(signedOut)),
+        http.get("*/session/invitations/:token", () =>
+          HttpResponse.json({
+            role: "reader",
+            invitedBy: "Ada Lovelace",
+            projectCount: count,
+            projectNames: names,
+          }),
+        ),
+      );
+      const screen = await renderApp("/invitations/tok-123");
+
+      await expect.element(screen.getByText(said, { exact: false })).toBeVisible();
+    },
+  );
 
   it("says a link that is gone", async () => {
     worker.use(

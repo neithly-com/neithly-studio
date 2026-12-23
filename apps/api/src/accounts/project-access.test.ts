@@ -545,6 +545,30 @@ describe("the invitations and their projects", () => {
     ]);
   });
 
+  it("tells the page of a link who invites and the first projects, never the whole list", async () => {
+    const none = await invite({ role: "admin" });
+    await api()
+      .get(`/session/invitations/${none.token}`)
+      .expect(200, { role: "admin", invitedBy: "admin", projectCount: 0, projectNames: [] });
+    const one = await invite({ role: "reader", projectIds: [shop] });
+    await api()
+      .get(`/session/invitations/${one.token}`)
+      .expect(200, { role: "reader", invitedBy: "admin", projectCount: 1, projectNames: ["shop"] });
+    // Nine projects: the first three by name and the count, so that the page says "and 6 others".
+    const more = await Promise.all(
+      ["a", "b", "c", "d", "e", "f", "g"].map((slug) => project(slug)),
+    );
+    const many = await invite({ role: "developer", projectIds: [shop, secret, ...more] });
+    await api()
+      .get(`/session/invitations/${many.token}`)
+      .expect(200, {
+        role: "developer",
+        invitedBy: "admin",
+        projectCount: 9,
+        projectNames: ["a", "b", "c"],
+      });
+  });
+
   it("gives the waiting links to the admins alone, and never to a key", async () => {
     await invite({ role: "reader" });
     await api().get("/invitations").set("Cookie", developer.cookie).expect(403);

@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link as LinkIcon, UserPlus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getListInvitationsQueryKey, useCreateInvitation } from "#src/api/generated/api";
@@ -37,11 +37,19 @@ export function InviteButton() {
     setFailure(undefined);
     setOpen(true);
   };
+  // A second click that lands before the button is disabled would make a second link (G45): a ref
+  // answers at once, where the pending state of the mutation arrives with the next render.
+  const sending = useRef(false);
   const send = () => {
+    if (sending.current) return;
+    sending.current = true;
     setFailure(undefined);
     create.mutate(
       { data: { role: access.role, projectIds: access.role === "admin" ? [] : access.projectIds } },
       {
+        onSettled: () => {
+          sending.current = false;
+        },
         onSuccess: (invitation) => {
           setMade(invitation);
           void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey() });

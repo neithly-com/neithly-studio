@@ -366,7 +366,9 @@ describe("the people and their roles", () => {
 
     it("brings a new account of its role, signed in, and is used up", async () => {
       const { token } = await invite("reader");
-      await api().get(`/session/invitations/${token}`).expect(200, { role: "reader" });
+      await api()
+        .get(`/session/invitations/${token}`)
+        .expect(200, { role: "reader", invitedBy: "admin", projectCount: 0, projectNames: [] });
       const joined = await api()
         .post("/session/invitations")
         .send({ token, ...NEW })
