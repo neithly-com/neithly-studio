@@ -12,6 +12,8 @@ Functions and controllers have the same views, to read only: pick a step or a ro
 
 - **Click** a node to open its drawer, **right-click** it for **Open**, **Rename**, **See in the code** or **Delete**.
 - A red or amber mark flags an error or a warning; the top bar counts those of the whole branch, and some have a button that mends them.
+- Renaming a step renames everywhere it is read (the values, the conditions, the list of a **For each**, the return). Changing the **Table** of a step that is named after its table renames it too; a name you wrote yourself stays.
+- A step in a **For each** can read the current item of the loop, beside the input and the earlier steps.
 - A step has a **Documentation** field, kept as `//` comments above it in the code.
 
 When an edit is refused, the tool says why: usually a name already taken, a value used further down, or code that exists only in the Code view.

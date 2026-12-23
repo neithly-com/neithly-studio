@@ -168,6 +168,27 @@ describe("the block editor on rows and lists", () => {
   });
 });
 
+describe("the table of a step", () => {
+  beforeEach(() => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([...INDEXED, table("ordersArchive"), table("orders")]),
+      ),
+    );
+  });
+
+  it("renames a step named after its table with the new table, not one named otherwise", async () => {
+    served.chargeOrder = workflowWith(condition);
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const table = screen.getByRole("combobox", { name: "Table" });
+    await table.fill("ordersArchive");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain("this.ordersArchive(");
+    expect(formats.at(-1)).toContain("from(ordersArchiveTable)");
+  });
+});
+
 it.each([
   ["orders", "order"],
   ["order_lines", "orderLine"],
