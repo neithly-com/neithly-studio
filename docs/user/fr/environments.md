@@ -74,7 +74,7 @@ On y arrive de deux endroits. Dans la fenêtre qui fusionne une branche dans cel
 
 ![La page qui corrige une migration : la colonne que Dev refuserait et quoi en faire](../images/fr/environments-fix-the-migration.webp)
 
-**Annuler la migration** remet chaque table comme cette version l'avait et retire les migrations que Dev n'a pas appliquées. Rien n'est appliqué avant la fusion : les choix s'écrivent sur la branche que vous fusionnez, dans un commit, et l'outil réécrit la migration. Une migration écrite à la main, ou qui contient une instruction qu'une transaction ne peut pas contenir, n'est pas essayée : la page le dit et n'exécute rien.
+**Annuler la migration** remet chaque table comme cette version l'avait et retire les migrations que Dev n'a pas appliquées. Dev reste comme il est jusqu'à la fusion : les choix s'écrivent sur la branche que vous fusionnez, dans un commit, et l'outil réécrit la migration. Une migration écrite à la main, ou qui contient une instruction qu'une transaction ne peut pas contenir, n'est pas essayée : la page le dit et n'exécute rien.
 
 Tant qu'une migration manque, Dev garde le code précédent : le nouveau code chercherait des tables ou
 des colonnes que sa base n'a pas. Le tableau de bord de Dev le dit, et **Déployer quand même** fait

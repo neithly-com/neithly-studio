@@ -42,7 +42,7 @@
     "decrease": "Less",
     "choose": "Choose a value"
   },
-  "summary": "Columns: {{columns, number}} · with a value: {{values, number}} · optional: {{optional, number}} · undone: {{undone, number}}. Nothing is applied until you merge.",
+  "summary": "Columns: {{columns, number}} · with a value: {{values, number}} · optional: {{optional, number}} · undone: {{undone, number}}. Dev stays as it is until you merge: your choices are written on the branch.",
   "elsewhere": "The fixes are written in the migration: Staging and Production run them on their own rows, which may differ from these.",
   "invalid": "A value does not fit its column: {{why}}",
   "cancel": "Cancel",

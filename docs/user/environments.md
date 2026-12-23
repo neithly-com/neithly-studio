@@ -74,7 +74,7 @@ You reach it from two places. In the window that merges a branch into the branch
 
 ![The page that fixes a migration: the column Dev would refuse and what to do with it](images/en/environments-fix-the-migration.webp)
 
-**Undo the migration** puts every table back as that version had it and removes the migrations Dev has not applied. Nothing is applied until you merge: the choices are written on the branch you merge, in a commit, and the tool writes the migration again. A migration written by hand, or that holds a statement a transaction cannot hold, is not tried: the page says so and runs nothing.
+**Undo the migration** puts every table back as that version had it and removes the migrations Dev has not applied. Dev stays as it is until you merge: the choices are written on the branch you merge, in a commit, and the tool writes the migration again. A migration written by hand, or that holds a statement a transaction cannot hold, is not tried: the page says so and runs nothing.
 
 While a migration is missing, Dev keeps the previous code: the new code would look for tables or
 columns that its database does not have. The dashboard of Dev says so, and **Deploy anyway** runs the

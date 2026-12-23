@@ -46,7 +46,7 @@
     "choose": "Choisir une valeur",
     "optionalLoses_many": "{{count, number}} lignes perdent leur {{column}}"
   },
-  "summary": "Colonnes : {{columns, number}} · avec une valeur : {{values, number}} · facultatives : {{optional, number}} · annulées : {{undone, number}}. Rien n'est appliqué avant la fusion.",
+  "summary": "Colonnes : {{columns, number}} · avec une valeur : {{values, number}} · facultatives : {{optional, number}} · annulées : {{undone, number}}. Dev reste comme il est jusqu'à la fusion : vos choix sont écrits sur la branche.",
   "elsewhere": "Les corrections s'écrivent dans la migration : Staging et Production la jouent sur leurs propres lignes, qui peuvent différer de celles-ci.",
   "invalid": "Une valeur ne convient pas à sa colonne : {{why}}",
   "cancel": "Annuler",
