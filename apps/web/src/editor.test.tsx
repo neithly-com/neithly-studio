@@ -1592,8 +1592,8 @@ describe("the drafts of the editor", () => {
       } else {
         await screen.getByRole("button", { name: "Changements · 1" }).click();
         const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
-        await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: essai");
-        await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+        await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("chore: essai");
+        await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
         await expect.element(dialog).not.toBeInTheDocument();
       }
       await expect.element(screen.getByRole("treeitem", { name: "app.module.ts" })).toBeVisible();
@@ -2082,20 +2082,20 @@ describe("the drafts of the editor", () => {
     await screen.getByRole("button", { name: "Changements · 4" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     await expect
-      .element(dialog.getByRole("button", { name: "Commiter 4 fichiers", exact: true }))
+      .element(dialog.getByRole("button", { name: "Valider 4 fichiers", exact: true }))
       .toBeVisible();
 
     // The root, folded, and the folder of the tables, shown open, then the root opened.
     await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     // A file nothing imports is left out without a word.
-    await dialog.getByRole("checkbox", { name: "Commiter package.json" }).click();
+    await dialog.getByRole("checkbox", { name: "Valider package.json" }).click();
     await expect
-      .element(dialog.getByRole("button", { name: "Commiter 3 fichiers", exact: true }))
+      .element(dialog.getByRole("button", { name: "Valider 3 fichiers", exact: true }))
       .toBeVisible();
     const missing = dialog.getByRole("list", { name: "Fichiers qui manquent" });
     expect(missing.query()).toBeNull();
 
-    const left = dialog.getByRole("checkbox", { name: `Commiter ${tables}/chantiers.table.ts` });
+    const left = dialog.getByRole("checkbox", { name: `Valider ${tables}/chantiers.table.ts` });
     await left.click();
     await expect
       .element(
@@ -2105,7 +2105,7 @@ describe("the drafts of the editor", () => {
       )
       .toBeVisible();
     await expect
-      .element(dialog.getByRole("button", { name: "Commiter 2 fichiers quand même" }))
+      .element(dialog.getByRole("button", { name: "Valider 2 fichiers quand même" }))
       .toBeEnabled();
     await missing.getByRole("button", { name: `L'ajouter : ${tables}/chantiers.table.ts` }).click();
     await expect.element(left).toBeChecked();
@@ -2136,7 +2136,7 @@ describe("the drafts of the editor", () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 2" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
-    const left = dialog.getByRole("checkbox", { name: "Commiter apps/api/app.module.ts" });
+    const left = dialog.getByRole("checkbox", { name: "Valider apps/api/app.module.ts" });
     await left.click();
     await expect
       .element(
@@ -2146,8 +2146,10 @@ describe("the drafts of the editor", () => {
       )
       .toBeVisible();
 
-    await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: sans horloge");
-    await dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }).click();
+    await dialog
+      .getByRole("textbox", { name: "Ce que vous avez changé" })
+      .fill("chore: sans horloge");
+    await dialog.getByRole("button", { name: "Valider 1 fichier quand même" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
 
     // The file left waits for the next commit, checked: it said « Commiter 0 fichier ».
@@ -2241,7 +2243,7 @@ describe("the drafts of the editor", () => {
       const screen = await renderApp(editor);
       await screen.getByRole("button", { name: "Changements · 1" }).click();
       const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
-      await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: tables");
+      await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("feat: tables");
       return dialog;
     }
 
@@ -2262,7 +2264,7 @@ describe("the drafts of the editor", () => {
         )
         .toBeVisible();
 
-      const submit = dialog.getByRole("button", { name: "Commiter 1 fichier quand même" });
+      const submit = dialog.getByRole("button", { name: "Valider 1 fichier quand même" });
       await submit.click();
       await expect
         .element(
@@ -2309,7 +2311,7 @@ describe("the drafts of the editor", () => {
       // No row of Dev has a value there.
       expect(said.getByText("fournisseurs.vide", { exact: false }).query()).toBeNull();
 
-      const submit = dialog.getByRole("button", { name: "Commiter 1 fichier quand même" });
+      const submit = dialog.getByRole("button", { name: "Valider 1 fichier quand même" });
       await submit.click();
       await expect.element(dialog.getByText("Cochez cette case", { exact: false })).toBeVisible();
       expect(commits).toEqual([]);
@@ -2359,7 +2361,7 @@ describe("the drafts of the editor", () => {
         .toBeVisible();
       await expect.element(dialog.getByRole("checkbox", { name: agree })).not.toBeInTheDocument();
       await expect
-        .element(dialog.getByRole("button", { name: "Commiter 1 fichier", exact: true }))
+        .element(dialog.getByRole("button", { name: "Valider 1 fichier", exact: true }))
         .toBeEnabled();
     });
 
@@ -2470,7 +2472,7 @@ describe("the drafts of the editor", () => {
       });
       const said = dialog.getByRole("list", { name: inDev });
       await expect.element(said).toBeVisible();
-      await dialog.getByRole("checkbox", { name: `Commiter ${TABLE}` }).click();
+      await dialog.getByRole("checkbox", { name: `Valider ${TABLE}` }).click();
       await expect.element(said).not.toBeInTheDocument();
     });
   });
@@ -2601,9 +2603,9 @@ describe("the drafts of the editor", () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
-    await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: livraisons");
+    await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("feat: livraisons");
     expect(reads).toBe(1);
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.poll(() => reads).toBe(2);
@@ -2619,23 +2621,23 @@ describe("the drafts of the editor", () => {
     await expect.element(dialog).toBeVisible();
 
     await expect
-      .element(dialog.getByRole("checkbox", { name: "Commiter apps/api/app.module.ts" }))
+      .element(dialog.getByRole("checkbox", { name: "Valider apps/api/app.module.ts" }))
       .toBeDisabled();
     await expect.element(dialog.getByText("À fusionner dans l'éditeur")).toBeVisible();
     await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
     await expect
-      .element(dialog.getByRole("checkbox", { name: "Commiter package.json" }))
+      .element(dialog.getByRole("checkbox", { name: "Valider package.json" }))
       .toBeChecked();
     await dialog.getByRole("button", { name: /^M.*package\.json/ }).click();
     await expect.element(dialog.getByText('  "name": "commité"')).toBeVisible();
 
     // Nothing is sent without a message.
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
     await expect.element(dialog.getByText("Écrivez un message de commit")).toBeVisible();
     expect(commits).toEqual([]);
 
-    await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: le nom");
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("chore: le nom");
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
     expect(commits).toEqual([
@@ -2648,7 +2650,9 @@ describe("the drafts of the editor", () => {
     // The account signs the commit: the dialog has no field for a name or an address.
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const next = screen.getByRole("dialog");
-    await expect.element(next.getByRole("textbox", { name: "Message du commit" })).toBeVisible();
+    await expect
+      .element(next.getByRole("textbox", { name: "Ce que vous avez changé" }))
+      .toBeVisible();
     expect(next.getByRole("textbox", { name: "Auteur" }).elements()).toHaveLength(0);
     expect(next.getByRole("textbox", { name: "E-mail de l'auteur" }).elements()).toHaveLength(0);
   });
@@ -2737,8 +2741,13 @@ export class OrdersModule {}
       .element(dialog.getByRole("link", { name: "Comment marchent les versions" }))
       .toHaveAttribute("target", "_blank");
 
-    await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: sans étiquette");
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Ce que vous avez changé" }))
+      .toHaveAttribute("placeholder", "Prévenir le client à l'expédition");
+    await dialog
+      .getByRole("textbox", { name: "Ce que vous avez changé" })
+      .fill("feat: sans étiquette");
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
     const keptPath = "apps/api/src/orders/workflows/ship-order.v1.workflow.ts";
@@ -2762,20 +2771,24 @@ export class OrdersModule {}
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog");
-    const message = dialog.getByRole("textbox", { name: "Message du commit" });
+    const message = dialog.getByRole("textbox", { name: "Ce que vous avez changé" });
     await expect
       .element(message)
       .toHaveAccessibleDescription(
-        "Le projet suit Conventional Commits : type(portée): description.",
+        "Le titre commence par un type : feat (nouveauté), fix (correction), docs…",
       );
+    // The example carries the type only where the project asks for one.
+    await expect
+      .element(message)
+      .toHaveAttribute("placeholder", "feat: prévenir le client à l'expédition");
     await message.fill("Met à jour le nom");
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
 
     await expect.element(dialog.getByText(/^Le titre suit Conventional Commits/)).toBeVisible();
     expect(commits).toEqual([]);
 
     await message.fill("chore: met à jour le nom");
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
     expect(commits).toEqual([expect.objectContaining({ message: "chore: met à jour le nom" })]);
   });
@@ -2787,8 +2800,8 @@ export class OrdersModule {}
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog");
-    await dialog.getByRole("textbox", { name: "Message du commit" }).fill("m");
-    await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
+    await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("m");
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
     await expect
       .element(dialog.getByText(/^La branche a changé un de ces fichiers depuis votre brouillon/))
       .toBeVisible();

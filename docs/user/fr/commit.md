@@ -6,7 +6,7 @@ Vos changements restent des brouillons tant que vous ne les commitez pas. Les co
 
 1. Ouvrez **Changements** : les brouillons sont listés par dossier, chacun avec ses différences. Cliquez un dossier pour le replier ou le déplier.
 2. Cochez ce qui entre dans le commit.
-3. Lisez les avertissements, puis commitez.
+3. Dites ce que vous avez changé en quelques mots (un type comme `feat:` ou `fix:` seulement là où le projet en demande un), lisez les avertissements, puis validez.
 
 > Après le commit, les vérifications tournent en arrière-plan et Dev est redéployé.
 
