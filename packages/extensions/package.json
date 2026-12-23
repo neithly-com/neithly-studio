@@ -13,7 +13,8 @@
     "./apply": "./src/apply.ts",
     "./build": "./src/build.ts",
     "./check": "./src/check.ts",
-    "./permissions": "./src/permissions.ts"
+    "./permissions": "./src/permissions.ts",
+    "./secret-columns": "./src/secret-columns.ts"
   },
   "scripts": {
     "lint": "oxlint",

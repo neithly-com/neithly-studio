@@ -78,6 +78,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
   /** Every request, with the token it carried. */
   readonly calls: { action: string; projectId: string; token?: string | undefined }[] = [];
   readonly commits: (ExecutorCommit & { projectId: string })[] = [];
+  readonly configured = true;
   /** The executor does not answer. */
   down = false;
   /** The Dev of each project, as deployed: its branch, and each API with its key and port. */
