@@ -85,8 +85,21 @@ export async function toolContainer(docker: Docker, configured: string | undefin
   return CONTAINER;
 }
 
-/** What says which version runs: never the user's to set, so always the image's own. */
-const VERSION_ENV = new Set(["TOOL_VERSION", "TOOL_COMMIT", "TOOL_CHANNEL"]);
+/**
+ * What describes the image itself, never the user's to set, so always taken from the new one:
+ * an earlier update may have copied an old value into the container.
+ */
+const IMAGE_ENV = new Set([
+  "TOOL_VERSION",
+  "TOOL_COMMIT",
+  "TOOL_CHANNEL",
+  "PATH",
+  "PG_MAJOR",
+  "PG_VERSION",
+  "PGDATA",
+  "GOSU_VERSION",
+]);
+const IMAGE_LABELS = "org.opencontainers.image.";
 
 /** What an image may set and a user may override, besides the variables and the labels. */
 const IMAGE_KEYS = new Set([
@@ -132,7 +145,7 @@ export function configOf(
   const set = new Set((next.Env ?? []).map(nameOf));
   const env = (Env ?? []).filter((entry) => {
     const name = nameOf(entry);
-    if (set.has(name) && (image === undefined || VERSION_ENV.has(name))) {
+    if (set.has(name) && (image === undefined || IMAGE_ENV.has(name))) {
       return false;
     }
     return !given.has(entry);
@@ -141,9 +154,13 @@ export function configOf(
     own.Env = env;
   }
   const labels = Object.fromEntries(
-    Object.entries(Labels ?? {}).filter(([key, value]) =>
-      image === undefined ? next.Labels?.[key] === undefined : image.Labels?.[key] !== value,
-    ),
+    Object.entries(Labels ?? {}).filter(([key, value]) => {
+      const set = next.Labels?.[key] !== undefined;
+      if (set && (image === undefined || key.startsWith(IMAGE_LABELS))) {
+        return false;
+      }
+      return image?.Labels?.[key] !== value;
+    }),
   );
   if (Object.keys(labels).length > 0) {
     own.Labels = labels;

@@ -163,13 +163,15 @@ describe("an old image that Docker no longer has, once the tag has moved", () =>
     expect(body.Hostname).toBe("abc123");
   });
 
-  it("takes the version from the new image when an earlier update had kept an older one", () => {
+  it("takes what describes the image from the new one when an earlier update had kept older values", () => {
     const stale = info();
-    stale.Config.Env = ["TOOL_VERSION=v0", "SITE_ADDRESS=tool.example.com"];
+    stale.Config.Env = ["TOOL_VERSION=v0", "PATH=/old", "SITE_ADDRESS=tool.example.com"];
+    stale.Config.Labels = { "org.opencontainers.image.version": "v0", team: "ops" };
 
     const body = recreation(stale, OLD_IMAGE, NEW_IMAGE) as Record<string, unknown>;
 
     expect(body.Env).toEqual(["SITE_ADDRESS=tool.example.com"]);
+    expect(body.Labels).toEqual({ team: "ops" });
   });
 
   it("makes the new container so when the update cannot read the old image", async () => {
