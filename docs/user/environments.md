@@ -28,7 +28,8 @@ deployed commit, the state of each application and its logs. When a build fails,
 keeps running.
 
 When a deployment of Dev fails, its card shows the error line of the failed step under the message,
-when the log has one. **See the details** opens the whole log.
+when the log has one. **See the details** opens the whole log. It does the same when the commit Dev
+runs failed its checks.
 
 An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API and starts it again,
 and the page says so. A step that fills the memory three times in a row fails.

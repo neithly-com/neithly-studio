@@ -6,6 +6,12 @@ const ERROR = /\b(error|fatal)\b|✘|✗|cannot |not found/i;
 /** A code of an error, of Node or of pnpm: capitals only, or « eslint » would be one. */
 const CODE = /ERR_|\bE[A-Z]{4,}\b/;
 
+/** A rule oxlint holds as an error, which no word says: its warnings start with `!` or `⚠`. */
+const RULE = /^[×x] [\w-]+\([\w/-]+\): /;
+
+/** Where oxlint found it, on the next line. */
+const FOUND_AT = /^[,╭][-─]\[(.+:\d+:\d+)\]$/;
+
 /** Lines that only say that something failed, not what. */
 const EMPTY_HANDED =
   /ELIFECYCLE|run failed|command .*exited|compiled with .*error|compilation failed|^\S*:?\s*ERROR:?\s*$|Found \d+ errors?/i;
@@ -31,6 +37,11 @@ export function failureCause(output: string) {
     .split("\n")
     .map((line) => line.trim().replace(TASK, "").trim());
   for (const [at, line] of lines.entries()) {
+    if (RULE.test(line)) {
+      const found = FOUND_AT.exec(lines[at + 1] ?? "")?.[1];
+      const rule = said(line).replace(/^x /, "");
+      return found === undefined ? rule : `${found}: ${rule}`;
+    }
     if (!(ERROR.test(line) || CODE.test(line)) || EMPTY_HANDED.test(line)) continue;
     const file = WHERE.exec(line)?.[1];
     const reason = file === undefined ? line : `${file}: ${under(lines, at)}`;
