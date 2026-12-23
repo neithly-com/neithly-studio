@@ -31,7 +31,10 @@ export interface BuiltPlan {
   plan: Plan;
 }
 
-/** The files of a module that are not code to copy: its manifest, its plans, its docs, its assets. */
+/**
+ * The files of a module that are not code to copy: its manifest, its plans, its docs, its assets.
+ * Its `LICENSE` is copied: most licences ask to go with the code.
+ */
 const NOT_COPIED = [
   "extension.ts",
   "extension.json",
@@ -39,7 +42,6 @@ const NOT_COPIED = [
   "docs/**",
   "assets/**",
   "*.md",
-  "LICENSE*",
   "package.json",
   "tsconfig.json",
 ];
