@@ -9,5 +9,7 @@ import type { DraftsDraftsItem } from "#src/api/generated/api.schemas";
 export function undoesCreation(drafts: readonly DraftsDraftsItem[], path: string) {
   const draft = drafts.find((candidate) => candidate.path === path);
   if (draft?.kind !== "added") return false;
+  // A heuristic that errs toward the old give-up: any call that saves an added and a deleted draft
+  // together matches, which only leaves the listings in place, never removes one wrongly.
   return !drafts.some((other) => other.kind === "deleted" && other.updatedAt === draft.updatedAt);
 }
