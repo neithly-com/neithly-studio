@@ -12481,6 +12481,55 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       });
     });
 
+    // A module writes its tables in its own package and lists them in `packages/db/src/extensions.ts`
+    // (ADR 0051), not in `packages/db/src/tables/` (test of 2026-12-23, E1): the migration was
+    // written the first time only, because the comparison then saw it missing.
+    it.each([
+      [
+        "a table in the package of the module",
+        { "packages/acme--hello/src/extra.table.ts": "1\n" },
+      ],
+      [
+        "the list of the tables of the modules",
+        { "packages/db/src/extensions.ts": "export {};\n" },
+      ],
+      [
+        "a table the module gives up, kept for its rows",
+        { "packages/db/src/kept/acme--hello/extra.ts": "1\n" },
+      ],
+    ])("asks for the migration of a merge that brought %s (E1)", async (_, files) => {
+      const id = await project();
+      await change(id, "dev", { "packages/db/src/tables/first.ts": "1\n" }, "feat: first");
+      await executor.createBranch(id, { name: "ext/acme--hello", from: "dev" });
+      await change(id, "ext/acme--hello", files, "feat: add the extension acme/hello");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "ext/acme--hello", "dev"), 200);
+
+      expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]);
+    });
+
+    it("asks for the migration of a commit that changes the table of a module (E1)", async () => {
+      const id = await project();
+      await change(id, "dev", { "packages/db/src/tables/first.ts": "1\n" }, "feat: first");
+      executor.migrations.length = 0;
+
+      const path = "packages/acme--hello/src/extra.table.ts";
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "dev", path, content: "1\n", base: head(id, "dev"), baseSha: null })
+        .expect(200);
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "dev", message: "feat: extra", paths: [path] })
+        .expect(201);
+
+      await vi.waitFor(() =>
+        expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]),
+      );
+    });
+
     it("asks for no migration of a merge that changed no table", async () => {
       const id = await project();
       await executor.createBranch(id, { name: "feature", from: "dev" });
