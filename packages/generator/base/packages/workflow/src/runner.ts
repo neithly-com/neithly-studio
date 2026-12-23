@@ -278,6 +278,8 @@ interface TransactionBlock {
   tx?: WorkflowDb;
   /** Its steps and its emissions that have not ended. */
   calls: CallsInFlight;
+  /** Ends the block on the step limit, while its code waits forever. */
+  limit: PromiseWithResolvers<never>;
   /** The last of its steps that failed: `thrown` tells whether the block failed on it. */
   failedStep?: { key: string; write: StepWrite; thrown: Error };
 }
@@ -425,6 +427,24 @@ class DurableContext implements EngineContext {
   }
 
   /**
+   * In a transaction block, where a halt is a throw, the step limit is not one the code may catch:
+   * its loop would go round without ever letting the process do anything else. The block is
+   * rejected from outside, and rolled back; the call never comes back.
+   */
+  private async limited<T>(call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (error) {
+      const block = enclosingBlock.getStore();
+      if (error instanceof StepLimitReached && block && !runningStep.getStore()) {
+        block.limit.reject(error);
+        return new Promise<never>(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * The start of `step`, `sleep`, `waitFor` and `try`. A key met twice would silently give back the
    * result of the first: the journal cannot tell a repeated id from a replay, this execution can.
    */
@@ -460,15 +480,17 @@ class DurableContext implements EngineContext {
   }
 
   /** Refuses the emission that would start a run past the longest chain of events allowed. */
-  private async assertChain(event: string) {
+  private async assertChain(event: string, db: WorkflowDb = this.store.db) {
     const { execution, store, runId } = this;
     const { maxEventChain } = execution;
-    execution.chain ??= await engineCall(execution, () => store.eventChainOf(runId, maxEventChain));
+    execution.chain ??= await engineCall(execution, () =>
+      store.eventChainOf(db, runId, maxEventChain),
+    );
     const { chain } = execution;
     if (chain.length < maxEventChain) {
       return;
     }
-    if (await engineCall(execution, () => store.startsRuns(event))) {
+    if (await engineCall(execution, () => store.startsRuns(db, event))) {
       throw new EventChainTooLong(event, maxEventChain, chain);
     }
   }
@@ -676,7 +698,9 @@ class DurableContext implements EngineContext {
     fn: (info: StepInfo) => Promise<T>,
     options: StepOptions<T> = {},
   ): Promise<T> {
-    return this.inFlight(() => this.boundary(() => this.runStep(id, fn, options)));
+    return this.limited(() =>
+      this.inFlight(() => this.boundary(() => this.runStep(id, fn, options))),
+    );
   }
 
   private async runStep<T>(
@@ -835,7 +859,8 @@ class DurableContext implements EngineContext {
   ): Promise<T> {
     this.assertOutsideTransaction("transaction");
     const { key, known } = this.enter("transaction", id);
-    const block: TransactionBlock = { key, calls: new CallsInFlight() };
+    const limit = Promise.withResolvers<never>();
+    const block: TransactionBlock = { key, calls: new CallsInFlight(), limit };
     // Open before anything is awaited: what starts beside it meanwhile is refused.
     this.execution.transaction = block;
     try {
@@ -935,12 +960,11 @@ class DurableContext implements EngineContext {
     id: string,
     work: (ctx: EngineContext) => Promise<T>,
   ): Promise<T> {
-    const ended = await enclosingBlock
-      .run(block, () => work(this.scope(id) as DurableContext))
-      .then(
-        (value) => ({ failed: false, value }) as const,
-        (error: unknown) => ({ failed: true, error }) as const,
-      );
+    const ran = enclosingBlock.run(block, () => work(this.scope(id) as DurableContext));
+    const ended = await Promise.race([ran, block.limit.promise]).then(
+      (value) => ({ failed: false, value }) as const,
+      (error: unknown) => ({ failed: true, error }) as const,
+    );
     if (block.calls.some) {
       this.execution.fatal ??= leftRunning(block.key);
       await block.calls.ended();
@@ -1110,7 +1134,7 @@ class DurableContext implements EngineContext {
    * at each pause. A replay comes back here, and finds what `catch` and `finally` did memoized.
    */
   try<T>(id: string, block: TryBlock<T>): Promise<T> {
-    return this.boundary(() => this.runTry(id, block));
+    return this.limited(() => this.boundary(() => this.runTry(id, block)));
   }
 
   private async runTry<T>(id: string, block: TryBlock<T>): Promise<T> {
@@ -1286,7 +1310,9 @@ class DurableContext implements EngineContext {
   }
 
   emit(event: string, payload: unknown): Promise<void> {
-    return this.inFlight(() => this.boundary(() => this.runEmit(event, payload)));
+    return this.limited(() =>
+      this.inFlight(() => this.boundary(() => this.runEmit(event, payload))),
+    );
   }
 
   private async runEmit(event: string, payload: unknown): Promise<void> {
@@ -1304,7 +1330,8 @@ class DurableContext implements EngineContext {
       if (!step) {
         this.count(this.prefix);
       }
-      await this.assertChain(event);
+      // On its connection: a second one, asked of a pool the blocks may have emptied, would wait.
+      await this.assertChain(event, within.tx);
       await this.store.insertOccurrence(within.tx, event, encoded, {
         runId: this.runId,
         stepKey: within.key,

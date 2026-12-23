@@ -37,7 +37,7 @@ run in a generated project, with `check-project`.
 | ----- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | X     | A call cut inside its transaction block runs again and writes once; cut or failed after the commit, its key answers 409.    | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
 | B     | A run fails past 10 000 steps and a chain past 20 events, both set per workflow, in a run and in a request, `catch` or not. | covered: `generator/base/packages/workflow/src/robustness/29-limits.test.ts`           |
-| I     | An HTTP call refused with a 4xx says that another attempt is useless; 408, 425, 429, 5xx do not.                            | covered: `generator/base/packages/workflow/src/runtime.test.ts`                        |
+| I     | An HTTP call refused with a 4xx says that another attempt is useless; 408, 409, 425, 429, 5xx do not.                       | covered: `generator/base/packages/workflow/src/runtime.test.ts`                        |
 
 ### The header on the routes (task 2)
 

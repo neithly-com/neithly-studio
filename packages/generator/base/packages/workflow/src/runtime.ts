@@ -153,8 +153,11 @@ export function shownUrl(url: string): string {
   }
 }
 
-/** The refusals that say « not now »: the only ones another attempt may get past. */
-const NOT_NOW = new Set([408, 425, 429]);
+/**
+ * The refusals that say « not now »: the only ones another attempt may get past. A 409 is one: a
+ * service of this engine answers it while an earlier request with the same key still runs.
+ */
+const NOT_NOW = new Set([408, 409, 425, 429]);
 
 /** A request the service refuses, which it would refuse again. A server failure is not one. */
 const refusedForGood = (status: number) => status >= 400 && status < 500 && !NOT_NOW.has(status);

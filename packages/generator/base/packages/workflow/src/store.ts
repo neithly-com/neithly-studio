@@ -1317,8 +1317,8 @@ export class Store {
    * The events that led to a run, the first first, as the workflows they started: empty for a run
    * no event started. Read no further than `limit`.
    */
-  async eventChainOf(runId: string, limit: number) {
-    const { rows } = await this.db.execute<{ slug: string }>(sql`
+  async eventChainOf(db: WorkflowDb, runId: string, limit: number) {
+    const { rows } = await db.execute<{ slug: string }>(sql`
       with recursive chain (run_id, depth) as (
         select ${runId}::uuid, 0
         union all
@@ -1338,8 +1338,8 @@ export class Store {
   }
 
   /** Whether an emission of the event would start a run. */
-  async startsRuns(event: string) {
-    const { rows } = await this.db.execute<{ found: boolean }>(sql`
+  async startsRuns(db: WorkflowDb, event: string) {
+    const { rows } = await db.execute<{ found: boolean }>(sql`
       select exists (
         select 1 from wf.events e
         join wf.workflow_versions v on v.trigger_event_id = e.id and v.status = 'active'

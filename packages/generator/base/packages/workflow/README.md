@@ -535,8 +535,8 @@ out of a transaction. What the function changes in memory is changed again.
 3. **A step may run several times**, if a crash comes just after its effect.
    - For an external service, pass it `stepInfo().idempotencyKey`, which stays the same at each
      attempt; `httpRequest` does it by itself.
-     A call `httpRequest` makes is tried again after a 5xx, a network failure, a time out, 408, 425
-     or 429; another 4xx fails the step at once, whatever its `attempts`.
+     A call `httpRequest` makes is tried again after a 5xx, a network failure, a time out, 408, 409,
+     425 or 429; another 4xx fails the step at once, whatever its `attempts`.
    - For a database write, use `transactional: true` and write with `stepAwareDb(db)`: the write and
      the record of the step go together, so only once.
 4. **One step at a time.** A step called without `await`, or in a `Promise.all`, fails the run.

@@ -94,6 +94,46 @@ describe("the steps of one run", () => {
   );
 });
 
+/** The same catch, in the block itself: it must neither spin nor let the block commit. */
+const caughtInBlock = (type: "cron" | "http", retries: boolean) =>
+  defineWorkflow({
+    slug: "caught",
+    trigger: { type },
+    input: z.unknown(),
+    maxSteps: 3,
+    run: async (ctx) =>
+      transaction("all", async () => {
+        for (let turn = 0; ; turn += 1) {
+          try {
+            await step(`write[${turn}]`, () => recordEffect(ctx.db, "w"));
+          } catch {
+            if (!retries) return "swallowed";
+          }
+        }
+      }),
+  });
+
+describe("a catch around the step past the limit, inside a transaction block", () => {
+  it.each([
+    ["cron", true],
+    ["cron", false],
+    ["http", true],
+    ["http", false],
+  ] as const)("never gets it (%s, retrying: %s) (B)", async (type, retries) => {
+    const workflow = caughtInBlock(type, retries);
+    const engine = await t.engine({ workflows: type === "cron" ? [workflow] : [], roles: false });
+
+    if (type === "cron") {
+      const runId = await engine.trigger(workflow.slug, {});
+      expect(await engine.execute(runId)).toBe("failed");
+      expect((await t.runOf(runId)).error).toMatchObject({ name: "StepLimitReached" });
+    } else {
+      await expect(engine.runSync(workflow, {})).rejects.toThrow("Step limit reached");
+    }
+    expect(await t.effectsOf("w")).toHaveLength(0);
+  });
+});
+
 describe("a chain of events", () => {
   it.each([
     [3, 3],

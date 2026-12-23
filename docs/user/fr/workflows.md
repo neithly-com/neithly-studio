@@ -106,7 +106,7 @@ Une étape écrite avec `transactional: true` marche comme avant.
    demande reçoit la réponse de la première et ne relance rien. Si le serveur s’arrête au milieu de la
    première, la demande suivante avec sa clé relance le workflow : ce qu’un bloc **Transaction** a
    écrit n’est jamais écrit deux fois (la demande est refusée en 409 si le bloc avait déjà gardé ses
-   écritures), mais **en dehors d’une Transaction, ce qui était déjà fait peut l’être deux fois**. Pour deux personnes qui changent la
+   écritures ; de même quand elle échoue après que le bloc les a gardées), mais **en dehors d’une Transaction, ce qui était déjà fait peut l’être deux fois**. Pour deux personnes qui changent la
    même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
    le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, ou qui ne doit pas chevaucher une autre, comme la
    réservation d'un objet à des dates, mettez les étapes dans une **Transaction** et commencez-la par
@@ -134,7 +134,7 @@ webhook d'un autre service, écrit son corps avec `z.looseObject` dans le code. 
 répond pas, ou reste occupée par d'autres demandes après plusieurs essais, la route répond 503.
 
 Une étape à plusieurs essais est retentée quand elle échoue. Un appel HTTP n’est retenté que si le
-service est en panne ou ne répond pas à temps (un 5xx, une panne réseau, 408, 425 ou 429) : tout
+service est en panne ou ne répond pas à temps (un 5xx, une panne réseau, 408, 409, 425 ou 429) : tout
 autre refus, comme un 404 ou un 422, aurait la même réponse.
 
 ## Ce qui arrête une boucle sans fin

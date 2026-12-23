@@ -76,6 +76,8 @@ const runningStep = new AsyncLocalStorage<RunningStep>();
 
 interface TransactionBlock {
   key: string;
+  /** Ends the block on the step limit, while its code waits forever. */
+  limit: PromiseWithResolvers<never>;
   /** None until it is open in the database. */
   tx?: WorkflowDb;
   /** Its steps and its emissions that have not ended. */
@@ -152,18 +154,19 @@ class SynchronousContext implements EngineContext {
 
   /**
    * The limit never comes back to the code of the workflow: a `catch` in its loop would go round
-   * without end. In a transaction block it is thrown, so that the block rolls back.
+   * without end. In a transaction block, the block is rejected from outside, and rolled back.
    */
   private async limited<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
     } catch (error) {
-      if (
-        error instanceof StepLimitReached &&
-        !enclosingBlock.getStore() &&
-        !runningStep.getStore()
-      ) {
-        this.call.stop(error);
+      if (error instanceof StepLimitReached && !runningStep.getStore()) {
+        const block = enclosingBlock.getStore();
+        if (block) {
+          block.limit.reject(error);
+        } else {
+          this.call.stop(error);
+        }
         return new Promise<never>(() => undefined);
       }
       throw error;
@@ -321,7 +324,8 @@ class SynchronousContext implements EngineContext {
     this.assertOutsideTransaction("transaction");
     const key = this.enter("transaction", id);
     const undosFrom = this.call.undos.length;
-    const block: TransactionBlock = { key, calls: new CallsInFlight() };
+    const limit = Promise.withResolvers<never>();
+    const block: TransactionBlock = { key, calls: new CallsInFlight(), limit };
     // Open before anything is awaited: what starts beside it meanwhile is refused.
     this.call.transaction = block;
     const seen = new Set(this.call.seen);
@@ -330,9 +334,8 @@ class SynchronousContext implements EngineContext {
       this.store.transaction(async (tx) => {
         block.tx = tx;
         try {
-          const output = await enclosingBlock.run(block, () =>
-            work(this.scope(id) as SynchronousContext),
-          );
+          const ran = enclosingBlock.run(block, () => work(this.scope(id) as SynchronousContext));
+          const output = await Promise.race([ran, block.limit.promise]);
           await this.leaveNothingRunning(block);
           await this.assertNotAborted(tx);
           this.assertItsTurn(key);
