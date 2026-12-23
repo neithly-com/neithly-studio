@@ -40,8 +40,8 @@ const text = z.string().max(2_000_000);
  * Whether a path is an environment file (`.env`, `.env.local`, …), which holds secrets and must
  * never be committed: `.env.example` holds names and dummy values only, and is allowed.
  */
-export const isEnvFile = (file: string) =>
-  /^\.env(?:\..+)?$/.test(file.split("/").at(-1)!) && !file.endsWith(".env.example");
+const isEnvFile = (file: string) =>
+  /^\.env(?:\..+)?$/i.test(file.split("/").at(-1)!) && !file.endsWith(".env.example");
 
 /** Refuses a write to an environment file, as the project's rules do not let one into a commit. */
 function refuseEnvFile(file: string) {
@@ -319,7 +319,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           ? {}
           : {
               warning:
-                "The search did not read every file: run run_checks to find the imports left.",
+                "The search did not read every file, so `mentions` may be incomplete: run run_checks to find the imports left.",
             }),
       };
     },
