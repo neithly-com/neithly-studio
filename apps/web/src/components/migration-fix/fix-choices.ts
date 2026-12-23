@@ -30,7 +30,8 @@ export const keyOf = (blocker: { table: string; column: string }) =>
 export function actionsOf(blocker: ColumnBlocker): Action[] {
   switch (blocker.kind) {
     case "required":
-      return ["value", "optional", "undo"];
+      // A value for every row cannot point at a row that exists (scenario 13, R5).
+      return blocker.references ? ["optional", "undo"] : ["value", "optional", "undo"];
     case "reference":
       return ["optional", "undo"];
     case "type":
@@ -114,7 +115,8 @@ const DEFAULTS: Record<ValueKind, string> = {
 export function defaultChoice(blocker: ColumnBlocker): Choice {
   const kind = valueKindOf(blocker);
   const value = kind === "choice" ? (blocker.choices?.[0] ?? "") : DEFAULTS[kind];
-  if (blocker.kind === "required" && kind !== "other") return { action: "value", value };
+  if (blocker.kind === "required" && !blocker.references && kind !== "other")
+    return { action: "value", value };
   return { action: "undo", value };
 }
 

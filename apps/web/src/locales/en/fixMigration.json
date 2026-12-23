@@ -89,5 +89,9 @@
     "label": "{{environment}} is blocked"
   },
   "tablesCount_one": "{{count, number}} table",
-  "tablesCount_other": "{{count, number}} tables"
+  "tablesCount_other": "{{count, number}} tables",
+  "intro_merged_one": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse 1 column in {{tables}}. The fix is written on {{branch}}, which {{environment}} runs: it deploys again by itself once saved.",
+  "intro_merged_other": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse {{count, number}} columns in {{tables}}. The fixes are written on {{branch}}, which {{environment}} runs: it deploys again by itself once saved.",
+  "summary_merged": "Columns: {{columns, number}} · with a value: {{values, number}} · optional: {{optional, number}} · undone: {{undone, number}}. Saving writes the fixes on {{branch}}, which is already merged.",
+  "saved_merged": "The fixes are saved on {{branch}}: the migration is being written again, then {{environment}} deploys again."
 }

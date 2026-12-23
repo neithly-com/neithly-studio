@@ -71,6 +71,9 @@ export function FixMigration({
   const [failure, setFailure] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // The branch Dev runs: what is written on it needs no merge, the deploy follows the commit.
+  const merged = branch === (environment.branch ?? "dev");
+  const context = merged ? "merged" : undefined;
 
   // Where the person came from: the merge window, a page of the editor.
   const back = () => router.history.back();
@@ -148,7 +151,7 @@ export function FixMigration({
       </div>
       {saved && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">
-          {t("saved", { branch })}
+          {t("saved", { branch, environment: environment.name, context })}
         </p>
       )}
       {heldBy !== null && (
@@ -179,6 +182,7 @@ export function FixMigration({
         <>
           <p className="text-sm text-muted-foreground">
             {t("intro", {
+              context,
               count: columns.length,
               tables: t("tablesCount", { count: tables.size }),
               environment: environment.name,
@@ -307,7 +311,9 @@ export function FixMigration({
       )}
       <div className="sticky bottom-0 -mx-1 mt-auto flex flex-wrap items-center gap-3 border-t bg-background px-1 py-3">
         {state.state === "blocked" && columns.length > 0 && (
-          <p className="mr-auto text-sm text-muted-foreground">{t("summary", { ...summary })}</p>
+          <p className="mr-auto text-sm text-muted-foreground">
+            {t("summary", { ...summary, branch, context })}
+          </p>
         )}
         <span className="ml-auto flex items-center gap-2">
           <Button variant="ghost" onClick={back}>

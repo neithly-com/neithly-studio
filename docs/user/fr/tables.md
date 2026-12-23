@@ -38,4 +38,4 @@ Une ligne qui en désigne une autre est nommée par une colonne dont le nom dist
 
 ## Supprimer
 
-> Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer un type peut changer les valeurs pour de bon : un décimal devenu entier est arrondi, un texte plus long que la nouvelle longueur est coupé. La fenêtre du commit le dit avant.
+> Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer un type peut changer les valeurs pour de bon : un décimal devenu entier est arrondi, un texte plus long que la nouvelle longueur est coupé. La fenêtre du commit le dit avant, et nomme une table qui pointe encore vers celle que vous supprimez : retirez cette colonne de relation, ou gardez la table.

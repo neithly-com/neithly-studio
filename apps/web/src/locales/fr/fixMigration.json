@@ -98,5 +98,10 @@
   },
   "tablesCount_one": "{{count, number}} table",
   "tablesCount_many": "{{count, number}} tables",
-  "tablesCount_other": "{{count, number}} tables"
+  "tablesCount_other": "{{count, number}} tables",
+  "intro_merged_one": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait 1 colonne dans {{tables}}. La correction s'écrit sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrée.",
+  "intro_merged_many": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrées.",
+  "intro_merged_other": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, que {{environment}} exécute : il se redéploie seul une fois enregistrées.",
+  "summary_merged": "Colonnes : {{columns, number}} · avec une valeur : {{values, number}} · facultatives : {{optional, number}} · annulées : {{undone, number}}. L'enregistrement écrit les corrections sur {{branch}}, déjà fusionnée.",
+  "saved_merged": "Les corrections sont enregistrées sur {{branch}} : la migration est réécrite, puis {{environment}} se redéploie."
 }
