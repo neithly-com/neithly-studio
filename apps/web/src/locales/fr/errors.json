@@ -76,6 +76,7 @@
     "account_exists": "L'outil a déjà un compte : connectez-vous.",
     "account_is_disabled": "Réactivez ce compte avant de lui passer le rôle.",
     "admin_only": "Seul un administrateur peut faire cela.",
+    "private_column": "Un lecteur ne peut pas trier ni filtrer sur une colonne privée.",
     "api_key_cannot_do_this": "Une clé d'API ne peut pas faire cela : connectez-vous avec votre compte.",
     "api_key_cannot_manage_keys": "Une clé d'API ne peut pas gérer les clés d'API : connectez-vous avec votre compte.",
     "api_needs_admin_key": "Une API demande son ADMIN_API_KEY.",

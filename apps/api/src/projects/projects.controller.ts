@@ -34,6 +34,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import type { AdminTarget } from "@repo/environment-reader";
 import { asQuery, needsRevision3, routesOf } from "@repo/environment-reader";
 import {
   adminEngineSchema,
@@ -71,6 +72,7 @@ import {
   environmentPlanSchema,
   environmentVariablesSchema,
   environmentSchema,
+  filteredColumns,
   filtersUseGroups,
   filtersUseIn,
   insertRowSchema,
@@ -781,17 +783,38 @@ export class ProjectsController {
   async listEnvironmentRows(
     @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
     @Query({ schema: rowsQuerySchema }) query: z.output<typeof rowsQuerySchema>,
+    @Req() request: SignedInRequest,
   ) {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "tables");
       if (filtersUseIn(query.filter)) await this.admin.require(target, "rows.in");
       if (filtersUseGroups(query.filter)) await this.admin.require(target, "rows.groups");
-      return this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
+      const hidden =
+        request.account?.role === "reader"
+          ? await this.privateColumns(target, params.table)
+          : new Set<string>();
+      // A sort or a filter on a column says what it holds, row after row.
+      if ([query.sort, ...filteredColumns(query.filter)].some((name) => name && hidden.has(name))) {
+        throw refuse.forbidden("private_column", "A reader may not read a private column");
+      }
+      const page = await this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
         query: asQuery(query),
         on404: "resource",
         on400: "relay",
       });
+      if (hidden.size === 0) return page;
+      const shown = page.rows.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([name]) => !hidden.has(name))),
+      );
+      return { ...page, rows: shown };
     });
+  }
+
+  /** The columns the code of an application marks private (revision 23) in one of its tables. */
+  private async privateColumns(target: AdminTarget, table: string) {
+    const { tables } = await this.admin.get(target, "tables", adminTablesSchema);
+    const columns = tables.find((each) => each.name === table)?.columns ?? [];
+    return new Set(columns.flatMap((column) => (column.private ? [column.name] : [])));
   }
 
   /**
