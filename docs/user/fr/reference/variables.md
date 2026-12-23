@@ -15,6 +15,7 @@ Les variables qu'une API lit, dans son `.env`. `pnpm bootstrap` écrit celles qu
 | `ADMIN_API_KEY`               | La clé de l'API d'administration que l'outil lit             | l'API d'administration est fermée   |
 | `ADMIN_DATA_WRITES`           | `on` ou `off` : l'API d'administration écrit des lignes      | actif en développement seulement    |
 | `ADMIN_TEST_MODE`             | `on` ou `off` : le mode test, qui peut réinitialiser la base | actif en développement seulement    |
+| `API_DOCS`                    | `on` ou `off` : `/docs` répond à tout le monde               | activé en développement seulement   |
 | `RUN_RETENTION_DAYS`          | Combien de jours les runs finis sont gardés ; `0` garde tout | 90                                  |
 | `APP_COMMIT`                  | Le commit qui tourne                                         | lu avec git en développement        |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Où envoyer les traces et les journaux                        | nulle part                          |
