@@ -8,6 +8,7 @@ import {
   getReadDraftQueryKey,
   getReadRepositoryTreeQueryOptions,
   readDraft,
+  readRepositoryTree,
   readRepositoryFile,
   saveDrafts,
 } from "#src/api/generated/api";
@@ -61,6 +62,31 @@ export async function readShown(projectId: string, branch: string, path: string)
 
 export type Shown = NonNullable<Awaited<ReturnType<typeof readShown>>>;
 
+/**
+ * A folder of the branch, read for what a new element asks of it; null when the branch has none
+ * (a folder only drafts make). Its own key and no error for « not there »: an error is a state a
+ * query leaves when it is fetched again, and a window that offers folders from it, fetched again
+ * each time its answer changed what it asked, never stopped (found with the first application,
+ * before its first commit).
+ */
+export function elementTreeOptions(
+  projectId: string,
+  branch: string,
+  path: string,
+  options: { enabled: boolean },
+) {
+  return {
+    queryKey: ["element-tree", projectId, branch, path],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      readRepositoryTree(projectId, { branch, path }, { signal }).catch((error: unknown) => {
+        if ((error as { status?: number }).status === 404) return null;
+        throw error;
+      }),
+    enabled: options.enabled,
+    staleTime: 30_000,
+  };
+}
+
 /** The source of the application of `folder`: `apps/api/src`; undefined outside one. */
 export const sourceOf = (folder: string) => /^apps\/[^/]+\/src(?=\/|$)/.exec(folder)?.[0];
 
@@ -103,11 +129,7 @@ export function useSourceFolders({
 }) {
   const source = sourceOf(folder);
   const tree = useQuery(
-    getReadRepositoryTreeQueryOptions(
-      projectId,
-      { branch, path: source ?? "" },
-      { query: { enabled: open && source !== undefined, staleTime: 30_000 } },
-    ),
+    elementTreeOptions(projectId, branch, source ?? "", { enabled: open && source !== undefined }),
   );
   if (source === undefined) return [];
   const under = [
