@@ -64,6 +64,9 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // Whether the admin API opens the test mode (/admin/v1/test): `on` or `off`. Unset, it does
       // in development only: in production, the key would reset the database.
       ADMIN_TEST_MODE: openInDevelopment(runtimeEnv),
+      // How many days a finished run is kept, with its steps and the events: what they received and
+      // gave may hold personal data. 0: for ever.
+      RUN_RETENTION_DAYS: z.coerce.number().int().min(0).max(36_500).default(90),
       // end piece:engine
       // The commit of the code that runs, that the admin API says: given to the build of the image,
       // or by whoever starts the app. Unset: read with git in development, unknown in production.

@@ -20,7 +20,10 @@ export const GUIDE_GROUPS = [
     ],
   },
   { name: "run", pages: ["environments", "events-and-flow", "checks", "runs"] },
-  { name: "more", pages: ["your-code", "code-reference", "ai-assistants", "versions"] },
+  {
+    name: "more",
+    pages: ["your-code", "code-reference", "ai-assistants", "personal-data", "versions"],
+  },
 ] as const;
 
 /** The pages of the guide, in the order of its contents; `README` is its first page. */

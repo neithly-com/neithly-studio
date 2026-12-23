@@ -93,6 +93,9 @@ _On 22 December 2026: the engine of the generated projects starts workflows on a
 _On 15 December 2026: the engine of the generated projects runs one run at a time per value when its
 workflow asks for it ([ADR 0031](0031-one-run-at-a-time.md))._
 
+_On 23 December 2026: the engine deletes finished runs and old emissions after 90 days by default
+([ADR 0085](0085-how-long-runs-are-kept.md))._
+
 ## Options set aside
 
 - **DBOS Transact.** A mature library, on Postgres alone. Set aside to keep control of the model of

@@ -12,6 +12,7 @@ import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
 import { type CommitKey, Idempotency } from "./idempotency";
 import { createRegistry, type EventDefinition, type WorkflowDefinition } from "./registry";
+import { DEFAULT_RETENTION_DAYS, purgeExpired } from "./retention";
 import { executeRun, type RunnerDeps } from "./runner";
 import { createSchedules, scheduledOf, unscheduledOf } from "./schedules";
 import { type RunRow, Store } from "./store";
@@ -50,6 +51,12 @@ export interface EngineOptions {
   sweepIntervalMs?: number;
   /** How often the schedules in Valkey are checked against the code. 30 s by default. */
   scheduleSyncIntervalMs?: number;
+  /**
+   * How long a finished run, its steps and the events are kept. 90 days by default, 0 for ever.
+   */
+  retentionDays?: number;
+  /** How often what is older is deleted. Every hour by default. */
+  retentionIntervalMs?: number;
   /** The largest output of a step, encoded, in bytes. 256 KiB by default. */
   maxOutputBytes?: number;
   logger?: EngineLogger;
@@ -317,6 +324,19 @@ export function createEngine(options: EngineOptions): Engine {
     () => logger.warn({}, "The catch-up task has recovered"),
   );
 
+  // Of the role of the catch-up, the other housekeeping. A batch a pass, so that a stop never
+  // waits for a long backlog.
+  const retentionDays = options.retentionDays ?? DEFAULT_RETENTION_DAYS;
+  const retention = new BackgroundLoop(
+    options.retentionIntervalMs ?? 60 * 60 * 1000,
+    async () => {
+      if (await purgeExpired(db, retentionDays, CATCH_UP_BATCH)) {
+        retention.kick();
+      }
+    },
+    (error) => logger.warn({ err: error }, "The old runs could not be deleted"),
+  );
+
   let worker: ReturnType<typeof wakeJob.createWorker> | undefined;
   let schedules: ReturnType<typeof createSchedules> | undefined;
 
@@ -532,6 +552,9 @@ export function createEngine(options: EngineOptions): Engine {
       }
       if (roles.catchUp ?? true) {
         catchUp.start();
+        if (retentionDays > 0) {
+          retention.start();
+        }
       }
     },
 
@@ -542,6 +565,7 @@ export function createEngine(options: EngineOptions): Engine {
           .announceStop()
           .catch((error: unknown) => logger.warn({ err: error }, "The stop could not be recorded")),
         catchUp.stop(),
+        retention.stop(),
         dispatcher.stop(),
         schedules?.stop(),
       ]);

@@ -224,6 +224,15 @@ Settings of `@Workflow`, besides its trigger and its input:
 - `rollbackOnFailure`: `false` so that a failed run undoes nothing.
 - `oneAtATime`: a single run at a time, see [the example](#run-one-at-a-time).
 
+## How long runs are kept
+
+A run that has been over for 90 days is deleted with its steps, and so are the events and the
+problems of calls of that age: what they received and gave may hold personal data. The catch-up role
+does it every hour. `retentionDays` changes the duration, `0` keeps everything; a generated API reads
+it from `RUN_RETENTION_DAYS`. A run that is not over is never deleted, nor an event sent since the
+oldest of them started, or since a failed run still kept, which can be retried. Apps that share a database should say the same duration: the shortest one
+holds. The statistics go no further back than the runs kept.
+
 ## Several applications
 
 The applications of the project share the database, and each one creates its engine with its name
@@ -674,9 +683,3 @@ a call in the journal, without its query, `toResponse` for a JSON response.
   response cut on the way fails the call.
 
 An app bundled by Rspack must also declare the external dependencies of this package.
-
-## Not done yet
-
-The purge of finished runs and old events. Once written, it must delete only the events already
-delivered and older than the oldest unfinished run. Otherwise, `waitFor` would miss events without any
-error.
