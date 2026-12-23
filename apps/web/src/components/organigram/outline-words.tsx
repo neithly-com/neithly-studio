@@ -311,6 +311,11 @@ export function describe(node: OutlineNode): {
           : node.does === "function"
             ? [SquareFunction, i18n.t("parts:kinds.function")]
             : [Code, i18n.t("parts:kinds.code")];
+      // A call of a function is keyed by its method alone (`run`): two functions would both read
+      // `run`. The function in front tells them apart (H19).
+      if (node.does === "function" && node.detail) {
+        return { icon, type, title: `${node.detail}.${node.key}` };
+      }
       return { icon, type, title: node.key, ...(node.detail ? { detail: node.detail } : {}) };
     }
     case "sleep": {

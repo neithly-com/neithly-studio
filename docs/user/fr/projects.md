@@ -38,7 +38,7 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 
 ### Retirer une application
 
-1. Dans son onglet **Réglages**, sous **Zone dangereuse**, choisissez **Retirer…**. La suppression de son dossier entre dans les changements de la branche de Dev.
+1. Dans son onglet **Réglages**, sous **Zone de danger**, choisissez **Retirer…**. La suppression de son dossier entre dans les changements de la branche de Dev.
 2. Commitez-la dans l'éditeur, puis fusionnez-la dans la branche par défaut.
 3. Au même endroit, choisissez **Supprimer…** : l'outil oublie ses adresses et ses clés.
 

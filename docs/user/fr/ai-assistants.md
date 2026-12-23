@@ -27,12 +27,12 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /chemin/du/depot/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NEITHLY_STUDIO_URL` est l'adresse de l'API de l'outil. La clé a les droits de votre compte, ou ceux d'un
+`NEITHLY_STUDIO_URL` est l'adresse de la console suivie de `/api`. La clé a les droits de votre compte, ou ceux d'un
 Lecteur si elle est en lecture seule ; elle ne gère jamais les personnes ni les autres clés.
 Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt.
 
@@ -77,6 +77,11 @@ l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'
 `write_file` ni `read_index` ne vérifient les types ou les imports : lancez pour cela les
 vérifications de la branche.
 
+Un commit et une fusion s'arrêtent aussi sur les erreurs de l'éditeur (un effet hors d'une étape,
+par exemple) dans les fichiers qu'ils apportent, et ceux-là seulement : les erreurs d'un fichier que
+personne n'a touché ne bloquent jamais. Les avertissements reviennent dans la réponse sans rien
+bloquer, et `skipChecks` passe quand même.
+
 ## Créer des éléments
 
 Les mêmes générateurs que les fenêtres **nouveau workflow / événement / fonction / table** de
@@ -88,6 +93,10 @@ l'éditeur : tous les fichiers sont écrits ensemble, en brouillons.
 | `create_event`    | Un événement et sa charge                                              |
 | `create_function` | Une fonction, pour des étapes que plusieurs workflows partagent        |
 | `create_workflow` | Un workflow lancé par une requête (route), un événement ou l'horaire   |
+
+Un workflow lancé par une requête doit dire qui peut appeler sa route : `key` (la clé de
+l'application), `user` (un utilisateur connecté) ou `public`. Il n'y a pas de valeur par défaut :
+une route n'est jamais ouverte par oubli.
 
 Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
 

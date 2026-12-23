@@ -8,7 +8,7 @@ Sur l'accueil, choisissez **Nouveau projet** (**Créer un projet** tant qu'il n'
 
 ## 2. Ajouter un workflow
 
-Choisissez **Nouveau workflow**. Donnez un nom. Dans un projet sans API, la fenêtre demande aussi **Nom de l'API** et **Dossier de l'API** : gardez ceux proposés. Choisissez **Requête HTTP** avec la méthode `POST` et le chemin `/hello`, puis **Créer**. Il s'ouvre en organigramme.
+Choisissez **Nouveau workflow**. Donnez un nom. Dans un projet sans API, la fenêtre demande aussi **Nom de l'API** et **Dossier de l'API** : gardez ceux proposés. Choisissez **Requête HTTP** avec la méthode `POST` et le chemin `/hello`, puis **Créer**. Il s'ouvre en organigramme (la dernière vue choisie est gardée).
 
 ![La fenêtre qui crée un workflow](../../images/fr/first-project-new-workflow.webp)
 

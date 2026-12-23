@@ -130,15 +130,36 @@ export function guideLink(page: GuidePage = "README", section?: string): LinkOpt
 }
 
 /**
+ * The anchor an English section has in a language: sections match one for one (a test checks it),
+ * so a French page can link `updates.md#sauvegarder`, which GitHub resolves, while the console
+ * keeps the English anchors it scrolls by.
+ */
+export const anchorsOf = (page: GuidePage, language: string) =>
+  headingsOf(split(sourceOf(page, language) ?? "").body).map(anchorOf);
+
+function englishAnchor(page: GuidePage, language: string, section: string) {
+  const own = anchorsOf(page, language);
+  const at = own.indexOf(section);
+  return at === -1 ? section : (sectionsOf(page)[at] ?? section);
+}
+
+/**
  * A link of a page of the guide to another (`runs.md#read-a-run`, `../reference/files.md` from a
  * guide) stays in the console.
  */
 export const guideLinksFrom =
-  (from: GuidePage): InternalLinks =>
+  (from: GuidePage, language: string = SOURCE_LANGUAGE): InternalLinks =>
   (href) => {
-    const match = /^((?:[\w.-]+\/)*[\w-]+)\.md(?:#([\w-]+))?$/.exec(href);
+    const match = /^((?:[\w.-]+\/)*[\w-]+)\.md(?:#([^\s#]+))?$/u.exec(href);
     if (!match) return undefined;
     // Read as a path from the folder of the page, `docs/user` being the root.
     const page = new URL(match[1]!, `https://guide/${from}`).pathname.slice(1);
-    return isGuidePage(page) ? guideLink(page, match[2]) : undefined;
+    if (!isGuidePage(page)) return undefined;
+    const section = match[2];
+    return guideLink(
+      page,
+      section === undefined || language === SOURCE_LANGUAGE
+        ? section
+        : englishAnchor(page, language, section),
+    );
   };

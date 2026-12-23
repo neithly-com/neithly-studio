@@ -9,7 +9,7 @@
 
 ## Local
 
-Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#the-desktop-application) uniquement ; dans un navigateur, son environnement est grisé. Dans l'application, une pastille de la barre du haut dit quand Local n'est pas relié.
+Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#lapplication-de-bureau) uniquement ; dans un navigateur, son environnement est grisé. Dans l'application, une pastille de la barre du haut dit quand Local n'est pas relié.
 
 1. Ouvrez l'éditeur du projet dans l'application. La première fois, choisissez le dossier de votre clone (clonez le remote, ou téléchargez le code).
 2. Sur le tableau de bord de Local, **Démarrer Local**.
@@ -32,7 +32,7 @@ L'outil construit la branche `dev` et fait tourner chaque API avec une base de d
 | Build en échec        | Le code précédent continue de tourner. La carte montre la ligne d'erreur ; **Voir le détail** ouvre le journal, aussi quand le commit qui tourne a échoué à ses vérifications |
 | Mémoire               | 1 Go par API au plus. Au-delà, l'API est relancée. Une étape qui remplit la mémoire trois fois de suite échoue                                                                |
 | Adresse               | Aucune : appelez-la avec le mode test de l'éditeur. **Documentation**, sur la page de l'API, montre ses routes                                                                |
-| Appels de l'extérieur | Déployez-la en [Staging](environments.md#staging-and-production)                                                                                                              |
+| Appels de l'extérieur | Déployez-la en [Staging](environments.md#staging-et-production)                                                                                                               |
 | Données               | Des données de test, que vous pouvez remettre à zéro                                                                                                                          |
 | Plusieurs personnes   | Un seul Dev par projet, partagé : ce que l'une déploie, les autres le voient. Pour essayer seul·e, utilisez votre Local                                                       |
 
@@ -87,7 +87,7 @@ L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 2. Donnez à toutes les API de l'environnement la même `ADMIN_API_KEY` : une valeur aléatoire de 32 caractères ou plus (`openssl rand -hex 32`).
 3. Dans l'outil, créez l'environnement, avec l'adresse de chaque application et cette clé. Les connexions sont testées avant l'enregistrement.
 
-> Gardez la clé d'admin comme le mot de passe de la base de données : qui l'a lit les données, et peut donner n'importe quel [rôle](access.md#roles).
+> Gardez la clé d'admin comme le mot de passe de la base de données : qui l'a lit les données, et peut donner n'importe quel [rôle](access.md#les-rôles).
 
 En production, la documentation d'une API (`/docs`, `/docs-json`, `/docs-yaml`) ne répond qu'à la clé admin ; tout autre appel apprend que la page n'existe pas. L'outil lit les routes de l'environnement avec cette clé. Pour l'ouvrir à tous, pour une API publique, posez `API_DOCS=on`. Une API générée avant cela répond encore à tout le monde, et l'outil la lit toujours.
 
@@ -127,11 +127,11 @@ relier l'adresse et la clé d'admin de la vôtre, avec un bouton **Guide**.
 
 Sous un état hors ligne ou illisible, la carte donne la cause :
 
-| Cause             | Regardez                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| Pas de réponse    | L'adresse, le pare-feu, si l'application tourne                                              |
-| Clé refusée       | `ADMIN_API_KEY` diffère entre l'application et l'outil                                       |
-| Admin fermée      | L'application n'a pas d'`ADMIN_API_KEY`                                                      |
-| Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                |
-| Autre application | Deux adresses sont inversées                                                                 |
-| Version ancienne  | [Mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool) dans le projet |
+| Cause             | Regardez                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| Pas de réponse    | L'adresse, le pare-feu, si l'application tourne                                                |
+| Clé refusée       | `ADMIN_API_KEY` diffère entre l'application et l'outil                                         |
+| Admin fermée      | L'application n'a pas d'`ADMIN_API_KEY`                                                        |
+| Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                  |
+| Autre application | Deux adresses sont inversées                                                                   |
+| Version ancienne  | [Mettez à jour le code de l'outil](branches.md#mettre-à-jour-le-code-de-loutil) dans le projet |

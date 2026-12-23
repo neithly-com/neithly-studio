@@ -179,6 +179,7 @@ import { countable } from "#src/lib/editor/install-due";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
+import { movedKey } from "#src/lib/key-places";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -675,6 +676,7 @@ export function FilePane({
   // A field of that schema renamed, typed, made a list or optional, taken off, or added: to the
   // first event of the file, or to the input of its first workflow, those the pane shows.
   // Renamed, it is so in the code that reads it too, through TypeScript as a column is.
+  const renames = useRef<Promise<unknown>>(Promise.resolve());
   const onField: EditField = async (edit) => {
     const text = edited?.text;
     const key =
@@ -695,10 +697,20 @@ export function FilePane({
       }
       return refused;
     };
-    if (languageServer?.status === "ready") {
-      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
-    }
-    return inFileOnly();
+    if (languageServer?.status !== "ready") return inFileOnly();
+    // One rename at a time (G18): two at once, as when several fields just added are named one
+    // after the other, each one changes the file under the other's answer, and the second is
+    // refused. Each waits its turn and finds its key again in the text the others left.
+    const turn = renames.current.then(() => {
+      const now = handle.current?.text();
+      const from =
+        now === undefined || now === text ? key.from : movedKey(text, now, key.name, key.from);
+      return from === undefined
+        ? t("code.typedMeanwhile", { name: key.name })
+        : commands.renameAt(from, key.name, edit.name, inFileOnly);
+    });
+    renames.current = turn.catch(() => undefined);
+    return turn;
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
