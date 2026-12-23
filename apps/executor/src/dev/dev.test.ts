@@ -1197,7 +1197,11 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
 
         await restart();
 
-        expect(await deploys(id)).toEqual([]);
+        // Not a third deploy: only the one that was running is left, failed, as it was
+        // interrupted (scenario 17, R4).
+        expect(await deploys(id)).toEqual([
+          expect.objectContaining({ id: job!.id, status: "failed" }),
+        ]);
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
