@@ -1378,7 +1378,7 @@ export class Repository {
     for (const line of stdout.toString().split("\n").filter(Boolean)) {
       const [name, head] = line.split(" ") as [string, string];
       const cut = name.lastIndexOf("/");
-      const seconds = Number(name.slice(cut + 1));
+      const seconds = Number(name.slice(cut + 1).split("-")[0]);
       const commits = await this.countCommits(head, "--not", "--branches");
       kept.push({
         branch: name.slice(0, cut),
@@ -1419,7 +1419,7 @@ export class Repository {
         "refs/rewritten",
       ]);
       if (stdout.toString().trim() !== "") continue;
-      await this.git(["update-ref", `refs/rewritten/${name}/${seconds}`, old]);
+      await this.git(["update-ref", `refs/rewritten/${name}/${seconds}-${old.slice(0, 7)}`, old]);
     }
   }
 

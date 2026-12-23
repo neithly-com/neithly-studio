@@ -40,6 +40,8 @@ Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt*
 
 Quand un remote est relié, l'outil le vérifie (au plus une fois par minute) et affiche un badge « N sur le distant » à droite du sélecteur de branche lorsque le remote a des commits que la branche n'a pas, par exemple après un push depuis votre ordinateur. Appuyez dessus pour les récupérer. Le badge n'apparaît qu'aux personnes qui peuvent écrire, et rien ne bouge avant votre appui. Quand le remote est injoignable, aucun badge n'est affiché.
 
+Si quelqu'un réécrit l'historique d'une branche chez l'hébergeur (un reset suivi d'un force-push), un fetch rend la branche de l'outil identique à celle du remote. Les commits que l'outil avait sur cette branche et que le remote n'a plus ne sont pas supprimés : l'outil les garde, hors de la liste des branches, pour pouvoir les retrouver.
+
 ## Fusionner des branches
 
 Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#merge-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
