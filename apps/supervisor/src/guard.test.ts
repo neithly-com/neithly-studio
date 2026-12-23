@@ -123,7 +123,7 @@ describe("where /data lives", () => {
   it("warns for the last two only, and says what to do", () => {
     expect(storageWarning("named")).toBeUndefined();
     expect(storageWarning("bind")).toBeUndefined();
-    expect(storageWarning("anonymous")).toMatch(/-v nocode-data:\/data/);
+    expect(storageWarning("anonymous")).toMatch(/-v neithly-studio-data:\/data/);
     expect(storageWarning("none")).toMatch(/not a volume/);
   });
 });
