@@ -17,14 +17,15 @@ import type {
   Project,
   Repository,
 } from "#src/api/generated/api.schemas";
-import { OutageIcon, useDeploying } from "#src/components/environment-outage";
+import { OutageIcon, useDeploying, useFailedDeploy } from "#src/components/environment-outage";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
-import { lookOf, StateDisc } from "#src/components/sidebar-place";
+import { type ApplicationLook, lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { i18n } from "#src/i18n/i18n";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
@@ -354,6 +355,18 @@ function ApplicationHead({
 }
 
 /** The commit an API runs, as git abbreviates it, linked to its page at the host when known. */
+/** Whether a look is that of an application that answers. */
+const isUp = (look: ApplicationLook) => look.tone === "text-status-completed" && look.disc === null;
+
+/** The look of an environment that answers with the code before a failed deploy. */
+const deployFailedLook = (up: ApplicationLook): ApplicationLook => ({
+  ...up,
+  tone: "text-status-waiting",
+  disc: "warn",
+  words: i18n.t("projects:matrix.deployFailed"),
+  short: i18n.t("projects:matrix.deployFailed"),
+});
+
 function CommitOf({
   commit,
   remote,
@@ -410,7 +423,11 @@ function EnvironmentHead({
     environment,
     !health.failed && outageOf(health.data, false) !== undefined,
   );
-  const look = overallOf(health.data, health.failed, deploying);
+  const failedDeploy = useFailedDeploy(project.id, environment);
+  const overall = overallOf(health.data, health.failed, deploying);
+  // An environment that answers with the code before a failed deploy is not « Responding ».
+  const look =
+    failedDeploy?.runs != null && !deploying && isUp(overall) ? deployFailedLook(overall) : overall;
   const found = health.failed ? undefined : outageOf(health.data, deploying);
   const webOnly = found?.kind === "none" && (health.data?.applications.length ?? 0) > 0;
   const outage = webOnly ? undefined : found;
@@ -516,6 +533,7 @@ function Cell({
     environment,
     deployment !== undefined && outageOf(health.data, false) !== undefined,
   );
+  const failedDeploy = useFailedDeploy(project.id, environment);
   if (!deployment) {
     const awaited = awaitsTheTool(environment, application);
     return (
@@ -558,7 +576,9 @@ function Cell({
     );
   }
   const state = mine;
-  const look = lookOf(true, state, health.failed, deploying);
+  const base = lookOf(true, state, health.failed, deploying);
+  const stale = failedDeploy?.runs != null && !deploying && isUp(base) ? failedDeploy : undefined;
+  const look = stale ? deployFailedLook(base) : base;
   const Icon = application.type === "web" ? AppWindow : Server;
   const figures = state?.figures;
   return (
@@ -585,10 +605,19 @@ function Cell({
           {deployment.url}
         </code>
       )}
-      {state?.commit != null && <CommitOf commit={state.commit} remote={remote} dates={dates} />}
+      {state?.commit != null && !stale && (
+        <CommitOf commit={state.commit} remote={remote} dates={dates} />
+      )}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">
-        {state?.state === "refused" && !environment.deployedByTool && !deploying ? (
+        {stale ? (
+          <Trans
+            t={t}
+            i18nKey="matrix.deployFailedDetail"
+            values={{ runs: stale.runs!.slice(0, 7), failed: (stale.failed ?? "").slice(0, 7) }}
+            components={{ date: stale.endedAt ? <Time value={stale.endedAt} /> : <span /> }}
+          />
+        ) : state?.state === "refused" && !environment.deployedByTool && !deploying ? (
           <>
             <span className="block">{t("environments:stateDetail.refused")}</span>
             {canWrite && (

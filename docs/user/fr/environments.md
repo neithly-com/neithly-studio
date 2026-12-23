@@ -32,6 +32,8 @@ Quand un déploiement de Dev échoue, sa carte montre sous le message la ligne d
 échec, quand le journal en a une. **Voir le détail** ouvre le journal entier. Elle fait de même quand
 le commit que Dev fait tourner a échoué à ses vérifications.
 
+Dev continue de répondre avec le code d'avant un déploiement en échec. La vue d'ensemble du projet le dit en orange, **Déploiement en échec**, avec le commit qu'il fait tourner et celui qui a échoué, au lieu de « Répond ».
+
 Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
 

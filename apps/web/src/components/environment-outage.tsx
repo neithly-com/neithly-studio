@@ -77,6 +77,24 @@ export function useDeploying(
   return deploying;
 }
 
+/**
+ * The last deploy of Dev, when it failed: the version before keeps answering, so the health of
+ * its applications alone says « Responding » about code that is no longer the branch's (test of
+ * 2026-12-23, H15). Read every 30 s whatever the health says, as the other environments are.
+ */
+export function useFailedDeploy(
+  projectId: string,
+  environment: Pick<Environment, "id" | "deployedByTool"> | undefined,
+) {
+  const enabled = environment?.deployedByTool === true;
+  const dev = useReadDev(projectId, environment?.id ?? "", {
+    query: { enabled, retry: false, refetchInterval: 30_000 },
+  });
+  const job = dev.data?.job;
+  if (!enabled || !job || job.kind !== "dev" || job.status !== "failed") return undefined;
+  return { runs: dev.data?.commit ?? null, failed: job.commit, endedAt: job.endedAt };
+}
+
 /** The outage of the environment of a page, from its health. */
 export function useOutage(
   place: EnvironmentPlace | undefined,

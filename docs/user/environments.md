@@ -31,6 +31,8 @@ When a deployment of Dev fails, its card shows the error line of the failed step
 when the log has one. **See the details** opens the whole log. It does the same when the commit Dev
 runs failed its checks.
 
+Dev keeps answering with the code before a failed deploy. The overview of the project says so in amber, **Deploy failed**, with the commit it runs and the one that failed, instead of « Responding ».
+
 An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API and starts it again,
 and the page says so. A step that fills the memory three times in a row fails.
 

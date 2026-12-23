@@ -74,7 +74,9 @@
     "failures_one": "{{count, number}} failure in {{hours}} h",
     "failures_other": "{{count, number}} failures in {{hours}} h",
     "lastFailure": ", last <date/>",
-    "notConnected": "Not connected"
+    "notConnected": "Not connected",
+    "deployFailed": "Deploy failed",
+    "deployFailedDetail": "Runs {{runs}} · the deploy of {{failed}} failed <date/>"
   },
   "status": {
     "noRepository": "No repository",

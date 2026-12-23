@@ -78,7 +78,9 @@
     "failures_many": "{{count, number}} échecs en {{hours}} h",
     "failures_other": "{{count, number}} échecs en {{hours}} h",
     "lastFailure": ", dernier <date/>",
-    "notConnected": "Non connectée"
+    "notConnected": "Non connectée",
+    "deployFailed": "Déploiement en échec",
+    "deployFailedDetail": "Fait tourner {{runs}} · le déploiement de {{failed}} a échoué <date/>"
   },
   "status": {
     "noRepository": "Pas de dépôt",
