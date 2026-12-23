@@ -64,6 +64,8 @@ export function useFetchRemote(projectId: string) {
         getGetRepositoryQueryKey(projectId),
         await fetchRepository(projectId),
       );
+      // The files and branches under it changed too: the tree must not show what the fetch took.
+      void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(projectId) });
       void queryClient.invalidateQueries({
         queryKey: getReadRepositoryConnectionQueryKey(projectId),
       });
