@@ -253,7 +253,7 @@ export type MigrationsInput = {
    */
   remove?: { message: string; migrations: string[] } | undefined;
   /**
-   * The fixes of the columns Dev would refuse (ADR 0086), one for each, or `undoAll`: the table
+   * The fixes of the columns Dev would refuse (ADR 0087), one for each, or `undoAll`: the table
    * files are corrected and the pending migrations removed in a commit of its own with this
    * message, then the migration is written again, with the values in its SQL.
    */
@@ -1300,7 +1300,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0086): all of the
+   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0087): all of the
    * columns, tried on its rows in a transaction that is rolled back. Not tried while a deploy is
    * under way: it holds the tables.
    */

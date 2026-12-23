@@ -52,7 +52,7 @@ const ADD_UNIQUE = new RegExp(
 
 /**
  * Rows the migration rewrites: a value given to those that have none, a foreign key's orphans
- * emptied (the page that fixes a refused migration writes them, ADR 0086). Staging and
+ * emptied (the page that fixes a refused migration writes them, ADR 0087). Staging and
  * Production run it on their own rows, which may differ.
  */
 const UPDATE_ROWS = new RegExp(String.raw`^UPDATE ${TABLE} SET ${NAME} =`, "i");

@@ -2,7 +2,7 @@ import type pg from "pg";
 
 import type { Migration } from "#src/migrations/migration-replay";
 
-// Which columns of the tables of Dev would refuse the migrations it has not applied yet (ADR 0086).
+// Which columns of the tables of Dev would refuse the migrations it has not applied yet (ADR 0087).
 // The deploy of Dev applies them in one transaction on the rows that are there, and the first
 // column it refuses stops it: a person then fixes one, deploys, and meets the next. The trial
 // runs them the same way, in a transaction that is always rolled back, with a savepoint before

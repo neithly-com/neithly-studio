@@ -8,7 +8,7 @@ import type { MigrationTrial } from "#src/api/generated/api.schemas";
 import { project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
-// The page that fixes the migrations Dev would refuse (H4, ADR 0086): what it shows of the trial,
+// The page that fixes the migrations Dev would refuse (H4, ADR 0087): what it shows of the trial,
 // what it sends for each column, and what it refuses to send. docs/test-plan/migrations.md.
 
 const SOON = { timeout: 5000 };

@@ -596,7 +596,7 @@ export class ExecutorClient {
       repair?: { message: string };
       /** Removes the migrations that block Dev first, in a commit of its own. */
       remove?: { message: string; migrations: string[] };
-      /** Corrects the columns Dev would refuse first, in a commit of its own (ADR 0086). */
+      /** Corrects the columns Dev would refuse first, in a commit of its own (ADR 0087). */
       fix?: { message: string; fixes: MigrationFix[]; undoAll?: boolean };
     },
   ) {

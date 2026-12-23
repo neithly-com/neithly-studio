@@ -373,7 +373,7 @@ const jobSchema = z.discriminatedUnion("kind", [
         migrations: z.array(z.string().min(1).max(255)).min(1).max(1000),
       })
       .optional(),
-    // Corrects the columns Dev would refuse, one fix each (ADR 0086), in a commit of its own.
+    // Corrects the columns Dev would refuse, one fix each (ADR 0087), in a commit of its own.
     fix: z
       .object({
         message: z.string().trim().min(1).max(10_000),

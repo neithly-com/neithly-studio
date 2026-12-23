@@ -5,7 +5,7 @@ import type { Migration } from "#src/migrations/migration-replay";
 import { tryMigrations } from "#src/migrations/migration-trial";
 import { addressOf, inTrialDatabase } from "#src/migrations/trial-database";
 
-// The trial of the migrations Dev has not applied, on rows that are there (ADR 0086): test-plan
+// The trial of the migrations Dev has not applied, on rows that are there (ADR 0087): test-plan
 // docs/test-plan/migrations.md, « Fix the migration ». Run in the Postgres of docker/compose.yaml.
 
 const migration = (name: string, ...statements: string[]): Migration => ({

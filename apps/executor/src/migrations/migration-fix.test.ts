@@ -6,7 +6,7 @@ import type { Migration } from "#src/migrations/migration-replay";
 import { type Blocker, tryMigrations } from "#src/migrations/migration-trial";
 import { inTrialDatabase } from "#src/migrations/trial-database";
 
-// The fixes written into the SQL of a migration (ADR 0086), and the trial that accepts it after.
+// The fixes written into the SQL of a migration (ADR 0087), and the trial that accepts it after.
 
 const FILE = "packages/db/migrations/20261201_change/migration.sql";
 const BREAK = "\n--> statement-breakpoint\n";

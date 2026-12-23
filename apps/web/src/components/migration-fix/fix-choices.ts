@@ -8,7 +8,7 @@ export type MigrationBlocker = Extract<
   { state: "blocked" }
 >["blockers"][number];
 
-// What a person chooses for each column Dev would refuse (ADR 0086), before it is sent.
+// What a person chooses for each column Dev would refuse (ADR 0087), before it is sent.
 
 /** A blocker that names a column: the others only say what Postgres said. */
 export type ColumnBlocker = Exclude<MigrationBlocker, { kind: "other" }>;

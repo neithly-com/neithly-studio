@@ -379,7 +379,7 @@ export class DraftsController {
   }
 
   /**
-   * What Dev would refuse of the migrations of a branch that it has not applied (ADR 0086): each
+   * What Dev would refuse of the migrations of a branch that it has not applied (ADR 0087): each
    * column, with the rows it refuses, found by trying them on its data and undoing it all. Asked
    * with `fix` of the migrations.
    */

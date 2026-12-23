@@ -151,7 +151,7 @@ export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "
   });
 
 /**
- * The page that fixes the migrations of a branch that Dev would refuse (ADR 0086): the branch
+ * The page that fixes the migrations of a branch that Dev would refuse (ADR 0087): the branch
  * being merged, which the page tries on Dev's rows.
  */
 export const fixMigrationLink = ({ project, environment }: EnvironmentSlugs, branch: string) =>

@@ -1,6 +1,6 @@
 import type { Blocker } from "#src/migrations/migration-trial";
 
-// What a person decides for each column Dev would refuse (ADR 0086), written into the SQL of the
+// What a person decides for each column Dev would refuse (ADR 0087), written into the SQL of the
 // migration drizzle-kit writes again once the table files are corrected. A value is written here
 // and not as the `.default(…)` of the table: it fills the rows that are there, the column keeps no
 // default afterwards. The same SQL then runs on Staging and Production, whose rows differ.

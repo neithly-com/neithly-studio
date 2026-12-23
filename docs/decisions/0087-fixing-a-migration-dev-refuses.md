@@ -1,4 +1,4 @@
-# 0086. Fixing the migration that Dev refuses, by trying it on its rows
+# 0087. Fixing the migration that Dev refuses, by trying it on its rows
 
 Date: 23 December 2026. Status: accepted, built. The diagram was shown to the owner with the mockup
 of the page (H4); the choices below are those of that mockup.

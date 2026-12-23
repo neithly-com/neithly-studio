@@ -1209,7 +1209,7 @@ export class DraftsService {
   }
 
   /**
-   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0086), tried on its
+   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0087), tried on its
    * rows. Nothing to try for a project with no Dev, or a branch that is not there.
    */
   async tryMigrations(projectId: string, branch: string): Promise<MigrationTrial> {

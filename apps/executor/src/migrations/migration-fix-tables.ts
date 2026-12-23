@@ -8,7 +8,7 @@ import {
 
 import { type Fix, FixRefused } from "#src/migrations/migration-fix";
 
-// The table files a fix changes (ADR 0086): a column made optional, a column put back as the last
+// The table files a fix changes (ADR 0087): a column made optional, a column put back as the last
 // version Dev ran had it. What else the file says, and its other columns, stays as it is.
 
 const tablesOf = (path: string, text: string) =>

@@ -1098,7 +1098,7 @@ export const startChecksSchema = z.object({
 });
 
 /**
- * What a person decides for a column Dev would refuse (ADR 0086). `value` fills the rows there
+ * What a person decides for a column Dev would refuse (ADR 0087). `value` fills the rows there
  * (a column required); `optional` makes it optional, and empties the rows of a foreign key that
  * name nothing; `undo` puts it back as the last version Dev ran had it.
  */
@@ -1148,7 +1148,7 @@ export const migrationBlockerSchema = z.discriminatedUnion("kind", [
 
 /**
  * What Dev would refuse of the migrations it has not applied, tried on its rows in a transaction
- * that is rolled back (ADR 0086). `untried`: it could not tell, and ran nothing.
+ * that is rolled back (ADR 0087). `untried`: it could not tell, and ran nothing.
  */
 export const migrationTrialSchema = z.object({
   /** The migrations Dev has not applied, by their folders. */
