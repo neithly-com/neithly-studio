@@ -37,6 +37,8 @@ The tool builds the `dev` branch and runs each API with a database of its own. T
 | Data               | Test data, which you can reset                                                                                                                      |
 | Several people     | One Dev per project, shared: what one deploys, the others see. To try something alone, use your Local                                               |
 
+Dev keeps answering with the code before a failed deploy. The overview of the project says so in amber, **Deploy failed**, with the commit it runs and the one that failed, instead of « Responding ».
+
 ### Variables of Dev
 
 Code that reads a variable of its own, such as `CARRIER_URL`, gets it from **Variables** in the
