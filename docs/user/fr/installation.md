@@ -1,6 +1,7 @@
 # Installation
 
-L'outil, c'est une image Docker et un volume. L'image contient la console, l'API, le serveur d'exécution, PostgreSQL et Valkey.
+L'outil, c'est une image Docker et un volume. L'image contient la console, l'API, le serveur
+d'exécution, PostgreSQL et Valkey.
 
 ## Avant de commencer
 
@@ -20,9 +21,12 @@ peine :
 
 ## 2. Lancer l'outil
 
-L'image est `ghcr.io/neithly-com/nocode-platform` ; `latest` est la dernière version. Elle tourne sur des serveurs x86-64 et ARM (`arm64`).
-
-Nous recommandons Docker Compose, avec l'outil et son updater (le conteneur derrière le bouton **Mettre à jour l'outil**). Mettez ceci dans `compose.yaml`, et `UPDATER_SECRET=…` (16 caractères ou plus) dans `.env` à côté, puis lancez `docker compose up -d` :
+L'image est publiée sous `ghcr.io/neithly-com/nocode-platform`. `latest` est la dernière version. Elle
+tourne sur des serveurs x86-64 et ARM (`arm64`). La
+façon que nous recommandons est Docker Compose, avec l'outil et son updater (le conteneur qui fait
+marcher le bouton **Mettre à jour l'outil** de la console). Mettez ceci dans `compose.yaml`, et un
+secret de 16 caractères ou plus dans `.env` à côté (`UPDATER_SECRET=…`), puis lancez
+`docker compose up -d` :
 
 ```yaml
 services:
@@ -120,37 +124,41 @@ Le conteneur est `healthy` dès que l'API répond.
 
 ## L'application de bureau
 
-La même console dans une fenêtre à part. Elle ne contient aucun serveur : l'outil doit tourner d'abord (étapes 1 à 3, puis [votre compte](accounts.md)).
+Si vous préférez une fenêtre à part à un onglet de votre navigateur, installez l'application de
+bureau. C'est la même console, dans une fenêtre : elle ne contient aucun serveur, l'outil doit donc
+tourner d'abord (étapes 1 à 3, puis [votre compte](accounts.md)).
 
-1. Téléchargez l'installeur : le bouton **Application bureau** à droite de la barre du haut (il disparaît une fois pressé), **Préférences** › **Application de bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest).
-2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois.
-3. L'application ouvre `http://localhost:8080`. Si votre outil est ailleurs, elle demande son adresse ; **Fichier → Change the server…** (`Ctrl Maj S`, `Cmd Maj S` sous macOS) la redemande.
+1. Téléchargez l'installeur de votre système : le bouton discret **Application bureau** à droite de
+   la barre du haut (il disparaît une fois pressé : un navigateur ne sait pas que l'application est
+   installée), dans l'outil, **Préférences**, **Application de bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
+   Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le). Un outil qui
+   suit `staging` ou `dev` propose les installeurs de cette branche, refaits à chaque push.
+2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois :
+   sous Windows, **Informations complémentaires** puis **Exécuter quand même** ; sous macOS, clic droit
+   sur l'application, **Ouvrir**.
+3. L'application ouvre `http://localhost:8080`. Si votre outil est ailleurs, ou ne répond pas, elle
+   demande son adresse. **Fichier → Change the server…** (`Ctrl Maj S`, `Cmd Maj S` sous macOS) la
+   redemande.
 
-| Système | Fichier                               | Première ouverture                                             |
-| ------- | ------------------------------------- | -------------------------------------------------------------- |
-| Windows | `.exe`                                | **Informations complémentaires**, puis **Exécuter quand même** |
-| macOS   | `.dmg`                                | Clic droit sur l'application, **Ouvrir**                       |
-| Linux   | `.AppImage` (`chmod +x`, puis lancez) |                                                                |
-
-Un outil qui suit `staging` ou `dev` propose les installeurs de cette branche. L'application ne se met pas à jour seule : téléchargez le nouvel installeur après une version.
-
-Local, le projet sur votre ordinateur, ne tourne que dans l'application (voir [Environnements](environments.md#local)). L'adresse est gardée sur votre machine, et un lien vers un autre site s'ouvre dans votre navigateur.
+Local, le projet sur votre ordinateur, ne tourne que dans l'application (voir [Environnements](environments.md#local)). L'adresse est gardée sur votre machine. Un lien vers un autre site s'ouvre dans votre navigateur.
+L'application ne se met pas encore à jour seule : téléchargez le nouvel installeur après une version.
 
 ## Quand le disque se remplit
 
-| Espace libre du serveur | La console montre                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------- |
-| Moins de 2 Go           | Un repère dans la barre du haut                                                         |
-| Moins de 500 Mo         | Un bandeau sur chaque page : l'outil risque de ne plus enregistrer. Libérez de la place |
+La console prévient quand le disque du serveur a moins de 2 Go libres : un repère dans la barre du
+haut. Sous 500 Mo, un bandeau le dit sur chaque page : l'outil risque de ne plus enregistrer, libérez
+de la place avant de continuer.
 
-`df -h` et `docker system df` montrent ce qui prend la place. Ce qui se supprime sans risque :
+Sur le serveur, `df -h` et `docker system df` montrent ce qui prend la place. Ce qui se supprime sans
+risque :
 
-- les images et les caches de construction inutilisés : `docker image prune -a` et `docker builder prune` ;
+- les images et les caches de construction que rien n'utilise : `docker image prune -a` et
+  `docker builder prune` ;
 - les anciennes copies du dossier `backups` de l'updater, en gardant la plus récente.
 
-> Ne supprimez jamais le volume `neithly-studio-data` : il contient tout. Ne lancez jamais `docker system prune` pendant une mise à jour : il supprime la version précédente, gardée tant que la nouvelle n'est pas vérifiée.
-
-Puis `docker restart neithly-studio` si l'outil ne répond pas.
+Ne supprimez pas le volume `neithly-studio-data` : il contient tout ce que l'outil a. Ne lancez pas
+`docker system prune` pendant une mise à jour : il supprime la version précédente, gardée tant que la
+nouvelle n'est pas vérifiée. Puis `docker restart neithly-studio` si l'outil ne répond pas.
 
 ## Ce qui tourne dans le conteneur
 

@@ -6,7 +6,7 @@ An extension teaches the tool something new: another kind of application (FastAP
 
 **Extensions**, at the bottom of the sidebar, shows each one as a card: official or community, what it brings, its version, and how many applications use it. They are always in the same order, by name; with a project open, the cards of the extensions it uses say so. A card opens the page of the extension: documentation, screenshots, versions, applications that use it, source and removal.
 
-The tool comes with none: NestJS and Vite are its own. The official extensions are in `neithly-com/nocode-platform-extensions`.
+The tool comes with none: NestJS and Vite are its own. The official extensions are in `neithly-com/neithly-studio-extensions`.
 
 ## Install from the marketplace
 

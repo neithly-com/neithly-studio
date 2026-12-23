@@ -6,7 +6,7 @@ Une extension apprend quelque chose à l'outil : un autre genre d'application (F
 
 **Extensions**, en bas de la barre latérale, montre chacune en carte : officielle ou communautaire, ce qu'elle apporte, sa version, et combien d'applications s'en servent. Elles sont toujours dans le même ordre, par nom ; avec un projet ouvert, les cartes de celles qu'il utilise le disent. Une carte ouvre la page de l'extension : documentation, captures, versions, applications qui l'utilisent, source et retrait.
 
-L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/nocode-platform-extensions`.
+L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/neithly-studio-extensions`.
 
 ## Installer depuis le catalogue
 

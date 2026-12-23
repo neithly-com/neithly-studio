@@ -17,8 +17,8 @@ You can open it in your own editor, change anything, host it anywhere, and stop 
 without losing your application.
 
 > [!WARNING]
-> The tool holds your code and its keys. Until its first account exists, anyone who reaches its
-> address can create it. Keep it behind a VPN or an access proxy.
+> The tool has no user accounts yet. Anyone who reaches its address can read your projects and
+> commit to them. Keep it on your machine, behind a VPN, or behind an access proxy.
 
 ## What it does
 
