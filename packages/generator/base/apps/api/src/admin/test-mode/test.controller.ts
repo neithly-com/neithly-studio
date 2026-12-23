@@ -82,7 +82,7 @@ export class TestModeGuard implements CanActivate {
       throw new NotFoundException(
         this.env.NODE_ENV === "production"
           ? "No test mode in production: ADMIN_TEST_MODE=on opens it"
-          : "No test mode here: ADMIN_TEST_MODE=off closes it",
+          : "No test mode here: ADMIN_TEST_MODE=off closes it, as does a NODE_ENV left unset",
       );
     }
     return true;

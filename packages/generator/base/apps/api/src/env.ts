@@ -10,6 +10,18 @@ import { queueEnv } from "@repo/queue";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+// piece:database
+/**
+ * What opens in development only: closed too while NODE_ENV is unset, which `nodeEnv` reads as
+ * development. An app hosted without it would let its admin key write the data and call its routes as
+ * anyone. `pnpm dev` says development (`development.env`), the Dockerfile production.
+ */
+function openInDevelopment(runtimeEnv: RuntimeEnv) {
+  const setting = z.enum(["on", "off"]);
+  return runtimeEnv.NODE_ENV ? setting.optional() : setting.default("off");
+}
+// end piece:database
+
 export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
   return createEnv({
     extends: [
@@ -46,12 +58,12 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // piece:database
       // Whether the admin API writes the rows of the tables (/admin/v1/tables): `on` or `off`.
       // Unset, it does in development only: in production, the key would write the data.
-      ADMIN_DATA_WRITES: z.enum(["on", "off"]).optional(),
+      ADMIN_DATA_WRITES: openInDevelopment(runtimeEnv),
       // end piece:database
       // piece:engine
       // Whether the admin API opens the test mode (/admin/v1/test): `on` or `off`. Unset, it does
       // in development only: in production, the key would reset the database.
-      ADMIN_TEST_MODE: z.enum(["on", "off"]).optional(),
+      ADMIN_TEST_MODE: openInDevelopment(runtimeEnv),
       // end piece:engine
       // The commit of the code that runs, that the admin API says: given to the build of the image,
       // or by whoever starts the app. Unset: read with git in development, unknown in production.

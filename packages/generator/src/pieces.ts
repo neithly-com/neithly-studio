@@ -66,6 +66,7 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/test-mode/test-mode.test.ts", ["engine"]],
   ["apps/api/src/admin/admin.test.ts", ["engine"]],
   ["apps/api/src/admin/app-description.test.ts", ["engine"]],
+  ["apps/api/development.env", ["database"]],
   [".dockerignore", ["api"]],
   ["apps", ["api"]],
   ["docker", ["database"]],
@@ -174,6 +175,12 @@ const JSON_SHARES: Record<string, (content: Json, pieces: ReadonlySet<Piece>) =>
     ...(pieces.has("database") ? turbo : without(turbo, ["globalDependencies"])),
     tasks: without(turbo.tasks, pieces.has("api") ? [] : ["openapi", "dev"]),
   }),
+  // Beside what it opens (`env.ts`), so that a project the database is added to gets both.
+  "apps/api/package.json": (api, pieces) => {
+    const scripts = api.scripts as Record<string, string>;
+    const dev = scripts.dev!.replace(" --env-file development.env", "");
+    return pieces.has("database") ? api : { ...api, scripts: { ...scripts, dev } };
+  },
   "packages/db/package.json": (db, pieces) => ({
     ...db,
     dependencies: without(db.dependencies, pieces.has("engine") ? [] : ["@repo/workflow"]),

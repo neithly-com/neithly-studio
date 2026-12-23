@@ -125,6 +125,14 @@ Once on GitHub, the repository does the same at each push (`.github/workflows/ci
 
 <!-- piece:api -->
 
+## Host an API
+
+Build its image from the root of the repository: `docker build -f apps/<app>/Dockerfile .`. The
+variables it reads are listed in its `.env.example`.
+
+Without this image, start the API with `NODE_ENV=production`, which the image sets by itself. An API
+that is not told so runs as in development, with looser protections.
+
 ## Logs and traces
 
 Each API writes one JSON line per event to its standard output (pino): `level` as a number, `time`
