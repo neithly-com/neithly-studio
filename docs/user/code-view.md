@@ -4,20 +4,11 @@ Write TypeScript directly, with the help of your project's own tools.
 
 ## Completion and errors
 
-Completion, errors, **Go to the definition**, **Find the references**, **Rename the symbol** and **Format the file** work once the packages of the branch are installed, which the tool does by itself. The **Problems** panel gathers what is wrong.
-
-The linter of the project (oxlint) marks its findings about a second after you stop typing. Hover one to read it and apply its fix.
+Completion, errors and navigation work once the packages of the branch are installed, which the tool does by itself. The **Problems** panel gathers what is wrong. The linter of the project (oxlint) marks its findings about a second after you stop typing; hover one to apply its fix. **Format on save** is Ctrl S.
 
 ## Editor settings
 
-**Preferences** › **Editor** applies in this browser, to every project:
-
-- **Format on save** (Ctrl S);
-- **Show the linter's errors**;
-- **Wrap long lines**;
-- the **size** and **colours** of the code.
-
-The same page says which view each kind of file opens in.
+**Preferences** › **Editor** applies in this browser, to every project (format on save, linter errors, wrapping, size and colours).
 
 ## Python files
 
@@ -25,11 +16,11 @@ Python files of a FastAPI application are coloured, and checked by Pyright, whic
 
 ## Link to a line
 
-Click a line number to select the line and copy its link; shift-click another number to take the lines between. **Copy the link to this line** is also in the right-click menu.
+Click a line number to copy its link; shift-click another number to take the lines between. **Copy the link to this line** is also in the right-click menu.
 
 ## Routes of a controller
 
-A controller draws one route at a time. Pick it in the column on the left; above the chart come its method, path and the workflow it runs.
+A controller draws one route at a time: pick it in the column on the left.
 
 ## Make a folder a module
 

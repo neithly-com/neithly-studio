@@ -315,6 +315,77 @@ describe("DevProcess", () => {
     },
   );
 
+  describe("when it freezes", () => {
+    const watchdog = { every: 50, timeout: 100, failures: 3 };
+    const freePort = () =>
+      new Promise<number>((resolve) => {
+        const server = createServer().listen(0, () => {
+          const { port } = server.address() as AddressInfo;
+          server.close(() => resolve(port));
+        });
+      });
+    // A server that answers /health after `delay`, and spins in a synchronous loop on /freeze.
+    const server = (port: number, delay = 0) =>
+      node(`
+        require("node:http").createServer((req, res) => {
+          if (req.url === "/freeze") { for (;;); }
+          setTimeout(() => { res.end("ok"); }, ${delay});
+        }).listen(${port}, "127.0.0.1", () => console.log("listening"));
+      `);
+
+    // Retest of 2026-12-23: `while (i >= 0) { i += 1 }` in a workflow froze the Dev of a project,
+    // which stayed « running, 0 restarts » and answered nothing until a deploy.
+    it("kills and starts again an application stuck in a synchronous loop, and says why", async () => {
+      const port = await freePort();
+      const app = new DevProcess(
+        { ...server(port), healthUrl: `http://127.0.0.1:${port}/health` },
+        timing,
+        undefined,
+        watchdog,
+      );
+      app.start();
+      await vi.waitFor(() => expect(app.current.output).toContain("listening"), { timeout: 5_000 });
+      fetch(`http://127.0.0.1:${port}/freeze`).catch(() => {});
+      await vi.waitFor(() => expect(app.current.restarts).toBe(1), { timeout: 5_000 });
+      expect(app.current.output).toContain("did not answer /health");
+      // Started again, and answering again.
+      await vi.waitFor(
+        async () => expect((await fetch(`http://127.0.0.1:${port}/health`)).ok).toBe(true),
+        { timeout: 5_000 },
+      );
+      await app.stop(1_000);
+    });
+
+    it("leaves alone an application that is slow, or that does not listen yet", async () => {
+      const port = await freePort();
+      const slow = new DevProcess(
+        { ...server(port, 60), healthUrl: `http://127.0.0.1:${port}/health` },
+        timing,
+        undefined,
+        watchdog,
+      );
+      slow.start();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      expect(slow.current.restarts).toBe(0);
+      await slow.stop(1_000);
+
+      // Nothing listens: refused connections are not a freeze.
+      const idle = new DevProcess(
+        {
+          ...node("setInterval(() => {}, 1000)"),
+          healthUrl: `http://127.0.0.1:${await freePort()}/health`,
+        },
+        timing,
+        undefined,
+        watchdog,
+      );
+      idle.start();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      expect(idle.current.restarts).toBe(0);
+      await idle.stop(1_000);
+    });
+  });
+
   it("stops for good: no start after its stop", async () => {
     const app = new DevProcess(node("setInterval(() => {}, 1000)"), timing);
     app.start();

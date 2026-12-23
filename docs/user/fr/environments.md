@@ -18,7 +18,6 @@ L'application lance alors `pnpm install` et `pnpm bootstrap` dans un clone neuf,
 
 | À savoir            | Règle                                                                                                    |
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
-| État                | Préparation, en marche ou échec, avec ce que les commandes ont écrit                                     |
 | Arrêt               | **Arrêter Local**, ou quittez l'application. Les conteneurs de la base restent actifs                    |
 | Vie privée          | La console lit Local directement : ni la clé ni les données ne passent par le serveur de l'outil         |
 | Plusieurs personnes | Chacune lance son propre Local, avec sa propre clé                                                       |
@@ -26,7 +25,7 @@ L'application lance alors `pnpm install` et `pnpm bootstrap` dans un clone neuf,
 
 ## Dev
 
-L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. La page de Dev donne le commit déployé, l'état de chaque application et ses journaux.
+L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. La page de Dev donne le commit déployé, l'état de chaque application et ses journaux. Un dépôt importé sans branche `dev` n'a encore rien à déployer : l'accueil de l'éditeur le dit, et **Créer la branche dev** la fait depuis la branche par défaut.
 
 | À savoir              | Règle                                                                                                                                                                         |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,8 +41,7 @@ Dev continue de répondre avec le code d'avant un déploiement en échec. La vue
 ### Variables de Dev
 
 Le code qui lit une variable à lui, comme `CARRIER_URL`, la reçoit de **Variables**, dans les réglages
-de Dev. La carte liste ce que le code attend, dit ce qui manque et quels workflows le lisent, et
-**Ajouter une variable** en donne une autre. **Enregistrer** redéploie Dev avec les nouvelles valeurs.
+de Dev. La carte dit ce que le code attend et ce qui manque. **Enregistrer** redéploie Dev avec les nouvelles valeurs.
 
 Une valeur n'est plus jamais affichée : remplacez-la ou retirez-la. L'outil génère lui-même certaines
 variables (`API_KEY`, `DATABASE_URL`, les secrets des modules) et refuse celles qu'il pose. Staging et
@@ -52,8 +50,7 @@ Production reçoivent les leurs de votre hébergeur.
 ### Repartir d'une base vide
 
 Dans les réglages de Dev, **Remettre à zéro** vide sa base : les lignes des tables, les runs et les
-événements. La fenêtre dit combien de lignes partent, et demande de taper le nom de l'environnement.
-Les tables et le code ne changent pas, et les données de test du projet sont réécrites. Un
+événements. Les tables et le code ne changent pas, et les données de test du projet sont réécrites. Un
 environnement protégé ne se remet pas à zéro.
 
 ### Quand une migration bloque Dev
@@ -106,18 +103,13 @@ Une application peut tourner là où l'outil ne l'atteint pas : une API interne,
 notifications de l'équipe, sur un autre serveur, sans adresse publique. Dans les réglages de
 l'environnement, désactivez **Connectée à l'outil** pour elle, et donnez son adresse.
 
-L'outil ne lui envoie alors rien : ni test de connexion, ni clé, ni erreur. Elle n'a pas de console.
-Elle n'apparaît que dans la barre de navigation, et un clic donne son type, son adresse, la branche
-et l'environnement. Réactivez l'interrupteur pour lui rendre sa console : son adresse demande alors
-la clé de l'environnement.
+L'outil ne lui envoie alors rien : ni test de connexion, ni clé, ni erreur. Elle n'a pas de console. Réactivez l'interrupteur pour lui rendre sa console : son adresse demande alors la clé de l'environnement.
 
 Dev est déployé par l'outil, sur son propre serveur : ses applications sont toujours connectées.
 
 ## Quand un environnement ne répond pas
 
-Quand aucune application d'un environnement ne répond, chacune de ses pages montre une seule carte
-sous son titre. Le même mot et la même icône disent l'état partout : le badge de l'environnement, la
-page du projet et la liste des projets.
+Quand aucune application d'un environnement ne répond, chacune de ses pages montre une seule carte sous son titre.
 
 | État             | Ce qu'il veut dire                               | Sur la carte                             |
 | ---------------- | ------------------------------------------------ | ---------------------------------------- |

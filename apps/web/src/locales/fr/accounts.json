@@ -1,5 +1,10 @@
 {
   "title": "Personnes",
+  "tabs": {
+    "label": "Administration",
+    "people": "Personnes",
+    "activity": "Activité"
+  },
   "roles": {
     "admin": "Administrateur",
     "developer": "Développeur",
@@ -198,11 +203,66 @@
       "app_role_removed": "Rôle retiré dans une application : {{detail}}",
       "app_person_blocked": "Personne bloquée dans une application : {{detail}}",
       "app_person_unblocked": "Personne débloquée dans une application : {{detail}}"
+    },
+    "columns": {
+      "when": "Quand",
+      "person": "Personne",
+      "event": "Événement",
+      "actor": "Fait par",
+      "browser": "Navigateur"
+    },
+    "filters": {
+      "event": "Événement",
+      "person": "Personne",
+      "actor": "Fait par",
+      "period": "Période"
+    },
+    "periods": {
+      "24h": "24 heures",
+      "7d": "7 jours",
+      "30d": "30 jours"
+    },
+    "searchLabel": "Chercher dans l'activité",
+    "searchPlaceholder": "Chercher une personne, une adresse, un navigateur…",
+    "count": "{{from}}–{{to}} sur {{total}}",
+    "countAll": "{{total}} en tout",
+    "noMatch": "Rien ne correspond à ces filtres.",
+    "table": "Activité de tous les comptes",
+    "pager": {
+      "label": "Pages de l'activité",
+      "newer": "Plus récents",
+      "older": "Plus anciens"
+    },
+    "nobody": "—",
+    "kinds": {
+      "sign_in": "Connexion",
+      "sign_in_refused": "Connexion refusée",
+      "password_changed": "Mot de passe changé",
+      "password_reset_made": "Lien de réinitialisation fait",
+      "password_reset_forced": "Réinitialisation forcée",
+      "password_reset_used": "Réinitialisation par lien",
+      "email_changed": "Adresse changée",
+      "name_changed": "Nom changé",
+      "sessions_closed": "Déconnexion",
+      "github_linked": "GitHub relié",
+      "github_unlinked": "GitHub délié",
+      "passkey_added": "Clé d'accès ajoutée",
+      "passkey_removed": "Clé d'accès retirée",
+      "role_changed": "Rôle changé",
+      "projects_changed": "Projets modifiés",
+      "account_disabled": "Compte désactivé",
+      "account_enabled": "Compte réactivé",
+      "admin_handed_over": "Rôle d'administrateur transmis",
+      "account_deleted": "Compte supprimé",
+      "app_role_given": "Rôle d'application donné",
+      "app_role_removed": "Rôle d'application retiré",
+      "app_person_blocked": "Personne bloquée (application)",
+      "app_person_unblocked": "Personne débloquée (application)"
     }
   },
   "danger": {
     "title": "Supprimer le compte",
-    "onlyAdmin": "Vous êtes le seul administrateur à pouvoir vous connecter, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Personnes</people>.",
+    "onlyAdmin": "Vous êtes le seul administrateur à pouvoir vous connecter, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Administration</people>.",
     "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste.",
     "button": "Supprimer mon compte",
     "dialogTitle": "Supprimer votre compte ?",

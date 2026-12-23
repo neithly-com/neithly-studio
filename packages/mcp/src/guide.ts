@@ -200,11 +200,54 @@ object with the fields the route takes. The route runs the workflow within the r
 returns is the answer, \`throw new WorkflowError(404, "message")\` answers that status, and \`sleep\` and
 \`waitFor\` are refused (use an event trigger for work that waits).
 
+## Who may call a route
+
+Every HTTP workflow is created with an \`access\`, which you choose: \`key\` (the API key of the
+application: the console proposes it, and it writes \`@ForKey()\` on the route), \`user\` (a signed-in user
+of the app, \`@ForUser()\`, optionally with roles) or \`public\` (anyone, no key at all). A route with no
+\`@ForKey()\` or \`@ForUser()\` is public. Take \`key\` unless the route is meant for anyone on the internet
+(a sign-up form, a public catalogue). \`call_route\` always adds the key of the application itself, so a
+public route works through it exactly like a protected one: do not take its success for proof that the
+route is closed.
+
+## Two requests at once
+
+A workflow that reads a value, decides, then writes (a limit of three loans per member, the last copy
+of a book) lets two simultaneous requests both pass. Put the whole read and write in a \`transaction\`
+that begins by taking its turn on the value that decides (it is the console's « Wait for its turn » block):
+
+\`\`\`ts
+import { lock, transaction, Workflow, WorkflowError } from "@repo/workflow";
+
+// in run(input):
+await transaction("borrow", async () => {
+  await lock("members", input.member_id); // one request at a time for this member
+  const open = await this.countOpenLoans(input.member_id);
+  if (open >= 3) throw new WorkflowError(409, "Already has 3 books");
+  await this.insertLoan(input);
+});
+\`\`\`
+
+\`lock(scope, value)\` names what the value is of (\`members\`) and is shared by every workflow that locks
+the same kind of value. A request that waits over 10 seconds is refused with a 409.
+
 ## Constraints of a table
 
 \`create_table\` writes the columns (\`optional\`, \`default\`, \`unique\`, relations) and, with
 \`indexes\`, a uniqueness or an index over several columns. On a table that exists, use
 \`edit_table\`.
+
+## A migration Dev refuses
+
+Giving a table with rows a required column with no default (or making a column required, changing its
+type, adding a unique constraint) makes the migration fail on Dev: Dev keeps its previous version and
+its data and stays blocked, and each new commit stays behind the failing migration. Prevent it: write the
+column optional, or with a default, from the start; \`merge_branches\` warns of such a migration and refuses
+it until \`acceptMigrationWarnings\` is given. If Dev is already blocked, make the way out in the console,
+on the page « Fix the migration » of the Dev environment (it undoes the change to the table, or gives a
+value to the rows), or edit the failing \`migration.sql\` yourself with \`write_file\` (add the default or a
+backfill), commit and merge again. A second change to the table does not unblock Dev: the first
+migration still fails.
 
 ## Checking the work
 

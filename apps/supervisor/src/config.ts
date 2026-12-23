@@ -123,6 +123,10 @@ export function valkeyConfig() {
     `dir ${PATHS.valkey}`,
     // A restart loses no job.
     "appendonly yes",
+    // No RDB snapshot: the AOF already keeps everything, and by default Valkey refuses writes
+    // (stop-writes-on-bgsave-error) while a snapshot fails, which a host without
+    // vm.overcommit_memory=1 and short of memory can cause. Nothing reads the RDB file.
+    'save ""',
     `aclfile ${PATHS.valkeyAcl}`,
     "",
   ].join("\n");

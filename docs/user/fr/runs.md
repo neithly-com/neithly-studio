@@ -5,10 +5,7 @@ Retrouvez ce qui s'est passé dans un environnement, et agissez.
 ## Retrouver un run
 
 **Runs** liste les runs d'un environnement, en direct. Filtrez par workflow, statut, version,
-période, durée, erreur, entrée ou étape, et enregistrez un ensemble de filtres comme une **vue**. `j`
-et `k` passent d'un run au suivant, avec ses détails à côté de la liste. Le **⋯** d'un run, ou un
-clic droit dessus, ouvre son menu : l'ouvrir, copier son identifiant ou son lien, ne montrer que son
-workflow, ou agir dessus.
+période, durée, erreur, entrée ou étape, et enregistrez un ensemble de filtres comme une **vue**. `j` et `k` passent d'un run au suivant ; un clic droit sur un run ouvre son menu.
 
 | Statut                       | Sens                                                    |
 | ---------------------------- | ------------------------------------------------------- |
@@ -48,13 +45,9 @@ Ces comptes demandent que le [code de l'outil soit à jour](branches.md#updating
 
 ## Lire un run
 
-Sa page donne une chronologie des étapes, ce sur quoi chacune a travaillé, son résultat, ses essais
-et son erreur. Les noms qui ressemblent à des secrets (`password`, `token`, `apiKey`…) sont masqués
+Sa page donne une chronologie des étapes, avec leurs entrées, résultats, essais et erreurs. Les noms qui ressemblent à des secrets (`password`, `token`, `apiKey`…) sont masqués
 dans les entrées des étapes. Les autres valeurs sont montrées telles quelles : ne journalisez pas ce
 que personne ne doit lire.
-
-Le détail d'une étape a des onglets **Entrée**, **Sortie** et, pour une étape échouée, **Erreur**,
-comme la réponse d'une API. Le nom du workflow, en haut de la page, ouvre sa page.
 
 **Organigramme** et **Pile**, à côté de **Chronologie**, posent le run sur le code de sa propre
 version, tel que la branche de l'environnement l'a (ou le dernier commit qui l'avait, pour une
@@ -93,19 +86,16 @@ derniers journaux ; la page d'une API a les mêmes deux blocs dans son onglet **
 elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](code-reference.md#logs-and-traces).
 
 La console appelle aussi chaque API, pour la lire. Ses propres appels sont masqués des routes et des
-journaux ; **Afficher les appels de la console** les montre à nouveau.
+journaux (**Afficher les appels de la console** les montre à nouveau).
 
 ## La base de données
 
-**Base de données** s'ouvre sur une carte par table, avec une recherche. Une carte montre une ligne comme un objet : chaque colonne, son type, `?` quand elle peut être vide, sa clé et la table vers laquelle elle pointe. Son onglet **Schéma** dessine les tables sur un canevas et allume les relations sous le pointeur.
+**Base de données** s'ouvre sur une carte par table, avec une recherche.
 
 | Dans les lignes d'une table | Ce que cela fait                                                                                                                 |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Étiquette d'extension       | Marque une table qu'une extension a apportée                                                                                     |
 | Colonne privée              | Démarre masquée (`privateColumn(…)`, voir les [colonnes privées](your-code.md#a-private-column)) ; le panneau Colonnes la montre |
 | Valeur liée                 | Ouvre cette ligne dans un tiroir, en lecture seule ; ses propres valeurs liées ouvrent la suivante                               |
-| **Filtrer**                 | Des filtres reliés par « et » ou « ou », en groupes qui s'imbriquent, comme la condition d'un Si                                 |
-| Vues                        | Un tri et des filtres gardés sous un nom, dans ce navigateur                                                                     |
 | Ajouter, changer, supprimer | Une ligne à la fois, en formulaire ou en JSON. **Il n'y a pas d'annulation**                                                     |
 | Importer                    | Un fichier (CSV, TXT, JSON, ou les `INSERT` d'un fichier SQL) ou des cellules collées                                            |
 

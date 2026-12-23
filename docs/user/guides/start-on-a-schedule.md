@@ -6,6 +6,8 @@ Here: a report every morning.
 
 Create a workflow, or open its **Settings** tab, and under **Started by** choose **Schedule**. Give the time with its fields, and the time zone (yours by default).
 
+![A new workflow started by a schedule, with its next starts](../images/en/start-on-a-schedule-new-workflow.webp)
+
 ## 2. Commit
 
 The schedule runs once the commit is deployed. The workflow takes no input.

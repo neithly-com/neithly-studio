@@ -4,18 +4,15 @@ Dessinez un workflow en organigramme ou en pile. Les deux se lisent dans le code
 
 ## Les vues
 
-Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue. Votre choix est gardé dans ce navigateur. Un code sans forme visuelle s'affiche comme un nœud **Code**, gardé tel quel. Son tiroir montre le code en couleurs : TypeScript propose les variables, les propriétés et les fonctions pendant la frappe, et une erreur (une parenthèse oubliée, un texte multiplié) est dite sous le champ avant que rien ne soit écrit. Un calcul s'y écrit, en TypeScript.
+Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue. Un code sans forme visuelle s'affiche comme un nœud **Code**, gardé tel quel. Son tiroir est un éditeur TypeScript qui signale les erreurs avant que rien ne soit écrit.
 
 Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
 
 ## Modifier un nœud
 
-- **Cliquez** sur un nœud pour ouvrir son tiroir. Les groupes de réglages se replient d'un clic sur leur titre.
-- **Clic droit** (ou touche menu) pour **Ouvrir**, **Renommer**, **Voir dans le code** ou **Supprimer**.
-- Une petite marque signale un problème : rouge pour une erreur, orange pour un avertissement. Survolez-la pour le lire.
-- La barre du haut compte les erreurs et les alertes de toute la branche. Cliquez sur le compteur pour les lister par fichier, le fichier ouvert en premier : cliquez sur une ligne pour aller à l'endroit, sur un nom de fichier pour replier ou déplier sa liste. Certaines ont un bouton qui les corrige.
+- **Cliquez** sur un nœud pour ouvrir son tiroir, **clic droit** pour **Ouvrir**, **Renommer**, **Voir dans le code** ou **Supprimer**.
+- Une marque rouge ou orange signale une erreur ou un avertissement ; la barre du haut compte ceux de toute la branche, et certains ont un bouton qui les corrige.
 - Une étape a un champ **Documentation**, gardé en commentaires `//` au-dessus d'elle dans le code.
-- Les blocs de code montrent leur code, avec **Ouvrir dans l'éditeur**.
 
 Quand une modification est refusée, l'outil dit pourquoi : le plus souvent un nom déjà pris, une valeur utilisée plus bas, ou du code qui n'existe que dans la vue Code.
 
@@ -37,35 +34,34 @@ Une valeur d'un pas est de trois sortes :
 | **Valeur fixe** | Un texte, un nombre…               |
 | **Expression**  | Du code qui calcule la valeur      |
 
-**Ajouter une valeur** (ou **Ajouter un champ**) liste les champs à choisir. Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés. Un champ de l'entrée qui ne peut pas aller dans le champ demandé (un texte simple pour une colonne date, l'entrée entière pour un texte) est refusé par une phrase, qu'il soit choisi ou tapé ; un jour ou une date et heure va dans une colonne date tel quel.
+Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés. Un champ de l'entrée qui ne peut pas aller dans le champ demandé (un texte simple pour une colonne date, l'entrée entière pour un texte) est refusé par une phrase, qu'il soit choisi ou tapé ; un jour ou une date et heure va dans une colonne date tel quel.
 
 ## Les conditions
 
 La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 
-- Le formulaire liste des comparaisons reliées par _et_ ou _ou_. Un côté est comparé à un autre, ou un nom est testé seul (_est vrai_, _est faux_).
+- Le formulaire liste des comparaisons reliées par _et_ ou _ou_.
 - _Est égal à_ avec **Rien (null)** à droite se lit _est vide_ dans le titre du nœud, et une ligne sous la comparaison le dit tant que le côté droit n'est pas donné.
 - Un Si neuf n'a pas de condition : il est toujours vrai.
-- **Ajouter un groupe** imbrique des conditions, sur trois niveaux au plus. Glissez la poignée d'une condition ou d'un groupe pour le déplacer.
+- Les groupes s'imbriquent sur trois niveaux au plus. Glissez la poignée d'une condition ou d'un groupe pour le déplacer.
 - Le reste (un appel, une somme) reste **En code**.
 
 ## Les pas de base de données
 
 Le tiroir commence par la **Table**.
 
-- **Champs gardés** : des puces dans une liste avec recherche. Retirez-en une avec sa croix, ajoutez-en une en la choisissant ; l'objet rendu est redit dessous.
-- **Où** : une ligne par condition. Choisissez _et_ ou _ou_ une fois par niveau dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
-- **Ajouter une colonne calculée** : **Concaténer**, **Calcul** ou **Date**, construits avec des listes. **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
-- **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
+- **Où** : _et_ ou _ou_ se choisit une fois par niveau, dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
+- **Agréger une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
+- **Ajouter une colonne calculée** : **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
 
 ## Les pas d'extension
 
-Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son tiroir est un **Formulaire** de ce que le nœud demande : une valeur par champ, avec son type et ses limites, et le mot **Obligatoire** à côté du nom d'un champ à donner. Un champ porte le nom que lui donne son extension, dans votre langue, avec son nom dans le code à droite ; sans cela, il montre son nom dans le code. **Code** montre l'appel à la place. Un champ qui n'est pas obligatoire se retire avec sa poubelle rouge.
+Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son tiroir est un **Formulaire** de ce que le nœud demande, avec **Obligatoire** à côté des champs à donner ; **Code** montre l'appel à la place.
 
 ## Ce qui lance un workflow
 
 L'onglet **Réglages** le montre, sous **Lancé par** : **Requête HTTP**, **Événement** ou
-**Planifié**. Changez d'événement en en choisissant un autre, et d'horaire avec ses champs. Changer de
+**Planifié**. Changer de
 sorte de départ réécrit l'entrée du workflow et ajoute sa route (`POST /<nom>`) ou la retire : on vous
 le demande d'abord quand une route ou une entrée se perd. Un départ écrit autrement se change dans la
 vue **Code**.

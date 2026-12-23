@@ -5,17 +5,13 @@ See what your workflows emit and wait for, and how they join.
 ## Events
 
 **Events** lists the events of an environment: what emits each, what it starts and what waits for it.
-Search by name, keep only the events that start nothing, that nothing emits or that something
-awaits, and click a name to read it in a panel beside the list, each workflow a link to its page.
-The **Flow** page opens the same panel when you click an event.
+Filters keep only the events that start nothing, that nothing emits or that something awaits.
 
 ## The Flow
 
 **Flow** draws how the workflows of an environment join. **Graph** lays them out from left to right: what starts each workflow (a route, a schedule, an outside event), the workflow, the events it emits, and the workflows they start. A dashed line goes from an event to a workflow that waits for it.
 
-- Drag the background to move; zoom with − and + (keys `-`, `+`, `0` on the canvas); **Fit** shows the whole graph in its frame, down to 50 % at most; a larger graph scrolls from its top left.
-- Click a workflow or an event to read it in a panel.
-- The filter outlines what it finds; choosing an application greys the others.
+- Drag the background to move; zoom with − and + (keys `-`, `+`, `0` on the canvas). **Fit** shows the whole graph, down to 50 % at most; a larger graph scrolls from its top left.
 - **Chains** shows one line per chain, grouped by the API it begins in.
 
 ## Variables the environment lacks

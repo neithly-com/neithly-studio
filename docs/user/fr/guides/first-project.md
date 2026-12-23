@@ -8,7 +8,9 @@ Sur l'accueil, choisissez **Nouveau projet** (**Créer un projet** tant qu'il n'
 
 ## 2. Ajouter un workflow
 
-Choisissez **Nouveau workflow**. Donnez un nom. Dans un projet sans API, la fenêtre demande aussi **Nom de l'API** et **Dossier de l'API** : gardez ceux proposés. Choisissez **Requête HTTP** avec la méthode `POST` et le chemin `/hello`, puis **Créer**. Il s'ouvre en organigramme ; **Organigramme**, **Pile** et **Code** changent la vue, et l'éditeur garde la dernière choisie.
+Choisissez **Nouveau workflow**. Donnez un nom. Dans un projet sans API, la fenêtre demande aussi **Nom de l'API** et **Dossier de l'API** : gardez ceux proposés. Choisissez **Requête HTTP** avec la méthode `POST` et le chemin `/hello`, puis **Créer**. Il s'ouvre en organigramme.
+
+![La fenêtre qui crée un workflow](../../images/fr/first-project-new-workflow.webp)
 
 ## 3. Commiter
 
@@ -16,7 +18,9 @@ Ouvrez **Changements**, écrivez un message et commitez. Le premier commit conti
 
 ## 4. L'essayer
 
-Choisissez **Ouvrir le mode test** : il agit sur l'environnement affiché dans la barre latérale, ici Dev. Prenez votre workflow et envoyez la requête : la réponse s'affiche dessous.
+Choisissez **Ouvrir le mode test** : il agit sur l'environnement affiché dans la barre latérale, ici Dev. Prenez votre workflow et envoyez la requête.
+
+![Le mode test : la requête, puis sa réponse](../../images/fr/first-project-test-mode.webp)
 
 ## Ensuite
 

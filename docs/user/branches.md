@@ -32,16 +32,13 @@ At the top of each page of a project, badges say whether the execution server an
 | `staging` | Staging       | A merge of `dev`            |
 | `main`    | Production    | A merge of `staging`        |
 
-This is the default. The branches are created, downloaded and deleted in the editor, from its branch
-menu ([Merge branches](commit.md#merge-branches)), not in the settings. Change the branch of an environment in its settings (**Environment settings**,
-in the navigation). The branch of a
-**protected** environment is read-only in the editor.
+This is the default. The branches are created and deleted in the editor, from its branch menu, not in the settings. Change the branch of an environment in its **Environment settings**. The branch of a **protected** environment is read-only in the editor.
 
-With a remote on GitHub or GitLab, **Project settings › Repository** also says, for each environment
-branch, under its own answer, whether the host protects it: the tool asks the API of the host, with the token of the
-remote, and never changes a rule there. A branch the tool protects and the host leaves open is
-flagged, since the host is where a push is refused. A token that cannot read protections shows
-"Host: not read", with the reason; other hosts show nothing.
+With a remote on GitHub or GitLab, **Project settings › Repository** also says whether the host protects each environment branch. The tool only reads it, with the token of the remote, and never changes a rule there. A branch the tool protects and the host leaves open is flagged, since the host is where a push is refused. A token that cannot read protections shows "Host: not read", with the reason.
+
+## Commits pushed elsewhere
+
+When a remote is linked, the tool checks it (at most once a minute) and shows a badge, "N on remote", to the right of the branch selector when the remote has commits that the branch lacks, for example after a push from your computer. Press it to fetch them. The badge appears only to people who can write, and nothing moves until you press it. When the remote cannot be reached, no badge is shown.
 
 ## Merging branches
 
@@ -60,4 +57,4 @@ It waits while the tool writes the migration of the last commit. When that migra
 
 A project holds its own copy of the workflow engine and of the admin API. When the tool brings a new version, **Project settings** › **Update** offers it, as a branch to review and merge that keeps what you changed.
 
-The tab compares the branch Dev runs (choose another above). It says when the tool last wrote its code there and whether the branch is up to date. Before making the branch, it lists what the update touches by kind of file (workflow engine, admin API, database migrations, configuration, other), since when the project has not had the tool's code, and what taking each kind or not means. It flags a higher risk when you and the tool changed the same files, or when a database migration comes with it. The risk comes first, in an amber block; each kind of file is a card you open to read what taking the update or not means; the files to settle are cards of their own, each saying whether it is settled.
+The tab compares the branch Dev runs (choose another above). Before making the branch, it lists what the update touches by kind of file (workflow engine, admin API, database migrations, configuration, other) and what taking each kind or not means. It flags a higher risk, in an amber block, when you and the tool changed the same files, or when a database migration comes with it. The files to settle are cards of their own.

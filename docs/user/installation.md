@@ -10,12 +10,7 @@ The tool holds your code and its keys. Reach it through a VPN (Tailscale, WireGu
 
 ## 1. Prepare the server
 
-Install [Docker Engine](https://docs.docker.com/engine/install/). Then, two settings worth making:
-
-- Docker does not rotate the logs of containers by default. Put `{"log-driver": "local"}` in
-  `/etc/docker/daemon.json`, then run `sudo systemctl restart docker`.
-- Valkey needs Linux not to refuse it memory when it saves. Put `vm.overcommit_memory = 1` in
-  `/etc/sysctl.d/valkey.conf`, then run `sudo sysctl --system`.
+Install [Docker Engine](https://docs.docker.com/engine/install/). Nothing else on the server: the commands below already ask Docker to rotate the logs of the tool.
 
 ## 2. Start the tool
 
@@ -29,6 +24,7 @@ services:
     image: ghcr.io/neithly-com/neithly-studio:latest
     container_name: neithly-studio
     restart: unless-stopped
+    logging: { driver: local }
     ports: ["80:80", "443:443"]
     volumes: ["neithly-studio-data:/data"]
     environment:
@@ -41,6 +37,7 @@ services:
     image: ghcr.io/neithly-com/neithly-studio:latest
     container_name: neithly-studio-updater
     restart: unless-stopped
+    logging: { driver: local }
     entrypoint: ["node", "/app/updater/src/main.ts"]
     volumes: ["/var/run/docker.sock:/var/run/docker.sock", "./backups:/backups"]
     environment:
@@ -53,7 +50,7 @@ volumes:
 Without Compose, or without the updater, the tool alone is one command:
 
 ```bash
-docker run -d --name neithly-studio --restart unless-stopped \
+docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
   -p 80:80 -p 443:443 -v neithly-studio-data:/data \
   -e SITE_ADDRESS=tool.example.com \
   ghcr.io/neithly-com/neithly-studio:latest
@@ -63,7 +60,7 @@ On your own machine, without a domain, replace the `docker run` by this one, the
 <http://localhost:8080>:
 
 ```bash
-docker run -d --name neithly-studio --restart unless-stopped \
+docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
   -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/neithly-studio:latest
 ```
 
@@ -117,11 +114,13 @@ docker logs neithly-studio
 
 The container is `healthy` once the API responds.
 
+> Valkey may log `WARNING Memory overcommit must be enabled`. It is harmless here: the tool keeps its jobs in a file that Valkey writes as it goes, and takes no snapshot, so it needs no spare memory. The compaction of that file may fail on a server short of memory, and the next try makes up for it. To silence the warning, run `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/valkey.conf && sudo sysctl --system` on the host.
+
 ## The desktop application
 
 The same console in a window of its own. It holds no server: the tool must run first (steps 1 to 3, then [your account](accounts.md)).
 
-1. Download the installer: the **Desktop app** button at the right of the top bar (it goes once pressed), **Preferences** › **Desktop application**, or the [last release](https://github.com/neithly-com/neithly-studio/releases/latest).
+1. Download the installer from **Preferences** › **Desktop application**, or from the [last release](https://github.com/neithly-com/neithly-studio/releases/latest).
 2. Open it. The installers are not signed yet, so the system warns the first time.
 3. It opens `http://localhost:8080`. If your tool is elsewhere, it asks for its address; **File → Change the server…** (`Ctrl Shift S`, `Cmd Shift S` on macOS) asks again.
 

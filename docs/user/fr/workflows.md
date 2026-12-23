@@ -22,26 +22,24 @@ aussitôt.
 
 Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte ses appels par heure, avec les échecs, et sa page liste les derniers appels refusés ou échoués ([Appels de routes](runs.md#route-calls)).
 
-La page d'un workflow montre ses étapes telles que la branche de l'environnement les a, en lecture seule : organigramme, pile ou **Code**. **Ouvrir dans l'éditeur** le modifie.
-
 ## Les nœuds
 
-| Nœud                                                          | Ce qu'il fait                                                                                                                                                                                                |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Étape de code**                                             | Fait tourner votre code, et enregistre son résultat                                                                                                                                                          |
-| **Appel HTTP**                                                | Appelle un autre service                                                                                                                                                                                     |
-| Étapes de base de données                                     | Lisent, insèrent (ou mettent à jour la ligne déjà là : on choisit la colonne qui la retrouve et les colonnes à mettre à jour), modifient ou suppriment des lignes                                            |
-| **Fonction**                                                  | Utilise une fonction partagée par plusieurs workflows                                                                                                                                                        |
-| Nœuds **Extensions**                                          | Lancent un nœud d'un module ajouté au projet, rangés par catégorie                                                                                                                                           |
-| **Si**, **Selon**, **Pour chaque**, **Tant que**, **Répéter** | Choisir et boucler ; **Selon** va au cas qui correspond à une valeur (son tiroir ajoute, renomme et retire les cas), **Tant que** répète tant qu'une condition est vraie (elle commence fausse : changez-la) |
-| **Dormir**                                                    | Met le run en pause, des minutes ou des mois, sans occuper de processus                                                                                                                                      |
-| **Attendre**                                                  | Attend un événement, pendant un temps limité ; son tiroir choisit l'événement parmi ceux de l'application                                                                                                    |
-| **Émettre**                                                   | Émet un événement, que son tiroir peut changer pour un autre                                                                                                                                                 |
-| **Lancer un workflow**                                        | Démarre un autre workflow de l'application, sans attendre sa fin                                                                                                                                             |
-| **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur (ajouté depuis le menu « + », groupe Fin ; le tiroir d'un Rendre est un formulaire : un champ par entrée de ce qu'il rend)                                 |
-| **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                                                                  |
-| **Attendre son tour**                                         | Dans une Transaction : une seule demande à la fois pour la même valeur, les autres passent ; relâché à la fin du bloc                                                                                        |
-| **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                                                                     |
+| Nœud                                                          | Ce qu'il fait                                                                                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Étape de code**                                             | Fait tourner votre code, et enregistre son résultat                                                                                                               |
+| **Appel HTTP**                                                | Appelle un autre service                                                                                                                                          |
+| Étapes de base de données                                     | Lisent, insèrent (ou mettent à jour la ligne déjà là : on choisit la colonne qui la retrouve et les colonnes à mettre à jour), modifient ou suppriment des lignes |
+| **Fonction**                                                  | Utilise une fonction partagée par plusieurs workflows                                                                                                             |
+| Nœuds **Extensions**                                          | Lancent un nœud d'un module ajouté au projet, rangés par catégorie                                                                                                |
+| **Si**, **Selon**, **Pour chaque**, **Tant que**, **Répéter** | Choisir et boucler ; **Selon** va au cas qui correspond à une valeur, **Tant que** répète tant qu'une condition est vraie (elle commence fausse : changez-la)     |
+| **Dormir**                                                    | Met le run en pause, des minutes ou des mois, sans occuper de processus                                                                                           |
+| **Attendre**                                                  | Attend un événement, pendant un temps limité                                                                                                                      |
+| **Émettre**                                                   | Émet un événement                                                                                                                                                 |
+| **Lancer un workflow**                                        | Démarre un autre workflow de l'application, sans attendre sa fin                                                                                                  |
+| **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur                                                                                                                 |
+| **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                       |
+| **Attendre son tour**                                         | Dans une Transaction : une seule demande à la fois pour la même valeur, les autres passent ; relâché à la fin du bloc                                             |
+| **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                          |
 
 Une étape de code qui fait plusieurs choses les liste sous sa carte, dans l'ordre de son code : ses
 requêtes, ses appels, ses émissions et ses refus, chacun en ligne rouge (« Si `input.endDate <
@@ -49,8 +47,6 @@ input.startDate` · Échouer 400 » ; le message s'affiche quand le pointeur res
 levé avec `WorkflowError` ou avec une exception de Nest (`BadRequestException`, `NotFoundException`,
 `ConflictException`…) est lu de la même façon, ainsi que celui écrit directement dans le `run` du
 workflow. Ce que la console ne reconnaît pas reste une ligne « Code ».
-
-Supprimer une étape ne demande rien : un message avec **Annuler** reste 8 secondes et la remet.
 
 L'éditeur signale un nœud avant toute exécution, et dit pourquoi au survol de la marque : la lecture
 d'une ligne sans condition, une boucle dont la condition est toujours vraie ou que rien dans la boucle
@@ -75,15 +71,9 @@ Le tiroir d'un **Appel HTTP** a deux modes.
 ### Lancer un autre workflow
 
 **Lancer un workflow** démarre n'importe quel autre workflow de l'application, quelle que soit la
-façon dont celui-ci démarre (un événement, une route, à la main). Son tiroir propose la liste des
-workflows et donne, champ par champ, l'entrée que ce workflow demande. Le run lancé est un run à
+façon dont celui-ci démarre (un événement, une route, à la main). Le run lancé est un run à
 part : celui-ci ne l'attend pas, et son échec ne fait pas échouer celui-ci. Un workflow qui
 reviendrait à celui-ci n'est pas proposé.
-
-Un nœud de lecture en base porte le nom de sa table (`order`, `orderList`), et ce qu’il lit est
-proposé avec les colonnes de cette table. **Pour chaque** demande la liste à parcourir. Une condition
-sur une ligne qui peut manquer est signalée : son tiroir ajoute l’échec pour ce cas. La fin du
-workflow d’une route dit quand rien n’est renvoyé à l’appelant, et rend le dernier résultat en un clic.
 
 ### Tout écrire, ou rien
 
@@ -125,11 +115,13 @@ Le panneau Problèmes vous prévient quand il reconnaît un tel cas, et propose 
 
 ## Changer une route
 
-Dans l'onglet **Réglages** d'un workflow HTTP, **Route** donne sa **Méthode** et son **Chemin**. Les changer écrit ensemble, en brouillons, le workflow et le contrôleur de son module : changée d'un côté seulement, la route répondrait 404. Là où aucun contrôleur du projet ne la sert, la route est en lecture seule et la vue Code dit ce qu'il y a. L'**Accès** est [un réglage à part](access.md).
+Dans l'onglet **Réglages** d'un workflow HTTP, changer la **Méthode** ou le **Chemin** de la route écrit ensemble, en brouillons, le workflow et le contrôleur de son module : changée d'un côté seulement, la route répondrait 404. Là où aucun contrôleur du projet ne la sert, la route est en lecture seule et la vue Code dit ce qu'il y a. L'**Accès** est [un réglage à part](access.md).
 
 ## Champs rendus
 
-Un ajout, une mise à jour et une suppression proposent **Champs rendus** : les colonnes de la ligne que l'étape rend aux suivantes. Sans aucune, l'étape ne rend rien.
+Un ajout, une mise à jour et une suppression proposent **Champs rendus** : les colonnes de la ligne que l'étape rend aux suivantes. Sans aucune colonne choisie, l'étape ne rend rien.
+
+Supprimer une étape ne demande rien : un message **Annuler** reste 8 secondes et la remet.
 
 ## Ce qu'une route refuse
 

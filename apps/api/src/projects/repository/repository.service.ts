@@ -34,6 +34,7 @@ import type {
   newBranchSchema,
   Repository,
   RepositoryConnection,
+  RepositoryRemoteState,
   RepositoryHost,
   repositoryHostChoiceSchema,
   remoteSchema,
@@ -79,6 +80,9 @@ const WORKING_BRANCHES = [
 ];
 
 /** The branch Production follows as the project is made, before its repository says its own. */
+/** How long what the remote has ahead is kept before it is asked again. */
+const REMOTE_STATE_MS = 60_000;
+
 const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
   (environment) => environment.slug === "production",
 )!.branch;
@@ -170,6 +174,8 @@ export class RepositoryService {
   private readonly base = existsSync(BUNDLED_BASE) ? BUNDLED_BASE : undefined;
   /** One creation at a time per project, from its check of the row to its insert. */
   private readonly creations = new OneAtATime();
+  /** What the remote of a project had ahead, when it was last asked (`remoteState`). */
+  private readonly remoteStates = new Map<string, { at: number; state: RepositoryRemoteState }>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -671,6 +677,7 @@ export class RepositoryService {
    */
   async replaceToken(projectId: string, token: string) {
     const row = this.withRemote(await this.existing(projectId));
+    this.remoteStates.delete(projectId);
     const workspace = await this.executor.fetch(projectId, token);
     const [updated] = await this.db
       .update(repositoriesTable)
@@ -801,6 +808,7 @@ export class RepositoryService {
   /** Takes the branches of the remote as they are. */
   async fetch(projectId: string) {
     const row = this.withRemote(await this.existing(projectId));
+    this.remoteStates.delete(projectId);
     const workspace = await this.executor.fetch(projectId, this.token(row));
     const [updated] = await this.db
       .update(repositoriesTable)
@@ -830,6 +838,30 @@ export class RepositoryService {
       }
       throw error;
     }
+  }
+
+  /**
+   * What the remote has that the project does not, by branch: the commits pushed from outside the
+   * tool. Kept for a minute so that an editor open in several tabs does not ask the remote at each
+   * reading; a fetch forgets it. A remote that does not answer, or none, is a state, never an error:
+   * the badge it feeds is a hint that must not slow the editor nor fail.
+   */
+  async remoteState(projectId: string): Promise<RepositoryRemoteState> {
+    const row = await this.existing(projectId);
+    const checkedAt = new Date().toISOString();
+    if (row.remoteUrl === null) return { state: "none", checkedAt, branches: [] };
+    const kept = this.remoteStates.get(projectId);
+    if (kept && Date.now() - kept.at < REMOTE_STATE_MS) return kept.state;
+    let state: RepositoryRemoteState;
+    try {
+      const { branches } = await this.executor.remoteAhead(projectId, this.token(row));
+      state = { state: "connected", checkedAt, branches };
+    } catch (error) {
+      if (!(error instanceof ExecutorError)) throw error;
+      state = { state: "unreachable", checkedAt, branches: [] };
+    }
+    this.remoteStates.set(projectId, { at: Date.now(), state });
+    return state;
   }
 
   /** Commits changes on a branch, and pushes them with the token kept. */

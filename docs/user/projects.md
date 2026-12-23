@@ -32,11 +32,9 @@ The project page shows each application in each environment.
 | Head of an environment   | Its name (a link to its dashboard), its state, the branch it follows, a lock when protected |
 | An API in an environment | The commit it runs, linked to the host of the remote, and when that commit was made         |
 
-Each environment starts with its own colour and icon: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
-
 ### Change an application
 
-The gear of the application on the project page opens its **Settings** tab. There you change its name and its group (pick one, or **New group…**). Its folder and its type are read from the code. A website, or an application that is not running, has no tabs: its settings are at the foot of its page.
+The gear of the application on the project page opens its **Settings** tab, where you change its name and its group. Its folder and its type are read from the code.
 
 ### Remove an application
 
@@ -46,26 +44,19 @@ The gear of the application on the project page opens its **Settings** tab. Ther
 
 ## The projects page
 
-The home page lists the projects as **Cards** or as a **List**. The choice is kept in this browser. Search, tags and group narrow both views.
+The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. The cards show three environments at most (Local left out, then **+N**).
 
-| View      | What it shows                                                                                                                                |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cards** | The environments the project deploys (three at most, Local left out, then **+N**), when it was last opened and by whom                       |
-| **List**  | A project per row, a column per environment (a word and an icon, a dash when nothing is deployed), and the ways to editor, runs and settings |
-
-The **project menu** of the sidebar lists the five projects opened last and opens each on the environment you last used. **All projects** leads to the others.
+The **project menu** of the sidebar lists the five projects opened last, and opens each on the environment you last used.
 
 ## Tags and groups
 
 In the settings of a project, **General** holds what its card shows: a description, tags and a group.
 
-- **Add a tag**: type it, then press Enter or a comma. Tags that other projects use are proposed as you type.
-- **Remove a tag**: its red trash button, or Backspace in the empty field.
-- **Group**: choose an existing one, or **New group…**.
+Add a tag with Enter or a comma, remove one with Backspace in the empty field; tags that other projects use are proposed as you type.
 
 ## The settings
 
-The settings of a project, an environment or an application are cards, one per subject. Anything that deletes or discards asks first, and says what is lost (red), what to check (amber) and what stays (green).
+Anything that deletes or discards asks first, and says what is lost (red), what to check (amber) and what stays (green).
 
 Two projects never take one name, whatever its case: the field says so, and nothing is saved until
 another is typed.

@@ -2,6 +2,8 @@
 
 A table is a Drizzle table in `packages/db/src/tables/<name>.table.ts`, listed in `packages/db/src/schema.ts`.
 
+![The tables of a project on the Database page](../images/en/tables-database.webp)
+
 ## What the tool adds
 
 | You write               | Effect                                                            | Import from |

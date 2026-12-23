@@ -4,7 +4,7 @@ Gardez l'outil à jour, et une copie de ce qu'il contient.
 
 ## Mettre à jour
 
-**Préférences → Version de l'outil** montre la version en cours, la plus récente, ce qu'elle apporte et les commandes ci-dessous. La barre latérale affiche **Nouvelle version** tant que vous ne l'avez pas installée.
+**Préférences → Version de l'outil** montre la version en cours et la plus récente. La barre latérale affiche **Nouvelle version** tant que vous ne l'avez pas installée.
 
 | Réglage          | Effet                                                                        |
 | ---------------- | ---------------------------------------------------------------------------- |
@@ -46,7 +46,7 @@ Pour en ajouter un à un outil lancé avec `docker run` :
 ```bash
 docker network create neithly-studio-net
 docker network connect neithly-studio-net neithly-studio
-docker run -d --name neithly-studio-updater --restart unless-stopped --network neithly-studio-net \
+docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net \
   -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
   -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
   --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
@@ -91,8 +91,7 @@ docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debia
   && docker start neithly-studio
 ```
 
-Mettez le nom de votre copie, aux deux endroits. Son contenu est listé avant que rien ne soit effacé,
-ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne
+Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien ne soit effacé, ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne
 le démarrez pas sur un volume à moitié restauré, relancez la commande, avec une autre copie au besoin.
 Sans Compose, `backups` est le dossier que vous avez donné à l'updater, comme
 `/srv/neithly-studio-backups`.

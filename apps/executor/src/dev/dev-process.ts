@@ -117,6 +117,11 @@ export type DevProcessSpec = {
   /** The most memory it may take, in bytes: over it, it is stopped and starts again. */
   maxMemory?: number;
   /**
+   * Where it answers /health. Given, an application that holds the connection and says nothing
+   * for `Watchdog.failures` probes in a row is killed, then started again like any that stops.
+   */
+  healthUrl?: string;
+  /**
    * Told of each stop it did not ask for: how it stopped, and how long it waits, in milliseconds,
    * before it starts again. Not of what it wrote, which is the project's.
    */
@@ -139,6 +144,22 @@ export const RESTART: RestartTiming = {
   watch: 1_000,
 };
 
+/**
+ * How an application that froze is told from one that is slow: a probe every `every`
+ * milliseconds, each given `timeout`; `failures` timeouts in a row make it frozen.
+ */
+export type Watchdog = { every: number; timeout: number; failures: number };
+
+/**
+ * About 20 s of silence. A synchronous loop freezes the whole Node process and nothing inside it
+ * can end that, so the executor does, from outside. Only a probe that times out counts: a
+ * refused connection is an application that does not listen yet (it migrates first) or that
+ * stopped, which its restart already handles, and any answer, even an error one, is a live one.
+ * A legitimate synchronous job of more than 20 s is killed too: it blocks every request the same
+ * way, and the reason written in the logs says how long the application was silent.
+ */
+export const WATCHDOG: Watchdog = { every: 5_000, timeout: 5_000, failures: 4 };
+
 export type DevProcessState = {
   status: "running" | "restarting" | "stopped";
   /** How many times it started again after a stop it did not ask for. */
@@ -158,6 +179,7 @@ export class DevProcess {
   private readonly spec: DevProcessSpec;
   private readonly timing: RestartTiming;
   private readonly memory: typeof memoryOf;
+  private readonly watchdog: Watchdog;
   private child: ChildProcess | undefined;
   private exited: Promise<void> = Promise.resolve();
   private timer: NodeJS.Timeout | undefined;
@@ -170,10 +192,16 @@ export class DevProcess {
     output: "",
   };
 
-  constructor(spec: DevProcessSpec, timing: RestartTiming = RESTART, memory = memoryOf) {
+  constructor(
+    spec: DevProcessSpec,
+    timing: RestartTiming = RESTART,
+    memory = memoryOf,
+    watchdog: Watchdog = WATCHDOG,
+  ) {
     this.spec = spec;
     this.timing = timing;
     this.memory = memory;
+    this.watchdog = watchdog;
   }
 
   get current(): DevProcessState {
@@ -207,9 +235,39 @@ export class DevProcess {
     return timer;
   }
 
+  /**
+   * Kills a process that stops answering /health, told by `frozen` first, one probe at a time.
+   * SIGKILL: a frozen Node process never runs its SIGTERM handler.
+   */
+  private probe(child: ChildProcess, url: string, frozen: (silence: number) => void) {
+    const { every, timeout, failures } = this.watchdog;
+    let silent = 0;
+    let timer: NodeJS.Timeout | undefined;
+    const run = async () => {
+      try {
+        await fetch(url, { signal: AbortSignal.timeout(timeout) });
+        silent = 0;
+      } catch (error) {
+        // Only the timeout: see WATCHDOG.
+        silent = (error as Error).name === "TimeoutError" ? silent + 1 : 0;
+      }
+      if (this.child !== child || this.stopping) return;
+      if (silent >= failures) {
+        frozen(Math.round((silent * (every + timeout)) / 1000));
+        child.kill("SIGKILL");
+        return;
+      }
+      timer = setTimeout(() => void run(), every);
+      timer.unref();
+    };
+    timer = setTimeout(() => void run(), every);
+    timer.unref();
+    return () => clearTimeout(timer);
+  }
+
   start() {
     if (this.stopping || this.child) return;
-    const { command, args, cwd, env, account, maxMemory } = this.spec;
+    const { command, args, cwd, env, account, maxMemory, healthUrl } = this.spec;
     const startedAt = Date.now();
     this.state.startedAt = new Date(startedAt).toISOString();
     this.state.status = "running";
@@ -229,12 +287,19 @@ export class DevProcess {
         : this.watch(child, maxMemory, () => {
             filled = true;
           });
+    let frozenFor: number | undefined;
+    const unwatch = healthUrl
+      ? this.probe(child, healthUrl, (seconds) => {
+          frozenFor = seconds;
+        })
+      : undefined;
     this.exited = new Promise((resolve) => {
       let ended = false;
       const end = (how: string) => {
         if (ended) return;
         ended = true;
         clearInterval(watching);
+        unwatch?.();
         this.child = undefined;
         resolve();
         if (this.stopping) {
@@ -256,7 +321,10 @@ export class DevProcess {
       };
       child.once("error", (error) => end(error.message));
       child.once("exit", (code, signal) => {
-        if (filled) end(`it took more than ${Math.round(maxMemory! / 1024 ** 2)} MB of memory`);
+        if (frozenFor !== undefined)
+          end(`it did not answer /health for ${frozenFor} s, so it was killed`);
+        else if (filled)
+          end(`it took more than ${Math.round(maxMemory! / 1024 ** 2)} MB of memory`);
         else end(signal ? `signal ${signal}` : `exit code ${code}`);
       });
     });

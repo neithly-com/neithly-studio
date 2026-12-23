@@ -13,9 +13,9 @@ pnpm bootstrap
 pnpm dev
 ```
 
-`pnpm bootstrap` écrit les fichiers `.env` avec leurs propres mots de passe, démarre PostgreSQL et
-Valkey dans Docker et applique les migrations. Relancez-le quand vous voulez : il garde ce qui
-existe. Les autres jours, `pnpm infra:up` puis `pnpm dev` suffisent.
+`pnpm bootstrap` écrit les fichiers `.env`, démarre PostgreSQL et Valkey dans Docker et applique les
+migrations ; relancez-le quand vous voulez, il garde ce qui existe. Les autres jours, `pnpm infra:up`
+puis `pnpm dev` suffisent.
 
 PostgreSQL utilise le port 5432 et Valkey le 6379 : lancez `pnpm infra:down` dans un projet avant
 d'en démarrer un autre.
@@ -47,8 +47,4 @@ Une colonne qui garde un secret (un hash de mot de passe, un jeton) s'enveloppe 
 password_hash: privateColumn(text().notNull()),
 ```
 
-La page Base de données la masque par défaut ; le panneau Colonnes la montre, et le choix est gardé
-dans le navigateur. Un lecteur de l'outil n'en reçoit jamais le contenu. Pour les autres, et pour vos propres routes, c'est un réglage d'affichage, pas une protection : la colonne reste lue, écrite
-et exportée comme les autres (une route de l'API décide qui la voit). Dans la vue formulaire d'une
-table, chaque colonne propose l'étiquette **Privée** parmi ses **Options** (le « + »), qui écrit ou
-retire le `privateColumn(…)` à votre place.
+La page Base de données la masque par défaut. Un lecteur de l'outil n'en reçoit jamais le contenu. Pour les autres, et pour vos propres routes, c'est un réglage d'affichage, pas une protection : la colonne reste lue, écrite et exportée comme les autres (une route de l'API décide qui la voit). Dans la vue formulaire d'une table, l'option **Privée** écrit ou retire le `privateColumn(…)` à votre place.

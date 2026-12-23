@@ -18,7 +18,6 @@ The application then runs `pnpm install` and `pnpm bootstrap` in a fresh clone, 
 
 | What to know   | Rule                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------------ |
-| State          | Preparing, running or failed, with what the commands wrote                                 |
 | Stopping       | **Stop Local**, or quit the application. The database containers keep running              |
 | Privacy        | The console reads Local directly: neither key nor data goes through the server of the tool |
 | Several people | Each runs their own Local, with their own key                                              |
@@ -26,7 +25,7 @@ The application then runs `pnpm install` and `pnpm bootstrap` in a fresh clone, 
 
 ## Dev
 
-The tool builds the `dev` branch and runs each API with a database of its own. The page of Dev gives the deployed commit, the state of each application and its logs.
+The tool builds the `dev` branch and runs each API with a database of its own. The page of Dev gives the deployed commit, the state of each application and its logs. A repository imported without a `dev` branch has nothing to deploy yet: the home of the editor says so, and **Create the branch dev** makes it from the default branch.
 
 | What to know       | Rule                                                                                                                                                |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,8 +41,7 @@ Dev keeps answering with the code before a failed deploy. The overview of the pr
 ### Variables of Dev
 
 Code that reads a variable of its own, such as `CARRIER_URL`, gets it from **Variables** in the
-settings of Dev. The card lists what the code expects, says what is missing and which workflows read
-it, and **Add a variable** gives any other one. **Save** deploys Dev again with the new values.
+settings of Dev. The card says what the code expects and what is missing. **Save** deploys Dev again with the new values.
 
 A value is never shown again: replace it or remove it. The tool makes some variables itself
 (`API_KEY`, `DATABASE_URL`, the secrets of modules) and refuses those it sets. Staging and Production
@@ -52,8 +50,7 @@ get their variables from your host.
 ### Start again from an empty database
 
 In the settings of Dev, **Reset** empties its database: the rows of the tables, the runs and the
-events. The dialog says how many rows go, and asks you to type the name of the environment. Tables
-and code do not change, and the test data of the project is written again. A protected environment is
+events. Tables and code do not change, and the test data of the project is written again. A protected environment is
 not reset.
 
 ### When a migration blocks Dev
@@ -106,18 +103,13 @@ An application may run where the tool cannot reach it: an internal API, such as 
 the team, on another server, with no public address. In the settings of the environment, turn off
 **Connected to the tool** for it, and give its address.
 
-The tool then sends it nothing: no connection test, no key, no error. It has no console. It shows in
-the navigation bar only, and a click gives its kind, its address, the branch and the environment.
-Turn the switch on again to give it back its console: its address then needs the key of the
-environment.
+The tool then sends it nothing: no connection test, no key, no error. It has no console. Turn the switch on again to give it back its console: its address then needs the key of the environment.
 
 Dev is deployed by the tool, on its own server: its applications are always connected.
 
 ## When an environment does not respond
 
-When no application of an environment answers, each of its pages shows one card under its title. The
-same word and icon name the state everywhere: the badge of the environment, the project page and the
-list of projects.
+When no application of an environment answers, each of its pages shows one card under its title.
 
 | State          | What it means                                        | On the card                              |
 | -------------- | ---------------------------------------------------- | ---------------------------------------- |
