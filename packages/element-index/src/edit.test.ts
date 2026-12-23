@@ -529,7 +529,9 @@ describe("removing a part", () => {
 describe("renaming a part", () => {
   it("renames a step written as a method: the method, and the calls to it", () => {
     const text = edited(SHIP_ORDER, { kind: "rename", at: at(SHIP_ORDER, "label"), name: "print" });
-    expect(text).toContain("const label = await this.print(input.order_id);");
+    // What the step gives is kept under its name: the variable follows, and what reads it.
+    expect(text).toContain("const print = await this.print(input.order_id);");
+    expect(text).toContain("await this.notify(print);");
     expect(text).toContain('@Step({ attempts: 3, undo: "cancelLabel" })\n  async print(orderId');
     expect(text).not.toContain("this.label(");
     const keys: string[] = [];
@@ -537,6 +539,98 @@ describe("renaming a part", () => {
       if ("fullKey" in node) keys.push(node.fullKey);
     });
     expect(keys).toContain("shipping.print");
+  });
+
+  describe("the variable that keeps what the step gives", () => {
+    const WORKFLOW = `import { Step, step, waitFor } from "@repo/workflow";
+
+@Workflow({ slug: "promote", trigger: { type: "manual" } })
+export class PromoteWorkflow {
+  async run(input: Input) {
+    const waiting = await this.waiting(input.id);
+    const mine = await this.other(input.id);
+    for (const person of waiting) {
+      if (person.places > 0) {
+        await this.notify({ waiting, person, count: waiting.length });
+      }
+    }
+    const report = await step("report", () => waiting.length);
+    const delivered = await waitFor(deliveredEvent, { key: "delivered" });
+    return { waiting, mine, report, delivered };
+  }
+
+  @Step()
+  async waiting(id: string) {
+    return [id];
+  }
+
+  @Step()
+  async other(id: string) {
+    return id;
+  }
+
+  @Step()
+  async notify(waiting: unknown) {
+    return { waiting };
+  }
+}
+`;
+    const rename = (key: string, name: string) =>
+      edited(WORKFLOW, { kind: "rename", at: at(WORKFLOW, key), name });
+
+    it("follows a renamed step in the loop, the conditions, the values and the return", () => {
+      const text = rename("waiting", "queue");
+      expect(text).toContain("const queue = await this.queue(input.id);");
+      expect(text).toContain("for (const person of queue) {");
+      expect(text).toContain("{ waiting: queue, person, count: queue.length }");
+      expect(text).toContain("return { waiting: queue, mine, report, delivered };");
+      // The parameter of another method is its own name, not the step's.
+      expect(text).toContain("async notify(waiting: unknown) {\n    return { waiting };");
+    });
+
+    it("follows in the type of a step that is passed what the step gave", () => {
+      const typed = WORKFLOW.replace(
+        "async notify(waiting: unknown) {",
+        'async notify(waiting: StepOutput<PromoteWorkflow, "waiting">) {',
+      );
+      const text = edited(typed, { kind: "rename", at: at(typed, "waiting"), name: "queue" });
+      expect(text).toContain('async notify(waiting: StepOutput<PromoteWorkflow, "queue">) {');
+    });
+
+    it("keeps a variable the person named otherwise", () => {
+      const text = rename("other", "another");
+      expect(text).toContain("const mine = await this.another(input.id);");
+    });
+
+    it("follows the key of a step written in place and of a wait", () => {
+      let text = rename("report", "summary");
+      expect(text).toContain('const summary = await step("summary", () => waiting.length);');
+      expect(text).toContain("return { waiting, mine, report: summary, delivered };");
+      text = rename("delivered", "arrived");
+      expect(text).toContain('const arrived = await waitFor(deliveredEvent, { key: "arrived" });');
+      expect(text).toContain("delivered: arrived }");
+    });
+
+    it("leaves the variable when the new key is not an identifier", () => {
+      const text = rename("report", "daily report");
+      expect(text).toContain('const report = await step("daily report"');
+      expect(text).toContain("return { waiting, mine, report, delivered };");
+    });
+
+    it("refuses a name another variable of the block has", () => {
+      expect(
+        refused(WORKFLOW, { kind: "rename", at: at(WORKFLOW, "waiting"), name: "person" }),
+      ).toBe("run already has a variable person.");
+    });
+
+    it("keeps a variable another one of the same name hides", () => {
+      const hidden = WORKFLOW.replace(
+        "for (const person of waiting)",
+        "for (const waiting of []) ",
+      );
+      const text = edited(hidden, { kind: "rename", at: at(hidden, "waiting"), name: "queue" });
+      expect(text).toContain("const waiting = await this.queue(input.id);");
+    });
   });
 
   it("renames only the undo of a @Step, not an undo property of the data a step gives", () => {
