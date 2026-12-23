@@ -87,7 +87,7 @@ reviendrait à celui-ci n'est pas proposé.
 Un nœud de lecture en base porte le nom de sa table (`order`, `orderList`), et ce qu’il lit est
 proposé avec les colonnes de cette table. **Pour chaque** demande la liste à parcourir. Une condition
 sur une ligne qui peut manquer est signalée : son tiroir ajoute l’échec pour ce cas. La fin du
-workflow d’une route dit quand la réponse est vide, et rend le dernier résultat en un clic.
+workflow d’une route dit quand rien n’est renvoyé à l’appelant, et rend le dernier résultat en un clic.
 
 ### Tout écrire, ou rien
 

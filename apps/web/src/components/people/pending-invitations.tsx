@@ -1,6 +1,6 @@
 import { INVITATION_DAYS } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link as LinkIcon, Link2Off } from "lucide-react";
+import { Link as LinkIcon, Link2Off, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -10,12 +10,20 @@ import {
   useRevokeInvitation,
 } from "#src/api/generated/api";
 import type { InvitationsInvitationsItem } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { InvitationLink } from "#src/components/people/invitation-link";
 import { ProjectChips } from "#src/components/people/project-chips";
 import { Section } from "#src/components/settings-rows";
 import { Time } from "#src/components/time";
+import { Button } from "#src/components/ui/button";
+import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
 import { usePreference } from "#src/lib/preferences";
@@ -28,9 +36,12 @@ export function PendingInvitations() {
   const queryClient = useQueryClient();
   const revoke = useRevokeInvitation();
   const [failure, setFailure] = useState<string>();
+  // The invitation whose revocation is being asked: a link that is gone cannot be given back.
+  const [asking, setAsking] = useState<InvitationsInvitationsItem>();
   const count = invitations.data?.invitations.length ?? 0;
   const remove = (invitationId: string) => {
     setFailure(undefined);
+    setAsking(undefined);
     revoke.mutate(
       { invitationId },
       {
@@ -65,13 +76,18 @@ export function PendingInvitations() {
                   key={invitation.id}
                   invitation={invitation}
                   revoking={revoke.isPending}
-                  onRevoke={() => remove(invitation.id)}
+                  onRevoke={() => setAsking(invitation)}
                 />
               ))}
             </ul>
           )
         }
       </QueryState>
+      <RevokeDialog
+        invitation={asking}
+        onClose={() => setAsking(undefined)}
+        onConfirm={(invitation) => remove(invitation.id)}
+      />
     </Section>
   );
 }
@@ -132,5 +148,60 @@ function PendingInvitation({
         />
       )}
     </li>
+  );
+}
+
+/** The question before a link is revoked: it cannot be made again, only replaced by a new one. */
+function RevokeDialog({
+  invitation,
+  onClose,
+  onConfirm,
+}: {
+  invitation: InvitationsInvitationsItem | undefined;
+  onClose: () => void;
+  onConfirm: (invitation: InvitationsInvitationsItem) => void;
+}) {
+  const { t } = useTranslation(["accounts", "common"]);
+  const timeZone = usePreference((preferences) => preferences.timeZone);
+  // Kept while the dialog closes, so that it does not empty before it fades.
+  const [shown, setShown] = useState(invitation);
+  if (invitation !== undefined && invitation !== shown) setShown(invitation);
+  const role = shown === undefined ? "" : t(`roles.${shown.role}`);
+  return (
+    <DialogShell
+      alert
+      open={invitation !== undefined}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      className="flex w-[min(calc(100vw-2rem),30rem)] max-w-none flex-col gap-4 p-5"
+    >
+      <ConfirmHeading
+        risk="lost"
+        title={t("pending.revokeTitle", { role })}
+        target={shown === undefined ? undefined : absolute(shown.createdAt, timeZone)}
+      />
+      <Consequences>
+        <Consequence tone="lost" title={t("pending.revokeChanges")}>
+          {t("pending.revokeLost")}
+        </Consequence>
+        <Consequence tone="kept" title={t("pending.revokeKept")}>
+          {t("pending.revokeStays")}
+        </Consequence>
+      </Consequences>
+      <ConfirmActions>
+        <Button variant="ghost" onClick={onClose}>
+          {t("common:actions.cancel")}
+        </Button>
+        <Button
+          variant="destructive"
+          onClick={() => {
+            if (shown !== undefined) onConfirm(shown);
+          }}
+        >
+          <Trash2 aria-hidden /> {t("pending.revokeAction")}
+        </Button>
+      </ConfirmActions>
+    </DialogShell>
   );
 }

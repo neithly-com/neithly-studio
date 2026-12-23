@@ -767,7 +767,7 @@ export class ShipOrderWorkflowV1 {
         "ship-order.v1.workflow.ts est supprimé, et 4 runs de Production utilisent encore la v1 de ship-order : sans ce fichier, ils seront bloqués. Pour le garder, abandonnez son changement et celui de orders.module.ts.",
       );
     await expect
-      .element(dialog.getByRole("button", { name: "Commiter 2 fichiers quand même" }))
+      .element(dialog.getByRole("button", { name: "Valider 2 fichiers quand même" }))
       .toBeVisible();
     await screen.unmount();
 
@@ -777,7 +777,7 @@ export class ShipOrderWorkflowV1 {
     await again.getByRole("button", { name: "Changements · 3", exact: true }).click();
     const after = again.getByRole("dialog", { name: "Changements sur main" });
     await expect
-      .element(after.getByRole("button", { name: "Commiter 3 fichiers", exact: true }))
+      .element(after.getByRole("button", { name: "Valider 3 fichiers", exact: true }))
       .toBeVisible();
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(after.getByRole("list", { name: "Runs sans leur code" }).query()).toBeNull();
@@ -899,7 +899,7 @@ export class OrdersModule {}
           "ship-order.workflow.ts n'a plus la version 1, et 2 runs de Production utilisent encore la v1 de ship-order : sans son code, ils seront bloqués.",
         );
       await expect
-        .element(dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }))
+        .element(dialog.getByRole("button", { name: "Valider 1 fichier quand même" }))
         .toBeVisible();
 
       await dialog
@@ -907,11 +907,11 @@ export class OrdersModule {}
         .click();
 
       await expect
-        .element(dialog.getByRole("button", { name: "Commiter 3 fichiers", exact: true }))
+        .element(dialog.getByRole("button", { name: "Valider 3 fichiers", exact: true }))
         .toBeEnabled();
       await expect.element(said).not.toBeInTheDocument();
       await expect
-        .element(dialog.getByRole("textbox", { name: "Message du commit" }))
+        .element(dialog.getByRole("textbox", { name: "Ce que vous avez changé" }))
         .toHaveFocus();
       const kept = "apps/api/src/orders/ship-order.v1.workflow.ts";
       // The code of the branch, its class renamed, listed beside the new one, which is not touched.
@@ -924,8 +924,8 @@ export class OrdersModule {}
       expect(drafts.get(SHIP_ORDER)).toBe(coded(raisedTo2));
 
       // Left out of the commit, the old code is lost again.
-      await dialog.getByRole("checkbox", { name: `Commiter ${kept}` }).click();
-      await dialog.getByRole("checkbox", { name: `Commiter ${modulePath}` }).click();
+      await dialog.getByRole("checkbox", { name: `Valider ${kept}` }).click();
+      await dialog.getByRole("checkbox", { name: `Valider ${modulePath}` }).click();
       await expect.element(said).toBeVisible();
       index = indexed;
     });
@@ -942,14 +942,14 @@ export class OrdersModule {}
         .element(dialog.getByRole("button", { name: /^Garder l'ancien code/ }))
         .toBeVisible();
       await expect
-        .element(dialog.getByRole("button", { name: "Commiter 1 fichier", exact: true }))
+        .element(dialog.getByRole("button", { name: "Valider 1 fichier", exact: true }))
         .toBeVisible();
       await screen.unmount();
 
       changedTo(raisedTo2, { [local!.id]: 0, [production!.id]: 0 });
       const again = await askCommit();
       await expect
-        .element(again.dialog.getByRole("button", { name: "Commiter 1 fichier", exact: true }))
+        .element(again.dialog.getByRole("button", { name: "Valider 1 fichier", exact: true }))
         .toBeVisible();
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(

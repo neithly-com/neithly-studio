@@ -70,11 +70,21 @@ export function InvitationScreen({ token }: { token: string }) {
     );
   }
   if (!invitation.data) return null;
+  // Whole sentences, chosen by how many projects the link opens: a long list is never written out.
+  const hint = ({ role, invitedBy, projectCount, projectNames }: typeof invitation.data) => {
+    const [first = "", second = "", third = ""] = projectNames;
+    const values = { name: invitedBy, role: t(`accounts:roles.${role}`), first, second, third };
+    if (projectCount === 0) return t("accounts:accept.hint", values);
+    if (projectCount === 1) return t("accounts:accept.hintOne", values);
+    if (projectCount === 2) return t("accounts:accept.hintTwo", values);
+    if (projectCount === 3) return t("accounts:accept.hintThree", values);
+    return t("accounts:accept.hintMore", { ...values, count: projectCount - 2 });
+  };
   return (
     <Screen
       icon={<UserRoundPlus />}
       title={t("accounts:accept.title")}
-      hint={t("accounts:accept.hint", { role: t(`accounts:roles.${invitation.data.role}`) })}
+      hint={hint(invitation.data)}
     >
       <form.AppForm>
         <form.Form>
