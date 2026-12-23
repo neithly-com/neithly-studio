@@ -62,6 +62,9 @@ export interface Parts {
 
 const SUFFIX = "-previous";
 
+/** The label of a container the updater made: the id of the one it replaced. */
+export const REPLACES = "com.neithly.updater.replaces";
+
 const CONTAINER = "neithly-studio";
 /** The name of the container of an install made before the rename, which keeps it. */
 const OLD_CONTAINER = "nocode";
@@ -185,12 +188,15 @@ export async function update(
     report({ step: "backing_up" });
     backup = await parts.backup(await docker.archive(container, settings.data), saved.keep);
   } catch (error) {
-    await startAgain(parts, container);
-    return { outcome: "failed", reason: "backup_failed", detail: detailOf(error) };
+    return stayed(parts, container, { reason: "backup_failed", detail: detailOf(error) });
   }
 
+  // For an updater cut from here: the copy to keep if the new version fails.
+  await note(parts, (noted) => ({ ...noted, backup }));
   report({ step: "replacing", backup });
-  const body = recreation(info, before?.config ?? {});
+  const made = recreation(info, before?.config ?? {}) as Record<string, unknown>;
+  const labels = made.Labels as Record<string, string> | undefined;
+  const body = { ...made, Labels: { ...labels, [REPLACES]: info.Id } };
   let renamed = false;
   try {
     // Left by an update that was cut: the tool that runs is `container`, and the name is needed.
@@ -205,8 +211,8 @@ export async function update(
       return rollBack(parts, container, previous, backup, detailOf(error));
     }
     // Nothing was made: the container under the name of the tool is the tool, never removed.
-    await startAgain(parts, container);
-    return { outcome: "failed", reason: "replace_failed", detail: detailOf(error), backup };
+    const failure = { reason: "replace_failed", detail: detailOf(error), backup };
+    return stayed(parts, container, failure);
   }
   return check(parts, report, container, previous, backup);
 }
@@ -245,7 +251,7 @@ async function note(parts: Parts, change: (saved: State) => State) {
 }
 
 /** The update is over: what it was replacing is forgotten. */
-const over = (saved: State): State => ({ ...saved, replacing: undefined });
+const over = (saved: State): State => ({ ...saved, replacing: undefined, backup: undefined });
 
 /** The container of that name, or none. */
 async function find(docker: Docker, container: string) {
@@ -289,10 +295,20 @@ export async function recover(
         await docker.rename(previous, container);
         await docker.start(container);
         await note(parts, over);
-        return { outcome: "rolled_back", reason: "interrupted" };
+        return { outcome: "failed", reason: "interrupted" };
       }
-      await docker.start(container);
-      return await check(parts, report, container, previous, undefined);
+      // Made by someone since, by hand: neither is touched.
+      if (current.Config.Labels?.[REPLACES] !== saved.replacing) {
+        await note(parts, over);
+        const outcome = current.State.Running ? "failed" : "broken";
+        return { outcome, reason: "interrupted" };
+      }
+      try {
+        await docker.start(container);
+      } catch (error) {
+        return await rollBack(parts, container, previous, saved.backup, detailOf(error));
+      }
+      return await check(parts, report, container, previous, saved.backup);
     }
     if (current === undefined) {
       return { outcome: "broken", reason: "interrupted", detail: `No container ${container}` };
@@ -305,16 +321,31 @@ export async function recover(
   }
 }
 
+const START_TRIES = 3;
+
 /**
- * The tool as it was, after a step that failed before it was replaced. A start that fails keeps the
- * note of the update: the next start of the updater tries again.
+ * The tool as it was, after a step that failed before it was replaced: `failed` once it runs,
+ * `broken` if it cannot be started. The note of the update is then kept, for the next start of the
+ * updater.
  */
-async function startAgain(parts: Parts, container: string) {
-  try {
-    await parts.docker.start(container);
-    await note(parts, over);
-  } catch (error) {
-    parts.log(`start again: ${detailOf(error)}`);
+async function stayed(
+  parts: Parts,
+  container: string,
+  failure: Omit<Result, "outcome">,
+): Promise<Result> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await parts.docker.start(container);
+      await note(parts, over);
+      return { outcome: "failed", ...failure };
+    } catch (error) {
+      parts.log(`start again: ${detailOf(error)}`);
+      if (attempt === START_TRIES) {
+        const detail = `${failure.detail}; ${detailOf(error)}`;
+        return { ...failure, outcome: "broken", detail };
+      }
+      await parts.sleep(parts.settings.pollMs);
+    }
   }
 }
 
@@ -381,6 +412,12 @@ async function rollBack(
   const keeping = (saved: State): State => ({ ...saved, keep: saved.keep ?? backup });
   await note(parts, keeping);
   try {
+    // Pruned while it was stopped: the new one is then the only container, and stays.
+    if ((await find(docker, previous)) === undefined) {
+      await note(parts, over);
+      const gone = `${detail}; no container ${previous} to put back`;
+      return { outcome: "broken", reason: "rollback_failed", detail: gone, ...named };
+    }
     await docker.remove(container);
     await docker.rename(previous, container);
     await docker.start(container);

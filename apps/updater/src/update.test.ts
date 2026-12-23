@@ -9,6 +9,7 @@ import {
   type Parts,
   recover,
   recreation,
+  REPLACES,
   type Status,
   toolContainer,
   update,
@@ -268,7 +269,12 @@ describe("the update of the tool", () => {
   });
 });
 
-type Box = { id: string; image: string; running: boolean };
+type Box = {
+  id: string;
+  image: string;
+  running: boolean;
+  labels?: Record<string, string>;
+};
 
 /**
  * A Docker that keeps its containers by name, for what depends on which ones are there. `checks`
@@ -297,6 +303,7 @@ function engine(boxes: Record<string, Box>, checks: ("ok" | "ko")[] = ["ok"]) {
         ...info(),
         Id: box.id,
         Image: box.image,
+        Config: { ...info().Config, Labels: box.labels ?? {} },
         State: { Running: box.running, Health: { Status: status, Log: log.slice(-5) } },
       };
     },
@@ -316,8 +323,9 @@ function engine(boxes: Record<string, Box>, checks: ("ok" | "ko")[] = ["ok"]) {
       containers.set(to, get(name));
       containers.delete(name);
     },
-    create: async (name) => {
-      containers.set(name, { id: "new", image: "sha256:new", running: false });
+    create: async (name, body) => {
+      const { Labels } = body as { Labels: Record<string, string> };
+      containers.set(name, { id: "new", image: "sha256:new", running: false, labels: Labels });
     },
     remove: async (name) => {
       containers.delete(name);
@@ -332,7 +340,12 @@ function engine(boxes: Record<string, Box>, checks: ("ok" | "ko")[] = ["ok"]) {
 }
 
 const old = { id: "old", image: "sha256:old", running: true };
-const fresh = { id: "new", image: "sha256:new", running: true };
+const fresh = {
+  id: "new",
+  image: "sha256:new",
+  running: true,
+  labels: { [REPLACES]: "old" },
+};
 
 describe("an update over what a cut one left", () => {
   it("removes the old container left aside, never the tool that runs", async () => {
@@ -410,7 +423,7 @@ describe("an updater started again after a cut", () => {
       "neithly-studio-previous": { ...old, running: false },
     });
 
-    expect(result).toEqual({ outcome: "rolled_back", reason: "interrupted" });
+    expect(result).toEqual({ outcome: "failed", reason: "interrupted" });
     expect(there).toEqual({ "neithly-studio": "old" });
   });
 
@@ -437,11 +450,74 @@ describe("an updater started again after a cut", () => {
     expect(there).toEqual({ "neithly-studio": "old" });
   });
 
+  it("puts the old one back when the new one cannot start, and keeps its backup", async () => {
+    const { docker, there } = engine({
+      "neithly-studio": { ...fresh, running: false },
+      "neithly-studio-previous": { ...old, running: false },
+    });
+    const start = docker.start.bind(docker);
+    docker.start = async (name) => {
+      if ((await docker.inspect(name)).Id === "new") throw new Error("port taken");
+      await start(name);
+    };
+    const state = memory({ replacing: "old", backup: "before" });
+
+    const result = await recover(parts(docker, { state }), () => {});
+
+    expect(result).toMatchObject({ outcome: "rolled_back", backup: "before" });
+    expect(there()).toEqual({ "neithly-studio": "old" });
+    expect(state.now()).toEqual({ keep: "before" });
+  });
+
+  it("leaves alone a container made by hand under the name of the tool", async () => {
+    const { result, there } = await settle({
+      "neithly-studio": { id: "mine", image: "sha256:new", running: true },
+      "neithly-studio-previous": { ...old, running: false },
+    });
+
+    expect(result).toEqual({ outcome: "failed", reason: "interrupted" });
+    expect(there).toEqual({ "neithly-studio": "mine", "neithly-studio-previous": "old stopped" });
+  });
+
   it("does nothing when no update was cut", async () => {
     const { docker, there } = engine({ "neithly-studio": { ...old, running: false } });
 
     expect(await recover(parts(docker), () => {})).toBeUndefined();
     expect(there()).toEqual({ "neithly-studio": "old stopped" });
+  });
+});
+
+describe("a step that fails twice over", () => {
+  it("keeps the new version when the old one was removed by someone else", async () => {
+    const { docker, there } = engine({ "neithly-studio": { ...old } }, ["ok", "ko", "ko"]);
+    const sleep = async () => {
+      await docker.remove("neithly-studio-previous");
+    };
+    let time = 0;
+
+    const { result } = await run(
+      parts(docker, { sleep: async () => sleep(), now: () => (time += 100) }),
+    );
+
+    expect(result).toMatchObject({ outcome: "broken", reason: "rollback_failed" });
+    expect(there()).toEqual({ "neithly-studio": "new" });
+  });
+
+  it("says the tool is down when it cannot be started again, and keeps the note", async () => {
+    const { docker } = fake({ failOn: "start neithly-studio" });
+    const state = memory();
+
+    const { result } = await run(
+      parts(docker, {
+        state,
+        backup: async () => {
+          throw new Error("disk full");
+        },
+      }),
+    );
+
+    expect(result).toMatchObject({ outcome: "broken", reason: "backup_failed" });
+    expect(state.now().replacing).toBe("old");
   });
 });
 

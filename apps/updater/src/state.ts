@@ -5,6 +5,8 @@ import { join } from "node:path";
 export interface State {
   /** The id of the container an update is replacing: there while the update is not over. */
   replacing?: string | undefined;
+  /** The backup made by the update that is not over. */
+  backup?: string | undefined;
   /** The backup made before a version that failed: not removed until an update goes through. */
   keep?: string | undefined;
 }

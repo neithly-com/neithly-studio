@@ -75,7 +75,9 @@ copy left the tool stopped. The update is now this:
   the update, from the containers Docker has: the old one started again, its name given back, or the
   new one checked.
 - **It removes a container left as `<name>-previous`** before renaming, and on failure removes only a
-  container it made itself.
+  container it made itself, which carries a label. After a cut, a new version that cannot start is
+  put back, and a container someone made by hand is left alone. A tool that cannot be started again
+  is said broken.
 - **The new version must stay healthy for two minutes** after its first healthy check: it is put back
   if it stops or if two checks fail. Keeping the old container stopped until the next update was set
   aside: it carries the labels of its Compose service and its restart policy, so Compose or Docker
