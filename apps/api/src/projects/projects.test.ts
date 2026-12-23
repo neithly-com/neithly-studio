@@ -4118,6 +4118,19 @@ describe("the repository of a project", () => {
     expect(conflict.body.problem).toBe("workspace_exists");
   });
 
+  it("starts with the code of every API the project declares, not of the first only (test 14, D1)", async () => {
+    const id = await newProject([
+      { slug: "shop", name: "Shop", type: "api" },
+      { slug: "stock", name: "Stock", type: "api" },
+      { slug: "reports", name: "Reports", type: "api" },
+    ]);
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const paths = executor.commits[0]!.changes.map((change) => change.path);
+    for (const slug of ["shop", "stock", "reports"]) {
+      expect(paths).toContain(`apps/${slug}/package.json`);
+    }
+  });
+
   it("makes one repository of two asked at once, and keeps its workspace", async () => {
     const id = await newProject();
 
@@ -5236,8 +5249,8 @@ export const parcelsTable = snakeCase.table("parcels", {
         })),
       ).toEqual([
         { slug: "shop", name: "Boutique", type: "api", missing: false },
-        // Declared at the creation, with no folder in the starter.
-        { slug: "ship", name: "shipping", type: "api", missing: true },
+        // Declared at the creation: the starter holds its folder too (test 14, D1).
+        { slug: "ship", name: "shipping", type: "api", missing: false },
         // Named after its folder, or after it with a number when another has that name.
         { slug: "shipping", name: "shipping 2", type: "api", missing: false },
         { slug: "site", name: "site", type: "web", missing: false },

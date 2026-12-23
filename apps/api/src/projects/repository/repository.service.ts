@@ -293,15 +293,14 @@ export class RepositoryService {
     return this.view(row, row ? await this.workspaceOf(projectId) : null);
   }
 
-  /** The application of the starter: the first API the project declares, or `api`. */
-  private async starterApp(projectId: string) {
-    const [first] = await this.db
+  /** The applications of the starter: the APIs the project declares, the first one first. */
+  private async starterApps(projectId: string) {
+    const apps = await this.db
       .select({ slug: applicationsTable.slug })
       .from(applicationsTable)
       .where(and(eq(applicationsTable.projectId, projectId), eq(applicationsTable.type, "api")))
-      .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id))
-      .limit(1);
-    return first?.slug;
+      .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id));
+    return apps.map((app) => app.slug);
   }
 
   /** A workspace for the project, after one a crash left without its row. */
@@ -508,13 +507,26 @@ export class RepositoryService {
         try {
           // With no application row, the project starts from its core alone (ADR 0025): the first
           // application brings the API piece with it.
-          const app = await this.starterApp(projectId);
+          const [app, ...more] = await this.starterApps(projectId);
           coreOnly = app === undefined;
           const ci = body.remote?.ci ? [body.remote.ci] : [];
           files =
             app === undefined
               ? await projectFiles(title, { pieces: ci }, { base: this.base })
               : await starterFiles(title, app, { base: this.base }, ci);
+          // A project made with several APIs gets the code of each, not of the first only: the
+          // definition of the starter holds one application, so the others come as the console
+          // adds one, each after those before it (their tests run in that order).
+          for (const [index, id] of more.entries()) {
+            const others = [app!, ...more.slice(0, index)];
+            files.push(
+              ...(await this.applicationFiles(
+                projectId,
+                { id, port: 3001 + index, kind: "nestjs" },
+                others,
+              )),
+            );
+          }
         } catch (error) {
           if (error instanceof DefinitionError) {
             throw new ExecutorError(400, "invalid", error.message);
