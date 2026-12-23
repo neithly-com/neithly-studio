@@ -434,10 +434,10 @@ Two limits, far above a normal use. A workflow that needs more says so in its se
   outside of a step included. Past it, the run fails with `StepLimitReached`, whatever its code
   catches. What it wrote stays written, but for the transaction block it is in; the `undo` of its
   steps run.
-- **20 events in a chain** (`maxEventChain`): an event starts a run, which emits an event, which
-  starts a run. The emission that would start the next one fails with `EventChainTooLong`, which
-  names the workflows of the chain, and is not tried again. An event that starts nothing is not
-  counted. `launch` and a route called over HTTP start a chain of their own: neither is limited.
+- **20 links in a chain** (`maxEventChain`): a run emits an event that starts a run, or launches a
+  workflow, whose run does the same. The emission or `launch` that would start the next one fails
+  with `EventChainTooLong`, which names the workflows of the chain, and is not tried again. An event
+  that starts nothing is not counted. A route called over HTTP starts a chain of its own.
 
 A loop with no step in it at all is not stopped: nothing of the engine runs in it.
 

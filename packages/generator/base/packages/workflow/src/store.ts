@@ -85,6 +85,19 @@ export function retriedSteps(keys: readonly string[], failed: readonly string[])
 const STATEMENT_CLOCK = sql`(select clock_timestamp())`;
 
 /** Orders text by code unit, the same in every process whatever its locale. */
+/** The idempotency key of a run `launch` started holds the run that launched it: its one group. */
+const LAUNCHED_BY = String.raw`^[^:]+:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):(?:.*\.)?launch:`;
+
+/** The run that started this one, by an emission or a `launch`: null if neither did. */
+function parentOfRun(runId: SQL): SQL {
+  return sql`(
+    select coalesce(o.source_run_id, substring(r.idempotency_key from ${LAUNCHED_BY})::uuid)
+    from wf.runs r
+    left join wf.event_occurrences o on o.id = r.trigger_occurrence_id
+    where r.id = ${runId}
+  )`;
+}
+
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -1314,24 +1327,23 @@ export class Store {
   }
 
   /**
-   * The events that led to a run, the first first, as the workflows they started: empty for a run
-   * no event started. Read no further than `limit`.
+   * The workflows of the runs that an event or a `launch` started on the way to this run, the first
+   * first: empty for a run neither started. Read no further than `limit`. A launched run says its
+   * parent in its idempotency key, `<slug>:<parent run>:<step>.launch:…` (`launch` in `runner.ts`).
    */
   async eventChainOf(db: WorkflowDb, runId: string, limit: number) {
     const { rows } = await db.execute<{ slug: string }>(sql`
-      with recursive chain (run_id, depth) as (
-        select ${runId}::uuid, 0
+      with recursive chain (run_id, parent_id, depth) as (
+        select ${runId}::uuid, ${parentOfRun(sql`${runId}::uuid`)}, 0
         union all
-        select o.source_run_id, c.depth + 1
+        select c.parent_id, ${parentOfRun(sql`c.parent_id`)}, c.depth + 1
         from chain c
-        join wf.runs r on r.id = c.run_id
-        join wf.event_occurrences o on o.id = r.trigger_occurrence_id
-        where c.depth < ${limit}
+        where c.parent_id is not null and c.depth < ${limit}
       )
       select w.slug from chain c
-      join wf.runs r on r.id = c.run_id and r.trigger_occurrence_id is not null
+      join wf.runs r on r.id = c.run_id
       join wf.workflows w on w.id = r.workflow_id
-      where c.depth < ${limit}
+      where (c.parent_id is not null or r.trigger_occurrence_id is not null) and c.depth < ${limit}
       order by c.depth desc
     `);
     return rows.map((row) => row.slug);
