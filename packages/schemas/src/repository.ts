@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { say } from "./say";
+import { secretFindingSchema } from "./secrets";
 
 // The git repository of a project, which the executor holds (ADR 0020), as the API and the pages
 // share it.
@@ -105,6 +106,9 @@ export const createRepositorySchema = z
 export const replaceTokenSchema = z.object({ token: repositoryTokenSchema });
 
 export const newBranchSchema = z.object({ name: branchNameSchema, from: branchNameSchema });
+
+/** A history a fetch kept, brought back as a branch: by its head. */
+export const recoverHistorySchema = z.object({ head: z.string().regex(/^[0-9a-f]{40}$/) });
 
 export const repositoryBranchSchema = z.object({ name: z.string(), head: z.string() });
 
@@ -274,7 +278,27 @@ export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
 export const repositoryRemoteStateSchema = z.object({
   state: z.enum(["none", "connected", "unreachable"]),
   checkedAt: datetime,
-  branches: z.array(z.object({ name: z.string(), ahead: z.number().int().positive() })),
+  /**
+   * `ahead`: the commits of the remote the branch lacks. `lost`: the commits of the branch the
+   * remote lacks, which a fetch would drop (its history was rewritten): the tool keeps them (`kept`)
+   * but says so before.
+   */
+  branches: z.array(
+    z.object({
+      name: z.string(),
+      ahead: z.number().int().nonnegative(),
+      lost: z.number().int().nonnegative(),
+    }),
+  ),
+  /** The histories a fetch replaced and kept, newest first: commits no branch has any more. */
+  kept: z.array(
+    z.object({
+      branch: z.string(),
+      head: z.string(),
+      commits: z.number().int().nonnegative(),
+      keptAt: datetime,
+    }),
+  ),
 });
 
 export type RepositoryRemoteState = z.infer<typeof repositoryRemoteStateSchema>;
@@ -394,6 +418,10 @@ export const REPOSITORY_PROBLEMS = [
   "draft_stale",
   /** A draft still holds conflict markers. */
   "draft_conflicts",
+  /** A draft is a file the `.gitignore` of the project leaves out, and the branch does not track. */
+  "draft_ignored",
+  /** A draft looks like it holds a secret: `findings` say where; sent again with `acceptSecrets`. */
+  "secrets_found",
   /** The branch is the one of a protected environment: read only in the tool. */
   "branch_protected",
   /** The default branch is never deleted: the repository starts from it. */
@@ -453,6 +481,8 @@ export const repositoryErrorSchema = z.object({
    * regular expression of the project, when it has one.
    */
   said: z.string().optional(),
+  /** Where a commit looks like it holds a secret (`secrets_found`). */
+  findings: z.array(secretFindingSchema).optional(),
 });
 
 export type Repository = z.infer<typeof repositorySchema>;
@@ -847,6 +877,8 @@ export const commitDraftsSchema = z.object({
     .array(repositoryPathSchema)
     .min(1, { error: () => say("commit.files") })
     .max(1000),
+  /** Commit though a draft looks like it holds a secret: after the warning, when it is none. */
+  acceptSecrets: z.boolean().optional(),
 });
 
 export const committedSchema = z.object({

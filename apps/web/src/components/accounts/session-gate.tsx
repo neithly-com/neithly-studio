@@ -34,7 +34,14 @@ import { Button } from "#src/components/ui/button";
  */
 export function SessionGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation("shell");
-  const session = useReadSession();
+  // A 503 is the tool saying its database is down: said at once, with the retry, not after the
+  // three silent attempts a network error gets (scenario 17, R3: 4 s of a black page).
+  const session = useReadSession({
+    query: {
+      retry: (failureCount, error) =>
+        (error as { status?: number }).status !== 503 && failureCount < 3,
+    },
+  });
   if (session.data) {
     if (!session.data.accounts) return <FirstAccount />;
     if (!session.data.account) return <SignIn />;

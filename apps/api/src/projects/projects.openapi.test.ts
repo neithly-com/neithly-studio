@@ -125,6 +125,7 @@ describe("the document of the routes of the projects", () => {
       readCommitDates: repository("200"),
       fetchRepository: repository("200", "409"),
       createRepositoryBranch: repository("201", "409"),
+      recoverKeptHistory: repository("201", "409"),
       previewBranchDeletion: repository("200", "409"),
       readBranchProtection: repository("200"),
       deleteRepositoryBranch: repository("200", "409"),

@@ -5,6 +5,7 @@ import {
   columnValueType,
   fitsType,
   parameterValueType,
+  valueFits,
 } from "#src/components/organigram/value-types";
 
 const at = { from: 0, to: 1, line: 1, endLine: 1 };
@@ -131,5 +132,39 @@ describe("which names fit a field by their type (#516)", () => {
     expect(fitsType("Date", { type: "text" })).toBe(false);
     expect(fitsType(undefined, { type: "text" })).toBe(true);
     expect(fitsType("number", undefined)).toBe(true);
+  });
+});
+
+describe("whether a value of the input fits the field it is given to (H2)", () => {
+  const moment = { type: "text", format: "datetime" } as const;
+  it("gives a day or a moment to a Date, and nothing else", () => {
+    expect(valueFits(moment, { type: "date" })).toBe(true);
+    expect(valueFits({ type: "text", format: "date" }, { type: "date" })).toBe(true);
+    expect(valueFits({ type: "date" }, { type: "date" })).toBe(true);
+    expect(valueFits({ type: "text" }, { type: "date" })).toBe(false);
+    expect(valueFits({ type: "number" }, { type: "date" })).toBe(false);
+    expect(valueFits({ type: "object" }, { type: "date" })).toBe(false);
+  });
+  it("keeps a Date out of a text, a text out of a number, and the whole input out of any of them", () => {
+    expect(valueFits({ type: "date" }, { type: "text" })).toBe(false);
+    expect(valueFits(moment, { type: "text", format: "datetime" })).toBe(true);
+    expect(valueFits({ type: "text" }, { type: "number" })).toBe(false);
+    expect(valueFits({ type: "number" }, { type: "boolean" })).toBe(false);
+    expect(valueFits({ type: "object" }, { type: "text" })).toBe(false);
+    expect(valueFits({ type: "object" }, { type: "number" })).toBe(false);
+  });
+  it("takes a list only for a list, and a value of a list only if all its values are there", () => {
+    expect(valueFits({ type: "text", array: true }, { type: "text" })).toBe(false);
+    expect(valueFits({ type: "enum", values: ["a"] }, { type: "enum", values: ["a", "b"] })).toBe(
+      true,
+    );
+    expect(valueFits({ type: "enum", values: ["c"] }, { type: "enum", values: ["a", "b"] })).toBe(
+      false,
+    );
+    expect(valueFits({ type: "text" }, { type: "enum", values: ["a"] })).toBe(false);
+  });
+  it("holds nothing back when nothing is expected, or when its code is not read", () => {
+    expect(valueFits({ type: "text" }, undefined)).toBe(true);
+    expect(valueFits({ type: "code" }, { type: "number" })).toBe(true);
   });
 });

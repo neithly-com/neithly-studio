@@ -475,6 +475,10 @@ describe("the form of an event", () => {
     await expect.poll(() => renames.length, SOON).toBe(1);
     await payload.getByRole("combobox", { name: "Type de amount" }).selectOptions("texte");
     await expect.poll(() => formats.at(-1), SOON).toContain("amount: z.string()");
+    // The format request leaves before the editor holds the new text. Answering the rename in
+    // between is not "typed while it answered": the file is the same when the answer comes, and the
+    // form is left with its own conflict. TypeScript is told of the change once the editor has it.
+    await expect.poll(() => opened.get(ORDER_PAID), SOON).toContain("amount: z.string()");
     release();
 
     await expect.poll(() => renames.length, SOON).toBe(2);

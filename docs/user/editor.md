@@ -38,3 +38,10 @@ The drafts of a branch are shared by everyone who edits the project.
 The documentation of your project is its `README.md` and the Markdown files of `docs/`.
 
 **New page**, on the home of the editor, creates one in `docs/`. In the preview, a link to another page (`[Install](setup.md)`) opens it in the editor.
+
+## Giving up a draft
+
+**Discard the draft** (in the pane, or **Discard this change** in Changes) puts a file back as the branch has it.
+For a file that only your drafts add, such as a workflow you just created, it also takes out of the
+other files what creating it wrote there: its import, its route, its place in a module. What you
+wrote in those files yourself stays.

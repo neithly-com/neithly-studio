@@ -1,9 +1,9 @@
 # Captures to make
 
-What is left. Taken as the screens stop changing: `capture.ts` takes those of the three sample
+What is left. A screen that explains itself gets no picture. Taken as the screens stop changing: `capture.ts` takes those of the three sample
 pages (`functions.md`, `guides/retry-a-step.md`, `reference/routes.md`), `clinic.ts` those of a
 filled application (`reference/workflows.md`, `reference/tables.md`, and one screen or two of the
-guides of the first project, the schedule, the wait, the import and the AI assistant).
+guides of the first project, the schedule, the wait, the import and the AI assistant), `troubles.ts` the flowchart, a failed run and the fix of a migration.
 
 | Page                                       | Capture                                                         |
 | ------------------------------------------ | --------------------------------------------------------------- |
@@ -20,7 +20,6 @@ guides of the first project, the schedule, the wait, the import and the AI assis
 | `guides/link-github.md`                    | The screen of each numbered step                                |
 | `guides/create-and-call-a-function.md`     | The screen of each numbered step                                |
 | `guides/undo-after-a-failure.md`           | The screen of each numbered step                                |
-| `guides/understand-a-failed-run.md`        | The screen of each numbered step                                |
 | `guides/protect-with-the-key.md`           | The screen of each numbered step                                |
 | `guides/sign-users-in.md`                  | The screen of each numbered step                                |
 | `guides/call-another-application.md`       | The screen of each numbered step                                |

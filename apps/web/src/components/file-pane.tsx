@@ -75,6 +75,7 @@ import { BinaryFile, DownloadFile } from "#src/components/binary-file";
 import { CodeContextMenu } from "#src/components/code-context-menu";
 import type { AddRule, EditRule } from "#src/components/code-rules";
 import { CsvTable } from "#src/components/csv-table";
+import { DeletionWaits } from "#src/components/deletion-plan";
 import { ElementHeading, useElementFile, withKnownTrigger } from "#src/components/element-heading";
 import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
@@ -179,6 +180,7 @@ import { countable } from "#src/lib/editor/install-due";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
+import { movedKey } from "#src/lib/key-places";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -281,6 +283,7 @@ export function FilePane({
   path,
   summary,
   discarded = 0,
+  onGiveUpNew,
   readOnlyBranch,
   languageServer,
   at,
@@ -298,6 +301,11 @@ export function FilePane({
   summary: DraftsDraftsItem | undefined;
   /** How many times the Changements dialog gave its draft up: each time, it shows the file as read. */
   discarded?: number;
+  /**
+   * Gives up the draft of a new file with what its creation wrote in other files; undefined for
+   * any other draft, which is given up as it is.
+   */
+  onGiveUpNew?: (() => Promise<void>) | undefined;
   /** Why the branch opens read only: protected. */
   readOnlyBranch?: string | undefined;
   /** The language server of the branch, for a file of code. */
@@ -678,6 +686,7 @@ export function FilePane({
   // A field of that schema renamed, typed, made a list or optional, taken off, or added: to the
   // first event of the file, or to the input of its first workflow, those the pane shows.
   // Renamed, it is so in the code that reads it too, through TypeScript as a column is.
+  const renames = useRef<Promise<unknown>>(Promise.resolve());
   const onField: EditField = async (edit) => {
     const text = edited?.text;
     const key =
@@ -698,10 +707,20 @@ export function FilePane({
       }
       return refused;
     };
-    if (languageServer?.status === "ready") {
-      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
-    }
-    return inFileOnly();
+    if (languageServer?.status !== "ready") return inFileOnly();
+    // One rename at a time (G18): two at once, as when several fields just added are named one
+    // after the other, each one changes the file under the other's answer, and the second is
+    // refused. Each waits its turn and finds its key again in the text the others left.
+    const turn = renames.current.then(() => {
+      const now = handle.current?.text();
+      const from =
+        now === undefined || now === text ? key.from : movedKey(text, now, key.name, key.from);
+      return from === undefined
+        ? t("code.typedMeanwhile", { name: key.name })
+        : commands.renameAt(from, key.name, edit.name, inFileOnly);
+    });
+    renames.current = turn.catch(() => undefined);
+    return turn;
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
@@ -1217,6 +1236,14 @@ export function FilePane({
           fields: table.columns.map((column) => column.name),
         },
         fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+        // What each column holds as Drizzle gives it: a column read by a step is as certain as a
+        // field of the input, so one that cannot be given to the field asked is refused (H2).
+        fieldValueTypes: Object.fromEntries(
+          table.columns.flatMap((column) => {
+            const held = columnValueType(column);
+            return held ? [[column.name, held]] : [];
+          }),
+        ),
       };
     };
     return {
@@ -1226,7 +1253,10 @@ export function FilePane({
           .map((name) =>
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
-              : name.whole
+              : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
+                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
+                // « New workflow » declares it, and no step or row is typed so.
+                name.whole || name.type === "Input"
                 ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
           ),
@@ -1598,6 +1628,14 @@ export function FilePane({
     dropWaiting();
     setFailure(undefined);
     setMergeFailure(undefined);
+    if (onGiveUpNew) {
+      try {
+        await onGiveUpNew();
+      } catch (error) {
+        setFailure(error instanceof DeletionWaits ? error.message : repositoryRefusal(error));
+      }
+      return;
+    }
     try {
       // An edit asked on the way to the button (a field left writes what is typed in it), and one
       // a field queued behind an edit on its way, land first, and go with the draft: landed after

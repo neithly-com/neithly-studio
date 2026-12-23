@@ -56,8 +56,12 @@ function refusal(error: unknown) {
       return i18n.t("requests:refused.branchMoved");
     case "remote_moved":
       return i18n.t("requests:refused.remoteMoved");
-    case "remote_refused":
-      return i18n.t("requests:refused.remoteRefused");
+    case "remote_refused": {
+      const said = (error as { info?: { said?: string } }).info?.said;
+      return said
+        ? i18n.t("requests:refused.remoteRefusedSaying", { said })
+        : i18n.t("requests:refused.remoteRefused");
+    }
     case "merge_conflict":
       return i18n.t("requests:refused.conflict");
     default:

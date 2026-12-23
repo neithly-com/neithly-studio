@@ -387,13 +387,15 @@ export type DatabaseEdit =
    * `update`, its columns in the conditions, the values, what it returns) names the new one,
    * imported, and the old import goes when nothing reads it any more. Given `columns`, the new
    * table's, the change is refused when the query reads or writes a column it does not have;
-   * `name` is the table's own name, for that refusal.
+   * `name` is the table's own name, for that refusal. Given `rename`, the step takes that name
+   * with it (a step named after its table follows it); left as it is when the name cannot be had.
    */
   | ({
       kind: "table";
       table: Imported;
       name?: string;
       columns?: readonly string[];
+      rename?: string;
     } & PartAt)
   /**
    * What it does when no row comes back (a read finds none, an update changes none): the run

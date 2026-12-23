@@ -17,6 +17,7 @@ import {
   SDK_FOLDER,
 } from "@repo/extensions/apply";
 import type { Extension } from "@repo/extensions/extension";
+import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import {
   ExtensionStore,
@@ -104,6 +105,16 @@ export class ProjectExtensionsService {
     };
   }
 
+  /** The branches of a project whose lock file holds the module `key`: those that need it (E6). */
+  async branchesWith(projectId: string, key: string) {
+    const { branches } = await this.executor.describeWorkspace(projectId);
+    const found: string[] = [];
+    for (const branch of branches) {
+      if (key in (await this.lockOf(projectId, branch.name)).extensions) found.push(branch.name);
+    }
+    return found;
+  }
+
   /** What adding the module of `slug` would write, and why it could not. */
   async preview(projectId: string, slug: string, body: AddExtension): Promise<ExtensionPreview> {
     const { result, settings, key, plan, previous, conflicts } = await this.work(
@@ -164,6 +175,12 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, result.problems);
     }
+    if (result.changes.length === 0) {
+      throw new ExtensionNotAdded(
+        `${installed.extension.name} ${installed.extension.version} is already on ${body.branch}: nothing to change`,
+        ["The branch has this version with these settings already"],
+      );
+    }
     const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}`);
     const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
     const committed = await this.repositories.commit(projectId, {
@@ -174,7 +191,7 @@ export class ProjectExtensionsService {
           ? `feat: add the extension ${installed.extension.id} ${installed.extension.version}`
           : `feat: update the extension ${installed.extension.id} to ${installed.extension.version}`,
       author: PLATFORM_AUTHOR,
-      changes: await this.formatted(projectId, body.branch, result.changes),
+      changes: result.changes,
     });
     return { branch: committed.branch, commit: committed.commit };
   }
@@ -374,7 +391,11 @@ export class ProjectExtensionsService {
       ]);
     }
     const plan = read.data;
-    const planProblems = problemsOfPlan(plan, extension.slug);
+    // What the plan does is what the manifest announced: the person read the permissions (E7).
+    const planProblems = [
+      ...problemsOfPlan(plan, extension.slug),
+      ...permissionProblems(plan, extension, `plans/${key}.json`),
+    ];
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
         `The plan ${key} of ${extension.name} is not valid`,
@@ -416,7 +437,25 @@ export class ProjectExtensionsService {
         ...(await this.typedCalls(projectId, body.branch, slug, result, project)),
       );
     }
+    if (result.problems.length === 0) {
+      // What the install writes that the branch has already: listed as a change and committed as
+      // an empty commit otherwise (E4).
+      result.changes = await this.changed(projectId, body.branch, result.changes);
+    }
     return { result, settings, key, plan, installed, previous, conflicts };
+  }
+
+  /** The changes that make a difference to `branch`: the content as the editor formats it. */
+  private async changed(
+    projectId: string,
+    branch: string,
+    changes: { path: string; content: string | null }[],
+  ) {
+    const formatted = await this.formatted(projectId, branch, changes);
+    const current = await Promise.all(
+      formatted.map((change) => this.read(projectId, branch, change.path)),
+    );
+    return formatted.filter((change, index) => (change.content ?? undefined) !== current[index]);
   }
 
   /**

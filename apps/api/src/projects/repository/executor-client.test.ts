@@ -158,11 +158,17 @@ describe("ExecutorClient", () => {
     }
     answer = {
       status: 502,
-      body: { status: 502, title: "The remote refused the push", reason: "refused" },
+      body: {
+        status: 502,
+        title: "The remote refused the push",
+        reason: "refused",
+        said: "Changes must be made through a pull request",
+      },
     };
     expect(await failure(client.mergeBranches(PROJECT, input))).toMatchObject({
       statusCode: 424,
       problem: "remote_refused",
+      said: "Changes must be made through a pull request",
     });
 
     answer = { status: 200, body: { state: "merge" } };

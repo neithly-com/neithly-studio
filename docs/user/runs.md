@@ -24,7 +24,9 @@ A sleep or a wait that the test mode ended early says so in its step: **Planned 
 ## Route calls
 
 A route answers at once, so it creates no run. **Runs › Route calls** counts the calls of the last 24
-hours by workflow: succeeded, refused, failed, and the last problem.
+hours by workflow: succeeded, refused, failed, and the last problem. Only the routes that run a
+workflow are counted: a route written by hand in a controller is not, so the count stays at 0 for an
+app that has none.
 
 | Result        | Meaning                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------- |

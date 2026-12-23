@@ -718,6 +718,32 @@ ${shape}
     expect(formats.at(-1)).toContain("amount: z.int(),");
   });
 
+  it("keeps the names typed in fields added one right after the other (G18)", async () => {
+    const { screen, fields } = await chargeWith("  amount: z.int(),");
+    const add = screen.getByRole("button", { name: "Ajouter un champ" });
+    // Not waited for between clicks, as a person adding four fields at once does.
+    await add.click();
+    await add.click();
+    await add.click();
+    await expect.poll(() => fields.element().querySelectorAll("tbody tr").length, SOON).toBe(4);
+    const names = ["status", "label", "total"];
+    for (const [index, next] of names.entries()) {
+      await fields.getByRole("textbox", { name: `Nom du champ ${index + 2}` }).fill(next);
+      await userEvent.keyboard("{Enter}");
+    }
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toMatch(
+        /amount: z\.int\(\),[\s\S]*status: z\.string\(\),[\s\S]*label: z\.string\(\),[\s\S]*total: z\.string\(\),/,
+      );
+    expect(formats.at(-1)).not.toContain("field");
+    const shown = () =>
+      [...fields.element().querySelectorAll<HTMLInputElement>("tbody tr th input")].map(
+        (input) => input.value,
+      );
+    await expect.poll(shown, SOON).toEqual(["amount", "status", "label", "total"]);
+  });
+
   it("says under its row why a field cannot change, and writes nothing (G3)", async () => {
     const { fields } = await chargeWith(`  amount: z.int().default(1),
   note: z.string(),`);

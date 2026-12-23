@@ -4,7 +4,7 @@ Here: a report every morning.
 
 ## 1. Choose the schedule
 
-Create a workflow, or open its **Settings** tab, and under **Started by** choose **Schedule**. Give the time with its fields, and the time zone (yours by default).
+Create a workflow, or open its **Settings** tab, and under **Started by** choose **Schedule**. Choose how often, with its fields (**Custom (cron)** takes a cron expression of five fields), and the time zone (that of your browser by default).
 
 ![A new workflow started by a schedule, with its next starts](../images/en/start-on-a-schedule-new-workflow.webp)
 

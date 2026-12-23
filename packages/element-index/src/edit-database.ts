@@ -21,6 +21,7 @@ import {
 } from "./edit-imports";
 import { setProperty, writeFailure } from "./edit-options";
 import { type Values, valuesAt } from "./edit-pass";
+import { renamePart } from "./edit-rename";
 import {
   checkExpression,
   checkStatus,
@@ -28,6 +29,7 @@ import {
   indentOf,
   linesOf,
   quoted,
+  Refusal,
   refuse,
   removeLines,
   type Writer,
@@ -443,6 +445,22 @@ function setTable(writer: Writer, edit: Extract<DatabaseEdit, { kind: "table" }>
   }
   for (const read of reads) writer.change(read.from, read.to, local);
   swapImport(writer, old, local, from, reads);
+  if (edit.rename !== undefined) renameWithTable(writer, edit);
+}
+
+/**
+ * The step named after its table takes the name of the new one. A name the step cannot take (one
+ * of its block has it, or a variable) leaves it as it was: the table is what was asked, and the
+ * old name still reads the code right.
+ */
+function renameWithTable(writer: Writer, edit: Extract<DatabaseEdit, { kind: "table" }>) {
+  const kept = writer.changes.length;
+  try {
+    renamePart(writer, edit.at, edit.undo, edit.rename as string);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    writer.changes.length = kept;
+  }
 }
 
 /** The database step at `at`: what the reader read of it, its syntax, the names its query reads. */

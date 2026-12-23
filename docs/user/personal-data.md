@@ -15,7 +15,7 @@ GDPR in particular. The author of the tool receives none of it.
 | Logs of the containers: method and path; an error message may name an email                | As Docker is set       | See [Installation](installation.md) to rotate them      |
 | Backups made by the update button: the whole `/data`                                       | The three latest       | A deleted account stays in them until they are replaced |
 
-The session cookie is the only one, and the tool needs it to work.
+Two cookies, both needed for the tool to work: the session cookie, and a cookie that tells the tool this browser has signed in to an account before (a year, one per account; it holds a hash, not a password), so that someone failing to sign in as you cannot keep you out.
 
 ## What the applications keep
 

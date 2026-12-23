@@ -3,8 +3,10 @@ import {
   type Edit,
   type EditResult,
   editWorkflow,
+  ENGINE_INDEX_PATH,
   freeNamed,
   type KnownElement,
+  namesMissingFromEngine,
   type NewPart,
   type OutlineNode,
   type PartPlace,
@@ -26,6 +28,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatRepositoryFile } from "#src/api/generated/api";
 import type { FileEditorHandle } from "#src/components/file-editor";
+import { readShown } from "#src/components/new-element";
 import {
   atPlace,
   describe,
@@ -473,6 +476,25 @@ export function useVisualEdits({
   });
   const [inFlight, setInFlight] = useState(0);
 
+  /** Why the engine of the project cannot take what an edit imports; undefined when it can. */
+  const engineLacks = async (before: string, after: string) => {
+    // Most edits import nothing new: no read for those.
+    if (namesMissingFromEngine(before, after, "").length === 0) return undefined;
+    let engine: Awaited<ReturnType<typeof readShown>>;
+    try {
+      engine = await readShown(projectId, branch, ENGINE_INDEX_PATH);
+    } catch (error) {
+      console.error(error);
+      return repositoryRefusal(error);
+    }
+    // No engine file to read: the project has none to import from, the type check says it.
+    if (!engine) return undefined;
+    const names = namesMissingFromEngine(before, after, engine.text);
+    return names.length === 0
+      ? undefined
+      : i18n.t("parts:edits.engineOld", { names: names.join(", ") });
+  };
+
   const write = async (asked: Edit, readIn: string | undefined): Promise<string | undefined> => {
     const handle = editor.current;
     if (!handle || readIn === undefined) return i18n.t("parts:edits.notRead");
@@ -496,6 +518,10 @@ export function useVisualEdits({
     if ("refused" in result) return result.refused;
     const { changes } = result;
     const written = applyChanges(text, changes);
+    // A project made before the engine had a name (`lock`, `transaction`) would fail its type
+    // check on the import: the edit is not written, and the update of the code of the tool said.
+    const absent = await engineLacks(text, written);
+    if (absent) return absent;
     let next = written;
     let unformatted: string | undefined;
     try {
