@@ -1,6 +1,10 @@
 {
   "title": "People",
-  "tabs": { "label": "Administration", "people": "People", "activity": "Activity" },
+  "tabs": {
+    "label": "Administration",
+    "people": "People",
+    "activity": "Activity"
+  },
   "roles": {
     "admin": "Admin",
     "developer": "Developer",
@@ -197,6 +201,61 @@
       "app_role_removed": "Role removed in an application: {{detail}}",
       "app_person_blocked": "Person blocked in an application: {{detail}}",
       "app_person_unblocked": "Person unblocked in an application: {{detail}}"
+    },
+    "columns": {
+      "when": "When",
+      "person": "Person",
+      "event": "Event",
+      "actor": "Done by",
+      "browser": "Browser"
+    },
+    "filters": {
+      "event": "Event",
+      "person": "Person",
+      "actor": "Done by",
+      "period": "Period"
+    },
+    "periods": {
+      "24h": "24 hours",
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "searchLabel": "Search the activity",
+    "searchPlaceholder": "Search a person, an address, a browser…",
+    "count": "{{from}}–{{to}} of {{total}}",
+    "countAll": "{{total}} in all",
+    "noMatch": "Nothing matches these filters.",
+    "table": "Activity of all the accounts",
+    "pager": {
+      "label": "Pages of the activity",
+      "newer": "More recent",
+      "older": "Older"
+    },
+    "nobody": "—",
+    "kinds": {
+      "sign_in": "Sign-in",
+      "sign_in_refused": "Sign-in refused",
+      "password_changed": "Password changed",
+      "password_reset_made": "Reset link made",
+      "password_reset_forced": "Reset forced",
+      "password_reset_used": "Reset with a link",
+      "email_changed": "Address changed",
+      "name_changed": "Name changed",
+      "sessions_closed": "Signed out",
+      "github_linked": "GitHub linked",
+      "github_unlinked": "GitHub unlinked",
+      "passkey_added": "Passkey added",
+      "passkey_removed": "Passkey removed",
+      "role_changed": "Role changed",
+      "projects_changed": "Projects changed",
+      "account_disabled": "Account disabled",
+      "account_enabled": "Account enabled",
+      "admin_handed_over": "Admin role handed over",
+      "account_deleted": "Account deleted",
+      "app_role_given": "App role given",
+      "app_role_removed": "App role removed",
+      "app_person_blocked": "App person blocked",
+      "app_person_unblocked": "App person unblocked"
     }
   },
   "danger": {

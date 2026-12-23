@@ -523,11 +523,15 @@ describe("what an admin does to a person", () => {
               createdAt: at,
             },
           ],
+          total: 1,
         }),
       ),
     );
     const screen = await renderApp("/people?tab=activity");
-    await expect.element(screen.getByText(/Compte désactivé/)).toBeVisible();
-    await expect.element(screen.getByText(/par Ada Lovelace/)).toBeVisible();
+    await expect.element(screen.getByText("Compte désactivé", { exact: true })).toBeVisible();
+    // The row says whom it is about and who did it, each in its column.
+    const row = screen.getByRole("row").filter({ hasText: "Compte désactivé" });
+    await expect.element(row.getByRole("cell").nth(1)).toMatchTextContent(/Grace Hopper/);
+    await expect.element(row.getByRole("cell").nth(3)).toMatchTextContent("Ada Lovelace");
   });
 });

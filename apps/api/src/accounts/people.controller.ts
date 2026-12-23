@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   SerializeOptions,
@@ -39,6 +40,7 @@ import {
   personParams,
   personSchema,
   resetPasswordSchema,
+  securityLogQuerySchema,
   securityLogSchema,
 } from "@repo/schemas";
 import type { z } from "zod";
@@ -139,8 +141,10 @@ export class PeopleController {
   @AdminOnly()
   @SerializeOptions({ schema: securityLogSchema })
   @ApiOkResponse({ standardSchema: securityLogSchema })
-  async readSecurityLog() {
-    return { events: await this.log.read() };
+  async readSecurityLog(
+    @Query({ schema: securityLogQuerySchema }) query: z.output<typeof securityLogQuerySchema>,
+  ) {
+    return this.log.read(undefined, query);
   }
 
   /** What the page of a reset link shows: open, as its owner cannot sign in. */
