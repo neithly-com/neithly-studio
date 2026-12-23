@@ -79,3 +79,9 @@ docker run -d --name nocode -p 80:80 -p 443:443 -v nocode-data:/data \
 - The tests of the image cover the first start, the generation of the secrets, the restart of a
   stopped process, and the isolation: from the code of a project, neither `/data/secrets.json`, nor
   the database of the tool, nor the Valkey keys of another project.
+
+## Revision of 23 December 2026: what the code of a project leaves behind
+
+The executor stops, at the end of a job, the processes that outlived its commands. When a service
+stops by itself, the supervisor stops every process of the projects before it starts it again, so
+that none of them answers on its port. Their Dev applications stop with them.
