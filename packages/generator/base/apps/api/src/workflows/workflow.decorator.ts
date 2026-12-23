@@ -46,6 +46,10 @@ export interface WorkflowOptions extends WorkflowDescription {
    * (`"equipmentId"`, `"order.id"`). What it read is still true when it writes.
    */
   oneAtATime?: boolean | string;
+  /** The steps one run may do, its loops included: 10 000 by default. */
+  maxSteps?: number;
+  /** How long a chain of events may grow through this workflow: 20 by default. */
+  maxEventChain?: number;
 }
 
 /**

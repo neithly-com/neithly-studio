@@ -10,7 +10,7 @@ import { problemOfAnswer } from "./call-problems";
 import { decode, encode } from "./codec";
 import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
-import { Idempotency } from "./idempotency";
+import { type CommitKey, Idempotency } from "./idempotency";
 import { createRegistry, type EventDefinition, type WorkflowDefinition } from "./registry";
 import { executeRun, type RunnerDeps } from "./runner";
 import { createSchedules, scheduledOf, unscheduledOf } from "./schedules";
@@ -561,7 +561,7 @@ export function createEngine(options: EngineOptions): Engine {
 
     execute: (runId) => executeRun(runnerDeps, runId),
     runSync: (workflow, input, { idempotencyKey, scope, onReplay, onRun } = {}) => {
-      const run = () => runSync(syncDeps, workflow, input, onRun);
+      const run = (commit?: CommitKey) => runSync(syncDeps, workflow, input, onRun, commit);
       return idempotencyKey === undefined
         ? run()
         : idempotency.run(workflow.slug, idempotencyKey, input, run, {

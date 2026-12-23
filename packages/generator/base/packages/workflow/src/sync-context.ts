@@ -21,7 +21,9 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { toMilliseconds } from "./duration";
 import type { EngineLogger } from "./engine";
-import { leftRunning, notInTransaction, swallowedStatement } from "./errors";
+import { isFinal, leftRunning, notInTransaction, swallowedStatement } from "./errors";
+import type { CommitKey } from "./idempotency";
+import { MAX_STEPS_OF_RUN, StepLimitReached } from "./limits";
 import type { Registry, WorkflowDefinition } from "./registry";
 import type { Block, PendingUndo } from "./runner";
 import type { Store } from "./store";
@@ -53,6 +55,13 @@ interface Call {
   transaction?: TransactionBlock | undefined;
   /** Its turn, when its workflow runs one at a time. */
   turn?: HeldTurn | undefined;
+  /** Its steps, and its emissions and launches outside of them, against `maxSteps`. */
+  done: number;
+  maxSteps: number;
+  /** Ends a call that reached its limit, while the code of the workflow waits forever. */
+  stop: (error: Error) => void;
+  /** Marks the idempotency key of the request in the transaction of a block. */
+  commitKey?: CommitKey | undefined;
 }
 
 interface RunningStep {
@@ -130,6 +139,37 @@ class SynchronousContext implements EngineContext {
     }
   }
 
+  /** Counts what a loop does; undoing is not counted, so that it can undo. */
+  private count(key: string) {
+    if (key.startsWith("undo:")) {
+      return;
+    }
+    if (this.call.done >= this.call.maxSteps) {
+      throw new StepLimitReached(this.call.maxSteps);
+    }
+    this.call.done += 1;
+  }
+
+  /**
+   * The limit never comes back to the code of the workflow: a `catch` in its loop would go round
+   * without end. In a transaction block it is thrown, so that the block rolls back.
+   */
+  private async limited<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (
+        error instanceof StepLimitReached &&
+        !enclosingBlock.getStore() &&
+        !runningStep.getStore()
+      ) {
+        this.call.stop(error);
+        return new Promise<never>(() => undefined);
+      }
+      throw error;
+    }
+  }
+
   private assertOutsideStep(method: string) {
     if (runningStep.getStore()) {
       this.misuse(new Error(`ctx.${method} cannot be called inside a step`));
@@ -181,6 +221,7 @@ class SynchronousContext implements EngineContext {
       this.misuse(new Error(`The id ${key} is used twice in this run: use ctx.scope in a loop`));
     }
     this.assertInOpenBlock(key);
+    this.count(key);
     this.call.seen.add(key);
     return key;
   }
@@ -227,7 +268,7 @@ class SynchronousContext implements EngineContext {
     fn: (info: StepInfo) => Promise<T>,
     options: StepOptions<T> = {},
   ): Promise<T> {
-    return this.inFlight(() => this.runStep(id, fn, options));
+    return this.limited(() => this.inFlight(() => this.runStep(id, fn, options)));
   }
 
   private async runStep<T>(
@@ -257,7 +298,7 @@ class SynchronousContext implements EngineContext {
         }
         return output;
       } catch (error) {
-        if (attempt < attempts) {
+        if (attempt < attempts && !isFinal(error)) {
           await delay(toMilliseconds(backoff) * 2 ** (attempt - 1));
         } else if (onFailure?.action === "skip") {
           return onFailure.value;
@@ -268,7 +309,14 @@ class SynchronousContext implements EngineContext {
     }
   }
 
-  async transaction<T>(id: string, work: (ctx: EngineContext) => Promise<T>): Promise<T> {
+  transaction<T>(id: string, work: (ctx: EngineContext) => Promise<T>): Promise<T> {
+    return this.limited(() => this.runTransaction(id, work));
+  }
+
+  private async runTransaction<T>(
+    id: string,
+    work: (ctx: EngineContext) => Promise<T>,
+  ): Promise<T> {
     this.assertFine();
     this.assertOutsideTransaction("transaction");
     const key = this.enter("transaction", id);
@@ -277,6 +325,7 @@ class SynchronousContext implements EngineContext {
     // Open before anything is awaited: what starts beside it meanwhile is refused.
     this.call.transaction = block;
     const seen = new Set(this.call.seen);
+    const { done } = this.call;
     const run = () =>
       this.store.transaction(async (tx) => {
         block.tx = tx;
@@ -287,6 +336,7 @@ class SynchronousContext implements EngineContext {
           await this.leaveNothingRunning(block);
           await this.assertNotAborted(tx);
           this.assertItsTurn(key);
+          await this.call.commitKey?.(tx);
           return output;
         } catch (error) {
           await this.leaveNothingRunning(block);
@@ -297,6 +347,7 @@ class SynchronousContext implements EngineContext {
       return await replayingConflicts(this.call.deps.logger, key, run, () => {
         // As if the block had not run: its keys are free again.
         this.call.seen = new Set(seen);
+        this.call.done = done;
         this.call.undos.splice(undosFrom);
         this.scopes.delete(id);
       });
@@ -332,7 +383,7 @@ class SynchronousContext implements EngineContext {
   }
 
   emit(event: string, payload: unknown): Promise<void> {
-    return this.inFlight(() => this.runEmit(event, payload));
+    return this.limited(() => this.inFlight(() => this.runEmit(event, payload)));
   }
 
   private async runEmit(event: string, payload: unknown): Promise<void> {
@@ -341,6 +392,7 @@ class SynchronousContext implements EngineContext {
     const step = runningStep.getStore();
     if (!step) {
       this.assertInOpenBlock(`The emission of ${event}`);
+      this.count(this.prefix);
     }
     if (!step?.emissions) {
       await this.store.insertOccurrence(this.db, event, encoded);
@@ -355,13 +407,20 @@ class SynchronousContext implements EngineContext {
     }
   }
 
-  async launch(workflow: string, input: unknown): Promise<void> {
+  launch(workflow: string, input: unknown): Promise<void> {
+    return this.limited(() => this.runLaunch(workflow, input));
+  }
+
+  private async runLaunch(workflow: string, input: unknown): Promise<void> {
     this.assertFine();
     // Refused here, in the request that launches: a bad input fails it, nothing starts.
     this.call.deps.registry.latest(workflow).input.parse(input);
     const step = runningStep.getStore();
     if (step?.tx) throw new Error("launch() is not for a transactional step: emit an event");
     this.assertOutsideTransaction("launch");
+    if (!step) {
+      this.count(this.prefix);
+    }
     const name = `launch:${workflow}`;
     const ranks = step?.emissions ?? this.launches;
     const rank = ranks.get(name) ?? 0;
@@ -375,7 +434,11 @@ class SynchronousContext implements EngineContext {
     }
   }
 
-  async try<T>(id: string, block: TryBlock<T>): Promise<T> {
+  try<T>(id: string, block: TryBlock<T>): Promise<T> {
+    return this.limited(() => this.runTry(id, block));
+  }
+
+  private async runTry<T>(id: string, block: TryBlock<T>): Promise<T> {
     this.enter("try", id);
     const { blocks, undos } = this.call;
     const current: Block = { undosFrom: undos.length, catching: false };
@@ -443,13 +506,14 @@ export async function runSync<Output>(
   workflow: WorkflowDefinition<Output>,
   input: unknown,
   onRun?: () => void,
+  commitKey?: CommitKey,
 ): Promise<Output> {
   const parsed = workflow.input.parse(input);
   const turn = turnOf(workflow, parsed);
   // From here the call is counted by its end: a refusal before is for `countStopped`.
   const call = (held?: HeldTurn) => {
     onRun?.();
-    return runCall(deps, workflow, parsed, held);
+    return runCall(deps, workflow, parsed, held, commitKey);
   };
   return turn === undefined ? call() : deps.requestTurns.run(turn, call);
 }
@@ -459,7 +523,9 @@ async function runCall<Output>(
   workflow: WorkflowDefinition<Output>,
   parsed: unknown,
   turn?: HeldTurn,
+  commitKey?: CommitKey,
 ): Promise<Output> {
+  const limit = Promise.withResolvers<never>();
   const call: Call = {
     deps,
     id: randomUUID(),
@@ -468,10 +534,17 @@ async function runCall<Output>(
     blocks: [],
     emitted: new Set(),
     turn,
+    done: 0,
+    maxSteps: workflow.maxSteps ?? MAX_STEPS_OF_RUN,
+    stop: limit.reject,
+    commitKey,
   };
   const context = new SynchronousContext(call, "");
   try {
-    const output = await inPlace(context, () => workflow.run(context, parsed as never));
+    const output = await Promise.race([
+      inPlace(context, () => workflow.run(context, parsed as never)),
+      limit.promise,
+    ]);
     if (call.fatal) {
       throw call.fatal;
     }

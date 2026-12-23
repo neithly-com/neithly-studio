@@ -103,7 +103,10 @@ Une étape écrite avec `transactional: true` marche comme avant.
    chaque fois. Après le dernier, l'échec remonte au workflow, sauf si l'étape dit de continuer.
 4. **Deux demandes en même temps.** Un double clic, un client qui réessaie ou deux personnes peuvent
    lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` avec une
-   demande reçoit la réponse de la première et ne relance rien. Pour deux personnes qui changent la
+   demande reçoit la réponse de la première et ne relance rien. Si le serveur s’arrête au milieu de la
+   première, la demande suivante avec sa clé relance le workflow : ce qu’un bloc **Transaction** a
+   écrit n’est jamais écrit deux fois (la demande est refusée en 409 si le bloc avait déjà gardé ses
+   écritures), mais **en dehors d’une Transaction, ce qui était déjà fait peut l’être deux fois**. Pour deux personnes qui changent la
    même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
    le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, ou qui ne doit pas chevaucher une autre, comme la
    réservation d'un objet à des dates, mettez les étapes dans une **Transaction** et commencez-la par
@@ -129,6 +132,17 @@ Une route répond 400 à une entrée non valide, et à un corps avec un champ qu
 champ mal écrit n'est jamais perdu sans rien dire. Une route qui reçoit plus qu'elle ne lit, comme le
 webhook d'un autre service, écrit son corps avec `z.looseObject` dans le code. Quand la base ne
 répond pas, ou reste occupée par d'autres demandes après plusieurs essais, la route répond 503.
+
+Une étape à plusieurs essais est retentée quand elle échoue, sauf un appel HTTP qui a reçu un 404 ou
+un 422 : l’essai suivant aurait la même réponse.
+
+## Ce qui arrête une boucle sans fin
+
+Un run s’arrête, en échec, après **10 000 étapes** : une boucle dont la condition reste vraie finit
+là. Une chaîne de **20 événements** est la plus longue : un workflow qui émet l’événement qui le
+lance est arrêté au 21e, et son run le dit. Ce qui était déjà écrit le reste, sauf pour le bloc
+**Transaction** où la limite est atteinte. Un workflow qui a besoin de plus indique `maxSteps` ou
+`maxEventChain` dans son code, dans `@Workflow`.
 
 ## Défaire
 

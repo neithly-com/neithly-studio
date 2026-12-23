@@ -16,8 +16,15 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { MAX_DURATION_MS, toMilliseconds } from "./duration";
 import type { ExecutionOutcome, EngineLogger } from "./engine";
-import { leftRunning, notInTransaction, swallowedStatement, WorkflowError } from "./errors";
+import {
+  isFinal,
+  leftRunning,
+  notInTransaction,
+  swallowedStatement,
+  WorkflowError,
+} from "./errors";
 import { type FaultPoint, type Faults, SimulatedCrash } from "./faults";
+import { EventChainTooLong, MAX_EVENT_CHAIN, MAX_STEPS_OF_RUN, StepLimitReached } from "./limits";
 import type { Registry } from "./registry";
 import {
   type ClaimedRun,
@@ -90,6 +97,8 @@ function isHalt(error: unknown) {
     error instanceof Stopped ||
     error instanceof LeaseLost ||
     error instanceof Interrupted ||
+    // Not a failure its code may catch: a `catch` in its loop would go round without end.
+    error instanceof StepLimitReached ||
     error instanceof SimulatedCrash
   );
 }
@@ -231,6 +240,12 @@ interface Execution {
   stepping?: string | undefined;
   /** The transaction block that is open: nothing written outside of it may start meanwhile. */
   transaction?: TransactionBlock | undefined;
+  /** Its steps, and its emissions and launches outside of them, against `maxSteps`. */
+  done: number;
+  maxSteps: number;
+  /** The events that led to the run, read at its first emission. */
+  chain?: string[];
+  maxEventChain: number;
   /** Tells the runner the replay is over, while the code of the workflow waits forever. */
   stop: () => void;
 }
@@ -427,8 +442,35 @@ class DurableContext implements EngineContext {
       this.refuse(new Error(`The id ${key} is used twice in this run: use ctx.scope in a loop`));
     }
     this.assertInOpenBlock(key);
+    this.count(key);
     seen.add(key);
     return { key, known: steps.get(key) };
+  }
+
+  /** Counts what a loop does, replayed or not; undoing is not counted, so that it can undo. */
+  private count(key: string) {
+    if (key.startsWith("undo:")) {
+      return;
+    }
+    if (this.execution.done >= this.execution.maxSteps) {
+      this.execution.halt = new StepLimitReached(this.execution.maxSteps);
+      throw this.execution.halt;
+    }
+    this.execution.done += 1;
+  }
+
+  /** Refuses the emission that would start a run past the longest chain of events allowed. */
+  private async assertChain(event: string) {
+    const { execution, store, runId } = this;
+    const { maxEventChain } = execution;
+    execution.chain ??= await engineCall(execution, () => store.eventChainOf(runId, maxEventChain));
+    const { chain } = execution;
+    if (chain.length < maxEventChain) {
+      return;
+    }
+    if (await engineCall(execution, () => store.startsRuns(event))) {
+      throw new EventChainTooLong(event, maxEventChain, chain);
+    }
   }
 
   private fault(point: FaultPoint, stepKey: string) {
@@ -833,6 +875,7 @@ class DurableContext implements EngineContext {
     let failure: Failure | undefined;
     let committed: { value: T; row: StepRow };
     const seen = new Set(this.execution.seen);
+    const { done } = this.execution;
     const run = () =>
       this.store.transaction(async (tx) => {
         block.tx = tx;
@@ -857,6 +900,7 @@ class DurableContext implements EngineContext {
       committed = await replayingConflicts(this.execution.deps.logger, key, run, () => {
         // As if the block had not run: its keys are free again, its rows were rolled back.
         this.execution.seen = new Set(seen);
+        this.execution.done = done;
         this.execution.undos.splice(undosFrom);
         this.scopes.delete(id);
         block.failedStep = undefined;
@@ -866,6 +910,10 @@ class DurableContext implements EngineContext {
       // Rolled back, its steps did nothing: there is nothing to undo.
       this.execution.undos.splice(undosFrom);
       const { fatal, halt } = this.execution;
+      if (halt instanceof StepLimitReached) {
+        // The block is over too: said on its row, which would stay running.
+        return this.failBlock(block, halt);
+      }
       if (fatal && !halt) {
         // A misuse of the engine in the block fails the run as it is, not as a failure of the engine.
         return this.failBlock(block, fatal);
@@ -1006,7 +1054,7 @@ class DurableContext implements EngineContext {
     this.assertRunning();
     const error = serializeError(thrown);
 
-    if (attempts < (options.attempts ?? 1)) {
+    if (attempts < (options.attempts ?? 1) && !isFinal(thrown)) {
       // A retry is a sleep: the run is only claimed again when this is due, which is what spaces
       // the attempts. Doubled each time, but no further than Postgres can add to a date.
       const wakeInMs = Math.min(
@@ -1253,6 +1301,10 @@ class DurableContext implements EngineContext {
     // It commits, or rolls back, with its step or its block: nothing to remember.
     const within = step ?? enclosingBlock.getStore();
     if (within?.tx) {
+      if (!step) {
+        this.count(this.prefix);
+      }
+      await this.assertChain(event);
       await this.store.insertOccurrence(within.tx, event, encoded, {
         runId: this.runId,
         stepKey: within.key,
@@ -1270,9 +1322,13 @@ class DurableContext implements EngineContext {
     const rank = ranks.get(event) ?? 0;
     ranks.set(event, rank + 1);
     const key = step ? `${step.key}.emit:${event}#${rank}` : this.key(`emit:${event}#${rank}`);
+    if (!step) {
+      this.count(key);
+    }
     if (this.execution.steps.get(key)?.status === "completed") {
       return;
     }
+    await this.assertChain(event);
     const row = await this.guarded(async (tx) => {
       await this.store.insertOccurrence(tx, event, encoded, { runId: this.runId, stepKey: key });
       return this.store.writeStep(tx, this.runId, key, { status: "completed", attempts: 1 });
@@ -1299,6 +1355,9 @@ class DurableContext implements EngineContext {
     const rank = ranks.get(name) ?? 0;
     ranks.set(name, rank + 1);
     const key = step ? `${step.key}.${name}#${rank}` : this.key(`${name}#${rank}`);
+    if (!step) {
+      this.count(key);
+    }
     if (this.execution.steps.get(key)?.status === "completed") {
       return;
     }
@@ -1400,6 +1459,9 @@ export async function executeRun(
     seen: new Set(),
     undos: [],
     blocks: [],
+    done: 0,
+    maxSteps: workflow.maxSteps ?? MAX_STEPS_OF_RUN,
+    maxEventChain: workflow.maxEventChain ?? MAX_EVENT_CHAIN,
     stop: () => stopped.resolve("stopped"),
   };
   const context = new DurableContext(execution, "");
@@ -1450,6 +1512,12 @@ export async function executeRun(
       inPlace(context, () => workflow.run(context, input as never)).then((value) => ({ value })),
       stopped.promise,
     ]);
+    if (execution.halt instanceof StepLimitReached) {
+      // Not a pause: the run fails on it, and undoes what it did as any failure.
+      const limit = execution.halt;
+      delete execution.halt;
+      throw limit;
+    }
     if (ended === "stopped" || execution.halt) {
       return outcomeOf(execution, execution.halt ?? new Suspend());
     }

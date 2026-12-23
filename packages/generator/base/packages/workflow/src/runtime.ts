@@ -2,6 +2,7 @@
 import type { z } from "zod";
 
 import type { StepInfo, WorkflowDb } from "./context";
+import { FinalError } from "./errors";
 import { stepInfo } from "./steps";
 
 /** What the function of a custom block receives. */
@@ -190,7 +191,11 @@ export async function httpRequest(
   if (!response.ok) {
     // What the service says is the reason of the failure.
     const answer = await answerStart(response);
-    throw new Error(`${answered}${answer ? `: ${answer}` : ""}`);
+    const message = `${answered}${answer ? `: ${answer}` : ""}`;
+    // What is not found, or cannot be processed, will not be at the next attempt either.
+    throw response.status === 404 || response.status === 422
+      ? new FinalError(message)
+      : new Error(message);
   }
   const text = await successText(
     response,
