@@ -11989,6 +11989,60 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
+  // A module merged in brought neither its packages nor its table's migration (test of
+  // 2026-12-22, G6 and G7): Dev answered 500 on the module's routes.
+  describe("of a branch that brought a module (G6, G7)", () => {
+    const MODULE = {
+      "packages/basic-auth/package.json": '{"name":"@repo/basic-auth"}\n',
+      "packages/db/src/tables/basic-auth-users.ts": "export const users = 1;\n",
+    };
+    const jobs = () => executor.calls.map(({ action }) => action);
+
+    it("asks for the lockfile and the migration of the target, before its checks and Dev", async () => {
+      const id = await project();
+      await executor.createBranch(id, { name: "feature", from: "dev" });
+      await change(id, "feature", MODULE, "feat: basic auth");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "feature", "dev"), 200);
+
+      expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]);
+      await vi.waitFor(() => {
+        const asked = jobs();
+        expect(asked).toContain("startChecks");
+        expect(asked.indexOf("startLockfile")).toBeLessThan(asked.indexOf("startMigrations"));
+        expect(asked.indexOf("startMigrations")).toBeLessThan(asked.indexOf("startChecks"));
+      });
+    });
+
+    it("asks for no migration of a merge that changed no table", async () => {
+      const id = await project();
+      await executor.createBranch(id, { name: "feature", from: "dev" });
+      await change(id, "feature", { "apps/shop/src/a.ts": "a\n" }, "feat: a");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "feature", "dev"), 200);
+
+      await vi.waitFor(() => expect(jobs()).toContain("startChecks"));
+      expect(jobs()).not.toContain("startMigrations");
+    });
+
+    it("leaves the branch of a protected environment to the commits it is merged from", async () => {
+      const id = await project();
+      await change(id, "dev", MODULE, "feat: basic auth");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "dev", "main"), 200);
+
+      await vi.waitFor(() => expect(jobs()).toContain("startChecks"));
+      expect(jobs()).not.toContain("startLockfile");
+      expect(executor.migrations).toEqual([]);
+    });
+  });
+
   it("pushes the target to a git server, and takes its branches when it refuses or moved", async () => {
     const url = "https://git.example.com/equipe/boutique.git";
     const id = await project(url);

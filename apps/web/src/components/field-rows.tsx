@@ -84,7 +84,8 @@ export function FieldRows({
 
   // The name of the new row, to type at once.
   const addRow = () => {
-    nextRow.current += 1;
+    // After the ids of the rows kept when the dialog was closed, which restart this count (G5).
+    nextRow.current = Math.max(nextRow.current, ...rows.map((row) => row.id)) + 1;
     focusTo.current = rows.length;
     onRowsChange((current) => [
       ...current,
