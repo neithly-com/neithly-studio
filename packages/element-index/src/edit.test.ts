@@ -597,6 +597,15 @@ export class PromoteWorkflow {
       expect(text).toContain('async notify(waiting: StepOutput<PromoteWorkflow, "queue">) {');
     });
 
+    it("follows in the type written as the return type of the method", () => {
+      const typed = WORKFLOW.replace(
+        "async notify(waiting: unknown) {",
+        'async notify(waiting: Awaited<ReturnType<PromoteWorkflow["waiting"]>>[number]) {',
+      );
+      const text = edited(typed, { kind: "rename", at: at(typed, "waiting"), name: "queue" });
+      expect(text).toContain('Awaited<ReturnType<PromoteWorkflow["queue"]>>[number]');
+    });
+
     it("keeps a variable the person named otherwise", () => {
       const text = rename("other", "another");
       expect(text).toContain("const mine = await this.another(input.id);");

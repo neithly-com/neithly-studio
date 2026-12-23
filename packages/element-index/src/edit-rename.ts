@@ -133,8 +133,9 @@ function renameResults(
 }
 
 /**
- * A step that is passed what another gave types it `StepOutput<Class, "method">`, the method
- * named in a string: the string follows the method, or the type would name nothing.
+ * A step that is passed what another gave types it `StepOutput<Class, "method">` or
+ * `Awaited<ReturnType<Class["method"]>>`, the method named in a string: the string follows the
+ * method, or the type would name nothing.
  */
 function renameOutputTypes(writer: Writer, workflow: WorkflowIn, from: string, to: string) {
   const { source } = writer;
@@ -153,6 +154,14 @@ function renameOutputTypes(writer: Writer, workflow: WorkflowIn, from: string, t
     );
     const literal = second?.getChild("String");
     if (first && literal && source.of(first) === className && source.string(literal) === from) {
+      writer.change(literal.from, literal.to, quoted(to));
+    }
+  }
+  // `Class["label"]`, as `Awaited<ReturnType<Class["label"]>>` types what a step is passed.
+  for (const type of findAll(workflow.body, (node) => node.name === "IndexedType")) {
+    const object = type.getChild("TypeName");
+    const literal = type.getChild("LiteralType")?.getChild("String");
+    if (object && literal && source.of(object) === className && source.string(literal) === from) {
       writer.change(literal.from, literal.to, quoted(to));
     }
   }
