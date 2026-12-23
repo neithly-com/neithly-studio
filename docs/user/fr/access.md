@@ -32,7 +32,7 @@ Une personne a un seul rôle au plus, et aucun à son premier appel.
 
 ## L'essayer dans le mode test
 
-Une route qui demande un utilisateur connecté a un champ **En tant que** : choisissez une personne qui s'est déjà connectée à cet environnement. Aucun mot de passe n'est demandé. Avec **Personne**, la route refuse la requête.
+Une route qui demande un utilisateur connecté a un champ **En tant que** : choisissez une personne qui s'est déjà connectée à cet environnement, parmi les 100 dernières. Aucun mot de passe n'est demandé. Avec **Personne**, la route refuse la requête.
 
 ## Donner un rôle, ou bloquer une personne
 

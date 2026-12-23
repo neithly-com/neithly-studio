@@ -32,7 +32,7 @@ A person has one role at most, and none at their first call.
 
 ## Try it in the test mode
 
-A route that asks for a signed-in user has an **As** field: choose someone who already signed in to this environment. No password is asked. With **No one**, the route refuses the request.
+A route that asks for a signed-in user has an **As** field: choose someone who already signed in to this environment, among the latest 100. No password is asked. With **No one**, the route refuses the request.
 
 ## Give a role, or block someone
 
