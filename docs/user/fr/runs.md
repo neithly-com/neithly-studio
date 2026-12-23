@@ -27,7 +27,9 @@ Un sommeil ou une attente que le mode test a terminé plus tôt le dit dans son 
 ## Appels de routes
 
 Une route répond tout de suite : elle ne crée pas de run. **Runs › Appels de routes** compte les
-appels des dernières 24 heures par workflow : réussis, refusés, échoués, et le dernier problème.
+appels des dernières 24 heures par workflow : réussis, refusés, échoués, et le dernier problème. Seules les routes qui lancent un workflow sont
+comptées : une route écrite à la main dans un controller ne l'est pas, le compteur reste donc à 0
+pour une application qui n'en a pas.
 
 | Résultat   | Signification                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------- |
