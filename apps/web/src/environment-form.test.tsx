@@ -1156,6 +1156,27 @@ describe("the variables of Dev", () => {
     ]);
   });
 
+  it("forgets what was typed for a value that no longer opens, once it is removed", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getReadDevVariablesMockHandler({
+        variables: [{ ...variables[0]!, stored: true }],
+      }),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return dev;
+      }),
+    );
+    const screen = await renderApp(settingsOf(dev));
+
+    await screen.getByRole("textbox", { name: "Valeur de CARRIER_URL" }).fill("typed");
+    await screen.getByRole("button", { name: "Retirer CARRIER_URL" }).click();
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([{ variables: { set: [], remove: ["CARRIER_URL"] } }]);
+  });
+
   it("refuses a name the tool sets, on its field", async () => {
     const sent = watched();
     const screen = await renderApp(settingsOf(dev));

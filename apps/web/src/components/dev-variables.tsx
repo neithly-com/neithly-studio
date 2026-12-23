@@ -108,14 +108,18 @@ export function DevVariablesCard({
               disabled={disabled}
               canWrite={canWrite}
               onType={(value) => type(variable.name, value)}
-              onRemove={(removed) =>
+              onRemove={(removed) => {
+                // What was typed goes with it: sent too, it would be kept.
+                const typed = { ...draft.typed };
+                delete typed[variable.name];
                 onChange({
                   ...draft,
+                  typed,
                   removed: removed
                     ? [...draft.removed, variable.name]
                     : draft.removed.filter((name) => name !== variable.name),
-                })
-              }
+                });
+              }}
             />
           ))}
         </ul>
