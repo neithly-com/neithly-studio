@@ -366,7 +366,22 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         author,
         paths: files,
       })) as object;
-      return checks ? { ...commit, checks } : commit;
+      if (!checks || checks.status === "passed" || !checks.running)
+        return checks ? { ...commit, checks } : commit;
+      // The job of the drafts cannot end well now: its drafts are committed, and it would fail on
+      // "Nothing to commit". The commit is checked instead, by a job to follow.
+      const job = (await api.send("POST", `${repository(project)}/checks`, {
+        branch: name,
+        drafts: false,
+      })) as { id: string };
+      return {
+        ...commit,
+        checks: {
+          status: "not_verified",
+          jobId: job.id,
+          reason: `The checks did not end in time: get_job ${job.id} gives them for the commit`,
+        },
+      };
     },
   );
   write(

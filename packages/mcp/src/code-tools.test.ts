@@ -416,6 +416,40 @@ export class AppModule {}
     expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(true);
   });
 
+  it("checks the commit by a new job when the checks of the drafts do not end in time", async () => {
+    const checked: unknown[] = [];
+    const { client } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`POST ${REPO}/checks`]: (call) => {
+        checked.push(call.body);
+        return json({ id: `j${checked.length}`, status: "running", steps: [] });
+      },
+      [`GET ${REPO}/jobs/j1`]: () => json({ id: "j1", status: "running", steps: [] }),
+      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+    });
+    // A wait of 40 s would stretch the test: the clock is moved instead.
+    const realNow = Date.now;
+    let offset = 0;
+    Date.now = () => realNow() + offset;
+    const timer = setInterval(() => (offset += 20_000), 50);
+    try {
+      const result = await client.callTool({
+        name: "commit_changes",
+        arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
+      });
+      expect(JSON.parse(textOf(result))).toMatchObject({
+        checks: { status: "not_verified", jobId: "j2" },
+      });
+    } finally {
+      clearInterval(timer);
+      Date.now = realNow;
+    }
+    expect(checked).toEqual([
+      { branch: "feature/x", drafts: true },
+      { branch: "feature/x", drafts: false },
+    ]);
+  });
+
   it("does not merge a branch whose committed checks fail", async () => {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
