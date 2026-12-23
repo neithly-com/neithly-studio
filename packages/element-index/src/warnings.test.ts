@@ -86,6 +86,8 @@ describe("a loop that never ends", () => {
     "let left = 3; do { await this.askCarrier(); } while (--left);",
     "const page = makeCursor(); while (page.hasMore) { await page.next(); }",
     "const page = makeCursor(); while (!page.done) { await page.loadMore(); }",
+    "const page = makeCursor(); const advance = async () => { await page.next(); }; while (page.hasMore) { await advance(); }",
+    "const page = makeCursor(); async function advance() { await page.next(); } while (page.hasMore) { await advance(); }",
     "const controller = new AbortController(); while (!controller.signal.aborted) { controller.abort(); }",
     "const state = { done: false }; const stop = () => Object.assign(state, { done: true }); while (!state.done) { stop(); }",
     "while (true) { const sent = await this.askCarrier(); if (sent) break; }",

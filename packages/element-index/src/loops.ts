@@ -291,17 +291,17 @@ export function endlessLoop(
     // An object read by a field: a method of it (`page.next()`), or whoever it is handed to, in
     // the loop or in a function of `run`, may change it.
     if (read.parent?.name !== "MemberExpression") continue;
+    const reached = (node: SyntaxNode) =>
+      turn(node) ||
+      [...ancestorsOf(node)].some((one) => FUNCTIONS.has(one.name) && inside(one, run));
     const called = findAll(run, (node) => node.name === "CallExpression").some((node) => {
       const callee = node.firstChild;
       const on = callee?.name === "MemberExpression" ? rootOf(callee) : undefined;
-      return turn(node) && on !== undefined && source.of(on) === name;
+      return reached(node) && on !== undefined && source.of(on) === name;
     });
     const handed = findAll(run, (node) => node.name === "VariableName").some(
       (node) =>
-        source.of(node) === name &&
-        node.parent?.name !== "MemberExpression" &&
-        (turn(node) ||
-          [...ancestorsOf(node)].some((one) => FUNCTIONS.has(one.name) && inside(one, run))),
+        source.of(node) === name && node.parent?.name !== "MemberExpression" && reached(node),
     );
     if (called || handed) return undefined;
   }
