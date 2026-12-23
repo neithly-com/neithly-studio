@@ -4,13 +4,15 @@
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const root = new URL("../", import.meta.url);
 
 const NOTICE_FILE = /^(licen[cs]e|copying|notice|patents|copyright)([-.].*)?$/i;
-// What is Valkey's own, or Redis's before it: `valkey.txt` covers it.
+// What is Valkey's own, or Redis's before it: `valkey.txt` covers it. A line that names someone
+// else with them is not.
 const OWN = /redis|valkey|salvatore|sanfilippo|amazon/i;
+const isOwn = (line: string) => OWN.test(line) && !/\band\b/.test(line);
 
 const run = (command: string, args: string[], cwd: string) =>
   execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -21,15 +23,21 @@ async function download(url: string, file: string) {
   await writeFile(file, Buffer.from(await response.arrayBuffer()));
 }
 
-/** The licence files at the root of a folder, as [name, text]. */
+/**
+ * The licence files of a folder, as [path, text]. Those below its root too: a package inside a
+ * module may be someone else's work.
+ */
 async function noticesIn(folder: string) {
-  const entries = await readdir(folder, { withFileTypes: true });
-  const names = entries.filter((entry) => entry.isFile() && NOTICE_FILE.test(entry.name));
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  const paths = entries
+    .filter(
+      (entry) =>
+        entry.isFile() && NOTICE_FILE.test(entry.name) && !/\.(go|[ch])$/i.test(entry.name),
+    )
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
+    .filter((path) => !path.split("/").includes("testdata"));
   return Promise.all(
-    names
-      .map((entry) => entry.name)
-      .sort()
-      .map(async (name) => [name, await readFile(join(folder, name), "utf8")] as const),
+    paths.sort().map(async (path) => [path, await readFile(join(folder, path), "utf8")] as const),
   );
 }
 
@@ -80,12 +88,12 @@ async function caddy(version: string, work: string) {
 }
 
 /** The comments of a source that name a copyright holder. */
-function headers(source: string, skip?: RegExp) {
+function headers(source: string, skip?: (line: string) => boolean) {
   const comments = source.match(/\/\*[\s\S]*?\*\/|(?:^\/\/.*\n)+/gm) ?? [];
   return comments.filter((comment) =>
     comment
       .split("\n")
-      .some((line) => /copyright\s*(\(c\)|\d{4})|copyright:/i.test(line) && !skip?.test(line)),
+      .some((line) => /copyright\s*(\(c\)|\d{4})|copyright:/i.test(line) && !skip?.(line)),
   );
 }
 
@@ -104,17 +112,11 @@ async function valkey(version: string, work: string) {
     if (found.length === 0) throw new Error(`No licence file in deps/${dep}`);
     notices.push(...found.map(([name, text]) => [`deps/${dep}/${name}`, text] as const));
   }
-  for (const folder of [
-    "src",
-    "src/modules/lua",
-    "deps/linenoise",
-    "deps/lua/src",
-    "deps/fast_float",
-  ]) {
-    const files = (await readdir(join(sources, folder))).filter((name) => /\.[ch]$/.test(name));
-    for (const name of files.sort()) {
-      // In a library kept apart, every holder is named: its licence is not that of `valkey.txt`.
-      const skip = folder.startsWith("src") ? OWN : undefined;
+  for (const folder of ["src", "deps/linenoise", "deps/lua/src", "deps/fast_float"]) {
+    const files = await readdir(join(sources, folder), { recursive: true });
+    // In a library kept apart, every holder is named: its licence is not that of `valkey.txt`.
+    const skip = folder === "src" ? isOwn : undefined;
+    for (const name of files.filter((file) => /\.(c|h|cpp|hpp)$/.test(file)).sort()) {
       const found = headers(await readFile(join(sources, folder, name), "utf8"), skip);
       notices.push(...found.map((text) => [`${folder}/${name}`, text] as const));
     }
