@@ -6,6 +6,8 @@ A function is a set of steps that several workflows share. You create it and cal
 
 In the explorer, open the menu of a folder of an API and choose **New function…**. Give it a name, such as `send-invoice`.
 
+![The menu of the folder orders in the explorer, with New function… outlined](images/en/functions-create.webp)
+
 The tool writes `functions/send-invoice.function.ts`, with a first step named `run`, and lists it in the nearest module. These are drafts until you commit.
 
 ```ts
@@ -18,11 +20,15 @@ export class SendInvoice {
 }
 ```
 
+![The file of the function send-invoice: its decorator and its step are outlined](images/en/functions-code.webp)
+
 ## Call it from a workflow
 
 In the flowchart, choose **Add a node**. Under **Functions of the project**, each step of each function is listed, such as `send-invoice.run`. Choose one, then give its inputs in the drawer.
 
 **New function…**, in the same menu, creates the function and calls it at once.
+
+![The node picker: under Functions of the project, send-invoice.run is outlined](images/en/functions-call.webp)
 
 ## Read and change a function
 

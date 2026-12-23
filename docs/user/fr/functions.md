@@ -6,6 +6,8 @@ Une fonction est un ensemble d'étapes que plusieurs workflows partagent. Vous l
 
 Dans l'explorateur, ouvrez le menu d'un dossier d'une API et choisissez **Nouvelle fonction…**. Donnez-lui un nom, comme `send-invoice`.
 
+![Le menu du dossier orders dans l'explorateur, avec Nouvelle fonction… encadré](../images/fr/functions-create.webp)
+
 L'outil écrit `functions/send-invoice.function.ts`, avec une première étape nommée `run`, et la déclare dans le module le plus proche. Ce sont des brouillons jusqu'au commit.
 
 ```ts
@@ -18,11 +20,15 @@ export class SendInvoice {
 }
 ```
 
+![Le fichier de la fonction send-invoice : son décorateur et son étape sont encadrés](../images/fr/functions-code.webp)
+
 ## L'appeler depuis un workflow
 
 Dans l'organigramme, choisissez **Ajouter un nœud**. Sous **Fonctions du projet**, chaque étape de chaque fonction est listée, comme `send-invoice.run`. Choisissez-en une, puis donnez ses entrées dans le tiroir.
 
 **Nouvelle fonction…**, dans le même menu, crée la fonction et l'appelle aussitôt.
+
+![Le choix du nœud : sous Fonctions du projet, send-invoice.run est encadré](../images/fr/functions-call.webp)
 
 ## Lire et modifier une fonction
 

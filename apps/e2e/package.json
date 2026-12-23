@@ -4,11 +4,13 @@
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "type": "module",
   "imports": {
+    "#docs-images/*": "./docs-images/*.ts",
     "#fixtures/*": "./fixtures/*.ts",
     "#tests/*": "./tests/*.ts"
   },
   "scripts": {
     "e2e": "playwright test",
+    "docs:images": "node docs-images/capture.ts",
     "fake-admin-api": "node fixtures/fake-admin-api.ts",
     "lint": "oxlint",
     "typecheck": "tsc --noEmit"
