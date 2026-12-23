@@ -70,7 +70,7 @@ import {
 import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
 import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
-import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
+import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
   changedPaths,
@@ -289,6 +289,24 @@ function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
     sqls[at] = fixStatements(sqls[at]!, blocker, fix);
   }
   return changes.map((change, place) => ({ path: change.path, content: sqls[place]! }));
+}
+
+/**
+ * Stops the commit of a migration that removes the workflow engine: its tables hold the runs and
+ * the registry of every workflow, and a `schema.ts` that lost one export (a push, a merge, a
+ * file taken away) is not a decision to lose them. The job fails, which holds Dev on the version
+ * that runs, with its rows, as for any migration that could not be written.
+ */
+function refuseEngineDrops(changes: WrittenFile[]): WrittenFile[] {
+  const dropped = changes
+    .filter((change) => change.path.endsWith("/migration.sql"))
+    .flatMap((change) => engineDrops(change.content));
+  if (dropped.length === 0) return changes;
+  throw new Error(
+    "The migration would delete the tables of the workflow engine, with every run and the registry of the workflows, and the tool does not write that. " +
+      "Check that packages/db/src/schema.ts still exports @repo/workflow/tables. " +
+      "If you mean to remove the engine, write the migration with drizzle-kit on your machine and commit it with the schema: the tool then has nothing left to write.",
+  );
 }
 
 /** drizzle-kit generate of a project, as its package has it. */
@@ -1532,9 +1550,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   ) {
     return this.commitWritten(projectId, job, work, input, {
       // What the person decided for the columns Dev refuses goes into the SQL drizzle-kit wrote.
-      ...(fills.length > 0
-        ? { rewrite: (changes: WrittenFile[]) => fillMigrations(changes, fills) }
-        : {}),
+      rewrite: (changes: WrittenFile[]) =>
+        refuseEngineDrops(fills.length > 0 ? fillMigrations(changes, fills) : changes),
       folder: MIGRATIONS,
       files: MAX_MIGRATION_FILES,
       none: "No new migration",

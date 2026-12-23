@@ -1372,8 +1372,10 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         'const fs = require("node:fs");\n' +
         'const schema = fs.readFileSync("schema.txt", "utf8").trim();\n' +
         'if (schema === "renamed") { console.error("Conflicting migrations"); process.exit(1); }\n' +
+        // What drizzle-kit writes for a schema.ts that stopped exporting the workflow tables.
+        'const sql = schema === "no-engine" ? \'DROP TABLE "wf"."runs" CASCADE;--> statement-breakpoint\\nDROP SCHEMA "wf";\\n\' : `-- ${schema}\\n`;\n' +
         "fs.mkdirSync(`migrations/${schema}`, { recursive: true });\n" +
-        "fs.writeFileSync(`migrations/${schema}/migration.sql`, `-- ${schema}\\n`);\n",
+        "fs.writeFileSync(`migrations/${schema}/migration.sql`, sql);\n",
     });
     const migrate = async (id: string) => {
       const { body } = await request(app.getHttpServer())
@@ -1422,6 +1424,36 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         // A commit of something else since: its code still reads what the database lacks.
         await commit(id, "dev", second, { "README.md": "# Essai\n" });
         expect((await redeploy(id)).job.held).toBe("migration");
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    // A schema.ts that stopped exporting the workflow tables, by a push or a merge, made the tool
+    // write `DROP SCHEMA "wf"` and Dev applied it, the runs gone (campaign 3, scenario 13, R1).
+    it("never commits a migration that removes the workflow engine, and holds Dev on the version that runs", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const first = await commit(id, "dev", null, {
+        ...withDb("v1", "first"),
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const { port, job: running } = await redeploy(id);
+      expect(running.status).toBe("passed");
+      try {
+        const next = await commit(id, "dev", first, withDb("v3", "no-engine"));
+        const job = await migrate(id);
+        expect(job.status).toBe("failed");
+        expect(JSON.stringify(job.steps)).toContain("delete the tables of the workflow engine");
+        const { body } = await call("get", `/v1/projects/${id}/workspace`).expect(200);
+        expect(body.branches.find((branch: { name: string }) => branch.name === "dev").head).toBe(
+          next,
+        );
+
+        const held = (await redeploy(id)).job;
+        expect(held).toMatchObject({ status: "failed", held: "migration" });
+        expect((await answer(port)).version).toBe("v1");
+        expect((await dev(id)).commit).toBe(first);
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
