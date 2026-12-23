@@ -637,7 +637,7 @@ export class ExecutorClient {
     input: {
       branch: string;
       apps: { id: string; adminKey: string }[];
-      /** What a person gave Dev (ADR 0082): those the tool sets win over them. */
+      /** What a person gave Dev (ADR 0084): those the tool sets win over them. */
       variables: Record<string, string>;
       token?: string | undefined;
       /** Even though the migration of the branch could not be written. */

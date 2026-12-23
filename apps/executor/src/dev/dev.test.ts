@@ -828,7 +828,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     await app?.close();
   });
 
-  // ADR 0082: what a person gave Dev reaches its applications, never over what the tool sets.
+  // ADR 0084: what a person gave Dev reaches its applications, never over what the tool sets.
   it("starts each application with the variables given, the tool's own winning over them", async () => {
     const { id } = await project();
     try {

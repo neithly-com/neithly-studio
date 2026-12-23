@@ -44,7 +44,7 @@ export function variablesChange(draft: VariablesDraft) {
 const BADGE = "rounded-md border px-1.5 py-px text-xs";
 
 /**
- * The variables of Dev (ADR 0082): what the code of its APIs expects and what was given. A value
+ * The variables of Dev (ADR 0084): what the code of its APIs expects and what was given. A value
  * is typed here and never shown again.
  */
 export function DevVariablesCard({

@@ -420,7 +420,7 @@ export const saveEnvironmentSchema = z.object({
    */
   key: adminKeySchema.optional(),
   deployments: deploymentsInput,
-  /** The variables to give Dev, or to take back (ADR 0082): only the environment the tool deploys. */
+  /** The variables to give Dev, or to take back (ADR 0084): only the environment the tool deploys. */
   variables: z
     .object({
       set: z
@@ -914,7 +914,7 @@ export const environmentVariablesSchema = z.object({
 });
 
 /**
- * The variables of Dev (ADR 0082): their names, whether each has a value and who reads it. Never a
+ * The variables of Dev (ADR 0084): their names, whether each has a value and who reads it. Never a
  * value, in any answer.
  */
 export const devVariablesSchema = z.object({

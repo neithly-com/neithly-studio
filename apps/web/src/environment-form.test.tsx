@@ -93,7 +93,7 @@ const worker = mockApi(
           : { state: "up", self: "api", revision: 2, ms: 84 },
       ),
   ),
-  // Dev lists its variables (ADR 0082): none, unless a test says otherwise.
+  // Dev lists its variables (ADR 0084): none, unless a test says otherwise.
   getReadDevVariablesMockHandler({ variables: [] }),
   http.get("*/projects/:projectId/environments/:environmentId/*", () =>
     HttpResponse.json(
@@ -1084,7 +1084,7 @@ describe("what a protected environment and Production ask", () => {
   });
 });
 
-// Given here, a value goes to Dev and is never shown again (ADR 0082).
+// Given here, a value goes to Dev and is never shown again (ADR 0084).
 describe("the variables of Dev", () => {
   const variables = [
     {

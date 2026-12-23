@@ -9417,7 +9417,7 @@ describe("the Dev of a project", () => {
     expect(deploys(id)).toBe(2);
   });
 
-  // Given once (ADR 0082), a value reaches the applications at each deploy, and no page.
+  // Given once (ADR 0084), a value reaches the applications at each deploy, and no page.
   it("gives Dev the variables saved, sealed, and never says their values", async () => {
     const { id } = await project();
     const environment = await devOf(id);

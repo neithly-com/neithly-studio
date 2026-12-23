@@ -208,7 +208,7 @@ const APP_FOLDER = /^(?!\.)[A-Za-z0-9._-]{1,100}$/;
 export type DevInput = {
   branch: string;
   apps: { id: string; adminKey: string }[];
-  /** What a person gave Dev (ADR 0082). */
+  /** What a person gave Dev (ADR 0084). */
   variables?: Record<string, string>;
   token?: string | undefined;
   anyway?: boolean;
@@ -2165,7 +2165,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     );
     for (const app of config.apps) {
       const env = {
-        // What was given comes first: everything the tool sets after it wins (ADR 0082).
+        // What was given comes first: everything the tool sets after it wins (ADR 0084).
         ...config.variables,
         ...baseEnv(home),
         // The secrets of the modules next: none of them is a variable the tool sets further down.

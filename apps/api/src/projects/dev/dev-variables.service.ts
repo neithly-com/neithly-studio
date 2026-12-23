@@ -34,7 +34,7 @@ const lockSchema = z.object({
 });
 
 /**
- * The variables of Dev (ADR 0082): those the code of its APIs expects, and those it was given.
+ * The variables of Dev (ADR 0084): those the code of its APIs expects, and those it was given.
  * Never a value, in either direction of this read.
  */
 @Injectable()

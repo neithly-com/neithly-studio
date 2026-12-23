@@ -3,7 +3,7 @@ import { primaryKey, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-cor
 import { environmentsTable } from "./environments";
 
 /**
- * A variable a person gave Dev, the environment the tool deploys (ADR 0082): the applications get
+ * A variable a person gave Dev, the environment the tool deploys (ADR 0084): the applications get
  * it as they start. Its value is sealed (`KeyVault`, for the environment and the name) and never
  * leaves the platform for a page.
  */

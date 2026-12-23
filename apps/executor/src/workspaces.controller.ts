@@ -394,7 +394,7 @@ const devSchema = z.object({
       }),
     )
     .max(12),
-  // What a person gave Dev (ADR 0082): those the tool sets win over them.
+  // What a person gave Dev (ADR 0084): those the tool sets win over them.
   variables: z
     .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,199}$/), z.string().max(8192))
     .default({}),

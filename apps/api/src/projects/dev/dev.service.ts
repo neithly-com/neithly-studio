@@ -47,7 +47,7 @@ interface DevPlan {
   apis: { id: string; slug: string }[];
   key: string;
   keySetAt: Date;
-  /** The variables given to it (ADR 0082). */
+  /** The variables given to it (ADR 0084). */
   variables: Record<string, string>;
 }
 

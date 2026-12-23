@@ -14,7 +14,7 @@ import { type EnvironmentPlace, environmentSettingsLink } from "#src/lib/links";
  * an API too old to tell, leaves the page as it was, and nothing missing says nothing.
  */
 export function MissingVariables({ ids, project }: { ids: EnvironmentPlace; project: Project }) {
-  // Dev takes its values in its settings (ADR 0082); the others where they are hosted.
+  // Dev takes its values in its settings (ADR 0084); the others where they are hosted.
   const environment = project.environments.find((item) => item.id === ids.environmentId);
   const { t } = useTranslation("dashboard");
   const read = useReadEnvironmentVariables(ids.projectId, ids.environmentId, {
