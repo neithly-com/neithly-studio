@@ -27,7 +27,6 @@ import { TabList } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
 import { Switch } from "#src/components/ui/switch";
 import { i18n } from "#src/i18n/i18n";
-import { KEYMAP_GROUPS } from "#src/lib/keymap";
 import {
   applyPreferences,
   DEFAULT_PREFERENCES,
@@ -35,17 +34,19 @@ import {
   PREFERENCES_KEY,
   setPreferences,
 } from "#src/lib/preferences";
+import { KEYMAP_GROUPS } from "#src/lib/ui/keymap";
 import {
   engine,
   health,
   healthFrom,
-  LOCAL,
+  PRODUCTION,
   project,
   run,
   runs,
   step,
   up,
   workflows,
+  signedIn,
 } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -53,9 +54,10 @@ import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
-  // The cards of the home page read the health: Local answers, Production does not.
+  // The cards of the home page read the health: Production answers, the others do not. Local is
+  // on no card (PDF p. 3): its health is read on its own pages.
   getReadEnvironmentHealthMockHandler(({ params }) =>
-    params.environmentId === LOCAL
+    params.environmentId === PRODUCTION
       ? healthFrom(up)
       : healthFrom({
           state: "unreachable",
@@ -186,6 +188,18 @@ const settled = () =>
     .poll(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition))
     .toEqual([]);
 
+/** The page as it is, read in the dark theme then in the light one. */
+async function readsInBothThemes() {
+  for (const theme of ["dark", "light"] as const) {
+    setPreferences({ theme });
+    await expect
+      .poll(() => document.documentElement.classList.contains("dark"))
+      .toBe(theme === "dark");
+    await settled();
+    expect(unreadable(document.body), theme).toEqual([]);
+  }
+}
+
 const STATUSES = [
   "pending",
   "running",
@@ -275,23 +289,20 @@ describe("the shell", () => {
       await screen.unmount();
     }
 
-    const screen = await renderApp("/");
-    // The sidebar with the applications in their state, and the badge of their failures.
+    // The cards with the states of their environments.
+    const list = await renderApp("/");
+    await expect
+      .element(list.getByRole("link", { name: /^Production : 3 échoués en 24 h/ }))
+      .toBeVisible();
+    await readsInBothThemes();
+    await list.unmount();
+    // The sidebar of a project, with the applications in their state and the badge of their
+    // failures: the list of the projects is about none of them.
+    const screen = await renderApp("/projects/boutique", { keepPreferences: true });
     await expect
       .element(screen.getByRole("navigation", { name: "Navigation" }).getByText("API principale"))
       .toBeVisible();
-    // The cards with the states of their environments.
-    await expect
-      .element(screen.getByRole("link", { name: /^Local : 3 échoués en 24 h/ }))
-      .toBeVisible();
-    for (const theme of ["dark", "light"] as const) {
-      setPreferences({ theme });
-      await expect
-        .poll(() => document.documentElement.classList.contains("dark"))
-        .toBe(theme === "dark");
-      await settled();
-      expect(unreadable(document.body), theme).toEqual([]);
-    }
+    await readsInBothThemes();
   });
 
   it("draws a switch that is off at 3:1 against its surface, in both themes", async () => {
@@ -568,11 +579,11 @@ describe("the shell", () => {
       .not.toHaveAttribute("aria-current");
     await expect
       .element(sidebar.getByRole("list", { name: "Applications dans Local" }))
-      .toMatchTextContent(/API principale.*Clé refusée dans Local/);
+      .toMatchTextContent(/API principale.*Illisible dans Local/);
   });
 
   it("folds the sidebar to an icon rail, each icon named, and keeps it so after a reload", async () => {
-    let screen = await renderApp("/");
+    let screen = await renderApp("/projects/boutique");
     const sidebar = () => screen.getByRole("navigation", { name: "Navigation" });
     await expect.element(sidebar().getByRole("link", { name: "Vue du projet" })).toBeVisible();
     const open = sidebar().element().getBoundingClientRect().width;
@@ -586,16 +597,16 @@ describe("the shell", () => {
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     expect(sidebar().element().getBoundingClientRect().width).toBeCloseTo(3 * rem, 0);
     expect(open).toBeGreaterThan(10 * rem);
-    for (const name of ["Vue du projet", "Tableau de bord", "Runs", "Réglages"]) {
+    for (const name of ["Vue du projet", "Tableau de bord", "Runs"]) {
       await expect.element(sidebar().getByRole("link", { name })).toBeVisible();
     }
     await expect.element(sidebar().getByRole("button", { name: /Boutique/ })).toBeVisible();
-    await expect.element(sidebar().getByRole("button", { name: /^Raccourcis/ })).toBeVisible();
+    await expect.element(sidebar().getByRole("button", { name: "Ada Lovelace" })).toBeVisible();
     expect(getPreferences().sidebar).toBe("closed");
 
     // The page opened again, over what the viewer kept.
     await screen.unmount();
-    screen = await renderApp("/", { keepPreferences: true });
+    screen = await renderApp("/projects/boutique", { keepPreferences: true });
     await expect
       .element(screen.getByRole("button", { name: "Déplier la barre latérale" }))
       .toBeVisible();
@@ -631,7 +642,9 @@ describe("the shell", () => {
 
     press("g");
     press("s");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     press("g");
     press("h");
     await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
@@ -699,11 +712,101 @@ describe("the shell", () => {
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }),
     );
-    await screen.getByRole("combobox").fill("Réglages");
-    await expect.element(screen.getByRole("option", { name: /Réglages/ })).toBeInTheDocument();
+    await screen.getByRole("combobox").fill("Préférences");
+    await expect.element(screen.getByRole("option", { name: /Préférences/ })).toBeInTheDocument();
     await userEvent.keyboard("{Enter}");
 
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
+  });
+
+  it("keeps the pages of the person in a menu of their name, at the foot of the sidebar", async () => {
+    const screen = await renderApp("/");
+    const sidebar = screen.getByRole("navigation", { name: "Navigation" });
+    const person = sidebar.getByRole("button", { name: /Ada Lovelace/ });
+    await expect.element(person).toMatchTextContent("Administrateur");
+    expect(sidebar.getByRole("link", { name: "Préférences" }).elements()).toEqual([]);
+
+    await person.click();
+    await expect.element(screen.getByRole("menuitem", { name: "Compte" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Se déconnecter" })).toBeVisible();
+    await screen.getByRole("menuitem", { name: "Raccourcis clavier" }).click();
+    const sheet = screen.getByRole("dialog", { name: "Raccourcis clavier" });
+    await expect.element(sheet.getByRole("heading", { name: "Raccourcis clavier" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(person).toHaveFocus();
+
+    await person.click();
+    await screen.getByRole("menuitem", { name: "Préférences" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
+  });
+
+  it("lists in the palette the pages of the tool, then those of each environment", async () => {
+    const screen = await renderApp("/");
+    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+
+    ctrlK();
+    await expect
+      .element(screen.getByRole("option", { name: /Production › Base de données/ }))
+      .toBeInTheDocument();
+    const said = screen
+      .getByRole("option")
+      .elements()
+      .map((option) => option.firstElementChild?.textContent);
+    expect(said.slice(0, 6)).toEqual([
+      "Projets",
+      "Personnes",
+      "Extensions",
+      "Guide",
+      "Compte",
+      "Préférences",
+    ]);
+    expect(said.filter((label) => label?.startsWith("Boutique › Local"))).toEqual([
+      "Boutique › Local › Tableau de bord",
+      "Boutique › Local › Workflows",
+      "Boutique › Local › Runs",
+      "Boutique › Local › Base de données",
+    ]);
+
+    await screen.getByRole("combobox").fill("Local › Base");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => screen.router.state.location.pathname)
+      .toBe(`/projects/boutique/environments/local/database`);
+  });
+
+  it("keeps People out of the palette for who is not an admin", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/");
+    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+
+    ctrlK();
+    await expect.element(screen.getByRole("option", { name: /^Extensions/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /^Personnes/ }).elements()).toEqual([]);
+  });
+
+  it("goes with « g » then a letter to the monitoring, the database and the events", async () => {
+    const screen = await renderApp("/projects/boutique/environments/local");
+    const sidebar = screen.getByRole("navigation", { name: "Navigation" });
+    await expect.element(sidebar.getByRole("link", { name: "Monitoring" })).toBeVisible();
+
+    for (const [keys, page] of [
+      ["gm", "monitoring"],
+      ["gd", "database"],
+      ["ge", "events"],
+    ] as const) {
+      await userEvent.keyboard(keys);
+      await expect
+        .poll(() => screen.router.state.location.pathname)
+        .toBe(`/projects/boutique/environments/local/${page}`);
+    }
   });
 
   it("goes from the palette to a project, then to the runs of one of its environments", async () => {
@@ -778,7 +881,7 @@ describe("the shell", () => {
     void screen.router.navigate({ to: "/settings" });
     await shown;
     // Behind the modal palette, the page is out of reach of the roles: read from the page.
-    await expect.poll(() => document.querySelector("main h1")?.textContent).toBe("Réglages");
+    await expect.poll(() => document.querySelector("main h1")?.textContent).toBe("Préférences");
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     await expect.element(screen.getByRole("combobox")).toHaveFocus();
@@ -907,7 +1010,7 @@ describe("the title of the tab", () => {
     const environment = `/projects/boutique/environments/local`;
     for (const [path, title] of [
       ["/", "Projets"],
-      ["/settings", "Réglages"],
+      ["/settings", "Préférences"],
       [`/projects/boutique`, "Boutique"],
       [environment, "Tableau de bord · Local · Boutique"],
       [`${environment}/runs`, "Runs · Local"],
@@ -939,31 +1042,30 @@ describe("the home page", () => {
     const main = screen.getByRole("main");
 
     await expect.element(main.getByRole("link", { name: "Boutique", exact: true })).toBeVisible();
-    const sentence = "Local : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement";
-    const local = main.getByRole("link", { name: sentence });
-    await expect.element(local).toBeVisible();
+    const sentence = "Production : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement";
+    const production = main.getByRole("link", { name: sentence });
+    await expect.element(production).toBeVisible();
     // Its failures as a count on it, the whole in its tooltip; to its dashboard.
-    await expect.poll(() => shown(local.element())).toBe("Local3");
-    await expect.element(local).toHaveAttribute("title", sentence);
-    await expect.element(local).toHaveAttribute("href", "/projects/boutique/environments/local");
+    await expect.poll(() => shown(production.element())).toBe("Production3");
+    await expect.element(production).toHaveAttribute("title", sentence);
     await expect
-      .element(main.getByRole("link", { name: "Production : Injoignable : pas de réponse" }))
-      .toBeVisible();
+      .element(production)
+      .toHaveAttribute("href", "/projects/boutique/environments/production");
+    // Local is each developer's own: no pill on the card (PDF p. 3).
+    expect(main.getByRole("link", { name: /^Local : / }).elements()).toEqual([]);
   });
 
   it("sets the dot, the name and the mark of each pill on one line, in the middle of it", async () => {
     const screen = await renderApp("/");
     const main = screen.getByRole("main");
-    const local = main.getByRole("link", { name: /^Local : / });
     const production = main.getByRole("link", { name: /^Production : / });
-    await expect.poll(() => shown(local.element())).toBe("Local3");
-    await expect.poll(() => production.element().getAttribute("title")).toContain("Injoignable");
+    await expect.poll(() => shown(production.element())).toBe("Production3");
 
     const middle = (element: Element) => {
       const box = element.getBoundingClientRect();
       return box.top + box.height / 2;
     };
-    for (const pill of [local.element(), production.element()]) {
+    for (const pill of [production.element()]) {
       // The dot, the name, the count or the icon; the rest is for a screen reader.
       const parts = [...pill.children].filter((part) => !part.classList.contains("sr-only"));
       expect(parts).toHaveLength(3);
@@ -984,10 +1086,12 @@ describe("the home page", () => {
     );
     const screen = await renderApp("/");
 
-    const local = screen.getByRole("link", { name: "Local : Rien en cours, rien en échec" });
-    await expect.element(local).toBeVisible();
+    const production = screen.getByRole("link", {
+      name: "Production : Rien en cours, rien en échec",
+    });
+    await expect.element(production).toBeVisible();
     // No count on it.
-    expect(shown(local.element())).toBe("Local");
+    expect(shown(production.element())).toBe("Production");
   });
 
   it("says when an environment deploys no API: no runs to tell", async () => {
@@ -1002,8 +1106,8 @@ describe("the home page", () => {
     const main = screen.getByRole("main");
 
     await expect
-      .poll(() => main.getByRole("link", { name: / : Aucune API déployée$/ }).elements().length)
-      .toBe(2);
+      .poll(() => main.getByRole("link", { name: / : Sans application$/ }).elements().length)
+      .toBe(1);
     expect(main.getByRole("link", { name: /Rien en cours, rien en échec/ }).elements()).toEqual([]);
   });
 
@@ -1021,9 +1125,11 @@ describe("the home page", () => {
     );
     const screen = await renderApp("/");
 
-    const local = screen.getByRole("main").getByRole("link", { name: "Local : 7 échoués" });
-    await expect.element(local).toBeVisible();
-    await expect.poll(() => shown(local.element())).toBe("Local7");
+    const production = screen
+      .getByRole("main")
+      .getByRole("link", { name: "Production : 7 échoués" });
+    await expect.element(production).toBeVisible();
+    await expect.poll(() => shown(production.element())).toBe("Production7");
   });
 
   it("says when an environment can no longer be checked, not how it was", async () => {
@@ -1040,7 +1146,7 @@ describe("the home page", () => {
     const screen = await renderApp("/");
     const main = screen.getByRole("main");
     await expect
-      .element(main.getByRole("link", { name: "Local : Rien en cours, rien en échec" }))
+      .element(main.getByRole("link", { name: "Production : Rien en cours, rien en échec" }))
       .toBeVisible();
 
     down = true;
@@ -1050,7 +1156,7 @@ describe("the home page", () => {
     const failed = main.getByRole("link", {
       name: / : L'outil n'a pas pu vérifier cet environnement$/,
     });
-    await expect.poll(() => failed.elements().length).toBe(2);
+    await expect.poll(() => failed.elements().length).toBe(1);
     expect(main.getByRole("link", { name: /Rien en cours, rien en échec/ }).elements()).toEqual([]);
   });
 

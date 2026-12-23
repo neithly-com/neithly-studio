@@ -20,7 +20,7 @@ Docker and applies the migrations. Run it again at any time: it keeps what exist
 PostgreSQL uses port 5432 and Valkey 6379: run `pnpm infra:down` in one project before starting
 another.
 
-Each API serves its OpenAPI documentation at `/docs`.
+Each API serves its OpenAPI documentation at `/docs`; in production, only the admin key opens it ([environments](environments.md)).
 
 ## Where things are
 
@@ -38,45 +38,17 @@ The tool knows an element by the end of its file name: `.workflow.ts`, `.functio
 exported by `packages/db/src/schema.ts`. The editor does it for what it creates, and the Problems
 panel points out what is missing.
 
-## A workflow in code
+### A private column
+
+A column that holds a secret (a password hash, a token) is wrapped in `privateColumn`, imported
+from `@repo/db` (`../private-column` inside `packages/db`; a module takes it from `@repo/extension-sdk`):
 
 ```ts
-@Workflow({
-  slug: "ship-order",
-  trigger: { type: "event", event: orderPaid.name },
-  input: orderPaid.schema,
-})
-export class ShipOrder {
-  async run(input: z.output<typeof orderPaid.schema>) {
-    await this.label(input.orderId);
-    await sleep("1h", { key: "coolDown" });
-    return waitFor(orderDelivered, { match: { orderId: input.orderId }, timeout: "7d" });
-  }
-
-  @Step({ attempts: 3, backoff: "1s" })
-  async label(orderId: number) {
-    return print(orderId, stepInfo().idempotencyKey);
-  }
-}
+password_hash: privateColumn(text().notNull()),
 ```
 
-`packages/workflow/README.md`, in your project, documents every part.
-
-## Before you push
-
-```bash
-pnpm format:check
-pnpm turbo run lint typecheck test build
-```
-
-The starter repository has a GitHub workflow that runs the same checks.
-
-## Logs and traces
-
-Each API writes one line of JSON per log, with the identifier of its trace. To send traces and logs
-to an OpenTelemetry collector, set `OTEL_EXPORTER_OTLP_ENDPOINT` in its `.env`.
-
-## Leaving the tool
-
-Keep the repository and delete the project in the tool. Nothing in your applications calls it. The
-admin API, in `apps/<app>/src/admin`, stays closed without an `ADMIN_API_KEY`; you can delete it.
+The Database page hides it by default; the Columns panel shows it, and the choice is kept in the
+browser. A reader of the tool is never given what it holds. For everyone else, and for your own routes, it is a way of display, not of protection: the column is still read, written and exported
+as any other (an API route decides who sees it). In the form view of a table, each column offers the
+tag **Private** among its **Options** (the « + »), which writes or takes off the `privateColumn(…)`
+for you.

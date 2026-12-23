@@ -26,12 +26,13 @@ import {
   jobsSchema,
   repositoryErrorSchema,
   startChecksSchema,
+  startTestsSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
-import { DraftsService } from "#src/projects/drafts.service";
-import { ExecutorClient, ExecutorErrorFilter } from "#src/projects/executor-client";
-import { RepositoryService } from "#src/projects/repository.service";
+import { DraftsService } from "#src/projects/branches/drafts.service";
+import { ExecutorClient, ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 
 const projectParams = z.object({ projectId: z.uuid() });
 const jobParams = projectParams.extend({ jobId: z.uuid() });
@@ -79,6 +80,20 @@ export class JobsController {
     @Body({ schema: startChecksSchema }) body: z.output<typeof startChecksSchema>,
   ) {
     return this.drafts.startChecks(projectId, body);
+  }
+
+  /** The tests of a branch, as they are committed: a job like the checks, 202 and the job to follow. */
+  @Post("tests")
+  @HttpCode(202)
+  @OnTheJobs()
+  @SerializeOptions({ schema: jobSchema })
+  @ApiAcceptedResponse({ standardSchema: jobSchema })
+  async startTests(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: startTestsSchema }) body: z.output<typeof startTestsSchema>,
+  ) {
+    await this.repositories.existing(projectId);
+    return this.executor.startTests(projectId, body.branch);
   }
 
   @Get("jobs")

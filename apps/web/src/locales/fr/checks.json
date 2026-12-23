@@ -3,6 +3,7 @@
     "checkout": "Récupération du code",
     "install": "Installation (pnpm install)",
     "checks": "Vérifications (types, lint)",
+    "tests": "Tests",
     "build": "Construction",
     "database": "Base et Valkey",
     "migrate": "Migrations de la base",
@@ -39,6 +40,9 @@
   "job": {
     "started": "Commit <code>{{commit}}</code>, lancé <when/>.",
     "startedWithDrafts": "Commit <code>{{commit}}</code> avec {{drafts}}, lancé <when/>.",
+    "errors": "Erreurs de l’étape « {{step}} »",
+    "failedAt": "échec : {{step}}",
+    "fullLog": "Log complet",
     "waiting": "En attente du serveur d'exécution.",
     "step": "<name>{{step}}</name> : <state>{{state}}</state>",
     "stepWithCode": "<name>{{step}}</name> : <state>{{state}}</state> (code {{code}})"
@@ -56,7 +60,8 @@
   "unreadable": "Vérifications illisibles",
   "unchecked": {
     "word": "Non vérifiée",
-    "message": "Non vérifiée : aucune vérification sur cette branche."
+    "message": "Non vérifiée : aucune vérification sur cette branche.",
+    "title": "Branche non vérifiée"
   },
   "ofBranch": "Vérifications de la branche {{branch}}",
   "loadFailed": "Les vérifications n'ont pas pu se lire.",
@@ -77,7 +82,10 @@
     "ofCode": "Déploiement de <code>{{branch}}</code>"
   },
   "blocking": {
-    "why": "La migration <code>{{name}}</code> ne s'applique pas à la base de {{environment}}. Elle passe avant les suivantes : tant qu'elle est dans la branche, aucun commit ne se déploie. Corrigez les données puis redéployez, ou retirez-la.",
+    "why": "La migration <code>{{name}}</code> ne s'applique pas à la base de {{environment}} : tant qu'elle est dans la branche, aucun commit ne se déploie. Pour débloquer :",
+    "whyData": "corriger les données, puis redéployer ;",
+    "whySql": "corriger son SQL (une colonne obligatoire ajoutée à des lignes a besoin d'une valeur par défaut) ;",
+    "whyRemove": "ou la retirer.",
     "open": "Retirer cette migration…",
     "title": "Retirer ce qui bloque {{environment}} ?",
     "loading": "Lecture des migrations…",
@@ -87,9 +95,9 @@
     "list_many": "Ces migrations sont supprimées de la branche, dans un commit : celle qui échoue et celles d'après.",
     "list_other": "Ces migrations sont supprimées de la branche, dans un commit : celle qui échoue et celles d'après.",
     "untouched": "{{environment}} n'en a rien appliqué : ses données ne bougent pas. Ce que vous avez écrit à la main dans ces fichiers est perdu.",
-    "after": "L'outil écrit ensuite la migration qui manque, d'après les tables de la branche. Si le changement qui échoue y est encore, elle échouera aussi : remettez d'abord la table comme avant, et commitez.",
+    "after": "L'outil réécrit ensuite la migration qui manque, d'après les tables de la branche. Si le changement qui échoue y est encore, elle échouera aussi : remettez d'abord la table comme avant.",
     "local": "Si la base de votre poste les a déjà appliquées, recréez-la : elle les garderait.",
-    "heldBy": "<b>{{environment}}</b> a peut-être déjà appliqué une de ces migrations, que sa branche a aussi : l'outil ne les retire pas. Corrigez les données de {{dev}}, ou le SQL de la migration.",
+    "heldBy": "<b>{{environment}}</b> a peut-être déjà appliqué une de ces migrations : l'outil ne les retire pas. Corrigez les données de {{dev}}, ou le SQL de la migration (une colonne obligatoire a besoin d'une valeur par défaut).",
     "none": "Plus rien à retirer : {{environment}} a appliqué cette migration depuis, ou la branche ne l'a plus. Redéployez {{environment}}.",
     "remove_one": "Retirer la migration",
     "remove_many": "Retirer {{count, number}} migrations",
@@ -108,6 +116,9 @@
     "details": "Voir le détail des paquets",
     "runAgain": "Relancer la mise à jour des paquets",
     "ofCode": "Paquets de <code>{{branch}}</code>"
+  },
+  "install": {
+    "ofCode": "Installation de <code>{{branch}}</code>"
   },
   "answers": {
     "missing": "Choisissez pour chacun : renommage ou ajout.",
@@ -128,8 +139,11 @@
     "typeChange": "type changé : la migration échoue si une valeur ne se convertit pas, et peut arrondir ou couper les autres",
     "dropColumn": "supprimée, avec ses valeurs",
     "dropTable": "supprimée, avec ses lignes",
+    "dropSchema": "schéma supprimé, avec toutes ses tables et leurs lignes",
+    "dropWorkflowSchema": "schéma supprimé, avec toutes les tables du moteur de workflows et leurs exécutions : l'application ne démarre plus sans elles",
     "addCheck": "règle « {{constraint}} » ajoutée : la migration échoue si une ligne de « {{table}} » ne la respecte pas",
-    "addUnique": "rendue sans doublon : la migration échoue si deux lignes de « {{table}} » ont la même valeur"
+    "addUnique": "rendue sans doublon : la migration échoue si deux lignes de « {{table}} » ont la même valeur",
+    "rowsRewritten": "valeurs écrites dans les lignes existantes de « {{table}} » : Staging et Production la jouent sur leurs propres lignes, qui peuvent différer"
   },
   "rows": {
     "statementGone": "La migration n'a plus cette instruction telle que drizzle-kit l'écrit : corrigez-la dans l'éditeur.",
@@ -180,5 +194,38 @@
     "unique": "la contrainte d'unicité {{name}}",
     "primary_key": "la clé primaire {{name}}",
     "foreign key": "la clé étrangère {{name}}"
+  },
+  "tests": {
+    "loading": "Lecture des tests…",
+    "unreadable": "Tests illisibles",
+    "unrun": {
+      "word": "Non lancés",
+      "message": "Tests non lancés : aucun sur cette branche.",
+      "title": "Tests non lancés"
+    },
+    "running": {
+      "word": "Tests en cours",
+      "message": "Tests en cours : {{step}}"
+    },
+    "passed": "Tests réussis",
+    "failed": {
+      "word": "Tests en échec",
+      "at": "Tests en échec : {{step}}"
+    },
+    "ofBranch": "Tests de la branche {{branch}}",
+    "loadFailed": "Les tests n'ont pas pu être lus.",
+    "none": "Aucun test lancé sur cette branche.",
+    "takes": "Les tests portent sur ce qui est commité, pas sur les brouillons.",
+    "run": "Lancer les tests",
+    "ofCode": "Tests de <code>{{branch}}</code>",
+    "noDatabase": {
+      "word": "Tests sans base",
+      "message": "Non lancés : l'outil ne donne pas de base aux tests."
+    }
+  },
+  "activity": {
+    "name": "Activité",
+    "count": "Activité · {{running, number}}",
+    "header": "Ce que fait l'outil sur cette branche"
   }
 }

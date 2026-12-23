@@ -40,11 +40,13 @@ import {
 import { BASE_OPERATIONS } from "./layout";
 import { baseFiles, testsAfter } from "./monorepo";
 import { compareText } from "./names";
+import { ALL_PIECES, type Piece } from "./pieces";
 
 // What the generated code does is tested by running it in a project apart: check-project.ts.
 // Here, what surrounds it: the files, the versions and the documents.
 
 // The documents are edited as loose JSON, to break them.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 
 const BOUTIQUE = join(import.meta.dirname, "../../definition/src/fixtures/boutique");
@@ -136,6 +138,66 @@ afterEach(() => {
 });
 
 describe("generate", () => {
+  it("writes a route made of actions as it writes an HTTP workflow, with its access (ADR 0045)", () => {
+    const documents = boutique();
+    documents.routes = [
+      {
+        id: "get-order",
+        version: 1,
+        module: "orders",
+        method: "GET",
+        path: "/orders/:id",
+        access: "key",
+        input: { id: { type: "uuid" } },
+        actions: [
+          {
+            id: "order",
+            op: "db.get",
+            table: "orders",
+            where: { id: { ref: "input.id" } },
+            or_fail: { status: 404 },
+          },
+        ],
+        response: { ref: "order" },
+      },
+    ];
+
+    const { files } = generate(documents);
+    const controller = contentOf(files, `${ORDERS}/orders.controller.ts`);
+
+    expect(files.map((file) => file.path)).toContain(`${ORDERS}/workflows/get-order.workflow.ts`);
+    expect(controller).toContain("@ForKey()");
+    expect(controller).toContain("this.workflows.run(GetOrderWorkflow, params)");
+  });
+
+  it("writes a delete as a Drizzle delete with its condition, and its count", () => {
+    const documents = boutique();
+    documents.routes = [
+      {
+        id: "remove-order",
+        version: 1,
+        module: "orders",
+        method: "DELETE",
+        path: "/orders/:id",
+        access: "key",
+        input: { id: { type: "uuid" } },
+        actions: [
+          { id: "gone", op: "db.delete", table: "orders", where: { id: { ref: "input.id" } } },
+        ],
+        response: { ref: "gone" },
+      },
+    ];
+
+    const code = contentOf(
+      generate(documents).files,
+      `${ORDERS}/workflows/remove-order.workflow.ts`,
+    );
+
+    expect(code).toContain(".delete(ordersTable)");
+    expect(code).toContain("eq(ordersTable.id, input.id)");
+    expect(code).toContain("{ count: goneRows.length }");
+  });
+
   it("writes the files of the project, in the same order every time", () => {
     const first = generate(boutique()).files.map((file) => file.path);
     const documents = boutique();
@@ -325,6 +387,95 @@ describe("generate", () => {
       "constructor(@Inject(Workflows) private readonly workflows: Workflows)",
     );
     expect(controller).toContain("this.workflows.run(CreateOrderWorkflow, body)");
+  });
+
+  it("guards with the key of the API only the routes that are not public (ADR 0041)", () => {
+    const documents = boutique();
+    const createOrder = byId(documents.workflows, "create-order");
+    if (createOrder.trigger.type !== "http") {
+      throw new Error("create-order is a route");
+    }
+    const before = contentOf(generate(documents).files, `${ORDERS}/orders.controller.ts`);
+    createOrder.trigger.access = "key";
+    const controller = contentOf(generate(documents).files, `${ORDERS}/orders.controller.ts`);
+
+    // Left out, a route is public: no guard, no key in its OpenAPI.
+    expect(before).not.toContain("ForKey");
+    expect(controller).toContain(`import { ForKey } from "#src/apps/api-key.guard"`);
+    expect(controller).toContain("@ForKey()");
+    expect(controller).toContain("ApiUnauthorizedResponse");
+    // One route is guarded, the others are not.
+    expect(controller.match(/@ForKey\(\)/g)).toHaveLength(1);
+  });
+
+  it("writes a test beside each current workflow, that breaks only what the definition tells", () => {
+    const documents = boutique();
+    const { files } = generate(documents);
+    const tests = files
+      .map((file) => file.path)
+      .filter((path) => path.endsWith(".workflow.test.ts"));
+
+    expect(tests).toEqual(
+      expect.arrayContaining([
+        `${ORDERS}/workflows/create-order.workflow.test.ts`,
+        `${ORDERS}/workflows/fulfill-order.workflow.test.ts`,
+        `${ORDERS}/shipping/workflows/ship-order.workflow.test.ts`,
+      ]),
+    );
+    const route = contentOf(files, `${ORDERS}/workflows/create-order.workflow.test.ts`);
+    expect(route).toContain("is registered by the app");
+    expect(route).toContain(`.post("/orders").send({}).expect(400)`);
+    // A public route has no key to refuse, and its test gives none.
+    expect(route).not.toContain("x-api-key");
+    // A workflow that is not a route has neither an input to refuse nor a key.
+    const durable = contentOf(files, `${ORDERS}/shipping/workflows/ship-order.workflow.test.ts`);
+    expect(durable).toContain("is registered by the app");
+    expect(durable).not.toContain("supertest");
+
+    const createOrder = byId(documents.workflows, "create-order");
+    if (createOrder.trigger.type !== "http") {
+      throw new Error("create-order is a route");
+    }
+    createOrder.trigger.access = "key";
+    const protectedRoute = contentOf(
+      generate(documents).files,
+      `${ORDERS}/workflows/create-order.workflow.test.ts`,
+    );
+    expect(protectedRoute).toContain("refuses a call without the key of the API");
+    // The key is sent with the invalid input, or the guard would refuse it before the validation.
+    expect(protectedRoute).toContain(`.set("x-api-key", KEY)`);
+    expect(protectedRoute).toContain("env: { API_KEY: KEY }");
+  });
+
+  it("imports no client in the test of a public route that has nothing to break", () => {
+    const documents = boutique();
+    const refuse = join(
+      import.meta.dirname,
+      "../fixtures/operations/workflows/refuse-plainly.json",
+    );
+    documents.workflows.push(JSON.parse(readFileSync(refuse, "utf8")) as Workflow);
+    const test = generate(documents).files.find(({ path }) =>
+      path.endsWith("/refuse-plainly.workflow.test.ts"),
+    );
+
+    expect(test?.content).toContain("is registered by the app");
+    // The lint of the project refuses an import that nothing uses.
+    expect(test?.content).not.toContain("supertest");
+  });
+
+  it("writes a test beside each module with routes, that checks they are served", () => {
+    const { files } = generate(boutique());
+    const modules = files
+      .map((file) => file.path)
+      .filter((path) => path.endsWith(".module.test.ts"));
+    expect(modules.length).toBeGreaterThan(0);
+    const test = contentOf(files, modules[0]!);
+    // The 404 of a workflow that finds no row is an answer: only the one of Nest is a failure.
+    expect(test).toMatch(/expect\(text\)\.not\.toContain\("Cannot [A-Z]+ \/"\)/);
+    expect(test).not.toContain("toBe(404)");
+    expect(test).toContain("serves ");
+    // A module with no route has no such test: its workflows' tests say enough.
+    expect(modules).not.toContain(`${ORDERS}/shipping/shipping.module.test.ts`);
   });
 
   it("imports the events and the blocks of other modules", () => {
@@ -1078,6 +1229,38 @@ describe("several apps", () => {
     expect(contentOf(files, `${ORDERS}/orders.module.ts`)).not.toContain("OrdersShippingModule");
   });
 
+  it("writes a shared type as a schema, in its app or, when several use it, in the package", () => {
+    const address = {
+      id: "address",
+      version: 1,
+      module: "orders",
+      label: "Where to deliver",
+      fields: { street: { type: "string" }, city: { type: "string", optional: true } },
+    };
+    const alone = withShipping();
+    alone.types = [address];
+    const kept = generate(alone).files;
+    const type = contentOf(kept, `${ORDERS}/types/address.type.ts`);
+    expect(type).toContain("export const addressSchema = z.object(");
+    expect(type).toContain("export type Address = z.infer<typeof addressSchema>;");
+    expect(kept.map((file) => file.path)).not.toContain(
+      "packages/orders/src/types/address.type.ts",
+    );
+
+    const shared = withShipping();
+    shared.types = [address];
+    shared.events.push({
+      id: "shipping.noted",
+      version: 1,
+      module: "orders/shipping",
+      payload: {},
+      uses: ["address"],
+    });
+    const files = generate(shared).files.map((file) => file.path);
+    expect(files).toContain("packages/orders/src/types/address.type.ts");
+    expect(files).not.toContain(`${ORDERS}/types/address.type.ts`);
+  });
+
   it("puts the events two apps use in the package of their module, and imports them from it", () => {
     const { files } = generate(withShipping());
     const paths = files.map((file) => file.path);
@@ -1356,7 +1539,6 @@ describe("generateMonorepo", () => {
         "turbo.json",
         "scripts/bootstrap.ts",
         "oxlint.config.ts",
-        ".github/workflows/ci.yml",
         "apps/api/src/main.ts",
         "packages/workflow/src/engine.ts",
         "tooling/tsconfig/base.json",
@@ -1478,15 +1660,22 @@ describe("generateMonorepo", () => {
     expect(readme.split("\n")[0]).toBe("# Prix $& $$ $' $`");
   });
 
-  // A project made by the tool has no remote: « La CI de GitHub fait la même chose à chaque push »
-  // promised a CI it does not have (test of 2026-12-13).
-  it("says in the README that the CI runs once the repository is on GitHub", () => {
+  // A project made by the tool has no CI unless one is asked for: its README promises none.
+  it("says in the README what a CI does, without promising one", () => {
     const readme = contentOf(generateMonorepo(boutique()).files, "README.md");
 
-    expect(readme).toContain(
-      "Once on GitHub, the repository does the same at each push (`.github/workflows/ci.yml`).",
-    );
-    expect(readme).not.toContain("GitHub CI does the same");
+    expect(readme).toContain("A CI, when the repository has one, does the same at each push.");
+    expect(readme).not.toContain("GitHub");
+  });
+
+  it("adds the CI of a host only when its piece is asked for", () => {
+    const paths = (pieces?: Set<Piece>) =>
+      generateMonorepo(boutique(), undefined, pieces && { pieces }).files.map(({ path }) => path);
+
+    expect(paths()).not.toContain(".github/workflows/ci.yml");
+    expect(paths()).not.toContain(".gitlab-ci.yml");
+    expect(paths(new Set([...ALL_PIECES, "github"]))).toContain(".github/workflows/ci.yml");
+    expect(paths(new Set([...ALL_PIECES, "gitlab"]))).toContain(".gitlab-ci.yml");
   });
 
   // The editor writes the binding of a read step before the step that uses it: committed in
@@ -1609,7 +1798,7 @@ describe("generateMonorepo", () => {
     return JSON.parse(jsonc.replaceAll(/^\s*\/\/.*$/gm, "").replaceAll(/,(\s*[\]}])/g, "$1")).tasks
       .test.dependsOn;
   }
-  const migrated = ["transit", "@repo/db#db:migrate:test"];
+  const migrated = ["transit", "@repo/db#test", "@repo/db#db:migrate:test"];
   const checked = () => generateMonorepo(withShipping(), undefined, { engineTests: true }).files;
 
   it("runs the tests of the apps one after the other: they share the database of the tests", () => {
@@ -1628,6 +1817,12 @@ describe("generateMonorepo", () => {
       "@repo/workflow#test",
       "api#test",
     ]);
+  });
+
+  it("runs the tests of the engine after those of the database: both empty its tables", () => {
+    const turbo = JSON.parse(contentOf(checked(), "packages/workflow/turbo.json"));
+
+    expect(turbo.tasks.test.dependsOn).toEqual(migrated);
   });
 
   it("keeps through the formatter the comments that say why the tests wait", async () => {

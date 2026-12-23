@@ -1,0 +1,149 @@
+# @repo/extension-sdk
+
+What an extension is written with (ADR 0051), and what runs it once installed in an application.
+
+- `@repo/extension-sdk`: `defineExtension` (`extension.ts`, the only file required), `setting`,
+  `target`, and one `define…()` per contribution, each in a file found by its suffix:
+  `defineRoute` (`*.route.ts`), `defineProvider` (`*.provider.ts`), `defineNode` (`*.node.ts`),
+  `defineTable` (`*.table.ts`), `defineHook` (`*.hook.ts`). Any other file is free code.
+- `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
+  imports in the `app.module.ts` of an application when it installs a first extension there.
+
+```ts
+// src/login.route.ts
+import { defineRoute } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default defineRoute({
+  method: "POST",
+  path: "/auth/login",
+  summary: "Signs a user in",
+  access: "public",
+  input: { body: z.object({ email: z.email(), password: z.string().min(1) }) },
+  rateLimit: { requests: 10, seconds: 60 },
+  async handle({ body, services }) {
+    // ...
+    return { status: 200, body: { token: "..." } };
+  },
+});
+```
+
+A route says its whole contract, and the runtime (`src/runtime.ts`) keeps it whatever the framework:
+
+| Field        | What the runtime does                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `access`     | `public`; `key`, the `x-api-key` of the app (`API_KEY`); `user` or `{ role }`, asked of the auth providers |
+| `input`      | `body`, `query`, `params`, `headers` validated by their Zod schema, a 400 that says where otherwise        |
+| `rateLimit`  | Requests per window by caller address, a 429 with `retry-after` past it                                    |
+| `enabled`    | Mounted only when the settings say so                                                                      |
+| `middleware` | Run in order before the handler; each may answer itself                                                    |
+| `output`     | The body of each answer by status: documentation and types                                                 |
+
+An auth provider gives the `id` of the user, and a `name` to show if it has one. In an application with a
+table of the people (`auth_users`, ADR 0069), the role of a user is the one that table holds, whatever
+`roles` the provider gives, and a blocked person is refused.
+
+The person can override the path, the access and the rate limit of a route after install
+(`overrides`, by `METHOD /path`): the tool keeps them in `neithly-studio.extensions.json`, never in the files
+of the extension, so an update keeps them.
+
+A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
+process: an application on several instances counts on each.
+
+## Calling a node
+
+The list the tool writes in an application, `src/extensions.ts`, exports the nodes of each extension
+as functions (`nodeCalls`), typed by their `defineNode` (ADR 0068). A step of a workflow calls one:
+
+```ts
+import { BasicAuth } from "#src/extensions";
+
+const { hash } = await BasicAuth.hashPassword({ password: input.password });
+```
+
+The object is the name of the extension, the function that of the file of the node
+(`hash-password.node.ts`). `runExtensionNode(extension, node, input)` runs the same by their names,
+for the code written before.
+
+The step has a form of the fields of `input`. `fields` gives them a name in the language of the reader;
+without it, a field shows its own name. Its keys are those of the input, or it does not compile:
+
+```ts
+input: z.object({ password: z.string().min(10) }),
+fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
+```
+
+A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
+`engines.neithly-studio` the first version of the tool that has it.
+
+## Hooking into the application
+
+What no other contribution reaches goes through a hook point of the application, by its name and its
+version (ADR 0076):
+
+- `api.request@1` calls a function before each request, to a route of the application or of an
+  extension. It answers in place of the route, or gives nothing and lets the request go on.
+- `nestjs.imports@1` imports a NestJS module, whose guards, interceptors, middleware and start-up
+  code then work for the whole application. Prefer `api.request@1` when it is enough: it says what
+  the extension does, and knows no framework.
+
+```ts
+// src/maintenance.hook.ts
+import { defineHook } from "@repo/extension-sdk";
+
+export default defineHook({
+  at: "api.request@1",
+  run: ({ method }, { env }) =>
+    env.MAINTENANCE_ON === "true" && method !== "GET"
+      ? { status: 503, body: { message: "Back in a moment" } }
+      : undefined,
+});
+```
+
+```ts
+// src/audit.hook.ts
+import { defineHook } from "@repo/extension-sdk";
+
+import { AuditModule } from "./audit.module";
+
+export default defineHook({ at: "nestjs.imports@1", module: AuditModule });
+```
+
+- `at` is written as a string: `neithly-studio extension build` reads it without running the file.
+- Extensions at one point come in the order of their keys (`owner--name`); `order: "first"` or
+  `"last"` puts one before or after the others.
+- The manifest names the point in `permissions.hooks`, and asks in `engines["neithly-studio"]` for a version of
+  the tool that has it: `neithly-studio extension check` says which.
+- A function at `api.request@1` is given the method, the path, the headers and the address of the
+  caller, not the body, and the same `env`, `settings` and `services` as a route. When it throws, the
+  request gets a 500 and the log names the extension.
+- The path is the one the application finds the route by, without a slash at its end. Its case is that
+  of the client, and a route answers whatever the case: compare it with `path.toLowerCase()`, or
+  `/Orders` passes a hook that guards `/orders`.
+- It never sees what the tool needs: the admin API (`/admin/v1`) and `GET /health`. While an extension
+  is at this point, no other route of the application answers under `/admin/v1`. Nor does it see the
+  documentation of the API (`/docs`, `/docs-json`), which is served before any of this.
+- A module at `nestjs.imports@1` may import `@nestjs/common` and `@nestjs/core`, which the project gives it. It is not
+  given the settings nor the services of a route: it reads its variables in `process.env`, and
+  `include` picks another file by setting.
+
+## Testing an extension
+
+`@repo/extension-sdk/testing` calls a route, a provider or a hook at `api.request@1` (`callHook`) as an application would, with no server:
+its input validated, its access asked, its middleware and rate limit run, with the variables, the
+settings and the services the test gives.
+
+```ts
+import { callRoute, authenticate } from "@repo/extension-sdk/testing";
+
+const answer = await callRoute(
+  login,
+  { body: { email: "ada@example.com", password: "correct horse battery" } },
+  { env: { BASIC_AUTH_SECRET: "s".repeat(32) }, services: { db } },
+);
+// A route of access `user`: `{ user: { id: "u1" } }`, or the auth providers that tell who calls.
+const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
+```
+
+A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
+its rate limit at work.

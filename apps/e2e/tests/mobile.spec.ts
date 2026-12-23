@@ -70,7 +70,8 @@ test.describe("the navigation, below 1024 px", BELOW_1024, () => {
     paths,
     openConsole,
   }) => {
-    await openConsole(paths.home);
+    // A page of a project, whose environment the navigation shows.
+    await openConsole(paths.shop);
     await page.getByRole("button", { name: "Ouvrir la navigation" }).tap();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
     await drawer.getByRole("link", { name: "Runs" }).tap();
@@ -132,15 +133,16 @@ test.describe("the navigation, below 1024 px", BELOW_1024, () => {
     paths,
     openConsole,
   }) => {
-    await openConsole(paths.home, { preferences: { sidebar: "closed" } });
+    // A page of a project: the list of the projects shows none in the navigation.
+    await openConsole(paths.shop, { preferences: { sidebar: "closed" } });
     await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
     expect(await box(page.locator("main"))).toMatchObject({ left: 0 });
     await page.getByRole("button", { name: "Ouvrir la navigation" }).tap();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
     await expect(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "Réglages", exact: true })).toHaveText(
-      /Réglages/,
-    );
+    // The pages of the person are in the menu of their name, at the foot.
+    await drawer.getByRole("button", { name: /Administrateur/ }).tap();
+    await expect(page.getByRole("menuitem", { name: "Préférences", exact: true })).toBeVisible();
   });
 
   // A phone turned sideways stays under 1024 px.
@@ -581,10 +583,10 @@ test.describe("the sidebar on a touch screen", TOUCH_BELOW_1280, () => {
       );
     }
     expect(reasons.map(({ reason }) => reason ?? "").toSorted()).toEqual([
-      "Admin fermée",
-      "Clé refusée",
-      "Injoignable",
-      "Réponse illisible",
+      "Hors ligne",
+      "Illisible",
+      "Illisible",
+      "Illisible",
     ]);
     for (const { reason, lines, cut } of reasons) {
       expect({ lines, cut }, `« ${reason} »`).toEqual({ lines: 1, cut: false });

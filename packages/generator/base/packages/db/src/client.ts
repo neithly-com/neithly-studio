@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 import { relations } from "./relations";
@@ -56,7 +56,23 @@ export function createDb(url: string, logger?: PoolLogger, options: PoolOptions 
   db.$client.on("error", (error) => {
     logger?.warn({ err: error }, "Postgres closed a connection of the pool");
   });
+  failAsQueries(db.$client);
   return db;
+}
+
+/**
+ * A transaction takes its connection before any statement: when none comes, pg throws its error
+ * bare, where every statement's is a `DrizzleQueryError`. Made one of them, the API answers both
+ * the same way. `pool.query` connects with a callback, and is left alone.
+ */
+function failAsQueries(pool: { connect: unknown }) {
+  const connect = (pool.connect as (callback?: unknown) => Promise<unknown>).bind(pool);
+  pool.connect = (callback?: unknown) =>
+    callback
+      ? connect(callback)
+      : connect().catch((error: unknown) => {
+          throw new DrizzleQueryError("connect", [], error as Error);
+        });
 }
 
 export type Db = ReturnType<typeof createDb>;

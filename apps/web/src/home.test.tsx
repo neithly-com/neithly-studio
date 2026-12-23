@@ -1,22 +1,26 @@
 import "./styles.css";
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
   getListProjectsMockHandler,
   getReadEnvironmentHealthMockHandler,
+  getRecordProjectOpenedMockHandler,
 } from "#src/api/generated/api.msw";
 import type { Project } from "#src/api/generated/api.schemas";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { healthFrom, PROJECT, project, up } from "#src/test-fixtures";
-import { resetTestPreferences } from "#src/test-language";
-import { mockApi, renderApp } from "#src/testing";
+import { healthFrom, PROJECT, project, signedIn, up } from "#src/test-fixtures";
+import { mockApi, pickFacet, renderApp } from "#src/testing";
 
 // The cards of the home page and what finds a project among them (P2 C of the big test).
 
 const DEV = "0198f0b2-0000-7000-8000-0000000000d1";
 
-/** Boutique as its settings describe it, with a Dev the tool deploys after Local and Production. */
+/**
+ * Boutique as its settings describe it: after Local and Production, a Dev the tool deploys, then a
+ * Staging and a Recette, one more than its card holds.
+ */
 const boutique: Project = {
   ...project,
   description: "La boutique en ligne : commandes, paiements et livraisons de la marque.",
@@ -33,6 +37,13 @@ const boutique: Project = {
       deployedByTool: true,
       deployments: [],
     },
+    ...(["staging", "recette"] as const).map((slug, index) => ({
+      ...project.environments[0]!,
+      id: `0198f0b2-0000-7000-8000-0000000000e${index}`,
+      slug,
+      name: slug === "staging" ? "Staging" : "Recette",
+      deployments: [],
+    })),
   ],
 };
 
@@ -77,6 +88,29 @@ const cardOf = (name: string) =>
     ?.closest("li");
 
 describe("the card of a project", () => {
+  it("turns the mark of an environment while it is asked, then shows the state found", async () => {
+    let answer: (() => void) | undefined;
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // Its answer is held until the test has seen the mark turn, and given before it ends.
+    onTestFinished(() => answer?.());
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", async () => {
+        await asked;
+        return HttpResponse.json(healthFrom(up));
+      }),
+    );
+    const screen = await renderApp("/");
+    const pill = screen
+      .getByRole("list", { name: "Environnements de Boutique" })
+      .getByRole("link")
+      .first();
+    await expect.poll(() => pill.element().querySelector(".animate-spin")).not.toBeNull();
+    answer!();
+    await expect.poll(() => pill.element().querySelector(".animate-spin")).toBeNull();
+  });
+
   it("shows its name, its tags, what it is for, a pill per environment and the ways to its pages", async () => {
     const screen = await renderApp("/");
     const name = screen.getByRole("heading", { name: "Boutique", exact: true });
@@ -97,23 +131,30 @@ describe("the card of a project", () => {
     await expect.element(description).toHaveAttribute("title", boutique.description);
 
     const environments = screen.getByRole("list", { name: "Environnements de Boutique" });
+    // Local, each person's own, is left out: those the project deploys, in their order, each
+    // named and titled with its whole state, three at most; then « +1 », Recette, to the page
+    // that shows them all.
     const said = [
-      "Local : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
       "Production : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
       "Dev : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
+      "Staging : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
     ];
-    // In their order, each named and titled with its whole state.
     await expect
       .poll(() =>
         environments
           .getByRole("link")
           .elements()
-          .map((pill) => pill.getAttribute("title")),
+          .flatMap((pill) => pill.getAttribute("title") ?? []),
       )
       .toEqual(said);
     for (const name of said) {
       await expect.element(environments.getByRole("link", { name, exact: true })).toBeVisible();
     }
+    const all = environments.getByRole("link", {
+      name: "Tous les environnements de Boutique : 1 de plus",
+    });
+    await expect.element(all).toHaveTextContent("+1");
+    await expect.element(all).toHaveAttribute("href", "/projects/boutique");
 
     // Its editor, the runs of its Dev, its settings: an icon each, named with the project.
     const ways = [
@@ -161,16 +202,40 @@ describe("the card of a project", () => {
       .toBeVisible();
   });
 
-  it("says when the project was last opened in this browser", async () => {
-    resetTestPreferences();
-    setPreferences({
-      opened: { [PROJECT]: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() },
-    });
-    const screen = await renderApp("/", { keepPreferences: true });
+  it("says when each project was last opened, and by whom", async () => {
+    const at = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const viewer = signedIn.account;
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          { ...boutique, lastOpened: { at, by: { id: viewer.id, name: viewer.name } } },
+          { ...atelier, lastOpened: { at, by: { id: DEV, name: "Léa <date/>" } } },
+          { ...ecole, lastOpened: { at, by: null } },
+          { ...ecole, id: DEV, slug: "cave", name: "Cave", lastOpened: null },
+        ],
+      }),
+    );
+    const screen = await renderApp("/");
 
-    await expect.element(screen.getByText("Ouvert il y a 2 heures")).toBeVisible();
-    // The two others, never opened here.
-    await expect.poll(() => screen.getByText("Pas encore ouvert ici").elements().length).toBe(2);
+    await expect.element(screen.getByText("Ouvert il y a 2 heures par vous")).toBeVisible();
+    // A name is what was typed, never read as a part of the sentence.
+    await expect.element(screen.getByText("Ouvert il y a 2 heures par Léa <date/>")).toBeVisible();
+    expect(cardOf("École")?.textContent).toContain("Ouvert il y a 2 heures");
+    expect(cardOf("École")?.textContent).not.toContain(" par ");
+    expect(cardOf("Cave")?.textContent).toContain("Pas encore ouvert");
+  });
+
+  it("tells the tool a project was opened, from any page of it", async () => {
+    const opened: string[] = [];
+    worker.use(
+      getRecordProjectOpenedMockHandler(({ params }) => {
+        opened.push(params.projectId as string);
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/settings");
+    await expect.element(screen.getByRole("heading", { level: 1 })).toBeVisible();
+
+    await expect.poll(() => opened).toEqual([PROJECT]);
   });
 
   it("keeps when a project was opened, from any page of it", async () => {
@@ -184,7 +249,27 @@ describe("the card of a project", () => {
     expect(Object.keys(getPreferences().opened)).toEqual([PROJECT]);
 
     await screen.router.navigate({ to: "/" });
-    await expect.poll(() => cardOf("Boutique")?.textContent).toContain("Ouvert à l'instant");
+    await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+  });
+
+  it("says it again after a failure", async () => {
+    let tries = 0;
+    worker.use(
+      http.post("*/projects/:projectId/opened", () => {
+        tries += 1;
+        return new HttpResponse(null, { status: tries === 1 ? 500 : 204 });
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/settings");
+    await expect.poll(() => tries).toBe(1);
+
+    await screen.router.navigate({ to: "/" });
+    await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+    await screen.router.navigate({
+      to: "/projects/$project/settings",
+      params: { project: "boutique" },
+    });
+    await expect.poll(() => tries).toBe(2);
   });
 });
 
@@ -216,8 +301,8 @@ describe("the projects of the home page", () => {
     expect(name.element().tagName).toBe("H2");
     expect(screen.getByRole("region", { name: /^Groupe / }).elements()).toEqual([]);
     // Nothing to choose a group from.
-    expect(screen.getByRole("combobox", { name: "Groupe" }).elements()).toEqual([]);
-    expect(screen.getByRole("group", { name: "Filtrer par tag" }).elements()).toEqual([]);
+    expect(screen.getByRole("button", { name: /^Groupe / }).elements()).toEqual([]);
+    expect(screen.getByRole("button", { name: /^Tags / }).elements()).toEqual([]);
   });
 
   it("finds a project by its name, what it is for, a tag or its group, whatever the accents and the case", async () => {
@@ -245,39 +330,38 @@ describe("the projects of the home page", () => {
 
   it("narrows to the projects that have every tag chosen", async () => {
     const screen = await renderApp("/");
-    const chips = screen.getByRole("group", { name: "Filtrer par tag" });
-    await expect.element(chips).toBeVisible();
+    const tags = screen.getByRole("button", { name: "Tags tous" });
+    await expect.element(tags).toBeVisible();
+    await tags.click();
     // Each tag once, whatever its case.
     expect(
-      chips
-        .getByRole("button")
+      screen
+        .getByRole("menuitemcheckbox")
         .elements()
-        .map((chip) => chip.textContent),
+        .map((item) => item.textContent),
     ).toEqual(["client", "e-commerce", "Interne"]);
 
-    const client = chips.getByRole("button", { name: "client" });
-    await client.click();
-    await expect.element(client).toHaveAttribute("aria-pressed", "true");
+    await screen.getByRole("menuitemcheckbox", { name: "client" }).click();
     await expect.poll(cards).toEqual(["Boutique", "École"]);
 
-    await chips.getByRole("button", { name: "Interne" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Interne" }).click();
     await expect.poll(cards).toEqual(["École"]);
     expect(screen.router.state.location.search).toEqual({ tags: ["client", "Interne"] });
 
-    await client.click();
+    await screen.getByRole("menuitemcheckbox", { name: "client" }).click();
     await expect.poll(cards).toEqual(["Atelier", "École"]);
   });
 
   it("narrows to a group", async () => {
     const screen = await renderApp("/");
-    const group = screen.getByRole("combobox", { name: "Groupe" });
+    const group = screen.getByRole("button", { name: "Groupe Tous" });
     await expect.element(group).toBeVisible();
 
-    await userEvent.selectOptions(group, "Interne");
+    await pickFacet(group, "Interne");
     await expect.poll(cards).toEqual(["Atelier"]);
     expect(screen.getByRole("region", { name: /^Groupe / }).elements()).toHaveLength(1);
 
-    await userEvent.selectOptions(group, "Tous");
+    await pickFacet(screen.getByRole("button", { name: "Groupe Interne" }), "Tous");
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
   });
 
@@ -286,14 +370,14 @@ describe("the projects of the home page", () => {
 
     await expect.poll(cards).toEqual(["Boutique"]);
     await expect.element(screen.getByRole("searchbox")).toHaveValue("bout");
-    await expect.element(screen.getByRole("combobox", { name: "Groupe" })).toHaveValue("Clients");
+    await expect.element(screen.getByRole("button", { name: "Groupe Clients" })).toBeVisible();
   });
 
   it("ignores a group of its address that no project has", async () => {
     const screen = await renderApp("/?group=Disparu");
 
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
-    await expect.element(screen.getByRole("combobox", { name: "Groupe" })).toHaveValue("");
+    await expect.element(screen.getByRole("button", { name: "Groupe Tous" })).toBeVisible();
   });
 
   it("says when no project matches, and takes the filters back", async () => {
@@ -308,8 +392,146 @@ describe("the projects of the home page", () => {
     await screen.getByRole("button", { name: "Retirer les filtres" }).click();
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
     await expect.element(search).toHaveValue("");
+    await expect.element(screen.getByRole("button", { name: "Tags tous" })).toBeVisible();
+  });
+});
+
+describe("the list view (PRJ-1)", () => {
+  /** The names of the rows shown, in their order. */
+  const rows = () =>
+    [...document.querySelectorAll("main [role=rowheader] > div a")].map((link) => link.textContent);
+
+  it("shows the projects as rows beside the cards, and keeps the choice", async () => {
+    const screen = await renderApp("/");
+    await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
     await expect
-      .element(screen.getByRole("button", { name: "client", exact: true }))
-      .toHaveAttribute("aria-pressed", "false");
+      .element(screen.getByRole("button", { name: "Cartes", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+
+    await screen.getByRole("button", { name: "Liste", exact: true }).click();
+    // Still filed by group, and a row has the same facts: tags, what it is for, its environments.
+    await expect.poll(rows).toEqual(["Boutique", "Atelier", "École"]);
+    expect(cards()).toEqual([]);
+    expect(getPreferences().projectsView).toBe("list");
+    await expect.element(screen.getByText(boutique.description)).toBeVisible();
+    await expect.element(screen.getByRole("list", { name: "Tags de Boutique" })).toBeVisible();
+  });
+
+  it("gives each environment a column of its own, Local left out", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toHaveLength(3);
+
+    const table = screen.getByRole("table", { name: "Projets" });
+    expect(
+      table
+        .getByRole("columnheader")
+        .elements()
+        .map((head) => head.textContent),
+    ).toEqual(["Projet", "Production", "Dev", "Staging", "Recette", "Ouvert", "Raccourcis"]);
+    // Each state is a link to its dashboard, which says it in a word, then its whole sentence.
+    const state = table.getByRole("link", { name: /^Dev.*échecs.*3 échoués en 24 h/ });
+    await expect.element(state).toBeVisible();
+    await expect.element(state).toHaveAttribute("href", "/projects/boutique/environments/dev");
+    // The list has no line to create a project: the button by the search does.
+    expect(screen.getByRole("link", { name: "Créer un projet" }).elements()).toEqual([]);
+  });
+
+  it("keeps its columns when a search leaves one project", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/?q=ecole", { keepPreferences: true });
+    await expect.poll(rows).toEqual(["École"]);
+
+    expect(screen.getByRole("columnheader").elements()).toHaveLength(7);
+  });
+
+  it("opens in the list once chosen, and goes back to the cards", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toEqual(["Boutique", "Atelier", "École"]);
+
+    await screen.getByRole("button", { name: "Cartes", exact: true }).click();
+    await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
+    expect(getPreferences().projectsView).toBe("cards");
+  });
+
+  it("narrows the rows as it narrows the cards", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toHaveLength(3);
+
+    await userEvent.fill(screen.getByRole("searchbox", { name: "Chercher un projet" }), "ecole");
+    await expect.poll(rows).toEqual(["École"]);
+  });
+});
+
+describe("the new project", () => {
+  it("is offered right of the search, and as the last card of the list", async () => {
+    const screen = await renderApp("/");
+    const search = screen.getByRole("searchbox", { name: "Chercher un projet" });
+    await expect.element(search).toBeVisible();
+
+    // One button, on the line of the search, at its right: none in the header of the page.
+    const button = screen.getByRole("link", { name: "Nouveau projet" });
+    expect(button.elements()).toHaveLength(1);
+    expect(button.element().closest("header")).toBeNull();
+    const box = button.element().getBoundingClientRect();
+    const field = search.element().getBoundingClientRect();
+    expect(box.left).toBeGreaterThan(field.right);
+    expect(box.top + box.height / 2).toBeCloseTo(field.top + field.height / 2, -1);
+    await expect.element(button).toHaveAttribute("href", "/projects/new");
+
+    // Filed by group: the card closes the last of them, after the projects of no group.
+    const last = screen.getByRole("region", { name: "Groupe sans groupe" }).getByRole("listitem");
+    const place = last.elements().at(-1)!;
+    expect(place.querySelector("a")?.textContent).toBe("Créer un projet");
+    expect(place.querySelector("a")?.getAttribute("href")).toBe("/projects/new");
+    expect(cards()).toEqual(["Boutique", "Atelier", "École"]);
+  });
+
+  describe("for someone who is not an admin", () => {
+    const member = { ...signedIn, account: { ...signedIn.account, role: "developer" } };
+
+    it("is offered nowhere on the home page, in cards or in a list, nor in the sidebar", async () => {
+      worker.use(http.get("*/session", () => HttpResponse.json(member)));
+      const screen = await renderApp("/");
+      await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+      const offers = () =>
+        [...document.querySelectorAll("a[href='/projects/new']")].map((link) => link.textContent);
+      expect(offers()).toEqual([]);
+      await screen.getByRole("button", { name: /Projet, choisir|Choisir un projet/ }).click();
+      await expect
+        .element(screen.getByRole("menuitem", { name: "Tous les projets" }))
+        .toBeVisible();
+      expect(offers()).toEqual([]);
+      await userEvent.keyboard("{Escape}");
+      await screen.getByText("Liste", { exact: true }).click();
+      await expect.element(screen.getByText("Boutique").first()).toBeVisible();
+      expect(offers()).toEqual([]);
+    });
+
+    it("says who to ask when no project was given", async () => {
+      worker.use(
+        http.get("*/session", () => HttpResponse.json(member)),
+        getListProjectsMockHandler({ projects: [] }),
+      );
+      const screen = await renderApp("/");
+      await expect
+        .element(screen.getByRole("heading", { name: "Aucun projet pour l'instant" }))
+        .toBeVisible();
+      await expect
+        .element(screen.getByText(/^Un administrateur doit vous donner accès/))
+        .toBeVisible();
+      await expect.element(screen.getByText("Créer un projet")).not.toBeInTheDocument();
+    });
+
+    it("has no form at its address", async () => {
+      worker.use(http.get("*/session", () => HttpResponse.json(member)));
+      const screen = await renderApp("/projects/new");
+      await expect
+        .element(screen.getByText("Seul un administrateur peut créer un projet."))
+        .toBeVisible();
+      await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { ALL_PIECES, type Piece } from "./pieces";
 import { json } from "./source";
 
 // The files that put the modules together, written whole from the definition: no markers or
@@ -77,16 +78,16 @@ export function moduleSource(className: string, parts: ModuleParts) {
  * The module of the app: the infrastructure and the admin API, then the modules of the project and
  * its root.
  */
-export function appModuleSource(parts: ModuleParts) {
+export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> = ALL_PIECES) {
   const { entries, used } = moduleEntries(parts);
   const own = new Map(entries);
   const imports = [
     "EnvModule",
     // The lines go to the standard output, and to the end of the log the admin API reads.
     "LoggerModule.forRootAsync({ inject: [ENV], useFactory: (env: ApiEnv) => ({ pinoHttp: [createLoggerOptions(env.LOG_LEVEL), logDestination()] }) })",
-    "DatabaseModule",
-    "ValkeyModule",
-    "WorkflowsModule",
+    ...(pieces.has("database") ? ["DatabaseModule"] : []),
+    ...(pieces.has("users") ? ["UserAccessModule"] : []),
+    ...(pieces.has("engine") ? ["ValkeyModule", "WorkflowsModule"] : []),
     "HealthModule",
     "AdminModule",
     "TelemetryModule",
@@ -97,25 +98,31 @@ export function appModuleSource(parts: ModuleParts) {
     return items ? [`${key}: [${items.join(", ")}],`] : [];
   };
   return [
-    `import { Module, StandardSchemaSerializerInterceptor, StandardSchemaValidationPipe } from "@nestjs/common";`,
+    `import { Module, StandardSchemaSerializerInterceptor } from "@nestjs/common";`,
     `import { APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";`,
     `import { createLoggerOptions } from "@repo/logger";`,
     `import { LoggerModule } from "nestjs-pino";`,
     "",
     `import { AdminModule } from "#src/admin/admin.module";`,
-    `import { logDestination } from "#src/admin/log-tail";`,
-    `import { DatabaseModule } from "#src/database";`,
+    `import { logDestination } from "#src/admin/process/log-tail";`,
+    ...(pieces.has("users") ? [`import { UserAccessModule } from "#src/apps/user.guard";`] : []),
+    ...(pieces.has("database") ? [`import { DatabaseModule } from "#src/database";`] : []),
     `import { type ApiEnv, ENV, EnvModule } from "#src/env";`,
     `import { HealthModule } from "#src/health/health.module";`,
     `import { TelemetryModule } from "#src/telemetry.module";`,
-    `import { ValkeyModule } from "#src/valkey";`,
-    ...importLines([WORKFLOWS_MODULE, ...used.filter((item) => item !== WORKFLOWS_MODULE)]),
+    `import { ValidationPipe } from "#src/validation.pipe";`,
+    ...(pieces.has("engine") ? [`import { ValkeyModule } from "#src/valkey";`] : []),
+    ...importLines(
+      pieces.has("engine")
+        ? [WORKFLOWS_MODULE, ...used.filter((item) => item !== WORKFLOWS_MODULE)]
+        : used,
+    ),
     "",
     "@Module({",
     `imports: [${imports.join(", ")}],`,
     ...lists("controllers"),
     "providers: [",
-    "{ provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },",
+    "{ provide: APP_PIPE, useValue: new ValidationPipe() },",
     "{ provide: APP_INTERCEPTOR, useClass: StandardSchemaSerializerInterceptor },",
     ...(own.get("providers") ?? []).map((name) => `${name},`),
     "],",
@@ -153,13 +160,25 @@ export function packageFiles(name: string, withBlocks: boolean) {
   ];
 }
 
-/** What drizzle-kit reads: the tables of the project, and those of the engine. */
-export function schemaSource(tables: string[]) {
+/** What drizzle-kit reads: the tables of the project, and those of the engine if it has one. */
+export function schemaSource(tables: string[], engine = true, users = false) {
   return [
     "// The tables of the project, one file each in tables/, exported here for drizzle-kit.",
     ...tables.map((id) => `export * from ${json(`./tables/${id}.table`)};`),
-    "// Those of the workflow engine, which share these migrations.",
-    `export * from "@repo/workflow/tables";`,
+    ...(users
+      ? [
+          "// The people who sign in to the APIs, and their roles.",
+          `export * from "./tables/auth-users.table";`,
+        ]
+      : []),
+    ...(engine
+      ? [
+          "// Those of the workflow engine, which share these migrations.",
+          `export * from "@repo/workflow/tables";`,
+        ]
+      : []),
+    // With nothing to export, the file would be no module.
+    ...(engine || users || tables.length > 0 ? [] : ["export {};"]),
   ].join("\n");
 }
 

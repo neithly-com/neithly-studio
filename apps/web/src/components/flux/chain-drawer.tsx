@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { CodeXml, Hourglass, List, Workflow, X, Zap } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { AdminWorkflowsWorkflowsItem } from "#src/api/generated/api.schemas";
@@ -9,6 +9,7 @@ import { STATUS_TEXT } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
+import { Fact } from "#src/components/ui/fact";
 import { Shown } from "#src/components/ui/shown";
 import { textLink } from "#src/components/ui/text-link";
 import { ACTIVE } from "#src/components/workflow-view";
@@ -20,20 +21,11 @@ import {
   runsLink,
   workflowLink,
 } from "#src/lib/links";
+import { startedOf } from "#src/lib/runs/calls";
 import { cn } from "#src/lib/utils";
 
 import { type FluxChains, startText } from "./chains";
 import type { FluxGraph, FluxRow } from "./graph";
-
-/** A term of the drawer and what it says. */
-function Fact({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="flex min-w-0 flex-col gap-1">{children}</dd>
-    </>
-  );
-}
 
 /**
  * The drawer of a workflow chosen in the Flux (R-flux-chaines), short: its application, its
@@ -89,13 +81,14 @@ export function ChainDrawer({
       key={target.key}
       type="button"
       onClick={() => onSelect(target.key)}
-      className={cn("hit-area self-start text-left font-mono text-[0.8rem]", textLink)}
+      className={cn("hit-area self-start text-left", textLink)}
     >
-      {target.slug}
+      {target.name}
     </button>
   );
   const heard = row.listens === undefined ? undefined : eventOf(row.listens);
   const origin = row.origin;
+  const recent = row.recent;
   const active = read ? ACTIVE.reduce((sum, status) => sum + (read.runs[status] ?? 0), 0) : 0;
 
   return (
@@ -113,13 +106,16 @@ export function ChainDrawer({
           tabIndex={-1}
           className="min-w-0 flex-1 text-sm outline-none"
         >
+          {/* Its name first, as on its card; its slug under it. */}
           <Link
             {...workflowLink(place, row.slug)}
-            className={cn("hit-area font-mono text-base font-semibold", textLink)}
+            className={cn("hit-area text-base font-semibold", textLink)}
           >
-            {row.slug}
-          </Link>
-          {row.name !== row.slug && <span className="text-muted-foreground"> · {row.name}</span>}
+            {row.name}
+          </Link>{" "}
+          {row.name !== row.slug && (
+            <span className="block font-mono text-xs text-muted-foreground">{row.slug}</span>
+          )}
         </h2>
         <Button
           type="button"
@@ -133,7 +129,7 @@ export function ChainDrawer({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3" data-scroll="">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-          <Fact term={t("common:words.application")}>
+          <Fact stacked term={t("common:words.application")}>
             <Link
               {...applicationLink(place, row.application.slug)}
               className={cn("hit-area self-start", textLink)}
@@ -141,7 +137,7 @@ export function ChainDrawer({
               {row.application.name}
             </Link>
           </Fact>
-          <Fact term={t("workflows:columns.trigger")}>
+          <Fact stacked term={t("workflows:columns.trigger")}>
             {row.listens ? (
               <span className="inline-flex items-center gap-1.5">
                 <Zap aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" />
@@ -157,7 +153,7 @@ export function ChainDrawer({
             )}
           </Fact>
           {heard && (
-            <Fact term={t("drawer.startedBy")}>
+            <Fact stacked term={t("drawer.startedBy")}>
               {heard.emitters.length === 0 ? (
                 <span className="text-muted-foreground">{t("drawer.startedOutside")}</span>
               ) : (
@@ -195,7 +191,7 @@ export function ChainDrawer({
             </Fact>
           )}
           {row.emits.length > 0 && (
-            <Fact term={t("drawer.emits")}>
+            <Fact stacked term={t("drawer.emits")}>
               {row.emits.map((name) => {
                 const listeners = eventOf(name)?.listeners ?? [];
                 // The workflows that wait for it: it unblocks them, in a chain of their own (J39).
@@ -238,7 +234,7 @@ export function ChainDrawer({
             </Fact>
           )}
           {row.waits.length > 0 && (
-            <Fact term={t("drawer.waits")}>
+            <Fact stacked term={t("drawer.waits")}>
               {row.waits.map((name) => {
                 const emitters = eventOf(name)?.emitters ?? [];
                 return (
@@ -275,43 +271,51 @@ export function ChainDrawer({
             </Fact>
           )}
           {(row.disabled || row.late) && (
-            <Fact term={t("common:fields.state")}>
+            <Fact stacked term={t("common:fields.state")}>
               {row.disabled && <span>{t("workflows:state.disabled")}</span>}
               {row.late && <span className="text-status-waiting">{t("workflows:state.late")}</span>}
             </Fact>
           )}
-          <Fact
-            term={
-              read?.recent ? t("drawer.runsOf", { hours: read.recent.hours }) : t("common:nav.runs")
-            }
-          >
-            {read ? (
+          <Fact term={recent ? t("drawer.runsOf", { hours: recent.hours }) : t("common:nav.runs")}>
+            {read || recent ? (
               <span className="flex flex-wrap gap-1.5">
-                {read.recent && (
+                {recent && (
                   <span className="rounded-full border px-2 py-0.5 text-xs">
-                    {t("drawer.started", { count: read.recent.runs })}
+                    {t("drawer.started", { count: startedOf(recent) })}
                   </span>
                 )}
-                <span className="rounded-full border px-2 py-0.5 text-xs">
-                  {t("drawer.active", { count: active })}
-                </span>
-                {read.recent && (
+                {read && (
+                  <span className="rounded-full border px-2 py-0.5 text-xs">
+                    {t("drawer.active", { count: active })}
+                  </span>
+                )}
+                {recent?.calls && (
                   <span
                     className={cn(
                       "rounded-full border px-2 py-0.5 text-xs",
-                      read.recent.failed > 0 && STATUS_TEXT.failed,
+                      recent.calls.refused > 0 && STATUS_TEXT.waiting,
                     )}
                   >
-                    {t("drawer.failures", { count: read.recent.failed })}
+                    {t("drawer.refusals", { count: recent.calls.refused })}
+                  </span>
+                )}
+                {recent && (
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-xs",
+                      row.failed > 0 && STATUS_TEXT.failed,
+                    )}
+                  >
+                    {t("drawer.failures", { count: row.failed })}
                   </span>
                 )}
               </span>
             ) : (
               <span className="text-muted-foreground">{t("drawer.unread")}</span>
             )}
-            {read?.lastFailedAt && (
+            {row.lastFailedAt && (
               <span className="text-xs text-muted-foreground">
-                {t("drawer.lastFailure")} <Time value={read.lastFailedAt} />
+                {t("drawer.lastFailure")} <Time value={row.lastFailedAt} />
               </span>
             )}
           </Fact>

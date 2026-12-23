@@ -37,6 +37,8 @@ export function hostCheck(allowed: readonly string[]) {
     response.writeHead(403, { "content-type": "application/json; charset=utf-8" }).end(
       JSON.stringify({
         statusCode: 403,
+        // A code like those of `refuse` (refusals.ts): this runs before Nest, so it is written by hand.
+        problem: "host_not_allowed",
         message: "This API answers on localhost, an IP address, or a name of ALLOWED_HOSTS",
       }),
     );

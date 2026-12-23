@@ -10,7 +10,7 @@ import type {
 import { RELATIONS_REVISION } from "#src/components/database/relations";
 import { i18n } from "#src/i18n/i18n";
 import type { EnvironmentPlace } from "#src/lib/links";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 // What deleting rows does to the rows of other tables that point at them (gardening test of
 // 2026-12-13, J10): counted before the deletion is confirmed, and said by what the key declares.

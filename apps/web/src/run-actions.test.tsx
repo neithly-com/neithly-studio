@@ -11,7 +11,7 @@ import {
   getReadEnvironmentStepMockHandler,
 } from "#src/api/generated/api.msw";
 import type { AdminRun, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
-import { actionFailure, actionsOf, confirmationOf, stillStopping } from "#src/lib/run-actions";
+import { actionFailure, actionsOf, confirmationOf, stillStopping } from "#src/lib/runs/run-actions";
 import {
   health,
   MAIN_API,
@@ -177,7 +177,8 @@ describe("the actions on a run", () => {
     await expect.poll(() => sent).toEqual([{ method: "POST", path: `/runs/${RUN}/retry` }]);
   });
 
-  it("says in French why the project refused, and offers to send the action again", async () => {
+  // Sent again, it would be refused again (test of 2026-12-16): only a relaunch gets past it.
+  it("says in French why the project refused a retry, and offers to relaunch the run", async () => {
     runAs("failed");
     answers = {
       retry: {
@@ -197,7 +198,13 @@ describe("the actions on a run", () => {
     await expect.element(dialog.getByRole("alert")).toMatchTextContent(/a déjà traité son échec/);
     await expect
       .element(dialog.getByRole("button", { name: "Réessayer de nouveau" }))
+      .not.toBeInTheDocument();
+    await dialog.getByRole("button", { name: "Relancer avec la même entrée" }).click();
+    // It does again what the run did: asked before it is sent.
+    await expect
+      .element(screen.getByText(/^Relancer ce run avec la même entrée dans/))
       .toBeVisible();
+    await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
     expect(sent).toHaveLength(1);
   });
 
@@ -384,10 +391,10 @@ describe("cutting a workflow", () => {
     const workflow = (slug: string) => `/projects/boutique/environments/local/workflows/${slug}`;
     const screen = await renderApp(workflow("fulfill-order"));
 
-    await screen.getByRole("button", { name: "Couper" }).click();
+    await screen.getByRole("button", { name: "Suspendre" }).click();
     const dialog = screen.getByRole("alertdialog");
     await expect.element(dialog.getByText(/ne seront pas rattrapées/)).toBeVisible();
-    await dialog.getByRole("button", { name: "Couper" }).click();
+    await dialog.getByRole("button", { name: "Suspendre" }).click();
     await expect
       .poll(() => sent)
       .toEqual([
@@ -449,7 +456,7 @@ describe("the rules of the actions", () => {
     ],
     [
       "The workflow fulfill-order is disabled",
-      "fulfill-order est coupé : réactivez-le avant de le relancer.",
+      "fulfill-order est suspendu : réactivez-le avant de le relancer.",
     ],
     ["No run of a workflow of this app with this id", "API principale n'a pas ce run."],
   ])("says « %s » in French", (message, said) => {

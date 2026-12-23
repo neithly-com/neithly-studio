@@ -1,16 +1,19 @@
+import { callerless } from "./caller-checks";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
 import { placeOf, withoutExtension } from "./places";
 import { readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
-import { capturedRoutes } from "./routes";
+import { capturedRoutes, unservedRoutes } from "./routes";
 import { said, type Said } from "./say";
 import type {
   IndexedElement,
   IndexedEvent,
   IndexedFile,
+  IndexedFunction,
   IndexedWorkflow,
+  NodeCall,
   Problem,
   ProjectIndex,
 } from "./types";
@@ -82,6 +85,48 @@ export function declarationGaps(workflow: IndexedWorkflow): DeclarationGap[] {
   });
 }
 
+/**
+ * What a block is told of the steps whose code is in another file, as `checks.ts` tells it of those
+ * written in the workflow: an HTTP call or `attempts` in a function, an HTTP call in a node.
+ */
+function blockProblems(workflow: IndexedWorkflow, elements: readonly IndexedElement[]) {
+  const callsService = (call: NodeCall, path: string) =>
+    elements.some(
+      (element) =>
+        element.kind === "node" &&
+        element.http === true &&
+        ((element.extension === call.extension && element.slug === call.node) ||
+          element.calledAs?.some(
+            (each) =>
+              each.app === appOf(path) &&
+              each.object === call.calls?.object &&
+              each.function === call.calls?.function,
+          )),
+    );
+  return (workflow.blockCalls ?? []).flatMap((call): Problem[] => {
+    const problem = (code: string, key: "problem.httpInBlock" | "problem.attemptsInBlock") => ({
+      severity: "warning" as const,
+      code,
+      ...said(key, { step: call.step }),
+      path: workflow.path,
+      at: call.at,
+    });
+    const place = call.function && placeOf(workflow.path, call.function.reference);
+    const owner = elements.find(
+      (element): element is IndexedFunction =>
+        element.kind === "function" && place !== undefined && placeOfElement(element) === place,
+    );
+    const step = owner?.steps.find(({ method }) => method === call.function?.method);
+    const http = call.node
+      ? callsService(call.node, workflow.path)
+      : step?.http === true || step?.nodes?.some((node) => callsService(node, owner!.path));
+    return [
+      ...(http ? [problem("http-in-transaction", "problem.httpInBlock")] : []),
+      ...(step?.retried ? [problem("attempts-in-transaction", "problem.attemptsInBlock")] : []),
+    ];
+  });
+}
+
 /** The files of elements that clash, as a sentence lists them. */
 const filesOf = (group: readonly { path: string }[]) =>
   group.map((each) => nameOfFile(each.path)).join(", ");
@@ -109,10 +154,18 @@ export function combine(read: IndexedFile[]): ProjectIndex {
     return modules ? { modules } : {};
   };
   // What only the project knows in an outline: events given by their definition, function slugs.
-  const elements = found.map((element) => {
+  const nodeFunctions = read.flatMap((file) => file.nodeFunctions ?? []);
+  const known = found.map((element) => {
+    if (element.kind !== "node") return element;
+    const calledAs = nodeFunctions
+      .filter((each) => each.extension === element.extension && each.node === element.slug)
+      .map(({ app, object, function: name }) => ({ app, object, function: name }));
+    return calledAs.length > 0 ? { ...element, calledAs } : element;
+  });
+  const elements = known.map((element) => {
     if (element.kind === "function") return { ...element, ...providing(element) };
     if (element.kind !== "workflow") return element;
-    const resolved = resolveWorkflow(element, found);
+    const resolved = resolveWorkflow(element, known);
     return { ...resolved, trigger: { ...resolved.trigger }, ...providing(element) };
   });
   const problems: Problem[] = read.flatMap((file) => file.problems);
@@ -211,8 +264,22 @@ export function combine(read: IndexedFile[]): ProjectIndex {
       .flatMap((workflow) => turnProblems(workflow, elements)),
   );
 
+  problems.push(...workflows.flatMap((workflow) => blockProblems(workflow, elements)));
+  problems.push(...callerless(workflows));
   problems.push(...columnsGoneForOldVersions(elements));
-  problems.push(...capturedRoutes(read.flatMap((file) => file.routes ?? [])));
+  const routes = read.flatMap((file) => file.routes ?? []);
+  problems.push(...capturedRoutes(routes));
+  // An old version starts no run, and keeps the route it had.
+  // An application with a path written as code may serve a route under it: it is not judged.
+  const unjudged = new Set(read.flatMap((file) => (file.unreadRoute ? [appOf(file.path)] : [])));
+  problems.push(
+    ...unservedRoutes(
+      workflows.filter(
+        (workflow) => !KEPT_VERSION.test(workflow.path) && !unjudged.has(appOf(workflow.path)),
+      ),
+      routes,
+    ),
+  );
   return { elements, problems };
 }
 
@@ -272,7 +339,14 @@ export function withDrafts<Element extends KnownElement & { modules?: string[] }
     return modules.length > 0 ? { modules } : {};
   };
   const kept = elements.filter((element) => !touched.has(element.path));
-  const read = drafts.flatMap((file) => file.elements);
+  // A node read again from its draft is called as on the branch: another file says it.
+  const calledAs = new Map(elements.map((element) => [element.path, element.calledAs]));
+  const read = drafts
+    .flatMap((file) => file.elements)
+    .map((element) => {
+      const names = element.kind === "node" ? calledAs.get(element.path) : undefined;
+      return names ? { ...element, calledAs: [...names] } : element;
+    });
   const found: readonly KnownElement[] = [...kept, ...read];
   const events = new Map(
     found.flatMap((element) => {

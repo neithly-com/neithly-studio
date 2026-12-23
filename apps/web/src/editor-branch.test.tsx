@@ -212,7 +212,7 @@ describe("the test mode button of the editor", () => {
     const screen = await renderApp(`${editor}?branch=main&path=README.md`);
 
     await expect
-      .element(screen.getByRole("link", { name: "Tester" }))
+      .element(screen.getByRole("link", { name: "Ouvrir le mode test" }))
       .toHaveAttribute("href", "/projects/boutique/editor?branch=main&path=README.md&test=true");
     await screen.unmount();
 

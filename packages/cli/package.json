@@ -1,0 +1,34 @@
+{
+  "name": "@repo/cli",
+  "private": true,
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "bin": {
+    "neithly-studio": "./dist/neithly-studio.js",
+    "nocode": "./dist/neithly-studio.js"
+  },
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/element-index": "workspace:*",
+    "@repo/environment-reader": "workspace:*",
+    "@repo/extension-sdk": "workspace:*",
+    "@repo/extensions": "workspace:*",
+    "@repo/schemas": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@rspack/core": "catalog:",
+    "@types/node": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

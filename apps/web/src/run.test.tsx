@@ -92,7 +92,6 @@ describe("the page of a run", () => {
     await expect.element(screen.getByRole("heading", { name: "label", level: 2 })).toBeVisible();
     await expect.element(screen.getByText("Ce sur quoi elle a travaillé")).toBeVisible();
     await expect.element(screen.getByText(/carrier\.example\/labels"/).first()).toBeVisible();
-    await expect.element(screen.getByText("Son erreur")).toBeVisible();
     // In CodeMirror, not only in the coloured text shown while it loads.
     await expect
       .poll(
@@ -104,17 +103,19 @@ describe("the page of a run", () => {
       .element(screen.getByRole("textbox", { name: "Ce sur quoi elle a travaillé" }))
       .toBeVisible();
     await expect.element(screen.getByRole("textbox", { name: "Entrée" })).toBeVisible();
+    // Its error is drawn at once under the values, no tab to open.
+    await expect.element(screen.getByText("Son erreur")).toBeVisible();
   });
 
   it("shows what a step worked on and what it gave under two tabs, on what it gave first", async () => {
     worker.use(
       getReadEnvironmentStepMockHandler(({ params }) => ({
         ...step,
-        key: String(params.key),
+        key: params.key,
         status: "completed",
         error: null,
-        input: { step: String(params.key) },
-        output: { given: String(params.key) },
+        input: { step: params.key },
+        output: { given: params.key },
       })),
     );
     const screen = await renderApp(`${page}?step=reserve`);
@@ -137,7 +138,7 @@ describe("the page of a run", () => {
     expect(screen.getByText("Ce qu'elle a rendu").query()).toBeNull();
   });
 
-  it("opens a failed step on what it worked on, says it gave nothing, and keeps its error in sight", async () => {
+  it("opens a failed step on what it worked on, says it gave nothing, and draws its error under the tabs", async () => {
     const screen = await renderApp(page);
     const values = screen.getByRole("tablist", { name: "Valeurs de l'étape" });
 
@@ -146,6 +147,12 @@ describe("the page of a run", () => {
       .toHaveAttribute("aria-selected", "true");
     await values.getByRole("tab", { name: "Sortie" }).click();
     await expect.element(screen.getByText("Elle a échoué sans rien rendre.")).toBeVisible();
+    expect(
+      values
+        .getByRole("tab")
+        .elements()
+        .map((tab) => tab.textContent),
+    ).toEqual(["Entrée", "Sortie"]);
     await expect.element(screen.getByText("Son erreur")).toBeVisible();
   });
 
@@ -503,6 +510,43 @@ describe("the page of a run", () => {
       .toBeVisible();
   });
 
+  // It said « 1 essai » of a step a redeploy had cut, and nothing of the mail sent twice.
+  it("says a step was done again after the application stopped in it (L10)", async () => {
+    worker.use(
+      getReadEnvironmentRunMockHandler({
+        ...run,
+        steps: run.steps.map((step) =>
+          step.key === "label" ? { ...step, interruptions: 2 } : { ...step, interruptions: 0 },
+        ),
+      }),
+    );
+    const screen = await renderApp(page);
+    const rows = screen.getByRole("table", { name: "Étapes du run" }).getByRole("row");
+    const label = rows.filter({ hasText: "label" }).first();
+    await expect
+      .element(label.getByRole("cell").nth(1))
+      .toHaveTextContent("3Refaite 2 fois après un arrêt de l'application");
+    await expect
+      .element(
+        rows
+          .filter({ hasText: "reserve" })
+          .first()
+          .getByText(/Refaite/),
+      )
+      .not.toBeInTheDocument();
+
+    await label.click();
+    await expect
+      .element(
+        screen
+          .getByRole("region", { name: "label" })
+          .getByText(
+            "Refaite 2 fois : l'application s'est arrêtée avant la fin de l'étape. Un envoi ou un paiement déjà parti a pu partir de nouveau.",
+          ),
+      )
+      .toBeVisible();
+  });
+
   // A relaunch said « Déclenché par : un appel », and the run it came from said nothing of it
   // (test of 2026-12-13, J38).
   it("says the run a relaunch comes from, and the runs that relaunch it, each a link (J38)", async () => {
@@ -606,10 +650,10 @@ describe("the page of a run", () => {
     worker.use(
       getReadEnvironmentStepMockHandler(({ params }) => ({
         ...step,
-        key: String(params.key),
+        key: params.key,
         status: "completed",
         error: null,
-        input: { step: String(params.key), items: [1, 2, 3], address: { city: "Lyon" } },
+        input: { step: params.key, items: [1, 2, 3], address: { city: "Lyon" } },
       })),
     );
     const screen = await renderApp(`${page}?step=reserve`);
@@ -833,7 +877,7 @@ describe("the page of a run", () => {
     let asked = "";
     worker.use(
       getReadEnvironmentStepMockHandler(({ params }) => {
-        asked = String(params.key);
+        asked = params.key;
         return { ...step, key: "reserve", status: "completed", error: null, output: { count: 1 } };
       }),
     );
@@ -853,10 +897,10 @@ describe("the page of a run", () => {
         }
         return {
           ...step,
-          key: String(params.key),
+          key: params.key,
           status: "completed",
           error: null,
-          input: { step: String(params.key) },
+          input: { step: params.key },
         };
       }),
     );
@@ -873,7 +917,7 @@ describe("the page of a run", () => {
     expect(input()?.closest("[aria-busy]")).toBeNull();
   });
 
-  it("says the error of the run once, when it is that of the step shown", async () => {
+  it("draws the error of the run at once, under its input, even when it is that of the step shown", async () => {
     worker.use(
       getReadEnvironmentRunMockHandler({
         ...run,
@@ -886,12 +930,13 @@ describe("the page of a run", () => {
     );
     const screen = await renderApp(page);
 
-    await expect
-      .element(screen.getByText(/Erreur du run : la même que celle de l'étape/))
-      .toBeVisible();
-    expect(screen.getByRole("heading", { name: "Erreur du run" }).query()).toBeNull();
-    await screen.getByRole("button", { name: "L'afficher ici aussi" }).click();
-    await expect.element(screen.getByRole("heading", { name: "Erreur du run" })).toBeVisible();
+    const heading = screen.getByRole("heading", { name: "Erreur du run" });
+    await expect.element(heading).toBeVisible();
+    expect(screen.getByRole("button", { name: "L'afficher ici aussi" }).query()).toBeNull();
+    // Under the input, not beside it.
+    const input = screen.getByRole("textbox", { name: "Entrée" }).element().getBoundingClientRect();
+    const error = heading.element().getBoundingClientRect();
+    expect(error.top).toBeGreaterThanOrEqual(input.bottom);
   });
 
   it("says a run received no input, rather than show an editor of « null »", async () => {
@@ -940,6 +985,29 @@ describe("the page of a run", () => {
       .toBeVisible();
   });
 
+  it("says a sleep the test mode cut short, and how long it was planned for", async () => {
+    worker.use(
+      getReadEnvironmentStepMockHandler({
+        ...step,
+        kind: "sleep",
+        input: null,
+        output: null,
+        error: null,
+        startedAt: "2026-11-10T10:00:00.000Z",
+        plannedWakeAt: "2026-11-10T10:30:00.000Z",
+      }),
+    );
+    const screen = await renderApp(`${page}?step=label`);
+
+    await expect.element(screen.getByText("Écourtée par le mode test")).toBeVisible();
+    await expect
+      .element(screen.getByText("Durée prévue").element().nextElementSibling as HTMLElement)
+      .toMatchTextContent(/^30 min/);
+    await expect
+      .element(screen.getByText("Le journal n'a rien gardé d'autre de cette étape."))
+      .not.toBeInTheDocument();
+  });
+
   it("reads a run again while it is not finished", async () => {
     let reads = 0;
     worker.use(
@@ -985,7 +1053,7 @@ describe("the page of a run", () => {
         return run;
       }),
       getReadEnvironmentStepMockHandler(({ params }) => {
-        const key = String(params.key);
+        const key = params.key;
         asked.steps.push(key);
         // Each step as its summary in the run says it is, as the engine gives it.
         const summary = run.steps.find((candidate) => candidate.key === key);
@@ -1135,7 +1203,7 @@ describe("the page of a run", () => {
       ),
     );
     const screen = await renderApp(page);
-    const back = screen.getByRole("link", { name: "Revenir aux runs" });
+    const back = screen.getByRole("link", { name: "Voir les runs" });
 
     await expect.element(back, { timeout: 1500 }).toBeVisible();
     expect(back.element().getAttribute("href")).toBe(`/projects/boutique/environments/local/runs`);
@@ -1284,7 +1352,7 @@ describe("the timeline of a run", () => {
     worker.use(
       getReadEnvironmentRunMockHandler(({ params }) => ({
         ...run,
-        id: String(params.runId),
+        id: params.runId,
         workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
       })),
     );
@@ -1705,5 +1773,208 @@ describe("a run of an older version than its workflow's", () => {
     const current = await renderApp(page);
     await expect.poll(() => document.body.textContent).toContain("fulfill-order · v2");
     expect(current.getByText(/ancienne version/).elements()).toEqual([]);
+  });
+});
+
+describe("a run laid on its workflow (#559)", () => {
+  const OLD = "9".repeat(40);
+  const code = `import { Step } from "@repo/workflow";
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "fulfill-order", version: 1, trigger: { type: "event", event: "order.created" } })
+export class FulfillOrderWorkflowV1 {
+  async run() {
+    await this.reserve();
+    await this.label();
+    await this.ship();
+  }
+
+  @Step()
+  async reserve() {}
+
+  @Step({ attempts: 3 })
+  async label() {}
+
+  @Step()
+  async ship() {}
+}
+`;
+  const keptPath = "apps/api/src/orders/fulfill-order.v1.workflow.ts";
+  const sourceOf = (found: "commit" | "nowhere") => [
+    http.get("*/projects/:projectId/repository", () => HttpResponse.json(localRepository)),
+    http.get("*/projects/:projectId/repository/version-source", ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      expect(Object.fromEntries(query)).toEqual({
+        branch: "main",
+        slug: "fulfill-order",
+        version: "1",
+      });
+      return found === "nowhere"
+        ? HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 })
+        : HttpResponse.json({
+            branch: "main",
+            inHead: false,
+            path: keptPath,
+            commit: OLD,
+            content: code,
+          });
+    }),
+  ];
+
+  it("marks each step of its version on the stack: done, failed, not reached", async () => {
+    worker.use(...sourceOf("commit"));
+    const screen = await renderApp(`${page}?view=pile`);
+    const stack = screen.getByRole("list", { name: "Pile de fulfill-order v1" });
+
+    await expect.element(stack).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 2, name: /Code de la v1/ }))
+      .toHaveTextContent("Code de la v1 au commit 9999999 de main");
+    await expect
+      .element(stack.getByRole("button", { name: /reserve/ }).getByRole("img", { name: "Fait" }))
+      .toBeVisible();
+    await expect
+      .element(stack.getByRole("button", { name: /label/ }).getByRole("img", { name: "Échoué" }))
+      .toBeVisible();
+    await expect
+      .element(
+        stack.getByRole("button", { name: /ship/ }).getByRole("img", { name: "Pas atteint" }),
+      )
+      .toBeVisible();
+    // The step that failed is the one chosen, as in the timeline.
+    await expect
+      .element(stack.getByRole("button", { name: /label/ }))
+      .toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("says on a transaction block that failed that it was rolled back, in both views", async () => {
+    const block = `import { Step, transaction } from "@repo/workflow";
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "fulfill-order", version: 1, trigger: { type: "event", event: "order.created" } })
+export class FulfillOrderWorkflowV1 {
+  async run() {
+    await transaction("bill", async () => {
+      await this.invoice();
+    });
+  }
+
+  @Step()
+  async invoice() {}
+}
+`;
+    const failed = { ...run.steps[1]!, key: "bill", kind: "transaction" as const };
+    worker.use(
+      getReadEnvironmentRunMockHandler({
+        ...run,
+        steps: [failed, { ...run.steps[1]!, key: "bill.invoice" }],
+      }),
+      http.get("*/projects/:projectId/repository/version-source", () =>
+        HttpResponse.json({
+          branch: "main",
+          inHead: false,
+          path: keptPath,
+          commit: OLD,
+          content: block,
+        }),
+      ),
+      ...sourceOf("commit"),
+    );
+    for (const [view, role, name] of [
+      ["pile", "list", "Pile de fulfill-order v1"],
+      ["organigram", "group", "Organigramme de fulfill-order"],
+    ] as const) {
+      const screen = await renderApp(`${page}?view=${view}`);
+      const root = screen.getByRole(role, { name });
+      await expect.element(root).toBeVisible();
+      // The block itself, not the button that folds it, which is named after it too.
+      const header = browser.elementLocator(root.element().querySelector('[data-node="bill"]')!);
+      await expect.element(header.getByText("Annulée")).toBeVisible();
+      await expect.element(header.getByRole("img", { name: "Échoué" })).toBeVisible();
+      await screen.unmount();
+    }
+  });
+
+  it("chooses a step from the flowchart, as a row of the timeline does", async () => {
+    worker.use(...sourceOf("commit"));
+    const screen = await renderApp(`${page}?view=organigram`);
+    const chart = screen.getByRole("group", { name: "Organigramme de fulfill-order" });
+
+    await chart.getByRole("button", { name: /reserve/ }).click();
+
+    await expect
+      .element(chart.getByRole("button", { name: /reserve/ }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(screen.router.state.location.search).toEqual({ step: "reserve", view: "organigram" });
+    // A step the run never reached chooses nothing: it has no detail to show.
+    await chart.getByRole("button", { name: /ship/ }).click();
+    expect(screen.router.state.location.search).toEqual({ step: "reserve", view: "organigram" });
+  });
+
+  it("names a step by the node of the extension it runs, as the index of the branch does", async () => {
+    const at = { from: 0, to: 10, line: 1, endLine: 1 };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: OLD,
+          elements: [
+            {
+              kind: "node",
+              path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+              at,
+              extension: "neithly-com--basic-auth",
+              slug: "hash-password",
+              label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+              calledAs: [{ app: "api", object: "BasicAuth", function: "hashPassword" }],
+            },
+          ],
+          problems: [],
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/version-source", () =>
+        HttpResponse.json({
+          branch: "main",
+          inHead: false,
+          path: keptPath,
+          commit: OLD,
+          content: code
+            .replace("\n@Workflow", 'import { BasicAuth } from "#src/extensions";\n\n@Workflow')
+            .replace(
+              "async reserve() {}",
+              'async reserve() {\n    return BasicAuth.hashPassword({ password: "" });\n  }',
+            ),
+        }),
+      ),
+      ...sourceOf("commit"),
+    );
+    const screen = await renderApp(`${page}?view=pile`);
+    const stack = screen.getByRole("list", { name: "Pile de fulfill-order v1" });
+    await expect
+      .element(stack.getByRole("button", { name: /reserve.*Chiffrer un mot de passe/ }))
+      .toBeVisible();
+    await expect.element(stack.getByRole("button", { name: /label.*Étape de code/ })).toBeVisible();
+  });
+
+  it("goes from the timeline to the stack and back with the switch of the page", async () => {
+    worker.use(...sourceOf("commit"));
+    const screen = await renderApp(page);
+    const views = screen.getByRole("group", { name: "Vue du run" });
+
+    await views.getByRole("button", { name: "Pile" }).click();
+    await expect
+      .element(screen.getByRole("list", { name: "Pile de fulfill-order v1" }))
+      .toBeVisible();
+    await views.getByRole("button", { name: "Chronologie" }).click();
+    await expect.element(screen.getByRole("table", { name: "Étapes du run" })).toBeVisible();
+  });
+
+  it("says when no commit of the branch has the code of its version", async () => {
+    worker.use(...sourceOf("nowhere"));
+    const screen = await renderApp(`${page}?view=pile`);
+
+    await expect
+      .element(screen.getByText(/Aucun commit de la branche main n'a le code de la v1/))
+      .toBeVisible();
   });
 });

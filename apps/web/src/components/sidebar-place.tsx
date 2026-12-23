@@ -1,14 +1,15 @@
 import { Menu } from "@base-ui/react/menu";
-import { Link, type LinkProps, useMatch, useParams } from "@tanstack/react-router";
+import { Popover } from "@base-ui/react/popover";
+import { Link, type LinkProps, useLocation, useMatch, useParams } from "@tanstack/react-router";
 import {
   Activity,
   AppWindow,
   Check,
   ChevronsUpDown,
   CodeXml,
+  Unplug,
   Database,
   FolderOpen,
-  GitPullRequest,
   Layers,
   LayoutDashboard,
   List,
@@ -20,19 +21,23 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
+import { OUTAGE_LOOK, useDeploying } from "#src/components/environment-outage";
+import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
-import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
+import { useWriteProject } from "#src/components/project-writes";
+import { CutText } from "#src/components/ui/cut-text";
+import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
-import { accentOf, PLACE_ICON } from "#src/lib/appearance";
-import { byGroup } from "#src/lib/application-groups";
-import { useApplicationsRead } from "#src/lib/applications-read";
-import { defaultEnvironmentOf } from "#src/lib/environment";
+import { byGroup, filedBy } from "#src/lib/application-groups";
+import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
+import { defaultEnvironmentOf, outageKindOf, outageOf, outageWord } from "#src/lib/environment";
 import {
   applicationLink,
   databaseLink,
@@ -45,7 +50,6 @@ import {
   newProjectLink,
   overviewLink,
   placeOf,
-  mergeRequestsLink,
   projectEditorLink,
   projectLink,
   projectSettingsLink,
@@ -54,9 +58,12 @@ import {
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
-import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs";
-import { rememberPlace } from "#src/lib/test-mode";
+import { useCanCreateProjects, useCanWrite } from "#src/lib/rights";
+import { failuresOf } from "#src/lib/runs/calls";
+import { PROBLEM } from "#src/lib/runs/runs";
+import { rememberPlace } from "#src/lib/runs/test-mode";
 import { useNow } from "#src/lib/time";
+import { accentOf, PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 /** The page the viewer is on: a stronger shade, and a heavier weight, in both themes. */
@@ -80,24 +87,43 @@ export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
 /**
  * The project and the environment the sidebar is about: those of the page, else the last ones
  * visited, else the first project and its Dev. A page with no environment keeps the one visited
- * last.
+ * last, but the list of the projects, which is about none of them: the project is left there. So is
+ * New project, and Extensions unless its link names one (`?project=`). A page of a project that is
+ * not there (`unknown`) is about none either.
  */
 export function useSidebarPlace() {
   const projects = useListProjects();
   const slugs = useParams({ strict: false }) as { project?: string; environment?: string };
   const last = usePreference((preferences) => preferences.lastPlace);
+  const onList = useMatch({ from: "/", shouldThrow: false }) !== undefined;
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const asked = useLocation({
+    select: (location) => (location.search as { project?: string }).project,
+  });
+  // A page of the platform, none of a project's: New project is about none; the extensions are
+  // about the one their link names (`?project=`), else none.
+  const onNew = pathname.startsWith("/projects/new");
+  const onExtensions = pathname.startsWith("/extensions");
+  const wanted = slugs.project ?? (onExtensions ? asked : undefined);
+  const aboutNone = onList || onNew || (onExtensions && asked === undefined);
   const list = projects.data?.projects ?? [];
+  const unknown =
+    projects.data !== undefined &&
+    wanted !== undefined &&
+    !list.some((candidate) => candidate.slug === wanted || candidate.id === wanted);
   const project =
-    list.find((candidate) => candidate.slug === slugs.project) ??
-    list.find((candidate) => candidate.slug === last?.project) ??
-    list[0];
+    aboutNone || unknown
+      ? undefined
+      : (list.find((candidate) => candidate.slug === wanted) ??
+        list.find((candidate) => candidate.slug === last?.project) ??
+        list[0]);
   const environment =
     project?.environments.find((candidate) => candidate.slug === slugs.environment) ??
     (last?.project === project?.slug
       ? project?.environments.find((candidate) => candidate.slug === last?.environment)
       : undefined) ??
     (project && defaultEnvironmentOf(project));
-  return { list, project, environment };
+  return { list, project, environment, unknown };
 }
 
 /**
@@ -106,11 +132,19 @@ export function useSidebarPlace() {
  */
 export function SidebarPlace({ rail }: { rail: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
-  const { list, project, environment } = useSidebarPlace();
+  const { list, project, environment, unknown } = useSidebarPlace();
   // Its applications are its folders apps/*: read again as its pages open.
   useApplicationsRead(project?.id);
-  if (!project) {
+  if (unknown) {
     return null;
+  }
+  if (!project) {
+    // On the list of the projects, the menu alone: to open one, as from any page.
+    return list.length > 0 ? (
+      <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
+        <ProjectPicker projects={list} rail={rail} />
+      </div>
+    ) : null;
   }
   return (
     <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
@@ -120,12 +154,6 @@ export function SidebarPlace({ rail }: { rail: boolean }) {
         exact
         icon={<FolderOpen aria-hidden />}
         label={t("common:nav.project")}
-        rail={rail}
-      />
-      <PlaceLink
-        link={mergeRequestsLink(project.slug)}
-        icon={<GitPullRequest aria-hidden />}
-        label={t("common:nav.mergeRequests")}
         rail={rail}
       />
       <PlaceLink
@@ -181,17 +209,41 @@ export function PlaceLink({
   );
 }
 
+/** How many projects the menu of the sidebar lists: the others are one link away, in the list. */
+const RECENT_PROJECTS = 5;
+
+/**
+ * The projects the menu lists: those opened last in this browser, the latest first; with fewer
+ * than five opened, the others fill it in the order of the list.
+ */
+export function recentProjects(projects: Project[], opened: Record<string, string>) {
+  const when = (project: Project) => Date.parse(opened[project.id] ?? "") || 0;
+  return projects.toSorted((a, b) => when(b) - when(a)).slice(0, RECENT_PROJECTS);
+}
+
+/** A project, on the environment last worked in there when it still has it, else its page. */
+function projectPlaceLink(project: Project, environment: string | undefined) {
+  const found = project.environments.find((candidate) => candidate.slug === environment);
+  return found ? overviewLink(placeOf(project, found)) : projectLink(project.slug);
+}
+
 /** The project of the sidebar, and a menu to go to another one, to all of them, or to a new one. */
 function ProjectPicker({
   project,
   projects,
   rail,
 }: {
-  project: Project;
+  /** None on the list of the projects, where no project is the current one. */
+  project?: Project;
   projects: Project[];
   rail: boolean;
 }) {
+  const canCreate = useCanCreateProjects();
   const { t } = useTranslation("shell");
+  const name = project?.name ?? t("place.chooseProject");
+  const opened = usePreference((preferences) => preferences.opened);
+  const environments = usePreference((preferences) => preferences.lastEnvironments);
+  const recent = recentProjects(projects, opened);
   return (
     <MenuRoot>
       <Menu.Trigger
@@ -201,38 +253,64 @@ function ProjectPicker({
           rail ? RAIL_ITEM : "w-full px-2 py-1.5 text-left",
         )}
       >
-        <ProjectMark project={project} />
+        {project ? (
+          <ProjectMark project={project} />
+        ) : (
+          <FolderOpen aria-hidden className="text-muted-foreground" />
+        )}
         {/* Cut in a narrow sidebar: whole in its tooltip. */}
-        <span title={project.name} className={cn("min-w-0 flex-1 truncate", rail && "sr-only")}>
-          {project.name}
-        </span>
+        <CutText
+          title={name}
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            !project && "text-muted-foreground",
+            rail && "sr-only",
+          )}
+        >
+          {name}
+        </CutText>
         {!rail && <ChevronsUpDown aria-hidden className="text-muted-foreground" />}
       </Menu.Trigger>
       <MenuPopup className="w-60">
-        {projects.map((item) => (
-          <Menu.Item
-            key={item.id}
-            className={menuItem}
-            render={<Link {...projectLink(item.slug)} />}
-          >
-            <ProjectMark project={item} />
-            <span title={item.name} className="min-w-0 flex-1 truncate">
-              {item.name}
-            </span>
-            {item.id === project.id && (
-              <Check aria-label={t("place.currentProject")} className="size-4" />
+        {/* Those of no group first, then each group under its name, as the home page files them. */}
+        {filedBy(recent, (item) => item.group ?? null).map(({ key, items }) => (
+          <Menu.Group key={key ?? ""}>
+            {key !== null && (
+              <Menu.GroupLabel
+                title={key}
+                className="mt-1 truncate px-2 pt-1 text-xs text-muted-foreground"
+              >
+                {key}
+              </Menu.GroupLabel>
             )}
-          </Menu.Item>
+            {items.map((item) => (
+              <Menu.Item
+                key={item.id}
+                className={menuItem}
+                render={<Link {...projectPlaceLink(item, environments[item.slug])} />}
+              >
+                <ProjectMark project={item} />
+                <CutText title={item.name} className="min-w-0 flex-1 truncate">
+                  {item.name}
+                </CutText>
+                {item.id === project?.id && (
+                  <Check aria-label={t("place.currentProject")} className="size-4" />
+                )}
+              </Menu.Item>
+            ))}
+          </Menu.Group>
         ))}
         <Menu.Separator className="my-1 h-px bg-border" />
         <Menu.Item className={menuItem} render={<Link {...homeLink()} />}>
           <List aria-hidden className="size-4" />
           {t("place.allProjects")}
         </Menu.Item>
-        <Menu.Item className={menuItem} render={<Link {...newProjectLink()} />}>
-          <Plus aria-hidden className="size-4" />
-          {t("place.newProject")}
-        </Menu.Item>
+        {canCreate && (
+          <Menu.Item className={menuItem} render={<Link {...newProjectLink()} />}>
+            <Plus aria-hidden className="size-4" />
+            {t("place.newProject")}
+          </Menu.Item>
+        )}
       </MenuPopup>
     </MenuRoot>
   );
@@ -293,12 +371,12 @@ function EnvironmentPicker({
       >
         <EnvironmentIcon environment={environment} />
         {/* Cut in a narrow sidebar: whole in its tooltip. */}
-        <span
+        <CutText
           title={environment.name}
           className={cn("min-w-0 flex-1 truncate text-foreground", rail && "sr-only")}
         >
           {environment.name}
-        </span>
+        </CutText>
         {!rail && <ChevronsUpDown aria-hidden className="text-muted-foreground" />}
       </Menu.Trigger>
       <MenuPopup className="w-60">
@@ -314,9 +392,9 @@ function EnvironmentPicker({
             <span className={cn("flex [&_svg]:size-4", accentOf(item)?.text)}>
               <EnvironmentIcon environment={item} />
             </span>
-            <span title={item.name} className="min-w-0 flex-1 truncate">
+            <CutText title={item.name} className="min-w-0 flex-1 truncate">
               {item.name}
-            </span>
+            </CutText>
             {item.id === environment.id && (
               <Check aria-label={t("place.currentEnvironment")} className="size-4" />
             )}
@@ -343,6 +421,22 @@ function EnvironmentGroup({
   const { t } = useTranslation(["shell", "common", "projects"]);
   const place = placeOf(project, environment);
   const health = useEnvironmentHealth(place);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.isError && outageOf(health.data, false) !== undefined,
+  );
+  // Without a repository, no folder to make: its applications come with it, as in the settings.
+  const read = useApplicationsRead(project.id).data;
+  const canWrite = useCanWrite();
+  const canCreate = canWrite && read !== undefined && read.problem !== "no_repository";
+  const [creating, setCreating] = useState(false);
+  const write = useWriteProject();
+  // An application whose folder is gone was removed, or is on its way out: the settings still
+  // list it, to be deleted, but there is nothing left to open (#460). One to come is shown.
+  const shown = project.applications.filter(
+    (application) => application.upcoming || application.missingSince === null,
+  );
   return (
     <>
       {rail ? (
@@ -399,11 +493,10 @@ function EnvironmentGroup({
       <PlaceLink
         link={environmentSettingsLink(place)}
         icon={<SlidersHorizontal aria-hidden />}
-        label={t("common:nav.settings")}
-        name={t("projects:matrix.settingsOf", { name: environment.name })}
+        label={t("common:nav.environmentSettings")}
         rail={rail}
       />
-      {project.applications.length > 0 && (
+      {shown.length > 0 && (
         <>
           {!rail && (
             <p className="mt-3 px-2 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase">
@@ -411,15 +504,19 @@ function EnvironmentGroup({
             </p>
           )}
           {/* Those on their own, then each group under its name. */}
-          {byGroup(project.applications).map(({ group, applications }) => (
+          {byGroup(shown).map(({ group, applications }) => (
             <div key={group ?? ""} className="flex flex-col gap-0.5">
               {group !== null &&
                 (rail ? (
                   <Separator className="my-1" />
                 ) : (
-                  <p className="mt-2 truncate px-2 text-xs text-muted-foreground" title={group}>
+                  <CutText
+                    as="p"
+                    className="mt-2 truncate px-2 text-xs text-muted-foreground"
+                    title={group}
+                  >
                     {group}
-                  </p>
+                  </CutText>
                 ))}
               <ul
                 aria-label={
@@ -429,22 +526,55 @@ function EnvironmentGroup({
                 }
                 className="flex flex-col gap-0.5"
               >
-                {applications.map((application) => (
-                  <ApplicationRow
-                    key={application.id}
-                    application={application}
-                    place={place}
-                    environment={environment}
-                    health={health.data}
-                    failed={health.isError}
-                    rail={rail}
-                  />
-                ))}
+                {applications.map((application) => {
+                  const deployment = environment.deployments.find(
+                    (item) => item.applicationId === application.id,
+                  );
+                  return deployment && !deployment.connected ? (
+                    <NotConnectedRow
+                      key={application.id}
+                      projectId={project.id}
+                      application={application}
+                      environment={environment}
+                      url={deployment.url}
+                      rail={rail}
+                    />
+                  ) : (
+                    <ApplicationRow
+                      key={application.id}
+                      application={application}
+                      place={place}
+                      environment={environment}
+                      health={health.data}
+                      failed={health.isError}
+                      deploying={deploying}
+                      rail={rail}
+                    />
+                  );
+                })}
               </ul>
             </div>
           ))}
         </>
       )}
+      {canCreate && (
+        <Tooltip content={rail ? t("projects:applications.new") : undefined}>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className={cn(ROW, rail ? RAIL_ITEM : "px-2 py-1.5", "mt-1 text-muted-foreground")}
+          >
+            <Plus aria-hidden />
+            <span className={cn(rail && "sr-only")}>{t("projects:applications.new")}</span>
+          </button>
+        </Tooltip>
+      )}
+      <NewApplicationDialog
+        project={project}
+        open={creating}
+        onOpenChange={setCreating}
+        write={write}
+      />
     </>
   );
 }
@@ -452,7 +582,7 @@ function EnvironmentGroup({
 /** What a state of an application looks like: the tone of its icon, the disc over it, its words. */
 export type ApplicationLook = {
   tone: string;
-  disc: "key" | "cross" | "bang" | "question" | "dots" | null;
+  disc: "key" | "cross" | "bang" | "warn" | "spin" | "question" | "dots" | null;
   words: string;
   short: string;
 };
@@ -462,6 +592,7 @@ export function lookOf(
   deployed: boolean,
   health: EnvironmentHealth["applications"][number] | undefined,
   failed: boolean,
+  deploying = false,
 ): ApplicationLook {
   if (!deployed) {
     return {
@@ -496,15 +627,19 @@ export function lookOf(
       short: i18n.t("shell:application.up"),
     };
   }
-  const words = PROBLEM[health.state];
-  const short = PROBLEM_SHORT[health.state];
-  if (health.state === "refused") {
-    return { tone: "text-status-waiting", disc: "key", words, short };
-  }
-  if (health.state === "unreachable" || health.state === "blocked") {
-    return { tone: "text-status-failed", disc: "cross", words, short };
-  }
-  return { tone: "text-status-failed", disc: "bang", words, short };
+  const kind = deploying ? "deploying" : outageKindOf(health.state);
+  const short = outageWord(kind);
+  // The sentence says why; the badge and the cell say the word of the state alone.
+  const words = deploying ? short : PROBLEM[health.state];
+  const disc =
+    kind === "deploying"
+      ? "spin"
+      : kind === "offline"
+        ? "cross"
+        : health.state === "refused"
+          ? "key"
+          : "warn";
+  return { tone: OUTAGE_LOOK[kind].tone, disc, words, short };
 }
 
 /** The glyph over the icon of an application in a state: drawn, of 10 px, on a disc. */
@@ -519,11 +654,13 @@ export function StateDisc({
     return null;
   }
   const fill =
-    disc === "key" || disc === "question"
+    disc === "key" || disc === "question" || disc === "warn"
       ? "fill-status-waiting"
-      : disc === "dots"
-        ? "fill-muted-foreground"
-        : "fill-status-failed";
+      : disc === "spin"
+        ? "fill-status-running"
+        : disc === "dots"
+          ? "fill-muted-foreground"
+          : "fill-status-failed";
   return (
     <svg
       aria-hidden
@@ -539,7 +676,7 @@ export function StateDisc({
           </>
         )}
         {disc === "cross" && <path d="M3.4 3.4 L6.6 6.6 M6.6 3.4 L3.4 6.6" />}
-        {disc === "bang" && (
+        {(disc === "bang" || disc === "warn") && (
           <>
             <path d="M5 2.6 V5.6" />
             <circle cx="5" cy="7.6" r="0.75" className="fill-[#0d1014] stroke-none" />
@@ -567,6 +704,7 @@ function ApplicationRow({
   environment,
   health,
   failed,
+  deploying,
   rail,
 }: {
   application: Project["applications"][number];
@@ -574,6 +712,7 @@ function ApplicationRow({
   environment: Environment;
   health: EnvironmentHealth | undefined;
   failed: boolean;
+  deploying: boolean;
   rail: boolean;
 }) {
   const { t } = useTranslation(["shell", "common"]);
@@ -581,8 +720,8 @@ function ApplicationRow({
     (deployment) => deployment.applicationId === application.id,
   );
   const mine = health?.applications.find((item) => item.applicationId === application.id);
-  const look = lookOf(deployed, mine, failed);
-  const failures = failed ? 0 : (mine?.figures?.recent?.failed ?? 0);
+  const look = lookOf(deployed, mine, failed, deploying);
+  const failures = failed ? 0 : failuresOf(mine?.figures?.recent);
   const now = useNow();
   const last = mine?.figures?.lastFailedAt;
   // An incident is under way for an hour after the last failure: then its badge is filled.
@@ -623,9 +762,9 @@ function ApplicationRow({
           <StateDisc disc={look.disc} className="ring-2 ring-sidebar" />
         </span>
         <span className={cn("flex min-w-0 flex-1 flex-col", rail && "sr-only")}>
-          <span title={application.name} className="truncate">
+          <CutText title={application.name} className="truncate">
             {application.name}
-          </span>
+          </CutText>
           {/* A touch screen has no tooltip: why it does not answer, under its name. */}
           {look.disc !== null && (
             <span
@@ -655,6 +794,86 @@ function ApplicationRow({
           </span>
         )}
       </Link>
+    </li>
+  );
+}
+
+/**
+ * An application deployed where the tool does not reach it (ADR 0033): no console to open, so its
+ * row opens its facts instead, its kind, its address, the branch and the environment.
+ */
+function NotConnectedRow({
+  projectId,
+  application,
+  environment,
+  url,
+  rail,
+}: {
+  projectId: string;
+  application: Project["applications"][number];
+  environment: Environment;
+  url: string;
+  rail: boolean;
+}) {
+  const { t } = useTranslation(["shell", "common"]);
+  const frameworkOf = useFrameworkOf(projectId);
+  const Icon = application.type === "web" ? AppWindow : Server;
+  const said = t("application.notConnectedIn", { environment: environment.name });
+  const facts = [
+    {
+      term: t("application.facts.kind"),
+      value: frameworkOf(application.id) ?? (application.type === "web" ? "Web" : "API"),
+    },
+    { term: t("application.facts.address"), value: url, mono: true },
+    {
+      term: t("application.facts.branch"),
+      value: environment.branch ?? t("application.facts.noBranch"),
+      mono: environment.branch !== null,
+    },
+    { term: t("application.facts.environment"), value: environment.name },
+  ];
+  return (
+    <li>
+      <PopoverRoot>
+        <Popover.Trigger
+          title={`${application.name} · ${said}`}
+          className={cn(
+            ROW,
+            "w-full text-left text-sm text-foreground",
+            rail ? RAIL_ITEM : "px-2 py-1",
+          )}
+        >
+          <span aria-hidden className="relative flex size-4 shrink-0 items-center justify-center">
+            <Icon className="size-4 text-muted-foreground" />
+          </span>
+          <span className={cn("min-w-0 flex-1 truncate", rail && "sr-only")}>
+            {application.name}
+          </span>
+          <span className="sr-only">{said}</span>
+          {!rail && <Unplug aria-hidden className="text-muted-foreground" />}
+        </Popover.Trigger>
+        <PopoverPopup
+          label={application.name}
+          className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3 text-xs"
+        >
+          <p className="font-medium text-foreground">{application.name}</p>
+          <p className="text-muted-foreground">{t("application.notConnectedHint")}</p>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+            {facts.map((fact) => (
+              <div key={fact.term} className="contents">
+                <dt className="text-muted-foreground">{fact.term}</dt>
+                <CutText
+                  as="dd"
+                  title={fact.value}
+                  className={cn("truncate", fact.mono && "font-mono")}
+                >
+                  {fact.value}
+                </CutText>
+              </div>
+            ))}
+          </dl>
+        </PopoverPopup>
+      </PopoverRoot>
     </li>
   );
 }

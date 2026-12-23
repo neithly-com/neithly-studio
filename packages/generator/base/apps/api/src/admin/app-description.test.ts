@@ -103,6 +103,18 @@ describe("the description of an app", () => {
     ]);
   });
 
+  it("says when a scheduled workflow starts, in UTC when its code gives no time zone", () => {
+    const { workflows } = described([
+      [workflow("nightly", 1, { type: "cron", schedule: "0 6 * * *" }), {}],
+      [workflow("paris", 1, { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" }), {}],
+    ]);
+
+    expect(workflows.map((item) => item.versions[0]?.trigger)).toEqual([
+      { type: "cron", schedule: "0 6 * * *", timezone: "UTC" },
+      { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+    ]);
+  });
+
   it("lists workflows, emissions, waits and events once each, in the order of their names", () => {
     const { workflows, events } = describeApp(IDENTITY, {
       descriptions: new Map([

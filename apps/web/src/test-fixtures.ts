@@ -1,4 +1,4 @@
-import type { EnvironmentState } from "@repo/schemas";
+import type { EnvironmentState, SessionState } from "@repo/schemas";
 
 import type {
   AdminEngine,
@@ -35,6 +35,10 @@ export const project: Project = {
   description: "",
   tags: [],
   group: null,
+  banner: null,
+  bannerImageAt: null,
+  iconImageAt: null,
+  lastOpened: null,
   createdAt: "2026-11-10T09:00:00.000Z",
   applications: [
     {
@@ -63,6 +67,7 @@ export const project: Project = {
         {
           applicationId: MAIN_API,
           url: "http://localhost:3000",
+          connected: true,
           keySetAt: "2026-11-10T09:00:00.000Z",
         },
       ],
@@ -82,6 +87,7 @@ export const project: Project = {
         {
           applicationId: MAIN_API,
           url: "https://api.boutique.example",
+          connected: true,
           keySetAt: "2026-11-10T09:01:00.000Z",
         },
       ],
@@ -186,6 +192,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "checkHealth",
       module: null,
       system: false,
+      signedIn: false,
       summary: null,
       description: null,
       parameters: [],
@@ -198,6 +205,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "payOrder",
       module: "orders",
       system: false,
+      signedIn: false,
       summary: "Payer une commande",
       description: "Encaisse le **paiement** de la commande.",
       parameters: [
@@ -513,3 +521,33 @@ export const linkedRepository: Repository = {
   },
   fetchedAt: "2026-11-15T09:05:00.000Z",
 };
+
+/** The session of the tests: a tool with accounts, signed in as its admin. */
+export const signedIn = {
+  accounts: true,
+  account: {
+    id: "00000000-0000-7000-8000-000000000001",
+    email: "ada@example.com",
+    name: "Ada Lovelace",
+    role: "admin",
+    avatarUrl: null,
+    hasPassword: true,
+  },
+} satisfies SessionState;
+
+/** A project whose Local is deployed by the tool, as Dev is: its applications listen on its server. */
+export const onTheTool = (of: Project): Project => ({
+  ...of,
+  environments: of.environments.map((environment) =>
+    environment.id === LOCAL
+      ? {
+          ...environment,
+          deployedByTool: true,
+          deployments: environment.deployments.map((deployment, index) => ({
+            ...deployment,
+            url: `http://127.0.0.1:${4100 + index}`,
+          })),
+        }
+      : environment,
+  ),
+});

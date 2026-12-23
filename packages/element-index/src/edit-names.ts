@@ -115,18 +115,30 @@ export function prefixOf(node: KeyedNode) {
   return base.endsWith(node.key) ? base.slice(0, base.length - node.key.length) : base;
 }
 
-/**
- * The block of keys a part written at `offset` would be in: that of the innermost group around
- * it, or `run` itself. A `try`, an `if` or a loop opens none: their parts keep the keys of theirs.
- */
-export function prefixAt(workflow: WorkflowIn, offset: number) {
+/** The innermost part of `kinds` whose block holds `offset`; none in `run` itself. */
+function blockAt(workflow: WorkflowIn, offset: number, ...kinds: KeyedNode["kind"][]) {
   let inner: KeyedNode | undefined;
   walkOutline(workflow.indexed.outline, (node) => {
-    if (node.kind !== "group" || !(node.at.from < offset && offset < node.at.to)) return;
+    if (!("key" in node) || !kinds.includes(node.kind)) return;
+    if (!(node.at.from < offset && offset < node.at.to)) return;
     if (!inner || node.at.from >= inner.at.from) inner = node;
   });
+  return inner;
+}
+
+/**
+ * The block of keys a part written at `offset` would be in: that of the innermost group or
+ * transaction around it, or `run` itself. A `try`, an `if` or a loop opens none: their parts keep
+ * the keys of theirs.
+ */
+export function prefixAt(workflow: WorkflowIn, offset: number) {
+  const inner = blockAt(workflow, offset, "group", "transaction");
   return inner ? `${inner.fullKey}.` : "";
 }
+
+/** The transaction a part written at `offset` would be in, however deep; none outside of any. */
+export const transactionAt = (workflow: WorkflowIn, offset: number) =>
+  blockAt(workflow, offset, "transaction");
 
 /**
  * A new key must not be that of another part of the same block of keys (`prefixes`, one for

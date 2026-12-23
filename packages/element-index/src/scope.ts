@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { CALLER, CALLER_TYPE, takesCaller } from "./caller-type";
 import {
   argumentsOf,
   awaited,
@@ -35,6 +36,21 @@ import { calleeOf, pathOf } from "./workflow";
  */
 export function namesAt(text: string, offset: number, call?: number): ScopeName[] {
   return reachableAt(sourceOf(text), offset, call);
+}
+
+/**
+ * The name a new condition tests, among the names in scope at a place: the input of the workflow
+ * when the code has it there, else the first name in scope (the result of a step, a loop
+ * variable), never one only passed to a step or declared at the top of the file. `input` when
+ * none is known: what `run` takes. A name no code declares fails the checks with TS2304.
+ */
+export function startingName(names: readonly ScopeName[]): string {
+  return (
+    (
+      names.find((name) => name.origin === "input" && !name.passed) ??
+      names.find((name) => name.origin !== "module" && !name.passed)
+    )?.name ?? "input"
+  );
 }
 
 /** {@link namesAt} on a file already read: the names in scope, then those that can be passed. */
@@ -143,7 +159,7 @@ type Add = (
 ) => void;
 
 /** The type a node is annotated with, as {@link ScopeName} gives it: `string`. */
-const typed = (annotation: SyntaxNode | undefined, source: Source) =>
+const typed = (annotation: SyntaxNode | undefined, source: Source): { type?: string } =>
   annotation ? { type: source.of(annotation).replace(/^:\s*/, "") } : {};
 
 /** `run: async (ctx, input) => …` or `async run(ctx, input) {}` in `defineWorkflow({ … })`. */
@@ -177,8 +193,9 @@ function parameters(fn: SyntaxNode, source: Source, add: Add, input: number) {
     if (parameter.name === "VariableDefinition") {
       const annotation =
         parameter.nextSibling?.name === "TypeAnnotation" ? parameter.nextSibling : undefined;
-      add(source.of(parameter), origin, parameter.from, {
-        ...typed(annotation, source),
+      const { type } = typed(annotation, source);
+      add(source.of(parameter), type === CALLER_TYPE ? "user" : origin, parameter.from, {
+        ...(type === undefined ? {} : { type }),
         // The whole input: its fields are `input.<field>`.
         ...(origin === "input" ? { whole: true as const } : {}),
       });
@@ -331,8 +348,8 @@ function originOf(value: SyntaxNode | undefined, source: Source): ScopeName["ori
 
 /**
  * A name a step can be given at its call: its type as its parameter takes it (none: it cannot be
- * given one), whether its method already has that name (`conflict`), and whether it is the input
- * `run` does not take yet (`missing`).
+ * given one), whether its method already has that name (`conflict`), and whether it is the input or
+ * the signed-in user `run` does not take yet (`missing`).
  */
 export interface Passable extends ScopeName {
   passAs?: string;
@@ -379,7 +396,7 @@ export function callsOfStep(body: SyntaxNode, name: string, source: Source) {
 /**
  * What a value at `offset` can be given that it does not see (J13): in a step written as a
  * method, what `run` has at `call` (the start of the call of that step); in a workflow class,
- * the input of `run` when it takes none and the file declares its type `Input`, as « Nouveau
+ * the signed-in user its class says it can take, when `run` does not take it yet, and the input of `run` when it takes none and the file declares its type `Input`, as « Nouveau
  * workflow » writes it (`run` takes its input once a value reads it: unused, the lint of the app
  * warns of it).
  */
@@ -388,12 +405,12 @@ export function passableAt(source: Source, offset: number, call?: number): Passa
   if (!place) return [];
   const { method, run, body, name, className } = place;
   const list = run.getChild("ParamList");
-  const takesNone = !list || !children(list).some((parameter) => BINDS.has(parameter.name));
+  const taken = list ? children(list).filter((node) => BINDS.has(node.name)).length : 0;
   const declaresInput = topDeclarations(source).some(
     ({ declared, names }) => TYPE_DECLARATIONS.has(declared.name) && names.includes("Input"),
   );
   const input: Passable[] =
-    takesNone && declaresInput
+    taken === 0 && declaresInput
       ? [
           {
             name: "input",
@@ -405,8 +422,22 @@ export function passableAt(source: Source, offset: number, call?: number): Passa
           },
         ]
       : [];
+  const user: Passable[] =
+    taken < 2 && body.parent && takesCaller(body.parent, source)
+      ? [
+          {
+            name: CALLER,
+            origin: "user",
+            type: CALLER_TYPE,
+            passAs: CALLER_TYPE,
+            missing: true,
+          },
+        ]
+      : [];
+  const given = [...input, ...user];
   if (method.from === run.from) {
-    return scopeAt(source, offset).some((known) => known.name === "input") ? [] : input;
+    const here = new Set(scopeAt(source, offset).map((known) => known.name));
+    return given.filter(({ name }) => !here.has(name));
   }
   if (call === undefined || name === undefined || call < run.from || call > run.to) return [];
   const called = callsOfStep(body, name, source).find((node) => node.from === call);
@@ -424,7 +455,7 @@ export function passableAt(source: Source, offset: number, call?: number): Passa
       ...(own.has(known.name) ? { conflict: true as const } : {}),
     });
   }
-  const missing = input.filter((name) => !found.some((known) => known.name === name.name));
+  const missing = given.filter((name) => !found.some((known) => known.name === name.name));
   return [
     ...missing.map((name) => (own.has(name.name) ? { ...name, conflict: true as const } : name)),
     ...found,

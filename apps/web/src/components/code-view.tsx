@@ -24,11 +24,12 @@ import { useTranslation } from "react-i18next";
 import type { EditorHandle } from "#src/components/code-view-editor";
 import { CopyButton } from "#src/components/copy-button";
 import { highlightJson } from "#src/components/json-preview";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
-import { copyAndAnnounce } from "#src/lib/clipboard";
 import { sizeOf } from "#src/lib/format";
-import { usePhone } from "#src/lib/media";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 // The editor comes with the first value shown, in a chunk of its own.
@@ -126,13 +127,14 @@ export function CodeView({
         <Braces aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-1 flex-col @xl:flex-row @xl:items-baseline @xl:gap-2">
           {/* Cut on the narrowest phones (320 px): whole in its tooltip. */}
-          <h3
+          <CutText
+            as="h3"
             id={titleId}
             title={typeof title === "string" ? title : undefined}
             className="truncate text-xs font-medium"
           >
             {title}
-          </h3>
+          </CutText>
           <span className="truncate font-mono text-[0.7rem] text-muted-foreground">
             {t("lines", { count: lines })} · {sizeOf(size)}
           </span>
@@ -215,9 +217,9 @@ export function CodeView({
       {/* The path under the caret, once the reader has placed it: « $ » alone says nothing. */}
       {path !== "$" && (
         <div className="flex items-center gap-2 border-t py-0.5 pr-1.5 pl-3 text-[0.7rem] text-muted-foreground">
-          <span className="min-w-0 truncate font-mono" title={t("path")}>
+          <CutText className="min-w-0 truncate font-mono" title={t("path")}>
             {path}
-          </span>
+          </CutText>
           <CopyButton value={path} label={t("copyPath")} className="ml-auto" />
         </div>
       )}

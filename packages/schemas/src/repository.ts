@@ -64,6 +64,8 @@ export const remoteSchema = z.object({
   url: remoteUrlSchema,
   /** None for a public repository read without a token (it cannot be pushed to). */
   token: repositoryTokenSchema.optional(),
+  /** The CI to add to the code pushed to this empty remote. */
+  ci: z.enum(["github", "gitlab"]).optional(),
 });
 
 /**
@@ -118,6 +120,21 @@ const branchCommitSchema = z.object({
   subject: z.string(),
 });
 
+/** The branch whose protection at the host is asked. */
+export const branchProtectionQuerySchema = z.object({ branch: branchNameSchema });
+
+/**
+ * Whether a branch is protected by its host, asked of its API (#570, ADR 0057). `unknown`: the host
+ * answered, but not what was asked (its token lacks the right, the repository is not visible);
+ * `unsupported`: a host whose protection the tool does not read; `no_remote`: no remote to ask.
+ */
+export const branchProtectionSchema = z.object({
+  branch: z.string(),
+  state: z.enum(["protected", "unprotected", "unknown", "unsupported", "no_remote"]),
+  /** Why it is `unknown`, in a few words. */
+  reason: z.string().optional(),
+});
+
 /** What deleting a branch would take with it, read before it is asked for. */
 export const branchDeletionSchema = z.object({
   branch: z.string(),
@@ -126,8 +143,6 @@ export const branchDeletionSchema = z.object({
   commits: z.object({ total: z.int(), items: z.array(branchCommitSchema) }),
   /** The drafts kept on it: they stay, as those of any branch that is gone (ADR 0019). */
   drafts: z.int(),
-  /** The open merge requests it is the source or the target of: to merge or close first. */
-  requests: z.array(z.int()),
 });
 
 /**
@@ -148,7 +163,8 @@ export const MAX_COMMIT_PATTERN = 200;
 
 const compiles = (pattern: string) => {
   try {
-    new RegExp(pattern, "u");
+    // Built only for the error it throws on a pattern that does not read.
+    void new RegExp(pattern, "u");
     return true;
   } catch {
     return false;
@@ -238,6 +254,34 @@ export const repositorySchema = z.object({
     .object({ defaultBranch: z.string(), branches: z.array(repositoryBranchSchema) })
     .nullable(),
 });
+
+/**
+ * Whether the remote answers with the token kept: `auth`, it refuses it; `unreachable`, it does
+ * not answer; `failed`, another refusal. Asked of the remote when the page asks it, never kept.
+ */
+export const repositoryConnectionSchema = z.object({
+  state: z.enum(["connected", "auth", "unreachable", "failed"]),
+  checkedAt: datetime,
+});
+
+export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
+
+/** Commits by their sha, full or abbreviated, at most 20, separated by commas. */
+export const commitDatesQuerySchema = z.object({
+  shas: z
+    .string()
+    .max(20 * 41)
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(
+      z
+        .array(z.string().regex(/^[0-9a-f]{7,40}$/))
+        .min(1)
+        .max(20),
+    ),
+});
+
+/** When each commit the repository has was made, by its full sha; the others are left out. */
+export const commitDatesSchema = z.object({ dates: z.record(z.string(), datetime) });
 
 /** A folder or a file on a branch: the root is the empty path. */
 export const repositoryPathQuerySchema = z.object({
@@ -343,14 +387,13 @@ export const REPOSITORY_PROBLEMS = [
   "default_branch",
   /** An environment runs the branch: it changes branch first. */
   "branch_of_environment",
-  /** An open merge request starts from the branch, or leads to it. */
-  "branch_in_request",
   /** The branch has commits no other branch has: deleted only when told so. */
   "branch_not_merged",
   /** The history of the migrations is not as the tool knows it: it repairs none of it. */
   "migrations_unreadable",
   /** The migrations that block Dev are not those asked to go, or a deploy may be applying them. */
   "migrations_changed",
+  "fix_refused",
   /** An environment the tool does not deploy may have applied a migration asked to go. */
   "migrations_elsewhere",
   /** The title of a commit does not follow the convention of the project. */
@@ -369,27 +412,12 @@ export const REPOSITORY_PROBLEMS = [
   "up_to_date",
   /** The remote refused a push: a protected branch, a hook. */
   "remote_refused",
+  /** The token may not write the workflow files of GitHub Actions. */
+  "remote_workflows",
   /** The migration of the last change of the tables of the source is being written: wait for it. */
   "migration_writing",
   /** It could not be written, and the target is the branch of a protected environment. */
   "migration_unwritten",
-  /** A merge request open already brings this source into this target. */
-  "merge_request_exists",
-  /** The merge request is merged or closed. */
-  "merge_request_closed",
-  /** The merge is from before the tool kept the commits it was made on: what it brought is lost. */
-  "merge_not_kept",
-  /**
-   * The host refused the token its requests: a token that may push but not open or merge them, a
-   * limit of calls reached, a repository it does not show to this token.
-   */
-  "host_forbidden",
-  /** The host refused to open or merge a request: its message, as it gave it. */
-  "host_refused",
-  /** The host has no target branch: a request into it waits until it is made. */
-  "target_absent",
-  /** A request from a branch of another repository (a fork): the tool has not its branch. */
-  "fork_request",
   /** The formatter cannot read the code: `said` is why, in its own words. */
   "unformatted",
   /** Code nested too deep for the formatter. */
@@ -464,6 +492,9 @@ export const formatFileSchema = z.object({
 
 export const formattedFileSchema = z.object({ content: z.string() });
 
+/** A name of the database an answer to drizzle-kit may hold: HINT_NAME of the executor. */
+const sqlNameSchema = z.string().regex(/^[A-Za-z0-9_]{1,63}$/);
+
 /**
  * How a draft holds its file: `utf-8`, its text, or `base64`, the bytes of a binary file (an
  * image replaced in the editor), as many as a text holds at most.
@@ -493,6 +524,16 @@ const previousDraftSchema = datetime.nullable().optional();
 /** A tab of the console, as it names itself to the drafts it saves. */
 export const draftEditorSchema = z.string().min(1).max(64);
 
+/**
+ * A column the tool renamed in the file of a table, by its names in the database: what drizzle-kit
+ * asks when one goes and another comes (gardening test of 2026-12-15, L4).
+ */
+export const columnRenameSchema = z.object({
+  table: sqlNameSchema,
+  from: sqlNameSchema,
+  to: sqlNameSchema,
+});
+
 export const saveDraftSchema = z
   .object({
     branch: branchNameSchema,
@@ -508,10 +549,18 @@ export const saveDraftSchema = z
     baseSha: objectIdSchema.nullable(),
     previous: previousDraftSchema,
     /**
+     * The text of the draft it was typed over (`previous`), for the server to merge with what was
+     * saved since, as git does, instead of refusing the save (ADR 0034). A text file only; with
+     * none, a draft saved since still refuses the save.
+     */
+    ancestor: z.string().max(MAX_BASE64_LENGTH).optional(),
+    /**
      * The tab it is typed in, an id the console makes for each one: another tab that opens the
      * file is told it is being edited elsewhere (ADR 0019).
      */
     savedBy: draftEditorSchema.optional(),
+    /** The columns renamed since the last save: the draft keeps them with those before. */
+    renames: z.array(columnRenameSchema).max(200).default([]),
   })
   .superRefine((draft, context) => {
     if (draft.content === null) return;
@@ -528,11 +577,20 @@ export const saveDraftSchema = z
   });
 
 /**
- * The most drafts saved together: what creating an element writes (its file, its module, its
- * controller). The API reads their body under the limit of one draft (`MAX_BODY`): together they
- * hold what one long draft does, far more than the files of an element; a longer body gets 413.
+ * The most drafts saved together: an element writes a few, a module those of the controllers it
+ * takes over, an assistant the files of one change. Their size is bounded apart: the API reads
+ * their body under the limit of one draft (`MAX_BODY`), and a longer body gets 413.
  */
-export const MAX_DRAFTS_TOGETHER = 3;
+export const MAX_DRAFTS_TOGETHER = 50;
+
+/** A piece of a project (ADR 0025) to add to a branch: the database, the workflow engine, or the signed-in users (ADR 0069). */
+export const addPieceSchema = z.object({
+  branch: branchNameSchema,
+  piece: z.enum(["database", "engine", "users"]),
+});
+
+/** The files whose drafts add it; none where the branch has it. */
+export const addedPieceSchema = z.object({ files: z.array(z.string()) });
 
 /**
  * Drafts saved together, all or none: a new element and the files that list it. A draft with no
@@ -683,6 +741,15 @@ export const draftSchema = z.object({
   updatedAt: datetime,
   /** The tab whose typing saved it last; null when something else wrote it. */
   savedBy: z.string().nullable(),
+  /**
+   * The person who typed that save, told by the read of a draft alone; null when nobody typed it,
+   * or their account is gone.
+   */
+  savedByName: z.string().nullable().optional(),
+  /** Whether that person is the one reading: two accounts may bear one name. */
+  savedByMe: z.boolean().optional(),
+  /** The columns renamed in it, told to drizzle-kit once it is committed. */
+  renames: z.array(columnRenameSchema),
 });
 
 /**
@@ -762,14 +829,6 @@ export const commitDraftsSchema = z.object({
     .trim()
     .min(1, { error: () => say("commit.message") })
     .max(10_000, { error: () => say("common.maxCharacters", { max: "10 000" }) }),
-  author: z.object({
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: () => say("commit.author") })
-      .max(200),
-    email: z.email({ error: () => say("common.email") }).max(320),
-  }),
   /** The drafts to commit, by path: the others stay. */
   paths: z
     .array(repositoryPathSchema)
@@ -854,6 +913,7 @@ export const JOB_STEPS = [
   "checkout",
   "install",
   "checks",
+  "tests",
   "build",
   "database",
   "migrate",
@@ -896,10 +956,7 @@ export const MIGRATION_KINDS = [
  * kind has. The names an answer may hold only: it reaches drizzle-kit as an argument through a
  * shell.
  */
-const schemaEntitySchema = z
-  .array(z.string().regex(/^[A-Za-z0-9_]{1,63}$/))
-  .min(1)
-  .max(3);
+const schemaEntitySchema = z.array(sqlNameSchema).min(1).max(3);
 
 /** One answer to drizzle-kit: the new thing is the old one renamed, or a new one. */
 export const migrationHintSchema = z.discriminatedUnion("type", [
@@ -937,8 +994,10 @@ export const MIGRATION_WARNING_KINDS = [
   "type_change",
   "drop_column",
   "drop_table",
+  "drop_schema",
   "add_check",
   "add_unique",
+  "rows_rewritten",
 ] as const;
 
 /** One of them, in a migration file of the branch: its table, and its column but for a table. */
@@ -958,7 +1017,7 @@ export const migrationWarningSchema = z.object({
  */
 export const jobSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["checks", "dev", "migrations", "lockfile"]),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]),
   branch: z.string(),
   /** The commit it checks; null until it is read. */
   commit: z.string().nullable(),
@@ -976,6 +1035,11 @@ export const jobSchema = z.object({
   hints: z.array(migrationHintSchema).optional(),
   /** A migrations job drizzle-kit stopped on a rename it could not tell: what it asked. */
   questions: z.array(migrationQuestionSchema).optional(),
+  /**
+   * The last migrations job of a branch, which wrote none: its migration came since, by a merge or a
+   * push from elsewhere. What it asked is answered (test of 2026-12-16, Q1).
+   */
+  settled: z.literal(true).optional(),
   /** A migrations job that committed a migration: what its statements may do to the rows there. */
   warnings: z.array(migrationWarningSchema).optional(),
   /**
@@ -993,6 +1057,8 @@ export const devApplicationSchema = z.object({
   status: z.enum(["running", "restarting", "stopped"]),
   /** How many times it started again after a stop it did not ask for. */
   restarts: z.int(),
+  /** Its last stop was for the memory it took, over the most an application of Dev may (1 GB). */
+  stoppedFor: z.literal("memory").optional(),
   startedAt: datetime.nullable(),
   /** The end of what it wrote: its logs, its last start included. */
   output: z.string(),
@@ -1020,6 +1086,9 @@ export const deployDevSchema = z.object({ anyway: z.boolean().default(false) }).
 /** The latest jobs, the latest first: kept by the executor until it restarts. */
 export const jobsSchema = z.object({ jobs: z.array(jobSchema) });
 
+/** The tests of a branch, as they are committed (ADR 0042). */
+export const startTestsSchema = z.object({ branch: branchNameSchema });
+
 export const startChecksSchema = z.object({
   branch: branchNameSchema,
   /**
@@ -1027,6 +1096,76 @@ export const startChecksSchema = z.object({
    * (the owner, 2026-12-13). Not asked, or with no draft: the commit alone, as after a commit.
    */
   drafts: z.boolean().default(false),
+});
+
+/**
+ * What a person decides for a column Dev would refuse (ADR 0087). `value` fills the rows there
+ * (a column required); `optional` makes it optional, and empties the rows of a foreign key that
+ * name nothing; `undo` puts it back as the last version Dev ran had it.
+ */
+export const migrationFixSchema = z.discriminatedUnion("action", [
+  z.object({
+    table: z.string().min(1).max(63),
+    column: z.string().min(1).max(63),
+    action: z.literal("value"),
+    value: z.string().max(10_000),
+  }),
+  z.object({
+    table: z.string().min(1).max(63),
+    column: z.string().min(1).max(63),
+    action: z.literal("optional"),
+  }),
+  z.object({
+    table: z.string().min(1).max(63),
+    column: z.string().min(1).max(63),
+    action: z.literal("undo"),
+  }),
+]);
+
+/** Why Dev would refuse a column, and for how many rows. */
+export const migrationBlockerSchema = z.discriminatedUnion("kind", [
+  z.object({
+    /** `required`: no value on rows that are there; `reference`: a foreign key they break; `type`: values the new type cannot read. */
+    kind: z.enum(["required", "reference", "type"]),
+    /** The folder-file of the migration that asks for it. */
+    migration: z.string(),
+    table: z.string(),
+    column: z.string(),
+    /** Its type in Postgres: `text`, `integer`, `timestamp with time zone`… */
+    type: z.string(),
+    /** The values of the column when it is a list of values. */
+    choices: z.array(z.string()).optional(),
+    tableRows: z.number().int(),
+    rows: z.number().int(),
+  }),
+  /** Refused for a reason none of the fixes settles: only undoing the migration does. */
+  z.object({
+    kind: z.literal("other"),
+    migration: z.string(),
+    table: z.string().nullable(),
+    message: z.string(),
+  }),
+]);
+
+/**
+ * What Dev would refuse of the migrations it has not applied, tried on its rows in a transaction
+ * that is rolled back (ADR 0087). `untried`: it could not tell, and ran nothing.
+ */
+export const migrationTrialSchema = z.object({
+  /** The migrations Dev has not applied, by their folders. */
+  pending: z.array(z.string()),
+  /** The environment that may have applied one of them: they are not fixed then. */
+  heldBy: z.string().nullable(),
+  trial: z.discriminatedUnion("state", [
+    z.object({ state: z.literal("none") }),
+    z.object({ state: z.literal("passed") }),
+    z.object({ state: z.literal("blocked"), blockers: z.array(migrationBlockerSchema) }),
+    z.object({
+      state: z.literal("untried"),
+      reason: z.enum(["hand_written", "outside_transaction", "busy", "too_long"]),
+      migration: z.string(),
+    }),
+  ]),
 });
 
 /**
@@ -1046,6 +1185,13 @@ export const startMigrationsSchema = z.object({
    * Dev (`blockingMigrationsSchema`), as the person saw them.
    */
   remove: z.array(z.string().min(1).max(255)).min(1).max(1000).optional(),
+  /**
+   * Corrects the columns Dev would refuse (`migrationTrialSchema`), then writes the migration
+   * again: one fix for each column the trial found, as the person chose, or `undoAll`.
+   */
+  fix: z
+    .object({ fixes: z.array(migrationFixSchema).max(500), undoAll: z.boolean().default(false) })
+    .optional(),
 });
 
 /**
@@ -1076,20 +1222,14 @@ export const jobsQuerySchema = z.object({
 
 export type Job = z.infer<typeof jobSchema>;
 export type MigrationHint = z.infer<typeof migrationHintSchema>;
+export type ColumnRename = z.infer<typeof columnRenameSchema>;
 export type BlockingMigrations = z.infer<typeof blockingMigrationsSchema>;
+export type MigrationFix = z.infer<typeof migrationFixSchema>;
+export type MigrationBlocker = z.infer<typeof migrationBlockerSchema>;
+export type MigrationTrial = z.infer<typeof migrationTrialSchema>;
 export type DevState = z.infer<typeof devStateSchema>;
 
 /** A commit as the executor names it. */
-/** Who opens or merges: as the commits of the tool are signed, from the settings of the console. */
-const authorSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: () => say("common.author") })
-    .max(200),
-  email: z.email({ error: () => say("common.email") }).max(320),
-});
-
 /**
  * What merging a branch into another would do (ADR 0029): `fast_forward` (the target takes the
  * source's commit), `merge` (a merge commit), `conflicts` (in the files of `conflicts`),
@@ -1162,61 +1302,24 @@ export const migrationCheckSchema = z.object({
   message: z.string().optional(),
 });
 
-export const mergeRequestStateSchema = z.enum(["open", "merged", "closed"]);
-
-/** A merge request the tool keeps (ADR 0029): of a project without a remote, or a git server's. */
-export const mergeRequestSchema = z.object({
-  /** In its project, from 1. */
-  number: z.int(),
-  title: z.string(),
-  source: z.string(),
-  target: z.string(),
-  state: mergeRequestStateSchema,
-  author: z.object({ name: z.string(), email: z.string() }),
-  createdAt: datetime,
-  mergedAt: datetime.nullable(),
-  closedAt: datetime.nullable(),
-  /**
-   * Who merged it, and how its target moved; null until it is merged. `host`: merged by its host,
-   * by a button of its own, which may squash or rebase. A login there has no e-mail.
-   */
-  merge: z
-    .object({
-      by: z.object({ name: z.string(), email: z.string() }),
-      commit: z.string(),
-      method: z.enum(["fast_forward", "merge_commit", "created", "host"]),
-    })
-    .nullable(),
-  /** Its page at its host, for a request the host keeps. */
-  url: z.string().optional(),
-});
-
-/** The open ones first, then the others, each the newest first. */
-export const mergeRequestsSchema = z.object({ requests: z.array(mergeRequestSchema) });
-
-export const newMergeRequestSchema = z
-  .object({
-    title: z
-      .string()
-      .trim()
-      .min(1, { error: () => say("request.title") })
-      .max(200, { error: () => say("common.maxCharacters", { max: "200" }) }),
-    source: branchNameSchema,
-    target: branchNameSchema,
-    author: authorSchema,
-  })
-  .refine((request) => request.source !== request.target, {
-    error: () => say("request.sameBranch"),
-    path: ["target"],
-  });
-
 /**
  * A merge on the heads the page showed: if either branch moved since, it is refused and the page
  * reads them again. `target: null` makes an absent target.
  */
 export const mergeMergeRequestSchema = z.object({
   expected: z.object({ source: commitSha, target: commitSha.nullable() }),
-  author: authorSchema,
+});
+
+/** The two branches of a merge: what is merged and where (ADR 0048). */
+export const branchPairSchema = z.object({
+  source: branchNameSchema,
+  target: branchNameSchema,
+});
+
+/** A merge of `source` into `target`, done: the commit the target is at, and how it got there. */
+export const branchMergeSchema = z.object({
+  commit: z.string(),
+  method: z.enum(["fast_forward", "merge_commit", "created"]),
 });
 
 /** What a branch made of a file in conflict: `binary` is not text, or too large to show. */
@@ -1259,7 +1362,6 @@ export const mergeConflictSchema = z.object({
 /** The conflicts of a request settled, every one, on the heads the page showed. */
 export const resolveConflictsSchema = z.object({
   expected: z.object({ source: commitSha, target: commitSha }),
-  author: authorSchema,
   files: z
     .array(
       z.union([
@@ -1296,11 +1398,11 @@ export const toolCodeSchema = z.object({
   state: z.enum(["foreign", "up_to_date", "outdated"]),
   branch: z.string(),
   head: z.string(),
+  /** When the tool last wrote its code in the branch (its starter, or the update merged); null in a repository it did not write. */
+  since: datetime.nullable(),
   merge: z.object({ base: z.string(), update: z.string() }).nullable(),
   files: branchComparisonSchema.shape.files,
   conflicts: mergeConflictsSchema.shape.files,
-  /** An update of the branch that waits for its merge. */
-  request: z.int().nullable(),
 });
 
 const toolCodeMergeSchema = z.object({
@@ -1316,21 +1418,13 @@ export const toolCodeConflictQuerySchema = toolCodeMergeSchema.extend({
 
 /** The update of a branch, on the head the page showed, each file in conflict settled. */
 export const updateToolCodeSchema = toolCodeMergeSchema.extend({
-  author: authorSchema,
   files: z.array(resolveConflictsSchema.shape.files.element).max(1000),
 });
 
-/** The branch of the update and its request; or, with none, why it could not be opened. */
+/** The branch of the update, made at the commit given. */
 export const updatedToolCodeSchema = z.object({
   branch: z.string(),
   commit: z.string(),
-  request: z.int().nullable(),
-  refusal: repositoryErrorSchema.pick({ problem: true, said: true }).nullable(),
-});
-
-export const mergeRequestParamsSchema = z.object({
-  projectId: z.uuid(),
-  number: z.coerce.number().int().min(1).max(2_147_483_647),
 });
 
 export type ToolCode = z.infer<typeof toolCodeSchema>;
@@ -1338,5 +1432,5 @@ export type MergeConflicts = z.infer<typeof mergeConflictsSchema>;
 export type MergeConflict = z.infer<typeof mergeConflictSchema>;
 export type MigrationCheck = z.infer<typeof migrationCheckSchema>;
 export type BranchDeletion = z.infer<typeof branchDeletionSchema>;
+export type BranchProtection = z.infer<typeof branchProtectionSchema>;
 export type BranchComparison = z.infer<typeof branchComparisonSchema>;
-export type MergeRequest = z.infer<typeof mergeRequestSchema>;

@@ -25,7 +25,7 @@ const secrets: Secrets = {
 const users = {
   postgres: { uid: 999, gid: 999, home: "/var/lib/postgresql" },
   valkey: { uid: 1102, gid: 1102, home: "/nonexistent" },
-  nocode: { uid: 1100, gid: 1100, home: "/nonexistent" },
+  tool: { uid: 1100, gid: 1100, home: "/nonexistent" },
   caddy: { uid: 1101, gid: 1101, home: "/nonexistent" },
 };
 
@@ -59,16 +59,18 @@ describe("Postgres", () => {
     expect(sql).toContain(`\\set password '${secrets.appRwPassword}'`);
     expect(sql).toContain("PASSWORD :'password'");
     expect(sql).toContain("NOSUPERUSER NOCREATEDB NOCREATEROLE");
-    expect(sql).toContain("REVOKE ALL ON DATABASE nocode FROM PUBLIC");
+    expect(sql).toContain("REVOKE ALL ON DATABASE neithly_studio FROM PUBLIC");
     expect(sql).toContain("REVOKE ALL ON DATABASE postgres FROM PUBLIC");
     // The executor makes the roles and databases of Dev, with a role of its own.
     expect(sql).toContain(`\\set executor_password '${secrets.executorDatabasePassword}'`);
     expect(sql).toContain(
-      "ALTER ROLE nocode_executor WITH LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD :'executor_password'",
+      "ALTER ROLE neithly_studio_executor WITH LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD :'executor_password'",
     );
-    expect(sql).toContain("GRANT CONNECT ON DATABASE postgres TO nocode_executor");
+    expect(sql).toContain("GRANT CONNECT ON DATABASE postgres TO neithly_studio_executor");
     // Made only when missing.
-    expect(sql).toMatch(/SELECT 'CREATE DATABASE nocode OWNER app_rw' WHERE NOT EXISTS .*\\gexec/);
+    expect(sql).toMatch(
+      /SELECT 'CREATE DATABASE neithly_studio OWNER app_rw' WHERE NOT EXISTS .*\\gexec/,
+    );
 
     const postgres = service("postgres");
     expect(postgres.args.join(" ")).not.toContain(secrets.appRwPassword);
@@ -104,7 +106,7 @@ describe("Valkey", () => {
   it("has no default user, the API's and the executor's by a hash of their passwords", () => {
     const acl = valkeyAcl(undefined, passwords);
     expect(acl).toBe(
-      `user default off resetpass -@all\nuser nocode on #${hash} ~* &* +@all\n${executorLine}\n`,
+      `user default off resetpass -@all\nuser neithly_studio on #${hash} ~* &* +@all\n${executorLine}\n`,
     );
     expect(acl).not.toContain(secrets.valkeyPassword);
     expect(acl).not.toContain(secrets.executorValkeyPassword);
@@ -113,14 +115,14 @@ describe("Valkey", () => {
   it("keeps the other users, and sets its own again", () => {
     const existing = [
       "user default on nopass ~* &* +@all",
-      "user nocode on #old ~* &* +@all",
+      "user neithly_studio on #old ~* &* +@all",
       "user executor on #old ~* +@all",
       "user p_0f8b3c1e on #abc ~p_0f8b3c1e:* resetchannels -@all +@read",
       "",
     ].join("\n");
     expect(valkeyAcl(existing, passwords).split("\n")).toEqual([
       "user default off resetpass -@all",
-      `user nocode on #${hash} ~* &* +@all`,
+      `user neithly_studio on #${hash} ~* &* +@all`,
       executorLine,
       "user p_0f8b3c1e on #abc ~p_0f8b3c1e:* resetchannels -@all +@read",
       "",
@@ -141,15 +143,16 @@ describe("services", () => {
 
   it("give the API its database, Valkey and its secrets, on this machine", () => {
     const { env, user } = service("api");
-    expect(user).toEqual(users.nocode);
+    expect(user).toEqual(users.tool);
     expect(env).toMatchObject({
       NODE_ENV: "production",
       HOST: "127.0.0.1",
       PORT: "3000",
-      DATABASE_URL: `postgres://app_rw:${secrets.appRwPassword}@127.0.0.1:5432/nocode`,
-      VALKEY_URL: `redis://nocode:${secrets.valkeyPassword}@127.0.0.1:6379/0`,
+      DATABASE_URL: `postgres://app_rw:${secrets.appRwPassword}@127.0.0.1:5432/neithly_studio`,
+      VALKEY_URL: `redis://neithly_studio:${secrets.valkeyPassword}@127.0.0.1:6379/0`,
       ENVIRONMENT_KEYS_SECRET: secrets.environmentKeysSecret,
       EXECUTOR_URL: "http://127.0.0.1:3200",
+      EXTENSIONS_DIR: "/data/extensions",
       EXECUTOR_SECRET: secrets.executorSecret,
     });
   });
@@ -162,8 +165,10 @@ describe("services", () => {
       HOST: "127.0.0.1",
       PORT: "3200",
       WORKSPACES_DIR: "/data/workspaces",
+      TOOLCHAINS_DIR: "/data/toolchains",
+      EXTENSIONS_DIR: "/data/extensions",
       EXECUTOR_SECRET: secrets.executorSecret,
-      DEV_DATABASE_URL: `postgres://nocode_executor:${secrets.executorDatabasePassword}@127.0.0.1:5432/postgres`,
+      DEV_DATABASE_URL: `postgres://neithly_studio_executor:${secrets.executorDatabasePassword}@127.0.0.1:5432/postgres`,
       DEV_VALKEY_URL: `redis://executor:${secrets.executorValkeyPassword}@127.0.0.1:6379`,
     });
     const values = Object.values(env).join(" ");
@@ -200,11 +205,61 @@ describe("services", () => {
     expect(siteAddress({ SITE_ADDRESS: "  " })).toBe(":80");
     expect(service("api").env.ALLOWED_HOSTS).toBe(":80");
     expect(
-      service("api", { SITE_ADDRESS: "outil.example.com", ALLOWED_HOSTS: "nocode.tail1234.ts.net" })
-        .env.ALLOWED_HOSTS,
-    ).toBe("outil.example.com,nocode.tail1234.ts.net");
+      service("api", {
+        SITE_ADDRESS: "outil.example.com",
+        ALLOWED_HOSTS: "neithly-studio.tail1234.ts.net",
+      }).env.ALLOWED_HOSTS,
+    ).toBe("outil.example.com,neithly-studio.tail1234.ts.net");
     expect(service("api", { ENVIRONMENT_ADDRESSES: "public" }).env.ENVIRONMENT_ADDRESSES).toBe(
       "public",
     );
+  });
+
+  it("give the API the updater and its secret, to it alone (ADR 0046)", () => {
+    const updater = {
+      UPDATER_URL: "http://neithly-studio-updater:3300",
+      UPDATER_SECRET: "a".repeat(20),
+    };
+    expect(service("api", updater).env).toMatchObject(updater);
+    expect(service("api").env).not.toHaveProperty("UPDATER_SECRET");
+    expect(service("executor", updater).env).not.toHaveProperty("UPDATER_SECRET");
+  });
+
+  it("give the API what the image is, and the settings of its check, to it alone", () => {
+    const image = {
+      TOOL_VERSION: "v2026.12.20",
+      TOOL_COMMIT: "a".repeat(40),
+      TOOL_CHANNEL: "main",
+      UPDATE_CHECK: "off",
+      UPDATE_CHANNEL: "staging",
+    };
+    expect(service("api", image).env).toMatchObject(image);
+    expect(service("api").env).not.toHaveProperty("TOOL_COMMIT");
+    expect(service("executor", image).env).not.toHaveProperty("TOOL_COMMIT");
+  });
+});
+
+describe("an instance made before the rename to Neithly Studio", () => {
+  it("renames its database and the executor's role before making any, only where needed", () => {
+    const sql = bootstrapSql(secrets);
+    const OLD_rename = "ALTER DATABASE nocode RENAME TO neithly_studio";
+    const OLD_role = "ALTER ROLE nocode_executor RENAME TO neithly_studio_executor";
+    expect(sql.indexOf(OLD_rename)).toBeGreaterThan(-1);
+    expect(sql.indexOf(OLD_rename)).toBeLessThan(sql.indexOf("CREATE DATABASE"));
+    expect(sql.indexOf(OLD_role)).toBeLessThan(sql.indexOf("CREATE ROLE neithly_studio_executor"));
+    const OLD_guard = "WHERE datname = 'nocode') AND NOT EXISTS";
+    expect(sql).toContain(OLD_guard);
+    const OLD_decoy = "CREATE DATABASE nocode ALLOW_CONNECTIONS false";
+    expect(sql.indexOf(OLD_decoy)).toBeGreaterThan(sql.indexOf(OLD_rename));
+  });
+
+  it("drops the Valkey user of the old name, and keeps those of the projects", () => {
+    const OLD_line = "user nocode on #old ~* &* +@all";
+    const acl = valkeyAcl(`${OLD_line}\nuser p_shop on #x ~p_shop:* +@all\n`, {
+      api: "a",
+      executor: "e",
+    });
+    expect(acl).not.toContain(OLD_line);
+    expect(acl).toContain("user p_shop on #x");
   });
 });

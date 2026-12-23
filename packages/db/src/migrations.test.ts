@@ -61,6 +61,18 @@ const REVIEWED = new Map([
       "20261214112943_unique_energizer (ADR 0022); a key not yet moved to its environment is " +
       "lost on purpose (the owner's choice, 14 December 2026), and is given again",
   ],
+  [
+    "20261220140010_drop_merge_requests",
+    "drops merge_requests, the requests the tool kept (ADR 0029, replaced by the merges of " +
+      "ADR 0048): their rows and merge records are lost on purpose (the owner's choice, 20 " +
+      "December 2026); the commits of a merge stay in the repository",
+  ],
+  [
+    "20261220160858_remove_workflow_engine",
+    "drops the schema wf, the tables of the workflow engine of the platform itself (ADR 0056). " +
+      "The platform declared no workflow, so the tables hold no run to keep: the engine of the " +
+      "projects it generates has its own tables, in the database of each project",
+  ],
 ]);
 
 const migrations = join(import.meta.dirname, "..", "migrations");

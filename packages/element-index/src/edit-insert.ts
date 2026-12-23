@@ -2,7 +2,13 @@ import type { SyntaxNode } from "@lezer/common";
 
 import type { Imported, NewPart, PartPlace } from "./edit";
 import { ensureImport, importsFor, LINE_WIDTH, syncImports } from "./edit-imports";
-import { checkMethodName, checkSiblings, checkVariable, prefixAt } from "./edit-names";
+import {
+  checkMethodName,
+  checkSiblings,
+  checkVariable,
+  prefixAt,
+  transactionAt,
+} from "./edit-names";
 import {
   checkDuration,
   checkExpression,
@@ -19,61 +25,118 @@ import {
   statementOf,
   type Writer,
 } from "./edit-writer";
-import type { WorkflowIn } from "./read-file";
+import { lockDefault } from "./lock-value";
+import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
-import { argumentsOf, children, ifBranches, importedBy } from "./syntax";
-import type { OutlineNode } from "./types";
-import { functionParts } from "./workflow";
+import { argumentsOf, children, ifBranches, importedBy, switchCases } from "./syntax";
+import type { FieldType, OutlineNode } from "./types";
+import { EXTENSIONS_MODULE, functionParts } from "./workflow";
 
 // Adding a part: its statement, written at the indentation of where it goes, the method of a new
 // step, and what it imports.
 
-/** The branches each part that holds others has: none for a group or a loop, whose block is one. */
+/** The branches each part that holds others has: none for a group, a transaction or a loop, whose block is one. */
 const BRANCHES: Partial<Record<OutlineNode["kind"], readonly string[]>> = {
   group: [],
+  transaction: [],
   for: [],
   try: ["try", "catch", "finally"],
   if: ["then", "else"],
 };
 
-export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
-  let workflow: WorkflowIn;
-  // A call goes through the field of its function, which the class may have already.
-  const lines = (workflow: WorkflowIn) => statementLines(part, workflow);
+/** Why each part a transaction does not take is refused in one. */
+export const IN_TRANSACTION = {
+  sleep: "part.transactionSleep",
+  wait: "part.transactionWait",
+  launch: "part.transactionLaunch",
+  transaction: "part.transactionNested",
+} as const;
+
+/** Where the lines of a part go: what is seen from there, and what writes them there. */
+export interface Destination {
+  workflow: WorkflowIn;
+  run: SyntaxNode;
+  /** What its names are looked up from: its block, or the statement a clause is added to. */
+  scope: SyntaxNode;
+  /** The block they go in, or the switch of their case; none for a clause made for them. */
+  block: SyntaxNode | undefined;
+  /** The clause made for them, where the part has none yet. */
+  clause?: "catch" | "finally" | "else" | undefined;
+  /** Where they go, after the parts before them. */
+  at: number;
+  /** The indentation `write` gives each line. */
+  indent: string;
+  write: (lines: string[]) => void;
+}
+
+/** The place of a new part, or of parts that move, refused where nothing can go. */
+export function destinationOf(writer: Writer, place: PartPlace): Destination {
   if ("after" in place) {
     if (place.undo) {
       writer.part(place.after, true);
       refuse(say("part.afterUndo"));
     }
-    const found = writer.part(place.after);
-    workflow = found.workflow;
-    const run = runFor(writer, workflow, part);
-    const statement = anchorOf(writer, place.after, found.node);
-    checkPart(writer, workflow, part, {
-      scope: statement.parent ?? statement,
-      run,
+    const { node, workflow } = writer.part(place.after);
+    const statement = anchorOf(writer, place.after, node);
+    const block = statement.parent ?? statement;
+    return {
+      workflow,
+      run: writer.runOf(workflow),
+      scope: block,
+      block,
       at: statement.to,
-    });
-    insertAfter(writer, statement, lines(workflow));
-  } else if ("last" in place || place.first === "run") {
-    // `run` itself: that of the first workflow of the file.
-    workflow = writer.workflows[0] ?? refuse(say("workflow.noneInFile"));
-    const run = runFor(writer, workflow, part);
-    const block = writer.bodyOf(run);
-    checkPart(writer, workflow, part, { scope: block, run, at: block.from + 1 });
-    const outer = indentOf(writer.lineAt(run.from).text);
-    if ("last" in place) insertLast(writer, block, outer, lines(workflow));
-    else insertFirst(writer, block, outer, lines(workflow));
-  } else {
-    const found = writer.part(place.first);
-    workflow = found.workflow;
-    const run = runFor(writer, workflow, part);
-    const target = blockFor(writer, place.first, place.branch, found.node);
-    const at = target.block ? target.block.from + 1 : target.after;
-    checkPart(writer, workflow, part, { scope: target.scope, run, at });
-    if (target.block) insertFirst(writer, target.block, target.outer, lines(workflow));
-    else addClause(writer, target.clause, target.after, target.outer, lines(workflow));
+      indent: indentOf(writer.lineAt(statement.from).text),
+      write: (lines) => insertAfter(writer, statement, lines),
+    };
   }
+  if ("last" in place || place.first === "run") {
+    // `run` itself: that of the first workflow of the file.
+    const workflow = writer.workflows[0] ?? refuse(say("workflow.noneInFile"));
+    const run = writer.runOf(workflow);
+    const block = writer.bodyOf(run);
+    const outer = indentOf(writer.lineAt(run.from).text);
+    const last = "last" in place ? children(block).at(-1) : undefined;
+    return {
+      workflow,
+      run,
+      scope: block,
+      block,
+      at: last ? (endsRun(last) ? last.from : last.to) : block.from + 1,
+      indent: last ? indentOf(writer.lineAt(last.from).text) : outer + writer.unit,
+      write: (lines) =>
+        last ? insertLast(writer, last, outer, lines) : insertFirst(writer, block, outer, lines),
+    };
+  }
+  const { node, workflow } = writer.part(place.first);
+  const target = blockFor(writer, place.first, place.branch, node);
+  return {
+    workflow,
+    run: writer.runOf(workflow),
+    scope: target.scope,
+    block: target.clause ? undefined : target.scope,
+    clause: target.clause,
+    at: target.block ? target.block.from + 1 : (target.after ?? target.label.to),
+    indent: target.outer + writer.unit,
+    write: (lines) => {
+      if (target.block) insertFirst(writer, target.block, target.outer, lines);
+      else if (target.clause) addClause(writer, target.clause, target.after, target.outer, lines);
+      else insertInCase(writer, target.label, target.outer, lines);
+    },
+  };
+}
+
+export function insertPart(writer: Writer, place: PartPlace, asked: NewPart) {
+  const destination = destinationOf(writer, place);
+  const { workflow } = destination;
+  // A lock with no value yet takes one the code has there.
+  const part =
+    asked.kind === "lock" && asked.value === undefined
+      ? { ...asked, ...lockDefault(workflow, writer.source.text, destination.at) }
+      : asked;
+  checkClass(workflow, part);
+  checkPart(writer, workflow, part, destination);
+  // A call goes through the field of its function, which the class may have already.
+  destination.write(statementLines(part, workflow));
   const imports = importsFor(part);
   if (part.kind === "step" && workflow.body) {
     const field = isDatabaseStep(part) ? databaseField(writer, workflow, imports) : undefined;
@@ -102,7 +165,22 @@ const isDatabaseStep = (part: NewPart): part is DatabaseStep =>
 /** Whether a new step keeps what it gives under its name: a row, rows, or a number. */
 const keepsWhatItGives = (part: NewPart) =>
   part.kind === "step" &&
-  (part.does === "read" || part.does === "list" || part.does === "count" || part.does === "sum");
+  (part.does === "read" ||
+    part.does === "list" ||
+    part.does === "count" ||
+    part.does === "sum" ||
+    part.does === "node");
+
+/**
+ * An empty value of a field of a node's input, for its drawer to change. None for a choice, a date
+ * or code: the call does not type check until the field is given (ADR 0068).
+ */
+const EMPTY: Partial<Record<FieldType, string>> = {
+  text: '""',
+  number: "0",
+  boolean: "false",
+  object: "{}",
+};
 
 /** Where the workflows of an application take the database, as the generator imports it. */
 const WORKFLOWS_MODULE = "#src/workflows/workflows.module";
@@ -162,15 +240,11 @@ function fieldOf(workflow: WorkflowIn, type: Imported) {
   return undefined;
 }
 
-/** The `run` a new part goes in; a step written as a method goes only in a class. */
-function runFor(writer: Writer, workflow: WorkflowIn, part: NewPart) {
-  if (part.kind === "step" && !workflow.body) {
-    refuse(say("part.stepNeedsClass"));
-  }
-  if (part.kind === "call" && !workflow.body) {
-    refuse(say("part.functionNeedsClass"));
-  }
-  return writer.runOf(workflow);
+/** A step written as a method, or a call to a function, goes only in a class. */
+function checkClass(workflow: WorkflowIn, part: NewPart) {
+  if (workflow.body) return;
+  if (part.kind === "step") refuse(say("part.stepNeedsClass"));
+  if (part.kind === "call") refuse(say("part.functionNeedsClass"));
 }
 
 /**
@@ -192,11 +266,29 @@ function checkPart(
   if ((part.kind === "sleep" || part.kind === "wait") && workflow.indexed.trigger.type === "http") {
     refuse(part.kind === "sleep" ? say("part.httpSleep") : say("part.httpWait"));
   }
+  // Nor in a transaction, which stays open while its block runs (ADR 0062).
+  if (
+    (part.kind === "sleep" ||
+      part.kind === "wait" ||
+      part.kind === "launch" ||
+      part.kind === "transaction") &&
+    transactionAt(workflow, at) !== undefined
+  ) {
+    refuse(say(IN_TRANSACTION[part.kind]));
+  }
   switch (part.kind) {
     case "step":
       if (workflow.body) checkMethodName(writer, workflow, part.name);
       siblings(part.name);
       if (part.does === "http") checkMethod(part.method);
+      // Another file of the project may export that name: ensureImport would take it for this one.
+      if (part.does === "node" && part.call) {
+        const { object } = part.call;
+        const from = importsOf(writer.source)[object];
+        if (from !== undefined && from !== EXTENSIONS_MODULE) {
+          refuse(say("file.importsName", { name: object }));
+        }
+      }
       if (isDatabaseStep(part)) {
         if (!IDENTIFIER.test(part.table.local)) {
           refuse(say("database.notTable", { name: part.table.local }));
@@ -223,6 +315,7 @@ function checkPart(
       checkDuration(part.duration, "duration");
       break;
     case "group":
+    case "transaction":
       checkKey(part.key);
       siblings(part.key);
       break;
@@ -231,15 +324,35 @@ function checkPart(
       siblings(part.key);
       if (part.timeout !== undefined) checkDuration(part.timeout, "delay");
       break;
+    case "return":
+      if (part.value !== undefined && !IDENTIFIER.test(part.value)) {
+        refuse(say("name.identifier", { name: part.value }));
+      }
+      break;
     case "for":
       checkVariable(writer, part.item, scope, run, imported);
       checkExpression(part.over, say("valueName.list"));
       break;
     case "if":
+    case "while":
       checkExpression(part.condition, say("valueName.condition"));
+      break;
+    case "switch":
+      checkExpression(part.subject, say("valueName.subject"));
       break;
     case "fail":
       checkStatus(part.status);
+      break;
+    case "lock":
+      // Outside a block the engine would let the lock go at once: the part is not offered there.
+      if (transactionAt(workflow, at) === undefined) refuse(say("part.lockOutsideTransaction"));
+      if (!IDENTIFIER.test(part.scope)) refuse(say("part.lockScope", { name: part.scope }));
+      checkExpression(part.value!, say("valueName.lockValue"));
+      break;
+    case "launch":
+      if (part.workflow.trim() === "" || /[\n\r]/.test(part.workflow)) {
+        refuse(say("part.notWorkflow", { name: part.workflow }));
+      }
       break;
     case "call":
       if (!IDENTIFIER.test(part.function.local) || !IDENTIFIER.test(part.method)) {
@@ -275,21 +388,32 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
     }
     case "emit":
       return [`await emit(${part.event.local}, {});`];
+    case "launch":
+      return [`await launch(${quoted(part.workflow)}, {});`];
+    case "lock":
+      return [`await lock(${quoted(part.scope)}, ${part.value});`];
+    case "return":
+      return [`return ${part.value ?? "{}"};`];
     case "fail":
       return [`throw new WorkflowError(${part.status}, ${quoted(part.message)});`];
     case "group":
-      return [`await group(${quoted(part.key)}, async () => {});`];
+    case "transaction":
+      return [`await ${part.kind}(${quoted(part.key)}, async () => {});`];
     case "if":
       return [`if (${part.condition}) {`, "}"];
     case "try":
       return ["try {", "} catch {", "}"];
     case "for":
       return [`for (const ${part.item} of ${part.over}) {`, "}"];
+    case "while":
+      return [`while (${part.condition}) {`, "}"];
+    case "switch":
+      return [`switch (${part.subject}) {`, "  default:", "}"];
   }
 }
 
 /** What ends its block: nothing after it runs. */
-const ENDS = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+export const ENDS = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
 
 /**
  * The statement a new part goes after: refused after one that ends its block (a return, a
@@ -319,14 +443,13 @@ function insertAfter(writer: Writer, statement: SyntaxNode, lines: string[]) {
   writer.change(at, at, written);
 }
 
-/** Lines last in the block of `run`, before the return or the failure it ends with. */
-function insertLast(writer: Writer, block: SyntaxNode, outer: string, lines: string[]) {
-  const last = children(block).at(-1);
-  if (!last) {
-    insertFirst(writer, block, outer, lines);
-    return;
-  }
-  if (last.name !== "ReturnStatement" && last.name !== "ThrowStatement") {
+/** Whether a statement ends `run`: a new part goes before it, not after. */
+const endsRun = (last: SyntaxNode) =>
+  last.name === "ReturnStatement" || last.name === "ThrowStatement";
+
+/** Lines after `last`, the last statement of `run`, or before the return or the failure it is. */
+function insertLast(writer: Writer, last: SyntaxNode, outer: string, lines: string[]) {
+  if (!endsRun(last)) {
     insertAfter(writer, last, lines);
     return;
   }
@@ -351,27 +474,51 @@ function blockFor(
   branch: string | undefined,
   node: OutlineNode,
 ):
-  | { block: SyntaxNode; outer: string; scope: SyntaxNode }
+  | { block: SyntaxNode; outer: string; scope: SyntaxNode; clause?: undefined; after?: undefined }
   | {
       block?: undefined;
       clause: "catch" | "finally" | "else";
       after: number;
       outer: string;
       scope: SyntaxNode;
+      label?: undefined;
+    }
+  // A case of a switch whose statements are not in braces: they follow its last label.
+  | {
+      block?: undefined;
+      clause?: undefined;
+      after?: undefined;
+      label: SyntaxNode;
+      outer: string;
+      scope: SyntaxNode;
     } {
-  const branches = BRANCHES[node.kind];
+  const branches =
+    node.kind === "switch" ? node.cases.map((_, index) => `case:${index}`) : BRANCHES[node.kind];
   if (!branches) refuse(say("part.holdsNone"));
   if (branch !== undefined && !branches.includes(branch)) {
     refuse(say("part.noBranch", { branch }));
   }
   switch (node.kind) {
-    case "group": {
+    case "group":
+    case "transaction": {
       const call = writer.syntaxAt(at, "CallExpression");
       const body = functionParts(argumentsOf(call)[1], writer.source)?.body;
       if (body?.name !== "Block") {
         refuse(say("part.groupExpression"));
       }
       return { block: body, outer: indentOf(writer.lineAt(call.from).text), scope: body };
+    }
+    case "switch": {
+      const statement = writer.syntaxAt(at, "SwitchStatement");
+      const found = switchCases(statement)[Number(branch?.slice("case:".length))];
+      if (!found) refuse(say("part.noBranch", { branch: branch ?? "none" }));
+      const braced = found.statements.length === 1 ? found.statements[0] : undefined;
+      // `case "a": { … }`: the new part goes first in the braces.
+      if (braced?.name === "Block") {
+        return { block: braced, outer: indentOf(writer.lineAt(braced.from).text), scope: braced };
+      }
+      const label = found.labels.at(-1) as SyntaxNode;
+      return { label, outer: indentOf(writer.lineAt(label.from).text), scope: statement };
     }
     case "for": {
       const statement = writer.syntaxAt(at, "ForStatement", "WhileStatement", "DoStatement");
@@ -433,6 +580,16 @@ function insertFirst(writer: Writer, block: SyntaxNode, outer: string, lines: st
   if (remark) writer.change(opening.to, opening.to, written);
   else if (empty) writer.change(block.from + 1, block.to - 1, `${written}\n${outer}`);
   else writer.change(block.from + 1, block.from + 1, written);
+}
+
+/** Lines first in a case of a switch, one level in from its label (`outer` is the indentation of the label). */
+function insertInCase(writer: Writer, label: SyntaxNode, outer: string, lines: string[]) {
+  const indent = outer + writer.unit;
+  const written = lines.map((line) => `\n${indent}${line}`).join("");
+  // Under the comment its label's line ends with, which stays where it is; right after the label
+  // when code follows it on its line (`case "a": go(); break;`), or the part would come last.
+  const at = restIsBlank(writer, label.to) ? writer.lineAt(label.to).to : label.to;
+  writer.change(at, at, written);
 }
 
 /** A `catch`, `finally` or `else` the statement lacks, with the lines in it. */
@@ -512,7 +669,14 @@ function addStepMethod(
       break;
     }
     case "insert":
-      lines = body(`await ${db}.insert(${part.table.local}).values({});`);
+      lines = body(
+        part.upsert
+          ? // The row with the same `id` is "updated" to what it is: valid, so the step runs when
+            // added. Drizzle throws "No values to set" on an empty `set` as soon as it builds the
+            // query, as an update's `.set({})` does. The drawer gives the key and the columns.
+            `await ${db}.insert(${part.table.local}).values({}).onConflictDoUpdate({ target: ${part.table.local}.id, set: { id: ${part.table.local}.id } });`
+          : `await ${db}.insert(${part.table.local}).values({});`,
+      );
       break;
     // A condition that holds no row, as an update starts with nothing to set: the step deletes no
     // row before its drawer changes the condition, and a delete keeps one (edit-database.ts).
@@ -526,6 +690,20 @@ function addStepMethod(
     case "update":
       lines = body(`await ${db}.update(${part.table.local}).set({});`);
       break;
+    case "node": {
+      const given = part.fields.flatMap((field) => {
+        const empty = field.array ? "[]" : EMPTY[field.type];
+        if (field.optional || empty === undefined) return [];
+        return [`${IDENTIFIER.test(field.name) ? field.name : quoted(field.name)}: ${empty}`];
+      });
+      const input = given.length === 0 ? "{}" : `{ ${given.join(", ")} }`;
+      lines = body(
+        part.call
+          ? `return ${part.call.object}.${part.call.function}(${input});`
+          : `return runExtensionNode(${quoted(part.extension)}, ${quoted(part.node)}, ${input});`,
+      );
+      break;
+    }
     default:
       lines = [`async ${part.name}() {}`];
   }

@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "#src/i18n/languages";
+import { browserLanguage, LANGUAGE_CODES } from "#src/i18n/languages";
 
 // What each viewer sets for themselves, kept in this browser: the theme, the density, how dates
 // and durations read, the live refresh, the shortcuts, the columns of the tables, the width of the
 // drawers. A field that does not read (an older version, a hand edit) falls back to its default
 // alone.
 
-export const PREFERENCES_KEY = "nocode.preferences";
+export const PREFERENCES_KEY = "neithly-studio.preferences";
 
 /** How many files the home of the editor lists as opened last, for each project. */
 export const RECENT_FILES = 6;
@@ -37,7 +37,9 @@ export type ColumnPreferences = z.infer<typeof columnsSchema>;
 const NO_LAYOUT: ColumnPreferences = columnsSchema.parse({});
 
 export const preferencesSchema = z.object({
-  language: z.enum(LANGUAGE_CODES).catch(DEFAULT_LANGUAGE),
+  // Not chosen yet (or not readable): the language of the browser, as the first account of a tool
+  // installed elsewhere is opened from it (campaign of December 2026, G50).
+  language: z.enum(LANGUAGE_CODES).catch(() => browserLanguage()),
   theme: z.enum(["dark", "light", "system"]).catch("dark"),
   density: z.enum(["compact", "comfort"]).catch("compact"),
   textSize: z.enum(["small", "medium", "large"]).catch("medium"),
@@ -50,10 +52,27 @@ export const preferencesSchema = z.object({
   pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).catch(50),
   sidebar: z.enum(["open", "closed"]).catch("open"),
   /**
-   * The view a workflow file opens in, in the editor (ADR 0019): the Pile by default, the one the
-   * big test preferred; a view chosen once stays.
+   * Whether the measures and the log of an API show what the console itself asked of it: hidden by
+   * default, since they are not the traffic of the application.
    */
-  editorView: z.enum(["organigram", "pile", "code"]).catch("pile"),
+  consoleCalls: z.boolean().catch(false),
+  /** The projects of the home page as cards or as a list (PRJ-1): the choice stays. */
+  projectsView: z.enum(["cards", "list"]).catch("cards"),
+  /**
+   * The view a workflow file opens in, in the editor (ADR 0019): the flowchart by default, as the
+   * owner asked after the tests of December 2026; a view chosen once stays.
+   */
+  editorView: z.enum(["organigram", "pile", "code"]).catch("organigram"),
+  /**
+   * The options of the code editor (feedback of 2026-12-19, page 27): long lines wrapped, the size
+   * of the code, the errors of the project's linter drawn, the file formatted by its formatter
+   * when Ctrl S saves it, and the colours of the code, as the console or always dark.
+   */
+  codeWrap: z.boolean().catch(false),
+  codeSize: z.enum(["small", "medium", "large"]).catch("medium"),
+  codeLint: z.boolean().catch(true),
+  formatOnSave: z.boolean().catch(false),
+  codeColors: z.enum(["console", "dark"]).catch("console"),
   /** The view an event file opens in (V3-evenement-table): its form by default. */
   eventView: z.enum(["form", "code"]).catch("form"),
   /** The view a table file opens in (gardening test of 2026-12-14, J3): its form by default. */
@@ -71,11 +90,6 @@ export const preferencesSchema = z.object({
    */
   secondaryFiles: z.enum(["normal", "dimmed", "hidden"]).catch("dimmed"),
   /**
-   * The explorer shows only the files of elements and the folders that hold one (ADR 0019,
-   * « Éléments seulement »), what is open or has a draft kept.
-   */
-  elementsOnly: z.boolean().catch(false),
-  /**
    * The chains and the groups of the Flux folded, by project id (R-flux-chaines): a way of reading
    * kept in this browser. A list that does not read is dropped alone.
    */
@@ -90,8 +104,24 @@ export const preferencesSchema = z.object({
       ),
     )
     .catch({}),
+  /** The groups of parameters folded in the drawer of a part, by their name (ST-8). */
+  closedGroups: z.array(z.string()).catch([]),
   /** The project and the environment visited last: the sidebar of a page with none shows them. */
   lastPlace: z.object({ project: z.string(), environment: z.string() }).nullable().catch(null),
+  /**
+   * The environment each project was last worked in, by project slug, which the project menu of
+   * the sidebar opens it on (NAV-1): a value that does not read is dropped alone.
+   */
+  lastEnvironments: z
+    .record(z.string(), z.unknown())
+    .transform((places) =>
+      Object.fromEntries(
+        Object.entries(places).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      ),
+    )
+    .catch({}),
   /**
    * The project and the environment with a test mode, Local or Dev, visited last: the test mode
    * drives it while the console shows Staging or Production, which have none.
@@ -142,13 +172,6 @@ export const preferencesSchema = z.object({
       ),
     )
     .catch({}),
-  /**
-   * Who commits from the editor (ADR 0020): kept in this browser until the tool has accounts.
-   * Empty until the viewer gives them.
-   */
-  author: z
-    .object({ name: z.string().max(200), email: z.string().max(320) })
-    .catch({ name: "", email: "" }),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 

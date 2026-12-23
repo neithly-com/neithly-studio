@@ -127,6 +127,17 @@ function momentOf(written: RegExpExecArray) {
 }
 
 /**
+ * The moment a value of a column names, in ISO, or undefined where it names none: a column with no
+ * zone, whose digits are read as written, or a text no browser reads (`infinity`).
+ */
+export function instantOf(type: string, value: unknown): string | undefined {
+  if (kindOf(type) !== "instant" || typeof value !== "string") return undefined;
+  const written = WRITTEN.exec(value);
+  const moment = written ? momentOf(written) : undefined;
+  return moment === undefined || Number.isNaN(moment.getTime()) ? undefined : moment.toISOString();
+}
+
+/**
  * A value of a date, date and time or time column as its field writes it (`2026-12-08`,
  * `2026-12-08T10:30`, `10:30:15`), or undefined where it cannot: a text the browser does not read
  * (`infinity`, a date before Christ), a year past 9999. Its field is then its text. Past the
@@ -231,4 +242,12 @@ export function browserZone() {
 export function choiceSaid(value: string) {
   const words = value.replace(/[_-]+/g, " ").trim();
   return words === "" ? value : words.charAt(0).toLocaleUpperCase("fr") + words.slice(1);
+}
+
+/** A value of a row as a cell writes it; null for a value the table does not have. */
+export function cellText(value: unknown) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value as number | boolean);
 }

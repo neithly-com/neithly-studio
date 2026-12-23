@@ -57,20 +57,29 @@ const refused = () =>
   lockfile("failed", ["passed", "failed", "skipped"], "ERR_PNPM_FETCH_404 GET /nanoide: Not Found");
 
 /** The jobs of the branch: the lockfile's as `jobs` gives them, none of the other kinds. */
-function serve(jobs: () => Job[]) {
+function serve(jobs: () => Job[], checks: () => Job[] = () => []) {
   worker.use(
-    http.get("*/projects/:projectId/repository/jobs", ({ request }) =>
-      HttpResponse.json({
-        jobs: new URL(request.url).searchParams.get("kind") === "lockfile" ? jobs() : [],
-      }),
-    ),
+    http.get("*/projects/:projectId/repository/jobs", ({ request }) => {
+      const kind = new URL(request.url).searchParams.get("kind");
+      return HttpResponse.json({
+        jobs: kind === "lockfile" ? jobs() : kind === "checks" ? checks() : [],
+      });
+    }),
   );
 }
+
+/** A checks job of the branch, created at the time given. */
+const checked = (status: Job["status"], createdAt: string): Job => ({
+  ...lockfile(status, ["passed", "passed", "passed"]),
+  id: "0198f0b2-0000-7000-8000-0000000000cc",
+  kind: "checks",
+  createdAt,
+});
 
 async function openEditor() {
   const screen = await renderApp("/projects/boutique/editor?branch=main");
   const state = screen.getByRole("group", { name: "État de la branche main" });
-  await expect.element(state.getByRole("button", { name: /^Non vérifiée/ }), SOON).toBeVisible();
+  await expect.element(state.getByRole("button", { name: /^Activité/ }), SOON).toBeVisible();
   return { screen, state };
 }
 
@@ -86,6 +95,27 @@ describe("the lockfile of the branch", () => {
 
     await expect.poll(() => reads).toBeGreaterThan(0);
     await expect.element(state.getByRole("button", { name: /paquets/i })).not.toBeInTheDocument();
+  });
+
+  // Packages failed stayed after green checks, until « Run again » (test of 2026-12-22, G48).
+  it("leaves once checks that came after its failure have passed", async () => {
+    serve(
+      () => [refused()],
+      () => [checked("passed", "2026-12-15T10:05:00.000Z")],
+    );
+    const { state } = await openEditor();
+
+    await expect.element(state.getByRole("button", { name: /paquets/i })).not.toBeInTheDocument();
+  });
+
+  it("stays when the checks that passed came before its failure", async () => {
+    serve(
+      () => [refused()],
+      () => [checked("passed", "2026-12-15T09:00:00.000Z")],
+    );
+    const { state } = await openEditor();
+
+    await expect.element(state.getByRole("button", { name: FAILED })).toBeVisible();
   });
 
   it("says why the checks and Dev fail when a package does not resolve, with what pnpm wrote", async () => {
@@ -131,6 +161,36 @@ describe("the lockfile of the branch", () => {
     await expect
       .element(state.getByRole("button", { name: /paquets|pnpm-lock/i }), SOON)
       .not.toBeInTheDocument();
+  });
+
+  // The explorer kept the tree it had read, pnpm-lock.yaml missing until a reload (#459).
+  it("has the explorer read the branch again once the lockfile is committed", async () => {
+    let jobs = [lockfile("running", ["passed", "running", "pending"])];
+    serve(() => jobs);
+    let committed = false;
+    const file = (path: string) => ({ name: path, path, type: "file" as const, size: 12 });
+    worker.use(
+      http.get("*/projects/:projectId/repository/tree", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          path: "",
+          entries: committed
+            ? [file("package.json"), file("pnpm-lock.yaml")]
+            : [file("package.json")],
+        }),
+      ),
+    );
+    const { screen } = await openEditor();
+    const tree = screen.getByRole("tree");
+    await expect.element(tree.getByRole("treeitem", { name: "package.json" })).toBeVisible();
+    expect(tree.getByRole("treeitem", { name: /^pnpm-lock\.yaml/ }).elements()).toEqual([]);
+
+    committed = true;
+    jobs = [lockfile("passed", ["passed", "passed", "passed"])];
+    await expect
+      .element(tree.getByRole("treeitem", { name: /^pnpm-lock\.yaml/ }), SOON)
+      .toBeVisible();
   });
 
   it("says why it was not started again", async () => {

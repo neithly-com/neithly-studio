@@ -67,6 +67,12 @@ export const wfRuns = wf.table(
     idempotencyKey: text().unique(),
     leaseOwner: text(),
     leaseUntil: instant(),
+    /**
+     * How many times in a row its execution was cut before it recorded anything: its lease expired,
+     * the app gone, frozen, or without its database. At the third the run fails instead of cutting
+     * the app again. An app that says it stops takes one off first: a deploy does not count.
+     */
+    cuts: integer().notNull().default(0),
     /** When the run is next due: at once for a new run, then a sleep or the end of a wait. */
     wakeAt: instant(),
     /**
@@ -123,6 +129,10 @@ export const wfRuns = wf.table(
     index()
       .on(table.workflowId, table.finishedAt)
       .where(sql`${table.status} = 'failed'`),
+    // The run of an emission, which the purge of the old ones reads and sets to null.
+    index()
+      .on(table.triggerOccurrenceId)
+      .where(sql`${table.triggerOccurrenceId} is not null`),
     // The runs that relaunch a run, in the admin API; and its own deletion, that sets theirs to
     // null. Few runs are relaunched.
     index()

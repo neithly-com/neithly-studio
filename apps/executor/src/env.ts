@@ -4,7 +4,11 @@ import { loggerEnv } from "@repo/logger";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import { defaultWorkspacesDir } from "#src/workspaces-dir";
+import {
+  defaultExtensionsDir,
+  defaultToolchainsDir,
+  defaultWorkspacesDir,
+} from "#src/workspaces-dir";
 
 export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
   const secret = z
@@ -22,6 +26,12 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       // One folder per project under it: its git repository, its checkouts and Dev. Out of any
       // repository by default, a folder of the user's (src/workspaces-dir.ts); /data in the image.
       WORKSPACES_DIR: z.string().default(defaultWorkspacesDir()),
+      // The tools of the extensions (a guest's language, ADR 0032), installed on first need and
+      // shared by every project; /data/toolchains in the image.
+      TOOLCHAINS_DIR: z.string().default(defaultToolchainsDir()),
+      // The extensions the API imports (ADR 0032), whose kinds it runs: /data/extensions in the
+      // image, the API's EXTENSIONS_DIR.
+      EXTENSIONS_DIR: z.string().default(defaultExtensionsDir()),
       // Runs the commands of each project as a system user of its own. `auto`: when the executor
       // runs as root on Linux, as in its image. Elsewhere (a developer's machine) they run as the
       // executor's own user.
@@ -38,6 +48,13 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       PNPM: z.string().default("pnpm"),
       // What checks a project once installed, after `pnpm`: its CI, as ADR 0019 has it.
       CHECK_ARGS: z.string().default("turbo run typecheck lint --output-logs=errors-only"),
+      // What runs the tests of a project once installed, after `pnpm`: the generated tests and
+      // those the project wrote (ADR 0042).
+      TEST_ARGS: z.string().default("turbo run test --output-logs=errors-only"),
+      // The days after which the dependencies of a branch nobody opened or ran are removed, and
+      // the packages no branch uses any more with them (0: never). Installed again, in seconds,
+      // when the branch is opened.
+      INACTIVE_BRANCH_DAYS: z.coerce.number().int().min(0).default(14),
       // The longest a step of a job (an install, the checks) may run.
       JOB_STEP_TIMEOUT_MS: z.coerce
         .number()

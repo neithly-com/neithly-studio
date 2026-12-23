@@ -1,27 +1,27 @@
 {
   "place": {
     "start": "at the start of the workflow",
-    "add": "Add a part {{where}}",
+    "add": "Add a node {{where}}",
     "end": "at the end of the workflow",
     "after": "after {{name}}",
-    "addOne": "Add a part",
+    "addOne": "Add a node",
     "addIn": "Add {{where}}",
     "inBlock": "{{place}} of {{name}}"
   },
   "add": {
-    "noNumbers": "The table {{table}} has no column of numbers to add up.",
+    "noNumbers": "The table {{table}} has no column of numbers to aggregate.",
     "previewOf": "Preview: {{part}}",
     "preview": "Preview",
     "whenToUse": "When to use it:",
-    "draft": "A draft until the commit, like the part added.",
+    "draft": "A draft until the commit, like the node added.",
     "code": "The code it writes",
     "functionNotProvided": "{{file}} is created, but no module of this workflow provides its function: it cannot call it.",
     "notUsable": "{{file}} is created, but cannot be used here.",
     "notReadYet": "{{file}} is created as a draft, but the editor does not read it yet: choose it here in a moment.",
-    "filter": "Filter the parts",
+    "filter": "Filter the nodes",
     "filterHint": "Filter: a name, or what it does",
-    "parts": "Parts",
-    "none": "No part matches “{{query}}”.",
+    "parts": "Nodes",
+    "none": "No node matches “{{query}}”.",
     "enterCreates": "Enter: create",
     "enter": "Enter",
     "waiting": "A change is being written: the addition waits for it to finish.",
@@ -33,7 +33,8 @@
       "events": "Events",
       "end": "End",
       "workflows": "Workflows of the project",
-      "functions": "Functions of the project"
+      "functions": "Functions of the project",
+      "nodes": "Extensions · {{category}}"
     },
     "kinds": {
       "read": {
@@ -52,14 +53,19 @@
         "when": "to know how many orders are waiting, or whether a customer has already placed one."
       },
       "sum": {
-        "label": "Add up a column",
-        "does": "Adds up a column of numbers over the rows of a table that meet its conditions. The total is kept under the name of the step: 0 when none meets them.",
+        "label": "Aggregate a column",
+        "does": "Computes the sum, the average, the minimum or the maximum of a column of numbers over the rows of a table that meet its conditions. The result is kept under the name of the step: 0 when none meets them.",
         "when": "for the hours of a project, the amount of a customer's orders."
       },
       "insert": {
         "label": "Insert a row",
         "does": "Writes a row in a table; the columns it does not give take their default value.",
         "when": "to record an order, a message received."
+      },
+      "upsert": {
+        "label": "Insert or update a row",
+        "does": "Writes a row in a table, or updates the one that has the same key. What it updates is set in its drawer.",
+        "when": "to record a customer once, to keep a counter."
       },
       "update": {
         "label": "Update",
@@ -81,10 +87,30 @@
         "does": "Repeats its steps for each item of a list, one after the other.",
         "when": "to process the rows of an order, or each recipient of a message."
       },
+      "while": {
+        "label": "While",
+        "does": "Repeats its steps as long as a condition is true, checked before each turn. It starts with a condition that is false: change it, or the loop never runs.",
+        "when": "to go on until a count is reached, or a value read in the loop changes."
+      },
+      "switch": {
+        "label": "Switch",
+        "does": "Looks at a value and goes to the case that matches it, as several If would. The case “default” takes what no other case takes. It starts with a default case only.",
+        "when": "to treat each kind of order, each status, each country on its own."
+      },
       "try": {
         "label": "Try",
         "does": "Tries its steps; if one fails, the run goes to “On failure” instead of stopping.",
         "when": "to repair, or to warn someone, when a step may fail."
+      },
+      "transaction": {
+        "label": "Transaction",
+        "does": "Gathers steps that write to the database: if one fails, nothing they wrote or emitted is kept.",
+        "when": "for writes that only make sense together: an invoice and its site."
+      },
+      "lock": {
+        "label": "Wait for its turn",
+        "does": "Waits for its turn on a value: one request at a time for the same value, the others go on. It holds until the end of the transaction.",
+        "when": "when two requests that read the same thing, decide, then write would both succeed: two bookings of one item."
       },
       "group": {
         "label": "Group",
@@ -104,11 +130,11 @@
       "code": {
         "label": "Code step",
         "does": "A step written in code, tried again if it fails. What it returns is kept in the log of the run.",
-        "when": "for what no other part does."
+        "when": "for what no other node does."
       },
       "launch": {
         "label": "Launch a workflow",
-        "does": "Launches another workflow of the application without waiting for its end, by emitting the event it starts on: what the emission sends is its input. The other workflows that start on this event start too.",
+        "does": "Launches another workflow of the application, however it starts, and goes on without waiting for its end. Its input is given field by field, as for a function.",
         "when": "to hand over what follows to another workflow: ship a paid order."
       },
       "call": {
@@ -126,13 +152,23 @@
         "does": "Pauses the run until an event, or until the time limit. The run costs nothing while it waits.",
         "when": "to wait for an answer that comes later: a payment, a delivery."
       },
+      "return": {
+        "label": "Return",
+        "does": "Ends the workflow and gives a value: what an HTTP call answers, or what a caller gets back.",
+        "when": "to answer with fields chosen from the input and the steps above."
+      },
       "fail": {
         "label": "Fail",
         "does": "Stops the run as failed, with a code and a message. In a Try, the run goes to “On failure”.",
         "when": "to refuse an input, or a case that must not happen."
+      },
+      "node": {
+        "label": "Run a node of an extension",
+        "does": "Runs a node of a module installed in the project, as a step of this workflow.",
+        "when": "When the module {{extension}} does what this step needs: its drawer gives its input, and what it gives is kept under the name of the step."
       }
     },
-    "launches": "Launches {{workflow}} without waiting for its end, by emitting {{event}}, the event it starts on: what the emission sends is its input.",
+    "launches": "Launches {{workflow}} without waiting for its end. Its drawer gives its input, field by field.",
     "calls": "Calls the step {{method}} of the function {{function}}, a class that workflows share: it counts as a step of this one, under the key {{key}}. The class of the workflow receives it in its constructor if it does not have it already; its drawer gives its inputs.",
     "named": {
       "emit": "Emit {{name}}",
@@ -140,21 +176,23 @@
       "read": "Read a row of {{name}}",
       "list": "Read rows of {{name}}",
       "count": "Count rows of {{name}}",
-      "sum": "Add up a column of {{name}}",
+      "sum": "Aggregate a column of {{name}}",
       "insert": "Insert a row in {{name}}",
+      "upsert": "Insert or update a row in {{name}}",
       "update": "Update {{name}}",
       "delete": "Delete rows of {{name}}"
     },
     "no": {
       "event": "the application has no event.",
       "table": "the project has no table.",
-      "workflow": "no other workflow of the application starts on an event without coming back to this one.",
-      "function": "no module of this workflow provides a function that has a step."
+      "workflow": "no other workflow of the application can be launched from this one without coming back to it.",
+      "function": "no module of this workflow provides a function that has a step.",
+      "node": "the project has no node of a module."
     },
     "missing": {
-      "table": "The project has no table yet: create one, the part will use it.",
-      "event": "The application has no event yet: create one, the part will use it.",
-      "function": "No module of this workflow provides a function yet: create one, the part will call its first step, run."
+      "table": "The project has no table yet: create one, the node will use it.",
+      "event": "The application has no event yet: create one, the node will use it.",
+      "function": "No module of this workflow provides a function yet: create one, the node will call its first step, run."
     },
     "create": {
       "table": "New table…",
@@ -165,12 +203,15 @@
   },
   "choice": {
     "event": "Event",
+    "kind": "Kind of start",
     "table": "Table",
-    "function": "Function"
+    "function": "Function",
+    "workflow": "Workflow"
   },
   "atMost": "{{value}} at most",
   "kinds": {
     "transaction": "Transaction",
+    "lock": "Wait for its turn",
     "code": "Code step",
     "function": "Function",
     "sleep": "Sleep",
@@ -178,20 +219,31 @@
     "try": "Try",
     "group": "Group",
     "emit": "Emit",
+    "launch": "Launch a workflow",
     "undo": "Undo",
     "undoRun": "Undo the whole run",
     "undoBlock": "Undo this block",
     "if": "If",
+    "switch": "Switch",
     "for": "For each",
     "repeat": "Repeat",
     "fail": "Fail",
     "return": "Return",
     "leave": "Leave the group",
+    "leaveTransaction": "Leave the transaction",
     "block": "Code",
     "http": "HTTP call"
   },
   "ifSentence": "If {{sentence}}",
+  "missingRow": {
+    "text": "<code>{{name}}</code> may be missing.",
+    "fail": "Fail on {{name}} if missing",
+    "mark": "{{name}} may be missing: the condition does not compile."
+  },
   "end": {
+    "httpEmpty": "End · nothing is sent back to the caller",
+    "httpEmptyHint": "Add “Return” before the end to send a result back.",
+    "giveBack": "Return {{name}}",
     "http": "End · the response is sent",
     "httpHint": "Started by HTTP: the response is what the workflow returns.",
     "event": "End · no response (started by an event)",
@@ -213,10 +265,11 @@
       "read": "Read",
       "list": "Read rows",
       "count": "Count",
-      "sum": "Add up",
+      "sum": "Aggregate",
       "insert": "Insert",
       "update": "Update",
-      "delete": "Delete"
+      "delete": "Delete",
+      "upsert": "Insert or update"
     },
     "failWith": "Fail {{failure}}"
   },
@@ -233,13 +286,16 @@
     "else": "Otherwise",
     "catch": "On failure",
     "finally": "Always",
+    "default": "default",
     "empty": "{{branch}}: nothing"
   },
   "in": {
     "then": "in Then",
     "else": "in Otherwise",
     "loop": "in the loop",
+    "case": "in {{name}}",
     "group": "in the group",
+    "transaction": "in the transaction",
     "try": "in Try",
     "catch": "in On failure",
     "finally": "in Always"
@@ -250,7 +306,8 @@
     "unknown": "Unknown trigger",
     "label": "Trigger",
     "event": "When <event>{{event}}</event> is emitted",
-    "input": "input <fields>{{fields}}</fields>"
+    "input": "input <fields>{{fields}}</fields>",
+    "cron": "On its schedule"
   },
   "zoom": {
     "label": "Zoom",
@@ -272,24 +329,25 @@
     "attempts": "Attempts",
     "emits": "Emits",
     "condition": "Condition",
+    "loopList": "List to go over",
     "forEach": "For each item of",
     "repeatWhile": "Repeat while",
+    "switchOn": "Switch on",
     "inCode": "In the code",
     "method": "Its method",
     "showCode": "See in the code",
     "addAndDelete": "Add and delete",
     "addAfter": "Add after",
     "delete": "Delete",
-    "deletePart": "Delete this part",
-    "yesDelete": "Yes, delete",
     "views": {
       "form": "Form",
       "code": "Code"
     },
-    "confirmDelete": "Delete <part>{{name}}</part>? The methods and the imports nothing uses any more go with it. Ctrl Z in the Code view puts it back.",
     "in": {
       "group": "In the group",
+      "transaction": "In the transaction",
       "loop": "In the loop",
+      "case": "In {{name}}",
       "try": "In Try",
       "catch": "In On failure",
       "finally": "In Always",
@@ -297,14 +355,28 @@
       "else": "In Otherwise"
     }
   },
+  "nodeMenu": {
+    "label": "Actions on {{name}}",
+    "labelSeveral_one": "Actions on {{count, number}} node",
+    "labelSeveral_other": "Actions on {{count, number}} nodes",
+    "open": "Open",
+    "rename": "Rename",
+    "showCode": "See in the code",
+    "wrap": "Put in a block",
+    "takeOut": "Take out of {{name}}",
+    "takeOutOfBlock": "Take out of the block",
+    "unwrap": "Take the block off, keep the nodes",
+    "delete": "Delete"
+  },
   "database": {
     "read": "Read a row",
     "list": "Read rows",
     "count": "Count rows",
-    "sum": "Add up a column",
+    "sum": "Aggregate a column",
     "insert": "Insert a row",
     "update": "Update",
-    "delete": "Delete rows"
+    "delete": "Delete rows",
+    "upsert": "Insert or update a row"
   },
   "operators": {
     "ilike": "contains",
@@ -343,6 +415,7 @@
   "nothing": "nothing",
   "ifCondition": "If <condition/>",
   "whileCondition": "while <condition/>",
+  "switchSubject": "on <subject/>",
   "repeatWhile": "Repeat while <condition/>",
   "forEachOf": "For each item of <items/>",
   "itemOf": "item of <items/>",
@@ -352,6 +425,7 @@
   "emitsNamed": "emits {{events}}",
   "failStatus": "Fail <status>{{status}}</status>",
   "leaveWith": "Leave the group with <value/>",
+  "leaveTransactionWith": "Leave the transaction with <value/>",
   "returnValue": "Return <value/>",
   "undoes": {
     "run": "undoes the steps of the run",
@@ -364,6 +438,8 @@
   "fold": "Collapse {{part}}",
   "unfold": "Expand {{part}}",
   "value": {
+    "afterField": "Its value, once the field is chosen",
+    "chooseSome": "Pick the values",
     "hints": {
       "listName": "A name that holds a list.",
       "list": "A list, such as [\"a\", \"b\"].",
@@ -416,7 +492,16 @@
     "address": "Address",
     "headers": "Headers",
     "body": "Body",
-    "inCode": "Its options are written in code: <code>{{code}}</code>. Change them in the Code view."
+    "inCode": "Its options are written in code: <code>{{code}}</code>. Change them in the Code view.",
+    "mode": "Where the call goes",
+    "modeApplication": "Project application",
+    "modeExternal": "External address",
+    "route": "Route",
+    "routeByHand": "Write another path…",
+    "parameter": "Value of :{{name}}",
+    "application": "Application",
+    "applicationRequired": "Required: the application this call goes to.",
+    "path": "Path"
   },
   "whole": {
     "asJson": "{{name}} in JSON",
@@ -440,6 +525,12 @@
       "takes": "An object of the fields of the event, with references.",
       "empty": "the Emit sends an empty object"
     },
+    "returned": {
+      "sides": "Editing what is returned",
+      "notFields": "What is returned is not written field by field: change it in JSON.",
+      "takes": "An object of fields, with references to the names of the workflow.",
+      "empty": "the Return gives back an empty object"
+    },
     "match": {
       "sides": "Editing the match",
       "notFields": "This match is not written field by field: change it in JSON.",
@@ -452,31 +543,30 @@
     "title": "Inputs",
     "byPlace": "By their place: the names of the parameters are in the file of the function.",
     "parameter": "Parameter <code>{{written}}</code>",
-    "type": "Type <code>{{type}}</code>"
+    "type": "Type <type/>"
   },
   "filter": {
-    "linkHint": "And: both conditions; or: one or the other. The links of one level change together.",
+    "linkHint": "And: all the conditions hold; or: one of them is enough.",
     "remove": "Remove the condition on {{column}}",
-    "addThis": "Add the condition",
+    "giveUp": "Do not add this condition",
     "title": "Where",
     "list": "The rows that meet these conditions; without a condition, all of them.",
     "count": "The rows counted meet these conditions; without a condition, all of them.",
-    "sum": "The rows added up meet these conditions; without a condition, all of them.",
+    "sum": "The rows aggregated meet these conditions; without a condition, all of them.",
     "read": "The first row that meets these conditions; without a condition, the first that comes.",
     "deletesAll": "Without a condition, it deletes all the rows of its table: add one.",
     "updatesAll": "Without a condition, it changes all the rows of its table: add one.",
     "holdsNoRow": "It deletes no row yet: none has {{column}} in an empty list. Change this condition.",
-    "link": "Link between conditions {{first}} and {{second}}",
-    "group": "Group {{number}}",
-    "linkInGroup": "Link between conditions {{first}} and {{second}} of group {{group}}",
-    "addToGroup": "Add a condition to the group",
+    "group": "Group",
+    "connective": "Joined by",
+    "drag": "Drag to move",
+    "removeGroup": "Remove the group",
     "add": "Add a condition",
     "groupHint": "A group of conditions, like parentheses: (… {{word}} …)",
     "addGroup": "Add a group",
     "newGroup": "A group, like parentheses: its first condition, then those linked to it by “{{word}}”.",
     "updates": "The rows that meet these conditions. Postgres checks them in the query: it decides between two writes at the same time.",
-    "deletes": "The rows that meet these conditions, deleted. Postgres checks them in the query: it decides between two writes at the same time.",
-    "levels": "Those of one level are all linked by “and” or all by “or”; a group, like parentheses, links its own in its own way."
+    "deletes": "The rows that meet these conditions, deleted. Postgres checks them in the query: it decides between two writes at the same time."
   },
   "column": "Column",
   "comparison": "Comparison",
@@ -498,19 +588,22 @@
     "message": "Message"
   },
   "kept": {
+    "pick": "Pick the columns",
     "returned": "Fields returned",
     "kept": "Fields kept",
     "all": "All",
     "none": "None",
     "unknown": "All the columns: the project does not say which its table has.",
-    "noneReturned": "No field ticked: tick the ones to return. The write does not change before that.",
-    "noneKept": "No field ticked: tick the ones to keep. The read does not change before that.",
+    "noneReturned": "No field picked: the step returns nothing.",
+    "noneKept": "No field picked: pick the ones to keep. The read does not change before that.",
     "eachRow": "Each row: <code>{{shape}}</code>",
     "oneRow": "One row: <code>{{shape}}</code>"
   },
   "table": "Table",
   "transactionHint": "In a transaction: its writes and its emissions leave together.",
-  "summed": "Column added up",
+  "transactionBlockHint": "All or nothing: if a step fails, nothing this block wrote or emitted is kept. It does not wait: no pause, no wait for an event, no launch of a workflow.",
+  "calculation": "Calculation",
+  "summed": "Over the column",
   "columnValues": "Values",
   "noColumn": "The table {{table}} does not have the column {{column}}.",
   "limit": {
@@ -518,15 +611,32 @@
     "all": "All",
     "hint": "The log of the run keeps the rows the step returns. Empty: all of them."
   },
+  "problem": {
+    "error": "Error: {{text}}",
+    "warning": "Warning: {{text}}"
+  },
+  "offset": {
+    "label": "Rows to skip",
+    "none": "None",
+    "hint": "For the next page: the first rows are left out. Written after the number of rows at most."
+  },
   "givesCount": "It returns their number: 0 when no row meets its conditions.",
-  "givesTotal": "It returns the total of the column: 0 when no row meets its conditions.",
+  "givesTotal": "It returns the result of the calculation over the column: 0 when no row meets its conditions.",
   "payload": "Data sent",
+  "launchInput": "Input given",
+  "returned": "Returned",
   "match": {
     "label": "Match",
     "hint": "The run resumes with the event whose fields have these values; without a field, the first one that comes."
   },
+  "references": {
+    "show": "Show the fields of {{name}}",
+    "hide": "Hide the fields of {{name}}"
+  },
   "origins": {
+    "row": "row of {{table}}",
     "input": "Input",
+    "user": "Signed-in user",
     "parameter": "Parameters",
     "step": "Steps",
     "wait": "Events received",
@@ -539,20 +649,55 @@
     "name": "Name of the field",
     "remove": "Remove the field {{name}}",
     "unnamed": "Give the field a name first.",
-    "exists": "This field already exists."
+    "giveUp": "Do not add this field"
   },
   "columns": {
     "add": "Add a value",
     "remove": "Remove the value of {{name}}",
-    "exists": "This column already has a value."
+    "giveUp": "Do not add this value"
   },
   "comparisonHints": {
     "ilike": "Upper and lower case are the same."
   },
+  "conditionForm": {
+    "view": "View of the condition",
+    "form": "Form",
+    "code": "As code",
+    "left": "Left",
+    "operator": "Comparison",
+    "right": "Right",
+    "connective": "Joined by",
+    "add": "Add a condition",
+    "remove": "Remove the condition",
+    "addGroup": "Add a group",
+    "group": "Group",
+    "drag": "Drag to move",
+    "removeGroup": "Remove the group",
+    "tests": {
+      "truthy": "is true",
+      "falsy": "is false"
+    },
+    "sameAsEmpty": "Equal to nothing is the same as “is empty”: the title says so.",
+    "sameAsNotEmpty": "Different from nothing is the same as “is not empty”: the title says so.",
+    "always": "Always true: add a condition to choose the branch.",
+    "alwaysLoop": "Always true: without a condition, the loop never ends.",
+    "comparisons": {
+      "eq": "is equal to",
+      "ne": "is not equal to",
+      "gt": "is greater than",
+      "gte": "is greater than or equal to",
+      "lt": "is less than",
+      "lte": "is less than or equal to"
+    },
+    "condition": "Condition {{number}}"
+  },
   "conditionHint": "True: Then; false: Otherwise.",
+  "loopHint": "Repeated while true: something in the loop must make it false, or it never ends.",
   "settings": {
     "unit": "{{name}}: unit",
     "identifier": "Identifier",
+    "documentation": "Documentation",
+    "documentationHint": "Written as comments above the step in the code: what it is for, in a few lines.",
     "identifierHint": "Its name in the log; a step written as a method changes its name with its calls.",
     "ofFunction": "The settings of this step are those of its function, in its file.",
     "attempts": "Attempts",
@@ -574,7 +719,14 @@
     "days": "d",
     "noTimeout": "none",
     "timeoutHint": "After this time, the value is empty (null).",
-    "timeoutHintAbsent": "After this time, the value is empty (null). Empty: it waits without end."
+    "timeoutHintAbsent": "After this time, the value is empty (null). Empty: it waits without end.",
+    "retry": "Retry",
+    "noRetry": "No retry",
+    "noRetryHint": "The call is made once.",
+    "tries_one": "{{count}} attempt",
+    "tries_other": "{{count}} attempts",
+    "retryHint_one": "{{count}} time.",
+    "retryHint_other": "{{count}} times, only if the server is down or does not answer. Not on a 404 or 422 error."
   },
   "workflow": {
     "readOnly": "Read only",
@@ -582,15 +734,17 @@
     "rollbackHint": "Each completed step runs its “To undo”, from the last to the first.",
     "eventInCode": "This event is changed in the Code view, with the input of the workflow: the tool does not read the input as drawn from it.",
     "unknownEvent": "This event is not in the application.",
+    "unknownWorkflow": "This workflow is not in the application.",
     "startedBy": "Started by",
-    "otherKinds": "(scheduled, a table…, or written in code: it is read in the Code view)",
-    "otherStart": "(another kind of start is written in the Code view)",
+    "otherKinds": "(a table…, or written in code: it is read in the Code view)",
     "input": "Input",
     "inputFields": "Fields of the input",
     "inputInCode": "Its input is changed in the Code view for now.",
     "ifFails": "If the run fails",
     "identity": "Identity",
     "route": "Route",
+    "routeMethod": "Method",
+    "routePath": "Path",
     "routePartly": "It is not read in full in its settings: it is read in the Code view.",
     "routeHint": "The route is changed in the Code view, in this workflow and in the controller of its module, which serves it: changed on one side only, the one the console shows would respond 404.",
     "eventNotIndexed": "The event that starts it is not in the index of the branch.",
@@ -604,7 +758,8 @@
       "event": "An event",
       "http": "An HTTP request",
       "manual": "By hand",
-      "unknown": "Another kind of start"
+      "unknown": "Another kind of start",
+      "cron": "Scheduled"
     },
     "lostFields_one": "<event>{{event}}</event> does not have the field <fields>{{fields}}</fields> of <from>{{from}}</from>: the code of this workflow that reads it will no longer compile. Fix it in the Code view.",
     "lostFields_other": "<event>{{event}}</event> does not have the fields <fields>{{fields}}</fields> of <from>{{from}}</from>: the code of this workflow that reads them will no longer compile. Fix it in the Code view.",
@@ -626,6 +781,7 @@
     "source": "Source",
     "example": "# What this workflow does",
     "preview": "Preview",
+    "previewWidth": "Width of the preview",
     "none": "No documentation yet.",
     "notInDefine": "A workflow written with <code>defineWorkflow(…)</code> takes no documentation: its type has no <code>description</code>. To document it, write it as a class <code>@Workflow(…)</code> in the Code view.",
     "inCode": "Written in code: <code>{{code}}</code>. The preview does not show it: change it in the Code view.",
@@ -640,7 +796,7 @@
     "notRead": "The file is still being read: try again in a moment.",
     "stillChanging": "The code is still changing: try again in a moment.",
     "changedMeanwhile": "The code changed during the edit: try again.",
-    "gone": "This part is no longer in the code: it has changed since."
+    "gone": "This node is no longer in the code: it has changed since."
   },
   "links": {
     "link": "Link",
@@ -651,6 +807,17 @@
     "web": "Web address…",
     "text": "text"
   },
+  "lock": {
+    "scope": "Of",
+    "scopeHint": "What the value is of, as items or members. Workflows that use the same name wait for each other.",
+    "value": "Value",
+    "valueHint": "Requests with the same value go one after the other; other values do not wait. After 10 seconds, a request is answered 409 and asked to try again."
+  },
+  "group": {
+    "fold": "Fold this group",
+    "unfold": "Unfold this group"
+  },
+  "codeOpen": "Open in the editor",
   "codeHint": "Enter starts a line; Ctrl Enter writes it, as leaving the field does; Esc puts the code back.",
   "expression": {
     "none": "Nothing to suggest here.",
@@ -658,5 +825,106 @@
     "open": "Open in the code",
     "suggestions": "{{label}}: suggestions"
   },
-  "writeFailed": "This change could not be written: make it in the Code view."
+  "writeFailed": "This change could not be written: make it in the Code view.",
+  "run": {
+    "unreached": "Not reached",
+    "rolledBack": "Rolled back"
+  },
+  "virtual": {
+    "discard": "Discard the new computed column",
+    "title": "Computed columns",
+    "add": "Add a computed column",
+    "name": "Name of the column",
+    "expression": "Expression",
+    "hint": "Written over the columns: first_name || ' ' || last_name. Text, numbers, + - * / %, || and lower, upper, concat, coalesce, length, abs, round.",
+    "addThis": "Add",
+    "remove": "Remove the computed column {{name}}",
+    "kind": "Kind",
+    "kinds": {
+      "concat": "Join text",
+      "calc": "Calculate",
+      "advanced": "Advanced (an expression)",
+      "date": "Date"
+    },
+    "column": "A column",
+    "text": "A text",
+    "number": "A number",
+    "operator": "Operator {{place}}",
+    "pieceKind": "Piece {{place}}",
+    "pieceValue": "Value of piece {{place}}",
+    "addPiece": "Add a piece",
+    "removePiece": "Remove piece {{place}}",
+    "dateKind": "What to compute",
+    "dateOf": "Date",
+    "dateTo": "Other date",
+    "days": "Number of days",
+    "dates": {
+      "year": "Year of a date",
+      "month": "Month of a date",
+      "day": "Day of a date",
+      "days_between": "Days between two dates",
+      "add_days": "A date some days later"
+    }
+  },
+  "aggregates": {
+    "sum": "Sum",
+    "avg": "Average",
+    "min": "Minimum",
+    "max": "Maximum"
+  },
+  "groups": {
+    "noRow": "No row",
+    "retries": "Failures and retries",
+    "naming": "Name and documentation",
+    "cases": "Cases"
+  },
+  "cases": {
+    "one": "Case {{case}}",
+    "several": "Case {{case}}, value {{value}}",
+    "default": "Case {{case}} is the default one: it runs when no other case matches.",
+    "remove": "Remove case {{case}}",
+    "add": "Add a case",
+    "addHint": "The value it matches, as code: \"paid\", 2. It goes before the default case, when there is one."
+  },
+  "conflict": {
+    "pickColumns": "Pick the columns to update",
+    "label": "When the row exists",
+    "hint": "Code: the column that finds the row (target) and what to set (set), as { target: t.id, set: { total: 0 } }. This clause is not in the form's shape.",
+    "key": "Column that finds the row",
+    "columns": "Columns to update",
+    "noColumn": "The columns this step writes are listed here: give one a value above to update it."
+  },
+  "extensionNode": {
+    "required": "Required",
+    "unknownField": "The node has no such field: take it off.",
+    "length": {
+      "exactly_one": "{{count, number}} character",
+      "exactly_other": "{{count, number}} characters",
+      "between": "{{min, number}} to {{max, number}} characters",
+      "atLeast_one": "at least {{count, number}} character",
+      "atLeast_other": "at least {{count, number}} characters",
+      "atMost_one": "at most {{count, number}} character",
+      "atMost_other": "at most {{count, number}} characters"
+    }
+  },
+  "start": {
+    "confirmTitle": {
+      "cron": "Start “{{name}}” on a schedule?",
+      "http": "Start “{{name}}” with an HTTP request?",
+      "event": "Start “{{name}}” with an event?"
+    },
+    "losesRoute": "The route {{route}} will be removed from the controller and the input of the workflow emptied. Those who call this route will get a 404.",
+    "losesRouteForEvent": "The route {{route}} will be removed from the controller and the input of the workflow will be that of the event {{event}}. Those who call this route will get a 404.",
+    "losesEvent": "The input of the workflow will no longer come from the event {{event}}: it will be emptied.",
+    "change": "Change the start",
+    "noInput": "No input: a scheduled start receives no data.",
+    "inCode": "Its schedule is written in code: it is read in the Code view."
+  },
+  "removed": {
+    "step": "Step {{name}} removed",
+    "part": "Node {{name}} removed",
+    "undo": "Undo",
+    "close": "Close",
+    "tooLate": "The code changed since: Ctrl Z in the Code view takes it back."
+  }
 }

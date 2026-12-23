@@ -388,7 +388,8 @@ function check(wanted: FieldConstraints, type: Read["type"], array: boolean) {
       const [, body, flags] = PATTERN.exec(pattern) ?? [];
       let valid = body !== undefined;
       try {
-        if (valid) new RegExp(body ?? "", flags);
+        // Built only for the error it throws on a pattern that does not read.
+        if (valid) void new RegExp(body ?? "", flags);
       } catch {
         valid = false;
       }
@@ -443,6 +444,20 @@ function zodAt(source: Source, at: number, code?: string) {
 /** The zod of the field at `at`, as the reader read it; refused when the code changed since. */
 export function fieldAt(source: Source, at: number, code: string) {
   return zodAt(source, at, code) ?? refuse(GONE());
+}
+
+/**
+ * The zod of a field whose documentation is written: as read, or once its own documentation was
+ * written since (a second line typed before the code is read again). The text before its first
+ * `.describe(` tells it is the same field; anything else changed it and is refused.
+ */
+export function documentedAt(source: Source, field: { at: number; code: string }) {
+  const exact = zodAt(source, field.at, field.code);
+  if (exact) return exact;
+  const now = zodAt(source, field.at);
+  const head = (code: string) => code.split(".describe(")[0];
+  if (now && head(source.of(now)) === head(field.code)) return now;
+  return refuse(GONE());
 }
 
 /**
@@ -535,7 +550,24 @@ export function constrainField(writer: Writer, edit: FieldConstraintsEdit) {
     skip.add("format");
     if (read.format !== constraints.format) {
       const next = constructorOf(constraints.format);
-      if (next !== value.head) head(next);
+      if (next !== value.head) {
+        if (coerced) refuse(say("field.coerceType"));
+        // A moment is written with its offset (`{ offset: true }`) as well as in UTC, and the
+        // option is no argument of another format: it goes and comes with the constructor.
+        const written = source.text.slice(callee.to, value.call.to).replace(/\s+/g, "");
+        const options = "({offset:true})";
+        const args =
+          next === "iso.datetime" && written === "()"
+            ? "({ offset: true })"
+            : value.head === "iso.datetime" && written === options
+              ? "()"
+              : source.text.slice(callee.to, value.call.to);
+        changes.push({
+          from: callee.from,
+          to: value.call.to,
+          insert: `${path[0]}.${next}${args}`,
+        });
+      }
     }
   }
   if (read.type === "number" && read.int !== constraints.int) {

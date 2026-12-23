@@ -15,10 +15,13 @@
     "measures": "{{name}} gives no measurements: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
     "logs": "{{name}} gives no logs: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}."
   },
+  "unserved": {
+    "measures": "{{name}} gives no measurements: its admin API does not serve them.",
+    "logs": "{{name}} gives no logs: its admin API does not serve them."
+  },
   "noApi": {
     "measures": "No API deployed: nothing to measure.",
-    "logs": "No API deployed: no logs to read.",
-    "runs": "No API deployed: no runs to count."
+    "logs": "No API deployed: no logs to read."
   },
   "down": {
     "measures": "{{name}} is not responding: its measurements cannot be read.",
@@ -31,10 +34,12 @@
     "instances_other": "{{count, number}} instances running",
     "revision": "Revision {{revision}} of the admin API",
     "none": "The project has no applications.",
+    "behind": "<code>{{branch}}</code> has moved on: <code>{{commit}}</code> is not deployed here yet. This environment is updated by hand, with your host.",
     "checked": "Checked",
     "application": "Application",
     "addAddressOf": "Add the address of {{name}}",
-    "addAddress": "Add its address"
+    "addAddress": "Add its address",
+    "fromTheToolOnly": "From the tool only"
   },
   "now": {
     "unfinishedRuns_one": "{{count, number}} unfinished run",
@@ -57,7 +62,10 @@
     "noRun": "No runs started in 24 h.",
     "launched": "Started",
     "failed": "Failed",
-    "rate": "Failure rate"
+    "rate": "Failure rate",
+    "refused": "Refused",
+    "refusedOf_one": "{{count, number}} call of {{workflow}} refused in 24 h",
+    "refusedOf_other": "{{count, number}} calls of {{workflow}} refused in 24 h"
   },
   "performance": {
     "instance": "Instance <code>{{id}}</code>, started <date/>. The API keeps the measurements in memory: they start again from zero at each start.",
@@ -93,7 +101,11 @@
     "route": "Route",
     "requestsColumn": "Requests",
     "clientErrors": "Client errors: request refused",
-    "serverErrors": "Server errors"
+    "serverErrors": "Server errors",
+    "onlyConsole": {
+      "1h": "Only the console called this API over the last hour.",
+      "24h": "Only the console called this API over the last 24 hours."
+    }
   },
   "logs": {
     "title": "Logs",
@@ -126,11 +138,14 @@
     "truncated": "(cut)",
     "onlyRequest": "Only the lines of this request",
     "onlyRun": "Only the lines of run {{id}}",
-    "itsLines": "its lines"
+    "itsLines": "its lines",
+    "onlyConsole_one": "The only line kept is a call of the console, hidden here.",
+    "onlyConsole_other": "The {{count, number}} last lines are calls of the console, hidden here."
   },
   "runs": {
     "title": "Runs per hour, 24 h"
   },
   "checkingApi": "Checking the API…",
-  "opening": "Opening Monitoring…"
+  "opening": "Opening Monitoring…",
+  "consoleCalls": "Show the console's calls"
 }

@@ -1,12 +1,17 @@
+import type { NewTrigger } from "./create-workflow";
+import { editCase } from "./edit-case";
 import { replaceCode, replaceMethod } from "./edit-code";
 import { editDatabase, setColumn } from "./edit-database";
 import { syncDeclared } from "./edit-declared";
+import { setStepDoc } from "./edit-doc";
 import { editField, type FieldEdit } from "./edit-fields";
 import { insertPart } from "./edit-insert";
+import { movePart, unwrapPart, wrapParts } from "./edit-move";
 import { editSetting } from "./edit-options";
 import { writePasses } from "./edit-pass";
 import { removePart } from "./edit-remove";
 import { renamePart } from "./edit-rename";
+import type { WorkflowRoute } from "./edit-route-setting";
 import { editRule, type RuleEdit } from "./edit-rules";
 import { constrainedField, constrainField, type FieldConstraintsEdit } from "./edit-schema";
 import { editTable, type TableEdit } from "./edit-table";
@@ -16,14 +21,14 @@ import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
-import type { DbConnective, DbOperator, Reference } from "./types";
+import type { DbConnective, DbOperator, Reference, SchemaField } from "./types";
 
 // What the editor changes in a workflow, written as small changes of its text where the index
 // says each part is (ADR 0019, revised 2026-11-25): the rest of the file stays as it is written.
 // The code a change writes is already formatted, with the indentation of the place it goes.
 // The writer (edit-writer.ts) reads the file once; each kind of edit has its file: the settings
 // (edit-options.ts), the values (edit-values.ts), renaming (edit-rename.ts), removal
-// (edit-remove.ts), insertion (edit-insert.ts), the settings of the workflow itself
+// (edit-remove.ts), insertion (edit-insert.ts), moving parts (edit-move.ts), the settings of the workflow itself
 // (edit-workflow.ts), the code of a block of code (edit-code.ts), the steps that read or write the
 // database (edit-database.ts), with the names (edit-names.ts) and the imports (edit-imports.ts)
 // they check.
@@ -50,7 +55,13 @@ export type NewPart =
    * generator writes it: a read takes the first row, kept in a variable of the step's name; an
    * insert takes the defaults; an update changes nothing yet. Its drawer gives the rest.
    */
-  | { kind: "step"; name: string; does: "read" | "insert" | "update"; table: Imported }
+  | { kind: "step"; name: string; does: "read" | "update"; table: Imported }
+  /**
+   * An insert, or with `upsert` (#921) one that updates the row with the same `id` instead of
+   * failing: `onConflictDoUpdate({ target: t.id, set: { id: t.id } })`. Its `set` changes nothing
+   * yet, which is valid and runs; the drawer gives the key and the columns to update.
+   */
+  | { kind: "step"; name: string; does: "insert"; table: Imported; upsert?: true }
   /**
    * A step that reads rows of `table`, a hundred at most, kept in a variable of the step's name;
    * or one that deletes rows (J16), starting with a condition on the column `key` that holds no
@@ -63,6 +74,21 @@ export type NewPart =
    * variable of the step's name: 0 when no row is there. Its drawer gives the conditions.
    */
   | { kind: "step"; name: string; does: "count"; table: Imported }
+  /**
+   * A step that runs the node `node` of the module `extension` (ADR 0051), through what
+   * `src/extensions.ts` of the app exports: the function `call` when it has it (ADR 0068), else
+   * `runExtensionNode`. Its input is given each required field with an empty value where its type
+   * has one: its drawer gives the rest. What it gives is kept under the step's name.
+   */
+  | {
+      kind: "step";
+      name: string;
+      does: "node";
+      extension: string;
+      node: string;
+      call?: { object: string; function: string };
+      fields: readonly Pick<SchemaField, "name" | "type" | "array" | "optional">[];
+    }
   | { kind: "step"; name: string; does: "sum"; table: Imported; column: string }
   /**
    * A call to a step of a function of the project (`await this.invoices.send();`, ADR 0023): the
@@ -74,13 +100,27 @@ export type NewPart =
   | { kind: "sleep"; key: string; duration: string }
   | { kind: "wait"; key: string; event: Imported; timeout?: string }
   | { kind: "emit"; event: Imported }
+  /** A direct launch of another workflow of the application, by its slug: `launch("ship", {})`. */
+  | { kind: "launch"; workflow: string }
+  /**
+   * `lock("items", input.item_id)`, in a transaction: `value` is an expression of the code; with
+   * none, the writer chooses it and its scope among what the code has there.
+   */
+  | { kind: "lock"; scope: string; value?: string }
   | { kind: "fail"; status: number; message: string }
+  /** A bare `return {};`: its drawer gives what it returns. */
+  | { kind: "return"; value?: string }
   | { kind: "group"; key: string }
+  | { kind: "transaction"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
   | { kind: "if"; condition: string }
   | { kind: "try" }
   /** `over` is code: one expression, refused otherwise. */
-  | { kind: "for"; item: string; over: string };
+  | { kind: "for"; item: string; over: string }
+  /** `condition` is code: one expression, refused otherwise. The loop repeats while it holds. */
+  | { kind: "while"; condition: string }
+  /** `subject` is code: one expression, refused otherwise. It starts with a `default:` only. */
+  | { kind: "switch"; subject: string };
 
 /**
  * Where a new part goes: after a part, first in a block (`run`, or a part that holds others), or
@@ -93,7 +133,11 @@ export type PartPlace =
   | { after: number; undo?: true }
   | { first: "run" }
   | { last: "run" }
-  | { first: number; branch?: "try" | "catch" | "finally" | "then" | "else" };
+  | {
+      first: number;
+      /** `case:2` is the third case of a switch. */
+      branch?: "try" | "catch" | "finally" | "then" | "else" | `case:${number}`;
+    };
 
 /**
  * A part, named by where it starts (`at.from` in its outline). With `undo`, the step that undoes
@@ -118,6 +162,24 @@ export type Edit =
   | ({ kind: "duration"; duration: string } & PartAt)
   | ({ kind: "timeout"; timeout: string | undefined } & PartAt)
   /**
+   * The event an « Émettre » sends: written as the code wrote the old one, by its definition
+   * (`event`, imported; the old import goes when nothing else reads it) or by its name (`name`,
+   * quoted). Its payload stays as written.
+   */
+  | ({ kind: "emit-event"; event: Imported; name: string } & PartAt)
+  /**
+   * The event a « Attendre » waits for, written the same way as an emission's. Its match stays as
+   * written: the fields the new event does not carry are the code view's to take off.
+   */
+  | ({ kind: "wait-event"; event: Imported; name: string } & PartAt)
+  /**
+   * The workflow a « Lancer un workflow » launches, by its slug, quoted. Its input stays as
+   * written: the fields the new workflow does not take are the code view's to take off.
+   */
+  | ({ kind: "launch-workflow"; workflow: string } & PartAt)
+  /** What a « Wait for its turn » locks is of: `lock("items", …)`, a name the code shares (ADR 0078). */
+  | ({ kind: "lock-scope"; scope: string } & PartAt)
+  /**
    * The status and the message of a failure: only what is given is written, the other stays as
    * the code has it (a template, a variable, or nothing). Refused when neither is given.
    */
@@ -130,6 +192,11 @@ export type Edit =
    */
   | ({ kind: "rename"; name: string } & PartAt)
   /**
+   * The documentation of a part: `//` lines above its statement, written at its indentation; the
+   * comments there replaced, and gone when it is empty (#515).
+   */
+  | ({ kind: "doc"; doc: string } & PartAt)
+  /**
    * The code of a block of code, as its drawer shows it (`blockCode`): written in its place, its
    * lines at the indentation of the block (edit-code.ts).
    */
@@ -140,6 +207,7 @@ export type Edit =
    */
   | ({ kind: "method"; code: string } & PartAt)
   | { kind: "insert"; place: PartPlace; part: NewPart }
+  | MoveEdit
   /** The constraints of a field of a zod schema, as the popover « Contraintes · champ » sets them. */
   | ({ kind: "constraints" } & FieldConstraintsEdit)
   /** A field of a zod schema added, renamed, retyped, made a list or optional, or taken off. */
@@ -150,7 +218,29 @@ export type Edit =
   | TableEdit
   | ValueEdit
   | DatabaseEdit
+  | CaseEdit
   | WorkflowEdit;
+
+/**
+ * Parts that follow each other in one block, from the one at `at` to the one at `last` (that one
+ * alone without it), put somewhere else or in a new block; or a block taken off, what it holds
+ * staying in its place (#1106, edit-move.ts). Refused when a name would no longer be known where
+ * it is read, or when a return would leave something else.
+ */
+export type MoveEdit =
+  | { kind: "move"; at: number; last?: number; place: PartPlace }
+  /** `key` is numbered when the block has it already; a try has none. */
+  | {
+      kind: "wrap";
+      at: number;
+      last?: number;
+      in: "group" | "transaction";
+      key: string;
+      /** A transaction that starts by waiting for its turn on a value (ADR 0078). */
+      lock?: { scope: string; value: string };
+    }
+  | { kind: "wrap"; at: number; last?: number; in: "try" }
+  | { kind: "unwrap"; at: number };
 
 /**
  * An edit of the settings of a workflow (V2-workflow-reglages), the workflow named by its place
@@ -167,12 +257,18 @@ export type WorkflowEdit =
   | { kind: "workflow-name"; workflow: number; name: string }
   | { kind: "workflow-description"; workflow: number; description: string }
   | { kind: "workflow-rollback"; workflow: number; rollbackOnFailure: boolean }
+  /** Whether it takes the signed-in user of its route (ADR 0069). */
+  | { kind: "workflow-caller"; workflow: number; takes: boolean }
   /**
    * Whether its runs go one at a time (ADR 0031): all of them (`true`), by a field of its input, by
    * its path, or together (`false`, which says nothing in the code).
    */
   | { kind: "workflow-one-at-a-time"; workflow: number; oneAtATime: boolean | string }
   | { kind: "workflow-event"; workflow: number; event: Imported }
+  /** The route of an HTTP workflow, as it says it: its controller changes with `editRoute`. */
+  | { kind: "workflow-route"; workflow: number; route: WorkflowRoute }
+  /** What starts it, with the input that goes with it (ADR 0077): see `changeStart`. */
+  | { kind: "workflow-start"; workflow: number; trigger: NewTrigger }
   /**
    * An event its code emits or waits for, added to what its decorator declares (K21), after those
    * there. Refused when the list is written otherwise than as one of events.
@@ -191,20 +287,25 @@ export type ValueInput =
 
 /**
  * What a field belongs to: what an emission sends, what a wait matches, an HTTP request, the
- * columns a database step writes.
+ * columns a database step writes, what a node of an extension is given.
  */
-export type FieldsIn = "payload" | "match" | "headers" | "body" | "values";
+export type FieldsIn = "payload" | "match" | "headers" | "body" | "values" | "input";
 
 /** An edit of the values of a part, made in edit-values.ts. */
 export type ValueEdit =
   /** The condition of an if. */
   | ({ kind: "condition"; value: ValueInput } & PartAt)
+  /** The list a « Pour chaque » goes over, written after the `of` of its `for`. */
+  | ({ kind: "over"; value: ValueInput } & PartAt)
+  /** The value a « Wait for its turn » locks: written as the second argument of its `lock`. */
+  | ({ kind: "lock-value"; value: ValueInput } & PartAt)
   /**
    * A field of what an emission sends, of what a wait matches, of the headers or the body of an
    * HTTP step: set, added when it is not there (with its object), or taken off (`value`
    * undefined; the object goes with its last field, but what an emission sends stays `{}`).
    * Or a column an insert or an update writes (`values`, made in edit-database.ts): an insert's
    * last one taken off leaves `{}`, every column with its default; an update keeps its last one.
+   * Or a field of the input of a node (`input`), which stays `{}` without its last one.
    */
   | ({ kind: "field"; in: FieldsIn; name: string; value: ValueInput | undefined } & PartAt)
   /**
@@ -223,6 +324,8 @@ export type ValueEdit =
       kind: "request";
       method?: string;
       url?: ValueInput;
+      /** The address as `path` in another application of the project, in place of `url`. */
+      application?: { slug: string; path: string };
       body?: ValueInput | null;
     } & PartAt)
   /**
@@ -242,26 +345,43 @@ export interface DbConditionInput {
   value?: ValueInput;
 }
 
+/** A level of the conditions as `arrange` wants it: a condition is where it was, a group new. */
+export interface WhereLayout {
+  connective: DbConnective;
+  items: ({ from: number[] } | WhereLayout)[];
+}
+
 /**
  * An edit of a step that reads or writes the database (a read, an update), made in
  * edit-database.ts. Its columns are not checked here: the file does not say them.
  */
 export type DatabaseEdit =
   /**
-   * A condition of its `where`, by its place among them (in the group `group`, when given): set,
+   * A condition of its `where`, by its place (`index`) among those of the level at `path`: the
+   * places of the groups to go through, from the `where` down, none for its own level. Set,
    * added after the last (`index` is their count), or taken off (`condition` undefined). A group
-   * goes with its last condition; a new one (`group` is the count of the conditions) starts with
-   * its first, and holds them together the other way (`or` among `and`). An update and a delete
-   * keep a condition: without one, they would change or delete every row of their table.
+   * goes with its last condition. With `newGroup`, the condition starts a group of its own at the
+   * end of that level, which holds them together the other way (`or` among `and`), no deeper than
+   * `MAX_GROUP_DEPTH`. An update and a delete keep a condition: without one, they would change or
+   * delete every row of their table.
    */
   | ({
       kind: "where";
       index: number;
-      group?: number;
+      path?: number[];
+      newGroup?: boolean;
       condition: DbConditionInput | undefined;
     } & PartAt)
-  /** How the conditions of its `where`, or of one of its groups, hold together: `and`, `or`. */
-  | ({ kind: "connective"; group?: number; connective: DbConnective } & PartAt)
+  /** How the conditions of its `where`, or of the group at `path`, hold together: `and`, `or`. */
+  | ({ kind: "connective"; path?: number[]; connective: DbConnective } & PartAt)
+  /**
+   * Its conditions put in another order, in other groups (drag and drop): the whole `where` as
+   * it must be, each condition a place of the one that is there (`from`: the places of the groups
+   * to go through, then its own), moved as written, its value with it. A group left with none
+   * goes; a group alone is the `where`. Nothing is written twice or lost: the writer refuses a
+   * layout that does not hold each condition once.
+   */
+  | ({ kind: "arrange"; layout: WhereLayout } & PartAt)
   /**
    * Its table (F-tiroirs-donnees): every read of the old one in its query (`from`, `insert` or
    * `update`, its columns in the conditions, the values, what it returns) names the new one,
@@ -281,23 +401,68 @@ export type DatabaseEdit =
    * it); or it goes on (`fail` undefined).
    */
   | ({ kind: "no-row"; fail: { status?: number; message?: string } | undefined } & PartAt)
+  /** The `onConflictDoUpdate(…)` of an insert that updates (#921): its one argument, as code. */
+  | ({ kind: "conflict"; code: string } & PartAt)
+  /**
+   * The same clause from the drawer's form (#921): `{ target: t.key, set: { … } }`, its `set`
+   * the `columns` to update, each given what the insert's `values` gives it (the key mapped to
+   * itself when there is none, which is valid and changes nothing). `known` are the columns of the
+   * table, when the index knows them: `key` must be one.
+   */
+  | ({
+      kind: "conflict-form";
+      key: string;
+      columns: readonly string[];
+      known?: readonly string[];
+    } & PartAt)
   /**
    * The columns a read keeps of its row (F-tiroirs-donnees), in their order, each under its own
    * name: `select({ id: ordersTable.id })`; all of them (`select()`) when undefined. A read keeps
    * one at least.
    */
   | ({ kind: "kept"; columns: readonly string[] | undefined } & PartAt)
+  /**
+   * A column a read computes (#519): `name: sql<…>\`…\`` in its `select`, from an expression over
+   * the columns of the table (`first || ' ' || last`). `columns` are those of the table: a read of
+   * all of them lists them to add one.
+   */
+  | ({
+      kind: "virtual-add";
+      name: string;
+      expression: string;
+      columns: readonly string[];
+    } & PartAt)
+  /** One of them taken off, by its name. */
+  | ({ kind: "virtual-remove"; name: string } & PartAt)
   /** How many rows a read of rows gives at most (`limit(…)`, J16): all of them when undefined. */
   | ({ kind: "limit"; limit: number | undefined } & PartAt)
+  /** How many rows a read of rows skips (`offset(…)`, #522), for the next page: none when undefined. */
+  | ({ kind: "offset"; offset: number | undefined } & PartAt)
   /** The column a total adds up (`sum(t.quantity)`, J16). */
-  | ({ kind: "summed"; column: string } & PartAt);
+  | ({ kind: "summed"; column: string } & PartAt)
+  /** How a calculation over a column goes: its sum, average, smallest or largest value. */
+  | ({ kind: "aggregate"; function: "sum" | "avg" | "min" | "max" } & PartAt);
+
+/**
+ * The cases of a switch (#920). `case` counts the groups of labels the way the outline does
+ * (labels with nothing between them are one case); `label` counts the `case` labels of that
+ * group, a `default` having none to change.
+ */
+export type CaseEdit =
+  /** A case with a `break` before its `default`, or last: `label` is the code it matches. */
+  | ({ kind: "case-add"; label: string } & PartAt)
+  | ({ kind: "case-label"; case: number; label: number; text: string } & PartAt)
+  /** A case with no part in it, `break` apart, taken out. */
+  | ({ kind: "case-remove"; case: number } & PartAt);
 
 /** An edit of a setting of a part, made in edit-options.ts. */
 export type SettingEdit = Exclude<
   Edit,
   | { kind: "remove" | "rename" | "code" | "method" | "insert" }
+  | MoveEdit
   | ValueEdit
   | DatabaseEdit
+  | CaseEdit
   | WorkflowEdit
 >;
 
@@ -321,6 +486,9 @@ function make(writer: Writer, edit: Edit) {
     case "rename":
       renamePart(writer, edit.at, edit.undo, edit.name);
       break;
+    case "doc":
+      setStepDoc(writer, edit.at, edit.doc);
+      break;
     case "code":
       replaceCode(writer, edit.at, edit.code);
       break;
@@ -330,11 +498,22 @@ function make(writer: Writer, edit: Edit) {
     case "insert":
       insertPart(writer, edit.place, edit.part);
       break;
+    case "move":
+      movePart(writer, edit);
+      break;
+    case "wrap":
+      wrapParts(writer, edit);
+      break;
+    case "unwrap":
+      unwrapPart(writer, edit.at);
+      break;
     case "field":
       if (edit.in === "values") setColumn(writer, edit);
       else editValue(writer, edit);
       break;
     case "condition":
+    case "over":
+    case "lock-value":
     case "whole":
     case "request":
     case "argument":
@@ -342,18 +521,33 @@ function make(writer: Writer, edit: Edit) {
       break;
     case "where":
     case "connective":
+    case "arrange":
     case "no-row":
+    case "conflict":
+    case "conflict-form":
     case "table":
     case "kept":
+    case "virtual-add":
+    case "virtual-remove":
     case "limit":
+    case "offset":
     case "summed":
+    case "aggregate":
       editDatabase(writer, edit);
+      break;
+    case "case-add":
+    case "case-label":
+    case "case-remove":
+      editCase(writer, edit);
       break;
     case "workflow-name":
     case "workflow-description":
     case "workflow-rollback":
+    case "workflow-caller":
     case "workflow-one-at-a-time":
     case "workflow-event":
+    case "workflow-route":
+    case "workflow-start":
     case "workflow-declares":
       editWorkflowSetting(writer, edit);
       break;
@@ -379,9 +573,17 @@ function make(writer: Writer, edit: Edit) {
     case "column-add":
     case "column-optional":
     case "column-remove":
+    case "column-name":
+    case "documentation":
     case "column-constraints":
     case "column-unique":
+    case "column-private":
     case "column-default":
+    case "column-type":
+    case "index-add":
+    case "index-remove":
+    case "check-add":
+    case "check-remove":
       editTable(writer, edit);
       break;
     default:
@@ -390,7 +592,17 @@ function make(writer: Writer, edit: Edit) {
 }
 
 /** The edits that may change what a workflow's steps emit or wait for. */
-const CHANGES_STEPS = new Set<Edit["kind"]>(["insert", "remove", "code", "method"]);
+const CHANGES_STEPS = new Set<Edit["kind"]>([
+  "insert",
+  "remove",
+  "code",
+  "method",
+  "emit-event",
+  "wait-event",
+  "launch-workflow",
+  "lock-scope",
+  "lock-value",
+]);
 
 /**
  * Edits a part of a workflow in the text of its file (ADR 0019, revised): the changes to make, or
@@ -467,6 +679,7 @@ function nameOf(part: NewPart): string | undefined {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
@@ -484,6 +697,7 @@ function named(part: NewPart, name: string): NewPart {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return { ...part, key: name };
     case "for":
       return { ...part, item: name };

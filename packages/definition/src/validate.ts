@@ -11,11 +11,18 @@ import {
   eventSchema,
   type Project,
   projectSchema,
+  type Route,
+  routeSchema,
+  type SharedType,
   type Table,
   tableSchema,
+  typeSchema,
   type Workflow,
   workflowSchema,
 } from "./documents";
+import type { Fields } from "./fields";
+import { checkRoute } from "./routes";
+import { withSharedTypes } from "./shared-types";
 
 /** The documents of a project, as read from the files or from the database of the platform. */
 export interface Documents {
@@ -24,6 +31,10 @@ export interface Documents {
   tables: unknown[];
   events: unknown[];
   workflows: unknown[];
+  /** Left out, none: projects written before the routes had them. */
+  routes?: unknown[];
+  /** Left out, none: projects written before the shared types had them. */
+  types?: unknown[];
   blocks: unknown[];
 }
 
@@ -47,6 +58,8 @@ export interface Definition {
   tables: Table[];
   events: Event[];
   workflows: Workflow[];
+  routes: Route[];
+  types: SharedType[];
   blocks: Block[];
 }
 
@@ -94,6 +107,8 @@ export function parseDefinition(documents: Documents): {
   const tables: Table[] = parseAll(tableSchema, documents.tables, "data");
   const events: Event[] = parseAll(eventSchema, documents.events, "events");
   const workflows: Workflow[] = parseAll(workflowSchema, documents.workflows, "workflows");
+  const routes: Route[] = parseAll(routeSchema, documents.routes ?? [], "routes");
+  const types: SharedType[] = parseAll(typeSchema, documents.types ?? [], "types");
   const blocks: Block[] = parseAll(blockSchema, documents.blocks, "blocks");
   if (project === undefined || issues.length > 0) {
     return { issues };
@@ -121,18 +136,50 @@ export function parseDefinition(documents: Documents): {
     events: index(events, "events"),
     blocks: index(blocks, "blocks"),
   };
+  const typesById = index(types, "types");
+  // What a document uses of the shared types joins its own fields, before anything reads them.
+  const resolve = (
+    list: { id: string; uses?: string[] | undefined }[],
+    folder: string,
+    key: "input" | "payload",
+  ) => {
+    for (const document of list) {
+      const say = (path: string, code: string, message: string) =>
+        issues.push({ document: `${folder}/${document.id}`, path, code, message });
+      const own = (document as unknown as Record<string, Fields | undefined>)[key];
+      const merged = withSharedTypes(own, document.uses, typesById, say, key);
+      if (merged !== undefined) {
+        (document as unknown as Record<string, Fields | undefined>)[key] = merged;
+      }
+    }
+  };
+  resolve(workflows, "workflows", "input");
+  resolve(routes, "routes", "input");
+  resolve(events, "events", "payload");
   index(workflows, "workflows");
+  index(routes, "routes");
+  // A route is written as a workflow, so the two share their ids.
+  for (const route of routes) {
+    if (workflows.some((workflow) => workflow.id === route.id)) {
+      issues.push({
+        document: `routes/${route.id}`,
+        path: "id",
+        code: "duplicate_id",
+        message: `A workflow has the id ${route.id} already`,
+      });
+    }
+  }
   index(apps, "apps");
 
   const modules = new Set(
-    [...tables, ...events, ...workflows, ...blocks].flatMap((document) =>
+    [...tables, ...events, ...workflows, ...routes, ...blocks].flatMap((document) =>
       document.module === undefined ? [] : [document.module],
     ),
   );
   issues.push(...checkApps(apps, modules));
   // servingApp needs the main app; checkApps has reported its absence.
   if (apps.some((app) => !app.modules)) {
-    issues.push(...checkRoutes(apps, workflows));
+    issues.push(...checkRoutes(apps, workflows, routes));
   }
 
   for (const table of tables) {
@@ -165,8 +212,17 @@ export function parseDefinition(documents: Documents): {
     );
   }
 
+  for (const route of routes) {
+    checkRoute(route, catalog, (path, code, message) =>
+      issues.push({ document: `routes/${route.id}`, path, code, message }),
+    );
+  }
+
   if (issues.length > 0) {
     return { issues };
   }
-  return { issues, definition: { project, apps, tables, events, workflows, blocks } };
+  return {
+    issues,
+    definition: { project, apps, tables, events, workflows, routes, types, blocks },
+  };
 }

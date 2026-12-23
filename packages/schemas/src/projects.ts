@@ -1,6 +1,7 @@
+import { APPLICATION_FAMILIES } from "@repo/extensions";
 import { z } from "zod";
 
-import { adminAppSchema, runStatusSchema } from "./admin";
+import { adminAppSchema, runStatusSchema, variableNameSchema } from "./admin";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
 
@@ -55,6 +56,11 @@ export function freeSlug(base: string, taken: ReadonlySet<string>) {
     slug = `${base.slice(0, SLUG_MAX - 1 - String(n).length).replace(/-+$/, "")}-${n}`;
   }
   return slug;
+}
+
+/** Two names are the same when only their case or the spaces around them differ. */
+export function sameProjectName(one: string, other: string) {
+  return one.trim().toLowerCase() === other.trim().toLowerCase();
 }
 
 export const newProjectSchema = z.object({
@@ -163,8 +169,11 @@ export const adminKeySchema = z
   .max(512, { error: () => say("common.maxCharacters", { max: "512" }) })
   .regex(/^[\x21-\x7E]*$/, { error: () => say("adminKey.characters") });
 
-/** What an application of a project is: an API, which serves an admin API, or a web app. */
-export const APPLICATION_TYPES = ["api", "web"] as const;
+/**
+ * What an application of a project is: an API, which serves an admin API, or a web app. Its family,
+ * from `@repo/extensions`, which says what each can do (ADR 0032).
+ */
+export const APPLICATION_TYPES = APPLICATION_FAMILIES;
 export const applicationTypeSchema = z.enum(APPLICATION_TYPES);
 export type ApplicationType = z.infer<typeof applicationTypeSchema>;
 
@@ -242,13 +251,39 @@ const about = {
     )
     .optional(),
   group: name("name.group").nullable().optional(),
+  /** The band at the top of its page, a colour of the console: null takes it away. */
+  banner: placeColorSchema.nullable().optional(),
 };
+
+/** The images a project carries: the band at the top of its page, and its icon. */
+export const PROJECT_IMAGE_KINDS = ["banner", "icon"] as const;
+export type ProjectImageKind = (typeof PROJECT_IMAGE_KINDS)[number];
+
+/** What is accepted: no SVG, which may carry a script and is served from the console's origin. */
+export const PROJECT_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+
+/** The most bytes of each, once decoded: a band is wide, an icon is drawn at 40 px. */
+export const PROJECT_IMAGE_MAX_BYTES: Record<ProjectImageKind, number> = {
+  banner: 2 * 1024 * 1024,
+  icon: 256 * 1024,
+};
+
+/** An image as the form sends it: its type, and its bytes in base64. */
+export const projectImageSchema = z.object({
+  contentType: z.enum(PROJECT_IMAGE_TYPES, { error: () => say("image.type") }),
+  // A string and a pattern, not `z.base64()`: its `contentEncoding` is not OpenAPI 3.0.
+  data: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, { error: () => say("common.base64") })
+    .max(Math.ceil((PROJECT_IMAGE_MAX_BYTES.banner * 4) / 3) + 4),
+});
 
 export const renameProjectSchema = newProjectSchema.extend({ ...appearance, ...about });
 
 /**
  * What an environment deploys of an application: its address, or nothing. The key goes with the
- * environment, one for all its APIs (ADR 0022).
+ * environment, one for all its APIs (ADR 0022). An application not connected (ADR 0033) is
+ * deployed where the tool does not reach it: its address is only said, and takes no key.
  */
 const deploymentInput = <Ref extends z.ZodType>(ref: Ref) =>
   z.discriminatedUnion("deployed", [
@@ -256,12 +291,14 @@ const deploymentInput = <Ref extends z.ZodType>(ref: Ref) =>
       application: ref,
       deployed: z.literal(true),
       url: apiUrl,
+      /** Reached by the tool through its admin API. Left out: connected, as before ADR 0033. */
+      connected: z.boolean().optional(),
     }),
     z.object({ application: ref, deployed: z.literal(false) }),
   ]);
 
 /** Each application named once in what an environment deploys. */
-const onePerApplication = <Item extends { application: string }>(list: Item[]) =>
+const onePerApplication = (list: { application: string }[]) =>
   new Set(list.map((item) => item.application)).size === list.length;
 
 /** Each application of the project once, by its id: the form says what it knew. */
@@ -273,13 +310,15 @@ const deploymentsInput = z
 /**
  * The four environments of every project (ADR 0020), made with it in this order; none is added
  * or deleted. Local is read by the browser on the developer's machine, Dev deployed by the tool,
- * Staging and Production by the developer, their branch read only in the tool. Production takes
- * the accent its name gives (`accentOf` in the console).
+ * Staging and Production by the developer, their branch read only in the tool. Each starts with
+ * the colour and icon `docs/dev/interface.md` gives it (Local green, Dev blue, Staging amber,
+ * Production pink), so that four places never look alike; its settings change them.
  */
 export const FIXED_ENVIRONMENTS = [
   {
     slug: "local",
     name: "Local",
+    icon: "laptop",
     color: "green",
     branch: "dev",
     protected: false,
@@ -289,7 +328,8 @@ export const FIXED_ENVIRONMENTS = [
   {
     slug: "dev",
     name: "Dev",
-    color: "teal",
+    icon: "code",
+    color: "blue",
     branch: "dev",
     protected: false,
     deployedByTool: true,
@@ -298,7 +338,8 @@ export const FIXED_ENVIRONMENTS = [
   {
     slug: "staging",
     name: "Staging",
-    color: "slate",
+    icon: "flask-conical",
+    color: "amber",
     branch: "staging",
     protected: true,
     deployedByTool: false,
@@ -307,7 +348,8 @@ export const FIXED_ENVIRONMENTS = [
   {
     slug: "production",
     name: "Production",
-    color: null,
+    icon: "rocket",
+    color: "pink",
     branch: "main",
     protected: true,
     deployedByTool: false,
@@ -316,7 +358,8 @@ export const FIXED_ENVIRONMENTS = [
 ] as const satisfies readonly {
   slug: string;
   name: string;
-  color: PlaceColor | null;
+  icon: PlaceIcon;
+  color: PlaceColor;
   branch: string;
   protected: boolean;
   deployedByTool: boolean;
@@ -324,6 +367,40 @@ export const FIXED_ENVIRONMENTS = [
 }[];
 
 export type FixedEnvironment = (typeof FIXED_ENVIRONMENTS)[number]["slug"];
+
+/** The variables one may give Dev, at most. */
+export const MAX_USER_VARIABLES = 50;
+
+/** The variables the tool sets itself, which win over any given: none is given by hand. */
+const TOOL_VARIABLES = new Set([
+  "ADMIN_API_KEY",
+  "ADMIN_DATA_WRITES",
+  "ADMIN_TEST_MODE",
+  "API_KEY",
+  "APPS_SECRET",
+  "APP_COMMIT",
+  "DATABASE_URL",
+  "HOME",
+  "LANG",
+  "LOG_LEVEL",
+  "PATH",
+  "PORT",
+]);
+
+/** Whether the tool keeps this name to itself in Dev. */
+export const isToolVariable = (name: string) =>
+  TOOL_VARIABLES.has(name) || /^(APP_URL_|GIT_|LD_|NODE_|VALKEY_)/.test(name);
+
+const userVariableName = variableNameSchema.refine((name) => !isToolVariable(name), {
+  error: () => say("variables.toolName"),
+});
+
+/** A value as a process takes it: any text but the NUL character. */
+const variableValue = z
+  .string()
+  .min(1, { error: () => say("variables.value") })
+  .max(8192, { error: () => say("common.maxCharacters", { max: "8192" }) })
+  .refine((value) => !value.includes("\0"), { error: () => say("variables.value") });
 
 /**
  * An environment as its form saves it: its name, its look, its branch, and what it deploys of
@@ -343,6 +420,16 @@ export const saveEnvironmentSchema = z.object({
    */
   key: adminKeySchema.optional(),
   deployments: deploymentsInput,
+  /** The variables to give Dev, or to take back (ADR 0084): only the environment the tool deploys. */
+  variables: z
+    .object({
+      set: z
+        .array(z.object({ name: userVariableName, value: variableValue }))
+        .max(MAX_USER_VARIABLES)
+        .default([]),
+      remove: z.array(variableNameSchema).max(MAX_USER_VARIABLES).default([]),
+    })
+    .optional(),
 });
 
 /** A new project, with its applications; its four environments come with it. */
@@ -388,14 +475,38 @@ export const applicationSchema = z.object({
 const PORT = { error: () => say("common.port") };
 
 /**
+ * A kind of application the tool knows (ADR 0032): built in (TypeScript's), or brought by an
+ * extension installed.
+ */
+export const appKindSchema = z.object({
+  /** What a `package.json` names it by (`"neithly-studio": { "kind": "<id>" }`). */
+  id: z.string(),
+  /** That of its framework, the same in every language. */
+  label: z.string(),
+  family: applicationTypeSchema,
+  language: z.string(),
+  /** Brought by an extension, not built in. */
+  extension: z.boolean(),
+  /** « Nouvelle application » can make an API of it. */
+  newApplication: z.boolean(),
+});
+export const appKindsSchema = z.object({ kinds: z.array(appKindSchema) });
+export type AppKindItem = z.infer<typeof appKindSchema>;
+
+/**
  * A new application of a project (« Nouvelle application », F-application-nouvelle): its folder
- * `apps/<slug>` made from the model of an API, as drafts of `branch`.
+ * `apps/<slug>` made from the model of an API of `kind`, as drafts of `branch`.
  */
 export const createApplicationSchema = z.object({
   name: name("name.application"),
   /** Its folder in `apps/`. */
   slug: slug(true),
   type: z.literal("api"),
+  /**
+   * The kind it is made from, one whose `newApplication` is true; NestJS when not said, as before
+   * there was a choice.
+   */
+  kind: z.string().min(1).max(40).default("nestjs"),
   /** Where it listens on a developer's machine: the PORT of its `.env.example`. */
   port: z.int(PORT).min(1024, PORT).max(65_535, PORT),
   branch: branchNameSchema,
@@ -449,6 +560,11 @@ export const applicationsReadSchema = z.object({
   changed: z.boolean(),
   /** In the order they were found. */
   applications: z.array(applicationSchema),
+  /**
+   * The kind of each application whose folder this read found, by its id: the id of a kind of
+   * `@repo/extensions` (`nestjs`, `fastapi`, `vite`). Read from its code, never stored (ADR 0032).
+   */
+  kinds: z.record(z.string(), z.string()),
   /** By name. */
   unrecognised: z.array(unrecognisedFolderSchema),
 });
@@ -457,6 +573,11 @@ export const applicationsReadSchema = z.object({
 export const deploymentSchema = z.object({
   applicationId: z.uuid(),
   url: z.string(),
+  /**
+   * The tool reaches it through its admin API. False (ADR 0033): deployed where the tool does not
+   * reach, it has no console, only its facts in the navigation bar.
+   */
+  connected: z.boolean(),
   keySetAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
@@ -479,6 +600,12 @@ export const environmentSchema = z.object({
   deployments: z.array(deploymentSchema),
 });
 
+/** The last time someone opened a project in the console; `by` is null once nobody can be named. */
+export const projectOpenedSchema = z.object({
+  at: z.iso.datetime({ offset: true }),
+  by: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+});
+
 export const projectSchema = z.object({
   id: z.uuid(),
   slug: z.string(),
@@ -491,7 +618,14 @@ export const projectSchema = z.object({
   tags: z.array(z.string()),
   /** The group of the home page it is filed in; none: on its own. */
   group: z.string().nullable(),
+  /** The band at the top of its page, a colour of the console; none by default. */
+  banner: placeColorSchema.nullable(),
+  /** When its banner image or its icon image was set, which is also their version in the address. */
+  bannerImageAt: z.iso.datetime({ offset: true }).nullable(),
+  iconImageAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
+  /** Null until someone opens it. */
+  lastOpened: projectOpenedSchema.nullable(),
   /** In the order they were found, or declared at its creation. */
   applications: z.array(applicationSchema),
   environments: z.array(environmentSchema),
@@ -532,11 +666,23 @@ export const ENVIRONMENT_PROBLEMS = [
 export const environmentProblemSchema = z.enum(ENVIRONMENT_PROBLEMS);
 export type EnvironmentProblem = z.infer<typeof environmentProblemSchema>;
 
+/**
+ * What happened in the last hours: the runs started, and those that failed. From revision 25, the
+ * calls of the workflows run in the request beside them, which make no run: how many ended, and of
+ * them those refused (4xx) and failed (5xx).
+ */
+const recentCountsSchema = z.object({
+  runs: z.int(),
+  failed: z.int(),
+  calls: z.object({ total: z.int(), refused: z.int(), failed: z.int() }).optional(),
+});
+const recentSchema = recentCountsSchema.extend({ hours: z.int() });
+
 /** What runs of the environment its reader counted: by status, lately, the last failure. */
 const figuresSchema = z.object({
   /** Not finished: pending, running, asleep, waiting. */
   active: z.int(),
-  recent: z.object({ hours: z.int(), runs: z.int(), failed: z.int() }).nullable(),
+  recent: recentSchema.nullable(),
   lastFailedAt: z.iso.datetime({ offset: true }).nullable(),
   /** Due for longer than the catch-up allows; null before revision 2. */
   overdue: z.int().nullable(),
@@ -550,6 +696,8 @@ export const applicationHealthSchema = z.object({
   /** An API: which application answered (revision 2), and its revision. */
   self: z.string().nullable(),
   revision: z.int().nullable(),
+  /** An API that answers: the features its meta lists (ADR 0032); absent otherwise. */
+  features: z.array(z.string()).optional(),
   /** An API of revision 11 that knows the commit it runs (ADR 0022); absent otherwise. */
   commit: z.string().optional(),
   /** An API of revision 12: how many processes of its app run, seen within 30 s; absent before. */
@@ -575,7 +723,7 @@ export const environmentHealthSchema = z.object({
       revision: z.int(),
       runs: z.partialRecord(runStatusSchema, z.int()),
       counts: z.enum(["all", "active"]),
-      recent: z.object({ hours: z.int(), runs: z.int(), failed: z.int() }).nullable(),
+      recent: recentSchema.nullable(),
       workflows: z.int(),
       lastFailedAt: z.iso.datetime({ offset: true }).nullable(),
       overdue: z
@@ -598,7 +746,7 @@ export const environmentHealthSchema = z.object({
         .nullable(),
       unattributed: z.object({
         workflows: z.array(z.string()),
-        recent: z.object({ runs: z.int(), failed: z.int() }),
+        recent: recentCountsSchema,
       }),
     }),
     /** Every API of the environment failed: the runs cannot be read. */
@@ -698,6 +846,8 @@ export const applicationRouteSchema = z.object({
    * listed, marked « système ».
    */
   system: z.boolean(),
+  /** It asks for a signed-in user (ADR 0069): its document names the bearer token of the API. */
+  signedIn: z.boolean(),
   /** Its label, in a line. */
   summary: z.string().nullable(),
   /** Its documentation, in Markdown. */
@@ -742,6 +892,50 @@ export const environmentPlanSchema = z.object({
   ),
 });
 
+/**
+ * Which variables each API of an environment lacks of what its code expects (ADR 0043): the names
+ * only, never a value. `state` says whether it could be told: `no_branch` when the environment
+ * runs no branch to read the code of, or why the API did not answer.
+ */
+export const environmentVariablesSchema = z.object({
+  /** The branch whose `.env.example` files were read; none when the environment has none. */
+  branch: z.string().nullable(),
+  applications: z.array(
+    z.object({
+      applicationId: z.uuid(),
+      state: z.union([z.literal("checked"), z.literal("no_branch"), environmentProblemSchema]),
+      /** How many variables its code expects. */
+      declared: z.int(),
+      missing: z.array(variableNameSchema),
+      /** Why it could not be told, as the environment said it. */
+      message: z.string().optional(),
+    }),
+  ),
+});
+
+/**
+ * The variables of Dev (ADR 0084): their names, whether each has a value and who reads it. Never a
+ * value, in any answer.
+ */
+export const devVariablesSchema = z.object({
+  variables: z.array(
+    z.object({
+      name: z.string(),
+      /** `tool`: the tool makes it, and nobody gives it one. */
+      source: z.enum(["user", "tool"]),
+      defined: z.boolean(),
+      /** A value is kept for it, even one that no longer opens: it can be removed. */
+      stored: z.boolean(),
+      readBy: z.object({
+        /** The names of the workflows whose code reads it. */
+        workflows: z.array(z.string()),
+        /** The lines of code that name it. */
+        places: z.int(),
+      }),
+    }),
+  ),
+});
+
 /** What a connection test found: never a 424, a state, with what answered. */
 export const connectionResultSchema = z.object({
   state: z.union([z.literal("up"), environmentProblemSchema]),
@@ -765,7 +959,7 @@ export const environmentStateSchema = z.discriminatedUnion("state", [
     runs: z.partialRecord(runStatusSchema, z.int()),
     counts: z.enum(["all", "active"]),
     /** What happened in the last hours, from revision 1. */
-    recent: z.object({ hours: z.int(), runs: z.int(), failed: z.int() }).nullable(),
+    recent: recentSchema.nullable(),
     workflows: z.int(),
     /** The revision of the admin API v1 the project serves. */
     revision: z.int(),
@@ -797,7 +991,9 @@ export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 export type ApplicationHealth = z.infer<typeof applicationHealthSchema>;
 export type EnvironmentHealth = z.infer<typeof environmentHealthSchema>;
 export type EnvironmentPlan = z.infer<typeof environmentPlanSchema>;
+export type EnvironmentVariables = z.infer<typeof environmentVariablesSchema>;
 export type EnvironmentState = z.infer<typeof environmentStateSchema>;
+export type DevVariables = z.infer<typeof devVariablesSchema>;
 
 export type UnrecognisedFolder = z.infer<typeof unrecognisedFolderSchema>;
 export type UnrecognisedReason = z.infer<typeof unrecognisedReasonSchema>;

@@ -63,6 +63,20 @@ describe("the column that names a row", () => {
     expect(labelColumnOf(villes)).toBeUndefined();
   });
 
+  it("is the one whose name tells rows apart, before an earlier text", () => {
+    const items: AdminTablesTablesItem = {
+      ...villes,
+      columns: [column("status", "text"), column("email", "text"), column("title", "text")],
+    };
+    expect(labelColumnOf(items)).toBe("title");
+  });
+
+  it("has the start of the key beside it when the column does not tell rows apart", () => {
+    const row = { id: "3f2a9c1b-7b1c-4d2e-9a10-5f3c2b1a0e9d", status: "lent", nom: "Dupont" };
+    expect(labelOf(row, "status", "id")).toBe("3f2a9c1b · lent");
+    expect(labelOf(row, "nom", "id")).toBe("Dupont");
+  });
+
   it("is said only by a text that holds a letter or a figure", () => {
     expect(labelOf({ nom: "Dupont" }, "nom")).toBe("Dupont");
     expect(labelOf({ nom: "  " }, "nom")).toBeUndefined();

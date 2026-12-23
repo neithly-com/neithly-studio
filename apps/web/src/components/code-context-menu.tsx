@@ -3,6 +3,7 @@ import {
   ClipboardPaste,
   Copy,
   Crosshair,
+  Link as LinkIcon,
   ListTree,
   PanelRightOpen,
   PencilLine,
@@ -15,7 +16,8 @@ import { useTranslation } from "react-i18next";
 import type { CodeCommand, FileEditorHandle } from "#src/components/file-editor";
 import { menuItem } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
-import { keyLabel, KEYMAP } from "#src/lib/keymap";
+import { useCanWrite } from "#src/lib/rights";
+import { keyLabel, KEYMAP } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
 // The menu of a right click in the code (F-code-outils): the commands of TypeScript, the formatter,
@@ -71,6 +73,7 @@ export function CodeContextMenu({
   onCommand,
   onOpenPart,
   onNotice,
+  onCopyLink,
   children,
 }: {
   editor: RefObject<FileEditorHandle | null>;
@@ -87,9 +90,12 @@ export function CodeContextMenu({
   onOpenPart: () => void;
   /** Says why the clipboard did nothing. */
   onNotice: (notice: string) => void;
+  /** Copies the link to the line of the caret, or to the lines selected. */
+  onCopyLink: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation(["editor", "common"]);
+  const canWrite = useCanWrite();
   const [opened, setOpened] = useState<Opened>({ selected: "", part: false });
   const area = useRef<HTMLDivElement>(null);
   const code = () => area.current?.querySelector<HTMLElement>(".cm-content") ?? null;
@@ -139,35 +145,42 @@ export function CodeContextMenu({
               disabled={!named}
               onClick={() => onCommand("references")}
             />
-            <Item
-              icon={<PencilLine aria-hidden />}
-              label={t("code.rename")}
-              shortcut="rename"
-              disabled={readOnly || !named}
-              onClick={() => onCommand("rename")}
-            />
-            <Item
-              icon={<WandSparkles aria-hidden />}
-              label={t("code.format")}
-              shortcut="format"
-              disabled={readOnly || !formats}
-              onClick={() => onCommand("format")}
-            />
+            {canWrite && (
+              <Item
+                icon={<PencilLine aria-hidden />}
+                label={t("code.rename")}
+                shortcut="rename"
+                disabled={readOnly || !named}
+                onClick={() => onCommand("rename")}
+              />
+            )}
+            {canWrite && (
+              <Item
+                icon={<WandSparkles aria-hidden />}
+                label={t("code.format")}
+                shortcut="format"
+                disabled={readOnly || !formats}
+                onClick={() => onCommand("format")}
+              />
+            )}
+            <Item icon={<LinkIcon aria-hidden />} label={t("code.copyLink")} onClick={onCopyLink} />
             <Separator className="my-1" />
-            <Item
-              icon={<Scissors aria-hidden />}
-              label={t("common:actions.cut")}
-              shortcut="cut"
-              disabled={readOnly || opened.selected === ""}
-              onClick={() =>
-                clipboard(
-                  navigator.clipboard
-                    .writeText(opened.selected)
-                    .then(() => editor.current?.deleteSelection()),
-                  t("code.cutRefused"),
-                )
-              }
-            />
+            {canWrite && (
+              <Item
+                icon={<Scissors aria-hidden />}
+                label={t("common:actions.cut")}
+                shortcut="cut"
+                disabled={readOnly || opened.selected === ""}
+                onClick={() =>
+                  clipboard(
+                    navigator.clipboard
+                      .writeText(opened.selected)
+                      .then(() => editor.current?.deleteSelection()),
+                    t("code.cutRefused"),
+                  )
+                }
+              />
+            )}
             <Item
               icon={<Copy aria-hidden />}
               label={t("common:actions.copy")}
@@ -177,18 +190,20 @@ export function CodeContextMenu({
                 clipboard(navigator.clipboard.writeText(opened.selected), t("code.copyRefused"))
               }
             />
-            <Item
-              icon={<ClipboardPaste aria-hidden />}
-              label={t("common:actions.paste")}
-              shortcut="paste"
-              disabled={readOnly}
-              onClick={() =>
-                clipboard(
-                  navigator.clipboard.readText().then((text) => editor.current?.insert(text)),
-                  t("code.pasteRefused"),
-                )
-              }
-            />
+            {canWrite && (
+              <Item
+                icon={<ClipboardPaste aria-hidden />}
+                label={t("common:actions.paste")}
+                shortcut="paste"
+                disabled={readOnly}
+                onClick={() =>
+                  clipboard(
+                    navigator.clipboard.readText().then((text) => editor.current?.insert(text)),
+                    t("code.pasteRefused"),
+                  )
+                }
+              />
+            )}
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>

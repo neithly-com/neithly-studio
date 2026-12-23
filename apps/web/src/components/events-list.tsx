@@ -17,11 +17,16 @@ export function EventsList({
   events,
   place,
   apps,
+  selected,
+  onOpen,
 }: {
   events: FluxEvent[];
   place: EnvironmentPlace;
   /** More than one API: each workflow says which one runs it. */
   apps: boolean;
+  /** The event whose drawer is open. */
+  selected: string | undefined;
+  onOpen: (name: string) => void;
 }) {
   const { t } = useTranslation(["events", "common"]);
   return (
@@ -42,9 +47,13 @@ export function EventsList({
           </thead>
           <tbody>
             {events.map((event) => (
-              <tr key={event.name} className="border-b align-top last:border-0 hover:bg-row-hover">
+              <tr
+                key={event.name}
+                aria-selected={event.name === selected}
+                className="border-b align-top last:border-0 hover:bg-row-hover aria-selected:bg-row-hover"
+              >
                 <th scope="row" className="min-w-44 px-4 py-2 text-left font-normal">
-                  <span className="font-mono text-[0.8rem]">{event.name}</span>
+                  <EventName name={event.name} onOpen={onOpen} />
                   {event.label && (
                     <div className="text-xs text-muted-foreground">{event.label}</div>
                   )}
@@ -72,7 +81,7 @@ export function EventsList({
             className="flex flex-col gap-2 rounded-xl border bg-card p-3"
           >
             <div>
-              <p className="font-mono text-sm font-semibold">{event.name}</p>
+              <EventName name={event.name} onOpen={onOpen} />
               {event.label && <p className="text-xs text-muted-foreground">{event.label}</p>}
             </div>
             <dl className="flex flex-col gap-2">
@@ -96,6 +105,21 @@ export function EventsList({
         ))}
       </ul>
     </>
+  );
+}
+
+/** The name of an event, which opens its drawer. */
+function EventName({ name, onOpen }: { name: string; onOpen: (name: string) => void }) {
+  const { t } = useTranslation("events");
+  return (
+    <button
+      type="button"
+      aria-label={t("open", { name })}
+      onClick={() => onOpen(name)}
+      className={cn("hit-area text-left font-mono text-[0.8rem]", textLink)}
+    >
+      {name}
+    </button>
   );
 }
 
@@ -124,11 +148,8 @@ function Workflows({
     <ul className="flex flex-col gap-1">
       {rows.map((row) => (
         <li key={row.key} className="flex flex-wrap items-baseline gap-x-1.5">
-          <Link
-            {...workflowLink(place, row.slug)}
-            className={cn("hit-area font-mono text-[0.8rem]", textLink)}
-          >
-            {row.slug}
+          <Link {...workflowLink(place, row.slug)} className={cn("hit-area", textLink)}>
+            {row.name}
           </Link>
           {apps && <span className="text-xs text-muted-foreground">{row.application.name}</span>}
         </li>

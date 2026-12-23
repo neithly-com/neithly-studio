@@ -1,31 +1,44 @@
-import type { EnvironmentProblem } from "@repo/schemas";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { useReadDev } from "#src/api/generated/api";
 import { DevDeployment } from "#src/components/dev-deployment";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
-import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import {
+  LoadError,
+  Loading,
+  MissingEnvironment,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
-import { PromotionCard } from "#src/components/merge-requests";
 import {
   ApplicationCards,
   HealthBand,
   RunsByApplication,
 } from "#src/components/overview/environment-blocks";
+import { MissingVariables } from "#src/components/overview/missing-variables";
 import { RecentFailures } from "#src/components/overview/recent-failures";
 import { RunCharts, STATS_REVISION } from "#src/components/overview/run-charts";
 import { Tiles } from "#src/components/overview/tiles";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { lacksKey, lastUpOf, problemSaid, staleHealth, unverified } from "#src/lib/environment";
+import {
+  connectedDeployments,
+  lacksKey,
+  lastUpOf,
+  staleHealth,
+  unverified,
+} from "#src/lib/environment";
 import { environmentSettingsLink, type EnvironmentPlace, runsLink } from "#src/lib/links";
 import { lastLocalHealth } from "#src/lib/local/relay";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 // In `$environment/index.tsx` and not `$environment.tsx`: a route file whose name starts with
@@ -36,12 +49,16 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 
 function EnvironmentPage() {
   const { t } = useTranslation(["dashboard", "common"]);
+  const canWrite = useCanWrite();
   const params = Route.useParams();
   const { projects, project, environment, missing, place } = usePlace(
     params.project,
     params.environment,
   );
-  const health = useEnvironmentHealth(place);
+  const { health, outage } = useOutage(place, environment);
+  const dev = useReadDev(place?.projectId ?? "", place?.environmentId ?? "", {
+    query: { enabled: outage !== undefined && environment?.deployedByTool === true, retry: false },
+  });
   // Its ids once the list of the projects names them: the address gives the identifiers.
   const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
   // Local (ADR 0020): read by this browser, once it has the key.
@@ -53,7 +70,7 @@ function EnvironmentPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:words.environment");
+    const title = missing ? missingPlace(project) : t("common:words.environment");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -72,23 +89,32 @@ function EnvironmentPage() {
   const last = asleep ? lastLocalHealth(place.environmentId) : null;
   // Until this browser has the key, the card that links Local says it all; asleep, the card too,
   // when nothing was ever read.
-  const hidden = (local && key === null) || (asleep && last === null);
+  // Local not linked yet: the page is its setup alone, centred, with no heading above it.
+  const unlinked = local && key === null;
+  const hidden = unlinked || (asleep && last === null);
   const data = last ?? health.data;
   // From the last check that answered: one that fails after it keeps the page, said stale.
   const up = lastUpOf(data);
   // Every API that answered nothing: what the first one says, and the key or address to mend.
   const unread =
     !asleep && data?.environment.state === "unread" ? data.environment.message : undefined;
-  const first =
-    unread === undefined
-      ? undefined
-      : data?.applications.find((application) => application.state !== "up");
+  // One card in place of everything when nothing answers; asleep, Local has its own.
+  // With web apps that answer and no API, the dashboard has them to show.
+  const webOnly = outage?.kind === "none" && (data?.applications.length ?? 0) > 0;
+  const down = hidden || asleep || webOnly ? undefined : outage;
+  // The deploy of Dev stays under the card when it failed or waits, which says why nothing
+  // answers, and with no application deployed: it is where to deploy one.
+  const deployKept =
+    down?.kind === "none" ||
+    dev.data?.job?.status === "failed" ||
+    dev.data?.job?.held !== undefined;
   // Where a refused key or a wrong address is mended; not Dev's, which are the tool's.
-  const toSettings = environment.deployedByTool ? undefined : (
-    <Link {...environmentSettingsLink(ids)} className={buttonVariants({ variant: "ghost" })}>
-      {t("page.openSettings")}
-    </Link>
-  );
+  const toSettings =
+    environment.deployedByTool || !canWrite ? undefined : (
+      <Link {...environmentSettingsLink(ids)} className={buttonVariants({ variant: "ghost" })}>
+        {t("page.openSettings")}
+      </Link>
+    );
   return (
     <>
       <PageTitle parts={[t("common:nav.dashboard"), environment.name, project.name]} />
@@ -98,31 +124,48 @@ function EnvironmentPage() {
         actions={
           <HeaderAction
             icon={<Settings aria-hidden />}
-            label={t("common:nav.settings")}
+            label={t("common:nav.environmentSettings")}
             link={environmentSettingsLink(ids)}
           />
         }
       />
-      <PageBody className="gap-6">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <PageHeading>{t("common:nav.dashboard")}</PageHeading>
-          {data && !hidden && (
-            <span className="text-xs text-muted-foreground">
-              <Trans
-                t={t}
-                i18nKey="page.read"
-                components={{ when: <Time value={data.checkedAt} /> }}
-              />
-            </span>
-          )}
-        </div>
+      <PageBody
+        className={
+          unlinked
+            ? "min-h-[calc(100dvh-var(--header-h))] items-center justify-center gap-6"
+            : "gap-6"
+        }
+      >
+        {!unlinked && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <PageHeading>{t("common:nav.dashboard")}</PageHeading>
+            {data && !hidden && !down && (
+              <span className="text-xs text-muted-foreground">
+                <Trans
+                  t={t}
+                  i18nKey="page.read"
+                  components={{ when: <Time value={data.checkedAt} /> }}
+                />
+              </span>
+            )}
+          </div>
+        )}
 
-        {/* Staging and Production: what brings the branch before into theirs (ADR 0029). */}
-        <PromotionCard project={project} environment={environment} />
+        {down && (
+          <OutageCard
+            outage={down}
+            project={project}
+            environment={environment}
+            place={place}
+            onRetry={health.refetch}
+            deploymentShown={deployKept}
+            onDashboard
+          />
+        )}
 
         {/* Dev: what the executor runs, read apart from its health, which says nothing when
             Dev does not answer, and its deploy says why. */}
-        {environment.deployedByTool && (
+        {environment.deployedByTool && (!down || deployKept) && (
           <DevDeployment
             projectId={place.projectId}
             projectSlug={project.slug}
@@ -133,10 +176,8 @@ function EnvironmentPage() {
         {local && (
           <LocalLink
             projectId={place.projectId}
-            projectSlug={project.slug}
             environmentId={place.environmentId}
-            branch={environment.branch}
-            applications={environment.deployments.flatMap((deployment) => {
+            applications={connectedDeployments(environment).flatMap((deployment) => {
               const application = project.applications.find(
                 (candidate) => candidate.id === deployment.applicationId,
               );
@@ -148,7 +189,7 @@ function EnvironmentPage() {
           />
         )}
 
-        {hidden ? null : !data ? (
+        {hidden || down ? null : !data ? (
           health.isError ? (
             <LoadError onRetry={health.refetch} actions={toSettings}>
               {!lacksKey(project, environment)
@@ -183,47 +224,45 @@ function EnvironmentPage() {
               </p>
             )}
             {unread !== undefined && (
-              <LoadError
-                onRetry={health.refetch}
-                detail={first?.message ?? unread}
-                actions={toSettings}
-              >
-                {/* No API down: they answer, their runs do not read. */}
-                {first
-                  ? problemSaid(first.state as EnvironmentProblem, environment)
-                  : t("page.runsUnread")}
+              // Its APIs answer, their runs do not read.
+              <LoadError onRetry={health.refetch} detail={unread} actions={toSettings}>
+                {t("page.runsUnread")}
               </LoadError>
             )}
-            <HealthBand ids={ids} health={data} />
-            {up && (
-              <section aria-labelledby="runs" className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <div className="flex flex-wrap items-baseline gap-x-3">
-                    <h2 id="runs" className="text-base font-semibold">
-                      {t("common:nav.runs")}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">{t("page.whatIsARun")}</p>
+            <>
+              <HealthBand ids={ids} health={data} />
+              {/* Local is read by the browser: the tool never calls it, nor asks it which variables it lacks. */}
+              {up && !local && <MissingVariables ids={ids} project={project} />}
+              {up && (
+                <section aria-labelledby="runs" className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <div className="flex flex-wrap items-baseline gap-x-3">
+                      <h2 id="runs" className="text-base font-semibold">
+                        {t("common:nav.runs")}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">{t("page.whatIsARun")}</p>
+                    </div>
+                    <Link {...runsLink(ids)} className={cn("hit-area text-sm", sentenceLink)}>
+                      {t("page.allRuns")}
+                    </Link>
                   </div>
-                  <Link {...runsLink(ids)} className={cn("hit-area text-sm", sentenceLink)}>
-                    {t("page.allRuns")}
-                  </Link>
-                </div>
-                <Tiles state={up} />
-                <RunsByApplication project={project} health={data} />
-              </section>
-            )}
-            {/* Read live: nothing to show of them while Local sleeps. */}
-            {up && !asleep && <RunCharts ids={ids} up={up} />}
-            {/* The failures grouped by the charts from revision 8 (P5 A), the last ones before. */}
-            {up && !asleep && up.revision < STATS_REVISION && (
-              <RecentFailures ids={ids} state={up} />
-            )}
-            <ApplicationCards
-              project={project}
-              ids={ids}
-              environmentName={environment.name}
-              health={data}
-            />
+                  <Tiles state={up} />
+                  <RunsByApplication project={project} health={data} />
+                </section>
+              )}
+              {/* Read live: nothing to show of them while Local sleeps. */}
+              {up && !asleep && <RunCharts ids={ids} up={up} />}
+              {/* The failures grouped by the charts from revision 8 (P5 A), the last ones before. */}
+              {up && !asleep && up.revision < STATS_REVISION && (
+                <RecentFailures ids={ids} state={up} />
+              )}
+              <ApplicationCards
+                project={project}
+                ids={ids}
+                environmentName={environment.name}
+                health={data}
+              />
+            </>
           </div>
         )}
       </PageBody>

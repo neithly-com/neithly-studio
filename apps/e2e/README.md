@@ -59,26 +59,27 @@ Six projects, in `tests/projects.ts`:
 | Project            | Browser  | Size                    | Specs                                     |
 | ------------------ | -------- | ----------------------- | ----------------------------------------- |
 | `phone`            | Chromium | 390 × 844, touch        | all but `smoke`, `console` and `keyboard` |
-| `tablet-portrait`  | Chromium | 768 × 1024, touch       | the same                                  |
-| `tablet-landscape` | Chromium | 1024 × 768, touch       | the same                                  |
+| `tablet-portrait`  | Chromium | 768 × 1024, touch       | the same, but `a11y`                      |
+| `tablet-landscape` | Chromium | 1024 × 768, touch       | the same, but `a11y`                      |
 | `desktop`          | Chromium | 1440 × 900              | all                                       |
-| `ipad`             | WebKit   | iPad Pro 11, 834 × 1194 | `layout`, `mobile`, `a11y`                |
-| `desktop-firefox`  | Firefox  | 1440 × 900              | `keyboard`, `layout`, `a11y`              |
+| `ipad`             | WebKit   | iPad Pro 11, 834 × 1194 | `layout`, `mobile`                        |
+| `desktop-firefox`  | Firefox  | 1440 × 900              | `keyboard`, `layout` at 1440 px only      |
 
 The specs:
 
 - `smoke.spec.ts`: the page loads the projects from the API; the proxy keeps its connections open; the theme, the density, the text
   size and the language apply before the app draws.
-- `layout.spec.ts`: each page, at the width of each project and at those beside it, on the fixed data: not wider than the screen, no
-  word cut between two letters outside code, no scrolling outside the declared areas, targets of 24 px at least (44 px for touch),
-  readable text (4.5:1, 3:1 when large) and field borders at 3:1, in both themes and in large text.
+- `layout.spec.ts`: each page, at the width of each project and at those beside it (in Chromium alone), on the fixed data: not wider
+  than the screen, no word cut between two letters outside code, no scrolling outside the declared areas, targets of 24 px at least
+  (44 px for touch), readable text (4.5:1, 3:1 when large) and field borders at 3:1, in both themes and in large text.
 - `mobile.spec.ts`: the navigation drawer under 1024 px, the run cards of a phone, the panel of a run over the list or beside it.
 - `keyboard.spec.ts`: a whole task with the keyboard, the focus visible at each Tab and never under the sticky header, forced colours.
 - `motion.spec.ts`: the menus, the palette, the panel and the drawer come in within their budget; nothing moves with reduced motion;
   the layout shift as a page loads (CLS) stays under its limit.
 - `console.spec.ts`: the console, the platform and the fake API together.
 - `a11y.spec.ts`: the WCAG 2.0, 2.1 and 2.2 rules of axe-core, levels A and AA, on the pages and the open windows, in both themes, on
-  each project: no violation.
+  `phone` and `desktop`: no violation. axe reads the markup and the colours, which a tablet's width or another engine does not change;
+  every window that shows at some widths only shows at one of these two.
 
 What they share:
 
@@ -112,4 +113,17 @@ trace and a screenshot (`test-results/`), and the HTML report is in `playwright-
 - WebKit says `Viewport argument key "interactive-widget" not recognized` in its console: it ignores that setting of `index.html`.
 - Firefox sometimes fails to close a window its session manager has not recorded yet, under the load of the whole run: the test fails as
   it closes, after it passed.
-- In Firefox, axe runs in legacy mode, in the page: the blank page it opens otherwise is the one Firefox fails most to close.
+
+## The images of the documentation
+
+`docs-images/` takes the screenshots of `docs/user`, in each language, into
+`docs/user/images/`. With the tool running (API on 3000, console on 5173, an executor, `ffmpeg`)
+and `pnpm --filter @repo/mcp build` done, from this folder:
+
+```bash
+node docs-images/seed.ts      # once, on a tool with no account: the example account and project
+pnpm docs:images              # again each time the interface changes
+```
+
+`DOCS_WEB_URL` and `DOCS_API_URL` point at another tool, `DOCS_THEME=light` takes the light theme,
+`DOCS_IMAGES_DIR` writes somewhere else.

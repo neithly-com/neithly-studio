@@ -14,6 +14,7 @@ export function Panel({
   title,
   icon: Icon,
   level = 2,
+  action,
   className,
   children,
 }: {
@@ -22,25 +23,40 @@ export function Panel({
   icon?: LucideIcon;
   /** 3 for a panel of a section that has its own heading. */
   level?: 2 | 3;
+  /** What acts on the whole panel, at the end of its heading's line. */
+  action?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   const id = useId();
   const Heading = level === 3 ? "h3" : "h2";
+  const heading = (
+    <Heading
+      id={id}
+      tabIndex={-1}
+      className={cn(
+        "flex items-center gap-2 text-sm font-semibold outline-none",
+        !action && "border-b px-4 py-2.5",
+      )}
+    >
+      {Icon && <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+      {title}
+    </Heading>
+  );
   return (
     // Clipped to its corners: a row that hovers at its bottom stays inside the rounded border.
     <section
       aria-labelledby={id}
       className={cn("@container min-w-0 overflow-hidden rounded-xl border bg-card", className)}
     >
-      <Heading
-        id={id}
-        tabIndex={-1}
-        className="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-semibold outline-none"
-      >
-        {Icon && <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-        {title}
-      </Heading>
+      {action ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1.5">
+          {heading}
+          {action}
+        </div>
+      ) : (
+        heading
+      )}
       {children}
     </section>
   );

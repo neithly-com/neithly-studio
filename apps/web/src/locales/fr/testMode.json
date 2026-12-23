@@ -2,10 +2,11 @@
   "title": "Mode test",
   "noEnvironment": "Ce projet n'a pas d'environnement : le mode test tourne sur Local et sur Dev.",
   "titleIn": "Mode test · {{environment}}",
-  "link": "Relier votre projet local",
+  "link": "Démarrer votre projet local",
   "unlinked": "Ce navigateur n'a pas encore la clé de votre projet local : reliez-le depuis son tableau de bord, puis revenez ici.",
   "runs": {
     "of": "Runs de {{environment}}",
+    "tab": "Runs",
     "latest": "Derniers runs",
     "loading": "Chargement des runs…",
     "unread": "Ce run n'a pas pu se lire.",
@@ -15,10 +16,16 @@
     "open": "Ouvrir dans la console",
     "none": "Aucun run dans {{environment}} : lancez un workflow, à droite.",
     "shownHere": "Le run lancé s'affiche ici, étape par étape.",
-    "inRequest": "Un workflow qui répond dans la requête n'en laisse pas : sa réponse s'affiche sous la requête, à droite."
+    "inRequest": "Un workflow qui répond dans la requête n'en laisse pas : sa réponse s'affiche sous la requête, à droite.",
+    "input": "Entrée",
+    "output": "Sortie",
+    "error": "Erreur",
+    "noneOf": "Aucun run de « {{workflow}} ».",
+    "noneOfInRequest": "Aucun run de « {{workflow}} » : il répond dans la requête, sa réponse s'affiche à droite."
   },
   "launch": {
     "panel": "Lancer et inspecter",
+    "width": "Largeur du panneau",
     "title": "Lancer",
     "input": "Entrée (JSON)",
     "inputHint": "Le schéma d'entrée du workflow la vérifie au lancement.",
@@ -28,7 +35,7 @@
     "drafts_many": "{{count, number}} fichiers sont encore en brouillon : {{environment}} ne les a pas. Commitez-les depuis « Changements » : {{environment}} se redéploie à chaque commit.",
     "drafts_other": "{{count, number}} fichiers sont encore en brouillon : {{environment}} ne les a pas. Commitez-les depuis « Changements » : {{environment}} se redéploie à chaque commit.",
     "none": "Aucun workflow à lancer : les applications de {{environment}} n'en décrivent aucun, ou ne répondent pas.",
-    "intro": "Lance un run de <code>{{workflow}}</code> avec cette entrée."
+    "intro": "Lance un run de « {{workflow}} » avec cette entrée."
   },
   "step": {
     "named": "Étape {{step}}",
@@ -43,7 +50,7 @@
     "time": "Heure",
     "direction": "Sens",
     "event": "Événement",
-    "payload": "Contenu",
+    "payload": "Charge utile",
     "of": "Les émissions de {{environment}}.",
     "ofLocal": "Les émissions de votre projet local.",
     "stays": "Elles restent dans {{environment}}.",
@@ -53,14 +60,14 @@
   "emit": {
     "action": "Émettre {{event}}",
     "awaited": "Émet l'événement que ce run attend. Tout autre run qui attend le même, et tout workflow qu'il déclenche, le reçoivent aussi.",
-    "payload": "Contenu de {{event}}",
+    "payload": "Charge utile de {{event}}",
     "awaitedHint": "Le schéma de l'événement le vérifie à l'envoi. Ce run ne le reçoit que s'il contient ce qui est attendu.",
     "awaitedExample": "Un exemple tiré du schéma de {{event}}, avec ce que ce run attend : complétez-le de vos valeurs.",
-    "awaitedFilter": "Ce que ce run attend : ajoutez-y le reste du contenu.",
+    "awaitedFilter": "Ce que ce run attend : ajoutez-y le reste de la charge utile.",
     "checked": "Le schéma de l'événement le vérifie à l'envoi.",
     "last": "Repris de la dernière émission de {{event}}.",
     "example": "Un exemple tiré du schéma de {{event}} : donnez-lui vos valeurs.",
-    "intro": "Émet l'événement qui déclenche <code>{{workflow}}</code>, avec le contenu ci-dessous."
+    "intro": "Émet l'événement qui déclenche « {{workflow}} », avec la charge utile ci-dessous."
   },
   "json": {
     "cut": "Ce n'est pas du JSON valide : il s'arrête avant la fin, une accolade, un crochet ou un guillemet manque.",
@@ -77,18 +84,22 @@
   "path": {
     "missing": "Donnez une valeur : elle va dans le chemin à la place de :{{name}}.",
     "hint": "Va dans le chemin à la place de :{{name}}.",
-    "hintTyped": "Va dans le chemin à la place de :{{name}} ({{type}})."
+    "hintTyped": "Va dans le chemin à la place de :{{name}} (<type/>)."
   },
   "request": {
+    "as": "En tant que",
+    "asNoOne": "Personne",
+    "asFailed": "Les personnes de cet environnement n'ont pas pu être lues.",
     "method": "Méthode",
     "path": "Chemin",
     "asIs": "Envoyé tel quel, en JSON.",
     "example": "Un exemple tiré de la documentation OpenAPI de la route.",
     "send": "Envoyer la requête",
-    "inRequest": "Cette requête déclenche <code>{{workflow}}</code>, qui répond dans la requête : il ne laisse pas de run, seule sa réponse s'affiche ici.",
-    "leavesRun": "Cette requête déclenche <code>{{workflow}}</code>, dont le run s'affiche à gauche.",
+    "inRequest": "Cette requête déclenche « {{workflow}} », qui répond dans la requête : il ne laisse pas de run, seule sa réponse s'affiche ici.",
+    "leavesRun": "Cette requête déclenche « {{workflow}} », dont le run s'affiche à gauche.",
     "body": "Corps (JSON)"
   },
+  "toolsHeight": "Hauteur des outils",
   "tools": "Outils du mode test",
   "logs": "Journaux",
   "why": {
@@ -114,8 +125,22 @@
   "noApi": "{{environment}} ne déploie aucune API.",
   "disabled": {
     "failed": "La réactivation a échoué.",
-    "hint": "<code>{{workflow}}</code> est coupé dans {{environment}} : aucun run ne partira, même si son événement est émis.",
+    "hint": "« {{workflow}} » est suspendu dans {{environment}} : aucun run ne partira, même si son événement est émis.",
     "enable": "Réactiver",
-    "refused": "{{workflow}} est coupé dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
+    "refused": "{{workflow}} est suspendu dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
+  },
+  "running": {
+    "behind": "{{environment}} exécute encore <code>{{commit}}</code>. <code>{{branch}}</code> a avancé depuis : <code>{{head}}</code> n'est pas déployé.",
+    "code": "Code de {{environment}} : <code>{{branch}} · {{commit}}</code> · <when/>",
+    "deploying": "{{environment}} se déploie : <code>{{branch}} · {{commit}}</code>. La liste se met à jour à la fin."
+  },
+  "headers": {
+    "title": "En-têtes",
+    "add": "Ajouter un en-tête",
+    "name": "Nom de l'en-tête {{number}}",
+    "value": "Valeur de l'en-tête {{number}}",
+    "remove": "Retirer l'en-tête {{number}}",
+    "badName": "Le nom d'un en-tête prend des lettres, des chiffres et des tirets.",
+    "own": "L'en-tête {{name}} est posé à l'envoi de la requête : retirez-le."
   }
 }

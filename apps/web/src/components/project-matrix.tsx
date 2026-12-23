@@ -1,39 +1,52 @@
+import type { EnvironmentProblem } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, Layers, Server, Settings } from "lucide-react";
+import { AppWindow, ChevronRight, Layers, Lock, Server, Settings } from "lucide-react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
   getReadEnvironmentHealthQueryOptions,
-  getReadEnvironmentPlanQueryOptions,
+  useGetRepository,
+  useReadCommitDates,
 } from "#src/api/generated/api";
 import type {
   Application,
   Environment,
   EnvironmentHealth,
-  EnvironmentPlan,
   Project,
+  Repository,
 } from "#src/api/generated/api.schemas";
+import { OutageIcon, useDeploying, useFailedDeploy } from "#src/components/environment-outage";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
-import { ProductionMark } from "#src/components/page-header";
-import { lookOf, StateDisc } from "#src/components/sidebar-place";
+import { type ApplicationLook, lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
+import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
-import { PLACE_ICON } from "#src/lib/appearance";
 import { byGroup } from "#src/lib/application-groups";
-import { awaitsTheTool, useApplicationsRead } from "#src/lib/applications-read";
-import { problemSaid } from "#src/lib/environment";
-import { listOf } from "#src/lib/format";
+import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
+import { commitLink } from "#src/lib/commit-link";
+import {
+  defaultEnvironmentOf,
+  outageKindOf,
+  outageOf,
+  outageWord,
+  problemSaid,
+} from "#src/lib/environment";
 import {
   applicationLink,
+  type EnvironmentPlace,
   environmentSettingsLink,
   overviewLink,
   placeOf,
-  projectSettingsLink,
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
-import { PROBLEM_SHORT } from "#src/lib/runs";
+import { useCanWrite } from "#src/lib/rights";
+import { failuresOf } from "#src/lib/runs/calls";
+import { PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 export type Health = { data: EnvironmentHealth | undefined; failed: boolean };
@@ -50,37 +63,6 @@ export function useHealths(project: Project): Health[] {
   });
 }
 
-/** What each environment described of its APIs, live or kept. */
-function usePlans(project: Project) {
-  return useQueries({
-    queries: project.environments.map((environment) =>
-      getReadEnvironmentPlanQueryOptions(project.id, environment.id, {
-        query: { retry: false, staleTime: 60_000 },
-      }),
-    ),
-    combine: (results) => results.map((result) => result.data),
-  });
-}
-
-/** « la racine et orders », what an API serves, from the latest description among environments. */
-function servesOf(plans: (EnvironmentPlan | undefined)[], applicationId: string) {
-  const described = plans
-    .flatMap((plan) => plan?.applications ?? [])
-    .filter((item) => item.applicationId === applicationId && item.plan !== null)
-    .toSorted((a, b) => (b.readAt ?? "").localeCompare(a.readAt ?? ""))[0]?.plan;
-  if (!described) {
-    return undefined;
-  }
-  const parts = [
-    ...(described.serves.root ? [i18n.t("projects:matrix.root")] : []),
-    ...described.serves.modules,
-  ];
-  return {
-    serves: parts.length === 0 ? i18n.t("projects:matrix.servesNothing") : listOf(parts),
-    port: described.port,
-  };
-}
-
 const deploymentOf = (environment: Environment, applicationId: string) =>
   environment.deployments.find((deployment) => deployment.applicationId === applicationId);
 
@@ -92,8 +74,37 @@ const deploymentOf = (environment: Environment, applicationId: string) =>
 export function ProjectMatrix({ project }: { project: Project }) {
   const { t } = useTranslation(["projects", "common"]);
   const healths = useHealths(project);
-  const plans = usePlans(project);
-  const read = useApplicationsRead(project.id).data;
+  const frameworkOf = useFrameworkOf(project.id);
+  // Where the settings of an application open: its page in the environment the project lands on.
+  const landing = defaultEnvironmentOf(project);
+  const home = landing ? placeOf(project, landing) : undefined;
+  const repository = useGetRepository(project.id, {
+    query: { retry: false, staleTime: 60_000 },
+  }).data;
+  const remote = repository?.remote;
+  // When the commit each environment runs was made: the date of its last update (VP-1). A commit
+  // the repository lacks has none, and shows alone.
+  const commits = [
+    ...new Set(
+      healths.flatMap(
+        (health) =>
+          health.data?.applications.flatMap((application) => application.commit ?? []) ?? [],
+      ),
+    ),
+  ]
+    .toSorted()
+    .slice(0, 20);
+  const dates = useReadCommitDates(
+    project.id,
+    { shas: commits.join(",") },
+    {
+      query: {
+        enabled: commits.length > 0 && repository?.createdAt != null,
+        retry: false,
+        staleTime: Infinity,
+      },
+    },
+  ).data?.dates;
   // Those on their own, then each group under its name: in the table and in the cards.
   const groups = byGroup(project.applications);
   return (
@@ -104,9 +115,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
         </h2>
         {project.environments.length === 0 ? null : (
           <>
-            {/* Relative: what is positioned in its cells (the words of a screen reader) scrolls
-                with them, inside, rather than widening the page past its right edge. */}
-            <div className="relative hidden min-w-0 overflow-x-auto overscroll-x-contain rounded-xl border @2xl/page:block">
+            <SidewaysFrame>
               {/* The frame draws the bottom line: the last row draws none of its own. */}
               <table className="w-full border-separate border-spacing-0 text-sm [&>tbody:last-child>tr:last-child>*]:border-b-0">
                 <thead>
@@ -155,7 +164,11 @@ export function ProjectMatrix({ project }: { project: Project }) {
                           scope="row"
                           className="sticky left-0 z-1 border-b bg-card px-3 py-3 text-left align-top font-normal"
                         >
-                          <ApplicationHead application={application} />
+                          <ApplicationHead
+                            application={application}
+                            framework={frameworkOf(application.id)}
+                            home={home}
+                          />
                         </th>
                         {project.environments.map((environment, index) => (
                           <td
@@ -167,6 +180,8 @@ export function ProjectMatrix({ project }: { project: Project }) {
                               environment={environment}
                               application={application}
                               health={healths[index]!}
+                              remote={remote}
+                              dates={dates}
                             />
                           </td>
                         ))}
@@ -175,7 +190,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                   </tbody>
                 ))}
               </table>
-            </div>
+            </SidewaysFrame>
             {/* A phone: one card per application, one line per environment. */}
             <ul className="flex flex-col gap-3 @2xl/page:hidden">
               {groups.flatMap(({ group, applications }) => [
@@ -195,7 +210,11 @@ export function ProjectMatrix({ project }: { project: Project }) {
                     key={application.id}
                     className="flex flex-col gap-3 rounded-xl border bg-card p-3"
                   >
-                    <ApplicationHead application={application} />
+                    <ApplicationHead
+                      application={application}
+                      framework={frameworkOf(application.id)}
+                      home={home}
+                    />
                     <ul className="flex flex-col divide-y">
                       {project.environments.map((environment, index) => (
                         <li
@@ -210,6 +229,8 @@ export function ProjectMatrix({ project }: { project: Project }) {
                             environment={environment}
                             application={application}
                             health={healths[index]!}
+                            remote={remote}
+                            dates={dates}
                           />
                         </li>
                       ))}
@@ -221,104 +242,168 @@ export function ProjectMatrix({ project }: { project: Project }) {
           </>
         )}
       </section>
-
-      <section aria-labelledby="declared" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 id="declared" className="text-base font-semibold">
-            {t("matrix.repositoryApplications")}
-          </h2>
-          <Link
-            {...projectSettingsLink(project.slug, "applications")}
-            className={cn("hit-area text-sm", sentenceLink)}
-          >
-            {t("matrix.edit")}
-          </Link>
-        </div>
-        {/* It scrolls sideways on a phone, with nothing in it to focus: the keyboard scrolls it. */}
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label={t("matrix.tableLabel")}
-          className="min-w-0 overflow-x-auto rounded-xl border outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-scroll=""
-        >
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.name")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.folder")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.type")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.group")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("matrix.serves")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("matrix.port")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {project.applications.map((application) => {
-                const described =
-                  application.type === "api" ? servesOf(plans, application.id) : undefined;
-                return (
-                  <tr key={application.id} className="[&+tr>*]:border-t">
-                    <th scope="row" className="px-3 py-2 text-left font-medium">
-                      {application.name}
-                    </th>
-                    <td className="px-3 py-2">
-                      <span className="font-mono text-xs">apps/{application.slug}</span>
-                      {application.upcoming ? (
-                        <span className="block text-xs text-muted-foreground">
-                          {t("common:application.upcoming")}
-                        </span>
-                      ) : (
-                        application.missingSince !== null && (
-                          <span className="block text-xs text-status-waiting">
-                            {t("common:application.noFolder")}
-                          </span>
-                        )
-                      )}
-                    </td>
-                    <td className="px-3 py-2">{application.type === "web" ? "Web" : "API"}</td>
-                    <td className="px-3 py-2">{application.group ?? "—"}</td>
-                    <td className="px-3 py-2">{described?.serves ?? "—"}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{described?.port ?? "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {read?.problem === "no_repository"
-            ? t("common:application.noRepository")
-            : t(read?.devBranch ? "matrix.readFromBoth" : "matrix.readFrom", {
-                branch: read?.branch ?? t("common:defaultBranch"),
-                dev: read?.devBranch,
-              })}
-        </p>
-      </section>
     </div>
   );
 }
 
-function ApplicationHead({ application }: { application: Application }) {
+/**
+ * The frame of the table, which scrolls sideways when its environments do not fit: while some are
+ * hidden at its right, a fade says so and an arrow brings the next one.
+ */
+function SidewaysFrame({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("projects");
+  const [more, setMore] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const arrow = useRef<HTMLButtonElement>(null);
+  const watch = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    scroller.current = element;
+    const measure = () => {
+      // A pixel of slack: a zoomed page leaves fractions of one at the end of the scroll.
+      const hidden = element.scrollWidth - element.clientWidth - element.scrollLeft > 1;
+      // The arrow goes away at the end: its focus stays on what it scrolled.
+      if (!hidden && arrow.current === document.activeElement) element.focus();
+      setMore(hidden);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    // The table too: an environment added widens it, not its frame.
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    element.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", measure);
+    };
+  }, []);
+  const next = () => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // One column of an environment, its `min-w-64`.
+    const column = 16 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    scroller.current?.scrollBy({ left: column, behavior: reduced ? "instant" : "smooth" });
+  };
+  return (
+    <div className="relative hidden min-w-0 @2xl/page:block">
+      {/* Relative: what is positioned in its cells (the words of a screen reader) scrolls with
+          them, inside, rather than widening the page past its right edge. */}
+      <div
+        ref={watch}
+        tabIndex={-1}
+        className="relative overflow-x-auto overscroll-x-contain rounded-xl border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {children}
+      </div>
+      {more && (
+        <>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-px right-px z-2 w-20 rounded-r-xl bg-linear-to-l from-background to-transparent"
+          />
+          <Tooltip content={t("matrix.next")}>
+            <Button
+              ref={arrow}
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={t("matrix.next")}
+              onClick={next}
+              className="absolute top-1/2 right-2 z-3 -translate-y-1/2 rounded-full bg-card dark:bg-card"
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          </Tooltip>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ApplicationHead({
+  application,
+  framework,
+  home,
+}: {
+  application: Application;
+  /** What its code says it is made with: « NestJS », « FastAPI »… */
+  framework: string | undefined;
+  /** The place its settings open in: its tab of settings, from the gear. */
+  home: EnvironmentPlace | undefined;
+}) {
+  const { t } = useTranslation("projects");
+  const kind = application.type === "web" ? "Web" : "API";
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-medium">{application.name}</span>
-      <span className="font-mono text-xs text-muted-foreground">
-        {application.slug} · {application.type === "web" ? "Web" : "API"}
+      <div className="flex items-center gap-2">
+        <span className="font-medium">{application.name}</span>
+        {home && (
+          <Link
+            {...applicationLink(home, application.slug)}
+            search={{ tab: "settings" }}
+            aria-label={t("matrix.settingsOf", { name: application.name })}
+            title={t("matrix.settingsOf", { name: application.name })}
+            className="hit-area ml-auto text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
+          >
+            <Settings aria-hidden />
+          </Link>
+        )}
+      </div>
+      <span className="text-xs text-muted-foreground">
+        {framework === undefined ? kind : `${kind} (${framework})`}
       </span>
+      <span className="font-mono text-xs text-muted-foreground">apps/{application.slug}</span>
     </div>
+  );
+}
+
+/** Whether a look is that of an application that answers. */
+const isUp = (look: ApplicationLook) => look.tone === "text-status-completed" && look.disc === null;
+
+/** The look of an environment that answers with the code before a failed deploy. */
+const deployFailedLook = (up: ApplicationLook): ApplicationLook => ({
+  ...up,
+  tone: "text-status-waiting",
+  disc: "warn",
+  words: i18n.t("projects:matrix.deployFailed"),
+  short: i18n.t("projects:matrix.deployFailed"),
+});
+
+/** The commit an API runs, as git abbreviates it, linked to its page at the host when known. */
+function CommitOf({
+  commit,
+  remote,
+  dates,
+}: {
+  commit: string;
+  remote: Repository["remote"] | undefined;
+  dates: Record<string, string> | undefined;
+}) {
+  const { t } = useTranslation("projects");
+  const link = remote ? commitLink(remote.url, remote.host?.kind, commit) : undefined;
+  const short = commit.slice(0, 7);
+  const at = Object.entries(dates ?? {}).find(([full]) => full.startsWith(commit))?.[1];
+  const sha =
+    link === undefined ? (
+      <Tooltip content={commit}>
+        <code className="font-mono">{short}</code>
+      </Tooltip>
+    ) : (
+      <Tooltip content={commit}>
+        <a href={link} target="_blank" rel="noreferrer" className={cn("font-mono", textLink)}>
+          {short}
+        </a>
+      </Tooltip>
+    );
+  if (at !== undefined) {
+    // The date of the commit it runs: when what it runs was last changed, on the same line.
+    return (
+      <span className="text-xs text-muted-foreground">
+        <Trans t={t} i18nKey="matrix.commitAt" components={{ sha, date: <Time value={at} /> }} />
+      </span>
+    );
+  }
+  return (
+    <span className="text-xs text-muted-foreground">
+      {t("matrix.commit")} {sha}
+    </span>
   );
 }
 
@@ -333,19 +418,37 @@ function EnvironmentHead({
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const place = placeOf(project, environment);
-  const look = overallOf(health.data, health.failed);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.failed && outageOf(health.data, false) !== undefined,
+  );
+  const failedDeploy = useFailedDeploy(project.id, environment);
+  const overall = overallOf(health.data, health.failed, deploying);
+  // An environment that answers with the code before a failed deploy is not « Responding ».
+  const look =
+    failedDeploy?.runs != null && !deploying && isUp(overall) ? deployFailedLook(overall) : overall;
+  const found = health.failed ? undefined : outageOf(health.data, deploying);
+  const webOnly = found?.kind === "none" && (health.data?.applications.length ?? 0) > 0;
+  const outage = webOnly ? undefined : found;
   const EnvironmentIcon = environment.icon ? PLACE_ICON[environment.icon] : Layers;
   const recent =
     !health.failed && health.data?.environment.state === "up"
       ? health.data.environment.recent
       : null;
-  const down = health.failed
-    ? []
-    : (health.data?.applications.filter((application) => application.state !== "up") ?? []);
+  const down =
+    health.failed || deploying
+      ? []
+      : (health.data?.applications.filter((application) => application.state !== "up") ?? []);
   const first = down[0];
   const firstName = first
     ? project.applications.find((application) => application.id === first.applicationId)?.name
     : undefined;
+  const detail = `${look.words}${
+    down.length > 0 && down.length < (health.data?.applications.length ?? 0) && firstName
+      ? ` · ${t("common:labelled", { label: firstName, text: outageWord(outageKindOf(first!.state as EnvironmentProblem)).toLowerCase() })}`
+      : ""
+  }`;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -353,10 +456,35 @@ function EnvironmentHead({
           <EnvironmentIcon className={cn("size-3.5", look.tone)} />
           <StateDisc disc={look.disc} className="-right-0.5 -bottom-0.5 size-2" />
         </span>
-        <span className="font-medium">{environment.name}</span>
-        <ProductionMark name={environment.name} />
-        {recent && recent.failed > 0 && (
-          <FailureCount failed={recent.failed} hours={recent.hours} />
+        <Link
+          {...overviewLink(place)}
+          className={cn("font-medium underline-offset-4 hover:underline", "hit-area")}
+        >
+          {environment.name}
+        </Link>
+        {environment.protected && (
+          <Lock
+            aria-label={t("matrix.protected")}
+            role="img"
+            className="size-3 shrink-0 text-muted-foreground"
+          />
+        )}
+        {/* The state in a badge beside the name, as short as a status; the sentence, and the first
+            application that does not answer, in its tooltip (feedback VP-1). */}
+        <Tooltip content={detail}>
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
+              look.tone,
+            )}
+          >
+            {outage && <OutageIcon kind={outage.kind} className="size-3" />}
+            {look.short}
+            {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
+          </span>
+        </Tooltip>
+        {recent && failuresOf(recent) > 0 && (
+          <FailureCount failed={failuresOf(recent)} hours={recent.hours} />
         )}
         <Link
           {...environmentSettingsLink(place)}
@@ -367,19 +495,11 @@ function EnvironmentHead({
           <Settings aria-hidden />
         </Link>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {look.words}
-        {down.length > 0 && down.length < (health.data?.applications.length ?? 0) && firstName
-          ? ` · ${t("common:labelled", { label: firstName, text: PROBLEM_SHORT[first!.state as keyof typeof PROBLEM_SHORT].toLowerCase() })}`
-          : ""}
-      </p>
-      <Link
-        {...overviewLink(place)}
-        aria-label={t("matrix.dashboardOf", { name: environment.name })}
-        className={cn("hit-area self-start text-xs", textLink)}
-      >
-        {t("matrix.dashboard")}
-      </Link>
+      {environment.branch !== null && (
+        <Tooltip content={t("matrix.branchOf")}>
+          <p className="font-mono text-xs text-muted-foreground">{environment.branch}</p>
+        </Tooltip>
+      )}
     </div>
   );
 }
@@ -389,48 +509,81 @@ function Cell({
   environment,
   application,
   health,
+  remote,
+  dates,
 }: {
   project: Project;
   environment: Environment;
   application: Application;
   health: Health;
+  /** Where the commit it runs is shown, at the host of the remote. */
+  remote: Repository["remote"] | undefined;
+  /** When the commits were made, by full sha. */
+  dates: Record<string, string> | undefined;
 }) {
-  const { t } = useTranslation(["projects", "common"]);
+  const { t } = useTranslation(["projects", "common", "environments"]);
+  const canWrite = useCanWrite();
   const place = placeOf(project, environment);
   const deployment = deploymentOf(environment, application.id);
+  const mine = health.failed
+    ? undefined
+    : health.data?.applications.find((item) => item.applicationId === application.id);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    deployment !== undefined && outageOf(health.data, false) !== undefined,
+  );
+  const failedDeploy = useFailedDeploy(project.id, environment);
   if (!deployment) {
     const awaited = awaitsTheTool(environment, application);
     return (
       <div className="flex flex-col gap-1 rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-        <span>{t("common:application.notDeployed")}</span>
+        <span className="flex items-center gap-1.5 text-sm font-medium">
+          <OutageIcon kind="none" className="size-4 shrink-0" />
+          {outageWord("none")}
+        </span>
+        <span>{t("environments:stateDetail.none")}</span>
         {awaited === undefined ? (
-          <Link
-            {...environmentSettingsLink(place)}
-            hash={application.slug}
-            className={cn("hit-area self-start", sentenceLink)}
-            aria-label={t("matrix.addAddressOf", {
-              application: application.name,
-              environment: environment.name,
-            })}
-          >
-            {/* Its visible words first in its name, as a voice control reads it. */}
-            {t("matrix.addAddress")}
-          </Link>
+          canWrite && (
+            <Link
+              {...environmentSettingsLink(place)}
+              hash={application.slug}
+              className={cn("hit-area self-start", sentenceLink)}
+              aria-label={t("matrix.addAddressOf", {
+                application: application.name,
+                environment: environment.name,
+              })}
+            >
+              {/* Its visible words first in its name, as a voice control reads it. */}
+              {t("matrix.addAddress")}
+            </Link>
+          )
         ) : (
           <span>{awaited}</span>
         )}
       </div>
     );
   }
-  const state = health.failed
-    ? undefined
-    : health.data?.applications.find((item) => item.applicationId === application.id);
-  const look = lookOf(true, state, health.failed);
+  if (!deployment.connected) {
+    // Deployed where the tool does not reach it (ADR 0033): its address, and no state to read.
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-muted-foreground">{t("matrix.notConnected")}</span>
+        <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
+          {deployment.url}
+        </code>
+      </div>
+    );
+  }
+  const state = mine;
+  const base = lookOf(true, state, health.failed, deploying);
+  const stale = failedDeploy?.runs != null && !deploying && isUp(base) ? failedDeploy : undefined;
+  const look = stale ? deployFailedLook(base) : base;
   const Icon = application.type === "web" ? AppWindow : Server;
   const figures = state?.figures;
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-2" title={state?.message}>
+      <CutText title={state?.message} className="flex items-center gap-2">
         <span aria-hidden className="relative flex shrink-0">
           <Icon className={cn("size-4", look.tone)} />
           <StateDisc disc={look.disc} />
@@ -445,35 +598,56 @@ function Cell({
             {t("matrix.where", { application: application.name, environment: environment.name })}
           </span>
         </Link>
-      </span>
-      <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
-        {deployment.url}
-      </code>
+      </CutText>
+      {/* That of Dev is one of the server of the tool, which nothing else reaches (ADR 0020). */}
+      {!environment.deployedByTool && (
+        <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
+          {deployment.url}
+        </code>
+      )}
+      {state?.commit != null && !stale && (
+        <CommitOf commit={state.commit} remote={remote} dates={dates} />
+      )}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">
-        {state?.state === "refused" && !environment.deployedByTool ? (
-          <Link
-            {...environmentSettingsLink(place)}
-            hash={application.slug}
-            className={cn("hit-area", sentenceLink)}
-          >
-            <Trans
-              t={t}
-              i18nKey="matrix.replaceKey"
-              values={{ application: application.name, environment: environment.name }}
-              components={{ span: <span className="sr-only" /> }}
-            />
-          </Link>
+        {stale ? (
+          <Trans
+            t={t}
+            i18nKey="matrix.deployFailedDetail"
+            values={{
+              runs: (stale.runs ?? "").slice(0, 7),
+              failed: (stale.failed ?? "").slice(0, 7),
+            }}
+            components={{ date: stale.endedAt ? <Time value={stale.endedAt} /> : <span /> }}
+          />
+        ) : state?.state === "refused" && !environment.deployedByTool && !deploying ? (
+          <>
+            <span className="block">{t("environments:stateDetail.refused")}</span>
+            {canWrite && (
+              <Link
+                {...environmentSettingsLink(place)}
+                hash={application.slug}
+                className={cn("hit-area", sentenceLink)}
+              >
+                <Trans
+                  t={t}
+                  i18nKey="matrix.replaceKey"
+                  values={{ application: application.name, environment: environment.name }}
+                  components={{ span: <span className="sr-only" /> }}
+                />
+              </Link>
+            )}
+          </>
         ) : state?.state === "up" ? (
           application.type === "web" ? (
             state.http && `HTTP ${state.http.status}`
           ) : figures?.recent ? (
-            figures.recent.failed === 0 ? (
+            failuresOf(figures.recent) === 0 ? (
               t("matrix.noFailure", { hours: figures.recent.hours })
             ) : (
               <>
                 {t("matrix.failures", {
-                  count: figures.recent.failed,
+                  count: failuresOf(figures.recent),
                   hours: figures.recent.hours,
                 })}
                 {figures.lastFailedAt && (
@@ -486,6 +660,14 @@ function Cell({
               </>
             )
           ) : null
+        ) : deploying ? (
+          t("environments:stateDetail.deploying")
+        ) : state?.state === "refused" ? (
+          environment.deployedByTool ? (
+            problemSaid(state.state, environment)
+          ) : null
+        ) : state && outageKindOf(state.state) === "offline" ? (
+          t("environments:stateDetail.offline")
         ) : state ? (
           problemSaid(state.state, environment)
         ) : null}

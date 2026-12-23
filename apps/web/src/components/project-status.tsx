@@ -1,3 +1,4 @@
+import { Popover } from "@base-ui/react/popover";
 import { Link, type LinkProps, useParams, useRouter } from "@tanstack/react-router";
 import {
   CircleX,
@@ -15,10 +16,16 @@ import { useGetRepository, useListProjects } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { useLocalKey } from "#src/components/local-link";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { CutText } from "#src/components/ui/cut-text";
+import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { inDesktop } from "#src/lib/desktop";
+import { connectedDeployments } from "#src/lib/environment";
 import { overviewLink, placeOf, projectSettingsLink } from "#src/lib/links";
-import { usePhone } from "#src/lib/media";
 import { ago, useNow } from "#src/lib/time";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** The tone of a badge: its state at a glance. */
@@ -33,6 +40,11 @@ interface Badge {
   /** What hovering it says, whole. */
   message: string;
   link: LinkProps;
+  /**
+   * What it opens under it instead of leading to its link (#492): a few facts, then the link.
+   * Without, a click follows the link.
+   */
+  facts?: readonly { term: string; value: string; mono?: boolean }[];
 }
 
 const TONE: Record<Tone, string> = {
@@ -46,13 +58,14 @@ const TONE: Record<Tone, string> = {
 
 /**
  * The look of a badge of the header: its tone, and, with a word, as wide as it; an icon alone is
- * square. On a touch screen, its box is 32 px.
+ * square. As tall as the buttons of the header, so that the bar reads as one row; 32 px on a
+ * touch screen.
  */
 export const badgeClassName = (tone: Tone, worded: boolean) =>
   cn(
-    "hit-area inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:h-8 [&_svg]:size-3.5 [&_svg]:shrink-0",
+    "hit-area inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:h-8 [&_svg]:size-3.5 [&_svg]:shrink-0",
     TONE[tone],
-    worded ? "px-2" : "w-6 justify-center pointer-coarse:w-8",
+    worded ? "px-2.5" : "w-7 justify-center pointer-coarse:w-8",
   );
 
 /** The badges of the execution server and of the repository, from what the API says of them. */
@@ -93,6 +106,7 @@ export function repositoryBadges(
           icon: <Server aria-hidden />,
           message: i18n.t("projects:status.serverUp"),
           link: settings,
+          facts: serverFacts(repository, now),
         };
   const remote = repository.remote;
   const depot: Badge =
@@ -119,6 +133,44 @@ export function repositoryBadges(
           link: settings,
         };
   return [server, depot];
+}
+
+/**
+ * What the execution server holds of the project, at a glance: its default branch, how many
+ * branches, the remote it is linked to and when it was last read.
+ */
+function serverFacts(repository: Repository, now: number) {
+  const { workspace, remote, fetchedAt } = repository;
+  return [
+    ...(workspace
+      ? [
+          {
+            term: i18n.t("projects:status.facts.defaultBranch"),
+            value: workspace.defaultBranch,
+            mono: true,
+          },
+          {
+            term: i18n.t("projects:status.facts.branches"),
+            value: i18n.t("projects:status.facts.branchCount", {
+              count: workspace.branches.length,
+            }),
+          },
+        ]
+      : []),
+    {
+      term: i18n.t("projects:status.facts.remote"),
+      value: remote ? remote.url : i18n.t("projects:status.facts.noRemote"),
+      mono: remote !== null,
+    },
+    ...(remote
+      ? [
+          {
+            term: i18n.t("projects:status.facts.fetched"),
+            value: fetchedAt === null ? i18n.t("projects:status.facts.never") : ago(fetchedAt, now),
+          },
+        ]
+      : []),
+  ];
 }
 
 /** Local as this browser reads it (ADR 0020), in the editor: its badge, and whether to test. */
@@ -150,7 +202,7 @@ export function useLocalState(project: Project | undefined, wanted: boolean): Lo
   if (health.data) {
     return health.data.applications.some((application) => application.state === "up")
       ? { kind: "up", link }
-      : { kind: "off", link, url: local.deployments[0]?.url };
+      : { kind: "off", link, url: connectedDeployments(local)[0]?.url };
   }
   return health.isError ? { kind: "unverified", link } : { kind: "checking" };
 }
@@ -222,7 +274,9 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
   const phone = usePhone();
   const badges = [
     ...(repository.data ? repositoryBadges(project, repository.data, now) : []),
-    ...localBadges(localState),
+    // Local is read from the desktop application only (ADR 0054): a browser says nothing of it
+    // (the environment is greyed in its switch), which would be a badge nothing could clear.
+    ...(inDesktop() ? localBadges(localState) : []),
   ];
   const shown = phone ? badges.filter((badge) => badge.tone !== "ok") : badges;
   if (shown.length === 0) {
@@ -233,29 +287,81 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
     <div
       role="group"
       aria-label={t("status.label")}
-      className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3"
+      className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
     >
       {shown.map((badge) => {
         const worded = badge.word !== undefined && !phone;
+        if (badge.facts) {
+          return <FactsBadge key={badge.key} badge={badge} worded={worded} />;
+        }
         return (
-          <Link
-            key={badge.key}
-            {...badge.link}
-            title={badge.message}
-            // Its name starts with the word it shows (WCAG 2.5.3), then says the whole message.
-            aria-label={
-              badge.word
-                ? t("common:labelled", { label: badge.word, text: badge.message })
-                : badge.message
-            }
-            className={badgeClassName(badge.tone, worded)}
-          >
-            {badge.icon}
-            {worded && <span>{badge.word}</span>}
-          </Link>
+          <Tooltip key={badge.key} content={badge.message}>
+            <Link
+              {...badge.link}
+              // Its name starts with the word it shows (WCAG 2.5.3), then says the whole message.
+              aria-label={
+                badge.word
+                  ? t("common:labelled", { label: badge.word, text: badge.message })
+                  : badge.message
+              }
+              className={badgeClassName(badge.tone, worded)}
+            >
+              {badge.icon}
+              {worded && <span>{badge.word}</span>}
+            </Link>
+          </Tooltip>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * A badge that opens what it knows under it, as the badge of the checks does: its message, a few
+ * facts, and the link to where it is set.
+ */
+function FactsBadge({ badge, worded }: { badge: Badge; worded: boolean }) {
+  const { t } = useTranslation(["projects", "common"]);
+  return (
+    <PopoverRoot>
+      <Tooltip content={badge.message}>
+        <Popover.Trigger
+          aria-label={
+            badge.word
+              ? t("common:labelled", { label: badge.word, text: badge.message })
+              : badge.message
+          }
+          className={badgeClassName(badge.tone, worded)}
+        >
+          {badge.icon}
+          {worded && <span>{badge.word}</span>}
+        </Popover.Trigger>
+      </Tooltip>
+      <PopoverPopup
+        label={badge.message}
+        align="end"
+        className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3 text-xs"
+      >
+        <p className="font-medium text-foreground">{badge.message}</p>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          {badge.facts?.map((fact) => (
+            <div key={fact.term} className="contents">
+              <dt className="text-muted-foreground">{fact.term}</dt>
+              <CutText
+                as="dd"
+                title={fact.value}
+                className={cn("truncate", fact.mono && "font-mono")}
+              >
+                {fact.value}
+              </CutText>
+            </div>
+          ))}
+        </dl>
+        <Link {...badge.link} className={cn("w-fit", sentenceLink)}>
+          {t("status.facts.settings")}
+        </Link>
+      </PopoverPopup>
+    </PopoverRoot>
   );
 }
 

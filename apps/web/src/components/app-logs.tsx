@@ -1,3 +1,4 @@
+import { MAX_LOG_LINES } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -7,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { useReadApplicationLogs } from "#src/api/generated/api";
 import type { AdminLogs, ReadApplicationLogsLevel } from "#src/api/generated/api.schemas";
 import { measures, NotMeasured } from "#src/components/app-performance";
+import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
+import { CodeTokens } from "#src/components/code-text";
 import { StaleNotice } from "#src/components/load-state";
 import { PanelQuery } from "#src/components/panel";
 import { LiveToggle } from "#src/components/runs/live-toggle";
@@ -15,10 +18,12 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { formatCount, formatTenths, perLanguage, shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { isConsoleLine } from "#src/lib/runs/console-calls";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { absolute } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
@@ -38,12 +43,12 @@ const LEVELS = [
 
 /** The colour of a level, beside its name: an error stands out, a detail recedes. */
 const LEVEL_TONE: Record<string, string> = {
-  fatal: "text-status-failed",
-  error: "text-status-failed",
-  warn: "text-status-waiting",
-  info: "text-foreground",
-  debug: "text-muted-foreground",
-  trace: "text-muted-foreground",
+  fatal: "bg-status-failed/15 text-status-failed",
+  error: "bg-status-failed/15 text-status-failed",
+  warn: "bg-status-waiting/15 text-status-waiting",
+  info: "bg-status-running/15 text-status-running",
+  debug: "bg-muted text-muted-foreground",
+  trace: "bg-muted text-muted-foreground",
 };
 
 /** « 18:39:52.123 », the hour of a line, in the zone the viewer chose. */
@@ -110,14 +115,27 @@ function laidOut(text: string) {
  * or by run. A line opens on all it wrote. Keyed by the API in its parent: its filters are not
  * kept for another API.
  */
-export function Logs({ place, applicationId }: { place: EnvironmentPlace; applicationId: string }) {
+export function Logs({
+  place,
+  applicationId,
+  trace,
+}: {
+  place: EnvironmentPlace;
+  applicationId: string;
+  /** The request it is filtered on at first, by its trace. */
+  trace?: string | undefined;
+}) {
   const { t } = useTranslation("monitoring");
   const [level, setLevel] = useState<ReadApplicationLogsLevel | "">("");
   const [typed, setTyped] = useState("");
   const [words, setWords] = useState("");
-  const [traceId, setTraceId] = useState<string>();
+  const [traceId, setTraceId] = useState(trace);
   const [runId, setRunId] = useState<string>();
   const pace = usePreference((preferences) => preferences.live);
+  const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
+  // A request or a run chosen shows all its lines, those of the console included.
+  const hides = !consoleCalls && traceId === undefined && runId === undefined;
+  const [wide, setWide] = useState(false);
   const levelId = useId();
 
   useEffect(() => {
@@ -134,7 +152,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
       ...(words && { q: words }),
       ...(traceId && { traceId }),
       ...(runId && { runId }),
-      limit: SHOWN,
+      limit: hides && wide ? MAX_LOG_LINES : SHOWN,
     },
     {
       query: {
@@ -144,6 +162,16 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
       },
     },
   );
+  // The API does not tell the lines of the console apart: when they took the place of others in a
+  // full read, more are asked for, so that enough are left once they are hidden.
+  if (
+    hides &&
+    !wide &&
+    (logs.data?.lines.length ?? 0) >= SHOWN &&
+    logs.data!.lines.some((line) => isConsoleLine(line.text))
+  ) {
+    setWide(true);
+  }
   const filtered = level !== "" || words !== "" || traceId !== undefined || runId !== undefined;
 
   return (
@@ -156,7 +184,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
           id={levelId}
           value={level}
           onChange={(event) => setLevel(event.target.value as ReadApplicationLogsLevel | "")}
-          className="h-7 text-sm"
+          className="text-sm"
         >
           <option value="">{t("logs.levels.all")}</option>
           {LEVELS.map((each) => (
@@ -172,7 +200,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
           maxLength={200}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-7 w-56 text-sm"
+          className="min-w-48 flex-1 text-sm"
         />
         {traceId && (
           <Filter
@@ -186,9 +214,8 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
             onRemove={() => setRunId(undefined)}
           />
         )}
-        <span className="ml-auto">
-          <LiveToggle reading={pace > 0} />
-        </span>
+        <ConsoleCallsToggle className="h-8 px-2.5 text-sm pointer-coarse:h-11" />
+        <LiveToggle reading={pace > 0} size="default" />
       </div>
       <StaleNotice query={logs} className="px-4 pt-3">
         {t("logs.stale")}
@@ -197,6 +224,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
         {(data) => (
           <Lines
             data={data}
+            hides={hides}
             filtered={filtered}
             place={place}
             onTrace={setTraceId}
@@ -243,12 +271,15 @@ const HEAD = "px-4 py-2 text-left text-xs font-medium text-muted-foreground";
 
 function Lines({
   data,
+  hides,
   filtered,
   place,
   onTrace,
   onRun,
 }: {
   data: AdminLogs;
+  /** The lines of the requests of the console are left out. */
+  hides: boolean;
   filtered: boolean;
   place: EnvironmentPlace;
   onTrace: (traceId: string) => void;
@@ -257,12 +288,18 @@ function Lines({
   const { t } = useTranslation(["monitoring", "common"]);
   const timeZone = usePreference((preferences) => preferences.timeZone);
   // The newest first, as the runs are listed.
-  const lines = data.lines.toReversed();
+  const kept = hides ? data.lines.filter((line) => !isConsoleLine(line.text)) : data.lines;
+  const lines = kept.slice(-SHOWN).toReversed();
+  const hidden = data.lines.length - kept.length;
   return (
     <>
       {lines.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground">
-          {filtered ? t("logs.noMatch") : t("logs.empty")}
+          {filtered
+            ? t("logs.noMatch")
+            : hidden > 0
+              ? t("logs.onlyConsole", { count: hidden })
+              : t("logs.empty")}
         </p>
       ) : (
         <div className="mt-3 overflow-x-auto">
@@ -289,24 +326,24 @@ function Lines({
                       {line.time === null || Number.isNaN(Date.parse(line.time)) ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (
-                        <time
-                          dateTime={line.time}
-                          title={absolute(line.time, timeZone, { milliseconds: true })}
-                        >
-                          {clocks()[timeZone === "utc" ? "utc" : "local"].format(
-                            Date.parse(line.time),
-                          )}
-                        </time>
+                        <Tooltip content={absolute(line.time, timeZone, { milliseconds: true })}>
+                          <time dateTime={line.time}>
+                            {clocks()[timeZone === "utc" ? "utc" : "local"].format(
+                              Date.parse(line.time),
+                            )}
+                          </time>
+                        </Tooltip>
                       )}
                     </td>
-                    <td
-                      className={cn(
-                        CELL,
-                        "font-mono text-xs uppercase",
-                        LEVEL_TONE[line.level ?? ""] ?? "text-muted-foreground",
-                      )}
-                    >
-                      {line.level ?? "—"}
+                    <td className={cn(CELL, "font-mono text-xs uppercase")}>
+                      <span
+                        className={cn(
+                          "rounded-sm px-1.5 py-0.5",
+                          LEVEL_TONE[line.level ?? ""] ?? "text-muted-foreground",
+                        )}
+                      >
+                        {line.level ?? "—"}
+                      </span>
                     </td>
                     <td className={cn(CELL, "w-full min-w-64")}>
                       <details className="group">
@@ -326,20 +363,21 @@ function Lines({
                           </span>
                         </Summary>
                         <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap">
-                          {laidOut(line.text)}
+                          <CodeTokens code={laidOut(line.text)} language="json" />
                         </pre>
                       </details>
                       {(line.traceId !== null || line.runId !== null) && (
                         <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                           {line.traceId !== null && (
-                            <button
-                              type="button"
-                              onClick={() => onTrace(line.traceId!)}
-                              className={cn("hit-area", textLink)}
-                              title={t("logs.onlyRequest")}
-                            >
-                              {t("logs.request", { id: shortId(line.traceId) })}
-                            </button>
+                            <Tooltip content={t("logs.onlyRequest")}>
+                              <button
+                                type="button"
+                                onClick={() => onTrace(line.traceId!)}
+                                className={cn("hit-area", textLink)}
+                              >
+                                {t("logs.request", { id: shortId(line.traceId) })}
+                              </button>
+                            </Tooltip>
                           )}
                           {line.runId !== null && (
                             <>
@@ -392,11 +430,14 @@ export function LogsTab({
   name,
   applicationId,
   revision,
+  features,
 }: {
   place: EnvironmentPlace;
   name: string;
   applicationId: string;
   revision: number | null;
+  /** The features its meta lists, when the platform gives them. */
+  features?: readonly string[] | undefined;
 }) {
   const { t } = useTranslation("monitoring");
   const headingId = useId();
@@ -405,7 +446,7 @@ export function LogsTab({
       <h2 id={headingId} className="sr-only">
         {t("logs.title")}
       </h2>
-      {measures(revision) ? (
+      {measures(revision, features, "logs") ? (
         <div className="@container min-w-0 overflow-hidden rounded-xl border bg-card">
           <Logs place={place} applicationId={applicationId} />
         </div>

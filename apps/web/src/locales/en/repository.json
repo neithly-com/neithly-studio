@@ -7,10 +7,6 @@
     "git": "Git server without an interface"
   },
   "refusal": {
-    "forbidden": "The host refuses. The token must be able to read, open and merge its merge requests: replace it if it cannot.",
-    "forbiddenSaying": "The host refuses: “{{said}}”. The token must be able to read, open and merge its merge requests: replace it if it cannot.",
-    "refused": "The host refused, without saying why. Nothing changed.",
-    "refusedSaying": "The host refused: “{{said}}”. Nothing changed.",
     "executorUnavailable": "The execution server is not responding: try again in a moment.",
     "remoteAuth": "The remote repository refuses the token: it must be able to read and push on this repository.",
     "remoteUnavailable": "The remote repository is not responding: check its address.",
@@ -27,11 +23,8 @@
     "fileExists": "This file already exists on the branch, or as a draft.",
     "draftMoved": "The draft was saved elsewhere in the meantime (another tab, or another person): start again.",
     "devUnavailable": "The execution server has no database for Dev: set DEV_DATABASE_URL and DEV_VALKEY_URL.",
-    "targetAbsent": "The target does not exist at the host: a request needs a target branch. Create it first.",
-    "forkRequest": "This request comes from a fork, the branch of another repository: it is reviewed and merged at the host.",
     "defaultBranch": "The default branch cannot be deleted: the repository starts from it.",
     "environmentBranch": "An environment follows this branch: change the branch of the environment first.",
-    "requestBranch": "A merge request is open on this branch: merge it or close it first.",
     "notMerged": "The branch got a commit no other branch has: read what it holds again before deleting it.",
     "migrationsUnreadable": "The tool cannot read the history of the migrations: a “snapshot.json” is missing, or comes from another version of drizzle-kit. Repair it on your machine.",
     "migrationWriting": "The tool is still writing the migration of the last change to the tables: wait a few seconds, then try again.",
@@ -42,9 +35,12 @@
     "tooLarge": "This file is too large for a draft: more than 2 MB.",
     "unformatted": "This code cannot be formatted: {{said}}",
     "tooNested": "This code is nested too deep to be formatted.",
-    "formatterUnavailable": "The formatter is not responding: try again in a moment."
+    "formatterUnavailable": "The formatter is not responding: try again in a moment.",
+    "remoteWorkflows": "GitHub refused the workflow file of the project: add “Workflows” (read and write) to the token, then try again."
   },
+  "noneRead": "This project has no repository yet.",
   "remote": {
+    "none": "This repository is linked to no remote.",
     "urlOptional": "Repository address<optional> (optional)</optional>",
     "hostChosen": "{{host}} · chosen",
     "hostRecognised": "{{host}} · recognised",
@@ -56,51 +52,60 @@
     "link": "Link the repository",
     "address": "Address",
     "host": "Host",
-    "hostUnknown": "Not recognised yet: it will be at its first merge request.",
-    "heldByTool": "The tool holds its merge requests, then pushes the merged branch.",
-    "heldByHost": "Its merge requests are those of {{host}}: the tool reads, opens and merges them there.",
+    "hostUnknown": "Not recognised yet: correct it by hand.",
     "lastFetch": "Last fetch",
     "fetching": "Fetching…",
     "fetch": "Fetch now",
     "correctHost": "Correct the host",
     "recogniseHost": "Recognise it from the address",
-    "recogniseHint": "To recognise it, the tool calls the repository address with its token. For an unknown host, choose a git server without an interface."
+    "recogniseHint": "To recognise it, the tool calls the repository address with its token. For an unknown host, choose a git server without an interface.",
+    "unlink": "Unlink the repository",
+    "unlinkTitle": "Unlink the repository?",
+    "unlinkKept": "The tool keeps the code and every branch, and forgets the address and the token. Nothing is changed or deleted at the host. You can link an empty repository again later.",
+    "unlinkConfirm": "Unlink"
   },
   "token": {
     "label": "Access token",
     "hidden": "It is encrypted, and never comes back to the page.",
     "masked": "Hidden, ending with <code>{{end}}</code> · added <date/>",
     "rights": {
-      "github": "Rights needed: read and push on this repository, and its pull requests. On GitHub, a fine-grained token with “Contents” and “Pull requests” in read and write, nothing else.",
-      "gitlab": "Rights needed: read and push on this repository, and its merge requests. On GitLab, a token with the “api” scope; a project token limits it to this repository, with a role that can merge into its protected branches.",
-      "gitea": "Rights needed: read and push on this repository, and its pull requests. On {{host}}, a token with the “repository” scope in read and write, nothing else.",
-      "other": "Rights needed: read and push on this repository, nothing else."
+      "github": "Rights needed: read and push on this repository. On GitHub, a fine-grained token with “Contents” in read and write, nothing else.",
+      "gitlab": "Rights needed: read and push on this repository. On GitLab, a token with the “read_api” and “write_repository” scopes.",
+      "gitea": "Rights needed: read and push on this repository. On {{host}}, a token with the “repository” scope in read and write, nothing else.",
+      "other": "Rights needed: read and push on this repository, nothing else.",
+      "githubCi": "Rights needed: read and push on this repository. On GitHub, a fine-grained token with “Contents” and “Workflows” in read and write, nothing else."
     },
     "short": "Token",
     "none": "None: the repository can be read without a token, and the tool cannot push to it.",
-    "give": "Give a token",
+    "give": "Give the token",
     "replace": "Replace the token",
-    "new": "New token",
-    "checkHint": "The tool fetches the repository with this token before keeping it: a refused token is never saved."
+    "checkHint": "The tool fetches the repository with this token before keeping it: a refused token is never saved.",
+    "given": "Token given: it will not be shown again.",
+    "notGiven": "No token given.",
+    "change": "Change the token",
+    "giveTitle": "Give the access token",
+    "confirm": "Confirm"
+  },
+  "connection": {
+    "label": "Connection",
+    "checking": "Checking the connection…",
+    "connected": "Connected: the repository answers with this token.",
+    "auth": "The repository refuses the token: replace it.",
+    "unreachable": "The repository does not answer: check its address, or try again later.",
+    "failed": "The repository refused the check.",
+    "unknown": "The connection could not be checked: the execution server does not answer.",
+    "checkAgain": "Check the connection again"
   },
   "branches": {
     "edit": "Edit<hidden> {{name}}</hidden>",
     "ofEnvironments": "Environment branches",
     "protected": "Protected",
     "setting": "Setting",
-    "absentUntilPromotion": "missing: created at the first promotion",
+    "absentUntilMerge": "missing: created by the first merge into it",
     "absent": "missing from the repository",
     "hint": "The branch and its protection are set in the form of each environment. A protected branch opens read-only in the editor.",
     "unreadable": "The execution server is not responding: the branches cannot be read for now.",
-    "title": "Branches",
-    "empty": "No branches: the repository is empty.",
-    "download": "Download the code of {{name}} (.zip)",
-    "downloadHint": "Download the code of {{name}} (.zip), without the changes not committed yet",
-    "new": "New branch",
-    "from": "Start from",
-    "create": "Create the branch",
     "delete": "Delete the branch",
-    "deleteNamed": "Delete the branch {{name}}",
     "deletion": {
       "title": "Delete the branch {{name}}?",
       "reading": "Reading what it holds…",
@@ -113,11 +118,14 @@
       "drafts_one": "{{count, number}} draft is kept on it: the editor then offers to move it to another branch, or to discard it.",
       "drafts_other": "{{count, number}} drafts are kept on it: the editor then offers to move them to another branch, or to discard them.",
       "remote": "It is deleted from the remote repository too.",
-      "inRequest_one": "Merge request {{requests}} is open on this branch: merge it or close it first.",
-      "inRequest_other": "Merge requests {{requests}} are open on this branch: merge them or close them first.",
       "type": "To confirm, type the name of the branch: <b>{{name}}</b>",
       "deleting": "Deleting…"
-    }
+    },
+    "hostUnknown": "Host: not read",
+    "hostProtected": "Protected at the host",
+    "hostUnprotected": "Not protected at the host",
+    "hostOpen": "The host does not protect it: a push is not refused there.",
+    "main": "Main branch: {{branch}}"
   },
   "conflicts": {
     "open": "Resolve conflicts",
@@ -156,8 +164,6 @@
     },
     "elsewhere_one": "{{files}} cannot be resolved here: a folder took the place of a file, or the file was renamed on both sides. Change it on one of the two branches, then come back.",
     "elsewhere_other": "{{files}} cannot be resolved here: a folder took the place of a file, or the file was renamed on both sides. Change them on one of the two branches, then come back.",
-    "author": "Author",
-    "email": "Author's email",
     "progress": "Resolved: {{done, number}} of {{total, number}}",
     "save": "Save on {{source}}",
     "saving": "Saving…",
@@ -166,15 +172,15 @@
   },
   "toolCode": {
     "title": "Code of the tool",
-    "hint": "The tool wrote the workflow engine, the admin API and the configuration of the project. When they evolve, a merge request brings the new code and keeps your changes.",
-    "open": "Update the code of the tool",
-    "description": "The tool compares what it had written, what it writes today and what you made of it. The result goes to a branch of its own, with a merge request to review: nothing changes before.",
+    "hint": "The tool wrote the workflow engine, the admin API and the configuration of the project. When they evolve, a branch brings the new code and keeps your changes.",
+    "description": "The tool compares what it had written, what it writes today and what you made of it. The result goes to a branch of its own, for you to review and merge: nothing changes before.",
+    "howItWorks": "How it works",
+    "conflictsTitle": "To settle",
     "branch": "Branch to update",
     "reading": "Comparing with today's code…",
     "unreadable": "The code of the tool could not be compared. {{reason}}",
     "upToDate": "The code of the tool is up to date on {{branch}}.",
     "foreign": "The tool did not write the code of {{branch}}: the repository existed before it was linked. The tool does not know what comes from it there, and does not update it.",
-    "waiting": "An update of {{branch}} is already waiting: <request>request #{{number}}</request>. Merge it, or close it to make another.",
     "files_one": "{{count, number}} file changes without a conflict",
     "files_other": "{{count, number}} files change without a conflict",
     "status": {
@@ -188,11 +194,56 @@
     "version": "the tool's version",
     "ofProject": "{{branch}} (your version)",
     "ofTool": "The tool's version today",
-    "save": "Open the merge request",
-    "saving": "Opening…",
+    "save": "Make the branch",
+    "saving": "Making…",
     "moved": "{{branch}} changed in the meantime: the comparison was made again. Your choices hold for the files that stayed the same; check the others.",
-    "notOpened": "The branch {{branch}} is ready, but its merge request could not be opened. {{reason}} Open it yourself from the merge requests.",
-    "toRequests": "See the merge requests"
+    "made": "The branch {{branch}} is ready. Review it in the editor, then merge it from the branch menu.",
+    "toEditor": "Open {{branch}} in the editor",
+    "stakes": {
+      "title": "What this update touches",
+      "since": "The tool last wrote its code in <code>{{branch}}</code> <when/>.",
+      "riskTitle": "Higher risk",
+      "take": "If you take it:",
+      "leave": "If you do not:",
+      "engine": {
+        "name_one": "The workflow engine: {{count, number}} file",
+        "name_other": "The workflow engine: {{count, number}} files",
+        "take": "the project runs today's engine, with what was added and fixed since.",
+        "leave": "it keeps its engine, without what came since."
+      },
+      "admin": {
+        "name_one": "The admin API: {{count, number}} file",
+        "name_other": "The admin API: {{count, number}} files",
+        "take": "each application serves what the console reads today (runs, tables, actions).",
+        "leave": "the console keeps saying \"old version\" and lacks the newer pages for that project."
+      },
+      "migrations": {
+        "name_one": "Database migrations: {{count, number}} file",
+        "name_other": "Database migrations: {{count, number}} files",
+        "take": "the tables of the engine change, at the next deployment of each environment: read the migration first.",
+        "leave": "the tables stay as they are, and the next update will bring them."
+      },
+      "configuration": {
+        "name_one": "Configuration (pnpm, Turborepo, TypeScript, Docker): {{count, number}} file",
+        "name_other": "Configuration (pnpm, Turborepo, TypeScript, Docker): {{count, number}} files",
+        "take": "install the packages again after merging.",
+        "leave": "the configuration stays as it is."
+      },
+      "other": {
+        "name_one": "Other files: {{count, number}} file",
+        "name_other": "Other files: {{count, number}} files",
+        "take": "they change as listed below.",
+        "leave": "they stay as they are."
+      },
+      "riskConflicts_one": "{{count, number}} file was changed by you and by the tool. Settle it below; the branch is made only then.",
+      "riskConflicts_other": "{{count, number}} files were changed by you and by the tool. Settle each below; the branch is made only then.",
+      "riskMigrations": "A database migration comes with it. Review it in the editor before merging.",
+      "riskBoth_one": "{{count, number}} file was changed by you and by the tool, and a database migration comes with it. Settle the file below, and review the migration in the editor before merging.",
+      "riskBoth_other": "{{count, number}} files were changed by you and by the tool, and a database migration comes with it. Settle each below, and review the migration in the editor before merging."
+    },
+    "noRepository": "The project has no repository yet: the tool's code is written with it.",
+    "noBranch": "The repository has no branch yet.",
+    "again": "Compare again"
   },
   "convention": {
     "kinds": {
@@ -219,5 +270,15 @@
   "loading": "Loading the repository…",
   "failed": "The repository could not be read: the tool's server did not respond.",
   "none": "This project has no repository yet.",
-  "creating": "Creating the repository…"
+  "creating": "Creating the repository…",
+  "ci": {
+    "github": {
+      "label": "Add a CI (GitHub Actions)",
+      "hint": "Adds .github/workflows/ci.yml: it checks the code at each push to main and each pull request."
+    },
+    "gitlab": {
+      "label": "Add a CI (GitLab CI)",
+      "hint": "Adds .gitlab-ci.yml: it checks the code at each push to main and each merge request."
+    }
+  }
 }

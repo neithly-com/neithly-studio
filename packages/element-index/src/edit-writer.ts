@@ -29,10 +29,10 @@ export class Writer {
   readonly changes: TextChange[] = [];
   /**
    * What the values of the edit pass from `run` (edit-pass.ts), written once after them: `run`
-   * to give its input, and each step method with the call that gives it the names.
+   * to give its input or the signed-in user, and each step method with the call that gives it the names.
    */
   readonly passes: {
-    input?: SyntaxNode;
+    run?: { method: SyntaxNode; names: Set<string> };
     steps: Map<
       number,
       { method: SyntaxNode; call: SyntaxNode; names: { name: string; type: string }[] }
@@ -76,11 +76,15 @@ export class Writer {
   partOfKind<K extends OutlineNode["kind"]>(
     at: number,
     undo: boolean | undefined,
-    kind: K,
+    kind: K | readonly K[],
     refusal: string,
   ): { node: Extract<OutlineNode, { kind: K }>; workflow: WorkflowIn } {
     const { node, workflow } = this.part(at, undo);
-    if (node.kind !== kind) refuse(refusal);
+    // `kind` is a `K`, so `node.kind` (an `OutlineNode` kind) compares with it as a string.
+    const kinds: readonly string[] = Array.isArray(kind) ? kind : [kind];
+    if (!kinds.includes(node.kind)) {
+      refuse(refusal);
+    }
     return { node: node as Extract<OutlineNode, { kind: K }>, workflow };
   }
 
@@ -339,6 +343,7 @@ export function statementOf(writer: Writer, at: number, node: OutlineNode): Synt
     "WhileStatement",
     "DoStatement",
     "TryStatement",
+    "SwitchStatement",
     "ReturnStatement",
   );
   let statement: SyntaxNode = syntax;

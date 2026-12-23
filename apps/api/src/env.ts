@@ -2,11 +2,11 @@ import { Global, Module } from "@nestjs/common";
 import { dbEnv } from "@repo/db";
 import { nodeEnv, type RuntimeEnv } from "@repo/env";
 import { loggerEnv } from "@repo/logger";
-// feature:queue
 import { queueEnv } from "@repo/queue";
-// end feature:queue
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
+
+import { defaultExtensionsDir } from "#src/extensions/extensions";
 
 /**
  * A name as the Host header carries it, from an entry of ALLOWED_HOSTS: lowercase, without a
@@ -31,14 +31,7 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
     })
     .regex(/^[0-9a-f]{64}$/, "32 bytes in hex: run pnpm bootstrap");
   return createEnv({
-    extends: [
-      nodeEnv(runtimeEnv),
-      loggerEnv(runtimeEnv),
-      dbEnv(runtimeEnv),
-      // feature:queue
-      queueEnv(runtimeEnv),
-      // end feature:queue
-    ],
+    extends: [nodeEnv(runtimeEnv), loggerEnv(runtimeEnv), dbEnv(runtimeEnv), queueEnv(runtimeEnv)],
     server: {
       PORT: z.coerce.number().int().default(3000),
       // The interface it listens on: this machine only, as the API has no accounts. The image of
@@ -67,8 +60,38 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // The executor, which holds the repositories of the projects (ADR 0020), and the secret it
       // asks for. Without the secret, the repository routes answer 503.
       EXECUTOR_URL: z.url().default("http://127.0.0.1:3200"),
+      // The extensions imported into the instance (ADR 0032), one folder each, which the executor
+      // reads too: /data/extensions in the image.
+      EXTENSIONS_DIR: z.string().default(defaultExtensionsDir()),
       EXECUTOR_SECRET:
         runtimeEnv.NODE_ENV === "production" ? executorSecret : executorSecret.optional(),
+      // The index of the marketplace (ADR 0051), published by the registration repository.
+      MARKETPLACE_URL: z
+        .url()
+        .default("https://neithly-com.github.io/neithly-studio-registry/index.json"),
+      // What the image is (ADR 0040), given by the workflow that publishes it: an image built by
+      // hand, or the tool run from a clone, has none and does not know its version.
+      TOOL_VERSION: z.string().optional(),
+      TOOL_COMMIT: z
+        .string()
+        .regex(/^[0-9a-f]{40}$/)
+        .optional(),
+      TOOL_CHANNEL: z.string().optional(),
+      // The OAuth App of the owner, to sign in with GitHub (ADR 0039). Both, or none: without them
+      // the button is not offered. Its callback is `<the address of the tool>/api/session/github/callback`.
+      GITHUB_CLIENT_ID: z.string().min(1).optional(),
+      GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+      // The updater beside the tool and its secret (ADR 0046). Both, or none: without them the
+      // console offers no update button.
+      UPDATER_URL: z.url().optional(),
+      UPDATER_SECRET: z.string().min(16).optional(),
+      // `off`: never ask GitHub whether a newer version is out, for an instance kept offline.
+      UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
+      // The branch whose newer versions are told, over the image's own: `main` follows releases.
+      UPDATE_CHANNEL: z
+        .string()
+        .regex(/^[A-Za-z0-9._/-]{1,200}$/)
+        .optional(),
     },
     runtimeEnv,
     emptyStringAsUndefined: true,

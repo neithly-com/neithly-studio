@@ -81,8 +81,52 @@ export const ADMIN_FEATURES = [
   "runs.relaunch",
   // Revision 18: the turn a run waits for, when its workflow runs one at a time.
   "runs.turn",
+  // Revision 19: how many times a step was started again after its app was cut.
+  "steps.interruptions",
+  // Revision 20 (ADR 0032): the features an app serves are all listed, those of revision 0
+  // included, so that an app of another language may serve some only (an API without workflows).
+  "explicit",
+  "runs",
+  "workflows",
+  // Revision 21 (ADR 0043): which of the variables asked for the app has no value, by name
+  // (`/admin/v1/variables?names=`). Never a value, never a name that was not asked.
+  "variables",
+  // Revision 22: the statistics count the workflows run in the request too.
+  "stats.requests",
+  // Revision 23: the columns the code marks private (`privateColumn(…)`), which the console hides by
+  // default (`tables[].columns[].private`).
+  "tables.private",
+  // Revision 24: the filters of the rows may be grouped, `{ "any": [...] }` or `{ "all": [...] }`,
+  // up to 4 levels (`rows.groups`).
+  "rows.groups",
+  // Revision 25 (ADR 0074): the calls of the workflows run in the request over the last hours, and
+  // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
+  // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
+  "calls",
+  // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
+  // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
+  "people",
+  // Revision 27: the test mode calls a route as one of these people (`as`), listed as `people` is.
+  "test.as",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
+
+/**
+ * What an app that does not list its features (`explicit` absent: an API of the tool before
+ * revision 20) serves without saying, from revision 0: its runs and its workflows.
+ */
+const IMPLICIT_FEATURES: readonly AdminFeature[] = ["runs", "workflows"];
+
+/**
+ * Whether an app serves `feature`, by what its meta lists. Ask this rather than its revision: an
+ * app of another kind serves the features it lists (ADR 0032), whatever its revision.
+ */
+export function servesFeature(meta: { features: readonly string[] }, feature: AdminFeature) {
+  return (
+    meta.features.includes(feature) ||
+    (!meta.features.includes("explicit") && IMPLICIT_FEATURES.includes(feature))
+  );
+}
 
 /** What revision 3 sorts the runs by: when they started, or how long they lasted. */
 export const RUN_SORTS = ["createdAt", "duration"] as const;
@@ -147,6 +191,45 @@ export const adminWorkflowsSchema = z.object({
   ),
 });
 
+/**
+ * Revision 25: how the calls of the workflows run in the request ended in the last `hours`, by
+ * slug. A refusal (4xx) is the caller's; a failure (5xx) is the application's.
+ */
+export const adminCallsSchema = z.object({
+  hours: z.int(),
+  since: instant,
+  workflows: z.array(
+    z.object({
+      slug: z.string(),
+      completed: z.int(),
+      refused: z.int(),
+      failed: z.int(),
+      /** The last call refused or failed, with the status it answered. */
+      lastProblem: z.object({ at: instant, status: z.int() }).nullable(),
+      lastFailedAt: instant,
+    }),
+  ),
+});
+
+/** Revision 25: which workflow, by its slug. */
+export const callProblemsQuerySchema = z.object({ workflow: z.string().min(1).max(200) });
+
+/** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
+export const adminCallProblemsSchema = z.object({
+  problems: z.array(
+    z.object({
+      id: z.uuid(),
+      at: instant,
+      status: z.int(),
+      message: z.string(),
+      /** The trace of its request: its lines of the log. None without telemetry. */
+      traceId: z.string().nullable(),
+    }),
+  ),
+});
+export type AdminCalls = z.infer<typeof adminCallsSchema>;
+export type AdminCallProblems = z.infer<typeof adminCallProblemsSchema>;
+
 export const adminRunSummarySchema = z.object({
   id: z.uuid(),
   workflow: z.string(),
@@ -158,7 +241,7 @@ export const adminRunSummarySchema = z.object({
 });
 
 /** Several values of a query parameter, with commas: `status=failed,running`. */
-const commaList = <Item extends z.ZodType>(item: Item) =>
+const commaList = (item: z.ZodType) =>
   z
     .string()
     .refine(
@@ -236,6 +319,8 @@ export const adminStepSummarySchema = z.object({
   // Revision 1.
   role: stepRoleSchema.optional(),
   error: z.object({ name: z.string().nullable(), message: z.string().nullable() }).nullish(),
+  /** Revision 19: how many times it was started again after the application was cut in it. */
+  interruptions: z.int().optional(),
 });
 
 export const adminRunSchema = adminRunSummarySchema.extend({
@@ -300,6 +385,8 @@ export const adminStepSchema = adminStepSummarySchema.extend({
   event: z.string().nullable(),
   match: value,
   matchedOccurrenceId: z.uuid().nullable(),
+  /** A sleep or a wait the test mode cut short: when it was to wake. Absent before the column. */
+  plannedWakeAt: instant.optional(),
 });
 
 /** Revision 1: how the engine is doing. */
@@ -462,6 +549,8 @@ export const adminTableColumnSchema = z.object({
    * list is the code's: Postgres keeps it only for a `pgEnum`.
    */
   values: z.array(z.string()).optional(),
+  /** Revision 23: its code marks it private (`privateColumn`): shown only when asked for. */
+  private: z.boolean().optional(),
 });
 
 /** What Postgres does to the rows that point at a row deleted: the `ON DELETE` of their key. */
@@ -512,11 +601,25 @@ export const adminRowSchema = z.object({ row: adminRowValuesSchema });
 
 export const adminDeletedSchema = z.object({ deleted: z.int().min(0) });
 
-export const rowFilterSchema = z.object({
+const rowFilterLeafSchema = z.object({
   column: z.string().min(1),
   op: z.enum(ROW_FILTER_OPS),
   value: z.unknown().optional(),
 });
+
+/** A filter, or (revision 24) a group of them kept all together (`all`) or any one (`any`). */
+export type RowFilterNode =
+  | z.infer<typeof rowFilterLeafSchema>
+  | { all: RowFilterNode[] }
+  | { any: RowFilterNode[] };
+
+export const rowFilterSchema: z.ZodType<RowFilterNode> = z.lazy(() =>
+  z.union([
+    rowFilterLeafSchema,
+    z.object({ all: z.array(rowFilterSchema).min(1).max(MAX_ROW_FILTERS) }),
+    z.object({ any: z.array(rowFilterSchema).min(1).max(MAX_ROW_FILTERS) }),
+  ]),
+);
 
 export type AdminTables = z.infer<typeof adminTablesSchema>;
 export type AdminTable = z.infer<typeof adminTableSchema>;
@@ -545,15 +648,41 @@ function isFilterList(text: string) {
  * for it first, so that an older project is said to need regenerating rather than refusing.
  */
 export function filtersUseIn(text: string | undefined) {
-  if (text === undefined) return false;
+  const leaves = (nodes: readonly RowFilterNode[]): RowFilterNode[] =>
+    nodes.flatMap((node) =>
+      "all" in node ? leaves(node.all) : "any" in node ? leaves(node.any) : [node],
+    );
+  const parsed = parsedFilters(text);
+  return (
+    parsed !== undefined && leaves(parsed).some((filter) => "op" in filter && filter.op === "in")
+  );
+}
+
+/** The filters of a request as the admin API reads them, none when there are none or no good ones. */
+function parsedFilters(text: string | undefined) {
+  if (text === undefined) return undefined;
   try {
-    return z
-      .array(rowFilterSchema)
-      .parse(JSON.parse(text))
-      .some((filter) => filter.op === "in");
+    return z.array(rowFilterSchema).parse(JSON.parse(text));
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/**
+ * Whether a list of filters in JSON holds a group, which only revision 24 reads (`rows.groups`): the
+ * platform asks for it first, as for `in`.
+ */
+export function filtersUseGroups(text: string | undefined) {
+  return parsedFilters(text)?.some((node) => "all" in node || "any" in node) ?? false;
+}
+
+/** The columns a list of filters in JSON reads, those of its groups included. */
+export function filteredColumns(text: string | undefined) {
+  const columns = (nodes: readonly RowFilterNode[]): string[] =>
+    nodes.flatMap((node) =>
+      "all" in node ? columns(node.all) : "any" in node ? columns(node.any) : [node.column],
+    );
+  return columns(parsedFilters(text) ?? []);
 }
 
 /** Revision 6: what the platform asks of a page of rows, which it relays as it is. */
@@ -600,6 +729,29 @@ export const deleteRowsSchema = z.object({
   keys: z.array(rowKeySchema).min(1).max(MAX_DELETED_ROWS),
 });
 
+/**
+ * Revision 26: the access of a person who signs in to the APIs (ADR 0069), by their id in
+ * `auth_users`. What is left out stays as it is; a null role is none.
+ */
+export const changePersonAccessSchema = z
+  .strictObject({
+    id: z.string().min(1).max(500),
+    role: z.string().min(1).max(200).nullable().optional(),
+    blocked: z.boolean().optional(),
+  })
+  .refine(({ role, blocked }) => role !== undefined || blocked !== undefined, {
+    error: "Give role or blocked",
+  });
+
+/** The person as the project wrote them. */
+export const adminPersonAccessSchema = z.object({
+  id: z.string(),
+  role: z.string().nullable(),
+  blocked: z.boolean(),
+});
+
+export type ChangePersonAccess = z.infer<typeof changePersonAccessSchema>;
+export type AdminPersonAccess = z.infer<typeof adminPersonAccessSchema>;
 export type InsertRow = z.infer<typeof insertRowSchema>;
 export type InsertRows = z.infer<typeof insertRowsSchema>;
 export type UpdateRow = z.infer<typeof updateRowSchema>;
@@ -685,6 +837,11 @@ export const adminRunStatsSchema = z.object({
       cancelled: perBucket,
       /** Pending, running, asleep, waiting or paused: not ended yet. */
       unfinished: perBucket,
+      /**
+       * Revision 25: the calls run in the request that were refused (4xx). Absent before: `failed`
+       * counts them.
+       */
+      refused: perBucket.optional(),
     }),
   ),
 });
@@ -777,21 +934,25 @@ export const adminMetricsSchema = z.object({
   from: instant,
   /** The bounds the durations are counted in, in milliseconds (those of OpenTelemetry). */
   durationBounds: z.array(z.number()),
+  /**
+   * The heap and the event loop are those of Node: an app of another language (ADR 0032) leaves
+   * them out, and says the memory and the processor alone.
+   */
   process: z.object({
     /** In megabytes, the highest of each bucket. */
     rss: measured,
-    heapUsed: measured,
+    heapUsed: measured.optional(),
     /** The share of one core, the mean of each bucket. */
     cpu: measured,
     /** The delay of the event loop, in milliseconds: the mean of its median, the highest p99. */
-    eventLoopP50: measured,
-    eventLoopP99: measured,
+    eventLoopP50: measured.optional(),
+    eventLoopP99: measured.optional(),
     current: z.object({
       rss: z.number(),
-      heapUsed: z.number(),
+      heapUsed: z.number().optional(),
       cpu: z.number(),
-      eventLoopP50: z.number(),
-      eventLoopP99: z.number(),
+      eventLoopP50: z.number().optional(),
+      eventLoopP99: z.number().optional(),
     }),
   }),
   /** By route as declared (`GET /orders/:id`), the busiest first. */
@@ -862,6 +1023,30 @@ export const adminLogsSchema = z.object({
   limits: z.object({ lines: z.int(), bytes: z.int(), line: z.int() }),
 });
 export type AdminLogs = z.infer<typeof adminLogsSchema>;
+
+/** The most names one question of revision 21 asks about: a project declares a few dozen. */
+export const MAX_VARIABLES = 200;
+
+/** The name of an environment variable, as a `.env` file writes it. */
+export const variableNameSchema = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+  .max(200);
+
+/** Revision 21: the names asked for, separated by commas (`names=DATABASE_URL,APPS_SECRET`). */
+export const adminVariablesQuerySchema = z.object({
+  names: z
+    .string()
+    .transform((value) => value.split(",").filter((name) => name !== ""))
+    .pipe(z.array(variableNameSchema).min(1).max(MAX_VARIABLES)),
+});
+
+/**
+ * Revision 21: which of the names asked for the app has no value (not set, or empty), in the order
+ * asked. The tool lists what is missing in an environment and never what it holds (ADR 0043).
+ */
+export const adminVariablesSchema = z.object({ missing: z.array(variableNameSchema) });
+export type AdminVariables = z.infer<typeof adminVariablesSchema>;
 
 /** Revision 10: the actions on a run that answer the run as they leave it (ADR 0028). */
 export const RUN_ACTIONS = ["cancel", "pause", "resume", "retry"] as const;

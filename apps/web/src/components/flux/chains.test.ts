@@ -58,6 +58,7 @@ function graphOf(applications: Application[], described: Record<string, Workflow
     deployments: applications.map((item, index) => ({
       applicationId: item.id,
       url: `http://localhost:${3000 + index}`,
+      connected: true,
       keySetAt: null,
     })),
   };

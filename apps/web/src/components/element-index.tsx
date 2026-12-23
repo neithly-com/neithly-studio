@@ -16,20 +16,23 @@ import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { announce } from "#src/lib/announce";
 import { projectEditorLink } from "#src/lib/links";
-import { type Retiring, retiringOf } from "#src/lib/retiring";
-import { saidText } from "#src/lib/said";
+import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
+import { announce } from "#src/lib/ui/announce";
+import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 type Element = ElementIndex["elements"][number];
 type Problem = ElementIndex["problems"][number];
 
 const ORDER = ["workflow", "event", "table", "function"] as const;
+type Kind = (typeof ORDER)[number];
 const PLURALS = wordsOf(ORDER, (kind) => i18n.t(`editor:elements.kinds.${kind}`));
 
 const identityOf = (element: Element) =>
-  element.kind === "workflow" || element.kind === "function" ? element.slug : element.name;
+  element.kind === "workflow" || element.kind === "function" || element.kind === "node"
+    ? element.slug
+    : element.name;
 const labelOf = (element: Element) =>
   element.kind === "workflow" || element.kind === "function" ? element.name : undefined;
 const fileOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -99,7 +102,10 @@ function IndexBody({
   const retiring = useRetiring(project, index).filter(
     (entry) => entry.retiring.kind === "retirable" || entry.retiring.kind === "waiting",
   );
-  if (index.elements.length === 0 && index.problems.length === 0) {
+  // Only the kinds listed below are shown: a branch with nothing else (one of an extension, which
+  // has nodes) says there is no element, rather than showing an empty panel.
+  const shown = index.elements.filter((element) => ORDER.includes(element.kind as Kind));
+  if (shown.length === 0 && index.problems.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("elements.none")}</p>;
   }
   const count = index.problems.length + retiring.length;
@@ -214,7 +220,7 @@ function IndexBody({
                   >
                     {identityOf(element) ?? fileOf(element.path)}
                   </Link>
-                  {element.kind === "workflow" && element.version > 1 && (
+                  {element.kind === "workflow" && severalVersions(element, elements) && (
                     <span className="shrink-0 font-mono text-xs text-muted-foreground">
                       v{element.version}
                     </span>
@@ -387,4 +393,16 @@ function useRetiring(project: Project, index: ElementIndex) {
     path: version.path,
     retiring: retiringOf(version.slug, version.version, readings),
   }));
+}
+
+/**
+ * Whether the version of a workflow says something: past the first, or beside another kept with
+ * the same name, where « v2 » alone left the first without its number (test of 2026-12-15).
+ */
+function severalVersions(element: Element, among: readonly Element[]) {
+  if (element.kind !== "workflow") return false;
+  return (
+    element.version > 1 ||
+    among.some((other) => other !== element && identityOf(other) === identityOf(element))
+  );
 }

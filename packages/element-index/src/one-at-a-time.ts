@@ -1,6 +1,14 @@
 import { tableOf } from "./resolve";
-import { said } from "./say";
-import type { IndexedWorkflow, Problem, SchemaField, SchemaShape } from "./types";
+import { said, type SayValues } from "./say";
+import type {
+  DecidedWrite,
+  IndexedWorkflow,
+  OutlineNode,
+  Problem,
+  SchemaField,
+  SchemaShape,
+} from "./types";
+import { walkOutline } from "./workflow";
 
 // What the project says of `oneAtATime`, a workflow whose runs go one at a time (ADR 0031): the
 // fields it can go by, the one that is none, and the workflows that would need it (K19).
@@ -81,6 +89,12 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
   ) {
     return [];
   }
+  // A workflow that waits for its turn on a value has done what the warning asks (ADR 0078).
+  let locks = false;
+  walkOutline(workflow.outline, (node) => {
+    if (node.kind === "lock") locks = true;
+  });
+  if (locks) return [];
   const seen = new Set<string>();
   return (workflow.decidedWrites ?? []).flatMap((write): Problem[] => {
     const table = tableOf(workflow.path, write.table, elements);
@@ -94,16 +108,72 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
     seen.add(tableName);
     const unique = write.absentBy?.length === 1 ? write.absentBy[0] : undefined;
     const values = { name, table: tableName };
+    const protect = protection(workflow, write, table, elements);
     return [
       {
         severity: "warning",
         code: "read-then-write",
         ...(unique === undefined
-          ? said(`problem.readThenWrite.${write.operation}`, values)
-          : said(`problem.readThenWriteUnique.${write.operation}`, { ...values, column: unique })),
+          ? saidOfTurns(write.operation, values, protect !== undefined)
+          : said("problem.readThenWriteUnique.insert", { ...values, column: unique })),
         path: workflow.path,
         at: write.at,
+        ...(protect ? { protect } : {}),
       },
     ];
   });
+}
+
+/**
+ * Two requests that both pass. Beside its button, the console says that alone; with none, and for
+ * whoever reads the English with no button (the MCP), it says what to do too.
+ */
+function saidOfTurns(operation: DecidedWrite["operation"], values: SayValues, fixed: boolean) {
+  const advice = said(`problem.readThenWriteAdvice.${operation}`, values);
+  return fixed
+    ? { ...said(`problem.readThenWrite.${operation}`, values), message: advice.message }
+    : advice;
+}
+
+/**
+ * The fix the warning offers: the parts of `run` from its first to the one that holds the write,
+ * in a block that waits on the field of the input that says which row is at stake: a column of the
+ * table written (`item_id` for `reservations`), or else the row changed itself (`item_id` or `id`
+ * for `items`). None when the input has no such field, or the write is not in a part of `run`.
+ */
+function protection(
+  workflow: IndexedWorkflow,
+  write: DecidedWrite,
+  table: Known | undefined,
+  elements: readonly Known[],
+) {
+  const columns = new Set(
+    (table?.columns ?? []).filter((column) => column.primaryKey !== true).map(({ name }) => name),
+  );
+  const fields = turnFields(inputOf(workflow, elements));
+  // `items` → `item_id`, `itemId`; a row inserted has no id to wait on.
+  const one = (table?.name ?? write.table.local.replace(/Table$/, "")).replace(/s$/, "");
+  const ofRow = write.operation === "insert" ? [] : [`${one}_id`, `${one}Id`, "id"];
+  const field =
+    ofRow.find((name) => fields.includes(name)) ?? fields.find((path) => columns.has(path));
+  const first = workflow.outline[0];
+  // The write is in the method of a step, or in the part itself.
+  const holds = (node: OutlineNode) => {
+    let found = false;
+    walkOutline([node], (inner) => {
+      const where = inner.kind === "step" && inner.method ? inner.method : inner.at;
+      if (where.from <= write.at.from && write.at.to <= where.to) found = true;
+    });
+    return found;
+  };
+  const last = workflow.outline.find(holds);
+  // Already in a block that does not wait: a block holds no other, so no wrap is offered.
+  if (!field || !first || !last || last.kind === "transaction") return undefined;
+  const stem = field === "id" ? one : field.replace(/_id$|Id$/, "").replaceAll(/[^A-Za-z0-9]/g, "");
+  return {
+    at: first.at.from,
+    last: last.at.from,
+    scope: `${stem || "value"}s`,
+    value: `input.${field}`,
+  };
 }

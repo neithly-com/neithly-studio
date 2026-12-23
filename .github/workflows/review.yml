@@ -1,0 +1,54 @@
+name: Review
+
+# Writes the status `reviewer-approval` on the last commit of a pull request to dev: green once a
+# trusted review approves that very commit (scripts/review-gate.ts, ADR 0063). The rules of dev
+# (Settings > Rules) require it. It is a status and not the check of this job: a pull request then
+# has one, that each review replaces, where each run would leave a check of its own.
+on:
+  # A commit pushed after a review has no status, and so waits for the next review by itself.
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  # The queue requires the status on the commit it tests too.
+  merge_group:
+  # Reads every open pull request again: a missed event, or one from a fork, is made up.
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+# One run at a time for a pull request. A run reads everything again, so the one waiting can be
+# replaced by a newer one.
+concurrency:
+  group: review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  read-verdict:
+    # A repository made from the template sets its own rules. The token of a pull request from a
+    # fork cannot write a status: the next push to dev does.
+    if: >-
+      github.repository == 'neithly-com/neithly-studio' &&
+      (github.event_name != 'pull_request_review' ||
+      (github.event.pull_request.base.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The script of dev, never that of the pull request, which could approve itself.
+          ref: dev
+          sparse-checkout: scripts/review-gate.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Report the verdict
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/review-gate.ts

@@ -1,8 +1,12 @@
+import { Link, type LinkOptions } from "@tanstack/react-router";
+import { Info } from "lucide-react";
 import { memo, type ReactNode } from "react";
 
+import { CodeTokens } from "#src/components/code-text";
 import { elementOf } from "#src/components/element-links";
 import { inlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // The documentation a project writes, in a Markdown of a few things: headings (#, ##, ###),
@@ -17,7 +21,9 @@ type Block =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "paragraph"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
-  | { kind: "code"; text: string }
+  | { kind: "code"; text: string; fence?: string }
+  | { kind: "quote"; text: string }
+  | { kind: "image"; text: string; alt: string; src: string }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] };
 
 type Align = "left" | "center" | "right" | undefined;
@@ -81,7 +87,8 @@ export function blocksOf(source: string): Block[] {
         code.push(lines[index]!);
         index++;
       }
-      blocks.push({ kind: "code", text: code.join("\n") });
+      const fence = trimmed.slice(3).trim();
+      blocks.push({ kind: "code", text: code.join("\n"), ...(fence === "" ? {} : { fence }) });
       continue;
     }
     // A table: its head, the line of its columns, as many cells, then its rows up to a blank line.
@@ -107,6 +114,24 @@ export function blocksOf(source: string): Block[] {
         index--;
         continue;
       }
+    }
+    // An image alone on its line. Only the guide draws it (`images`): elsewhere it reads as before.
+    const image = paragraph.length === 0 ? /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(trimmed) : null;
+    if (image) {
+      blocks.push({ kind: "image", text: trimmed, alt: image[1]!, src: image[2]! });
+      continue;
+    }
+    // A quote is a note: what to know beside the steps.
+    if (trimmed.startsWith(">")) {
+      flush();
+      const text = trimmed.slice(1).trim();
+      const last = blocks.at(-1);
+      if (last?.kind === "quote" && lines[index - 1]!.trim().startsWith(">")) {
+        last.text = `${last.text} ${text}`.trim();
+      } else {
+        blocks.push({ kind: "quote", text });
+      }
+      continue;
     }
     const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
     if (heading) {
@@ -162,8 +187,27 @@ function safeHref(href: string) {
 const MARKS =
   /`([^`]+)`|\[([^[\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g;
 
+/**
+ * Where a link of the console's own text goes in the console (the guide's links to its other
+ * pages, `runs.md#read-a-run`); undefined for a link that is not one of them.
+ */
+export type InternalLinks = (href: string) => LinkOptions | undefined;
+
+/**
+ * A list of the guide whose every item is a page and what it is about, « [Title](page.md): text »,
+ * is drawn as cards; undefined for any other list.
+ */
+function cardsOf(items: string[], links: InternalLinks) {
+  const cards = items.flatMap((item) => {
+    const match = /^\[([^[\]]+)\]\(([^)\s]+)\)\s*:\s*(.+)$/.exec(item);
+    const link = match ? links(match[2]!) : undefined;
+    return match && link ? [{ title: match[1]!, link, text: match[3]! }] : [];
+  });
+  return cards.length === items.length ? cards : undefined;
+}
+
 /** The marks of a line, as React nodes. */
-export function inline(text: string, key = "i"): ReactNode[] {
+export function inline(text: string, key = "i", links?: InternalLinks): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let count = 0;
@@ -185,15 +229,20 @@ export function inline(text: string, key = "i"): ReactNode[] {
       // leads nowhere, and only a link looks like one. Its name as it is: no mark in it, an
       // underscore stays one.
       out.push(
-        <span
-          key={id}
-          title={`${word} ${name}`}
-          className={cn(inlineCode, "[overflow-wrap:anywhere]")}
-        >
-          <Icon aria-hidden className="mr-1 inline size-3 align-[-0.1em]" />
-          <span className="sr-only">{word} </span>
-          {match[2]}
-        </span>,
+        // The label may differ from the name: the tooltip says the kind and the name.
+        <Tooltip key={id} content={`${word} ${name}`}>
+          <span className={cn(inlineCode, "[overflow-wrap:anywhere]")}>
+            <Icon aria-hidden className="mr-1 inline size-3 align-[-0.1em]" />
+            <span className="sr-only">{word} </span>
+            {match[2]}
+          </span>
+        </Tooltip>,
+      );
+    } else if (match[2] !== undefined && links?.(match[3]!)) {
+      out.push(
+        <Link key={id} {...links(match[3]!)} className={sentenceLink}>
+          {inline(match[2], id, links)}
+        </Link>,
       );
     } else if (match[2] !== undefined) {
       const href = safeHref(match[3]!);
@@ -206,16 +255,16 @@ export function inline(text: string, key = "i"): ReactNode[] {
             rel="noreferrer noopener"
             className={sentenceLink}
           >
-            {inline(match[2], id)}
+            {inline(match[2], id, links)}
           </a>
         ) : (
-          <span key={id}>{inline(match[2], id)}</span>
+          <span key={id}>{inline(match[2], id, links)}</span>
         ),
       );
     } else if (match[4] !== undefined) {
-      out.push(<strong key={id}>{inline(match[4], id)}</strong>);
+      out.push(<strong key={id}>{inline(match[4], id, links)}</strong>);
     } else {
-      out.push(<em key={id}>{inline(match[5] ?? match[6]!, id)}</em>);
+      out.push(<em key={id}>{inline(match[5] ?? match[6]!, id, links)}</em>);
     }
     last = match.index + match[0].length;
   }
@@ -234,34 +283,98 @@ export function inline(text: string, key = "i"): ReactNode[] {
 export const Markdown = memo(function Markdown({
   source,
   level = 3,
+  links,
+  ids,
+  images,
+  guide = false,
 }: {
   source: string;
   /** The level of a # in the page. */
-  level?: 2 | 3 | 4;
+  level?: 1 | 2 | 3 | 4;
+  /** The links that stay in the console: the guide's own pages. */
+  links?: InternalLinks | undefined;
+  /** The id of each heading, in order: where a link to a section of the guide lands. */
+  ids?: readonly string[] | undefined;
+  /** How an image of the text is drawn; without it, or for one it does not have, as text. */
+  images?: ((src: string, alt: string) => ReactNode) | undefined;
+  /** A page of the user guide: larger headings, its first paragraph as its summary. */
+  guide?: boolean;
 }) {
+  let heading = 0;
   return (
-    <div className="flex max-w-prose flex-col gap-3 text-sm leading-relaxed">
+    <div className={cn("flex flex-col gap-3 text-sm leading-relaxed", !guide && "max-w-prose")}>
       {blocksOf(source).map((block, index) => {
         const key = `b${index}`;
         switch (block.kind) {
           case "heading": {
+            const id = ids?.[heading++];
             const rank = Math.min(6, level + block.level - 1);
             const Tag = `h${rank}` as "h3";
             return (
               <Tag
                 key={key}
+                id={id}
                 // A # is larger than the text, at h3 or above only: never larger than the visible
                 // h2s of a workflow's page (text-base), and not under a route's h3 of the text's
                 // size. In the editor's preview, it comes under « Aperçu », a smaller label.
-                className={cn("font-semibold", block.level === 1 && rank <= 3 && "text-base")}
+                className={cn(
+                  "font-semibold",
+                  block.level === 1 && rank <= 3 && "text-base",
+                  guide && (block.level === 2 ? "mt-4 text-lg" : "mt-2 text-base"),
+                  id && "scroll-mt-16",
+                )}
               >
-                {inline(block.text, key)}
+                {inline(block.text, key, links)}
               </Tag>
             );
           }
           case "paragraph":
-            return <p key={key}>{inline(block.text, key)}</p>;
+            return (
+              <p
+                key={key}
+                className={cn(guide && index === 0 && "text-base text-muted-foreground")}
+              >
+                {inline(block.text, key, links)}
+              </p>
+            );
+          case "image":
+            return (
+              <div key={key}>
+                {images?.(block.src, block.alt) ?? <p>{inline(block.text, key, links)}</p>}
+              </div>
+            );
+          case "quote":
+            return (
+              <div
+                key={key}
+                role="note"
+                className="flex gap-2.5 rounded-lg border bg-card px-3.5 py-2.5"
+              >
+                <Info aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
+                <p>{inline(block.text, key, links)}</p>
+              </div>
+            );
           case "list": {
+            const cards = guide && links ? cardsOf(block.items, links) : undefined;
+            if (cards) {
+              return (
+                <ul key={key} className="grid grid-cols-1 gap-3 @lg/page:grid-cols-2">
+                  {cards.map((card) => (
+                    <li key={card.title} className="flex">
+                      <Link
+                        {...card.link}
+                        className="flex-1 rounded-lg border bg-card p-3.5 hover:bg-accent"
+                      >
+                        <span className="block font-semibold">{card.title}</span>
+                        <span className="block text-muted-foreground first-letter:uppercase">
+                          {card.text}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              );
+            }
             const List = block.ordered ? "ol" : "ul";
             return (
               <List
@@ -272,7 +385,7 @@ export const Markdown = memo(function Markdown({
                 )}
               >
                 {block.items.map((item, at) => (
-                  <li key={`${key}-${at}`}>{inline(item, `${key}-${at}`)}</li>
+                  <li key={`${key}-${at}`}>{inline(item, `${key}-${at}`, links)}</li>
                 ))}
               </List>
             );
@@ -293,7 +406,7 @@ export const Markdown = memo(function Markdown({
                             ALIGN[block.align[at] ?? "left"],
                           )}
                         >
-                          {inline(cell, `${key}-h${at}`)}
+                          {inline(cell, `${key}-h${at}`, links)}
                         </th>
                       ))}
                     </tr>
@@ -309,7 +422,7 @@ export const Markdown = memo(function Markdown({
                               ALIGN[block.align[at] ?? "left"],
                             )}
                           >
-                            {inline(cell, `${key}-${line}-${at}`)}
+                            {inline(cell, `${key}-${line}-${at}`, links)}
                           </td>
                         ))}
                       </tr>
@@ -325,7 +438,7 @@ export const Markdown = memo(function Markdown({
                 className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs"
                 data-scroll=""
               >
-                {block.text}
+                <CodeTokens code={block.text} fence={block.fence ?? ""} />
               </pre>
             );
         }

@@ -13,7 +13,7 @@ import { Time } from "#src/components/time";
 import { TabList } from "#src/components/ui/page-tabs";
 import { formatMs } from "#src/lib/format";
 import { usePreference } from "#src/lib/preferences";
-import { useStep } from "#src/lib/run-queries";
+import { useStep } from "#src/lib/runs/run-queries";
 import {
   heldAfterWake,
   isMoving,
@@ -23,7 +23,7 @@ import {
   stepEnd,
   stepStatus,
   triesBefore,
-} from "#src/lib/runs";
+} from "#src/lib/runs/runs";
 import { absolute, duration } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
@@ -128,6 +128,11 @@ export function StepDetail({
           {t("step.succeededLate", { attempt: summary.attempts })}
         </p>
       )}
+      {summary && (summary.interruptions ?? 0) > 0 && (
+        <p className="text-xs text-status-waiting">
+          {t("step.doneAgain", { count: summary.interruptions })}
+        </p>
+      )}
       <div
         aria-busy={previous || undefined}
         // Dimmed only past a short wait: a step read in 50 ms never flickers.
@@ -216,19 +221,16 @@ function ghostOf(key: string, summary: AdminRunStepsItem | undefined): AdminStep
   };
 }
 
-/** The value of a step shown: what it worked on, or what it gave. */
+/** The value of a step shown in the tabs: what it worked on, or what it gave. */
 type StepValue = "input" | "output";
-
-const VALUE_TABS = ["input", "output"] as const satisfies readonly StepValue[];
 
 /** A panel of a tab: not a stop of the keyboard when its value is, one when it only says why not. */
 const PANEL = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
- * What a step worked on and what it gave, one at a time under two tabs (lot 4 of the big test: one
- * under the other, they pushed its error out of sight). Until the reader picks one, a step opens on
- * what it gave once it gave it, else on what it worked on: a failed step on its input, a finished
- * one on its output.
+ * What a step worked on and what it gave, one at a time under tabs, and how it failed under them,
+ * drawn at once for a step that has an error (an error behind a tab was out of sight). Until the
+ * reader picks one, a step opens on what it gave once it gave it, else on what it worked on.
  */
 function StepValues({
   data,
@@ -242,35 +244,44 @@ function StepValues({
   onValue: (value: StepValue) => void;
 }) {
   const { t } = useTranslation("run");
+  const tabs: StepValue[] = ["input", "output"];
   const shown = value ?? (data.output === null ? "input" : "output");
   return (
-    <Tabs.Root value={shown} onValueChange={(next: StepValue) => onValue(next)}>
-      <TabList
-        label={t("step.values")}
-        tabs={VALUE_TABS.map((value) => ({ value, label: t(`values.${value}`) }))}
-        className="mb-3"
-      />
-      <Tabs.Panel value="input" tabIndex={data.input === null ? 0 : -1} className={PANEL}>
-        {data.input === null ? (
-          <p className={PLACEHOLDER}>{t("step.inputNotKept")}</p>
-        ) : (
-          <CodeView value={data.input} title={t("step.workedOn")} filename={`${file}-input`} />
-        )}
-      </Tabs.Panel>
-      <Tabs.Panel value="output" tabIndex={data.output === null ? 0 : -1} className={PANEL}>
-        {data.output === null ? (
-          <p className={PLACEHOLDER}>
-            {isMoving(data.status)
-              ? t("step.nothingYet")
-              : data.status === "failed"
-                ? t("step.failedWithNothing")
-                : t("step.nothing")}
-          </p>
-        ) : (
-          <CodeView value={data.output} title={t("step.returned")} filename={`${file}-output`} />
-        )}
-      </Tabs.Panel>
-    </Tabs.Root>
+    <>
+      <Tabs.Root value={shown} onValueChange={(next: StepValue) => onValue(next)}>
+        <TabList
+          label={t("step.values")}
+          tabs={tabs.map((value) => ({
+            value,
+            label: t(`values.${value}`),
+          }))}
+          // No line under the tabs: the block below has its border, and two lines read as a double one.
+          className="mb-2 border-b-0"
+        />
+        <Tabs.Panel value="input" tabIndex={data.input === null ? 0 : -1} className={PANEL}>
+          {data.input === null ? (
+            <p className={PLACEHOLDER}>{t("step.inputNotKept")}</p>
+          ) : (
+            <CodeView value={data.input} title={t("step.workedOn")} filename={`${file}-input`} />
+          )}
+        </Tabs.Panel>
+        <Tabs.Panel value="output" tabIndex={data.output === null ? 0 : -1} className={PANEL}>
+          {data.output === null ? (
+            <p className={PLACEHOLDER}>
+              {isMoving(data.status)
+                ? t("step.nothingYet")
+                : data.status === "failed"
+                  ? t("step.failedWithNothing")
+                  : t("step.nothing")}
+            </p>
+          ) : (
+            <CodeView value={data.output} title={t("step.returned")} filename={`${file}-output`} />
+          )}
+        </Tabs.Panel>
+      </Tabs.Root>
+      {/* Under the tabs, drawn at once: an error is what a reader of a failed step comes for. */}
+      {data.error !== null && <ErrorPanel error={data.error} title={t("step.itsError")} />}
+    </>
   );
 }
 
@@ -291,9 +302,18 @@ function StepBlocks({
     data.match === null &&
     data.input === null &&
     data.output === null &&
-    data.error === null;
+    data.error === null &&
+    !data.plannedWakeAt;
   return (
     <>
+      {data.plannedWakeAt && data.startedAt && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border bg-card px-3 py-2.5 text-xs">
+          <dt className="text-muted-foreground">{t("step.plannedDuration")}</dt>
+          <dd>{formatMs(Date.parse(data.plannedWakeAt) - Date.parse(data.startedAt))}</dd>
+          <dt className="text-muted-foreground">{t("step.end")}</dt>
+          <dd>{t("step.cutByTestMode")}</dd>
+        </dl>
+      )}
       {data.event && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border bg-card px-3 py-2.5 text-xs">
           <dt className="text-muted-foreground">{t("step.eventAwaited")}</dt>
@@ -325,10 +345,9 @@ function StepBlocks({
       {data.match !== null && (
         <CodeView value={data.match} title={t("step.match")} filename={`${file}-match`} />
       )}
-      {(data.input !== null || data.output !== null) && (
+      {(data.input !== null || data.output !== null || data.error !== null) && (
         <StepValues data={data} file={file} value={value} onValue={onValue} />
       )}
-      {data.error !== null && <ErrorPanel error={data.error} title={t("step.itsError")} />}
       {empty && <p className={PLACEHOLDER}>{t("step.nothingElse")}</p>}
     </>
   );

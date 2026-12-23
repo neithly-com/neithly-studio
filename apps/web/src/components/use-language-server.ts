@@ -1,20 +1,22 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { drafted } from "#src/components/index-with-drafts";
-import { errorsCounted } from "#src/components/language-server";
+import { errorsOf } from "#src/components/language-server";
+import type { CodeError } from "#src/components/problems/listed";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { type FileLanguage, languageOf } from "#src/lib/files";
+import { type FileLanguage, languageOf } from "#src/lib/editor/files";
 import {
   LanguageServerClient,
   type LanguageServerStatus,
   languageServerUrl,
   ROOT,
-} from "#src/lib/language-server";
-import type { LanguageId } from "#src/lib/open-files";
+} from "#src/lib/editor/language-server";
+import type { LanguageId } from "#src/lib/editor/open-files";
+import { plainMessage } from "#src/lib/editor/typescript-messages";
 
 /** The languages the language server reads, by the id the protocol gives them. */
 export const LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = {
@@ -24,18 +26,60 @@ export const LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = {
   jsx: "javascriptreact",
 };
 
+/**
+ * The languages a guest's language server reads (ADR 0032), each in the folder of its
+ * application: Python, which Pyright reads for FastAPI.
+ */
+export const GUEST_LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = { python: "python" };
+
+/** The folder of `apps/` a file is in, which names the application of a guest's server. */
+export function appFolderOf(path: string) {
+  return /^apps\/([^/]+)\//.exec(path)?.[1];
+}
+
 /** What the status bar says of the language server, and whether « Reconnecter » is offered. */
 export const RECONNECTS: Record<LanguageServerStatus, boolean> = {
   connecting: false,
   ready: false,
   "not-installed": true,
+  // Its own buttons in the status bar: it goes by itself while it installs.
+  installing: false,
+  "install-failed": false,
   busy: true,
   unavailable: true,
   closed: true,
 };
 export const STATUS_TEXT = wordsOf<LanguageServerStatus>(
-  ["connecting", "ready", "not-installed", "busy", "unavailable", "closed"],
+  [
+    "connecting",
+    "ready",
+    "not-installed",
+    "installing",
+    "install-failed",
+    "busy",
+    "unavailable",
+    "closed",
+  ],
   (status) => i18n.t(`editor:languageServer.${status}`),
+);
+
+/** The same, for Pyright, the language server of the Python of a guest. */
+export const PYTHON_STATUS_TEXT = wordsOf<LanguageServerStatus>(
+  [
+    "connecting",
+    "ready",
+    "not-installed",
+    "installing",
+    "install-failed",
+    "busy",
+    "unavailable",
+    "closed",
+  ],
+  // Only the type checker of a branch is installed for the editor, never a guest's server.
+  (status) =>
+    i18n.t(
+      `editor:pythonServer.${status === "installing" || status === "install-failed" ? "not-installed" : status}`,
+    ),
 );
 
 type Snapshot = { client: LanguageServerClient | null; status: LanguageServerStatus };
@@ -63,8 +107,8 @@ class Session {
     for (const listener of this.listeners) listener();
   }
 
-  connect(url: string) {
-    const client = new LanguageServerClient(url);
+  connect(url: string, root?: string, lint = false) {
+    const client = new LanguageServerClient(url, undefined, root, lint);
     this.stop = client.subscribe((status) => this.set({ client, status }));
     this.set({ client, status: client.status });
     return () => {
@@ -77,21 +121,132 @@ class Session {
 
 /**
  * The language server of a branch, from the first file of code the editor opens until it leaves
- * the branch: one TypeScript in the executor for every file of the branch.
+ * the branch: one TypeScript in the executor for every file of the branch. With `app`, the one
+ * of a guest's application, from the first of its files opened, until another application's.
  */
-export function useLanguageServer(projectId: string, branch: string, wanted: boolean) {
+export function useLanguageServer(
+  projectId: string,
+  branch: string,
+  wanted: boolean,
+  app?: string,
+  /** `"lint"`: the project's linter instead of its type checker. */
+  tool?: "lint",
+) {
   const [started, setStarted] = useState(wanted);
   if (wanted && !started) setStarted(true);
   const [attempt, setAttempt] = useState(0);
+  // The next connection asks for another install: the person pressed « Réessayer ».
+  const [retry, setRetry] = useState(false);
   const [session] = useState(() => new Session());
   const { client, status } = useSyncExternalStore(session.subscribe, session.read);
 
   useEffect(() => {
     if (!started) return undefined;
-    return session.connect(languageServerUrl(projectId, branch));
-  }, [session, projectId, branch, started, attempt]);
+    return session.connect(
+      languageServerUrl(projectId, branch, app, tool, retry ? "retry" : "auto"),
+      app === undefined ? undefined : `${ROOT}apps/${app}/`,
+      tool === "lint",
+    );
+  }, [session, projectId, branch, app, tool, started, attempt, retry]);
 
-  return { client, status, reconnect: () => setAttempt((count) => count + 1) };
+  return {
+    client,
+    status,
+    /** Connects again; `true` for the install that failed, which is tried once more. */
+    reconnect: (again?: boolean) => {
+      setRetry(again === true);
+      setAttempt((count) => count + 1);
+    },
+  };
+}
+
+/**
+ * Connects again the servers that waited for the branch to be installed, once it is: a client
+ * never reconnects by itself (`LanguageServerClient`), so a server that answered « not installed »
+ * before the first checks stayed so after them, until « Reconnecter » was pressed, and no
+ * expression of the drawer was completed meanwhile. The one that answered « installing » (the
+ * editor started the install, C14) connects again when no job of the branch runs any more: it
+ * starts if the install passed, and says so if it failed.
+ */
+export function useReconnectWhenInstalled(
+  projectId: string,
+  branch: string,
+  servers: readonly { status: LanguageServerStatus; reconnect: () => void }[],
+  /** The head of the branch as the drafts were read: it moves with a commit, or a push. */
+  head?: string,
+) {
+  const installing = servers.some((server) => server.status === "installing");
+  // While one is, the jobs are read every two seconds: the install may have started after the
+  // last read.
+  const poll = { query: { refetchInterval: installing ? 2000 : (false as const) } };
+  // The same read as the checks badge, which keeps it fresh while a job runs.
+  const jobs = useListJobs(projectId, { branch }, poll);
+  const installs = useListJobs(projectId, { branch, kind: "install" }, poll);
+  const passed = (jobs.data?.jobs ?? []).filter((job) =>
+    job.steps.some((step) => step.name === "install" && step.status === "passed"),
+  ).length;
+  const reconnectWaiting = useEffectEvent(() => {
+    for (const server of servers) if (server.status === "not-installed") server.reconnect();
+  });
+  // The installs counted when the list was first read: a later one is the install of a commit made
+  // since, which may have brought packages the server running now has never seen (a table that
+  // adds the database commits `packages/db` and its `drizzle-orm` after TypeScript started, and its
+  // files stayed « Cannot find module » until the page was opened again).
+  const seen = useRef<{ key: string; passed: number }>(undefined);
+  const reconnectAfterInstall = useEffectEvent(() => {
+    for (const server of servers) if (server.status === "ready") server.reconnect();
+  });
+  useEffect(() => {
+    if (passed > 0) reconnectWaiting();
+    if (!jobs.isSuccess) return;
+    // Another branch (or project) is a first read: its count is not a rise of the previous one.
+    const key = `${projectId}/${branch}`;
+    if (seen.current?.key === key && passed > seen.current.passed) reconnectAfterInstall();
+    seen.current = { key, passed };
+  }, [passed, jobs.isSuccess, projectId, branch]);
+
+  // A push from outside moves the head with no install after it: the server running keeps the
+  // modules it could not resolve before, and the errors stayed until the page was opened again
+  // (H1). A commit of this page moves it too, but a job of the branch follows: the rise of the
+  // installs above reconnects then, so a head that moves while no job runs is the push.
+  const seenHead = useRef<{ key: string; head: string }>(undefined);
+  const busy = (jobs.data?.jobs ?? []).some(
+    (job) => job.status === "queued" || job.status === "running",
+  );
+  const busyNow = useRef(busy);
+  useEffect(() => {
+    busyNow.current = busy;
+  });
+  useEffect(() => {
+    if (head === undefined) return undefined;
+    const key = `${projectId}/${branch}`;
+    const before = seenHead.current;
+    seenHead.current = { key, head };
+    if (before?.key !== key || before.head === head) return undefined;
+    // A pause for the job of a commit to be listed.
+    const timer = setTimeout(() => {
+      if (!busyNow.current) reconnectAfterInstall();
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [head, projectId, branch]);
+
+  const settled =
+    installing &&
+    jobs.isSuccess &&
+    installs.isSuccess &&
+    ![...jobs.data.jobs, ...installs.data.jobs].some(
+      (job) => job.status === "queued" || job.status === "running",
+    );
+  const reconnectInstalling = useEffectEvent(() => {
+    for (const server of servers) if (server.status === "installing") server.reconnect();
+  });
+  useEffect(() => {
+    if (!settled) return undefined;
+    // A pause: what the list says may be one read behind the executor, which then says
+    // « installing » again, and the next read settles it.
+    const timer = setTimeout(reconnectInstalling, 1500);
+    return () => clearTimeout(timer);
+  }, [settled]);
 }
 
 /**
@@ -99,7 +254,7 @@ export function useLanguageServer(projectId: string, branch: string, wanted: boo
  * it reads the other files in the folder of the branch, which has what is committed only. Nothing
  * is read while the server is not wanted (`client` null).
  *
- * A file counted with errors, then left for the one `shown`, is counted again as the drafts
+ * A file with a draft that no editor shows (`shown`) has its errors asked, again as the drafts
  * change: an event created since may be the one it imports.
  */
 export function useDraftsInServer(
@@ -109,8 +264,7 @@ export function useDraftsInServer(
   drafts: Drafts | undefined,
   counted: {
     shown: string | undefined;
-    errors: ReadonlyMap<string, number>;
-    onErrors: (path: string, errors: number) => void;
+    onErrors: (path: string, errors: CodeError[]) => void;
   },
 ) {
   const latest = useRef(counted);
@@ -145,6 +299,8 @@ export function useDraftsInServer(
     combine: drafted,
   });
   const head = drafts?.head;
+  // The files that had a draft at the last read, to ask again of those that lost it.
+  const before = useRef<{ client: LanguageServerClient; paths: string[] }>(undefined);
   useEffect(() => {
     if (!client || head === undefined) return;
     client.files.setDrafts(
@@ -155,15 +311,26 @@ export function useDraftsInServer(
         text: draft.kind === "deleted" ? null : read[index]?.content,
       })),
     );
+    const paths = code.map(({ draft }) => draft.path);
+    const had = before.current?.client === client ? before.current.paths : [];
+    before.current = { client, paths };
     if (client.status !== "ready") return;
-    const { errors, shown } = latest.current;
+    const { shown } = latest.current;
+    const count = async (path: string, gone: boolean) => {
+      const found = (await errorsOf(client, path))?.map(({ line, message }) => ({
+        line: line + 1,
+        message: plainMessage(message) ?? message,
+      }));
+      // Shown since: its editor counts them. A file discarded may be nowhere any more.
+      if (latest.current.shown === path || (found === undefined && !gone)) return;
+      latest.current.onErrors(path, found ?? []);
+    };
     for (const { draft } of code) {
-      if (draft.path === shown || !errors.has(draft.path)) continue;
-      void errorsCounted(client, draft.path).then((count) => {
-        // Shown since: its editor counts them.
-        if (count === undefined || latest.current.shown === draft.path) return;
-        latest.current.onErrors(draft.path, count);
-      });
+      if (draft.kind === "deleted") latest.current.onErrors(draft.path, []);
+      else if (draft.path !== shown) void count(draft.path, false);
+    }
+    for (const path of had) {
+      if (path !== shown && !paths.includes(path)) void count(path, true);
     }
   }, [client, head, code, read]);
 }

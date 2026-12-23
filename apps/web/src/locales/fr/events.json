@@ -17,5 +17,17 @@
   "stale": "Les descriptions n'ont pas pu être relues : les événements sont montrés tels qu'ils étaient.",
   "unreadAll": "Les descriptions des API n'ont pas pu se lire.",
   "loading": "Lecture des descriptions…",
-  "event": "Événement"
+  "event": "Événement",
+  "search": "Chercher dans les événements",
+  "noMatch": "Aucun événement ne correspond.",
+  "open": "Ouvrir l'événement {{name}}",
+  "drawer": {
+    "width": "Largeur du détail"
+  },
+  "facets": {
+    "label": "Montrer seulement",
+    "unused": "Ne démarre rien, attendu par aucun",
+    "unemitted": "Émis par aucun workflow",
+    "awaited": "Attendu"
+  }
 }

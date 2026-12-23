@@ -54,13 +54,18 @@ The fields of an object follow it, flat, with their path (`items[]`). A field of
 literal, a record) has the type `code` and keeps its zod. An object with a `...` or made again
 (`.extend(…)`) has no schema: not all its fields could be read.
 
+**The nodes of the extensions** (`*.node.ts`, ADR 0051), and how each application calls them: its
+`src/extensions.ts` exports them as functions (`BasicAuth.hashPassword`, ADR 0068), listed in `calledAs`.
+A step that calls one has a `node`, in this form or by `runExtensionNode("…", "…", { … })`, with the fields
+it gives. `withTypedNodeCalls` turns the second form into the first, for the calls it can check.
+
 **What two runs would both do** (`decidedWrites`, ADR 0031): the writes to a table that the workflow
 decides from what it read there, in one step or from one to another. It says nothing of what it does not
 read: a query written as code, a step of a function in another file. `turnProblems` makes a warning of it
 (`read-then-write`), for an HTTP workflow without `oneAtATime`.
 
-**The outline of a workflow**, in the order of its code: each step, sleep, wait, emit, group, `try` and
-rollback, with the key the journal keeps (`shipping.try.label`, `undo:shipping.try.label.cancel_label`,
+**The outline of a workflow**, in the order of its code: each step, sleep, wait, emit, group, transaction,
+`try` and rollback, with the key the journal keeps (`shipping.try.label`, `undo:shipping.try.label.cancel_label`,
 `survey.*.ask` in a loop); what each step does (an HTTP call, a function, a transaction, code); the
 conditions, the loops, the failures (`WorkflowError`) and the response. The rest is code, with its lines.
 
@@ -128,12 +133,13 @@ the API format the whole file, as its project does.
   wait, `failure` of a Fail, `scope` of a Rollback. An option without a value goes, and the object goes with
   its last option.
 - **`rename`**: the method of a step, its calls and the `undo: "…"` that name it; or the key of a step
-  written in place, a group, a sleep or a wait.
+  written in place, a group, a transaction, a sleep or a wait.
 - **`remove`**: the part, the comments just above it and on its line, the step methods that nothing calls
   any more with what undoes them, and the imported names that nothing reads any more.
 - **`insert`**: a new part (`NewPart`) at a place (`PartPlace`): `{ after }` a part, `{ first: "run" }`,
   `{ first, branch }` at the top of a block of a part, created if missing, or `{ last: "run" }`, before the
-  return or the failure that ends it.
+  return or the failure that ends it. A pause, a wait, a launch and a transaction are refused in a
+  transaction, however deep (ADR 0062).
 - **The settings of the workflow** (`WorkflowEdit`): `workflow-name`, `workflow-description`,
   `workflow-rollback`, and `workflow-event`, which changes the event, its schema wherever this workflow and
   the types of the file read it, and the imports. The slug does not change: the runs in progress and the
@@ -146,7 +152,8 @@ the API format the whole file, as its project does.
   new constraint goes after the others, and is written as zod 4 does (`z.email()`, `z.int()`,
   `.positive()`). "No duplicates", which zod does not have, is a `.refine` at the end of the array.
 - **The fields of a schema** (`field-*`, `edit-fields.ts`): add, rename, change the type, make an array or
-  optional, document, remove. Renaming a field does not change the code that reads it: tsc shows it.
+  optional, document, remove. Renaming a field here changes its file only. The console renames it in the
+  code that reads it too, with TypeScript (below).
 - **The rules in code** (`rule-*`, `edit-rules.ts`): add, change or remove a rule that only checks. One
   that changes the value (`.trim()`, `.transform(…)`) stays for the Code view, because the code after it
   receives what it returns.
@@ -156,10 +163,15 @@ the API format the whole file, as its project does.
 - `create-workflow.ts`, `create-elements.ts` and `create-module.ts` write a new element where the
   conventions of the project want it, with what its module must declare.
 - `delete-file.ts` takes out, with a file, what creating it wrote elsewhere; `move-imports.ts` corrects the
-  imports when a file moves.
+  imports when a file moves, and gives the searches that find who imports a file, or a whole folder.
 - `edit-table.ts` changes the columns of a table, and `edit-database.ts` the steps that read or write it.
 - `edit-declared.ts` keeps what the decorator declares to emit and wait for in step with the code, and
   `edit-pass.ts` passes to a step method the values of `run` it reads.
+- `renamed-readers.ts` writes a place TypeScript refuses once a column or a field is renamed (`{ stock }`
+  becomes `{ quantity: stock }`). TypeScript does not link the keys of `.values({ … })` to their column: the
+  console asks it what it refuses, and changes those places one by one.
+- `column-renames.ts` gives the columns renamed between two texts of a table, by their names in the
+  database: the draft keeps them, and the commit answers drizzle-kit with them.
 - `compare-versions.ts` says whether the new code can take over the runs in progress of the old one, and
   `keep-version.ts` writes the old version beside the new one when it cannot (ADR 0022).
 

@@ -1,15 +1,34 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Keyboard, PanelLeftClose, PanelLeftOpen, Search, Settings, X } from "lucide-react";
+import {
+  BookOpen,
+  Keyboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Puzzle,
+  Search,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PlaceLink, RAIL_ITEM, ROW, SidebarPlace } from "#src/components/sidebar-place";
+import { useReadSession } from "#src/api/generated/api";
+import { UserMenu } from "#src/components/accounts/user-menu";
+import { guideLink } from "#src/components/guide/guide";
+import {
+  PlaceLink,
+  RAIL_ITEM,
+  ROW,
+  SidebarPlace,
+  useSidebarPlace,
+} from "#src/components/sidebar-place";
+import { NewerVersionLink } from "#src/components/tool-version/newer-version-link";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
-import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
-import { settingsLink } from "#src/lib/links";
-import { useWide } from "#src/lib/media";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
 import {
   closeNavigation,
   closeNavigationThen,
@@ -20,6 +39,8 @@ import {
   navigationTrigger,
 } from "#src/lib/navigation";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/ui/keymap";
+import { useWide } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** What opens the dialogs of the shell, from the sidebar or the drawer. */
@@ -150,7 +171,7 @@ export function NavigationDrawer({ onOpenPalette, onOpenShortcuts }: Opens) {
 /**
  * What the sidebar and the drawer show, in three parts: the brand and the search on top, the
  * project, its environment and its applications in the middle (which scroll alone when they are
- * many), the settings at the bottom.
+ * many), the pages of the tool and the person signed in at the bottom.
  */
 function SidebarContent({
   rail,
@@ -159,22 +180,22 @@ function SidebarContent({
   onOpenShortcuts,
 }: Opens & { rail: boolean; inDrawer?: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
+  const { project } = useSidebarPlace();
+  const account = useReadSession().data?.account;
+  const admin = account?.role === "admin";
+  const signedIn = account !== undefined && account !== null;
   return (
     <>
       <div className={cn("flex shrink-0 flex-col gap-1 p-2 pb-0", rail && "items-center")}>
         <div className={cn("flex items-center gap-2", rail && "flex-col")}>
           {/* Its name starts with the words it shows (WCAG 2.5.3): what a voice control says. The
-              mark is a picture, drawn by its style: two letters of no word, which a name would
-              have to repeat. */}
+              mark is a picture with no text of its own, which a name would have to repeat. */}
           <Link
             to="/"
             className="flex h-8 min-w-0 items-center gap-2 rounded-md px-1 font-semibold tracking-tight pointer-coarse:h-11"
             aria-label={t("productHome", { name: t("common:appName") })}
           >
-            <span
-              aria-hidden
-              className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[0.7rem] font-bold text-primary-foreground before:content-['nc']"
-            />
+            <img src="/app-icon.png" alt="" className="size-6 shrink-0 rounded-md" />
             {!rail && <span className="truncate">{t("common:appName")}</span>}
           </Link>
           {inDrawer ? (
@@ -199,20 +220,21 @@ function SidebarContent({
         {/* Its name starts with the words it shows (WCAG 2.5.3); its key, drawn over its end, is
             no word of it: it is in `aria-keyshortcuts`, as on the buttons of an icon. */}
         <div className="group/palette relative my-1">
-          <button
-            type="button"
-            onClick={() => onOpenPalette()}
-            title={t("nav.goToWithKey", { key: keyLabel(KEYMAP.palette.keys) })}
-            aria-label={t("nav.goToHint")}
-            aria-keyshortcuts={ariaKeyShortcuts(KEYMAP.palette.keys)}
-            className={cn(
-              "flex items-center gap-2 rounded-md border bg-background/60 text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11",
-              rail ? RAIL_ITEM : "w-full px-2 py-1.5",
-            )}
-          >
-            <Search aria-hidden className="size-4 shrink-0" />
-            {!rail && <span>{t("nav.goTo")}</span>}
-          </button>
+          <Tooltip content={t("nav.goToWithKey", { key: keyLabel(KEYMAP.palette.keys) })}>
+            <button
+              type="button"
+              onClick={() => onOpenPalette()}
+              aria-label={t("nav.goToHint")}
+              aria-keyshortcuts={ariaKeyShortcuts(KEYMAP.palette.keys)}
+              className={cn(
+                "flex items-center gap-2 rounded-md border bg-background/60 text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11",
+                rail ? RAIL_ITEM : "w-full px-2 py-1.5",
+              )}
+            >
+              <Search aria-hidden className="size-4 shrink-0" />
+              {!rail && <span>{t("nav.goTo")}</span>}
+            </button>
+          </Tooltip>
           {!rail && (
             <Kbd className="pointer-events-none absolute top-1/2 right-[calc(0.5rem+1px)] -translate-y-1/2 text-muted-foreground transition-colors group-hover/palette:text-foreground pointer-coarse:hidden">
               {keyLabel(KEYMAP.palette.keys)}
@@ -224,35 +246,73 @@ function SidebarContent({
       {/* Alone to scroll, in its own place: the search and the settings stay in sight. */}
       <div
         data-scroll=""
-        className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-gutter:stable] overflow-y-auto overscroll-contain p-2"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain p-2",
+          // The rail keeps no gutter for a scroll bar: a gutter on its right put its icons a few
+          // pixels left of those above and below it (Windows draws one). It still scrolls, by the
+          // wheel or a swipe, with no bar.
+          rail
+            ? "[scrollbar-width:none] [scrollbar-gutter:auto]"
+            : "[scrollbar-width:thin] [scrollbar-gutter:stable]",
+        )}
       >
         <SidebarPlace rail={rail} />
       </div>
 
       <div className={cn("flex shrink-0 flex-col gap-0.5 border-t p-2", rail && "items-center")}>
         <PlaceLink
-          link={settingsLink()}
-          icon={<Settings aria-hidden />}
-          label={t("common:nav.settings")}
+          // The project of the sidebar, when one is open: its own extensions come first there.
+          link={extensionsLink({ project: project?.slug })}
+          icon={<Puzzle aria-hidden />}
+          label={t("common:nav.extensions")}
           rail={rail}
         />
-        {/* A touch screen has no keyboard to learn. */}
-        <button
-          type="button"
-          onClick={() => onOpenShortcuts()}
-          title={t("nav.shortcutsWithKey", { key: keyLabel(KEYMAP.shortcuts.keys) })}
-          className={cn(ROW, "pointer-coarse:hidden", rail ? RAIL_ITEM : "px-2 py-1.5")}
-        >
-          <Keyboard aria-hidden />
-          {rail ? (
-            <span className="sr-only">{t("nav.shortcuts")}</span>
-          ) : (
-            <>
-              <span>{t("nav.shortcuts")}</span>
-              <Kbd className="ml-auto">?</Kbd>
-            </>
-          )}
-        </button>
+        <PlaceLink
+          link={guideLink()}
+          icon={<BookOpen aria-hidden />}
+          label={t("common:nav.guide")}
+          rail={rail}
+        />
+        {admin && (
+          <PlaceLink
+            link={peopleLink()}
+            icon={<Users aria-hidden />}
+            label={t("common:nav.people")}
+            rail={rail}
+          />
+        )}
+        <NewerVersionLink rail={rail} />
+        {signedIn ? (
+          <UserMenu rail={rail} onOpenShortcuts={onOpenShortcuts} />
+        ) : (
+          // Without an account, no menu to hold them: they stay rows of their own.
+          <>
+            <PlaceLink
+              link={settingsLink()}
+              icon={<Settings aria-hidden />}
+              label={t("common:nav.preferences")}
+              rail={rail}
+            />
+            {/* A touch screen has no keyboard to learn. */}
+            <Tooltip content={t("nav.shortcutsWithKey", { key: keyLabel(KEYMAP.shortcuts.keys) })}>
+              <button
+                type="button"
+                onClick={() => onOpenShortcuts()}
+                className={cn(ROW, "pointer-coarse:hidden", rail ? RAIL_ITEM : "px-2 py-1.5")}
+              >
+                <Keyboard aria-hidden />
+                {rail ? (
+                  <span className="sr-only">{t("nav.shortcuts")}</span>
+                ) : (
+                  <>
+                    <span>{t("nav.shortcuts")}</span>
+                    <Kbd className="ml-auto">?</Kbd>
+                  </>
+                )}
+              </button>
+            </Tooltip>
+          </>
+        )}
       </div>
     </>
   );
