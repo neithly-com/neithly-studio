@@ -582,7 +582,7 @@ describe("the monitoring of an environment", () => {
     const screen = await renderApp(pageOf("dev"));
 
     await expect
-      .element(screen.getByRole("heading", { name: "Aucune application n'est reliée dans Dev" }))
+      .element(screen.getByRole("heading", { name: "Aucune application dans Dev" }))
       .toBeVisible();
     expect(
       screen.getByRole("region").getByText("Vérification de l'environnement…").query(),
