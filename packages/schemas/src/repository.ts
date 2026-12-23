@@ -740,6 +740,13 @@ export const draftSchema = z.object({
   updatedAt: datetime,
   /** The tab whose typing saved it last; null when something else wrote it. */
   savedBy: z.string().nullable(),
+  /**
+   * The person who typed that save, told by the read of a draft alone; null when nobody typed it,
+   * or their account is gone.
+   */
+  savedByName: z.string().nullable().optional(),
+  /** Whether that person is the one reading: two accounts may bear one name. */
+  savedByMe: z.boolean().optional(),
   /** The columns renamed in it, told to drizzle-kit once it is committed. */
   renames: z.array(columnRenameSchema),
 });

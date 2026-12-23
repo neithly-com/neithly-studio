@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { GUIDE_GROUPS, type GuidePage, guideLink, guidePage } from "#src/components/guide/guide";
+import { guideLink, guidePage } from "#src/components/guide/guide";
+import { GUIDE_GROUPS, type GuidePage } from "#src/components/guide/guide-pages";
 import { Kbd } from "#src/components/ui/kbd";
 import { KEYMAP, keyLabel } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";

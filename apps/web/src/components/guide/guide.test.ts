@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   anchorOf,
-  GUIDE_PAGES,
-  type GuidePage,
   guideLinks,
   guidePage,
   headingLevelsOf,
   linksOf,
   sectionsOf,
 } from "#src/components/guide/guide";
+import { GUIDE_PAGES, type GuidePage } from "#src/components/guide/guide-pages";
 import { HELP_OF } from "#src/components/guide/help-button";
 import { LANGUAGE_CODES } from "#src/i18n/languages";
 

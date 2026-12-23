@@ -49,17 +49,33 @@ type DiagnosticReport = {
 
 const SEVERITIES = ["error", "error", "warning", "info", "hint"] as const;
 
-/** How many errors a file no editor shows has: none said when the server does not answer. */
-export async function errorsCounted(client: LanguageServerClient, path: string) {
+/** An error of TypeScript in a file, its line counted from 0. */
+export interface FileError {
+  line: number;
+  character: number;
+  message: string;
+}
+
+/** The errors of a file no editor shows: undefined when the server does not answer. */
+export async function errorsOf(
+  client: LanguageServerClient,
+  path: string,
+): Promise<FileError[] | undefined> {
   try {
     const report = await client.request<DiagnosticReport | null>("textDocument/diagnostic", {
       textDocument: { uri: `${ROOT}${path}` },
     });
-    return (report?.items ?? []).filter((item) => SEVERITIES[item.severity ?? 1] === "error")
-      .length;
+    return (report?.items ?? [])
+      .filter((item) => SEVERITIES[item.severity ?? 1] === "error")
+      .map(({ range, message }) => ({ ...range.start, message }));
   } catch {
     return undefined;
   }
+}
+
+/** How many errors a file no editor shows has: none said when the server does not answer. */
+export async function errorsCounted(client: LanguageServerClient, path: string) {
+  return (await errorsOf(client, path))?.length;
 }
 
 /** An error said in plain words, with what TypeScript said under it: what one searches for. */

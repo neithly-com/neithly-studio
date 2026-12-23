@@ -41,12 +41,9 @@ import { PageTabs } from "#src/components/ui/page-tabs";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
+import { type ExtensionPageTab } from "#src/lib/address/tabs";
 import { extensionsLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
-
-/** The parts of the page of an extension: its documentation first. */
-export const EXTENSION_PAGE_TABS = ["docs", "brings", "versions", "uses", "source"] as const;
-type PageTab = (typeof EXTENSION_PAGE_TABS)[number];
 
 /** The kinds of permission a manifest declares, in the order the page lists them. */
 const PERMISSIONS = ["hooks", "tables", "routes", "env", "network"] as const;
@@ -64,11 +61,11 @@ export function ExtensionPage({
 }: {
   extensionKey: string;
   search: {
-    tab?: PageTab | undefined;
+    tab?: ExtensionPageTab | undefined;
     view?: "installed" | "discover" | undefined;
     project?: string | undefined;
   };
-  onTab: (tab: PageTab) => void;
+  onTab: (tab: ExtensionPageTab) => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   // Opened with no `project` (a link, a reload, the address typed): the project of the sidebar is
@@ -145,11 +142,11 @@ function Loaded({
   listed: MarketplaceItem | undefined;
   project: Project | undefined;
   search: {
-    tab?: PageTab | undefined;
+    tab?: ExtensionPageTab | undefined;
     view?: "installed" | "discover" | undefined;
     project?: string | undefined;
   };
-  onTab: (tab: PageTab) => void;
+  onTab: (tab: ExtensionPageTab) => void;
   marketplace: Marketplace | undefined;
 }) {
   const { t } = useTranslation(["extensions", "common"]);

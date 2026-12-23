@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { EXTENSION_PAGE_TABS, ExtensionPage } from "#src/components/extensions/extension-page";
+import { ExtensionPage } from "#src/components/extensions/extension-page";
+import { EXTENSION_PAGE_TABS } from "#src/lib/address/tabs";
 
 export const Route = createFileRoute("/extensions/$extension")({
   // `view`: the tab of the list it was opened from; `project`: the project open in the sidebar.

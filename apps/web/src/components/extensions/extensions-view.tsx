@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { PackagePlus, Puzzle } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { z } from "zod";
 
 import { useListExtensions, useListMarketplace } from "#src/api/generated/api";
 import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
@@ -19,22 +18,9 @@ import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { AdminsOnly } from "#src/components/writers-only";
+import { type ExtensionsSearch } from "#src/lib/address/extensions-search";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
-
-/** The filters of an extensions page and the tab it shows, in its address. */
-export const extensionsSearch = z.object({
-  q: z.string().optional().catch(undefined),
-  tier: z.array(z.enum(EXTENSION_TIERS)).optional().catch(undefined),
-  type: z.literal("app-kind").optional().catch(undefined),
-  /** Legacy: the extension a side panel was open on; the address now redirects to its page. */
-  extension: z.string().optional().catch(undefined),
-  /** The tab: the extensions installed here, or the marketplace. */
-  view: z.enum(["installed", "discover"]).optional().catch(undefined),
-  /** The project open in the sidebar: the extensions its applications use come first. */
-  project: z.string().optional().catch(undefined),
-});
-export type ExtensionsSearch = z.infer<typeof extensionsSearch>;
 
 /** Without its accents and its case: « Écrit » is found by « ecrit ». */
 function plain(text: string) {
