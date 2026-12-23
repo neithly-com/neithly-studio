@@ -1,0 +1,30 @@
+# Partager du code dans un paquet
+
+Un paquet contient du code que plusieurs applications utilisent.
+
+## 1. Créer le paquet
+
+Dans l'explorateur, créez `packages/money/package.json`, puis `packages/money/src/index.ts` avec votre code.
+
+```json
+{
+  "name": "@repo/money",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}
+```
+
+## 2. L'utiliser
+
+Dans le `package.json` de chaque application, ajoutez `"@repo/money": "workspace:*"` aux `dependencies`, puis importez `@repo/money`.
+
+## 3. Commiter
+
+L'outil réécrit `pnpm-lock.yaml` après le commit.
+
+Un paquet venu de npm se met dans les mêmes `dependencies`, avec sa version. L'interface ne l'ajoute pas encore pour vous.
+
+## Ensuite
+
+- [Les projets](../projects.md)

@@ -1,0 +1,28 @@
+# Connect an AI assistant
+
+An assistant can read your projects, and change them if you allow it.
+
+## 1. Build the server
+
+In the repository of the tool: `pnpm --filter @repo/mcp build`.
+
+## 2. Make a key
+
+In **Account > API keys**, choose **Make an API key**, **Read only** to start. Copy it: it is shown once.
+
+## 3. Declare it to the assistant
+
+For Claude Code:
+
+```bash
+claude mcp add neithly-studio \
+  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_API_KEY=nsk_… \
+  -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
+```
+
+To let it act, use a **Read and write** key and add `NEITHLY_STUDIO_ALLOW_WRITES=true`. It can then change running environments: give it only to an assistant you trust.
+
+## Next
+
+- [Working with an AI assistant](../ai-assistants.md)
