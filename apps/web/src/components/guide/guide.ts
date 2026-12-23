@@ -30,6 +30,12 @@ function versionsSource(language: string) {
   return `# ${title}\n\n${text.replaceAll(/^(#+) /gm, "#$1 ")}`;
 }
 
+const IMAGES = import.meta.glob<string>("../../../../../docs/user/images/**/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
 const sourceOf = (page: GuidePage, language: string) => {
   if (page === "versions") return versionsSource(language);
   return SOURCES[
@@ -41,8 +47,7 @@ const sourceOf = (page: GuidePage, language: string) => {
 
 /** Its title (its `#`), and the rest of its text, its sections starting at `##`. */
 function split(source: string) {
-  // The console draws no image yet: its line is left out rather than shown as its source.
-  const [first, ...rest] = source.replaceAll(/^!\[[^\]]*\]\([^)]*\)\n\n?/gm, "").split("\n");
+  const [first, ...rest] = source.split("\n");
   return first?.startsWith("# ")
     ? { title: first.slice(2).trim(), body: rest.join("\n") }
     : { title: "", body: source };
@@ -81,12 +86,27 @@ export function guidePage(page: GuidePage, language: string) {
   return { ...shown, ids: headingsOf(english.body).map(anchorOf) };
 }
 
+/** The address of an image a page shows, its path read from the file of the page. */
+export function imageOf(page: GuidePage, language: string, src: string) {
+  const translated = language !== SOURCE_LANGUAGE && sourceOf(page, language) !== undefined;
+  const file = translated ? `${language}/${page}` : page;
+  const path = new URL(src, `https://guide/${file}`).pathname.slice(1);
+  return IMAGES[`../../../../../docs/user/${path}`];
+}
+
 /** The level of each heading of a page in a language, none when it has no translation. */
 export function headingLevelsOf(page: GuidePage, language: string) {
   const source = sourceOf(page, language);
   return source === undefined
     ? undefined
     : blocksOf(source).flatMap((block) => (block.kind === "heading" ? [block.level] : []));
+}
+
+/** The path of each image a page shows in a language, as written. */
+export function imagesOf(page: GuidePage, language: string) {
+  return blocksOf(sourceOf(page, language) ?? "").flatMap((block) =>
+    block.kind === "image" ? [block.src] : [],
+  );
 }
 
 /** Every link of a page of the guide, in a language: what a test checks leads somewhere. */

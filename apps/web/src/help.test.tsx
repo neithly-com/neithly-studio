@@ -199,4 +199,14 @@ describe("the guide as a documentation site (R13)", () => {
       .toHaveTextContent("1 passage dans 1 page");
     await expect.element(screen.getByRole("group", { name: /Environnements/ })).toBeVisible();
   });
+
+  it("shows the images of a page, each one enlarged once pressed", async () => {
+    const screen = await renderApp("/help/functions");
+
+    await screen.getByRole("button", { name: /^Agrandir l'image : Le menu/ }).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
+    await screen.getByRole("button", { name: "Fermer l'image" }).click();
+
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+  });
 });

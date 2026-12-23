@@ -2,8 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { guideLink, guideLinksFrom, guidePage, neighboursOf } from "#src/components/guide/guide";
+import {
+  guideLink,
+  guideLinksFrom,
+  guidePage,
+  imageOf,
+  neighboursOf,
+} from "#src/components/guide/guide";
 import { GuideDrawer } from "#src/components/guide/guide-drawer";
+import { GuideImage } from "#src/components/guide/guide-image";
 import { GuideNav } from "#src/components/guide/guide-nav";
 import { type GuidePage, placeOf } from "#src/components/guide/guide-pages";
 import { plain } from "#src/components/guide/guide-search";
@@ -73,7 +80,17 @@ export function GuideText({ page, language }: { page: GuidePage; language: strin
         <div className="@container/page min-w-0 flex-1 p-4 md:p-6">
           <article className="mx-auto flex w-full max-w-[45rem] flex-col gap-4">
             <PageHeading>{title}</PageHeading>
-            <Markdown source={body} level={1} links={guideLinksFrom(page)} ids={ids} guide />
+            <Markdown
+              source={body}
+              level={1}
+              links={guideLinksFrom(page)}
+              ids={ids}
+              images={(src, alt) => {
+                const url = imageOf(page, language, src);
+                return url ? <GuideImage src={url} alt={alt} /> : null;
+              }}
+              guide
+            />
             <div className="mt-6 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               {previous && neighbour(previous, t("help.previous"))}
               {next && neighbour(next, t("help.next"), true)}

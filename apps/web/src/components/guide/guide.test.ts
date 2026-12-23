@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   anchorOf,
   guideLinksFrom,
+  imageOf,
+  imagesOf,
   guidePage,
   headingLevelsOf,
   linksOf,
@@ -65,5 +67,18 @@ describe("the user guide", () => {
         }
       }
     }
+  });
+
+  it("has every image its pages show, in each language", () => {
+    let shown = 0;
+    for (const language of ["en", "fr"]) {
+      for (const page of PAGES) {
+        for (const src of imagesOf(page, language)) {
+          shown += 1;
+          expect(imageOf(page, language, src), `${language}/${page}: ${src}`).toBeDefined();
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(0);
   });
 });

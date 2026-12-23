@@ -209,6 +209,10 @@
       "docs": "Documentation",
       "guides": "Guides",
       "reference": "Reference"
+    },
+    "image": {
+      "enlarge": "Enlarge the image: {{alt}}",
+      "close": "Close the image"
     }
   },
   "account": {

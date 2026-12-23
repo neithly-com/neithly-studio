@@ -42,7 +42,7 @@ function sectionsOfPage(page: GuidePage, language: string): Section[] {
         ? block.items
         : block.kind === "table"
           ? [block.head, ...block.rows].map((row) => row.join(" · "))
-          : [block.text];
+          : [block.kind === "image" ? block.alt : block.text];
     const section = sections.at(-1)!;
     section.text += `${section.text ? " " : ""}${lines.map(plain).join(" ")}`;
   }

@@ -18,6 +18,8 @@ forms; this guide says how they look and respond.
   a hairline, the one read with a bar in the accent colour. The reference has no group: each page has
   its icon. A long title wraps. The search lists what it finds page by page, with the part of each
   page, two lines of each passage, and how many there are.
+- A screenshot of the guide takes the width of the text, never more than half its size in pixels,
+  and opens whole over the page once pressed (`components/guide/guide-image.tsx`).
 - A list page has three rows, each aligned on one grid: the title, the search (it takes the free
   width) and the views; then the filters, as chips, as on the runs page; then the data (table,
   cards or anything else). The runs page is the model, and `ListHead` and `SearchField`

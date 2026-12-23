@@ -23,6 +23,7 @@ type Block =
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "code"; text: string; fence?: string }
   | { kind: "quote"; text: string }
+  | { kind: "image"; text: string; alt: string; src: string }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] };
 
 type Align = "left" | "center" | "right" | undefined;
@@ -113,6 +114,12 @@ export function blocksOf(source: string): Block[] {
         index--;
         continue;
       }
+    }
+    // An image alone on its line. Only the guide draws it (`images`): elsewhere it reads as before.
+    const image = paragraph.length === 0 ? /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(trimmed) : null;
+    if (image) {
+      blocks.push({ kind: "image", text: trimmed, alt: image[1]!, src: image[2]! });
+      continue;
     }
     // A quote is a note: what to know beside the steps.
     if (trimmed.startsWith(">")) {
@@ -278,6 +285,7 @@ export const Markdown = memo(function Markdown({
   level = 3,
   links,
   ids,
+  images,
   guide = false,
 }: {
   source: string;
@@ -287,6 +295,8 @@ export const Markdown = memo(function Markdown({
   links?: InternalLinks | undefined;
   /** The id of each heading, in order: where a link to a section of the guide lands. */
   ids?: readonly string[] | undefined;
+  /** How an image of the text is drawn; without it, or for one it does not have, as text. */
+  images?: ((src: string, alt: string) => ReactNode) | undefined;
   /** A page of the user guide: larger headings, its first paragraph as its summary. */
   guide?: boolean;
 }) {
@@ -326,6 +336,12 @@ export const Markdown = memo(function Markdown({
               >
                 {inline(block.text, key, links)}
               </p>
+            );
+          case "image":
+            return (
+              <div key={key}>
+                {images?.(block.src, block.alt) ?? <p>{inline(block.text, key, links)}</p>}
+              </div>
             );
           case "quote":
             return (
