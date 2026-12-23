@@ -61,7 +61,8 @@ Le secret voyage dans l'en-tête `x-apps-secret`, qui n'est jamais journalisé.
 
 ## Qui peut appeler une route
 
-Une nouvelle route de workflow est créée **Protégée par la clé** ; son **Accès** la change
+Une route dont la méthode n'a aucun décorateur d'accès est publique. Une nouvelle route de workflow
+est créée **Protégée par la clé** ; son **Accès** la change
 ([qui peut appeler une route](access.md)). Dans le code, la clé est
 `@ForKey()` sur la méthode du contrôleur qui lance le workflow. Une route protégée ne répond qu'à un appelant qui envoie la clé de
 l'API (`API_KEY`) dans l'en-tête `x-api-key`, et refuse les autres par un 401. Gardez-la à part de `ADMIN_API_KEY`, que seul l'outil utilise. Sans `API_KEY`, une route protégée refuse tous les appels. Une route peut aussi demander un [utilisateur connecté](access.md).

@@ -13,7 +13,7 @@ If the branch changed under a draft, merge it in the editor first.
 
 ## Warnings before a commit
 
-The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm. While the commit adds a package, no TypeScript error is listed: its checks install it first, then check the code.
+The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm. While the packages are not installed (a draft changes a `package.json`, or the branch is still installing, or failed to), no TypeScript error is listed: the checks of the commit install them first, then check the code.
 
 ## Run the tests
 

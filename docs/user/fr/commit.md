@@ -13,7 +13,7 @@ Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
 
 ## Les avertissements avant commit
 
-La fenêtre signale un fichier nécessaire non coché, des erreurs TypeScript (dans chaque fichier coché, ouvert ou non), une [nouvelle version](workflows.md#versions) d'un workflow, et des données de Dev qui seraient perdues, changées ou refusées : cette dernière demande de cocher une case pour confirmer. Tant que le commit ajoute un paquet, aucune erreur TypeScript n'est listée : ses vérifications l'installent d'abord, puis vérifient le code.
+La fenêtre signale un fichier nécessaire non coché, des erreurs TypeScript (dans chaque fichier coché, ouvert ou non), une [nouvelle version](workflows.md#versions) d'un workflow, et des données de Dev qui seraient perdues, changées ou refusées : cette dernière demande de cocher une case pour confirmer. Tant que les paquets ne sont pas installés (un brouillon change un `package.json`, ou la branche est en cours d'installation, ou l'a ratée), aucune erreur TypeScript n'est listée : les vérifications du commit les installent d'abord, puis vérifient le code.
 
 ## Lancer les tests
 
