@@ -110,7 +110,12 @@
     "count_other": "{{count, number}} branches",
     "noMatch": "Aucune branche ne répond à « {{query}} ».",
     "download": "Télécharger le code de {{branch}}",
-    "delete": "Supprimer la branche {{branch}}"
+    "delete": "Supprimer la branche {{branch}}",
+    "onRemote_one": "{{count, number}} sur le distant",
+    "onRemote_many": "{{count, number}} sur le distant",
+    "onRemote_other": "{{count, number}} sur le distant",
+    "onRemoteTip": "Le dépôt distant a des commits que {{branch}} n'a pas : récupérez-les.",
+    "fetching": "Récupération…"
   },
   "drafts": {
     "reading": "Lecture des brouillons…",

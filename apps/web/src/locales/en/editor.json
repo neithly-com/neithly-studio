@@ -106,7 +106,11 @@
     "count_other": "{{count, number}} branches",
     "noMatch": "No branch matches “{{query}}”.",
     "download": "Download the code of {{branch}}",
-    "delete": "Delete the branch {{branch}}"
+    "delete": "Delete the branch {{branch}}",
+    "onRemote_one": "{{count, number}} on remote",
+    "onRemote_other": "{{count, number}} on remote",
+    "onRemoteTip": "The remote repository has commits that {{branch}} does not: fetch them.",
+    "fetching": "Fetching…"
   },
   "drafts": {
     "reading": "Reading the drafts…",

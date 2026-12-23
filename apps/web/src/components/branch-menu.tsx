@@ -17,6 +17,7 @@ import { type BranchAction, BranchList } from "#src/components/branch-list";
 import { BranchMergeDialog } from "#src/components/branch-merge";
 import { BranchSelect } from "#src/components/branch-select";
 import { FormError } from "#src/components/form";
+import { RemoteAheadBadge } from "#src/components/remote-ahead-badge";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -135,17 +136,24 @@ export function BranchMenu({
             <GitBranch aria-hidden /> {t("branch.change")}
           </Popover.Trigger>
         ) : (
-          <Popover.Trigger
-            ref={trigger}
-            render={
-              <Button variant="outline" size="sm" className="w-full justify-start font-normal" />
-            }
-            aria-label={t("branch.named", { branch })}
-          >
-            <GitBranch aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-left font-mono">{branch}</span>
-            <ChevronsUpDown aria-hidden className="text-muted-foreground" />
-          </Popover.Trigger>
+          <div className="flex items-center gap-1.5">
+            <Popover.Trigger
+              ref={trigger}
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-w-0 flex-1 justify-start font-normal"
+                />
+              }
+              aria-label={t("branch.named", { branch })}
+            >
+              <GitBranch aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-left font-mono">{branch}</span>
+              <ChevronsUpDown aria-hidden className="text-muted-foreground" />
+            </Popover.Trigger>
+            <RemoteAheadBadge projectId={project.id} branch={branch} />
+          </div>
         )}
         <PopoverPopup
           label={t("branch.list")}
