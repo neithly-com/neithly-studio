@@ -13,7 +13,8 @@ import {
 } from "#src/config";
 import { listening, run, runOrFail, waitFor } from "#src/run";
 import { loadSecrets } from "#src/secrets";
-import { stopInOrder, Supervised } from "#src/supervise";
+import { stopInOrder, Supervised, TIMING } from "#src/supervise";
+import { killAllOf, projectUids } from "#src/sweep";
 
 /**
  * The process the image runs, under tini (ADR 0021): it makes the secrets and the folders of
@@ -84,10 +85,13 @@ async function main() {
     log(`new secrets written in ${PATHS.secrets}: keep a copy of it apart from the server`);
   }
 
+  // Read each time: the executor makes the users of the projects while the tool runs.
+  const stopProjects = async () =>
+    killAllOf(projectUids(parsePasswd(await readFile("/etc/passwd", "utf8"))));
   const supervised = new Map(
     services({ secrets, env: process.env, users }).map((service) => [
       service.name,
-      new Supervised(service, log),
+      new Supervised(service, log, TIMING, stopProjects),
     ]),
   );
   const named = (name: string) => {

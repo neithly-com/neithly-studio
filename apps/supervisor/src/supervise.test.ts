@@ -66,6 +66,18 @@ describe("Supervised", () => {
     expect(logs[0]).toBe("crash stopped (exit code 3): starting again in 0.02 s");
   });
 
+  // A process of a project that took its port would receive what is meant for it.
+  it("frees the ports when a service stops by itself, again before it starts, never at its stop", async () => {
+    const order: string[] = [];
+    const service = new Supervised(node("crash", "process.exit(3)"), log, quick, async () => {
+      order.push(`freed ${service.starts}`);
+    });
+    service.start();
+    await vi.waitFor(() => expect(service.starts).toBeGreaterThan(1), { timeout: 10_000 });
+    await service.stop(1_000);
+    expect(order.slice(0, 2)).toEqual(["freed 1", "freed 1"]);
+  });
+
   it("starts again a service that cannot start, without stopping the others", async () => {
     const missing = new Supervised(
       { ...node("missing", ""), command: join(dir, "not-a-program") },

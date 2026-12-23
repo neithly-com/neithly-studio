@@ -38,10 +38,23 @@ export class Supervised {
   /** How many times it started: the first time, then each restart. */
   starts = 0;
 
-  constructor(service: Service, log: Log, timing: Timing = TIMING) {
+  private readonly freePorts: () => Promise<void>;
+
+  /**
+   * `freePorts` runs when the service stops by itself, then before it starts again: the code of
+   * the projects runs beside it, and one of their processes that took its port would receive
+   * what is meant for it, passwords included.
+   */
+  constructor(
+    service: Service,
+    log: Log,
+    timing: Timing = TIMING,
+    freePorts: () => Promise<void> = async () => {},
+  ) {
     this.service = service;
     this.log = log;
     this.timing = timing;
+    this.freePorts = freePorts;
   }
 
   get running() {
@@ -76,7 +89,13 @@ export class Supervised {
         }
         this.delay = nextDelay(this.delay, Date.now() - startedAt, this.timing);
         this.log(`${name} stopped (${how}): starting again in ${this.delay / 1000} s`);
-        this.timer = setTimeout(() => this.start(), this.delay);
+        const free = () =>
+          this.freePorts().catch((error: Error) =>
+            this.log(`the processes of the projects were not stopped: ${error.message}`),
+          );
+        // At once, so that the port is not held by another while the service is down.
+        void free();
+        this.timer = setTimeout(() => void free().then(() => this.start()), this.delay);
       };
       // A program that cannot start (missing, not executable) gives an error, and maybe no exit.
       child.once("error", (error) => end(error.message));
