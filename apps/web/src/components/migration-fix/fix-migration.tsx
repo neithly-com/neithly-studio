@@ -180,7 +180,7 @@ export function FixMigration({
           <p className="text-sm text-muted-foreground">
             {t("intro", {
               count: columns.length,
-              tables: tables.size,
+              tables: t("tablesCount", { count: tables.size }),
               environment: environment.name,
               branch,
             })}

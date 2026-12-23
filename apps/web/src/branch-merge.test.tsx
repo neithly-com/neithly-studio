@@ -8,6 +8,7 @@ import type {
   BranchComparison,
   Job,
   MigrationCheck,
+  MigrationTrial,
   Project,
 } from "#src/api/generated/api.schemas";
 import { linkedRepository, project } from "#src/test-fixtures";
@@ -305,6 +306,78 @@ describe("merging the branch worked on from its menu", () => {
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
       .toBeVisible();
+  });
+
+  // H4: what Dev would refuse, tried on its rows, and the way to the page that fixes it.
+  it("says what Dev would refuse of the migrations merged into it, and leads to the page that fixes it", async () => {
+    reset("fast_forward");
+    const FILE = "packages/db/migrations/20261223100000_customers_and_orders/migration.sql";
+    const trial: MigrationTrial = {
+      pending: ["20261223100000_customers_and_orders"],
+      heldBy: null,
+      trial: {
+        state: "blocked",
+        blockers: ["phone", "birth_date"].map((name) => ({
+          kind: "required" as const,
+          migration: FILE,
+          table: "clients",
+          column: name,
+          type: "text",
+          tableRows: 5,
+          rows: 5,
+        })),
+      },
+    };
+    const asked: URLSearchParams[] = [];
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: [
+              ...project.environments,
+              {
+                ...local!,
+                id: "0198f0b2-0000-7000-8000-0000000000d1",
+                slug: "dev",
+                name: "Dev",
+                branch: "release",
+              },
+            ],
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/repository/migrations/trial", ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json(trial);
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/editor");
+    await screen.getByRole("button", { name: "Branche : dev" }).click();
+    await screen
+      .getByRole("listbox", { name: "Branches" })
+      .getByRole("option", { name: "Fusionner dans une autre branche…" })
+      .click();
+    // Dev is not a protected environment: a dialog, not an alert dialog.
+    const dialog = screen.getByRole("dialog", { name: "Fusionner dev dans une autre branche" });
+
+    await expect
+      .element(dialog.getByText("Dev refuserait la migration 20261223100000_customers_and_orders"))
+      .toBeVisible();
+    await expect
+      .element(
+        dialog.getByText(/2 colonnes dans 1 table la bloquent\. Rien n'a été changé sur Dev\./),
+      )
+      .toBeVisible();
+    expect(asked[0]?.get("branch")).toBe("dev");
+    // The older row says the same thing less well: it is not there twice.
+    expect(dialog.getByText("Une migration ne s'applique pas").query()).toBeNull();
+    await expect
+      .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("link", { name: "Corriger la migration" }))
+      .toHaveAttribute("href", expect.stringContaining("/environments/dev/migration?branch=dev"));
   });
 
   it("says nothing, and keeps the plain button, when the checks passed and the migrations apply", async () => {

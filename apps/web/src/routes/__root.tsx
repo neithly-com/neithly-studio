@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { SessionGate } from "#src/components/accounts/session-gate";
 import { AppSidebar, NavigationDrawer, type Opens } from "#src/components/app-sidebar";
 import { DiskBanner } from "#src/components/disk/disk-alert";
+import { DevBlockedBanner } from "#src/components/migration-fix/dev-blocked-banner";
 import { Toasts } from "#src/components/ui/toasts";
 import { showLanguage } from "#src/i18n/i18n";
 import {
@@ -258,6 +259,7 @@ function Layout() {
         className="@container/main min-w-0 flex-1 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) outline-none"
       >
         <DiskBanner />
+        <DevBlockedBanner />
         <Outlet />
       </main>
       {/* Each its own boundaries: the code of one loading never hides the other, nor takes the

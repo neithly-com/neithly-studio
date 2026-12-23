@@ -66,6 +66,8 @@ not reset.
 
 A migration that another environment may have applied is never removed.
 
+You reach it from two places. In the window that merges a branch into the branch of Dev, a warning says that Dev would refuse the migration, with **Fix the migration** beside **Merge anyway**. And when the last deployment of Dev stopped on a migration the rows refuse, a banner at the top of the pages of the project says so, with the same button.
+
 **Fix the migration** is the page that answers a refusal of the rows. It tries the migrations Dev has not applied on its own rows, in a transaction that is always undone, so nothing of Dev changes, and lists every column Dev would refuse at once: a required column added to rows that have no value, a foreign key that some rows break, a type the values cannot become. It locks the tables of Dev for a few seconds at most, and says that Dev is busy if it cannot. For each column you choose:
 
 - **Give a value**: the rows that are there take it, typed for the type of the column (a date, a number, a yes or no, one value of a list). It is written in the SQL of the migration, and the column keeps no default. Staging and Production run the same SQL on their own rows.

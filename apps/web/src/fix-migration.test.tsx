@@ -235,3 +235,82 @@ describe("the page that fixes the migrations Dev would refuse", () => {
     await expect.element(screen.getByText("Rien à corriger"), SOON).toBeVisible();
   });
 });
+
+describe("the banner of a Dev blocked by a migration (H4)", () => {
+  const stopped = (output: string) => ({
+    branch: "dev",
+    head: "b".repeat(40),
+    commit: "a".repeat(40),
+    deployedAt: "2026-12-23T10:00:00.000Z",
+    applications: [],
+    job: {
+      id: "0198f0b2-0000-7000-8000-0000000000d2",
+      kind: "dev",
+      branch: "dev",
+      commit: "b".repeat(40),
+      status: "failed",
+      createdAt: "2026-12-23T10:00:00.000Z",
+      startedAt: "2026-12-23T10:00:00.000Z",
+      endedAt: "2026-12-23T10:01:00.000Z",
+      steps: [
+        {
+          name: "migrate",
+          status: "failed",
+          startedAt: null,
+          endedAt: null,
+          exitCode: 1,
+          output,
+        },
+      ],
+    },
+  });
+
+  it("says what stops Dev, with the way to the page, on every page of the project", async () => {
+    answer = blocked;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json(
+          stopped("Migration 20261223100000_customers_and_orders failed: column contains nulls\n"),
+        ),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/dev/workflows");
+
+    const banner = screen.getByRole("alert", { name: "Dev est bloqué" });
+    await expect
+      .element(banner, SOON)
+      .toMatchTextContent(
+        /^Dev est bloqué : après le push sur dev, la migration 20261223100000_customers_and_orders échoue sur 5 colonnes dans 3 tables\./,
+      );
+    await expect
+      .element(banner.getByRole("link", { name: "Corriger la migration" }))
+      .toHaveAttribute("href", expect.stringContaining("/environments/dev/migration?branch=dev"));
+  });
+
+  it("is also at the top of the editor", async () => {
+    answer = blocked;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json(
+          stopped("Migration 20261223100000_customers_and_orders failed: column contains nulls\n"),
+        ),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/editor");
+
+    await expect.element(screen.getByRole("alert", { name: "Dev est bloqué" }), SOON).toBeVisible();
+  });
+
+  it("says nothing when the deploy failed for another reason", async () => {
+    answer = blocked;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json(stopped("build failed\n")),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/dev/workflows");
+
+    await expect.element(screen.getByRole("heading", { name: "Workflows" }), SOON).toBeVisible();
+    expect(screen.getByRole("alert", { name: "Dev est bloqué" }).query()).toBeNull();
+  });
+});
