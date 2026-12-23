@@ -127,12 +127,13 @@ function addExtensionRoutes(
   app: INestApplication,
   document: ReturnType<typeof SwaggerModule.createDocument>,
 ) {
-  let extensions: { openApiPaths?: () => OpenAPIObject["paths"] } | undefined;
   for (const module of app.get(ModulesContainer, { strict: false }).values()) {
-    extensions ??= module.providers.get(EXTENSION_USERS)?.instance as typeof extensions;
-  }
-  for (const [path, item] of Object.entries(extensions?.openApiPaths?.() ?? {})) {
-    // A path a controller has already keeps its own methods, which answer first.
-    document.paths[path] = { ...item, ...document.paths[path] };
+    const extensions = module.providers.get(EXTENSION_USERS)?.instance as
+      | { openApiPaths?: () => OpenAPIObject["paths"] }
+      | undefined;
+    for (const [path, item] of Object.entries(extensions?.openApiPaths?.() ?? {})) {
+      // A path a controller has already keeps its own methods, which answer first.
+      document.paths[path] = { ...item, ...document.paths[path] };
+    }
   }
 }
