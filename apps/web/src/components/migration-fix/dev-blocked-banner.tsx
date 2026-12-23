@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useParams, useRouterState } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -7,24 +7,25 @@ import { blockingMigration } from "#src/components/blocking-migrations";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { buttonVariants } from "#src/components/ui/button";
 import { WritersOnly } from "#src/components/writers-only";
-import { fixMigrationLink, useEnvironmentSlugs } from "#src/lib/links";
+import { fixMigrationLink } from "#src/lib/links";
 
 /**
- * Across the top of the pages of Dev when its last deploy stopped on a migration and the rows it
+ * Across the top of every page of the project when its last deploy stopped on a migration and the rows it
  * holds are why (the mockup « Dev bloqué », H4): what stops it is said, and the page that fixes it
  * is one click away. Nothing when the deploy failed for another reason, or runs: the badge of Dev
  * says those.
  */
 export function DevBlockedBanner() {
   const { t } = useTranslation("fixMigration");
-  const slugs = useEnvironmentSlugs();
+  const { project: projectSlug } = useParams({ strict: false }) as { project?: string };
   const onFixPage = useRouterState({
     select: (state) => state.location.pathname.endsWith("/migration"),
   });
   const projects = useListProjects();
-  const project = projects.data?.projects.find((one) => one.slug === slugs?.project);
-  const environment = project?.environments.find((one) => one.slug === slugs?.environment);
-  const isDev = environment?.slug === "dev";
+  const project = projects.data?.projects.find((one) => one.slug === projectSlug);
+  // On every page of the project, the editor included: Dev is where the code goes.
+  const environment = project?.environments.find((one) => one.slug === "dev");
+  const isDev = environment !== undefined;
   const dev = useReadDev(project?.id ?? "", environment?.id ?? "", {
     query: { enabled: isDev && !onFixPage },
   });
@@ -38,7 +39,9 @@ export function DevBlockedBanner() {
     },
   );
   const refused = refusedBy(trial.data);
-  if (!isDev || onFixPage || slugs === undefined || environment === undefined || !job) return null;
+  if (!isDev || onFixPage || project === undefined || environment === undefined || !job) {
+    return null;
+  }
   if (stopped === undefined || refused === undefined) return null;
   return (
     <div
@@ -57,7 +60,13 @@ export function DevBlockedBanner() {
         })}
       </p>
       <WritersOnly>
-        <Link {...fixMigrationLink(slugs, job.branch)} className={buttonVariants({ size: "sm" })}>
+        <Link
+          {...fixMigrationLink(
+            { project: project.slug, environment: environment.slug },
+            job.branch,
+          )}
+          className={buttonVariants({ size: "sm" })}
+        >
           {t("blocked.fix")}
         </Link>
       </WritersOnly>

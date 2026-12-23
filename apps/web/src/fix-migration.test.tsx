@@ -265,7 +265,7 @@ describe("the banner of a Dev blocked by a migration (H4)", () => {
     },
   });
 
-  it("says what stops Dev, with the way to the page, on the pages of Dev", async () => {
+  it("says what stops Dev, with the way to the page, on every page of the project", async () => {
     answer = blocked;
     worker.use(
       http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
@@ -285,6 +285,20 @@ describe("the banner of a Dev blocked by a migration (H4)", () => {
     await expect
       .element(banner.getByRole("link", { name: "Corriger la migration" }))
       .toHaveAttribute("href", expect.stringContaining("/environments/dev/migration?branch=dev"));
+  });
+
+  it("is also at the top of the editor", async () => {
+    answer = blocked;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json(
+          stopped("Migration 20261223100000_customers_and_orders failed: column contains nulls\n"),
+        ),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/editor");
+
+    await expect.element(screen.getByRole("alert", { name: "Dev est bloqué" }), SOON).toBeVisible();
   });
 
   it("says nothing when the deploy failed for another reason", async () => {
