@@ -54,6 +54,7 @@ import { Switch } from "#src/components/ui/switch";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { type WorkflowTab } from "#src/lib/address/tabs";
 import { languageOf } from "#src/lib/editor/files";
 import {
   connectedDeployments,
@@ -130,10 +131,6 @@ function Heard({
     />
   );
 }
-
-/** The parts of the page of a workflow. */
-export const WORKFLOW_TABS = ["overview", "runs", "documentation", "versions", "options"] as const;
-export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
 
 /** The check of the environment, as the page reads it. */
 type HealthCheck = ReturnType<typeof useEnvironmentHealth>;
