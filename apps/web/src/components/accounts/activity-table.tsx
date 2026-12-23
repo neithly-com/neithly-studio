@@ -20,6 +20,8 @@ const TONE: Record<string, string> = {
   account_disabled: "border-status-failed/30 bg-status-failed/10 text-status-failed",
   account_deleted: "border-status-failed/30 bg-status-failed/10 text-status-failed",
   password_reset_forced: "border-status-failed/30 bg-status-failed/10 text-status-failed",
+  invitation_created: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",
+  api_key_created: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",
   role_changed: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",
   projects_changed: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",
   admin_handed_over: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",

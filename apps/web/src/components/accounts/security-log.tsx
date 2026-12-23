@@ -5,6 +5,14 @@ import { Avatar } from "#src/components/accounts/avatar";
 import { Time } from "#src/components/time";
 import { deviceOf } from "#src/lib/user-agent";
 
+/** The events whose detail is a role of the tool: said in words, not as its code. */
+const ROLE_DETAIL = new Set([
+  "role_changed",
+  "invitation_created",
+  "invitation_revoked",
+  "account_created",
+]);
+
 /** What an event says, as a sentence: « Rôle changé en Développeur ». */
 export function useEventSentence() {
   const { t } = useTranslation("accounts");
@@ -12,7 +20,7 @@ export function useEventSentence() {
     const key =
       event.kind === "sessions_closed" ? `sessions_closed_${event.detail ?? "one"}` : event.kind;
     const detail =
-      event.kind === "role_changed" && event.detail
+      ROLE_DETAIL.has(event.kind) && event.detail
         ? t(`roles.${event.detail}` as "roles.admin")
         : event.detail;
     return t(`activity.events.${key}` as "activity.events.sign_in", { detail });
@@ -43,7 +51,7 @@ export function SecurityLog({
             ? `sessions_closed_${event.detail ?? "one"}`
             : event.kind;
         const detail =
-          event.kind === "role_changed" && event.detail
+          ROLE_DETAIL.has(event.kind) && event.detail
             ? t(`roles.${event.detail}` as "roles.admin")
             : event.detail;
         const device = deviceOf(event.userAgent);

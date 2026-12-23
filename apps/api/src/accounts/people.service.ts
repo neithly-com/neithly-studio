@@ -263,6 +263,12 @@ export class PeopleService {
             .values(projects.map((projectId) => ({ invitationId: id, projectId }))),
         );
       }
+      // Said on the admin who made it: the person has no account yet, and a link of the admin
+      // role opens the tool with no password (D4).
+      await this.log.note(
+        { accountId: by.id, email: by.email, kind: "invitation_created", detail: role },
+        tx,
+      );
       return { ...this.invitationOf(row!, by.name, projects), token };
     });
   }
@@ -325,12 +331,18 @@ export class PeopleService {
     }
   }
 
-  async revoke(invitationId: string) {
+  async revoke(invitationId: string, by: Account) {
     const gone = await this.db
       .delete(invitationsTable)
       .where(eq(invitationsTable.id, invitationId))
-      .returning({ id: invitationsTable.id });
+      .returning({ id: invitationsTable.id, role: invitationsTable.role });
     if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
+    await this.log.note({
+      accountId: by.id,
+      email: by.email,
+      kind: "invitation_revoked",
+      detail: gone[0]!.role,
+    });
   }
 
   /**
@@ -386,6 +398,16 @@ export class PeopleService {
           .values({ email: body.email, name: body.name, passwordHash, role: used.role })
           .returning();
         await addProjects(tx as unknown as Db, row!.id, used.projectIds);
+        await this.log.note(
+          {
+            accountId: row!.id,
+            email: row!.email,
+            kind: "account_created",
+            detail: used.role,
+            actorId: used.createdBy,
+          },
+          tx as unknown as Db,
+        );
         return row!;
       });
       return {
