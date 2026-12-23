@@ -56,6 +56,13 @@ import {
   ParameterGroup,
   useGroupOpen,
 } from "#src/components/organigram/group-heading";
+import {
+  type KnownRoute,
+  parametersOf,
+  pathOfRoute,
+  routeLabel,
+  routeOfCall,
+} from "#src/components/organigram/http-routes";
 import { MissingRowNotice } from "#src/components/organigram/missing-row";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
@@ -169,6 +176,8 @@ export interface ColumnFacts {
 export interface KnownApplication {
   slug: string;
   name: string;
+  /** The routes its workflows answer; none when the index reads no route of it. */
+  routes?: readonly KnownRoute[] | undefined;
   /** What it is made with (« FastAPI »), once its code was read. */
   framework?: string | undefined;
 }
@@ -1920,8 +1929,12 @@ export const fieldsPlaced = (
 });
 
 /**
- * Where an HTTP call goes (G30): another application of the project and a path in it, its address
- * given by each environment, or an address written whole, for a service outside.
+ * Where an HTTP call goes (G30): another application of the project and a route of it, its
+ * address given by each environment, or an address written whole, for a service outside. Two
+ * modes, told by a switch: the routes of the other application are chosen in a list when the
+ * index knows them, and the method comes with the route; the call of a service outside is never
+ * checked. A call already written opens in its mode, and what it says is kept: a route that
+ * the list no longer holds shows as written.
  */
 function AddressValue({
   request,
@@ -1930,6 +1943,7 @@ function AddressValue({
   disabled,
   onEdit,
   address,
+  method,
 }: {
   request: HttpRequest;
   part: PartAt;
@@ -1938,72 +1952,150 @@ function AddressValue({
   onEdit: MakeEdit;
   /** The field of an address written whole. */
   address: ReactNode;
+  /** The field of the method: shown where no route gives it. */
+  method: ReactNode;
 }) {
   const { t } = useTranslation("parts");
   const { application, url } = request;
   const unset =
     !application && (!url || (url.kind === "fixed" && /^(https?:\/\/)?$/.test(String(url.fixed))));
-  // Picked, an address outside is still to type: the code says nothing of it yet.
-  const [outside, setOutside] = useState(false);
+  // Picked, a mode is kept until the code says another: a switch writes nothing by itself.
+  const [picked, setPicked] = useState<"application" | "external">();
+  // The path of a route to write by hand, chosen in the list of routes.
+  const [byHand, setByHand] = useState(false);
   // With no other application, there is only an address to give.
-  if (applications.length === 0 && !application) return address;
+  if (applications.length === 0 && !application) {
+    return (
+      <>
+        {method}
+        {address}
+      </>
+    );
+  }
+  const mode = application ? "application" : (picked ?? (unset ? "application" : "external"));
   const labelOf = (one: KnownApplication) =>
     one.framework ? `${one.name} · ${one.framework}` : one.name;
-  const elsewhere = t("request.outside");
   const chosen = application && applications.find((one) => one.slug === application.slug);
-  const external = !application && (!unset || outside);
+  const routes = chosen?.routes ?? [];
+  const known =
+    application && request.method !== undefined && request.methodCode === undefined
+      ? routeOfCall(routes, request.method, application.path)
+      : undefined;
+  // A list of routes for the application, else the path to write: no route read, or one asked.
+  const listed = routes.length > 0 && request.methodCode === undefined && !byHand;
+  const written =
+    application && request.method
+      ? `${request.method.toUpperCase()} ${application.path}`
+      : undefined;
+  const parameters = known && application ? (parametersOf(known.path, application.path) ?? []) : [];
+  const writeRoute = (route: KnownRoute, values?: Record<string, string | undefined>) =>
+    onEdit({
+      kind: "request",
+      ...part,
+      method: route.method.toUpperCase(),
+      application: {
+        slug: application!.slug,
+        path: pathOfRoute(route.path, values),
+      },
+    });
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <ChoiceSelect
-          label={t("request.application")}
-          value={
-            application
-              ? chosen
-                ? labelOf(chosen)
-                : application.slug
-              : external
-                ? elsewhere
-                : undefined
+      <Segmented
+        label={t("request.mode")}
+        fill
+        value={mode}
+        disabled={disabled}
+        options={[
+          { value: "application", label: t("request.modeApplication") },
+          { value: "external", label: t("request.modeExternal") },
+        ]}
+        onChange={(next) => {
+          setPicked(next);
+          // The code says nothing of the address of a mode not filled yet: it changes with the first choice.
+          if (next === "external" && application) {
+            void onEdit({ kind: "request", ...part, url: { fixed: "https://" } });
           }
-          options={[...applications.map(labelOf), elsewhere]}
-          disabled={disabled}
-          rootClassName="w-full"
-          className="w-full"
-          onChoose={async (label) => {
-            const next = applications.find((one) => labelOf(one) === label);
-            setOutside(!next);
-            if (next) {
-              return onEdit({
-                kind: "request",
-                ...part,
-                application: { slug: next.slug, path: application?.path ?? "/" },
-              });
-            }
-            return application
-              ? onEdit({ kind: "request", ...part, url: { fixed: "https://" } })
-              : undefined;
-          }}
-        />
-        {unset && !outside && (
-          <p className="text-xs text-muted-foreground">{t("request.applicationRequired")}</p>
-        )}
-      </div>
-      {application ? (
-        <SettingField
-          label={t("request.path")}
-          value={application.path}
-          mono
-          disabled={disabled}
-          hint={t("request.applicationHint", {
-            variable: `APP_URL_${application.slug.toUpperCase().replaceAll("-", "_")}`,
-          })}
-          onCommit={(path) =>
-            onEdit({ kind: "request", ...part, application: { slug: application.slug, path } })
-          }
-        />
+        }}
+      />
+      {mode === "external" ? (
+        <>
+          {method}
+          {address}
+        </>
       ) : (
-        external && address
+        <>
+          {!(listed && application) && method}
+          <div className="flex flex-col gap-1">
+            <ChoiceSelect
+              label={t("request.application")}
+              value={application ? (chosen ? labelOf(chosen) : application.slug) : undefined}
+              options={applications.map(labelOf)}
+              disabled={disabled}
+              rootClassName="w-full"
+              className="w-full"
+              onChoose={async (label) => {
+                const next = applications.find((one) => labelOf(one) === label);
+                if (!next) return undefined;
+                setByHand(false);
+                return onEdit({
+                  kind: "request",
+                  ...part,
+                  application: { slug: next.slug, path: application?.path ?? "/" },
+                });
+              }}
+            />
+            {unset && (
+              <p className="text-xs text-muted-foreground">{t("request.applicationRequired")}</p>
+            )}
+          </div>
+          {application && listed && (
+            <ChoiceSelect
+              searchable
+              label={t("request.route")}
+              value={known ? routeLabel(known) : written}
+              options={[...routes.map(routeLabel), t("request.routeByHand")]}
+              disabled={disabled}
+              rootClassName="w-full"
+              className="w-full"
+              onChoose={async (label) => {
+                const route = routes.find((one) => routeLabel(one) === label);
+                if (!route) {
+                  setByHand(true);
+                  return undefined;
+                }
+                return writeRoute(route);
+              }}
+            />
+          )}
+          {application &&
+            known &&
+            parameters.map(({ name, value }) => (
+              <SettingField
+                key={name}
+                label={t("request.parameter", { name })}
+                value={value ?? ""}
+                mono
+                disabled={disabled}
+                onCommit={(next) =>
+                  writeRoute(known, {
+                    ...Object.fromEntries(parameters.map((one) => [one.name, one.value])),
+                    [name]: next,
+                  })
+                }
+              />
+            ))}
+          {application && !listed && (
+            <SettingField
+              label={t("request.path")}
+              value={application.path}
+              mono
+              disabled={disabled}
+              onCommit={(path) =>
+                onEdit({ kind: "request", ...part, application: { slug: application.slug, path } })
+              }
+            />
+          )}
+        </>
       )}
     </>
   );
@@ -2046,8 +2138,8 @@ function RequestValues({
   }
   const set = (where: FieldsIn) => (name: string, value: ValueInput | undefined) =>
     onEdit({ kind: "field", ...part, in: where, name, value });
-  return (
-    <div className="flex flex-col gap-4">
+  const method = (
+    <>
       {request.methodCode !== undefined ? (
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">{t("request.method")}</span>
@@ -2065,7 +2157,12 @@ function RequestValues({
           onChoose={(method) => onEdit({ kind: "request", ...part, method })}
         />
       )}
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-4">
       <AddressValue
+        method={method}
         request={request}
         part={part}
         applications={applications}
