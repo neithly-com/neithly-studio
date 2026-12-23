@@ -244,7 +244,7 @@ describe("toolsOf", () => {
       mkdirSync(join(checkout, "apps", folder), { recursive: true });
       writeFileSync(
         join(checkout, "apps", folder, "package.json"),
-        JSON.stringify(kind ? { nocode: { kind } } : { dependencies: { vite: "8" } }),
+        JSON.stringify(kind ? { "neithly-studio": { kind } } : { dependencies: { vite: "8" } }),
       );
     }
     mkdirSync(join(checkout, "apps", "broken"));

@@ -487,7 +487,7 @@ const stepParams = z.object({ id: z.uuid(), key: z.string().min(1) });
 // end piece:engine
 
 /**
- * The runs of the project, for the no-code tool or any client of its own: every API of the project
+ * The runs of the project, for Neithly Studio or any client of its own: every API of the project
  * reads them all, as they share the database. Version 1 only reads; its revisions only add, and
  * `meta` says which one this is.
  */

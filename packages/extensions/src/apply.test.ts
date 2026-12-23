@@ -5,6 +5,7 @@ import {
   catalogOf,
   type InstallInput,
   LOCK_FILE,
+  OLD_LOCK_FILE,
   planInstall,
   planOverrides,
   planRemove,
@@ -888,5 +889,53 @@ describe("overriding the routes of a module", () => {
     expect(overrides({ "POST /auth/register": { path: "/auth/login" } })).toEqual([
       "POST /auth/register and POST /auth/login would both answer POST /auth/login",
     ]);
+  });
+});
+
+describe("a project made before the rename to Neithly Studio", () => {
+  it("moves its lock to the new name at the next change, and tells its bootstrap script", () => {
+    const first = install(PROJECT);
+    const made = new Map(Object.entries(PROJECT));
+    for (const { path, content } of first.changes) {
+      if (content !== null) made.set(path, content);
+    }
+    made.set(OLD_LOCK_FILE, made.get(LOCK_FILE)!);
+    made.delete(LOCK_FILE);
+    made.set("scripts/bootstrap.ts", `join(root, "${OLD_LOCK_FILE}")`);
+
+    const removed = planRemove({
+      slug: Object.keys(first.lock.extensions)[0]!,
+      deleteTables: true,
+      projectFile: (path) => made.get(path),
+      sdkFiles: SDK_FILES,
+    });
+
+    const after = new Map(removed.changes.map(({ path, content }) => [path, content]));
+    expect(after.get(OLD_LOCK_FILE)).toBeNull();
+    expect(readLock(after.get(LOCK_FILE)!).extensions).toEqual({});
+    expect(after.get("scripts/bootstrap.ts")).toBe(`join(root, "${LOCK_FILE}")`);
+  });
+
+  it("leaves a bootstrap script that already reads both names", () => {
+    const first = install(PROJECT);
+    const made = new Map(Object.entries(PROJECT));
+    for (const { path, content } of first.changes) {
+      if (content !== null) made.set(path, content);
+    }
+    made.set(OLD_LOCK_FILE, made.get(LOCK_FILE)!);
+    made.delete(LOCK_FILE);
+    made.set("scripts/bootstrap.ts", `["${LOCK_FILE}", "${OLD_LOCK_FILE}"]`);
+
+    const removed = planRemove({
+      slug: Object.keys(first.lock.extensions)[0]!,
+      deleteTables: true,
+      projectFile: (path) => made.get(path),
+      sdkFiles: SDK_FILES,
+    });
+
+    const after = new Map(removed.changes.map(({ path, content }) => [path, content]));
+    expect(after.get(OLD_LOCK_FILE)).toBeNull();
+    expect(readLock(after.get(LOCK_FILE)!).extensions).toEqual({});
+    expect(after.has("scripts/bootstrap.ts")).toBe(false);
   });
 });

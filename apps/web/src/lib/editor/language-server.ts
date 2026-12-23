@@ -128,7 +128,7 @@ export class LanguageServerClient {
           processId: null,
           rootUri: root,
           workspaceFolders: [{ uri: root, name: "projet" }],
-          clientInfo: { name: "No-code tool" },
+          clientInfo: { name: "Neithly Studio" },
           capabilities: {
             general: { positionEncodings: ["utf-16"] },
             textDocument: {

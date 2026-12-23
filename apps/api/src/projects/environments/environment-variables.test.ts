@@ -91,7 +91,7 @@ describe("the variables an environment lacks (ADR 0043)", () => {
           "API_KEY=\nBASIC_AUTH_SECRET=\nBASIC_AUTH_TOKEN_TTL=3600\n",
         "release:apps/api/src/orders/orders.controller.ts":
           "  @Post()\n  @ForKey()\n  create() {}\n",
-        "release:nocode.extensions.json": JSON.stringify({
+        "release:neithly-studio.extensions.json": JSON.stringify({
           version: 1,
           extensions: {
             "basic-auth": {
@@ -112,13 +112,33 @@ describe("the variables an environment lacks (ADR 0043)", () => {
     expect(read.applications[0]).toMatchObject({ missing: ["BASIC_AUTH_SECRET", "API_KEY"] });
   });
 
+  it("reads the lock of a project made before the rename", async () => {
+    const OLD_lock = "release:nocode.extensions.json";
+    const { service } = setup({
+      files: {
+        "release:apps/api/.env.example": "BASIC_AUTH_SECRET=\n",
+        [OLD_lock]: JSON.stringify({
+          version: 1,
+          extensions: {
+            "basic-auth": { apps: ["api"], env: [{ name: "BASIC_AUTH_SECRET", secret: true }] },
+          },
+        }),
+      },
+      lacking: { api: ["BASIC_AUTH_SECRET"] },
+    });
+
+    const read = await service.read(params);
+
+    expect(read.applications[0]).toMatchObject({ missing: ["BASIC_AUTH_SECRET"] });
+  });
+
   it("expects API_KEY when a route file of a module asks the key", async () => {
     const route = { method: "GET", path: "/stats", file: "src/stats.route.ts" };
     const { service } = setup({
       files: {
         "release:apps/api/.env.example": "API_KEY=\n",
         "release:packages/demo/src/stats.route.ts": `  access: "key",\n`,
-        "release:nocode.extensions.json": JSON.stringify({
+        "release:neithly-studio.extensions.json": JSON.stringify({
           version: 1,
           extensions: { demo: { apps: ["api"], env: [], routes: [route] } },
         }),

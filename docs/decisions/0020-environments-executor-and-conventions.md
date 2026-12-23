@@ -342,3 +342,18 @@ flowchart LR
 
 Rejected: computing it from the duration in the code, which the journal does not keep and which a new
 version of the workflow may have changed.
+
+## Revision of 23 December 2026: development is said, never guessed
+
+An application reads a missing `NODE_ENV` as development. Hosted without its Dockerfile and without
+that variable, it opened the test mode and the writing of the data to whoever held its admin key.
+
+- **`ADMIN_TEST_MODE` and `ADMIN_DATA_WRITES` are off while `NODE_ENV` is unset.** They open with
+  `NODE_ENV` at `development` or `test`, or when set to `on`. Dev, which sets both, does not change.
+- **`pnpm dev` says development**, by a file of the application git keeps, `development.env`, read
+  before `.env`. A project receives it with the update of the code of the tool, with no bootstrap to
+  run again.
+
+Rejected: writing it in `.env` by `pnpm bootstrap`, which a project already on a machine would not
+run again, and which is the file people copy to their host. Rejected too: `production` as the default of
+`NODE_ENV`, which would also change what else reads it, in projects whose `dev` script was changed.

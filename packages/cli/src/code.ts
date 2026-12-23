@@ -11,7 +11,7 @@ const SKIPPED = new Set(["node_modules", ".git", "dist", "build", ".turbo"]);
 export interface Code {
   /** The text of `apps/<slug>/.env.example`, by slug; an application without one is not there. */
   examples: Map<string, string>;
-  /** The text of `nocode.extensions.json`, null when the project has none. */
+  /** The text of `neithly-studio.extensions.json`, null when the project has none. */
   lock: string | null;
   /** The slugs of the applications with a route that asks their key, and `API_KEY` in their example. */
   keyed: Set<string>;
@@ -40,10 +40,15 @@ export async function readCode(root: string): Promise<Code> {
   const examples = new Map<string, string>();
   const keyed = new Set<string>();
   let lock: string | null = null;
-  try {
-    lock = await readFile(join(root, "nocode.extensions.json"), "utf-8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  // The name of the lock before the rename is still read.
+  const OLD_lockFile = "nocode.extensions.json";
+  for (const file of ["neithly-studio.extensions.json", OLD_lockFile]) {
+    try {
+      lock = await readFile(join(root, file), "utf-8");
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
   }
   const paths: string[] = [];
   let apps: string[];

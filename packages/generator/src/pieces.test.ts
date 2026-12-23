@@ -192,6 +192,23 @@ describe("projectFiles", () => {
     expect(contentOf(withDatabase, "apps/api/src/app.module.ts")).not.toMatch(/ValkeyModule/);
   });
 
+  // What opens in development asks `pnpm dev` to say it is one (env.ts): never one without the other.
+  it("says development in the dev script of an app with a database, added later too", async () => {
+    const said = "--env-file development.env --env-file .env";
+    const full = await starterFiles("Boutique", "shop");
+    expect(manifest(full, "apps/shop/package.json").scripts.dev).toContain(said);
+    expect(contentOf(full, "apps/shop/development.env")).toMatch(/^NODE_ENV=development$/m);
+
+    expect(manifest(alone, "apps/api/package.json").scripts.dev).toBe(
+      "nest start --watch --env-file .env",
+    );
+    expect(pathsOf(alone)).not.toContain("apps/api/development.env");
+    const added = await pieceFiles("Boutique", "database", { pieces: ["api"], apps: api });
+    expect(contentOf(added, "apps/api/src/env.ts")).toContain("openInDevelopment");
+    expect(manifest(added, "apps/api/package.json").scripts.dev).toContain(said);
+    expect(pathsOf(added)).toContain("apps/api/development.env");
+  });
+
   it("imports no file that its pieces leave out", async () => {
     const withDatabase = await projectFiles("Boutique", { pieces: ["database"], apps: api });
     const full = await starterFiles("Boutique", "api");

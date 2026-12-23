@@ -14,6 +14,7 @@ import {
   issuesOf,
   ownedBy,
   toolAccepts,
+  toolEngine,
 } from "@repo/extensions/extension";
 import {
   type ExtensionSource,
@@ -243,7 +244,7 @@ export class ExtensionsService {
     }
     // Known by its owner and its name: one of the same name from another owner is another.
     const extension = ownedBy(parsed.data, repository);
-    const engine = extension.engines?.nocode;
+    const engine = toolEngine(extension.engines);
     if (!toolAccepts(engine, this.env.TOOL_VERSION)) {
       return {
         ok: false,

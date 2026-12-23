@@ -1,4 +1,4 @@
-name: nocode-platform
+name: neithly-studio
 
 services:
   postgres:

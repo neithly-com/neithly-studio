@@ -1,6 +1,6 @@
 # Roadmap
 
-Where Nocode Platform stands and where it is going. This page is a direction, not a promise: there
+Where Neithly Studio stands and where it is going. This page is a direction, not a promise: there
 are no dates, and the order can change with what users report. Ideas and votes are welcome on the
 [Discord server](https://discord.gg/fVkY9T5tPs) or in an
 [issue](https://github.com/neithly-com/nocode-platform/issues).

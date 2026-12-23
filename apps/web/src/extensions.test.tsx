@@ -1024,7 +1024,7 @@ describe("adding a module to a project", () => {
           files: [
             { path: "packages/basic-auth/src/login.route.ts", change: "removed" },
             { path: "packages/basic-auth/package.json", change: "removed" },
-            { path: "nocode.extensions.json", change: "changed" },
+            { path: "neithly-studio.extensions.json", change: "changed" },
           ],
           tables: [{ name: "basic_auth_users", kept: !deleteTables }],
           problems: [],

@@ -1,11 +1,11 @@
 import { type BuildDefinition, buildPlans } from "./build";
-import { engineVersion, extensionSchema, slugOf } from "./extension";
+import { engineVersion, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { hookPoint } from "./index";
 import { planSchema, problemsOfPlan } from "./plan";
 
 /**
- * The first level of `nocode extension check` (ADR 0051): what can be told of an extension from its
+ * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
  * files alone, without building a project. Its manifest, what presents it, and for a module its
  * plans, against those its `extension.ts` builds and the permissions it asks.
  */
@@ -64,7 +64,7 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     banner?: string;
     docs?: { readme?: string };
     permissions?: { tables?: string[]; routes?: string[]; env?: string[]; hooks?: string[] };
-    engines?: { nocode?: string };
+    engines?: Parameters<typeof toolEngine>[0];
   };
 
   // What presents it on the marketplace: a card and a page.
@@ -105,18 +105,18 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     const path = `plans/${key}.json`;
     const text = files[path];
     if (text === undefined) {
-      problems.push(`${path} is missing: run nocode extension build`);
+      problems.push(`${path} is missing: run neithly-studio extension build`);
       continue;
     }
     let written: unknown;
     try {
       written = planSchema.parse(JSON.parse(text));
     } catch {
-      problems.push(`${path} is not a plan: run nocode extension build`);
+      problems.push(`${path} is not a plan: run neithly-studio extension build`);
       continue;
     }
     if (JSON.stringify(canonical(written)) !== JSON.stringify(canonical(plan))) {
-      problems.push(`${path} is not what extension.ts builds: run nocode extension build`);
+      problems.push(`${path} is not what extension.ts builds: run neithly-studio extension build`);
     }
     for (const problem of problemsOfPlan(plan, slugOf(extension.id))) {
       problems.push(`${path}: ${problem}`);
@@ -145,10 +145,10 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
       }
       // An older tool has no such point: it must not offer the extension.
       const since = operation.op === "hook" ? hookPoint(operation.at)?.since : undefined;
-      const engine = present.engines?.nocode;
+      const engine = toolEngine(present.engines);
       if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
         problems.push(
-          `extension.json: engines.nocode has to be >=${since} or later, the first version with ${name}`,
+          `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${name}`,
         );
       }
     }

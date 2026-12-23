@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 
 import type { ContainerInfo, Docker, ImageConfig } from "#src/docker";
-import { configOf, type Parts, recreation, type Status, update } from "#src/update";
+import { configOf, type Parts, recreation, type Status, toolContainer, update } from "#src/update";
 
 const OLD_IMAGE: ImageConfig = {
   Env: ["PATH=/bin", "TOOL_VERSION=v1"],
@@ -21,8 +21,13 @@ function info(): ContainerInfo {
       Cmd: ["node", "/app/supervisor/src/main.ts"],
       Hostname: "abc123",
     },
-    HostConfig: { Binds: ["nocode-data:/data"], PortBindings: { "80/tcp": [{ HostPort: "80" }] } },
-    NetworkSettings: { Networks: { bridge: { Aliases: null }, tool: { Aliases: ["nocode"] } } },
+    HostConfig: {
+      Binds: ["neithly-studio-data:/data"],
+      PortBindings: { "80/tcp": [{ HostPort: "80" }] },
+    },
+    NetworkSettings: {
+      Networks: { bridge: { Aliases: null }, tool: { Aliases: ["neithly-studio"] } },
+    },
     State: { Running: true, Health: { Status: "healthy" } },
   };
 }
@@ -46,7 +51,9 @@ function fake(options: {
     inspect: async (container) => {
       step(`inspect ${container}`);
       // The first answers are about the old tool: the health that is scripted is the new one's.
-      const status = calls.includes("create nocode") ? (health.shift() ?? "healthy") : "healthy";
+      const status = calls.includes("create neithly-studio")
+        ? (health.shift() ?? "healthy")
+        : "healthy";
       return { ...info(), State: { Running: true, Health: { Status: status } } };
     },
     image: async (reference) => {
@@ -77,7 +84,7 @@ function parts(docker: Docker, extra: Partial<Parts> = {}): Parts {
   return {
     docker,
     settings: {
-      container: "nocode",
+      container: "neithly-studio",
       data: "/data",
       healthyWithinMs: 60_000,
       pollMs: 1000,
@@ -109,7 +116,7 @@ describe("the configuration of the new container", () => {
     expect(body.Hostname).toBe("abc123");
     expect(body.HostConfig).toEqual(info().HostConfig);
     expect(body.NetworkingConfig).toEqual({
-      EndpointsConfig: { bridge: { Aliases: [] }, tool: { Aliases: ["nocode"] } },
+      EndpointsConfig: { bridge: { Aliases: [] }, tool: { Aliases: ["neithly-studio"] } },
     });
     expect(configOf(info(), OLD_IMAGE)).not.toHaveProperty("NetworkingConfig");
   });
@@ -135,12 +142,12 @@ describe("the update of the tool", () => {
       calls.filter((call) => !call.startsWith("inspect") && !call.startsWith("image")),
     ).toEqual([
       "pull ghcr.io/neithly-com/nocode-platform:latest",
-      "stop nocode",
-      "archive nocode /data",
-      "rename nocode nocode-previous",
-      "create nocode",
-      "start nocode",
-      "remove nocode-previous",
+      "stop neithly-studio",
+      "archive neithly-studio /data",
+      "rename neithly-studio neithly-studio-previous",
+      "create neithly-studio",
+      "start neithly-studio",
+      "remove neithly-studio-previous",
     ]);
     expect(created).toHaveLength(1);
     expect(steps.map((step) => step.step)).toEqual([
@@ -185,8 +192,8 @@ describe("the update of the tool", () => {
       reason: "backup_failed",
       detail: "disk full",
     });
-    expect(calls.at(-1)).toBe("start nocode");
-    expect(calls).not.toContain("rename nocode nocode-previous");
+    expect(calls.at(-1)).toBe("start neithly-studio");
+    expect(calls).not.toContain("rename neithly-studio neithly-studio-previous");
   });
 
   it("puts the old tool back, with the backup named, when the new version is not healthy", async () => {
@@ -200,9 +207,9 @@ describe("the update of the tool", () => {
       backup: "2026-12-20T11-30-00Z.tar",
     });
     expect(calls.slice(-3)).toEqual([
-      "remove nocode",
-      "rename nocode-previous nocode",
-      "start nocode",
+      "remove neithly-studio",
+      "rename neithly-studio-previous neithly-studio",
+      "start neithly-studio",
     ]);
   });
 
@@ -216,7 +223,10 @@ describe("the update of the tool", () => {
   });
 
   it("says the tool is broken when the old one cannot be put back", async () => {
-    const { docker } = fake({ health: ["unhealthy"], failOn: "rename nocode-previous nocode" });
+    const { docker } = fake({
+      health: ["unhealthy"],
+      failOn: "rename neithly-studio-previous neithly-studio",
+    });
 
     const { result } = await run(parts(docker));
 
@@ -230,5 +240,25 @@ describe("the update of the tool", () => {
 
     expect(result).toMatchObject({ outcome: "failed", reason: "pull_failed" });
     expect(calls.some((call) => call.startsWith("stop"))).toBe(false);
+  });
+});
+
+describe("the container of the tool", () => {
+  const having = (...names: string[]) =>
+    ({
+      inspect: async (name: string) => {
+        if (!names.includes(name)) throw new Error("no such container");
+        return info();
+      },
+    }) as unknown as Docker;
+
+  it("is the one configured, else the one of its two names that exists", async () => {
+    const OLD_name = "nocode";
+    expect(await toolContainer(having(), "mine")).toBe("mine");
+    expect(await toolContainer(having(OLD_name), undefined)).toBe(OLD_name);
+    expect(await toolContainer(having(OLD_name, "neithly-studio"), undefined)).toBe(
+      "neithly-studio",
+    );
+    expect(await toolContainer(having(), undefined)).toBe("neithly-studio");
   });
 });

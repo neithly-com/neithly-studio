@@ -108,7 +108,7 @@ describe("guestApplicationFiles", () => {
       string,
       unknown
     >;
-    expect(manifest).toMatchObject({ name: "billing", nocode: { kind: "fastapi" } });
+    expect(manifest).toMatchObject({ name: "billing", "neithly-studio": { kind: "fastapi" } });
     expect(byPath.get("apps/billing/pyproject.toml")).toContain('name = "billing"');
     expect(byPath.get("apps/billing/.env.example")).toMatch(/^PORT=3002$/m);
     expect(byPath.get("apps/billing/src/app/main.py")).toContain('title="Ma Boutique"');

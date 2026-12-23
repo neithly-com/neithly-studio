@@ -64,7 +64,8 @@ deletion without a count, and adding in batch says to generate the project again
 
 ### Who can write
 
-- **In the project:** writing is open in development, and closed in production, unless
+- **In the project:** writing is open in development, and closed in production or while `NODE_ENV` is
+  unset (ADR 0020, revision of 23 December 2026), unless
   `ADMIN_DATA_WRITES=on` opens it (`off` closes it everywhere). Closed, it answers 403. The executor
   opens it for Dev, which runs in production mode.
 - **In the tool:** a protected environment is read only ("Read only: protected environment"), even

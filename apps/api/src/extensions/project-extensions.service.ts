@@ -7,7 +7,8 @@ import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@r
 import {
   type InstallResult,
   type LockedExtension,
-  LOCK_FILE,
+  LOCK_FILES,
+  lockSource,
   planInstall,
   planOverrides,
   planRemove,
@@ -86,7 +87,7 @@ export class ProjectExtensionsService {
 
   /** The modules installed on a branch of a project, from its lock file. */
   async list(projectId: string, branch: string): Promise<ProjectExtensions> {
-    const lock = readLock(await this.read(projectId, branch, LOCK_FILE));
+    const lock = await this.lockOf(projectId, branch);
     return {
       branch,
       extensions: Object.entries(lock.extensions).map(([slug, locked]) => ({
@@ -260,7 +261,7 @@ export class ProjectExtensionsService {
    * removal, and the branch no longer type checks.
    */
   private async callsLeft(projectId: string, branch: string, slug: string) {
-    const lock = readLock(await this.read(projectId, branch, LOCK_FILE));
+    const lock = await this.lockOf(projectId, branch);
     const apps = lock.extensions[slug]?.apps ?? [];
     const lists = await Promise.all(
       apps.map(async (app) => {
@@ -387,7 +388,7 @@ export class ProjectExtensionsService {
       slug,
       apps.map((app) => app.folder),
     );
-    const previous = readLock(project.get(LOCK_FILE)).extensions[slug];
+    const previous = readLock(lockSource((path) => project.get(path))).extensions[slug];
     const base = previous ? await this.baseOf(installed, previous) : undefined;
     const result: InstallResult = planInstall({
       extension,
@@ -535,10 +536,10 @@ export class ProjectExtensionsService {
 
   /** The files of the project the install reads, those absent left out. */
   private async projectFiles(projectId: string, branch: string, slug: string, apps: string[]) {
-    const lock = readLock(await this.read(projectId, branch, LOCK_FILE));
+    const lock = await this.lockOf(projectId, branch);
     const folders = new Set([...apps, ...(lock.extensions[slug]?.apps ?? [])]);
     const paths = [
-      LOCK_FILE,
+      ...LOCK_FILES,
       "pnpm-workspace.yaml",
       "packages/db/src/schema.ts",
       "packages/db/src/extensions.ts",
@@ -571,6 +572,15 @@ export class ProjectExtensionsService {
   private async existingOf(projectId: string, branch: string, paths: string[]) {
     const { files } = await this.executor.status(projectId, { branch, paths });
     return new Set(files.filter((file) => file.sha !== null).map((file) => file.path));
+  }
+
+  private async lockOf(projectId: string, branch: string) {
+    const files = new Map<string, string | undefined>();
+    for (const path of LOCK_FILES.slice(0, 2)) {
+      files.set(path, await this.read(projectId, branch, path));
+      if (files.get(path) !== undefined) break;
+    }
+    return readLock(lockSource((path) => files.get(path)));
   }
 
   private async read(projectId: string, branch: string, path: string) {

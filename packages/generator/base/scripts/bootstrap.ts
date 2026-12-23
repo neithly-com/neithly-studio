@@ -140,9 +140,12 @@ function withApps(folder: string, example: string, env: string) {
 /**
  * The keys an app needs and nobody has to choose, made once and kept: API_KEY, for its routes
  * marked `access: key`, its own; and the secrets its extensions ask to generate
- * (`nocode.extensions.json`), the same in every app that has the extension.
+ * (`neithly-studio.extensions.json`), the same in every app that has the extension.
  */
-const lockFile = join(root, "nocode.extensions.json");
+// A project made before the rename to Neithly Studio still holds its lock under the old name.
+const OLD_lockFile = join(root, "nocode.extensions.json");
+const currentLockFile = join(root, "neithly-studio.extensions.json");
+const lockFile = existsSync(currentLockFile) ? currentLockFile : OLD_lockFile;
 const lock: {
   extensions?: Record<
     string,

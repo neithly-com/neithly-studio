@@ -35,8 +35,10 @@ describe("the guide", () => {
   it("is served as a resource and by a tool, with the same text", async () => {
     const client = await connect();
     const { resources } = await client.listResources();
-    expect(resources.map((resource) => resource.uri)).toEqual(["nocode://guide/build-an-app"]);
-    const resource = await client.readResource({ uri: "nocode://guide/build-an-app" });
+    expect(resources.map((resource) => resource.uri)).toEqual([
+      "neithly-studio://guide/build-an-app",
+    ]);
+    const resource = await client.readResource({ uri: "neithly-studio://guide/build-an-app" });
     const text = (resource.contents[0] as { text: string }).text;
     expect(text).toBe(buildGuide());
     const tool = await client.callTool({ name: "get_guide", arguments: {} });

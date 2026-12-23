@@ -435,7 +435,7 @@ const PORT = { error: () => say("common.port") };
  * extension installed.
  */
 export const appKindSchema = z.object({
-  /** What a `package.json` names it by (`"nocode": { "kind": "<id>" }`). */
+  /** What a `package.json` names it by (`"neithly-studio": { "kind": "<id>" }`). */
   id: z.string(),
   /** That of its framework, the same in every language. */
   label: z.string(),

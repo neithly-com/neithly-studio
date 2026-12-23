@@ -22,6 +22,7 @@ import { createData, tablesOf } from "#src/admin/data/data";
 import { DATA } from "#src/admin/data/data.controller";
 import { createOpenApiDocument } from "#src/app.setup";
 import { DB } from "#src/database";
+import { apiEnv } from "#src/env";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 
 // Tables of these tests only, made and dropped here: those of a project are read the same way,
@@ -546,6 +547,14 @@ describe("who writes the data", () => {
     expect(dataWritesOpen({ NODE_ENV: "production", ADMIN_DATA_WRITES: undefined })).toBe(false);
     expect(dataWritesOpen({ NODE_ENV: "production", ADMIN_DATA_WRITES: "on" })).toBe(true);
     expect(dataWritesOpen({ NODE_ENV: "development", ADMIN_DATA_WRITES: "off" })).toBe(false);
+  });
+
+  // An app hosted without the Dockerfile, whose NODE_ENV was forgotten.
+  it.each([undefined, ""])("closes them while NODE_ENV is %j, unless asked for", (NODE_ENV) => {
+    const env = { ...process.env, NODE_ENV, ADMIN_DATA_WRITES: undefined };
+    expect(dataWritesOpen(apiEnv(env))).toBe(false);
+    expect(dataWritesOpen(apiEnv({ ...env, ADMIN_DATA_WRITES: "on" }))).toBe(true);
+    expect(dataWritesOpen(apiEnv({ ...env, NODE_ENV: "development" }))).toBe(true);
   });
 
   it("reads but refuses to write where the writes are closed: 403", async () => {
