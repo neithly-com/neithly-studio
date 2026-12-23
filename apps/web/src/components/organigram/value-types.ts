@@ -63,6 +63,15 @@ export function columnValueType(column: TableColumn): ValueType | undefined {
   }
 }
 
+/**
+ * Whether a field of the input holds a day or a moment, which `new Date(…)` makes a Date: a `date`
+ * or a `datetime` text, or a Date itself (H2).
+ */
+export const holdsMoment = (value: ValueType) =>
+  !value.array &&
+  (value.type === "date" ||
+    (value.type === "text" && (value.format === "date" || value.format === "datetime")));
+
 /** A text of TypeScript written without an escape: `"paid"`, `'paid'`. */
 const LITERAL = /^\s*(?:"([^"\\n]*)"|'([^'\\n]*)')\s*$/;
 

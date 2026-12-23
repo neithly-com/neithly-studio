@@ -1165,6 +1165,12 @@ export function FilePane({
           : [];
       }),
     );
+    const fieldValueTypes = Object.fromEntries(
+      input.map((field) => [
+        field.name,
+        { type: field.type, array: field.array, values: field.values, format: field.format },
+      ]),
+    );
     // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
     const text = wordsOf("text");
     const userFields = { id: text, name: text, role: "Role" };
@@ -1212,7 +1218,7 @@ export function FilePane({
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
               : name.whole
-                ? { ...name, fieldTypes }
+                ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
           ),
       inputFields: started ? started.fields : input.map((field) => field.name),
