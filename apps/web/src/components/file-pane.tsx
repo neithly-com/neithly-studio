@@ -1426,6 +1426,13 @@ export function FilePane({
         await discardDraft(project.id, { branch, path });
         dropDraft();
         refreshList();
+        // Giving up a deletion gives up what it rewrote too (the schema's export): the panes of
+        // those files read their draft again.
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === getReadDraftQueryKey(project.id)[0] &&
+            (queryKey[1] as { branch?: string } | undefined)?.branch === branch,
+        });
       });
       if (ran) {
         dropWaiting();

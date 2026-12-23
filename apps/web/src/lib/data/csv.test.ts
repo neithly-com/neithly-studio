@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { delimiterOf, parseCsv } from "#src/lib/data/csv";
+import { delimiterOf, parseCsv, readCsv } from "#src/lib/data/csv";
 
 describe("parseCsv (V3-fichier-ordinaire)", () => {
   it("reads the rows and their fields, the last line ended or not", () => {
@@ -49,5 +49,14 @@ describe("parseCsv (V3-fichier-ordinaire)", () => {
       ["id", "nom", "prix"],
       ["1", "Mug", "12,50"],
     ]);
+  });
+});
+
+describe("readCsv (G35)", () => {
+  it("says where a quote is left open, and nothing when all are closed", () => {
+    expect(readCsv('a,b\n"c,d\ne,f').unclosed).toBe(2);
+    expect(readCsv('a,b\n"c",d\n').unclosed).toBeUndefined();
+    // Quotes doubled inside a field are not an opening.
+    expect(readCsv('a\n"x ""y"""\n').unclosed).toBeUndefined();
   });
 });
