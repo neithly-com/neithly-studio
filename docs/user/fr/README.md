@@ -26,7 +26,7 @@ son propre code.
 Ce guide est aussi dans l'outil : **Guide**, en bas de la barre latérale. Le **?** en haut d'une page
 ouvre la section qui en parle. Sur une page du guide, appuyez sur `/` pour y chercher.
 
-Vos préférences (langue, thème, densité, dates) sont gardées dans votre navigateur. `Ctrl K` va n'importe où.
+Vos préférences (langue, thème, densité, dates) sont gardées dans votre navigateur. `Ctrl K` va n'importe où, et `?` liste les raccourcis clavier.
 
 Changer votre mot de passe ou votre adresse, ou supprimer votre compte, redemande votre mot de passe
 actuel. Mot de passe oublié ? Demandez à un administrateur : dans **Personnes**, il vous fait un lien

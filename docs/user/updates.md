@@ -91,7 +91,7 @@ docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debia
   && docker start neithly-studio
 ```
 
-Put the name of your copy, twice. If the second command fails, the tool stays stopped: do not start it on a volume half
+Put the name of your copy, twice. It is listed before anything is removed, which stops most damaged copies. If the second command fails, the tool stays stopped: do not start it on a volume half
 restored, run the command again, with another copy if need be. Without Compose, `backups` is the
 folder you gave the updater, such as `/srv/neithly-studio-backups`.
 

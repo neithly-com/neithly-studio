@@ -114,7 +114,9 @@ In the **Settings** tab of an HTTP workflow, changing the **Method** or the **Pa
 
 ## Fields returned
 
-An insert, an update and a delete offer **Fields returned**: the columns of the row that the step gives back to the next ones.
+An insert, an update and a delete offer **Fields returned**: the columns of the row that the step gives back to the next ones. With none picked, the step returns nothing.
+
+Deleting a step asks nothing: a message with **Undo** stays for 8 seconds and puts it back.
 
 ## What a route refuses
 

@@ -34,7 +34,7 @@ En haut de chaque page d'un projet, des badges disent si le serveur d'exécution
 
 C'est le réglage par défaut. Les branches se créent et se suppriment dans l'éditeur, depuis son menu des branches, pas dans les réglages. Changez la branche d'un environnement dans ses **Réglages de l'environnement**. La branche d'un environnement **protégé** est en lecture seule dans l'éditeur.
 
-Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt** dit aussi si l'hébergeur protège la branche de chaque environnement. L'outil ne fait que le lire, avec le jeton du dépôt, et n'y change jamais une règle. Une branche que l'outil protège et que l'hébergeur laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est refusé.
+Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt** dit aussi si l'hébergeur protège la branche de chaque environnement. L'outil ne fait que le lire, avec le jeton du dépôt, et n'y change jamais une règle. Une branche que l'outil protège et que l'hébergeur laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est refusé. Un jeton qui ne peut pas lire les protections affiche « Hébergeur : non lu », avec la raison.
 
 ## Fusionner des branches
 

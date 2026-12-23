@@ -6,6 +6,8 @@ A table can be made before any API; the window then says that nothing reads it y
 
 ## Columns
 
+- **Add a column** makes an optional text named `column_1`, to rename and retype in its row.
+- To change a default, use the pencil beside it, then Enter.
 - **A list of values** has no default value and is not for a relation.
 - A text is checked by a **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both.
 - A display name and documentation, from the book button, are kept as comments in the code.

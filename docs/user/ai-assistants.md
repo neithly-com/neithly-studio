@@ -19,7 +19,7 @@ with the rights of the account you give it. By default it writes nothing.
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.
-2. In **Account > API keys**, make a key (**Read only** if the assistant should only read) and copy
+2. In **Account > API keys**, make a key (**Read and write** is the default; **Read only** if the assistant should only read) and copy
    its text: it is shown once, and the tool keeps no copy. A key opens the whole API of the tool with
    your rights, not only the MCP server, so keep it as secret as a password.
 3. Tell your assistant to start it. For Claude Code:
@@ -72,7 +72,7 @@ environment, which the tool refuses.
 | `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration   |
 
 Each `write_file` answers with the problems the checks of the editor find, so the assistant can
-correct them. Code that cannot even be parsed is refused, and nothing is saved. Neither `write_file`
+correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`
 nor `read_index` checks types or imports: run the checks of the branch for that.
 
 ## Creating elements

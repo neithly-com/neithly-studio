@@ -33,7 +33,7 @@ Everything so far is a draft. Open **Changes**, write a message and commit. The 
 
 ## 4. Run it
 
-Choose **Open the test mode** at the top of the editor: it drives the environment shown in the sidebar, Dev here. Pick your workflow, fill in the request and send it. **Redeploy** is offered when the branch has moved past the commit Dev runs.
+Choose **Open the test mode** at the top of the editor: it drives the environment shown in the sidebar, Dev here. Pick your workflow, fill in the request and send it; **Add a header** sends headers of your own with a route. **Redeploy** is offered when the branch has moved past the commit Dev runs.
 
 A workflow that answers in the request leaves no run. To see one, create a workflow started by an **event** and emit the event from the test mode: the run shows step by step, and you can move time forward instead of waiting for a sleep.
 

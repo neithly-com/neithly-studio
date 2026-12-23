@@ -51,6 +51,7 @@ La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 Le tiroir commence par la **Table**.
 
 - **Où** : _et_ ou _ou_ se choisit une fois par niveau, dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
+- **Agréger une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
 - **Ajouter une colonne calculée** : **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
 
 ## Les pas d'extension

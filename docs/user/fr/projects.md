@@ -46,13 +46,13 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 
 L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé dans ce navigateur. Les cartes montrent trois environnements au plus (sans Local, puis **+N**).
 
-Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts.
+Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, et ouvre chacun sur l'environnement que vous avez utilisé en dernier.
 
 ## Étiquettes et groupes
 
 Dans les réglages d'un projet, **Général** contient ce que montre sa carte : une description, des étiquettes et un groupe.
 
-Ajoutez une étiquette avec Entrée ou une virgule ; celles des autres projets sont proposées pendant la saisie.
+Ajoutez une étiquette avec Entrée ou une virgule, retirez-en une avec Retour arrière dans le champ vide ; celles des autres projets sont proposées pendant la saisie.
 
 ## Les réglages
 

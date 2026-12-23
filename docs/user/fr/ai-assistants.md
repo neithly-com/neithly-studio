@@ -19,7 +19,7 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 ## Le mettre en place
 
 1. Dans le dépôt de l'outil, construisez le serveur : `pnpm --filter @repo/mcp build`.
-2. Dans **Compte > Clés d'API**, faites une clé (**Lecture seule** si l'assistant ne doit que lire)
+2. Dans **Compte > Clés d'API**, faites une clé (**Lecture et écriture** par défaut ; **Lecture seule** si l'assistant ne doit que lire)
    et copiez son texte : il n'est montré qu'une fois, l'outil n'en garde aucune copie. Une clé ouvre
    toute l'API de l'outil avec vos droits, pas seulement le serveur MCP : gardez-la aussi secrète
    qu'un mot de passe.
@@ -73,7 +73,7 @@ branche sauf celles d'un environnement protégé, que l'outil refuse.
 | `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion lance les contrôles et demande avant une migration risquée |
 
 Chaque `write_file` répond avec les problèmes que trouvent les vérifications de l'éditeur, pour que
-l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'est enregistré. Ni
+l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'est enregistré. `read_index` signale aussi un module que rien n'importe. Ni
 `write_file` ni `read_index` ne vérifient les types ou les imports : lancez pour cela les
 vérifications de la branche.
 

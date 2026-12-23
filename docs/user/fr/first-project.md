@@ -33,7 +33,7 @@ Jusqu'ici, tout est en brouillon. Ouvrez **Changements**, écrivez un message et
 
 ## 4. Le lancer
 
-Choisissez **Ouvrir le mode test** en haut de l'éditeur : il agit sur l'environnement affiché dans la barre latérale, ici Dev. Prenez votre workflow, remplissez la requête et envoyez-la. **Redéployer** est proposé quand la branche a dépassé le commit que Dev fait tourner.
+Choisissez **Ouvrir le mode test** en haut de l'éditeur : il agit sur l'environnement affiché dans la barre latérale, ici Dev. Prenez votre workflow, remplissez la requête et envoyez-la ; **Ajouter un en-tête** envoie vos propres en-têtes avec une route. **Redéployer** est proposé quand la branche a dépassé le commit que Dev fait tourner.
 
 Un workflow qui répond dans la requête ne laisse pas de run. Pour en voir un, créez un workflow lancé par un **événement** et émettez l'événement depuis le mode test : le run s'affiche étape par étape, et vous pouvez avancer le temps au lieu d'attendre une pause.
 

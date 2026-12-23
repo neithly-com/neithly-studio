@@ -112,7 +112,7 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-The starter repository has a GitHub workflow that runs the same checks.
+The starter repository has a GitHub workflow that runs the same checks. The tool writes and commits its `pnpm-lock.yaml`, which that workflow and the Docker image of each application need.
 
 `pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in your database while its tables
 are empty; `pnpm db:seed --reset` empties every table first, never under `NODE_ENV=production`.

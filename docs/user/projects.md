@@ -46,13 +46,13 @@ The gear of the application on the project page opens its **Settings** tab, wher
 
 The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. The cards show three environments at most (Local left out, then **+N**).
 
-The **project menu** of the sidebar lists the five projects opened last.
+The **project menu** of the sidebar lists the five projects opened last, and opens each on the environment you last used.
 
 ## Tags and groups
 
 In the settings of a project, **General** holds what its card shows: a description, tags and a group.
 
-Add a tag with Enter or a comma; tags that other projects use are proposed as you type.
+Add a tag with Enter or a comma, remove one with Backspace in the empty field; tags that other projects use are proposed as you type.
 
 ## The settings
 

@@ -6,6 +6,8 @@ Une table peut être créée avant toute API ; la fenêtre dit alors que rien ne
 
 ## Les colonnes
 
+- **Ajouter une colonne** crée un texte facultatif nommé `column_1`, à renommer et retyper dans sa ligne.
+- Pour changer une valeur par défaut, le crayon à côté, puis Entrée.
 - **Une liste de valeurs** n'a pas de valeur par défaut et n'est pas pour une relation.
 - Un texte se vérifie par un **Format** (e-mail, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux.
 - Un nom d'affichage et une documentation, par le bouton livre, sont gardés en commentaires dans le code.

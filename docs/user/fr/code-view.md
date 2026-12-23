@@ -4,7 +4,7 @@
 
 ## Complétion et erreurs
 
-La complétion, les erreurs et la navigation marchent une fois les paquets de la branche installés, ce que l'outil fait de lui-même. Le panneau **Problèmes** rassemble ce qui ne va pas. Le linter du projet (oxlint) marque ses remarques environ une seconde après la dernière frappe.
+La complétion, les erreurs et la navigation marchent une fois les paquets de la branche installés, ce que l'outil fait de lui-même. Le panneau **Problèmes** rassemble ce qui ne va pas. Le linter du projet (oxlint) marque ses remarques environ une seconde après la dernière frappe ; survolez-en une pour appliquer son correctif. **Formater à l'enregistrement** : Ctrl S.
 
 ## Les réglages de l'éditeur
 
@@ -16,7 +16,7 @@ Les fichiers Python d'une application FastAPI sont colorés, et vérifiés par P
 
 ## Lien vers une ligne
 
-Cliquez sur un numéro de ligne pour copier son lien ; Maj et un clic sur un autre numéro prend les lignes entre les deux.
+Cliquez sur un numéro de ligne pour copier son lien ; Maj et un clic sur un autre numéro prend les lignes entre les deux. **Copier le lien de cette ligne** est aussi dans le menu du clic droit.
 
 ## Les routes d'un contrôleur
 

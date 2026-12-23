@@ -91,7 +91,7 @@ docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debia
   && docker start neithly-studio
 ```
 
-Mettez le nom de votre copie, aux deux endroits. Si la deuxième commande échoue, l'outil reste arrêté : ne
+Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien ne soit effacé, ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne
 le démarrez pas sur un volume à moitié restauré, relancez la commande, avec une autre copie au besoin.
 Sans Compose, `backups` est le dossier que vous avez donné à l'updater, comme
 `/srv/neithly-studio-backups`.
