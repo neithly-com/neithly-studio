@@ -214,6 +214,10 @@ describe("the code Dev runs", () => {
     const card = screen.getByRole("region", { name: "Code déployé" });
 
     await expect.element(card.getByText(/^Dernier déploiement réussi/)).toBeVisible();
+    // Why, without opening them (#1302).
+    await expect
+      .element(card.getByText("error TS2304: Cannot find name 'orders'.", { exact: true }))
+      .toBeVisible();
     await expect
       .element(
         card.getByText(
