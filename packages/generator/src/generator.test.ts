@@ -16,6 +16,7 @@ import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { Event, Issue, Workflow } from "@repo/definition";
+import { findSecrets } from "@repo/schemas";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -1523,6 +1524,19 @@ describe("the command blocks", () => {
 
 describe("generateMonorepo", () => {
   const files = () => generateMonorepo(boutique()).files;
+
+  // The warning before a commit must stay quiet on a new project: it is the first thing a person
+  // commits, and one false alarm there teaches to click it away.
+  it("gives a project the warning before a commit finds no secret in", () => {
+    const generated = [
+      ...generateMonorepo(boutique()).files,
+      ...generateMonorepo(boutique(), undefined, { engineTests: true }).files,
+    ].filter((file) => typeof file.content === "string");
+    expect(generated.length).toBeGreaterThan(100);
+    expect(findSecrets(generated.map(({ path, content }) => ({ path, text: content })))).toEqual(
+      [],
+    );
+  });
 
   it("gives a whole project, named after it", () => {
     const generated = files();
