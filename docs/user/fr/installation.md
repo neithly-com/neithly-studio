@@ -150,6 +150,18 @@ Local, le projet sur votre ordinateur, ne tourne que dans l'application (voir [E
 
 Puis `docker restart neithly-studio` si l'outil ne répond pas.
 
+Si le journal indique `refusing to start`, rien n'a été modifié sur le volume :
+
+- _Another container already uses this volume_ : deux conteneurs sur un même volume
+  corrompraient la base. Arrêtez l'autre. Un conteneur tué sans préavis ne bloque pas le
+  démarrage suivant.
+- _The data comes from a newer version_ : vous avez lancé une image plus ancienne sur un volume
+  que la plus récente a migré. Lancez l'image récente, ou restaurez une sauvegarde d'avant la mise
+  à jour. Ce contrôle existe à partir de cette version ; une image plus ancienne ne le fait pas.
+
+Le journal avertit aussi quand `/data` n'est pas un volume nommé (pas de
+`-v neithly-studio-data:/data`) : les données sont alors perdues avec le conteneur.
+
 ## Ce qui tourne dans le conteneur
 
 | Processus           | Utilisateur      | Rôle                                                              |

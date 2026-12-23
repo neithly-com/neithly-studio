@@ -99,3 +99,24 @@ admin included.
 - Behind another proxy or a tunnel in front of the tool, Caddy sees that one only: every visitor is
   then one client, and the limit is that of 5 failures, as before. Naming the proxies Caddy trusts
   would lift it; no setting does yet.
+
+## Revision of 23 December 2026 (2): a browser that signed in before is never held by others
+
+A client that is shared (a tunnel, an office, Caddy seeing one proxy) still let five wrong passwords
+from a stranger keep the owner out for 15 minutes, and 50 from many clients kept everyone out.
+
+- **A browser that signed in with the password keeps a cookie that proves it** (`known-device.ts`).
+  The proof is a SHA-256 of the account id and the salted scrypt hash of its password: nobody who
+  knows an address can make it, no table keeps it, and a new password ends it, as it ends sessions.
+  It lasts a year and is renewed at each sign-in.
+- **A request with the proof skips the counts of the client and of the address** and has one of
+  its own, per account, that only holders of the proof can fill: 5 failures in 15 minutes, then 429. Guessing from such a browser stays as slow as before. A request without it is counted and
+  held as before.
+- Rejected: an allow-list of addresses (lost behind a proxy, and forgeable where `X-Forwarded-For`
+  is not Caddy's) and a delay that grows with failures (it keeps the owner out as well). The price:
+  an owner on a browser never used before waits while a guesser is at work; an admin can reset
+  the password from another account.
+- Through Caddy, `X-Forwarded-For` is replaced by the client's address (`header_up`, checked with
+  Caddy 2.10: a forged header does not pass), so only a request that reaches the API directly on
+  its port, from this machine, can choose its client; the count of the address, now tighter in
+  effect since owners are not in it, still stops it.
