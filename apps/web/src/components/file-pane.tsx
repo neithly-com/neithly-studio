@@ -291,6 +291,7 @@ export function FilePane({
   onOpen,
   onErrors,
   installDue = false,
+  silent = false,
   onProblems,
 }: {
   project: Project;
@@ -319,6 +320,8 @@ export function FilePane({
   onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
   /** An install is due: a module not found is not counted in the status bar (H1). */
   installDue?: boolean | undefined;
+  /** No error of this file is counted nor drawn: no install, no configuration TypeScript reads (H1). */
+  silent?: boolean | undefined;
   /** The problems of this file, for the list of the top bar; none once the pane is gone. */
   onProblems?: ((path: string, open: OpenProblems | undefined) => void) | undefined;
 }) {
@@ -2327,13 +2330,14 @@ export function FilePane({
                             path,
                             languageId,
                             lint: languageServer.lint ?? undefined,
+                            mute: silent ? "all" : installDue ? "modules" : undefined,
                           }
                         : undefined
                     }
                     onChange={onChange}
                     onCursor={setCursor}
                     onErrors={(found) => {
-                      setErrors(countable(found, installDue).length);
+                      setErrors(silent ? 0 : countable(found, installDue).length);
                       onErrors?.(path, found);
                     }}
                     onReady={(ready) => {

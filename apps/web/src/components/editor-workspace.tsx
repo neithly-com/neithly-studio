@@ -78,7 +78,7 @@ import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
-import { countable, installDue } from "#src/lib/editor/install-due";
+import { countable, installDue, silenced } from "#src/lib/editor/install-due";
 import { undoesCreation } from "#src/lib/editor/undoes-creation";
 import { rememberFile, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -281,9 +281,13 @@ export function EditorWorkspace({
   // the server waits for it, or a draft changes the packages.
   const installRunning = useInstallRunning(project.id, branch);
   const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? [], installRunning);
+  const draftList = drafts.data?.drafts ?? [];
+  const silentFor = (file: string) =>
+    silenced(file, languageServer.status, draftList, installRunning);
   const codeErrors = new Map(
     [...errorsBy].flatMap(([key, found]) => {
       if (!key.startsWith(`${branch}\u0000`)) return [];
+      if (silentFor(key.slice(branch.length + 1))) return [];
       const counted = countable(found, moduleDue);
       return counted.length === 0 ? [] : [[key.slice(branch.length + 1), counted] as const];
     }),
@@ -765,6 +769,7 @@ export function EditorWorkspace({
               onOpen={onOpen}
               onErrors={countErrors}
               installDue={moduleDue}
+              silent={path !== undefined && silentFor(path)}
               onProblems={takeProblems}
             />
           </PaneLife>

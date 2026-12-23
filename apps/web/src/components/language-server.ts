@@ -21,6 +21,7 @@ import {
   type Range,
 } from "#src/lib/editor/completion-items";
 import { highlightLines, languageOfFence } from "#src/lib/editor/highlight-code";
+import { isMissingModule } from "#src/lib/editor/install-due";
 import { type LanguageServerClient, ROOT } from "#src/lib/editor/language-server";
 import type { LanguageId, ShownFile } from "#src/lib/editor/open-files";
 import { plainMessage } from "#src/lib/editor/typescript-messages";
@@ -396,6 +397,11 @@ export function languageServer(
   path: string,
   languageId: LanguageId,
   lint?: LanguageServerClient,
+  /**
+   * What is left out of the errors drawn while the project waits for an install (H1): the modules
+   * it brings, or all of them (the packages or the configuration TypeScript needs are not there).
+   */
+  mute: () => "all" | "modules" | undefined = () => undefined,
 ): Extension {
   const uri = `${ROOT}${path}`;
   const document = { textDocument: { uri } };
@@ -507,7 +513,12 @@ export function languageServer(
   const diagnose = async (view: EditorView): Promise<Diagnostic[]> => {
     const report = await ask<DiagnosticReport | null>(view, "textDocument/diagnostic", {});
     const doc = view.state.doc;
-    return (report?.items ?? []).map((item) => {
+    const muted = mute();
+    if (muted === "all") return [];
+    const items = (report?.items ?? []).filter(
+      (item) => muted !== "modules" || !isMissingModule(item.message),
+    );
+    return items.map((item) => {
       const from = offsetOf(doc, item.range.start);
       const markClass = (item.tags ?? []).flatMap((tag) => TAG_CLASSES[tag] ?? []).join(" ");
       const plain = plainMessage(item.message);
