@@ -332,16 +332,23 @@ export class PeopleService {
   }
 
   async revoke(invitationId: string, by: Account) {
-    const gone = await this.db
-      .delete(invitationsTable)
-      .where(eq(invitationsTable.id, invitationId))
-      .returning({ id: invitationsTable.id, role: invitationsTable.role });
-    if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
-    await this.log.note({
-      accountId: by.id,
-      email: by.email,
-      kind: "invitation_revoked",
-      detail: gone[0]!.role,
+    // The line is written with the delete, as the creation writes its own: no revoked link
+    // without its trace.
+    await this.db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(invitationsTable)
+        .where(eq(invitationsTable.id, invitationId))
+        .returning({ id: invitationsTable.id, role: invitationsTable.role });
+      if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
+      await this.log.note(
+        {
+          accountId: by.id,
+          email: by.email,
+          kind: "invitation_revoked",
+          detail: gone[0]!.role,
+        },
+        tx as unknown as Db,
+      );
     });
   }
 
