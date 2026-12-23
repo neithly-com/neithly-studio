@@ -81,6 +81,13 @@ workflow run in the request has no run row, so it has nothing to hold a key.
     not marked: the steps after it would never run. Without a block, the risk of a double write
     remains, and the README and the guide say so. No migration: `state` is a text column.
 
+    ```mermaid
+    flowchart TB
+      W["The block writes, and marks the key"] --> C{"Cut before its commit?"}
+      C -- yes --> R["Nothing kept: the next request runs again"]
+      C -- no --> K["Writes and mark kept: the next request gets a 409"]
+    ```
+
 ## Consequences
 
 - `oneAtATime` stays in the engine and in the code of projects that already use it: their runs in
