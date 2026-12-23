@@ -6064,6 +6064,41 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });
     });
 
+    it("adds the engine to an API whose package.json got a dependency by hand (3-dev)", async () => {
+      const id = await withAnApi();
+      const manifest = "apps/billing/package.json";
+      const before = (await executor.file(id, "main", manifest)).content as string;
+      const parsed = JSON.parse(before) as { dependencies: Record<string, string> };
+      // Beside the ones the engine brings: a line of its own that a merge of lines clashes with.
+      parsed.dependencies = Object.fromEntries(
+        Object.entries(parsed.dependencies).flatMap(([name, version]) =>
+          name === "@repo/logger"
+            ? [
+                [name, version],
+                ["@repo/maintenance-rules", "workspace:*"],
+              ]
+            : [[name, version]],
+        ),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: a shared package",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path: manifest, content: `${JSON.stringify(parsed, null, 2)}\n` }],
+      });
+      const merges = vi
+        .spyOn(executor, "mergeTexts")
+        .mockImplementation((_project, texts) => mergedByGit(texts));
+      onTestFinished(() => merges.mockRestore());
+
+      await addPiece(id, "engine").expect(201);
+      const text = (await draftsOf(id, "main")).find((draft) => draft.path === manifest)?.content;
+      const merged = JSON.parse(text!) as { dependencies: Record<string, string> };
+      expect(merged.dependencies["@repo/maintenance-rules"]).toBe("workspace:*");
+      expect(merged.dependencies["@repo/workflow"]).toBeDefined();
+    });
+
     it("brings no runtime of the extensions to a project that has none", async () => {
       const id = await withAnApi();
       const { body } = await addPiece(id, "users").expect(201);
