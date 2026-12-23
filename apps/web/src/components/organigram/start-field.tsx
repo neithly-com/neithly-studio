@@ -4,9 +4,11 @@ import {
   controllerOf,
   decoratorPathOf,
   ENGINE_REGISTRY_PATH,
+  guardPathOf,
   type IndexedWorkflow,
   type NewTrigger,
   sameRoute,
+  servesKey,
   servesOperations,
   servesSchedules,
 } from "@repo/element-index";
@@ -15,6 +17,7 @@ import { Clock, Globe, Zap } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { discardDraft, getListDraftsQueryKey, getReadDraftQueryKey } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import {
   ConfirmActions,
@@ -29,7 +32,6 @@ import {
   settledFile,
   type Shown,
   useNearestModule,
-  useServesKey,
 } from "#src/components/new-element";
 import type { MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -77,7 +79,6 @@ export function StartField({
     open: true,
     nothing: creating("workflow.nothing"),
   });
-  const keyed = useServesKey({ projectId, branch, folder, enabled: true });
   const index = useIndexWithDrafts(projectId, branch, { enabled: true });
   const [asked, setAsked] = useState<NewTrigger>();
   const [sending, setSending] = useState(false);
@@ -145,7 +146,13 @@ export function StartField({
         controller: "refused" in place ? undefined : { ...place, text: served?.text },
         documented:
           wanted.type === "http" && (await reads(decoratorPathOf(folder), servesOperations)),
-        keyed,
+        // Read now, and a read that fails stops the change: a route written without the key of
+        // its API would be open to all.
+        keyed:
+          wanted.type === "http" &&
+          (await readShown(projectId, branch, guardPathOf(folder)).then(
+            (shown) => shown !== null && servesKey(shown.text),
+          )),
         scheduled: wanted.type === "cron" && (await reads(ENGINE_REGISTRY_PATH, servesSchedules)),
       });
       if ("refused" in changed) return changed.refused;
@@ -160,6 +167,17 @@ export function StartField({
       if (why !== undefined && others.length > 0) {
         // The workflow keeps its start: the files changed are given their text back.
         for (const file of others) {
+          // A controller made for this change goes: left there, the next try would refuse it.
+          if (file.added) {
+            await discardDraft(projectId, { branch, path: file.path });
+            queryClient.removeQueries({
+              queryKey: getReadDraftQueryKey(projectId, { branch, path: file.path }),
+            });
+            await queryClient.invalidateQueries({
+              queryKey: getListDraftsQueryKey(projectId, { branch }),
+            });
+            continue;
+          }
           const before = read.get(file.path);
           const now = await settledFile(projectId, branch, file.path);
           if (!before || "failure" in now || !now.shown) continue;
@@ -305,7 +323,7 @@ export function StartField({
               title={t(`start.confirmTitle.${asked.type}`, { name: slug })}
             />
             <Consequences>
-              <Consequence tone="warning" label={t("start.change")}>
+              <Consequence tone="warning">
                 {trigger.type === "http"
                   ? asked.type === "event"
                     ? t("start.losesRouteForEvent", { route, event: asked.event.name })

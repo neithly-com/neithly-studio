@@ -1384,6 +1384,7 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
 
 describe("the start of a workflow, changed in its settings (ADR 0077)", () => {
   const REGISTRY = "packages/workflow/src/registry.ts";
+  const GUARD = "apps/api/src/apps/api-key.guard.ts";
   const WRITTEN = `import { z } from "zod";
 
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
@@ -1446,12 +1447,17 @@ export class CheckoutWorkflow implements WorkflowRun<Input> {
       .poll(() => drafts.get(CHECKOUT)?.content, SOON)
       .toContain('schedule: "30 7 * * *"');
 
-    // Back to a request: nothing is lost, so nothing is asked.
+    // Back to a request: nothing is lost, so nothing is asked. Its route keeps the key of the API.
+    files[GUARD] = "export const ForKey = () => SetMetadata(KEY, true);\n";
+    onTestFinished(() => {
+      delete files[GUARD];
+    });
     await screen.getByRole("button", { name: "Requête HTTP" }).click();
     await expect
       .poll(() => drafts.get(CHECKOUT)?.content, SOON)
       .toContain('route: { method: "POST", path: "/checkout" }');
     expect(drafts.get(CONTROLLER)!.content).toContain('@Post("/checkout")');
+    expect(drafts.get(CONTROLLER)!.content).toContain("@ForKey()");
   });
 
   it("says why the engine of the project cannot schedule, and writes nothing", async () => {
