@@ -19,6 +19,7 @@ CI of that host: at the creation, or in the commit that linking pushes.
   never add one to a project without it.
 - `ci` is an optional field of the remote in the API. The executor makes the commit and pushes it
   under one lock, and takes it back if the push is refused.
+- A link pushes every branch or none, so a refusal leaves the remote empty for the next try.
 
 ```mermaid
 flowchart LR
