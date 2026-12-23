@@ -22,7 +22,16 @@ export default defineConfig((env) => {
         },
         // After every other file: the tests share one database, whose accounts and projects the
         // files of each empty between their tests.
-        { extends: true, test: { name: "access", include: ALONE, sequence: { groupOrder: 1 } } },
+        {
+          extends: true,
+          test: {
+            name: "access",
+            include: ALONE,
+            // They empty the same tables: one at a time.
+            fileParallelism: false,
+            sequence: { groupOrder: 1 },
+          },
+        },
       ],
     },
   };

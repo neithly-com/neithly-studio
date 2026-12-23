@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { SessionReader } from "#src/accounts/signed-in.guard";
 
 /** The paths Swagger serves, which the routes of Nest, and so its guard, never see. */
-const DOCS = /^\/docs(-json|-yaml)?(\/|$)/;
+const DOCS = /^\/docs(-json|-yaml)?(\/|$)/i;
 
 /**
  * Asks a session for the documentation of the tool's own API (`/docs`, `/docs-json`, `/docs-yaml`):

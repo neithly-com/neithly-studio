@@ -16,7 +16,7 @@ async function call(url: string, who: unknown) {
 }
 
 describe("the documentation of the tool's API", () => {
-  it.each(["/docs", "/docs-json", "/docs-yaml", "/docs/swagger-ui.css", "/docs?x=1"])(
+  it.each(["/docs", "/docs-json", "/docs-yaml", "/docs/swagger-ui.css", "/docs?x=1", "/DOCS-JSON"])(
     "is closed to a request with no session, and before the first account: %s",
     async (url) => {
       for (const who of [undefined, "none yet"]) {

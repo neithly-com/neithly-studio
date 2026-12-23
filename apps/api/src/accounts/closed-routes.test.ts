@@ -48,7 +48,7 @@ function routesOf(instance: {
   const found = new Set<string>();
   for (const layer of instance.router?.stack ?? []) {
     // Nest's own middleware, which it mounts on `{/*splat}` under every method, is not a route.
-    if (!layer.route || layer.route.path.includes("*")) continue;
+    if (!layer.route || layer.route.path === "{/*splat}") continue;
     for (const method of Object.keys(layer.route.methods)) {
       found.add(`${method.toUpperCase()} ${layer.route.path}`);
     }
