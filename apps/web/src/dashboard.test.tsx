@@ -257,7 +257,7 @@ describe("the dashboard of an environment", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
       .toBeVisible();
-    expect(window.location.pathname).toBe(page);
+    expect(screen.router.state.location.pathname).toBe(page);
   });
 
   it("says how the environment does: its applications, its failures and the workflows that failed, what is late", async () => {

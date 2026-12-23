@@ -4027,10 +4027,13 @@ describe("the migration of the tables", () => {
       ]),
     );
     const screen = await renderApp(editor);
+    // The activity menu is there once the jobs are read; the red badge of the migration is not.
     await expect
-      .element(screen.getByRole("button", { name: /Branche non vérifiée/ }))
+      .element(branchState(screen).getByRole("button", { name: /^Activité/ }), SOON)
       .toBeVisible();
-    expect(screen.getByText(/Migration en échec/).query()).toBeNull();
+    await expect
+      .element(branchState(screen).getByRole("button", { name: /Migration en échec/ }), SOON)
+      .not.toBeInTheDocument();
   });
 
   it("says what a check or a unique column added may do to the rows there (J23)", async () => {
