@@ -64,7 +64,7 @@ environnement protégé ne se remet pas à zéro.
 
 Une migration qu'un autre environnement a pu appliquer n'est jamais retirée.
 
-On y arrive de deux endroits. Dans la fenêtre qui fusionne une branche dans celle de Dev, un avertissement dit que Dev refuserait la migration, avec **Corriger la migration** à côté de **Fusionner quand même**. Et quand le dernier déploiement de Dev s'est arrêté sur une migration que les lignes refusent, un bandeau en haut des pages de Dev le dit, avec le même bouton.
+On y arrive de deux endroits. Dans la fenêtre qui fusionne une branche dans celle de Dev, un avertissement dit que Dev refuserait la migration, avec **Corriger la migration** à côté de **Fusionner quand même**. Et quand le dernier déploiement de Dev s'est arrêté sur une migration que les lignes refusent, un bandeau en haut des pages du projet le dit, avec le même bouton.
 
 **Corriger la migration** est la page qui répond à un refus des lignes. Elle essaie les migrations que Dev n'a pas appliquées sur ses propres lignes, dans une transaction toujours annulée : rien ne change dans Dev. Elle liste d'un coup toutes les colonnes que Dev refuserait : une colonne obligatoire ajoutée à des lignes sans valeur, une clé étrangère que des lignes ne respectent pas, un type que les valeurs ne peuvent pas devenir. Elle verrouille les tables de Dev quelques secondes au plus, et dit que Dev est occupé si elle n'y arrive pas. Pour chaque colonne, vous choisissez :
 

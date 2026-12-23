@@ -370,6 +370,8 @@ describe("merging the branch worked on from its menu", () => {
       )
       .toBeVisible();
     expect(asked[0]?.get("branch")).toBe("dev");
+    // The older row says the same thing less well: it is not there twice.
+    expect(dialog.getByText("Une migration ne s'applique pas").query()).toBeNull();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
       .toBeVisible();

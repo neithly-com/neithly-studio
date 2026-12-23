@@ -8,6 +8,7 @@ import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { buttonVariants } from "#src/components/ui/button";
 import { WritersOnly } from "#src/components/writers-only";
 import { fixMigrationLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 
 /**
  * Across the top of every page of the project when its last deploy stopped on a migration and the rows it
@@ -26,6 +27,8 @@ export function DevBlockedBanner() {
   // On every page of the project, the editor included: Dev is where the code goes.
   const environment = project?.environments.find((one) => one.slug === "dev");
   const isDev = environment !== undefined;
+  // The trial locks the tables of Dev for a moment: asked only for those who can fix, once in a while.
+  const canWrite = useCanWrite();
   const dev = useReadDev(project?.id ?? "", environment?.id ?? "", {
     query: { enabled: isDev && !onFixPage },
   });
@@ -35,7 +38,12 @@ export function DevBlockedBanner() {
     project?.id ?? "",
     { branch: job?.branch ?? "" },
     {
-      query: { enabled: stopped !== undefined && !onFixPage, staleTime: 15_000, retry: false },
+      query: {
+        enabled: stopped !== undefined && !onFixPage && canWrite,
+        staleTime: 5 * 60_000,
+        refetchOnWindowFocus: false,
+        retry: false,
+      },
     },
   );
   const refused = refusedBy(trial.data);

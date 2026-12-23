@@ -358,6 +358,7 @@ export function BranchMergeDialog({
             <Link
               {...fixMigrationLink({ project: project.slug, environment: dev.slug }, source)}
               className={buttonVariants()}
+              onClick={() => onOpenChange(false)}
             >
               {t("fixMigration:refused.fix")}
             </Link>
