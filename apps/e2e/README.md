@@ -116,7 +116,7 @@ trace and a screenshot (`test-results/`), and the HTML report is in `playwright-
 
 ## The images of the documentation
 
-`docs-images/` takes the annotated screenshots and the GIF of `docs/user`, in each language, into
+`docs-images/` takes the screenshots of `docs/user`, in each language, into
 `docs/user/images/`. With the tool running (API on 3000, console on 5173, an executor, `ffmpeg`)
 and `pnpm --filter @repo/mcp build` done, from this folder:
 

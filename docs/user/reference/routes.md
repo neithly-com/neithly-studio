@@ -2,7 +2,7 @@
 
 What the tool adds to the code of an API, to say who may call a route and to call another application.
 
-![The route of the controller: @ForKey() is outlined](../images/en/routes-for-key.webp)
+![The route in the controller, with @ForKey()](../images/en/routes-for-key.webp)
 
 ## Decorators
 

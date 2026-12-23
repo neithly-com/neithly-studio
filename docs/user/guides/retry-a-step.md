@@ -4,15 +4,17 @@ A service you call is sometimes down for a moment. You can ask for the step to b
 
 Take a workflow that calls a stock service to reserve the items of an order.
 
-![Animation: select the HTTP call, open Failures and retries, choose 3 attempts, set the delay to 2 seconds, then choose what happens if it still fails](../images/en/retry-a-step.gif)
-
 ## 1. Open the step
 
 In the flowchart, select the call. In the drawer, open **Failures and retries**.
 
+![The drawer of the HTTP call, open on Failures and retries](../images/en/retry-a-step-open.webp)
+
 ## 2. Choose how often
 
 Set **Retry** to **3 attempts** and **Delay between attempts** to `2` seconds. The step waits 2 seconds, then 4: the delay doubles each time.
+
+![Retry set to 3 attempts, with a delay of 2 seconds](../images/en/retry-a-step-set.webp)
 
 ## 3. Choose what happens next
 

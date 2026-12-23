@@ -2,7 +2,7 @@
 
 Ce que l'outil ajoute au code d'une API, pour dire qui peut appeler une route et pour appeler une autre application.
 
-![La route du contrôleur : @ForKey() est encadré](../../images/fr/routes-for-key.webp)
+![La route dans le contrôleur, avec @ForKey()](../../images/fr/routes-for-key.webp)
 
 ## Décorateurs
 
