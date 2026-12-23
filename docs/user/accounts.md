@@ -43,7 +43,7 @@ The pencil of a person changes their role and their projects. The **…** of the
 | **Hand the admin role over** | They become an admin and you become a developer. You keep every project there is                                                 |
 | **Remove from the tool**     | Signs the person out and closes the account. What they did in the projects stays                                                 |
 
-The **Activity** tab lists the sign-ins and sensitive changes of every account, kept for 180 days, one line each. Search it by person, address, event or browser; filter it by event, person, author and period with the chips; click a header (When, Person, Event, Done by) to sort. The search, the filters and the order apply to the whole log, not only to the page shown, and the count says how many lines match. The query stays in the address, so that a link or Back lands on the same view.
+The **Activity** tab lists the sign-ins and sensitive changes of every account, kept for 180 days, one line each. Search it by person, address, event or browser; filter it by event, person, author and period with the chips; click a header (When, Person, Event, Done by) to sort. The search, the filters and the order apply to the whole log, not only to the page shown, and the count says how many lines match. The query stays in the address, so that a link or Back lands on the same view. It also notes each invitation link made or revoked, each account created with a link, and each API key made or deleted, by name and never by its text: a link or a key opens the tool with no password.
 
 A password has 8 characters at least, is not one that everybody tries first (`password123`, `12345678`…), and is not made of the person's name or email address.
 

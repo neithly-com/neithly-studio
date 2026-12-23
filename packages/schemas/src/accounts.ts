@@ -203,6 +203,13 @@ export const SECURITY_EVENTS = [
   "account_enabled",
   "admin_handed_over",
   "account_deleted",
+  // A way in that makes no sign-in: a link that opens an account, a key that works with no password
+  // (D4, campaign 3).
+  "invitation_created",
+  "invitation_revoked",
+  "account_created",
+  "api_key_created",
+  "api_key_deleted",
   // What an admin did to someone who signs in to an application of a project (ADR 0069): said on
   // the admin, as that person has no account here.
   "app_role_given",

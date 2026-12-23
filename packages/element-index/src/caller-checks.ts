@@ -9,6 +9,8 @@ import { calleeOf } from "./workflow";
 /** The table of the signed-in users, as `@repo/db` exports it. */
 const USERS_TABLE = "authUsersTable";
 const WRITES = new Set(["insert", "update", "delete"]);
+/** The controller the tool adds with the signed-in users (the `users` piece). */
+const TOOL_FILES = /(^|\/)admin\/data\/people\.controller\.ts$/;
 
 /** The names a file gives the table of the users: `import { authUsersTable as users }` too. */
 function usersNames(source: Source) {
@@ -30,6 +32,9 @@ function usersNames(source: Source) {
  */
 export function usersWritten(path: string, source: Source): Problem[] {
   if (!source.text.includes(USERS_TABLE)) return [];
+  // The file the tool writes with the signed-in users (« Modify access » of the console) is the
+  // one action allowed to give a role: flagging it left an error nobody could fix (D1, campaign 3).
+  if (TOOL_FILES.test(path)) return [];
   const names = usersNames(source);
   return findAll(source.top, (node) => {
     if (node.name !== "CallExpression") return false;

@@ -175,6 +175,19 @@ describe("the database of an environment", () => {
     expect(asked).toEqual([{ table: "orders", query: { limit: "50", offset: "0" } }]);
   });
 
+  // S2 (campaign 3, scenario 21): on a phone the uuid of the key took the whole width, and the
+  // other columns were out of the frame.
+  it("starts the uuid column short on a phone, so the next column shows without scrolling", async () => {
+    await browser.viewport(360, 800);
+    onTestFinished(() => browser.viewport(1280, 800));
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+
+    await expect.element(grid.getByText("uuid · clé primaire")).toBeVisible();
+    const key = grid.getByRole("columnheader", { name: /clé primaire/ });
+    expect(key.element().getBoundingClientRect().width).toBeLessThan(160);
+  });
+
   // An environment whose code declares no workflow has no runs to read, but its API serves the
   // tables all the same: the page said no API answered (test of 2026-12-23, H5).
   it("reads the tables through an API that answers, though the environment has no workflow", async () => {

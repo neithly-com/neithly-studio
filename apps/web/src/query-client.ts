@@ -1,6 +1,7 @@
 import { FAILED_DEPENDENCY } from "@repo/schemas";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
+import { listenToRefusals } from "#src/api/fetch";
 import { getListProjectsQueryKey, getReadSessionQueryKey } from "#src/api/generated/api";
 import { followProjects } from "#src/lib/local/relay";
 
@@ -39,6 +40,15 @@ export function createQueryClient() {
         retry: (failureCount, error) => !isClientError(error) && failureCount < 3,
       },
     },
+  });
+  // A refusal of any call, made through the cache or not: a 401 means the session ended, a 403 that
+  // the role may have changed since the page read it. Read again, the screen follows (D2, D3): the
+  // sign-in takes the place of the page, and a reader loses the buttons of a developer.
+  listenToRefusals((_status, url) => {
+    // Not the read of the session itself: it would ask again for what it just got.
+    if (new URL(url, location.origin).pathname.split("/").at(-1) !== "session") {
+      void queryClient.invalidateQueries({ queryKey: getReadSessionQueryKey() });
+    }
   });
   // The relay of the browser tells Local from the list of the projects the pages read (ADR 0020).
   followProjects(queryClient, getListProjectsQueryKey());

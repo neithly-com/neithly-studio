@@ -263,6 +263,12 @@ export class PeopleService {
             .values(projects.map((projectId) => ({ invitationId: id, projectId }))),
         );
       }
+      // Said on the admin who made it: the person has no account yet, and a link of the admin
+      // role opens the tool with no password (D4).
+      await this.log.note(
+        { accountId: by.id, email: by.email, kind: "invitation_created", detail: role },
+        tx as unknown as Db,
+      );
       return { ...this.invitationOf(row!, by.name, projects), token };
     });
   }
@@ -325,12 +331,25 @@ export class PeopleService {
     }
   }
 
-  async revoke(invitationId: string) {
-    const gone = await this.db
-      .delete(invitationsTable)
-      .where(eq(invitationsTable.id, invitationId))
-      .returning({ id: invitationsTable.id });
-    if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
+  async revoke(invitationId: string, by: Account) {
+    // The line is written with the delete, as the creation writes its own: no revoked link
+    // without its trace.
+    await this.db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(invitationsTable)
+        .where(eq(invitationsTable.id, invitationId))
+        .returning({ id: invitationsTable.id, role: invitationsTable.role });
+      if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
+      await this.log.note(
+        {
+          accountId: by.id,
+          email: by.email,
+          kind: "invitation_revoked",
+          detail: gone[0]!.role,
+        },
+        tx as unknown as Db,
+      );
+    });
   }
 
   /**
@@ -386,6 +405,16 @@ export class PeopleService {
           .values({ email: body.email, name: body.name, passwordHash, role: used.role })
           .returning();
         await addProjects(tx as unknown as Db, row!.id, used.projectIds);
+        await this.log.note(
+          {
+            accountId: row!.id,
+            email: row!.email,
+            kind: "account_created",
+            detail: used.role,
+            actorId: used.createdBy,
+          },
+          tx as unknown as Db,
+        );
         return row!;
       });
       return {
