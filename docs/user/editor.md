@@ -45,17 +45,3 @@ The documentation of your project is its `README.md` and the Markdown files of `
 For a file that only your drafts add, such as a workflow you just created, it also takes out of the
 other files what creating it wrote there: its import, its route, its place in a module. What you
 wrote in those files yourself stays.
-
-## Commit
-
-**Changes** lists your drafts with their differences. Tick what goes into the commit. The window
-warns you about:
-
-- a file that others need and that you did not tick;
-- TypeScript errors in the open files;
-- a [new version of a workflow](workflows.md#versions), and why it is needed;
-- what the commit does to the data of Dev: the rows or the values it erases, rounds or cuts, and the
-  changes of a table that its rows may refuse. Check the box to confirm what is lost.
-
-If the branch changed under a draft, merge it in the editor first. After the commit, the checks run
-in the background, and Dev is deployed again.
