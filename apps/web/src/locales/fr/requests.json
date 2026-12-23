@@ -57,6 +57,9 @@
     "checksAlone": "La fusion apporte ce code dans {{target}} malgré tout.",
     "migration": "Une migration ne s'applique pas",
     "migrationLine": "{{path}} s'arrête sur : {{message}}",
+    "rows": "La fusion apporte des migrations qui peuvent échouer sur les lignes de {{target}}",
+    "rowsLost": "La fusion apporte des migrations qui suppriment des données de {{target}}",
+    "rowsList": "Changements que les migrations font aux lignes",
     "migrationUnknown": "Les migrations n'ont pas pu être essayées",
     "migrationUnknownLine": "On n'a pas pu dire si elles s'appliquent à une base : elles peuvent arrêter le déploiement de {{target}}."
   }

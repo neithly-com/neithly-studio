@@ -30,7 +30,11 @@ export function invitationEnd(now = Date.now()) {
  */
 export async function takeInvitation(tx: Db, token: string) {
   const [row] = await tx
-    .select({ id: invitationsTable.id, role: invitationsTable.role })
+    .select({
+      id: invitationsTable.id,
+      role: invitationsTable.role,
+      createdBy: invitationsTable.createdBy,
+    })
     .from(invitationsTable)
     .where(
       and(
@@ -47,5 +51,9 @@ export async function takeInvitation(tx: Db, token: string) {
     .where(eq(invitationProjectsTable.invitationId, row.id))
     .for("key share", { of: projectsTable });
   await tx.delete(invitationsTable).where(eq(invitationsTable.id, row.id));
-  return { role: row.role as Role, projectIds: projects.map(({ id }) => id) };
+  return {
+    role: row.role as Role,
+    createdBy: row.createdBy,
+    projectIds: projects.map(({ id }) => id),
+  };
 }

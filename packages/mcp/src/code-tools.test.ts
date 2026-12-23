@@ -454,6 +454,47 @@ export class AWorkflow {
     expect(textOf(forced)).toContain("effect-outside-step");
   });
 
+  it("warns, without refusing, when a commit opens a route that was guarded (test 14, D2)", async () => {
+    const controller = (guard: string) => `import { Controller, Post } from "@nestjs/common";
+
+@Controller()
+export class AppController {
+  @Post("/customers")
+${guard}  async create() {
+    return this.workflows.run(CreateCustomerWorkflow, {});
+  }
+}
+`;
+    const path = "apps/api/src/app.controller.ts";
+    const { client } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET ${REPO}/drafts/file`]: () =>
+        json({
+          content: controller(""),
+          encoding: "utf-8",
+          updatedAt: "t",
+          base: SHA,
+          baseSha: null,
+        }),
+      [`GET ${REPO}/file`]: () =>
+        json({ content: controller("  @ForKey()\n"), encoding: "utf-8", commit: HEAD, sha: "s" }),
+      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+    });
+    const answer = await client.callTool({
+      name: "commit_changes",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        message: "x",
+        paths: [path],
+        skipChecks: true,
+      },
+    });
+    expect(answer.isError).not.toBe(true);
+    expect(textOf(answer)).toContain("route-public");
+    expect(textOf(answer)).toContain("POST /customers");
+  });
+
   it("refuses to merge an error of the editor in a file the branch brings, not in the others", async () => {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),

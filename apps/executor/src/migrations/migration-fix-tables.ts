@@ -31,6 +31,45 @@ function edited(path: string, text: string, edit: Parameters<typeof editWorkflow
   return applyChanges(text, result.changes);
 }
 
+/** A named import of one module, as drizzle-kit and the tool write it: `import { a, b } from "m";`. */
+const NAMED_IMPORT = /^import \{([^}]*)\} from ("[^"]+");\n/gm;
+
+const namesOf = (list: string) =>
+  list
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+
+/** The file without its imports: what is left reads the names they bring. */
+const bodyOf = (text: string) => text.replace(NAMED_IMPORT, "");
+
+/**
+ * Puts the imports of the table file in step with what its code reads after a fix: a name a column
+ * put back needs, which the file had dropped (Dev's version imported it), is imported again, and a
+ * name only the column undone used goes, or the lint of the project fails on it. A name the file
+ * left unused before the fix stays, and so does a module it does not import from by name.
+ */
+function syncTableImports(before: string, text: string, previous: string | null): string {
+  const reads = (code: string, name: string) =>
+    new RegExp(String.raw`(?<![\w$.])${name}\b`).test(bodyOf(code));
+  const earlier = new Map<string, string[]>();
+  for (const [, list, module] of (previous ?? "").matchAll(new RegExp(NAMED_IMPORT.source, "gm"))) {
+    earlier.set(module!, namesOf(list!));
+  }
+  return text.replace(NAMED_IMPORT, (whole, list: string, module: string) => {
+    const listed = namesOf(list);
+    const names = new Set(listed);
+    for (const name of earlier.get(module) ?? []) if (reads(text, name)) names.add(name);
+    for (const name of listed) if (reads(before, name) && !reads(text, name)) names.delete(name);
+    if (names.size === listed.length && listed.every((name) => names.has(name))) return whole;
+    if (names.size === 0) return "";
+    const sorted = [...names].sort((a, b) => a.localeCompare(b));
+    const line = `import { ${sorted.join(", ")} } from ${module};\n`;
+    if (line.length <= 101) return line;
+    return `import {\n${sorted.map((name) => `  ${name},`).join("\n")}\n} from ${module};\n`;
+  });
+}
+
 /**
  * The text of a table file once the fixes of its tables are made. `previous` is the file as the
  * last version Dev ran had it, none when the file was not there: a column cannot be put back then.
@@ -59,7 +98,12 @@ export function fixTableFile(
     }
     const old = previous!.slice(before.found.at.from, before.found.at.to);
     text = `${text.slice(0, found.at.from)}${old}${text.slice(found.at.to)}`;
-    // The type it had may need an import the file dropped: the index says so.
+  }
+  text = syncTableImports(current, text, previous);
+  for (const fix of fixes) {
+    if (fix.action !== "undo") continue;
+    // The type it had may need an import that is not by name from a module the file knows: the
+    // index says so.
     if (readFile(path, text).problems.length > readFile(path, current).problems.length) {
       throw new FixRefused(
         `${fix.table}.${fix.column} cannot be put back: its old type is not imported`,
