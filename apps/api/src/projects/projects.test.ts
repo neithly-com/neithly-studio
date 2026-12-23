@@ -9423,6 +9423,23 @@ describe("the checks of a project", () => {
     expect(clean.body.drafts).toBeUndefined();
     expect(executor.checks.at(-1)).toEqual({ projectId: id, branch: "clean" });
   });
+
+  // Found by the MCP test of 2026-12-23: the commit formats what it writes, the checks of the
+  // drafts did not, and failed on a Markdown file with no final newline.
+  it("checks the drafts as the commit will write them", async () => {
+    const { id, head: commit } = await started();
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({ branch: "main", path: "NOTES.md", content: "# notes", base: commit, baseSha: null })
+      .expect(200);
+    await api()
+      .post(`/projects/${id}/repository/checks`)
+      .send({ branch: "main", drafts: true })
+      .expect(202);
+    expect(executor.checks.at(-1)!.drafts!.changes).toEqual([
+      { path: "NOTES.md", content: "# notes\n", encoding: "utf-8" },
+    ]);
+  });
 });
 
 describe("the Dev of a project", () => {
