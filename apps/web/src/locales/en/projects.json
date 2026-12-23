@@ -220,6 +220,7 @@
     "groupHint": "The home page sorts projects by group: an existing group, or a new one."
   },
   "applications": {
+    "removalAdmin": "Only an admin removes an application that Production deploys.",
     "count_one": "{{count, number}} application of {{max}} at most",
     "count_other": "{{count, number}} applications of {{max}} at most",
     "new": "New application",

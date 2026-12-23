@@ -86,7 +86,9 @@ nouveau avec votre hébergeur. Dev est le seul à suivre sa branche tout seul.
 
 Marquez-le comme **protégé**. Sa branche passe en lecture seule dans l'éditeur, et chaque action sur
 ses runs vous demande de taper son nom, comme le retrait d'une application. Seul un administrateur
-retire la protection, et lui seul change les adresses et la clé de Production.
+retire la protection ou change la branche d'un environnement protégé. Lui seul change les adresses,
+la clé et les applications connectées de Production, ou retire du projet une application qu'elle
+déploie.
 
 Quand l'adresse d'une application est déjà celle d'un autre environnement, les réglages le disent :
 les deux liraient les mêmes données.

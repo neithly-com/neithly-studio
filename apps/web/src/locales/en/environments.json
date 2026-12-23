@@ -119,7 +119,7 @@
     "titleHint": "Each connection is tested before saving.",
     "notConnected": "not connected: not tested",
     "noneConnected": "No application connected: nothing to test.",
-    "protectedAdmin": "Read only in the editor. Only an admin lifts the protection.",
+    "protectedAdmin": "Read only in the editor. Only an admin lifts the protection or changes its branch.",
     "productionAdmin": "Only an admin changes the addresses and the key of Production."
   },
   "test": {

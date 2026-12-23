@@ -1,5 +1,12 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { applicationsTable, type Db, projectsTable, repositoriesTable } from "@repo/db";
+import {
+  applicationsTable,
+  type Db,
+  deploymentsTable,
+  environmentsTable,
+  projectsTable,
+  repositoriesTable,
+} from "@repo/db";
 import { ExtensionStore } from "@repo/extensions/store";
 import {
   type Application,
@@ -380,7 +387,7 @@ export class ApplicationsService {
    * environment forgets its address and its key. One whose folder is there would come back at the
    * next read, without them: a 409. Without a repository, none has a folder.
    */
-  async remove(projectId: string, applicationId: string) {
+  async remove(projectId: string, applicationId: string, { isAdmin }: { isAdmin: boolean }) {
     const read = await this.read(projectId);
     const application = read.applications.find((candidate) => candidate.id === applicationId);
     if (!application)
@@ -395,6 +402,10 @@ export class ApplicationsService {
     // Dev no longer runs it since its folder went, and has nothing to deploy again.
     const [deleted] = await this.db.transaction(async (tx) => {
       await lockProject(tx, projectId);
+      // Removing it forgets its address and key in Production, which only an admin changes.
+      if (!isAdmin && (await deployedInProduction(tx, projectId, applicationId))) {
+        throw refuse.forbidden("admin_only", "Only an admin may do this");
+      }
       return tx
         .delete(applicationsTable)
         .where(
@@ -405,6 +416,21 @@ export class ApplicationsService {
     if (!deleted)
       throw refuse.notFound("no_such_application", "No such application in this project");
   }
+}
+
+async function deployedInProduction(tx: Tx, projectId: string, applicationId: string) {
+  const rows = await tx
+    .select({ id: environmentsTable.id })
+    .from(deploymentsTable)
+    .innerJoin(environmentsTable, eq(environmentsTable.id, deploymentsTable.environmentId))
+    .where(
+      and(
+        eq(environmentsTable.projectId, projectId),
+        eq(environmentsTable.slug, "production"),
+        eq(deploymentsTable.applicationId, applicationId),
+      ),
+    );
+  return rows.length > 0;
 }
 
 async function lockProject(tx: Tx, projectId: string) {

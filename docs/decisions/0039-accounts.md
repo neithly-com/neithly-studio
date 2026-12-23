@@ -34,8 +34,9 @@ is who, and what each may do.
     the three actions below;
   - an **admin** does all. The tool keeps one admin at least: a demotion or a removal that would
     leave none is refused (409), under a lock.
-- **What a developer does not do** (23 December 2026): delete a project, change the admin key or an
-  address of Production (a removal included), and take the protection of an environment away. They
+- **What a developer does not do** (23 December 2026): delete a project; change the admin key, an
+  address or a connected application of Production (a removal included, of the application too); take
+  the protection of an environment away, or change the branch it protects. They
   cannot be undone or they expose Production, and they are rare, so an admin is not bothered. The API
   refuses them (403 `admin_only`), whatever the screen shows. No new role, and no setting per action.
   Production is the environment whose identifier is `production`.

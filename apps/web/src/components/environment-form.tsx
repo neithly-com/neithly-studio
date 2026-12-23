@@ -160,6 +160,8 @@ export function EnvironmentForm({
   const isAdmin = useIsAdmin();
   // What only an admin changes of Production (ADR 0039): its addresses and its key.
   const frozen = !isAdmin && environment.slug === "production";
+  // The branch a protected environment holds is part of its protection.
+  const frozenBranch = !isAdmin && environment.protected;
   const [removing, setRemoving] = useState<string>();
   const locked = sending || !canWrite;
   const [failures, setFailures] =
@@ -497,7 +499,7 @@ export function EnvironmentForm({
                         ? t("form.branchMissing", { branch })
                         : undefined
                     }
-                    disabled={locked}
+                    disabled={locked || frozenBranch}
                     invalid={errors.branch !== undefined}
                     aria-describedby={canWrite ? `${id}-branch-description` : undefined}
                     onValueChange={(next) => {
@@ -509,6 +511,7 @@ export function EnvironmentForm({
                   <Input
                     id={`${id}-branch`}
                     value={branch}
+                    disabled={frozenBranch}
                     placeholder={byTool ? "dev" : "main"}
                     autoComplete="off"
                     spellCheck={false}

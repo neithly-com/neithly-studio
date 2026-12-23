@@ -85,7 +85,8 @@ only one that follows its branch by itself.
 
 Mark it as **protected**. Its branch becomes read-only in the editor, and each action on its runs
 asks you to type its name, as does removing an application from it. Only an admin takes the protection
-away, and only an admin changes the addresses and the key of Production.
+away or changes the branch of a protected environment. Only an admin changes the addresses, the key
+and the connected applications of Production, or removes from the project an application it deploys.
 
 When the address of an application is already that of another environment, the settings say so: both
 would read the same data.

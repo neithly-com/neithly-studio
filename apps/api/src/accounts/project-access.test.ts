@@ -684,4 +684,42 @@ describe("what only an admin does to a project", () => {
     expect((await save(admin, staging, { protected: false })).status).toBe(200);
     expect((await save(developer, staging, { protected: true })).status).toBe(200);
   });
+
+  it("lets an admin alone change the branch a protected environment holds", async () => {
+    const staging = await environment("staging", true);
+    for (const branch of ["elsewhere", "dev"]) {
+      const refused = await save(developer, staging, { branch });
+      expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+    }
+    expect((await save(admin, staging, { branch: "elsewhere" })).status).toBe(200);
+    expect((await save(developer, staging, { branch: "elsewhere" })).status).toBe(200);
+  });
+
+  it("lets an admin alone disconnect an application of Production", async () => {
+    const production = await environment("production");
+    const refused = await save(developer, production, {
+      deployments: [
+        {
+          application: production.web,
+          deployed: true,
+          url: "https://app.example.com",
+          connected: false,
+        },
+      ],
+    });
+    expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+  });
+
+  it("lets an admin alone remove an application that Production deploys", async () => {
+    const production = await environment("production");
+    const staging = await environment("staging");
+    const remove = (who: Person, application: string) =>
+      api().delete(`/projects/${shop}/applications/${application}`).set("Cookie", who.cookie);
+
+    const refused = await remove(developer, production.web);
+    expect([refused.status, refused.body.problem]).toEqual([403, "admin_only"]);
+    expect(await db.select().from(deploymentsTable)).toHaveLength(2);
+    expect((await remove(developer, staging.web)).status).toBe(204);
+    expect((await remove(admin, production.web)).status).toBe(204);
+  });
 });

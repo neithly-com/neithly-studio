@@ -486,13 +486,18 @@ export class ProjectsController {
   @HttpCode(204)
   @OnAProject("No such application in this project", "projectId", "applicationId")
   @ApiNoContentResponse({ description: "Removed: every environment forgets its address and key" })
+  @ApiForbiddenResponse({
+    description: "Only an admin removes an application that Production deploys",
+  })
   @ApiConflictResponse({
     description: "The default branch has its folder: delete the folder first",
   })
   async deleteApplication(
     @Param({ schema: applicationParams }) params: z.output<typeof applicationParams>,
+    @Req() request: SignedInRequest,
   ) {
-    await this.applications.remove(params.projectId, params.applicationId);
+    const isAdmin = !request.account || request.account.role === "admin";
+    await this.applications.remove(params.projectId, params.applicationId, { isAdmin });
   }
 
   @Delete(":projectId")

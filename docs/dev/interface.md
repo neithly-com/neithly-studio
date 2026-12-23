@@ -87,7 +87,8 @@ forms; this guide says how they look and respond.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
-  (`confirm-deletion.tsx` for what has a name to type). Every such dialog is built on
+  (`confirm-deletion.tsx` to delete, in two steps with its name; `typed-confirmation.tsx` for another
+  action on a protected place, one dialog with its name to type). Every such dialog is built on
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a

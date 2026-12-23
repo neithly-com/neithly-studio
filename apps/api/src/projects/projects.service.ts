@@ -189,22 +189,26 @@ function noManualDeployment(
 }
 
 /**
- * What only an admin does to an environment (ADR 0039): take its protection away, and change the
- * admin key or an address of Production, a removal included.
+ * What a developer may not do by saving an environment (ADR 0039): lift its protection or move the
+ * branch it protects, and in Production change an address, whether it is connected, or the key.
  */
 function asksAnAdmin(
-  before: { slug: string; protected: boolean },
-  addresses: Map<string, string>,
+  before: { slug: string; protected: boolean; branch: string | null },
+  rows: { applicationId: string; url: string; connected: boolean }[],
   body: z.output<typeof saveEnvironmentSchema>,
 ) {
-  if (before.protected && body.protected === false) return true;
+  if (before.protected) {
+    if (body.protected === false) return true;
+    if (body.branch !== undefined && body.branch !== before.branch) return true;
+  }
   if (before.slug !== "production") return false;
-  return (
-    body.key !== undefined ||
-    body.deployments.some(
-      (input) => addresses.get(input.application) !== (input.deployed ? input.url : undefined),
-    )
-  );
+  if (body.key !== undefined) return true;
+  const existing = new Map(rows.map((row) => [row.applicationId, row]));
+  return body.deployments.some((input) => {
+    const row = existing.get(input.application);
+    if (!input.deployed) return row !== undefined;
+    return row?.url !== input.url || row.connected !== (input.connected ?? true);
+  });
 }
 
 /**
@@ -605,12 +609,11 @@ export class ProjectsService {
         }
         noManualDeployment(before, body.deployments, body.key);
         if (!isAdmin) {
-          const addresses = await tx
+          const rows = await tx
             .select()
             .from(deploymentsTable)
             .where(eq(deploymentsTable.environmentId, environmentId));
-          const urls = new Map(addresses.map((row) => [row.applicationId, row.url]));
-          if (asksAnAdmin(before, urls, body)) {
+          if (asksAnAdmin(before, rows, body)) {
             throw refuse.forbidden("admin_only", "Only an admin may do this");
           }
         }

@@ -989,10 +989,20 @@ describe("what a protected environment and Production ask", () => {
     await expect
       .element(screen.getByRole("switch", { name: "API principale : Déployée dans Production" }))
       .toBeDisabled();
+    await expect
+      .element(screen.getByRole("switch", { name: /API principale.*Connectée/ }))
+      .toBeDisabled();
     await expect.element(screen.getByRole("switch", { name: "Protégé" })).toBeDisabled();
     await expect
       .element(screen.getByRole("button", { name: "Remplacer la clé de l'environnement" }))
       .toBeDisabled();
+  });
+
+  it("leaves the branch of a protected environment to an admin", async () => {
+    asDeveloper();
+    const screen = await renderApp(settingsOf(staging));
+
+    await expect.element(screen.getByLabelText("Branche du dépôt")).toBeDisabled();
   });
 
   it("says that an address is already that of another environment", async () => {

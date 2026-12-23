@@ -54,7 +54,7 @@ describe("the document of the routes of the projects", () => {
       readApplications: ["200", "400", "404"],
       createApplication: ["201", "400", "404", "409", "503"],
       renameApplication: ["200", "400", "404", "409"],
-      deleteApplication: ["204", "400", "404", "409"],
+      deleteApplication: ["204", "400", "403", "404", "409"],
       saveEnvironment: ["200", "400", "403", "404", "409", "503"],
       testConnection: ["200", "400", "404"],
       readEnvironmentMeta: relayed,

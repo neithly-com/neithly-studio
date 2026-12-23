@@ -133,8 +133,8 @@
     "titleHint": "Chaque connexion est testée avant d'enregistrer.",
     "notConnected": "non connectée : pas testée",
     "noneConnected": "Aucune application connectée : rien à tester.",
-    "protectedAdmin": "Lecture seule dans l'éditeur. Seul un Admin retire la protection.",
-    "productionAdmin": "Seul un Admin change les adresses et la clé de Production."
+    "protectedAdmin": "Lecture seule dans l'éditeur. Seul un administrateur retire la protection ou change sa branche.",
+    "productionAdmin": "Seul un administrateur change les adresses et la clé de Production."
   },
   "test": {
     "up": "Répond · révision {{revision}} · {{ms}} ms",

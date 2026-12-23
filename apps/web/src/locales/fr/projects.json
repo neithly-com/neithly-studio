@@ -228,6 +228,7 @@
     "groupHint": "L'accueil range les projets par groupe : un groupe existant, ou un nouveau."
   },
   "applications": {
+    "removalAdmin": "Seul un administrateur retire une application déployée en Production.",
     "count_one": "{{count, number}} application sur {{max}} au plus",
     "count_many": "{{count, number}} applications sur {{max}} au plus",
     "count_other": "{{count, number}} applications sur {{max}} au plus",

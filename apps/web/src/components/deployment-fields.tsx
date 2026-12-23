@@ -494,7 +494,7 @@ export function DeploymentFields({
               value.connected ? t("deployment.connectedHint") : t("deployment.notConnectedHint")
             }
             checked={value.connected}
-            disabled={disabled}
+            disabled={disabled || frozen}
             onCheckedChange={(connected) => onChange({ ...value, connected })}
           />
           <Field data-invalid={errors.url !== undefined}>

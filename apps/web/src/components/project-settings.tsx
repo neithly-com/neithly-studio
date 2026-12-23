@@ -35,8 +35,7 @@ import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
 import { projectImageUrl } from "#src/lib/project-images";
-import { useIsAdmin } from "#src/lib/rights";
-import { useCanWrite } from "#src/lib/rights";
+import { useCanWrite, useIsAdmin } from "#src/lib/rights";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
 export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
