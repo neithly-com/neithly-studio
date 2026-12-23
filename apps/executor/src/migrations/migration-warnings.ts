@@ -17,6 +17,8 @@ export const MIGRATION_WARNING_KINDS = [
   "add_check",
   "add_unique",
   "rows_rewritten",
+  /** A migration both branches have, whose text the merge changes: the target may have applied it. */
+  "migration_rewritten",
 ] as const;
 
 export type MigrationWarningKind = (typeof MIGRATION_WARNING_KINDS)[number];
@@ -195,6 +197,8 @@ const SAID: Record<MigrationWarningKind, (table: string, constraint?: string) =>
   add_unique: (table) => `made unique, which fails when two rows of "${table}" share a value`,
   rows_rewritten: (table) =>
     `values written to the rows of "${table}" that are there: other environments run it on their own rows`,
+  migration_rewritten: () =>
+    "rewritten after it may have been applied: a database made new later replays this text, not the one Dev ran",
 };
 
 /** The lines of the step's output that say them. */

@@ -3094,14 +3094,28 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         input.sourceCommit === undefined
           ? await this.unwrittenIn(projectId, repository, compared)
           : undefined;
+      const { rewrittenMigrations, ...shown } = compared;
       return {
-        ...compared,
+        ...shown,
         ...(unwritten && { unwritten }),
-        migrations: compared.migrations.map(({ path, sql }) =>
-          sql === null
-            ? { path, warnings: [], unread: true as const }
-            : { path, warnings: migrationWarnings(path, sql) },
-        ),
+        migrations: [
+          ...compared.migrations.map(({ path, sql }) =>
+            sql === null
+              ? { path, warnings: [], unread: true as const }
+              : { path, warnings: migrationWarnings(path, sql) },
+          ),
+          // The name of the folder stands in the `table` of the warning.
+          ...rewrittenMigrations.map((path) => ({
+            path,
+            warnings: [
+              {
+                kind: "migration_rewritten" as const,
+                path,
+                table: path.split("/").at(-2) ?? path,
+              },
+            ],
+          })),
+        ],
       };
     });
   }
