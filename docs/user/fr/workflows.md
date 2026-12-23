@@ -133,8 +133,9 @@ champ mal écrit n'est jamais perdu sans rien dire. Une route qui reçoit plus q
 webhook d'un autre service, écrit son corps avec `z.looseObject` dans le code. Quand la base ne
 répond pas, ou reste occupée par d'autres demandes après plusieurs essais, la route répond 503.
 
-Une étape à plusieurs essais est retentée quand elle échoue, sauf un appel HTTP qui a reçu un 404 ou
-un 422 : l’essai suivant aurait la même réponse.
+Une étape à plusieurs essais est retentée quand elle échoue. Un appel HTTP n’est retenté que si le
+service est en panne ou ne répond pas à temps (un 5xx, une panne réseau, 408, 425 ou 429) : tout
+autre refus, comme un 404 ou un 422, aurait la même réponse.
 
 ## Ce qui arrête une boucle sans fin
 

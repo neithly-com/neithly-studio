@@ -153,6 +153,12 @@ export function shownUrl(url: string): string {
   }
 }
 
+/** The refusals that say « not now »: the only ones another attempt may get past. */
+const NOT_NOW = new Set([408, 425, 429]);
+
+/** A request the service refuses, which it would refuse again. A server failure is not one. */
+const refusedForGood = (status: number) => status >= 400 && status < 500 && !NOT_NOW.has(status);
+
 /** A call of a step: a status that is no success is a failure, for its retries. */
 /** Inside a step: its idempotency key, unless `info` is given. */
 export async function httpRequest(
@@ -192,10 +198,7 @@ export async function httpRequest(
     // What the service says is the reason of the failure.
     const answer = await answerStart(response);
     const message = `${answered}${answer ? `: ${answer}` : ""}`;
-    // What is not found, or cannot be processed, will not be at the next attempt either.
-    throw response.status === 404 || response.status === 422
-      ? new FinalError(message)
-      : new Error(message);
+    throw refusedForGood(response.status) ? new FinalError(message) : new Error(message);
   }
   const text = await successText(
     response,

@@ -338,11 +338,16 @@ describe("httpRequest", () => {
   });
 
   it.each([
+    [400, true],
+    [401, true],
     [404, true],
+    [409, true],
     [422, true],
-    [400, false],
+    [408, false],
+    [425, false],
     [429, false],
     [500, false],
+    [503, false],
   ])("says of a %s whether trying again is useless: %s", async (status, final) => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("no", { status }));
 

@@ -123,8 +123,9 @@ mistyped field is never dropped without a word. A route that receives more than 
 webhook of another service, writes its body with `z.looseObject` in the code. When the database is
 away, or still busy with other requests after several tries, a route answers 503.
 
-A step with several attempts is tried again when it fails, but an HTTP call answered 404 or 422 is
-not: the next attempt would get the same answer.
+A step with several attempts is tried again when it fails. An HTTP call is tried again only when the
+service is down or does not answer in time (a 5xx, a network failure, 408, 425 or 429): any other
+refusal, such as 404 or 422, would get the same answer.
 
 ## What stops a loop without end
 
