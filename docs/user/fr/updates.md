@@ -87,8 +87,10 @@ Sans Compose, `backups` est le dossier que vous avez donné à l'updater, comme
 Une copie va avec la version qui l'a faite. Après une mise à jour ratée, la version précédente tourne
 déjà. Après une mise à jour réussie, revenez d'abord à la version précédente : avec Compose, mettez son
 étiquette, comme `v2026.12.20`, dans `image:` de l'outil, puis lancez
-`docker compose up --no-start neithly-studio` avant les commandes ci-dessus. `dev` et `staging` n'ont
-pas d'étiquette pour une version antérieure : construisez l'image depuis son commit.
+`docker compose up --no-start neithly-studio` avant les commandes ci-dessus. Sans Compose, lancez
+`docker rm -f neithly-studio`, puis votre commande `docker run` avec cette étiquette, écrite
+`docker create` et sans `-d`. `dev` et `staging` n'ont pas d'étiquette pour une version antérieure :
+construisez l'image depuis son commit.
 
 ## Vous veniez de No-code platform
 

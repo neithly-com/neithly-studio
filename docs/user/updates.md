@@ -82,8 +82,10 @@ folder you gave the updater, such as `/srv/neithly-studio-backups`.
 A copy goes with the version that made it. After an update that failed, the previous version already
 runs again. After one that went through, go back to the previous version first: with Compose, put its
 tag, such as `v2026.12.20`, in the `image:` of the tool, then run
-`docker compose up --no-start neithly-studio` before the commands above. `dev` and `staging` have no
-tag for an earlier version: build the image from its commit.
+`docker compose up --no-start neithly-studio` before the commands above. Without Compose, run
+`docker rm -f neithly-studio`, then your `docker run` command with that tag, written `docker create`
+and without `-d`. `dev` and `staging` have no tag for an earlier version: build the image from its
+commit.
 
 ## Coming from No-code platform
 
