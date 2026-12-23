@@ -222,7 +222,6 @@ const listOf = <Item>(value: Item | readonly Item[] | undefined) =>
 const durationOf = (runs: { createdAt: unknown; finishedAt: unknown }) =>
   sql<number>`(extract(epoch from coalesce(${runs.finishedAt}, now()) - ${runs.createdAt}) * 1000)`;
 
-/** The conditions of a filter on wf.runs, but those of the dimension a facet counts by. */
 /** A string of the text of a jsonb, its quotes apart. */
 const CHARS = `(?:[^"\\\\]|\\\\.)*`;
 /** A key that says a secret, with its colon. */
@@ -239,7 +238,7 @@ function searchedInput(input: unknown) {
   text = replaced(text, `(${SECRET_KEY})[{\\[].*$`, `\\1"${MASK}"`);
   text = replaced(text, `(${SECRET_KEY})("${CHARS}"|[^",{}\\[\\]]+)`, `\\1"${MASK}"`);
   // An address without its credentials, its query and its fragment.
-  text = replaced(text, `("https?://)[^"/?#\\\\]*@`, "\\1");
+  text = replaced(text, `("https?://)(?:[^"/?#\\\\]|\\\\.)*@`, "\\1");
   return replaced(text, `("https?://[^"?#]*)[?#]${CHARS}"`, `\\1"`);
 }
 
@@ -249,6 +248,7 @@ function searchedInput(input: unknown) {
  */
 const shownInput = (stored: unknown) => masked(readable(stored)) as Json;
 
+/** The conditions of a filter on wf.runs, but those of the dimension a facet counts by. */
 function conditionsOf(filter: RunConditions, but?: "workflow" | "status" | "version") {
   const conditions: SQL[] = [];
   const workflows = listOf(filter.workflow);

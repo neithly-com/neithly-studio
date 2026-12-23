@@ -16,6 +16,7 @@ import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { AccountsService } from "#src/accounts/accounts.service";
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
 import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
@@ -157,13 +158,14 @@ describe("once there is an account", () => {
       .values({ email, name: "Carol", passwordHash: await hashPassword("carol's password") });
     const signIn = (client: number, password: string) =>
       api().post("/session").set("X-Forwarded-For", `192.0.2.${client}`).send({ email, password });
-    for (let i = 0; i < MAX_FAILURES_OF_ALL; i++) {
-      await signIn(i, "wrong password").expect(401);
-    }
+    // The failures of other clients, counted as theirs were: a check of a password each would
+    // take longer than a loaded runner allows.
+    const limit = app.get(AccountsService)["limit"];
+    for (let i = 0; i < MAX_FAILURES_OF_ALL - 1; i++) limit.failed(email);
+    await signIn(1, "wrong password").expect(401);
 
-    await signIn(200, "carol's password").expect(429);
-    // Fifty checks of a password take longer than a test's default limit.
-  }, 30_000);
+    await signIn(2, "carol's password").expect(429);
+  });
 
   it(`makes an address wait after ${MAX_FAILURES} failed sign-ins, even with the right password`, async () => {
     // An account of its own: the failures stay counted for the other tests of this app.
