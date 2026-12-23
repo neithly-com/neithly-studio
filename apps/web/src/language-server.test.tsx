@@ -517,6 +517,13 @@ describe("the language server in the editor", () => {
     );
     const screen = await renderApp(page);
     await expect.element(screen.getByText("Ln 1, Col 1")).toBeVisible();
+    // Away from the error, so that going to it shows.
+    await userEvent.click(document.querySelector(".cm-content")!);
+    await userEvent.keyboard("{Control>}{End}{/Control}");
+    await expect.element(screen.getByText("Ln 1, Col 1")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /^Alertes et erreurs : 1 erreur, 1 alerte$/ }))
+      .toBeVisible();
 
     const list = await openProblems(screen);
     await expect.element(list.getByRole("region", { name: PATH })).toBeVisible();
