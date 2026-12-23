@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { guideLink } from "#src/components/guide/guide";
-import { marked, searchGuide, type Section, snippetOf } from "#src/components/guide/guide-search";
+import { placeOf } from "#src/components/guide/guide-pages";
+import { marked, searchByPage, type Section, snippetOf } from "#src/components/guide/guide-search";
 import { DialogShell } from "#src/components/ui/dialog";
 import { menuItem } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
@@ -49,12 +50,12 @@ function Results({ close }: { close: () => void }) {
   const { t, i18n } = useTranslation("shell");
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const results = searchGuide(query, i18n.language);
+  const { total, pages, groups } = searchByPage(query, i18n.language);
   return (
     <Autocomplete.Root
       open
       inline
-      items={results}
+      items={groups}
       filter={null}
       autoHighlight="always"
       keepHighlight
@@ -74,30 +75,56 @@ function Results({ close }: { close: () => void }) {
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
-        {query.trim() !== "" && results.length === 0 && (
+        {query.trim() !== "" && total === 0 && (
           <p role="status" className="px-4 py-6 text-sm text-muted-foreground">
             {t("help.search.none")}
           </p>
         )}
+        {total > 0 && (
+          <p role="status" className="px-4 py-1 text-xs text-muted-foreground">
+            {t("help.search.found", {
+              count: total,
+              pages,
+              ...(pages === 1 ? { context: "one" } : {}),
+            })}
+          </p>
+        )}
         <Autocomplete.List>
-          {(section: Section) => (
-            <Autocomplete.Item
-              key={`${section.page}#${section.anchor ?? ""}`}
-              value={section}
-              onClick={() => {
-                close();
-                void navigate(guideLink(section.page, section.anchor));
-              }}
-              className={cn(menuItem, "mx-1 block px-3 py-2 text-sm")}
-            >
-              <span className="block truncate font-medium">
-                <Marked text={section.title} query={query} />
-              </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {section.title === section.pageTitle ? "" : `${section.pageTitle} · `}
-                <Marked text={snippetOf(section.text, query)} query={query} />
-              </span>
-            </Autocomplete.Item>
+          {(group: (typeof groups)[number]) => (
+            <Autocomplete.Group key={group.page} items={group.items}>
+              <Autocomplete.GroupLabel className="flex items-center gap-2 px-4 pt-2 pb-1 text-sm font-semibold">
+                <span className="rounded border px-1.5 text-[0.65rem] font-normal text-muted-foreground">
+                  {t(`help.parts.${placeOf(group.page).part}`)}
+                </span>
+                <span className="truncate">
+                  <Marked text={group.title} query={query} />
+                </span>
+              </Autocomplete.GroupLabel>
+              <Autocomplete.Collection>
+                {(section: Section) => (
+                  <Autocomplete.Item
+                    key={`${section.page}#${section.anchor ?? ""}`}
+                    value={section}
+                    onClick={() => {
+                      close();
+                      void navigate(guideLink(section.page, section.anchor));
+                    }}
+                    className={cn(menuItem, "mx-1 block px-3 py-1.5 text-sm")}
+                  >
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {section.anchor ? (
+                        <Marked text={section.title} query={query} />
+                      ) : (
+                        t("help.search.top")
+                      )}
+                    </span>
+                    <span className="line-clamp-2 text-[0.8125rem]">
+                      <Marked text={snippetOf(section.text, query)} query={query} />
+                    </span>
+                  </Autocomplete.Item>
+                )}
+              </Autocomplete.Collection>
+            </Autocomplete.Group>
           )}
         </Autocomplete.List>
       </div>

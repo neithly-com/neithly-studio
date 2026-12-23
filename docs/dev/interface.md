@@ -13,6 +13,11 @@ forms; this guide says how they look and respond.
 - The user guide is read as a documentation site: its contents and search at the left (a drawer on a
   phone), the page in the 720 px column, its sections at the right, previous and next under it
   (`components/guide/`).
+- The contents of the guide have a tab per part (Documentation, Guides, Reference) above the search.
+  A part is cut into groups with an icon, folded but the one of the page read; their pages hang from
+  a hairline, the one read with a bar in the accent colour. The reference has no group: each page has
+  its icon. A long title wraps. The search lists what it finds page by page, with the part of each
+  page, two lines of each passage, and how many there are.
 - A list page has three rows, each aligned on one grid: the title, the search (it takes the free
   width) and the views; then the filters, as chips, as on the runs page; then the data (table,
   cards or anything else). The runs page is the model, and `ListHead` and `SearchField`

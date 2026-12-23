@@ -98,7 +98,7 @@ describe("the guide as a documentation site (R13)", () => {
     await expect
       .element(contents.getByRole("link", { name: "Accueil" }))
       .not.toHaveAttribute("aria-current");
-    await expect.element(contents.getByText("Faire tourner")).toBeVisible();
+    await contents.getByRole("button", { name: "Aller plus loin" }).click();
     await contents.getByRole("link", { name: "Comment marchent les versions" }).click();
     expect(screen.router.state.location.pathname).toBe("/help/versions");
   });
@@ -117,7 +117,10 @@ describe("the guide as a documentation site (R13)", () => {
 
     await screen.getByRole("button", { name: "Rechercher dans le guide" }).click();
     await screen.getByRole("combobox", { name: "Rechercher dans le guide" }).fill("fusionner des");
-    await screen.getByRole("option", { name: /^Fusionner des branches Commiter/ }).click();
+    await screen
+      .getByRole("group", { name: /Commiter/ })
+      .getByRole("option", { name: /^Fusionner des branches/ })
+      .click();
 
     expect(screen.router.state.location.hash).toBe("merge-branches");
   });
@@ -141,6 +144,7 @@ describe("the guide as a documentation site (R13)", () => {
     const screen = await renderApp("/help/runs");
 
     await screen.getByRole("button", { name: "Sommaire du guide" }).click();
+    await screen.getByRole("button", { name: "Démarrer" }).click();
     await screen.getByRole("link", { name: "Installation" }).click();
 
     expect(screen.router.state.location.pathname).toBe("/help/installation");
@@ -166,5 +170,33 @@ describe("the guide as a documentation site (R13)", () => {
     await sections.getByRole("link", { name: "3. Commiter" }).click();
 
     expect(screen.router.state.location.hash).toBe("3-commit");
+  });
+
+  it("has a tab per part, and unfolds the group of the page read", async () => {
+    const screen = await renderApp("/help/guides/retry-a-step");
+
+    const contents = screen.getByRole("navigation", { name: "Sommaire du guide" });
+    await expect
+      .element(contents.getByRole("tab", { name: "Guides" }))
+      .toHaveAttribute("aria-selected", "true");
+    await expect
+      .element(contents.getByRole("button", { name: "Workflows" }))
+      .toHaveAttribute("aria-expanded", "true");
+    await contents.getByRole("tab", { name: "Référence" }).click();
+    await contents.getByRole("link", { name: "Les commandes" }).click();
+
+    expect(screen.router.state.location.pathname).toBe("/help/reference/commands");
+  });
+
+  it("groups what is found by page, and says how much there is", async () => {
+    const screen = await renderApp("/help");
+
+    await screen.getByRole("button", { name: "Rechercher dans le guide" }).click();
+    await screen.getByRole("combobox", { name: "Rechercher dans le guide" }).fill("pare-feu");
+
+    await expect
+      .element(screen.getByRole("status").filter({ hasText: "passage" }))
+      .toHaveTextContent("1 passage dans 1 page");
+    await expect.element(screen.getByRole("group", { name: /Environnements/ })).toBeVisible();
   });
 });

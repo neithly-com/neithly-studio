@@ -186,13 +186,29 @@
       "start": "Get started",
       "build": "Build",
       "run": "Run",
-      "more": "Go further"
+      "more": "Go further",
+      "guideStart": "Get started",
+      "guideWorkflows": "Workflows",
+      "guideData": "Routes and data",
+      "guideProduction": "In production",
+      "guideExtend": "Extend"
     },
     "search": {
       "button": "Search…",
       "label": "Search the guide",
       "placeholder": "Search the guide…",
-      "none": "No section of the guide holds these words."
+      "none": "No section of the guide holds these words.",
+      "top": "Top of the page",
+      "found_one": "{{count}} passage in {{pages}} page",
+      "found_other": "{{count}} passages in {{pages}} pages",
+      "found_one_one": "{{count}} passage in {{pages}} page",
+      "found_one_other": "{{count}} passages in {{pages}} page"
+    },
+    "parts": {
+      "label": "Parts of the guide",
+      "docs": "Documentation",
+      "guides": "Guides",
+      "reference": "Reference"
     }
   },
   "account": {

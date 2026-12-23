@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   anchorOf,
-  guideLinks,
+  guideLinksFrom,
   guidePage,
   headingLevelsOf,
   linksOf,
@@ -53,9 +53,10 @@ describe("the user guide", () => {
       for (const language of LANGUAGE_CODES) {
         for (const href of linksOf(page, language)) {
           if (/^(https?:|mailto:)/.test(href)) continue;
-          const link = guideLinks(href);
+          const link = guideLinksFrom(page)(href);
           expect(link, `${language}/${page}: ${href}`).toBeDefined();
-          const [target, section] = href.replace(/\.md/, "").split("#");
+          const [path, section] = href.replace(/\.md/, "").split("#");
+          const target = new URL(path!, `https://guide/${page}`).pathname.slice(1);
           if (section !== undefined) {
             expect(sectionsOf(target as GuidePage), `${language}/${page}: ${href}`).toContain(
               section,

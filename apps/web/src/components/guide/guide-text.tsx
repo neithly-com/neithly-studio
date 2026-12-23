@@ -2,16 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  groupOf,
-  guideLink,
-  guideLinks,
-  guidePage,
-  neighboursOf,
-} from "#src/components/guide/guide";
+import { guideLink, guideLinksFrom, guidePage, neighboursOf } from "#src/components/guide/guide";
 import { GuideDrawer } from "#src/components/guide/guide-drawer";
 import { GuideNav } from "#src/components/guide/guide-nav";
-import { type GuidePage } from "#src/components/guide/guide-pages";
+import { type GuidePage, placeOf } from "#src/components/guide/guide-pages";
 import { plain } from "#src/components/guide/guide-search";
 import { GuideSearchDialog } from "#src/components/guide/guide-search-dialog";
 import { GuideToc, type Heading } from "#src/components/guide/guide-toc";
@@ -43,9 +37,10 @@ export function GuideText({ page, language }: { page: GuidePage; language: strin
       ? [{ id: ids[at++] ?? "", level: block.level, text: plain(block.text) }]
       : [],
   );
-  const group = groupOf(page);
+  const { part, group } = placeOf(page);
   const crumbs: Crumb[] = [
     { label: t("help.title"), ...(page === "README" ? {} : { link: guideLink() }) },
+    ...(part === "docs" ? [] : [{ label: t(`help.parts.${part}`) }]),
     ...(group ? [{ label: t(`help.groups.${group}`) }] : []),
     ...(page === "README" ? [] : [{ label: title }]),
   ];
@@ -71,14 +66,14 @@ export function GuideText({ page, language }: { page: GuidePage; language: strin
       />
       <div className="flex items-start">
         {wide && (
-          <div className="sticky top-(--header-h) h-[calc(100dvh-var(--header-h))] w-62 shrink-0 overflow-y-auto border-r p-3">
+          <div className="sticky top-(--header-h) h-[calc(100dvh-var(--header-h))] w-62 shrink-0 overflow-y-auto border-r bg-sidebar p-3 text-sidebar-foreground">
             <GuideNav page={page} onSearch={openSearch} />
           </div>
         )}
         <div className="@container/page min-w-0 flex-1 p-4 md:p-6">
           <article className="mx-auto flex w-full max-w-[45rem] flex-col gap-4">
             <PageHeading>{title}</PageHeading>
-            <Markdown source={body} level={1} links={guideLinks} ids={ids} guide />
+            <Markdown source={body} level={1} links={guideLinksFrom(page)} ids={ids} guide />
             <div className="mt-6 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               {previous && neighbour(previous, t("help.previous"))}
               {next && neighbour(next, t("help.next"), true)}
