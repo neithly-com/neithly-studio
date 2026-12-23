@@ -9111,6 +9111,91 @@ describe("the checks of a project", () => {
     expect(asked.mock.calls.length).toBe(before);
   });
 
+  it("tries the pending migrations on Dev's rows and sends the fixes chosen, unless another environment may have them (H4)", async () => {
+    const { id } = await started();
+    const pending = ["20261223100000_customers"];
+    const file = `packages/db/migrations/${pending[0]}/migration.sql`;
+    const trial = {
+      pending,
+      trial: {
+        state: "blocked" as const,
+        blockers: [
+          {
+            kind: "required" as const,
+            migration: file,
+            table: "clients",
+            column: "phone",
+            type: "text",
+            tableRows: 50,
+            rows: 50,
+          },
+        ],
+      },
+    };
+    const asked = vi.spyOn(executor, "startMigrations");
+    onTestFinished(() => asked.mockRestore());
+    const tried = () =>
+      api().get(`/projects/${id}/repository/migrations/trial`).query({ branch: "dev" });
+    const fix = (status: number) =>
+      api()
+        .post(`/projects/${id}/repository/migrations`)
+        .send({
+          branch: "dev",
+          fix: {
+            fixes: [{ table: "clients", column: "phone", action: "value", value: "unknown" }],
+          },
+        })
+        .expect(status);
+
+    // Nothing pending, nor a branch that is not there: nothing to try.
+    expect((await tried().expect(200)).body).toEqual({
+      pending: [],
+      heldBy: null,
+      trial: { state: "none" },
+    });
+    executor.trials.set(id, trial);
+    expect((await tried().expect(200)).body).toEqual({ ...trial, heldBy: null });
+
+    await fix(202);
+    expect(asked).toHaveBeenLastCalledWith(
+      id,
+      expect.objectContaining({
+        branch: "dev",
+        fix: {
+          message: expect.stringContaining("clients.phone: rows there take a value"),
+          fixes: [{ table: "clients", column: "phone", action: "value", value: "unknown" }],
+          undoAll: false,
+        },
+      }),
+    );
+
+    // A value that is not a string is refused before anything is asked of the executor.
+    const before = asked.mock.calls.length;
+    await api()
+      .post(`/projects/${id}/repository/migrations`)
+      .send({
+        branch: "dev",
+        fix: { fixes: [{ table: "clients", column: "phone", action: "value" }] },
+      })
+      .expect(400);
+    // Staging has its branch with a pending migration: it may have applied it, so no fix.
+    await api()
+      .post(`/projects/${id}/repository/branches`)
+      .send({ name: "staging", from: "main" })
+      .expect(201);
+    const { head } = await executor.status(id, { branch: "staging", paths: [] });
+    await executor.commit(id, {
+      branch: "staging",
+      parent: head,
+      message: "chore: migration",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [{ path: file, content: "-- customers\n" }],
+    });
+    expect((await tried().expect(200)).body.heldBy).toBe("Staging");
+    expect((await fix(409)).body).toMatchObject({ problem: "migrations_elsewhere" });
+    expect(asked.mock.calls.length).toBe(before);
+  });
+
   it("lists what a migration it committed may do to the rows there (test of 2026-12-14, J33)", async () => {
     const { id } = await started();
     const job = await executor.startMigrations(id, {

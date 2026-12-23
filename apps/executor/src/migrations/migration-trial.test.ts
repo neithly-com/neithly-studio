@@ -1,21 +1,12 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 
-import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import type { Migration } from "#src/migrations/migration-replay";
 import { tryMigrations } from "#src/migrations/migration-trial";
+import { addressOf, inTrialDatabase } from "#src/migrations/trial-database";
 
 // The trial of the migrations Dev has not applied, on rows that are there (ADR 0086): test-plan
 // docs/test-plan/migrations.md, « Fix the migration ». Run in the Postgres of docker/compose.yaml.
-
-const DATABASE_URL = process.env.DEV_DATABASE_URL;
-
-function backends() {
-  if (!DATABASE_URL) {
-    throw new DevUnavailable("These tests need DEV_DATABASE_URL: run pnpm bootstrap");
-  }
-  return new DevBackends(DATABASE_URL, undefined);
-}
 
 const migration = (name: string, ...statements: string[]): Migration => ({
   path: `packages/db/migrations/${name}/migration.sql`,
@@ -24,7 +15,7 @@ const migration = (name: string, ...statements: string[]): Migration => ({
 
 /** A database with a few tables and rows, as Dev's is once its earlier migrations ran. */
 const withRows = <T>(work: (client: pg.Client) => Promise<T>) =>
-  backends().scratch(60_000, async (client) => {
+  inTrialDatabase(async (client) => {
     await client.query(`
       CREATE TABLE clients (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text);
       INSERT INTO clients (name) SELECT 'c' || n FROM generate_series(1, 5) n;
@@ -240,10 +231,7 @@ describe("the trial of the migrations Dev has not applied", { timeout: 60_000 },
 
   it("gives up on a table that stays locked, and leaves the lock alone", async () => {
     await withRows(async (client) => {
-      const { connectionParameters } = client as pg.Client & {
-        connectionParameters: pg.ConnectionConfig;
-      };
-      const holder = new (client.constructor as typeof pg.Client)({ ...connectionParameters });
+      const holder = new (client.constructor as typeof pg.Client)(addressOf(client));
       await holder.connect();
       try {
         await holder.query("BEGIN");

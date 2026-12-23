@@ -1,14 +1,13 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 
-import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { FixRefused, fixStatements, literal } from "#src/migrations/migration-fix";
 import type { Migration } from "#src/migrations/migration-replay";
 import { type Blocker, tryMigrations } from "#src/migrations/migration-trial";
+import { inTrialDatabase } from "#src/migrations/trial-database";
 
 // The fixes written into the SQL of a migration (ADR 0086), and the trial that accepts it after.
 
-const DATABASE_URL = process.env.DEV_DATABASE_URL;
 const FILE = "packages/db/migrations/20261201_change/migration.sql";
 const BREAK = "\n--> statement-breakpoint\n";
 
@@ -24,9 +23,8 @@ const blocker = (kind: "required" | "reference", table: string, column: string, 
     { column: string }
   >;
 
-const withRows = <T>(work: (client: pg.Client) => Promise<T>) => {
-  if (!DATABASE_URL) throw new DevUnavailable("These tests need DEV_DATABASE_URL");
-  return new DevBackends(DATABASE_URL, undefined).scratch(60_000, async (client) => {
+const withRows = <T>(work: (client: pg.Client) => Promise<T>) =>
+  inTrialDatabase(async (client) => {
     await client.query(`
       CREATE TABLE clients (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
       INSERT INTO clients DEFAULT VALUES;
@@ -35,7 +33,6 @@ const withRows = <T>(work: (client: pg.Client) => Promise<T>) => {
       INSERT INTO orders (client_id) VALUES (gen_random_uuid()), ((SELECT id FROM clients LIMIT 1));`);
     return work(client);
   });
-};
 
 describe("the value of a column, typed for its type", () => {
   it.each([
