@@ -46,7 +46,7 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 ## Modifier ou retirer un module
 
 - **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
-- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un chemin qu'un autre module a déjà est refusé. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
+- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un chemin qu'un autre module a déjà est refusé. Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l’appelant est celui que le proxy nomme dans `X-Forwarded-For`. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom. Avant cela, la fenêtre liste les étapes qui l’appellent encore, avec leurs fichiers : changez-les, sinon la branche ne passe plus ses vérifications.
 
 ## Mettre à jour ou désinstaller une extension
