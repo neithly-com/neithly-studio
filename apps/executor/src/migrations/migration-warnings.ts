@@ -159,6 +159,24 @@ export function migrationWarnings(path: string, sql: string): MigrationWarning[]
   return [...warnings.values()];
 }
 
+/**
+ * A statement that removes the schema of the workflow engine, or a table in it, as drizzle-kit
+ * writes it (quoted, one table a statement): a hand-written variant may go unseen.
+ */
+const ENGINE_DROP = /^DROP (?:SCHEMA (?:IF EXISTS )?"wf"|TABLE (?:IF EXISTS )?"wf"\.)/i;
+
+/**
+ * The statements of a migration the tool wrote that remove the workflow engine (its runs, its
+ * registry, its events). A `schema.ts` that stops exporting `@repo/workflow/tables` makes
+ * drizzle-kit write them, whoever changed it: a push from Git, a merge, a file taken away. The
+ * tool never commits those of its own accord (the owner's decision of 2026-12-23): a person who
+ * means to remove the engine writes that migration with drizzle-kit on their machine and commits
+ * it with the schema, so that the tool has nothing left to write.
+ */
+export function engineDrops(sql: string) {
+  return statementsOf(sql).filter((statement) => ENGINE_DROP.test(statement));
+}
+
 /** What a warning says in the output of the step, in English as the rest of it. */
 const SAID: Record<MigrationWarningKind, (table: string, constraint?: string) => string> = {
   not_null_without_default: (table) =>

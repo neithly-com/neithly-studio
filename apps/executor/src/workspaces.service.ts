@@ -70,7 +70,7 @@ import {
 import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
 import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
-import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
+import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
   changedPaths,
@@ -289,6 +289,24 @@ function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
     sqls[at] = fixStatements(sqls[at]!, blocker, fix);
   }
   return changes.map((change, place) => ({ path: change.path, content: sqls[place]! }));
+}
+
+/**
+ * Stops the commit of a migration that removes the workflow engine: its tables hold the runs and
+ * the registry of every workflow, and a `schema.ts` that lost one export (a push, a merge, a
+ * file taken away) is not a decision to lose them. The job fails, which holds Dev on the version
+ * that runs, with its rows, as for any migration that could not be written.
+ */
+function refuseEngineDrops(changes: WrittenFile[]): WrittenFile[] {
+  const dropped = changes
+    .filter((change) => change.path.endsWith("/migration.sql"))
+    .flatMap((change) => engineDrops(change.content));
+  if (dropped.length === 0) return changes;
+  throw new Error(
+    "The migration would delete the tables of the workflow engine, with every run and the registry of the workflows, and the tool does not write that. " +
+      "Check that packages/db/src/schema.ts still exports @repo/workflow/tables. " +
+      "If you mean to remove the engine, write the migration with drizzle-kit on your machine and commit it with the schema: the tool then has nothing left to write.",
+  );
 }
 
 /** drizzle-kit generate of a project, as its package has it. */
@@ -1532,9 +1550,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   ) {
     return this.commitWritten(projectId, job, work, input, {
       // What the person decided for the columns Dev refuses goes into the SQL drizzle-kit wrote.
-      ...(fills.length > 0
-        ? { rewrite: (changes: WrittenFile[]) => fillMigrations(changes, fills) }
-        : {}),
+      rewrite: (changes: WrittenFile[]) =>
+        refuseEngineDrops(fills.length > 0 ? fillMigrations(changes, fills) : changes),
+      // Without it, the migration refused stays in the folder: the job after the one that put the
+      // export back would find it, write the one that recreates the engine beside it, and commit
+      // both.
+      discard: (changes: WrittenFile[]) =>
+        this.removeInProject(
+          projectId,
+          changes.map((change) => join(work, change.path)),
+        ),
       folder: MIGRATIONS,
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
@@ -1596,6 +1621,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       readsOnly?: string;
       /** Changes what it wrote before it is committed: it throws to refuse the commit. */
       rewrite?: (changes: WrittenFile[]) => WrittenFile[];
+      /**
+       * Takes away from the folder what a refused commit leaves there: the folder of a branch is
+       * kept between jobs, and what is left would be committed by the next job with what it writes.
+       */
+      discard?: (changes: WrittenFile[]) => Promise<void>;
       /** What it says more of what it committed. */
       committed?: (changes: { path: string; content: string }[]) => string;
     },
@@ -1618,7 +1648,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       .filter((file) => known.get(file.path) !== file.sha)
       .map((file) => ({ path: file.path, content: file.content.toString("utf8") }));
     if (changes.length === 0) return { exitCode: 0, output: `${written.none}\n` };
-    changes = written.rewrite ? written.rewrite(changes) : changes;
+    try {
+      changes = written.rewrite ? written.rewrite(changes) : changes;
+    } catch (error) {
+      await written.discard?.(changes);
+      throw error;
+    }
     // On the commit it was written from: a branch that moved meanwhile refuses it.
     const result = await this.commit(projectId, {
       branch: job.branch,
