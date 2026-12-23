@@ -1,8 +1,13 @@
 import type { Edit } from "@repo/element-index";
 import { Code } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type {
+  CompleteAt,
+  DiagnoseAt,
+  Place,
+} from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
 import { type MakeEdit, useCommit } from "#src/components/organigram/part-settings";
 import { Button } from "#src/components/ui/button";
@@ -14,6 +19,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 // and Ctrl Entrée writes, as leaving the field does. Échap puts the code back, then closes the
 // drawer. Read only, it stays a field, read in full and reached with the keyboard, as values are.
 
+/** How long the typing pauses before the code is read. */
+const TYPING_PAUSE_MS = 500;
+
 /** The code of a block, which the drawer writes. */
 export function CodeBlockField({
   current,
@@ -21,6 +29,9 @@ export function CodeBlockField({
   disabled,
   onEdit,
   onOpen,
+  place,
+  completeAt,
+  diagnoseAt,
 }: {
   /** Its code, as its drawer shows it: `blockCode`. */
   current: string;
@@ -31,6 +42,11 @@ export function CodeBlockField({
   onEdit: MakeEdit;
   /** Opens the code in the editor, at this block: the way to a longer view than the drawer's. */
   onOpen?: (() => void) | undefined;
+  /** Where the code goes in the file, as the writer would write it: what TypeScript is asked about. */
+  place?: Place | undefined;
+  /** What TypeScript proposes, and what it refuses, in the code: none, a plain field. */
+  completeAt?: CompleteAt | undefined;
+  diagnoseAt?: DiagnoseAt | undefined;
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
@@ -43,6 +59,21 @@ export function CodeBlockField({
       setDraft((now) => (reading && typedSince(now) ? now : current)),
   });
   const field = fieldProps(id, !disabled);
+  // What is typed is read after a pause, as the writer will read it on leaving the field, then by
+  // TypeScript: the error shows under the field before anything is written.
+  useEffect(() => {
+    if (disabled || !diagnoseAt || !place || draft === current || draft.trim() === "") return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setError(await diagnoseAt?.(place!)(draft, controller.signal));
+    }, TYPING_PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // `place` and `setError` are new at each render, and the reading depends only on what is typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, current, disabled, diagnoseAt]);
   return (
     <Field data-invalid={error ? true : undefined} className="gap-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,7 +92,7 @@ export function CodeBlockField({
         label={t("kinds.block")}
         value={draft}
         statements
-        complete={undefined}
+        complete={place ? completeAt?.(place) : undefined}
         readOnly={disabled || field.readOnly}
         onValue={(next) => {
           setDraft(next);

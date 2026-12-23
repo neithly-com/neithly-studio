@@ -97,6 +97,7 @@ import {
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
 import {
   completerIn,
+  diagnoserIn,
   positionAt,
   useExpressionDocument,
   valueStart,
@@ -1140,6 +1141,7 @@ export function FilePane({
         return column && columnValueType(column);
       },
       completeAt: expressions ? completerIn(expressions, path, outline.text) : undefined,
+      diagnoseAt: diagnoserIn(expressions, path, outline.text),
       // Found when it is asked for: the writer runs on the file once per click, not per render.
       showAt:
         (...places) =>
