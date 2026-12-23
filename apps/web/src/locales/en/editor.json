@@ -577,6 +577,8 @@
     "lookedErrors_other": "The {{count, number}} files of the commit are checked, opened or not. The checks of the commit will fail on these errors.",
     "noCode": "No TypeScript file in this commit.",
     "noneChecked": "No file is ticked.",
+    "noErrorsCapped_one": "No TypeScript error in the file of the commit, nor in the first {{limit, number}} workflows, functions and tables around it.",
+    "noErrorsCapped_other": "No TypeScript error in the {{count, number}} files of the commit, nor in the first {{limit, number}} workflows, functions and tables around them.",
     "noErrors_one": "No TypeScript error in the file of the commit, nor in the workflows, functions and tables around it.",
     "noErrors_other": "No TypeScript error in the {{count, number}} files of the commit, nor in the workflows, functions and tables around them.",
     "notChecked": "TypeScript could not check the files of the commit.",

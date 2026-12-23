@@ -77,7 +77,7 @@ export function useCommitChecks({
     ...files.map((file) => file.path),
     ...removed.map((file) => file.path),
   ]);
-  const outside = [
+  const aroundAll = [
     ...new Set(
       (index.data?.elements ?? []).flatMap((element) =>
         !inCommit.has(element.path) && LANGUAGE_IDS[languageOf(element.path)] !== undefined
@@ -85,7 +85,8 @@ export function useCommitChecks({
           : [],
       ),
     ),
-  ].slice(0, OUTSIDE_LIMIT);
+  ];
+  const outside = aroundAll.slice(0, OUTSIDE_LIMIT);
   const asked = useQueries({
     queries: [...code.map((file) => file.path), ...outside].map((path) => ({
       queryKey: ["type-errors", projectId, branch, path, told.stamp],
@@ -149,6 +150,8 @@ export function useCommitChecks({
     errors,
     /** The files with errors that are not in the commit: what it breaks without touching. */
     outsideErrors,
+    /** More elements than asked: « no error » must not claim the rest. */
+    capped: aroundAll.length > OUTSIDE_LIMIT,
     warnings,
     references,
     state: stateOf(),
@@ -189,7 +192,7 @@ export function CommitChecksPanel({
   onOpenFile: (path: string, at?: { line: number; character: number }) => void;
 }) {
   const { t } = useTranslation("editor");
-  const { errors, outsideErrors, warnings, references, state } = checks;
+  const { errors, outsideErrors, capped, warnings, references, state } = checks;
   const countIn = (paths: readonly string[]) =>
     paths.reduce((sum, path) => sum + (errors.get(path)?.length ?? 0), 0);
   const insidePaths = [...errors.keys()].filter((path) => !outsideErrors.has(path));
@@ -324,7 +327,10 @@ export function CommitChecksPanel({
           {total === 0
             ? t("commit.noneChecked")
             : state === "checked"
-              ? t("commit.noErrors", { count: total })
+              ? t(capped ? "commit.noErrorsCapped" : "commit.noErrors", {
+                  count: total,
+                  limit: OUTSIDE_LIMIT,
+                })
               : state === "installDue"
                 ? t("commit.installDue")
                 : state === "noCode"
