@@ -42,12 +42,31 @@ export type DevProcessSpec = {
    * before it starts again. Not of what it wrote, which is the project's.
    */
   onStop?: (how: string, delay: number) => void;
+  /**
+   * Where it answers /health. Given, an application that holds the connection and says nothing
+   * for `Watchdog.failures` probes in a row is killed, then started again like any that stops.
+   */
+  healthUrl?: string;
 };
 
 /** How long an application that stopped waits before it starts again, in milliseconds. */
 export type RestartTiming = { first: number; max: number; stable: number };
 
 export const RESTART: RestartTiming = { first: 1_000, max: 30_000, stable: 60_000 };
+
+/**
+ * How an application that froze is told from one that is slow: a probe every `every`
+ * milliseconds, each given `timeout`; `failures` timeouts in a row make it frozen.
+ */
+export type Watchdog = { every: number; timeout: number; failures: number };
+
+/**
+ * About 20 s of silence. A synchronous loop freezes the whole Node process and nothing inside it
+ * can end that, so the executor does, from outside. Only a probe that times out counts: a
+ * refused connection is an application that does not listen yet (it migrates first) or that
+ * stopped, which its restart already handles, and any answer, even an error one, is a live one.
+ */
+export const WATCHDOG: Watchdog = { every: 5_000, timeout: 5_000, failures: 4 };
 
 export type DevProcessState = {
   status: "running" | "restarting" | "stopped";
@@ -65,6 +84,10 @@ export type DevProcessState = {
 export class DevProcess {
   private readonly spec: DevProcessSpec;
   private readonly timing: RestartTiming;
+  private readonly watchdog: Watchdog;
+  private probe: NodeJS.Timeout | undefined;
+  /** Why the executor killed it, said at the stop that follows. */
+  private killedFor: string | undefined;
   private child: ChildProcess | undefined;
   private exited: Promise<void> = Promise.resolve();
   private timer: NodeJS.Timeout | undefined;
@@ -77,9 +100,14 @@ export class DevProcess {
     output: "",
   };
 
-  constructor(spec: DevProcessSpec, timing: RestartTiming = RESTART) {
+  constructor(
+    spec: DevProcessSpec,
+    timing: RestartTiming = RESTART,
+    watchdog: Watchdog = WATCHDOG,
+  ) {
     this.spec = spec;
     this.timing = timing;
+    this.watchdog = watchdog;
   }
 
   get current(): DevProcessState {
@@ -104,6 +132,8 @@ export class DevProcess {
       ...(account ? { uid: account.uid, gid: account.gid } : {}),
     });
     this.child = child;
+    this.killedFor = undefined;
+    this.watch(child);
     child.stdout?.setEncoding("utf8").on("data", (chunk: string) => this.write(chunk));
     child.stderr?.setEncoding("utf8").on("data", (chunk: string) => this.write(chunk));
     this.exited = new Promise((resolve) => {
@@ -112,6 +142,8 @@ export class DevProcess {
         if (ended) return;
         ended = true;
         this.child = undefined;
+        clearTimeout(this.probe);
+        how = this.killedFor ?? how;
         resolve();
         if (this.stopping) {
           this.state.status = "stopped";
@@ -133,10 +165,37 @@ export class DevProcess {
     });
   }
 
+  /** Probes /health of this start, one probe at a time, until the process ends. */
+  private watch(child: ChildProcess) {
+    const { healthUrl } = this.spec;
+    if (!healthUrl) return;
+    const { every, timeout, failures } = this.watchdog;
+    let silent = 0;
+    const probe = async () => {
+      try {
+        await fetch(healthUrl, { signal: AbortSignal.timeout(timeout) });
+        silent = 0;
+      } catch (error) {
+        // Only the timeout: see WATCHDOG.
+        silent = (error as Error).name === "TimeoutError" ? silent + 1 : 0;
+      }
+      if (this.child !== child || this.stopping) return;
+      if (silent >= failures) {
+        this.killedFor = `did not answer /health for ${Math.round((silent * (every + timeout)) / 1000)} s, so it was killed`;
+        // SIGKILL: a frozen Node process never runs its SIGTERM handler.
+        child.kill("SIGKILL");
+        return;
+      }
+      this.probe = setTimeout(() => void probe(), every);
+    };
+    this.probe = setTimeout(() => void probe(), every);
+  }
+
   /** Stops it for good: SIGTERM, then SIGKILL after `timeoutMs`. */
   async stop(timeoutMs = 10_000) {
     this.stopping = true;
     clearTimeout(this.timer);
+    clearTimeout(this.probe);
     const child = this.child;
     if (!child) {
       this.state.status = "stopped";
