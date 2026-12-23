@@ -100,6 +100,10 @@ export function fixTableFile(
     text = `${text.slice(0, found.at.from)}${old}${text.slice(found.at.to)}`;
   }
   text = syncTableImports(current, text, previous);
+  // A column or an import taken off can leave two blank lines in a row, which the formatter of
+  // the project refuses (its `format:check` fails the checks): the executor has no formatter, so
+  // the run is closed here, only where the file had none before.
+  if (!/\n{3,}/.test(current)) text = text.replace(/\n{3,}/g, "\n\n");
   for (const fix of fixes) {
     if (fix.action !== "undo") continue;
     // The type it had may need an import that is not by name from a module the file knows: the
