@@ -312,7 +312,14 @@ export function useDraftsInServer(
   const { status } = counted;
   // Apart from the effect above, which asks nothing before every draft is read: a server turning
   // ready asks again only of the files it counted before it.
+  const scope = useRef(`${projectId}/${branch}`);
   useEffect(() => {
+    // Another branch has other files and another server: what was counted belongs to the first.
+    if (scope.current !== `${projectId}/${branch}`) {
+      scope.current = `${projectId}/${branch}`;
+      held.current.clear();
+      askedBy.current = undefined;
+    }
     if (!client || status !== "ready" || askedBy.current === client) return;
     const first = askedBy.current === undefined;
     askedBy.current = client;
@@ -329,7 +336,7 @@ export function useDraftsInServer(
         latest.current.onErrors(path, errors);
       });
     }
-  }, [client, status]);
+  }, [client, status, projectId, branch]);
   useEffect(() => {
     if (!client || head === undefined) return;
     client.files.setDrafts(
