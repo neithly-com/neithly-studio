@@ -180,6 +180,6 @@ export class RequestTurns {
   }
 }
 
-/** In French, as the client of the app reads it. */
+/** As the client of the app reads it. */
 const tooLong = () =>
   new WorkflowBusy(409, "Another request is already running: try again in a moment.");

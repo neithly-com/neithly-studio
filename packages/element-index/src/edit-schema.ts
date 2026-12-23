@@ -550,7 +550,24 @@ export function constrainField(writer: Writer, edit: FieldConstraintsEdit) {
     skip.add("format");
     if (read.format !== constraints.format) {
       const next = constructorOf(constraints.format);
-      if (next !== value.head) head(next);
+      if (next !== value.head) {
+        if (coerced) refuse(say("field.coerceType"));
+        // A moment is written with its offset (`{ offset: true }`) as well as in UTC, and the
+        // option is no argument of another format: it goes and comes with the constructor.
+        const written = source.text.slice(callee.to, value.call.to).replace(/\s+/g, "");
+        const options = "({offset:true})";
+        const args =
+          next === "iso.datetime" && written === "()"
+            ? "({ offset: true })"
+            : value.head === "iso.datetime" && written === options
+              ? "()"
+              : source.text.slice(callee.to, value.call.to);
+        changes.push({
+          from: callee.from,
+          to: value.call.to,
+          insert: `${path[0]}.${next}${args}`,
+        });
+      }
     }
   }
   if (read.type === "number" && read.int !== constraints.int) {
