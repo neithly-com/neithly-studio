@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import type { Documents } from "@repo/definition";
 import { format, type FormatConfig, type FormatOptions, type OxfmtConfig } from "oxfmt";
 
+import { atMost } from "./at-most";
 import type { GeneratedFile, Versions } from "./generate";
 import { type BaseOptions, generateMonorepo } from "./monorepo";
 import { compareText } from "./names";
@@ -242,6 +243,10 @@ export function formatOptionsOf(configText: string | undefined): FormatConfig {
   ) as FormatConfig;
 }
 
+// oxfmt allocates native memory for each file it formats at the same time, and keeps it: every file
+// of a project at once left the API at 1 GB after a few repositories, at the same speed.
+const inTurn = atMost(4);
+
 /**
  * The files as the project's formatter leaves them, with the project's own configuration: the
  * project needs nothing installed for that. Code that does not parse, such as an expression of the
@@ -254,7 +259,7 @@ export async function formatFiles(files: GeneratedFile[]): Promise<GeneratedFile
       if (!FORMATTED.test(file.path)) {
         return file;
       }
-      const { code, errors } = await format(file.path, file.content, options);
+      const { code, errors } = await inTurn(() => format(file.path, file.content, options));
       if (errors.length > 0) {
         throw new Error(`${file.path} cannot be formatted: ${JSON.stringify(errors[0])}`);
       }
