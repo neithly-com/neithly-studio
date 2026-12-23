@@ -202,8 +202,10 @@
       "none": "Aucune section du guide ne contient ces mots.",
       "top": "Début de la page",
       "found_one": "{{count}} passage dans {{pages}} page",
+      "found_many": "{{count}} passages dans {{pages}} pages",
       "found_other": "{{count}} passages dans {{pages}} pages",
       "found_one_one": "{{count}} passage dans {{pages}} page",
+      "found_one_many": "{{count}} passages dans {{pages}} page",
       "found_one_other": "{{count}} passages dans {{pages}} page"
     },
     "parts": {
