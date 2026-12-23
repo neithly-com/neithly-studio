@@ -149,11 +149,11 @@ export async function checkDrafts(
   api: Api,
   project: string,
   branch: string,
-  { deadline = Date.now() + CHECK_WAIT_MS, pauseMs = 3000 } = {},
+  { deadline = Date.now() + CHECK_WAIT_MS, pauseMs = 3000, drafts = true } = {},
 ) {
   let job = (await api.send("POST", `${repository(project)}/checks`, {
     branch,
-    drafts: true,
+    drafts,
   })) as Job;
   for (;;) {
     if (job.status === "passed") return { status: job.status, jobId: job.id };
@@ -171,4 +171,33 @@ export async function checkDrafts(
     job = (await api.get(`${repository(project)}/jobs/${job.id}`)) as Job;
   }
   return { status: job.status, jobId: job.id, next: "Call get_job until it has ended" };
+}
+
+/**
+ * The checks a commit or a merge waits for (H7): their errors stop it, with what they wrote. Only
+ * a failed `checks` step counts: a checkout or an install that failed, or checks still running
+ * when the wait ends (a first install takes minutes), say nothing of the code, so they stop
+ * nothing and the answer says the code was not verified.
+ */
+export async function gateOnChecks(
+  api: Api,
+  project: string,
+  branch: string,
+  { drafts, doing }: { drafts: boolean; doing: string },
+) {
+  const result = await checkDrafts(api, project, branch, { drafts, deadline: Date.now() + 40_000 });
+  if (result.status === "failed" && result.step === "checks") {
+    throw new ApiError(
+      `Not ${doing}: the checks of ${branch} failed. Fix these errors, then call again (skipChecks: true goes on anyway). ${result.output ?? ""}`,
+    );
+  }
+  if (result.status === "passed") return { status: "passed", jobId: result.jobId };
+  return {
+    status: "not_verified",
+    jobId: result.jobId,
+    reason:
+      result.status === "failed"
+        ? `The ${result.step ?? "job"} step failed before the checks could read the code: get_job ${result.jobId}`
+        : `The checks were still running: get_job ${result.jobId}`,
+  };
 }
