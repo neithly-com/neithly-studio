@@ -58,6 +58,8 @@ Une durée s'écrit `300ms`, `5s`, `10m`, `2h` ou `7d`.
 | `key`           | La clé de l'étape dans le journal                                  | le nom de la méthode      |
 | `input`         | Ce que le journal montre de ses arguments ; `false` ne montre rien | arguments, secrets cachés |
 
+![Une étape transactionnelle dans la vue Code](../../images/fr/workflows-step-code.webp)
+
 ## Erreurs
 
 | Erreur                | Quand                                                            |

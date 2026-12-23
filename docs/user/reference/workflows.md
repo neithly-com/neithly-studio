@@ -58,6 +58,8 @@ A duration is written `300ms`, `5s`, `10m`, `2h` or `7d`.
 | `key`           | The key of the step in the journal                             | the name of the method    |
 | `input`         | What the journal shows of its arguments; `false` shows nothing | arguments, secrets hidden |
 
+![A transactional step in the Code view](../images/en/workflows-step-code.webp)
+
 ## Errors
 
 | Error                 | When                                                     |

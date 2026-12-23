@@ -17,6 +17,8 @@ pnpm --filter @repo/mcp build
 
 In **Account > API keys**, type a **Name of the key**, choose **Read only** to start, then **Make an API key**. Copy it: it is shown once.
 
+![The form that makes a read only API key](../images/en/connect-an-ai-assistant-key.webp)
+
 ## 3. Declare it to the assistant
 
 For Claude Code:

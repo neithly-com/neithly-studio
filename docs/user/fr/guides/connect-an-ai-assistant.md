@@ -17,6 +17,8 @@ pnpm --filter @repo/mcp build
 
 Dans **Compte > Clés d'API**, tapez un **Nom de la clé**, choisissez **Lecture seule** pour commencer, puis **Faire une clé d'API**. Copiez-la : elle n'est affichée qu'une fois.
 
+![Le formulaire qui fait une clé d'API en lecture seule](../../images/fr/connect-an-ai-assistant-key.webp)
+
 ## 3. La déclarer à l'assistant
 
 Pour Claude Code :

@@ -3,20 +3,14 @@
  * example project of `seed.ts`: `node docs-images/capture.ts`. Needs `ffmpeg`. Run it again when
  * the interface changes. `DOCS_THEME=light` takes them on the light theme.
  */
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 
-import { chromium, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { chromium, type APIRequestContext, type Page } from "@playwright/test";
 
-import { ACCOUNT, LANGUAGES, PROJECT, WEB, type Language } from "#docs-images/config";
+import { OUT, report, signedIn, still } from "#docs-images/browser";
+import { LANGUAGES, PROJECT, WEB, type Language } from "#docs-images/config";
 
-/** A part of the page, in CSS pixels. */
-type Box = { x: number; y: number; width: number; height: number };
-
-const OUT = resolve(process.env.DOCS_IMAGES_DIR ?? "../../docs/user/images");
-const THEME = process.env.DOCS_THEME ?? "dark";
 const WORKFLOW = "apps/api/src/orders/confirm-order.workflow.ts";
 const FUNCTION = "apps/api/src/orders/functions/send-invoice.function.ts";
 
@@ -42,39 +36,6 @@ const WORDS = {
     delay: "Délai entre les essais",
   },
 } as const;
-
-const written: string[] = [];
-
-async function still(page: Page, file: string, clip: Box): Promise<void> {
-  const scratch = mkdtempSync(join(tmpdir(), "docs-"));
-  const png = join(scratch, "shot.png");
-  await page.screenshot({ path: png, clip });
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", png, "-quality", "88", file]);
-  rmSync(scratch, { recursive: true });
-  written.push(file);
-}
-
-async function open(browser: Browser, language: Language): Promise<Page> {
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 2,
-    locale: language,
-  });
-  await context.addInitScript(
-    (preferences) =>
-      localStorage.setItem("neithly-studio.preferences", JSON.stringify(preferences)),
-    { language, theme: THEME },
-  );
-  const signedIn = await context.request.post(`${WEB}/api/session`, {
-    data: { email: ACCOUNT.email, password: ACCOUNT.password },
-    headers: { origin: WEB },
-  });
-  if (!signedIn.ok()) {
-    throw new Error(`Sign in: ${signedIn.status()}`);
-  }
-  await discardDrafts(context.request);
-  return context.newPage();
-}
 
 /** Choosing a setting in a capture saves a draft: each run starts from the committed code. */
 async function discardDrafts(request: APIRequestContext): Promise<void> {
@@ -170,13 +131,12 @@ async function routesReference(page: Page, language: Language): Promise<void> {
 const browser = await chromium.launch();
 for (const language of LANGUAGES) {
   mkdirSync(join(OUT, language), { recursive: true });
-  const page = await open(browser, language);
+  const page = await signedIn(browser, language);
+  await discardDrafts(page.context().request);
   await functionsPage(page, language);
   await routesReference(page, language);
   await retryGuide(page, language);
   await page.context().close();
 }
 await browser.close();
-for (const file of written) {
-  console.log(`${Math.round(statSync(file).size / 1024)} KB  ${file}`);
-}
+report();

@@ -6,6 +6,8 @@ Ici : un rapport chaque matin.
 
 Créez un workflow, ou ouvrez son onglet **Réglages**, et sous **Lancé par** choisissez **Planifié**. Donnez l'heure avec ses champs, et le fuseau horaire (le vôtre par défaut).
 
+![Un nouveau workflow déclenché par un horaire, avec ses prochains démarrages](../../images/fr/start-on-a-schedule-new-workflow.webp)
+
 ## 2. Commiter
 
 L'horaire vaut une fois le commit déployé. Le workflow ne reçoit aucune entrée.
