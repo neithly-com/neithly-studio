@@ -2,14 +2,11 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getReadRepositoryTreeQueryOptions } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { sourceOf, useSourceFolders } from "#src/components/new-element";
+import { elementTreeOptions, sourceOf, useSourceFolders } from "#src/components/new-element";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field } from "#src/components/ui/field";
 import { RequiredLabel } from "#src/components/ui/required-label";
-
-const isMissing = (error: unknown) => (error as { status?: number } | null)?.status === 404;
 
 /**
  * The source of each application of the branch that can hold an element, those only drafts make
@@ -26,13 +23,8 @@ function useApplicationSources({
   drafts: Drafts;
   enabled: boolean;
 }): { sources: string[] | undefined; failure: unknown } {
-  const read = (path: string, on: boolean) =>
-    getReadRepositoryTreeQueryOptions(
-      projectId,
-      { branch, path },
-      { query: { enabled: on, retry: false, staleTime: 30_000 } },
-    );
-  const tree = useQuery(read("apps", enabled));
+  const read = (path: string) => elementTreeOptions(projectId, branch, path, { enabled });
+  const tree = useQuery(read("apps"));
   const added = drafts.drafts.flatMap((draft) => (draft.kind === "added" ? [draft.path] : []));
   const candidates = [
     ...new Set([
@@ -42,15 +34,13 @@ function useApplicationSources({
       ...added.flatMap((path) => sourceOf(path) ?? []),
     ]),
   ].toSorted();
-  const inside = useQueries({ queries: candidates.map((source) => read(source, enabled)) });
+  const inside = useQueries({ queries: candidates.map((source) => read(source)) });
 
   // With no application on the branch, it has no folder `apps/`; one with no `src/` holds none.
   const failure = [tree, ...inside].find(
-    (query) => query.data === undefined && query.isError && !isMissing(query.error),
+    (query) => query.data === undefined && query.isError,
   )?.error;
-  const known =
-    (tree.data !== undefined || isMissing(tree.error)) &&
-    inside.every((query) => query.data !== undefined || isMissing(query.error));
+  const known = tree.data !== undefined && inside.every((query) => query.data !== undefined);
   const sources = candidates.filter((source, at) =>
     [
       ...(inside[at]?.data?.entries ?? []).flatMap((entry) =>

@@ -330,6 +330,27 @@ describe("a new workflow", () => {
     await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
   });
 
+  it("offers the application a first commit has not written yet, whose files are drafts, and reads its folders once", async () => {
+    // As a new application leaves the branch: nothing of it on it, its files drafts (L3, test 01).
+    drafts.set("apps/api/src/app.module.ts", {
+      content: files[APP_MODULE]!,
+      base: HEAD,
+      baseSha: null,
+    });
+    const asked: string[] = [];
+    const dialog = await fromRoot((path) => {
+      asked.push(path);
+      return path.startsWith("apps") ? 404 : (trees[path] ?? []);
+    });
+    const field = dialog.getByRole("combobox", { name: "Dossier" });
+
+    // Taken, being the only one: not left grey while the same folders are read again and again.
+    await expect.element(field, SOON).toBeEnabled();
+    await expect.element(field).toHaveValue("apps/api/src/");
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(asked.filter((path) => path === "apps/api/src").length).toBeLessThanOrEqual(3);
+  });
+
   it("makes the API of a project with no application in the same gesture, its route behind the key", async () => {
     // A minimal project (ADR 0025): neither database nor engine yet.
     for (const path of ["packages/db/package.json", "packages/workflow/package.json"]) {
