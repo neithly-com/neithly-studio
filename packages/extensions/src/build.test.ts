@@ -69,12 +69,12 @@ const handWritten = (registration: boolean) =>
   });
 
 describe("building the plans of a module", () => {
-  it("copies the licence files of a module with its code", () => {
-    const built = buildPlans(definition, { ...BASIC_AUTH, LICENSE: "MIT License\n" });
+  it("copies the licence files of a module with its code, Markdown or not", () => {
+    const licences = ["LICENSE", "LICENSE.md", "NOTICE.txt", "COPYING"];
+    const files = Object.fromEntries(licences.map((path) => [path, "Some licence\n"]));
+    const built = buildPlans(definition, { ...BASIC_AUTH, ...files });
     expect(built.plans.map(({ plan }) => plan.operations[0])).toEqual(
-      built.plans.map(() =>
-        expect.objectContaining({ paths: expect.arrayContaining(["LICENSE"]) }),
-      ),
+      built.plans.map(() => expect.objectContaining({ paths: expect.arrayContaining(licences) })),
     );
   });
 

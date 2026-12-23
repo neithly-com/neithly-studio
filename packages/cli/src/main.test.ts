@@ -448,6 +448,19 @@ describe("neithly-studio extension", () => {
     expect(passed.text).toBe("The extension passes the first level of the check.\n");
   });
 
+  it("writes the licence files of a module in its plans, with or without an extension", async () => {
+    const folder = join(root, "licensed");
+    await run(["extension", "init", folder, "--id", "alice/licensed"], {}, output());
+    for (const name of ["LICENSE", "COPYING", "NOTICE.md"]) {
+      await writeFile(join(folder, name), "Some licence\n");
+    }
+    await run(["extension", "build", folder], {}, output());
+    const plan = await readFile(join(folder, "plans", "default.json"), "utf8");
+    expect(JSON.parse(plan).operations[0].paths).toEqual(
+      expect.arrayContaining(["LICENSE", "COPYING", "NOTICE.md"]),
+    );
+  });
+
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {
     const folder = join(root, "greet");
     await run(["extension", "init", folder, "--id", "alice/greet"], {}, output());
