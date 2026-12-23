@@ -1,6 +1,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { project } from "#src/test-fixtures";
@@ -43,5 +44,27 @@ describe("the disk of the server", () => {
     await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: mark })).not.toBeInTheDocument();
+  });
+
+  it("keeps a page that fills the screen from scrolling under the banner", async () => {
+    disk("full");
+    const screen = await renderApp("/");
+    await expect.element(screen.getByRole("alert")).toBeVisible();
+
+    const banner = screen.getByRole("alert").element() as HTMLElement;
+    const covered = () =>
+      document.documentElement.style.getPropertyValue("--banner-h") === `${banner.offsetHeight}px`;
+    await expect.poll(covered).toBe(true);
+  });
+
+  it("marks the wide editor with no repository", async () => {
+    disk("low");
+    await page.viewport(1280, 800);
+    worker.use(
+      http.get("*/projects/:projectId/repository", () => new HttpResponse(null, { status: 503 })),
+    );
+    const screen = await renderApp(`/projects/${project.slug}/editor`);
+
+    await expect.element(screen.getByRole("button", { name: mark })).toBeVisible();
   });
 });

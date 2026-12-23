@@ -193,6 +193,7 @@ export function ProblemsMenu({
         variant="outline"
         // Its counts stay on a narrow bar, as the label of the activity does.
         data-activity=""
+        data-problems=""
         aria-haspopup="dialog"
         aria-label={t("problems.open", {
           errors: t("problems.errors", { count: errors }),

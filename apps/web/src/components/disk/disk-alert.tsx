@@ -49,10 +49,7 @@ export function DiskRow({ onFollow }: { onFollow: () => void }) {
   );
 }
 
-/**
- * The mark of the almost full disk in the top bar, on the pages with no list of errors and
- * warnings of their own (the editor counts it in its list).
- */
+/** The mark of the almost full disk in the top bar. */
 export function DiskCounter() {
   const { t } = useTranslation("shell");
   const disk = useToolDisk();
@@ -65,7 +62,8 @@ export function DiskCounter() {
         size="sm"
         aria-haspopup="dialog"
         aria-label={t("disk.open")}
-        className="shrink-0 gap-1 tabular-nums"
+        // Where the page counts its errors and warnings, the disk is one of them: one counter.
+        className="shrink-0 gap-1 tabular-nums [header:has([data-problems])_&]:hidden"
         onClick={() => setShown(true)}
       >
         <TriangleAlert aria-hidden className="size-4 text-amber-500" />1
@@ -92,23 +90,37 @@ export function DiskCounter() {
   );
 }
 
+/** The height of the banner, for what sticks or fills the screen below it (`--header-h`). */
+function measured(banner: HTMLElement | null) {
+  if (!banner) return;
+  const { style } = document.documentElement;
+  const observer = new ResizeObserver(() =>
+    style.setProperty("--banner-h", `${banner.offsetHeight}px`),
+  );
+  observer.observe(banner);
+  return () => {
+    observer.disconnect();
+    style.removeProperty("--banner-h");
+  };
+}
+
 /** Across the top of every page once the disk is full: what is typed now may be lost. */
 export function DiskBanner() {
   const { t } = useTranslation("shell");
   if (useToolDisk()?.level !== "full") return null;
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-3 text-sm md:px-6"
-    >
-      <TriangleAlert aria-hidden className="size-4.5 flex-none text-destructive" />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold">{t("disk.fullTitle")}</p>
-        <p className="text-muted-foreground">{t("disk.fullText")}</p>
+    // Opaque under its tint: it stays at the top while the page scrolls under it.
+    <div ref={measured} role="alert" className="sticky top-0 z-20 bg-background">
+      <div className="flex flex-wrap items-center gap-3 border-b border-destructive/40 bg-destructive/10 px-4 pt-[calc(var(--safe-top)+0.75rem)] pb-3 text-sm md:px-6">
+        <TriangleAlert aria-hidden className="size-4.5 flex-none text-destructive" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{t("disk.fullTitle")}</p>
+          <p className="text-muted-foreground">{t("disk.fullText")}</p>
+        </div>
+        <Link {...HOW} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          {t("disk.how")}
+        </Link>
       </div>
-      <Link {...HOW} className={buttonVariants({ variant: "outline", size: "sm" })}>
-        {t("disk.how")}
-      </Link>
     </div>
   );
 }

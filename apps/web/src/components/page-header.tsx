@@ -115,7 +115,6 @@ export function PageHeader({
   environment,
   actions,
   local = false,
-  diskCounter = true,
 }: {
   crumbs: Crumb[];
   /** The environment of the page: its colour is the accent of the header. */
@@ -123,8 +122,6 @@ export function PageHeader({
   actions?: ReactNode;
   /** The state of the project says whether Local answers too: the editor, which tests on it. */
   local?: boolean;
-  /** Off where the page lists the almost full disk with its own errors and warnings. */
-  diskCounter?: boolean;
 }) {
   const { t } = useTranslation("shell");
   return (
@@ -135,7 +132,7 @@ export function PageHeader({
     // The accent of the environment, a line at its top: which one this is, at a glance.
     <header
       className={cn(
-        "sticky top-0 z-10 h-(--header-h) border-b bg-background pt-(--safe-top) [&_*]:scroll-mt-[calc(var(--header-h)*-1)]",
+        "sticky top-(--banner-h,0px) z-10 h-(--bar-h) border-b bg-background pt-(--safe-top) [&_*]:scroll-mt-[calc(var(--header-h)*-1)]",
         environment && accentOf(environment)?.stripe,
       )}
     >
@@ -245,7 +242,7 @@ export function PageHeader({
         )}
         <PageProjectStatus local={local} />
         <ReadOnlyMark />
-        {diskCounter && <DiskCounter />}
+        <DiskCounter />
         {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
         {actions && (
           <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
