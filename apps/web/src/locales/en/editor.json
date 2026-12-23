@@ -518,6 +518,7 @@
     "versionsHelp": "How versions work",
     "typeErrors": "TypeScript errors",
     "checking": "Checking TypeScript…",
+    "installDue": "The packages of the commit are not installed yet: its checks install them, then check the code.",
     "stranded": "Runs without their code",
     "maybeStranded": "Runs the tool cannot read",
     "missing": "Missing files",
