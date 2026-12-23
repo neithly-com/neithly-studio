@@ -1182,6 +1182,8 @@ export const migrationBlockerSchema = z.discriminatedUnion("kind", [
     type: z.string(),
     /** The values of the column when it is a list of values. */
     choices: z.array(z.string()).optional(),
+    /** A required column that is also a foreign key: no value settles it, a row must exist. */
+    references: z.literal(true).optional(),
     tableRows: z.number().int(),
     rows: z.number().int(),
   }),

@@ -171,6 +171,7 @@ export {
   oldVersionUses,
   oldVersionsUsing,
 } from "./old-versions";
+export { danglingReferences, type DanglingReference } from "./dangling-references";
 export {
   tableChanges,
   type TableChange,

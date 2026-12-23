@@ -1,5 +1,7 @@
 import {
+  danglingReferences,
   declarationGaps,
+  type IndexedTable,
   KEPT_VERSION,
   kindOfPath,
   type Problem,
@@ -39,6 +41,7 @@ export function useCommitChecks({
   projectId,
   branch,
   files,
+  removed,
   told,
   client,
   status,
@@ -48,6 +51,8 @@ export function useCommitChecks({
   projectId: string;
   branch: string;
   files: readonly Committed[];
+  /** The files the commit deletes, as they were: what still points at them is said too. */
+  removed: readonly { path: string; before: string }[];
   /**
    * The drafts of code of the branch, ticked or not, which the server reads the other files with:
    * asked before it has them all, its answer would be of the committed file, and kept.
@@ -108,9 +113,24 @@ export function useCommitChecks({
       return once.length > 0 ? [[file.path, once]] : [];
     }),
   );
+  // What TypeScript says of the files of the commit only: a file it keeps, that still points at
+  // a table it deletes, is none of them (scenario 13, R4).
+  const gone = removed.flatMap((file) =>
+    readFile(file.path, file.before).elements.filter(
+      (element): element is IndexedTable => element.kind === "table",
+    ),
+  );
+  const references = danglingReferences(
+    gone,
+    (index.data?.elements ?? []).filter(
+      (element): element is IndexedTable =>
+        element.kind === "table" && !removed.some((file) => file.path === element.path),
+    ),
+  );
   return {
     errors,
     warnings,
+    references,
     state: stateOf(),
   };
 
@@ -144,8 +164,9 @@ export function CommitChecksPanel({
   onOpenFile: (path: string, at?: { line: number; character: number }) => void;
 }) {
   const { t } = useTranslation("editor");
-  const { errors, warnings, state } = checks;
-  const errorCount = [...errors.values()].reduce((sum, found) => sum + found.length, 0);
+  const { errors, warnings, references, state } = checks;
+  const typeCount = [...errors.values()].reduce((sum, found) => sum + found.length, 0);
+  const errorCount = typeCount + references.length;
   const warningCount = [...warnings.values()].reduce((sum, found) => sum + found.length, 0);
   const said = errorCount + warningCount > 0;
   // One line tall until there is something to say, then tall for as long as the dialog is open:
@@ -166,30 +187,62 @@ export function CommitChecksPanel({
     >
       {errorCount > 0 && (
         <div className="flex flex-col gap-1">
-          <p className="flex items-center gap-2 font-medium text-status-failed">
-            <CircleX aria-hidden className="size-4 shrink-0" />
-            {total === 1
-              ? t("commit.errorsInOne", { count: errorCount })
-              : t("commit.errorsIn", { count: errorCount, files: errors.size, total })}
-          </p>
-          <ul aria-label={t("commit.typeErrors")} className="flex flex-col font-mono text-xs">
-            {[...errors].flatMap(([path, found]) =>
-              found.map((error, index) => (
-                <li key={`${path}:${index}`} className="wrap-anywhere">
+          {typeCount > 0 && (
+            <p className="flex items-center gap-2 font-medium text-status-failed">
+              <CircleX aria-hidden className="size-4 shrink-0" />
+              {total === 1
+                ? t("commit.errorsInOne", { count: errorCount })
+                : t("commit.errorsIn", { count: errorCount, files: errors.size, total })}
+            </p>
+          )}
+          {references.length > 0 && (
+            <p className="flex items-center gap-2 font-medium text-status-failed">
+              <CircleX aria-hidden className="size-4 shrink-0" />
+              {t("commit.referencesDeleted", { count: references.length })}
+            </p>
+          )}
+          {references.length > 0 && (
+            <ul aria-label={t("commit.referenceErrors")} className="flex flex-col text-xs">
+              {references.map((reference) => (
+                <li key={`${reference.path}:${reference.column}`} className="wrap-anywhere">
                   <button
                     type="button"
                     className={textLink}
-                    onClick={() => onOpenFile(path, error)}
+                    onClick={() => onOpenFile(reference.path)}
                   >
-                    {fileName(path)}:{error.line + 1}
+                    {fileName(reference.path)}
                   </button>{" "}
                   <span className="text-muted-foreground">
-                    {plainMessage(error.message) ?? error.message.split("\n")[0]}
+                    {t("commit.pointsToDeleted", {
+                      table: reference.table,
+                      column: reference.column,
+                      target: reference.target,
+                    })}
                   </span>
                 </li>
-              )),
-            )}
-          </ul>
+              ))}
+            </ul>
+          )}
+          {typeCount > 0 && (
+            <ul aria-label={t("commit.typeErrors")} className="flex flex-col font-mono text-xs">
+              {[...errors].flatMap(([path, found]) =>
+                found.map((error, index) => (
+                  <li key={`${path}:${index}`} className="wrap-anywhere">
+                    <button
+                      type="button"
+                      className={textLink}
+                      onClick={() => onOpenFile(path, error)}
+                    >
+                      {fileName(path)}:{error.line + 1}
+                    </button>{" "}
+                    <span className="text-muted-foreground">
+                      {plainMessage(error.message) ?? error.message.split("\n")[0]}
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
+          )}
         </div>
       )}
       {warningCount > 0 && (

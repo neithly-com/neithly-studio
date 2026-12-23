@@ -35,6 +35,11 @@ export type Blocker =
       type: string;
       /** The values of the type, when it is a list of values. */
       choices?: string[];
+      /**
+       * A required column that a later statement of the migrations makes a foreign key: no value
+       * written for every row can point at a row, so only making it optional or undoing settles it.
+       */
+      references?: true;
       /** The rows of the table, and how many of them the column refuses. */
       tableRows: number;
       rows: number;
@@ -257,6 +262,17 @@ export async function tryMigrations(client: pg.Client, pending: Migration[]): Pr
               ? unreadable(client, found.table, found.column, found.castable)
               : count(client, found.table, found.refused),
           ]);
+          // Its key is added by a later statement, which fails for want of the column: not seen.
+          const keyed =
+            found.kind === "required" &&
+            statementsOf(ordered).some(({ statement: other }) => {
+              const key = FOREIGN_KEY.exec(other);
+              return (
+                key !== null &&
+                unquote(key[1]!) === found.table &&
+                unquote(key[3]!) === found.column
+              );
+            });
           blockers.push({
             kind: found.kind,
             migration,
@@ -264,6 +280,7 @@ export async function tryMigrations(client: pg.Client, pending: Migration[]): Pr
             column: found.column,
             type: found.type ?? known?.type ?? "text",
             ...(known?.choices ? { choices: known.choices } : {}),
+            ...(keyed ? { references: true as const } : {}),
             tableRows,
             rows,
           });

@@ -2157,6 +2157,55 @@ describe("the drafts of the editor", () => {
     await expect.element(left).toBeChecked();
   });
 
+  // « No TypeScript error in the 2 files of the commit » was said while books.table.ts, which the
+  // commit does not list, still pointed at the table deleted (scenario 13, R4).
+  it("says before the commit a table that still points at one it deletes (R4)", async () => {
+    resetDrafts();
+    const AUTHORS = "packages/db/src/tables/authors.table.ts";
+    const BOOKS = "packages/db/src/tables/books.table.ts";
+    const IMPORT = 'import { snakeCase, text, uuid } from "drizzle-orm/pg-core";\n';
+    const authors = `${IMPORT}export const authorsTable = snakeCase.table("authors", { id: uuid().primaryKey() });\n`;
+    const books = `${IMPORT}export const booksTable = snakeCase.table("books", {\n  id: uuid().primaryKey(),\n  author_id: uuid().references(() => authorsTable.id),\n  title: text(),\n});\n`;
+    serverDrafts.set(AUTHORS, { content: null });
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) =>
+        new URL(request.url).searchParams.get("path") === AUTHORS
+          ? HttpResponse.json({
+              branch: "main",
+              path: AUTHORS,
+              sha: SHA,
+              commit: HEAD,
+              size: authors.length,
+              encoding: "utf-8",
+              content: authors,
+            })
+          : undefined,
+      ),
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          truncated: false,
+          problems: [],
+          elements: readFile(BOOKS, books).elements,
+        }),
+      ),
+    );
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 1" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    await expect
+      .element(
+        dialog.getByText(
+          "La colonne books.author_id pointe encore vers la table authors, que ce commit supprime : aucune migration ne peut être écrite. Retirez la colonne, ou gardez authors.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Valider 1 fichier quand même" }))
+      .toBeVisible();
+  });
+
   // The warning came once Dev had dropped the column: its values were gone (test of 2026-12-15, L5).
   describe("what a commit does to the rows already there (L5)", () => {
     const TABLE = "packages/db/src/tables/fournisseurs.table.ts";

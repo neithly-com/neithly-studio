@@ -117,6 +117,43 @@ describe("the page that fixes the migrations Dev would refuse", () => {
       .toBeDisabled();
   });
 
+  it("offers a required relation no value: none can point at a row (scenario 13, R5)", async () => {
+    const screen = await open({
+      pending: blocked.pending,
+      heldBy: null,
+      trial: {
+        state: "blocked",
+        blockers: [
+          {
+            kind: "required",
+            table: "tmp_log",
+            column: "book_id",
+            type: "uuid",
+            references: true,
+            migration: FILE,
+            tableRows: 20,
+            rows: 20,
+          },
+        ],
+      },
+    });
+    const action = screen.getByRole("combobox", { name: "Que faire de book_id" });
+    await expect.element(action, SOON).toHaveValue("undo");
+    expect(screen.getByRole("option", { name: "Donner une valeur" }).query()).toBeNull();
+    await expect
+      .element(screen.getByRole("option", { name: "Rendre facultative" }))
+      .toBeInTheDocument();
+  });
+
+  it("says nothing is merged to wait for once Dev runs the branch (scenario 13, R6)", async () => {
+    answer = blocked;
+    const screen = await renderApp("/projects/boutique/environments/dev/migration?branch=dev");
+    await expect.element(screen.getByText(/que Dev exécute/), SOON).toBeVisible();
+    expect(screen.getByText(/la branche que vous fusionnez/).query()).toBeNull();
+    expect(screen.getByText(/Rien n'est appliqué avant la fusion/).query()).toBeNull();
+    await expect.element(screen.getByText(/déjà fusionnée/)).toBeVisible();
+  });
+
   it("sends one fix per column, as chosen", async () => {
     const screen = await open(blocked);
     await expect
