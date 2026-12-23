@@ -103,6 +103,7 @@ import {
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
+import { routesOf } from "#src/components/organigram/http-routes";
 import { MovableParts } from "#src/components/organigram/moving/movable-parts";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
@@ -1119,7 +1120,12 @@ export function FilePane({
   const otherApis = JSON.stringify(
     project.applications
       .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
-      .map((one) => ({ slug: one.slug, name: one.name, framework: frameworkOf(one.id) })),
+      .map((one) => ({
+        slug: one.slug,
+        name: one.name,
+        framework: frameworkOf(one.id),
+        routes: routesOf(one.slug, index.data?.elements ?? []),
+      })),
   );
   // What the values of a part can refer to: the names of the file where it is, the fields of the
   // input and of the event it emits or waits for (V3-valeur); what TypeScript proposes in an
