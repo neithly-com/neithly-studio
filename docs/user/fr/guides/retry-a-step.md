@@ -12,7 +12,7 @@ Dans l'organigramme, sélectionnez l'appel. Dans le tiroir, ouvrez **Échecs et 
 
 ## 2. Choisir combien de fois
 
-Réglez **Nouvel essai** sur **3 essais** et **Délai entre les essais** sur `2` secondes. L'étape attend 2 secondes, puis 4 : le délai double à chaque fois.
+Réglez **Nouvel essai** sur **3 essais** et **Délai entre les essais** sur `2` secondes. L'étape attend 2 secondes, puis 4 : le délai double à chaque fois. **Nouvel essai** est le réglage d'un appel HTTP ; sur une autre étape, réglez **Essais** et **Délai entre les essais**.
 
 ![Nouvel essai réglé sur 3 essais, avec un délai de 2 secondes](../../images/fr/retry-a-step-set.webp)
 

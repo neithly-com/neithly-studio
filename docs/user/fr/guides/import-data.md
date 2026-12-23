@@ -2,7 +2,7 @@
 
 ## 1. Ouvrir la table
 
-Dans l'environnement, ouvrez **Base de données**, puis la table.
+Dans l'environnement, ouvrez **Base de données**, puis choisissez le titre de la carte de la table.
 
 ## 2. Importer
 

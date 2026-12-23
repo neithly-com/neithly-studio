@@ -4,7 +4,7 @@ The code is yours, and runs without the tool.
 
 ## 1. Take the code
 
-Keep your remote repository, or download the code from the branch menu of the editor.
+Keep your remote repository, or download the code from the branch menu of the editor: a zip of the files, without the history.
 
 ## 2. Delete the project in the tool
 

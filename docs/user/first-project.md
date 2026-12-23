@@ -35,7 +35,7 @@ Everything so far is a draft. Open **Changes**, read the differences, write a me
 
 ## 4. Run it
 
-Choose **Open the test mode** at the top of the editor, then Dev. Pick your workflow, fill in the request and send it: the answer shows under the request.
+Choose **Open the test mode** at the top of the editor: it drives the environment shown in the sidebar, Dev here. Pick your workflow, fill in the request and send it: the answer shows under the request.
 
 | In the test mode  | What it does                                               |
 | ----------------- | ---------------------------------------------------------- |

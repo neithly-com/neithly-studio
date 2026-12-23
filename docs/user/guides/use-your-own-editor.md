@@ -14,6 +14,8 @@ pnpm bootstrap
 pnpm dev
 ```
 
+`pnpm install` also downloads the Node version the project pins, even when you have it: behind a proxy, allow that download.
+
 ## 3. Send your work back
 
 Commit and push your branch. The tool shows what you pushed like any other change.

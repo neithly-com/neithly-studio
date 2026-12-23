@@ -4,7 +4,7 @@ Un paiement est passé, puis la réservation a échoué : il faut rembourser.
 
 ## 1. Écrire les deux étapes
 
-Dans la vue **Code**, donnez à l'étape le nom de la méthode qui l'annule :
+Dans la vue **Code**, donnez à l'étape le nom de la méthode qui l'annule. Ici `bank` désigne le client de votre service de paiement :
 
 ```ts
 @Step({ undo: "refund" })

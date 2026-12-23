@@ -4,7 +4,7 @@ A payment went through, then the booking failed: the payment must be refunded.
 
 ## 1. Write the two steps
 
-In the **Code** view, give the step the name of the method that undoes it:
+In the **Code** view, give the step the name of the method that undoes it. Here `bank` stands for the client of your payment service:
 
 ```ts
 @Step({ undo: "refund" })

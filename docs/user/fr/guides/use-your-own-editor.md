@@ -14,6 +14,8 @@ pnpm bootstrap
 pnpm dev
 ```
 
+`pnpm install` télécharge aussi la version de Node fixée par le projet, même si vous l'avez : derrière un proxy, autorisez ce téléchargement.
+
 ## 3. Renvoyer votre travail
 
 Commitez et poussez votre branche. L'outil montre ce que vous avez poussé comme tout autre changement.

@@ -4,7 +4,7 @@ An extension brings a kind of application, or code to add to your applications. 
 
 ## 1. Install it (admin)
 
-In **Extensions**, open **Discover**, pick one and choose **Install**. For one that is not listed, choose **Import an extension** and give its GitHub repository.
+In **Extensions**, open **Discover**, pick one and choose **Install**. For one that is not listed, choose **Import an extension** and give its GitHub repository. If it holds several extensions, choose which one.
 
 ## 2. Add a module to a project
 

@@ -4,7 +4,7 @@ Une extension apporte un type d'application, ou du code à ajouter à vos applic
 
 ## 1. L'installer (admin)
 
-Dans **Extensions**, ouvrez **Découvrir**, choisissez-en une et **Installer**. Pour une extension non répertoriée, choisissez **Importer une extension** et donnez son dépôt GitHub.
+Dans **Extensions**, ouvrez **Découvrir**, choisissez-en une et **Installer**. Pour une extension non répertoriée, choisissez **Importer une extension** et donnez son dépôt GitHub. S'il contient plusieurs extensions, choisissez laquelle.
 
 ## 2. Ajouter un module à un projet
 

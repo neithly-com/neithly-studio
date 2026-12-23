@@ -11,6 +11,7 @@ Open the workflow, then **Settings**: under **Route**, change **Method** and **P
 Open the `*.controller.ts` file in the explorer and write it, as in any NestJS project.
 
 ```ts
+// Add Get to the import of "@nestjs/common".
 @Get("ping")
 ping() {
   return { ok: true };

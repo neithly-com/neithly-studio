@@ -4,7 +4,7 @@ Le code est à vous, et tourne sans l'outil.
 
 ## 1. Prendre le code
 
-Gardez votre dépôt distant, ou téléchargez le code depuis le menu des branches de l'éditeur.
+Gardez votre dépôt distant, ou téléchargez le code depuis le menu des branches de l'éditeur : un zip des fichiers, sans l'historique.
 
 ## 2. Supprimer le projet dans l'outil
 

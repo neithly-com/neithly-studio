@@ -4,11 +4,18 @@ An assistant can read your projects, and change them if you allow it.
 
 ## 1. Build the server
 
-In the repository of the tool: `pnpm --filter @repo/mcp build`.
+The server is built from the code of the tool, which the Docker image does not give. You need Node and pnpm:
+
+```bash
+git clone https://github.com/neithly-com/neithly-studio.git
+cd neithly-studio
+pnpm install
+pnpm --filter @repo/mcp build
+```
 
 ## 2. Make a key
 
-In **Account > API keys**, choose **Make an API key**, **Read only** to start. Copy it: it is shown once.
+In **Account > API keys**, type a **Name of the key**, choose **Read only** to start, then **Make an API key**. Copy it: it is shown once.
 
 ## 3. Declare it to the assistant
 

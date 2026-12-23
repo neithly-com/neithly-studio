@@ -2,7 +2,7 @@
 
 ## 1. Open the table
 
-In the environment, open **Database**, then the table.
+In the environment, open **Database**, then choose the title of the table's card.
 
 ## 2. Import
 

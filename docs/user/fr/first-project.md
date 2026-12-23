@@ -35,7 +35,7 @@ Jusqu'ici, tout est en brouillon. Ouvrez **Changements**, lisez les différences
 
 ## 4. Le lancer
 
-Choisissez **Ouvrir le mode test** en haut de l'éditeur, puis Dev. Prenez votre workflow, remplissez la requête et envoyez-la : la réponse s'affiche sous la requête.
+Choisissez **Ouvrir le mode test** en haut de l'éditeur : il agit sur l'environnement affiché dans la barre latérale, ici Dev. Prenez votre workflow, remplissez la requête et envoyez-la : la réponse s'affiche sous la requête.
 
 | Dans le mode test      | Ce que cela fait                                                    |
 | ---------------------- | ------------------------------------------------------------------- |

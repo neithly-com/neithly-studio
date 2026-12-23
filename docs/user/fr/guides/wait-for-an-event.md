@@ -4,7 +4,7 @@ Un workflow peut s'arrêter jusqu'à ce que quelque chose arrive, comme un paiem
 
 ## 1. Ajouter l'attente
 
-Dans l'organigramme, choisissez **Ajouter un nœud**, puis **Attendre**. Dans le tiroir, choisissez l'événement et la durée maximale d'attente.
+Dans l'organigramme, choisissez **Ajouter un nœud**, puis **Attendre un événement** : la carte ajoutée s'appelle **Attendre**. Dans le tiroir, choisissez l'événement et réglez **Délai** : laissé vide, le workflow attend sans fin.
 
 ## 2. Prévoir le silence
 
@@ -12,7 +12,7 @@ Quand le délai est passé, l'attente donne `null`. Ajoutez un **Si** après ell
 
 ## 3. L'essayer
 
-Dans le mode test, lancez le workflow, puis émettez l'événement. Le run continue. Vous pouvez aussi avancer le temps pour voir le délai expirer.
+Dans le mode test, lancez le workflow, puis émettez l'événement. Le run continue. Pour voir le délai expirer, choisissez **Avancer le temps** sur le run.
 
 Un workflow qui attend ne peut pas répondre à une requête : déclenchez-le par un événement, ou lancez-le depuis un autre workflow.
 

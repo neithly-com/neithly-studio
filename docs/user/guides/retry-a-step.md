@@ -12,7 +12,7 @@ In the flowchart, select the call. In the drawer, open **Failures and retries**.
 
 ## 2. Choose how often
 
-Set **Retry** to **3 attempts** and **Delay between attempts** to `2` seconds. The step waits 2 seconds, then 4: the delay doubles each time.
+Set **Retry** to **3 attempts** and **Delay between attempts** to `2` seconds. The step waits 2 seconds, then 4: the delay doubles each time. **Retry** is the setting of an HTTP call; on another step, set **Attempts** and **Delay between attempts**.
 
 ![Retry set to 3 attempts, with a delay of 2 seconds](../images/en/retry-a-step-set.webp)
 

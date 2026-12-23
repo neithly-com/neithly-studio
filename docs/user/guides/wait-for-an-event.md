@@ -4,7 +4,7 @@ A workflow can stop until something happens, such as a payment, without using a 
 
 ## 1. Add the wait
 
-In the flowchart, choose **Add a node**, then **Wait**. In the drawer, choose the event and how long to wait at most.
+In the flowchart, choose **Add a node**, then **Wait for an event**: the card it adds is named **Wait**. In the drawer, choose the event, and set **Time limit**: left empty, the workflow waits without end.
 
 ## 2. Handle the silence
 
@@ -12,7 +12,7 @@ When the time runs out, the wait gives `null`. Add an **If** after it to decide 
 
 ## 3. Try it
 
-In the test mode, start the workflow, then emit the event. The run goes on. You can also move time forward to see the time run out.
+In the test mode, start the workflow, then emit the event. The run goes on. To see the time run out, choose **Move time forward** on the run.
 
 A workflow that waits cannot answer a request: start it with an event, or launch it from another workflow.
 

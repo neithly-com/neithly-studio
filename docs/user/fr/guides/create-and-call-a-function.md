@@ -8,11 +8,11 @@ Dans l'explorateur, faites un clic droit sur un dossier de l'API et choisissez *
 
 ## 2. Écrire son étape
 
-Ouvrez le fichier dans la vue **Code** et remplissez la méthode `run`. Ses paramètres sont ce qu'un workflow lui donnera.
+Le fichier s'ouvre dans la dernière vue utilisée : choisissez **Code** en haut, et remplissez la méthode `run`. Ses paramètres sont ce qu'un workflow lui donnera.
 
 ## 3. L'appeler
 
-Dans l'organigramme d'un workflow, choisissez **Ajouter un nœud**, puis `send-invoice.run` sous **Fonctions du projet**. Donnez ses entrées dans le tiroir.
+Dans l'organigramme d'un workflow, choisissez **Ajouter un nœud**, puis `send-invoice.run` sous **Fonctions du projet**. Le nœud porte le nom de la méthode, `run`, avec `send-invoice` dessous. Donnez ses entrées dans le tiroir : d'ici là, le nœud est en erreur.
 
 ## Ensuite
 

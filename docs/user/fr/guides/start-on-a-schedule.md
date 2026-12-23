@@ -4,11 +4,13 @@ Ici : un rapport chaque matin.
 
 ## 1. Choisir l'horaire
 
-Créez un workflow, ou ouvrez son onglet **Réglages**, et sous **Lancé par** choisissez **Planifié**. Donnez l'heure avec ses champs, et le fuseau horaire.
+Créez un workflow, ou ouvrez son onglet **Réglages**, et sous **Lancé par** choisissez **Planifié**. Donnez l'heure avec ses champs, et le fuseau horaire (le vôtre par défaut).
 
 ## 2. Commiter
 
 L'horaire vaut une fois le commit déployé. Le workflow ne reçoit aucune entrée.
+
+Pour l'essayer sans attendre, ouvrez le mode test, choisissez le workflow puis **Lancer un run**.
 
 ## À savoir
 

@@ -4,11 +4,18 @@ Un assistant peut lire vos projets, et les modifier si vous l'autorisez.
 
 ## 1. Construire le serveur
 
-Dans le dépôt de l'outil : `pnpm --filter @repo/mcp build`.
+Le serveur se construit depuis le code de l'outil, que l'image Docker ne donne pas. Il vous faut Node et pnpm :
+
+```bash
+git clone https://github.com/neithly-com/neithly-studio.git
+cd neithly-studio
+pnpm install
+pnpm --filter @repo/mcp build
+```
 
 ## 2. Faire une clé
 
-Dans **Compte > Clés d'API**, choisissez **Faire une clé d'API**, en **Lecture seule** pour commencer. Copiez-la : elle n'est affichée qu'une fois.
+Dans **Compte > Clés d'API**, tapez un **Nom de la clé**, choisissez **Lecture seule** pour commencer, puis **Faire une clé d'API**. Copiez-la : elle n'est affichée qu'une fois.
 
 ## 3. La déclarer à l'assistant
 

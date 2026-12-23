@@ -4,7 +4,7 @@ A package holds code that several applications use.
 
 ## 1. Create the package
 
-In the explorer, create `packages/money/package.json`, then `packages/money/src/index.ts` with your code.
+In the explorer, right-click the `packages` folder, choose **New file…** and type `money/package.json`: the folders are created. Do the same for `money/src/index.ts`, with your code.
 
 ```json
 {
@@ -21,7 +21,7 @@ In the `package.json` of each application, add `"@repo/money": "workspace:*"` to
 
 ## 3. Commit
 
-The tool writes `pnpm-lock.yaml` again after the commit.
+The package is installed by the commit, so until then the editor says it cannot find `@repo/money`, and the commit window warns that the checks will fail: commit anyway. The tool writes `pnpm-lock.yaml` again after the commit, and the error goes.
 
 A package your code brings from npm goes in the same `dependencies`, with its version. The interface does not add one for you yet.
 

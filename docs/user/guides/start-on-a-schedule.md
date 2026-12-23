@@ -4,11 +4,13 @@ Here: a report every morning.
 
 ## 1. Choose the schedule
 
-Create a workflow, or open its **Settings** tab, and under **Started by** choose **Schedule**. Give the time with its fields, and the time zone.
+Create a workflow, or open its **Settings** tab, and under **Started by** choose **Schedule**. Give the time with its fields, and the time zone (yours by default).
 
 ## 2. Commit
 
 The schedule runs once the commit is deployed. The workflow takes no input.
+
+To try it without waiting, open the test mode, pick the workflow and choose **Start a run**.
 
 ## What to know
 

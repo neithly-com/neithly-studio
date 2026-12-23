@@ -8,11 +8,11 @@ In the explorer, right-click a folder of the API and choose **New function…**.
 
 ## 2. Write its step
 
-Open the file in the **Code** view and fill in the `run` method. Its parameters are what a workflow will give it.
+The file opens in the view you used last: choose **Code** at the top, and fill in the `run` method. Its parameters are what a workflow will give it.
 
 ## 3. Call it
 
-In the flowchart of a workflow, choose **Add a node**, then `send-invoice.run` under **Functions of the project**. Give its inputs in the drawer.
+In the flowchart of a workflow, choose **Add a node**, then `send-invoice.run` under **Functions of the project**. The node is named after the method, `run`, with `send-invoice` under it. Give its inputs in the drawer: until then, the node is in error.
 
 ## Next
 
