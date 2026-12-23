@@ -89,6 +89,11 @@ The tool does not host them: it reads them. To add one:
 3. In the tool, create the environment, with the address of each application and that key. The
    connections are tested before saving.
 
+In production, the documentation of an API (`/docs`, `/docs-json`, `/docs-yaml`) answers the admin key
+alone, and anyone else is told the page does not exist. The tool reads the routes of the environment
+with that key. To open it to anyone, for a public API, set `API_DOCS=on`. An API generated before this
+keeps answering anyone, and the tool still reads it.
+
 Nothing deploys it for you: when its branch moves on, the monitoring page of the environment says that
 the commit it runs is not the head of the branch yet, and you deploy again with your host. Dev is the
 only one that follows its branch by itself.

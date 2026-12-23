@@ -1,3 +1,5 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+
 import type { INestApplication, NestApplicationOptions } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
@@ -7,6 +9,7 @@ import { createSchema } from "zod-openapi";
 
 // piece:engine
 import { RUN_ACTIONS } from "#src/admin/actions.controller";
+import { holdsAdminKey } from "#src/admin/admin.guard";
 // end piece:engine
 // piece:database
 import { DATA_WRITES } from "#src/admin/data/data.controller";
@@ -17,7 +20,7 @@ import { recordRequests } from "#src/admin/process/metrics";
 import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 // end piece:engine
 import { BodyErrorInterceptor, deferBodyErrors } from "#src/body-errors";
-import { type ApiEnv, ENV } from "#src/env";
+import { type ApiEnv, docsOpen, ENV } from "#src/env";
 import { addErrorResponses } from "#src/error-responses";
 // piece:engine
 import { addIdempotencyHeader } from "#src/workflows/idempotency-header";
@@ -140,4 +143,39 @@ function addExtensionRoutes(
       document.paths[path] = { ...item, ...document.paths[path] };
     }
   }
+}
+
+/** The documentation and what its page loads: /docs, /docs/…, /docs-json and /docs-yaml. */
+const DOCS_PATH = /^\/docs(-json|-yaml)?(\/|$)/;
+
+/**
+ * Serves the documentation at /docs. In production it answers the admin key alone, unless API_DOCS
+ * opened it: the page, the JSON and the YAML list every route of the API, which a stranger need
+ * not read. Closed, it answers as a path Nest does not know, so that nothing says it exists. The
+ * platform reads the routes of an environment there with its key, as it calls the admin API.
+ */
+export function serveDocs(app: INestApplication) {
+  const env = app.get<ApiEnv>(ENV);
+  if (!docsOpen(env)) {
+    app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
+      const path = (request.url ?? "/").split("?")[0] ?? "/";
+      if (
+        !DOCS_PATH.test(path) ||
+        holdsAdminKey(env.ADMIN_API_KEY, request.headers.authorization)
+      ) {
+        next();
+        return;
+      }
+      response.statusCode = 404;
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      response.end(
+        JSON.stringify({
+          message: `Cannot ${request.method} ${request.url}`,
+          error: "Not Found",
+          statusCode: 404,
+        }),
+      );
+    });
+  }
+  SwaggerModule.setup("docs", app, createOpenApiDocument(app));
 }

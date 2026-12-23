@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { Logger } from "@nestjs/common";
 // end piece:database
 import { NestFactory } from "@nestjs/core";
-import { SwaggerModule } from "@nestjs/swagger";
 // piece:database
 import { type Db, migrateExclusively } from "@repo/db";
 // end piece:database
@@ -15,7 +14,7 @@ import type { Engine } from "@repo/workflow";
 // end piece:engine
 
 import { AppModule } from "#src/app.module";
-import { APP_OPTIONS, configureApp, createOpenApiDocument } from "#src/app.setup";
+import { APP_OPTIONS, configureApp, serveDocs } from "#src/app.setup";
 // piece:database
 import { DB } from "#src/database";
 // end piece:database
@@ -57,5 +56,5 @@ await step("that Postgres is up", async () => {
 });
 // end piece:engine
 
-SwaggerModule.setup("docs", app, createOpenApiDocument(app));
+serveDocs(app);
 await app.listen(app.get<ApiEnv>(ENV).PORT);

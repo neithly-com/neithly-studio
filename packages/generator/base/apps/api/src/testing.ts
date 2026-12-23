@@ -4,7 +4,7 @@ import request from "supertest";
 import { expect } from "vitest";
 
 import { AppModule } from "#src/app.module";
-import { APP_OPTIONS, configureApp } from "#src/app.setup";
+import { APP_OPTIONS, configureApp, serveDocs } from "#src/app.setup";
 import { apiEnv, ENV } from "#src/env";
 
 /** A port where nothing listens: a dependency pointed at it is down. */
@@ -19,11 +19,14 @@ export async function startApp({
   controllers = [],
   imports = [],
   override = (builder) => builder,
+  docs = false,
 }: {
   env?: Record<string, string>;
   controllers?: Type<unknown>[];
   imports?: Type<unknown>[];
   override?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+  /** Serves the documentation at /docs, as the server does before it listens. */
+  docs?: boolean;
 } = {}) {
   const builder = Test.createTestingModule({ imports: [AppModule, ...imports], controllers })
     .overrideProvider(ENV)
@@ -35,6 +38,7 @@ export async function startApp({
     );
   const moduleRef = await override(builder).compile();
   const app = configureApp(moduleRef.createNestApplication(APP_OPTIONS));
+  if (docs) serveDocs(app);
   await app.init();
   return app;
 }

@@ -12,7 +12,7 @@ pnpm turbo run dev --filter={{APP_NAME}}
 ```
 
 It listens on the `PORT` of its `.env`. As it starts, it applies the pending migrations, then starts
-the workflow engine. `/health` checks Postgres and Valkey; `/docs` shows its OpenAPI documentation,
+the workflow engine. `/health` checks Postgres and Valkey; `/docs` shows its OpenAPI documentation (in production, to the admin key alone: `API_DOCS=on` opens it to anyone),
 which `pnpm turbo run openapi --filter={{APP_NAME}}` writes to `openapi.json`.
 
 `/admin/v1` is the admin API Neithly Studio reads, behind the key `ADMIN_API_KEY` of the `.env`:

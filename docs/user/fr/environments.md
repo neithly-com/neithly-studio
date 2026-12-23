@@ -90,6 +90,11 @@ L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 3. Dans l'outil, créez l'environnement, avec l'adresse de chaque application et cette clé. Les
    connexions sont testées avant l'enregistrement.
 
+En production, la documentation d'une API (`/docs`, `/docs-json`, `/docs-yaml`) ne répond qu'à la clé
+admin ; tout autre appel apprend que la page n'existe pas. L'outil lit les routes de l'environnement
+avec cette clé. Pour l'ouvrir à tous, pour une API publique, posez `API_DOCS=on`. Une API générée avant
+cela répond encore à tout le monde, et l'outil la lit toujours.
+
 Rien ne le déploie à votre place : quand sa branche avance, la page de surveillance de l'environnement
 dit que le commit qu'il fait tourner n'est pas encore la tête de la branche, et vous déployez de
 nouveau avec votre hébergeur. Dev est le seul à suivre sa branche tout seul.

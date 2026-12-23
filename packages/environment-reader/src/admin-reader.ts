@@ -348,16 +348,19 @@ export class AdminReader {
   }
 
   /**
-   * The OpenAPI document an API serves at /docs-json, which documents its routes: public, asked
-   * without a key, through the same transport (the same addresses refused, the same 5 s). An API
-   * that serves none answers 404: its project was generated before, `outdated`. An API of Dev
-   * (`dev`) is reached as its admin API is, on the machine of the executor.
+   * The OpenAPI document an API serves at /docs-json, which documents its routes, through the same
+   * transport (the same addresses refused, the same 5 s). In production an API answers it only to
+   * its admin key, or to anyone when its owner opened it (`API_DOCS`): the key, when the platform
+   * keeps one, goes as the bearer header of the admin API and never in the address. An API
+   * generated before this still serves it to anyone and ignores the header. An API that serves
+   * none answers 404, which a closed one does too: `outdated`. An API of Dev (`dev`) is reached
+   * as its admin API is, on the machine of the executor.
    */
   async openApi(
     url: string,
-    { dev = false }: { dev?: boolean | undefined } = {},
+    { dev = false, key = "" }: { dev?: boolean | undefined; key?: string | undefined } = {},
   ): Promise<OpenApiDocument> {
-    const target: AdminTarget = { url, key: "", ...(dev ? { dev: true } : {}) };
+    const target: AdminTarget = { url, key, ...(dev ? { dev: true } : {}) };
     const address = new URL(`${url}/docs-json`);
     return this.shared(`${url} ${dev ? "dev" : "env"} docs-json`, async () => {
       const response = await this.transport(target, address);
@@ -365,7 +368,7 @@ export class AdminReader {
         await discard(response);
         throw new EnvironmentError(
           "outdated",
-          `${url} serves no /docs-json: regenerate the project, its API documents its routes there`,
+          `${url} serves no /docs-json to this key: regenerate the project, or open the documentation of its API (API_DOCS=on)`,
         );
       }
       if (!response.ok) {
