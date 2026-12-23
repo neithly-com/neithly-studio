@@ -217,7 +217,7 @@ of a book) lets two simultaneous requests both pass. Put the whole read and writ
 that begins by taking its turn on the value that decides (it is the console's « Wait for its turn » block):
 
 \`\`\`ts
-import { lock, Step, transaction, Workflow } from "@repo/workflow";
+import { lock, transaction, Workflow, WorkflowError } from "@repo/workflow";
 
 // in run(input):
 await transaction("borrow", async () => {
