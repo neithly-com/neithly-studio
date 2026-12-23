@@ -3,7 +3,8 @@
 Date: 20 December 2026. Status: accepted, built in steps (#569: #654 sessions of the API, #655
 the console, #656 roles and invitations, #657 passkeys, #658 GitHub). Completed by 0061 (reset links,
 sessions, security log, avatar). Changed by 0066: a member reaches the projects they are assigned to,
-only an admin makes one, and the link of an invitation can be read again.
+only an admin makes one, and the link of an invitation can be read again. Changed by 0088: before
+the first account, only the routes that make it answer.
 
 ## Context
 

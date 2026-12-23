@@ -23,7 +23,10 @@ const ADMIN_ROLE = "accounts:admin-role";
 const READERS = "accounts:readers";
 const NO_KEYS = "accounts:no-keys";
 
-/** A route anyone reaches, signed in or not: the health, and those that sign in. */
+/**
+ * A route anyone reaches, signed in or not: the health, and those that sign in. Before the first
+ * account, these are the only routes that answer (ADR 0088): a new route is closed unless it says so.
+ */
 export const Open = () => SetMetadata(OPEN, true);
 
 /** A route of the admins alone: the people and their invitations. */
@@ -31,7 +34,7 @@ export const AdminOnly = () => SetMetadata(ADMIN, true);
 
 /**
  * A route that asks the role of an admin, and nothing more (making a project, ADR 0066): unlike
- * `@AdminOnly()`, an admin's API key may call it, and so may anyone before the first account.
+ * `@AdminOnly()`, an admin's API key may call it.
  */
 export const AdminRole = () => SetMetadata(ADMIN_ROLE, true);
 
@@ -92,9 +95,9 @@ export class SessionReader {
 }
 
 /**
- * Every route asks a session (ADR 0039), but those marked `@Open()`. While the tool has no
- * account, none is asked: its first opening makes one, and an installation of before the accounts
- * keeps working until then. Then the role decides: a reader reads (the safe methods, and the
+ * Every route asks a session (ADR 0039), but those marked `@Open()`, and that holds before the
+ * first account too (ADR 0088): the screen that makes it needs only the routes marked `@Open()`.
+ * Then the role decides: a reader reads (the safe methods, and the
  * routes marked `@ForReaders()`), a developer does all but `@AdminOnly()`, an admin does all.
  *
  * Last, the project: a route whose path holds `:projectId` answers, to an account that does not
@@ -121,12 +124,9 @@ export class SignedInGuard implements CanActivate {
     if (who === undefined) {
       throw refuse.unauthorized("sign_in_first", "Sign in first");
     }
+    // Nothing but the `@Open()` routes answers before the first account (ADR 0088).
+    if (who === "none yet") throw refuse.unauthorized("sign_in_first", "Sign in first");
     const admin = this.reflector.getAllAndOverride<boolean>(ADMIN, where);
-    if (who === "none yet") {
-      // The people have no meaning before the first account: it is made from its own screen.
-      if (admin) throw refuse.unauthorized("sign_in_first", "Sign in first");
-      return true;
-    }
     request.account = who;
     request.viaKey = "viaKey" in who && who.viaKey === true;
     if (request.viaKey && this.reflector.getAllAndOverride<boolean>(NO_KEYS, where)) {

@@ -15,8 +15,8 @@ It speaks MCP on its standard input and output (stdio), so the assistant starts 
 
 It acts with the rights of that key. It writes only if NEITHLY_STUDIO_ALLOW_WRITES=true: then the
 assistant also gets the tools that create, write, check, deploy to Dev and try, and those that
-act on runs and workflows, which the tool allows to the roles Developer and Admin (a read only key cannot). While
-the tool has no account yet, no key is needed.
+act on runs and workflows, which the tool allows to the roles Developer and Admin (a read only key cannot). The tool
+answers nothing until its first account exists: make it in the console, then a key.
 `;
 
 /** The headers `NEITHLY_STUDIO_HEADERS` gives: undefined when unset, null when it cannot be sent. */
