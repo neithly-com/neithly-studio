@@ -543,7 +543,8 @@
       "moved": "La branche a reçu un commit entre-temps : rouvrez la fenêtre, et recommencez.",
       "secrets": "Un brouillon ressemble à un secret : rouvrez la fenêtre, et cochez la case pour valider quand même.",
       "ignored_one": "{{files}} est exclu par le .gitignore du projet : il n'est donc pas validé. Abandonnez son brouillon, ou retirez du .gitignore la ligne qui l'exclut s'il doit être dans le dépôt.",
-      "ignored_other": "{{files}} sont exclus par le .gitignore du projet : ils ne sont donc pas validés. Abandonnez leurs brouillons, ou retirez du .gitignore la ligne qui les exclut s'ils doivent être dans le dépôt."
+      "ignored_other": "{{files}} sont exclus par le .gitignore du projet : ils ne sont donc pas validés. Abandonnez leurs brouillons, ou retirez du .gitignore la ligne qui les exclut s'ils doivent être dans le dépôt.",
+      "ignored_many": "{{files}} sont exclus par le .gitignore du projet : ils ne sont donc pas validés. Abandonnez leurs brouillons, ou retirez du .gitignore la ligne qui les exclut s'ils doivent être dans le dépôt."
     },
     "noModule": "Aucun module ne déclare {{path}} : la version {{version}} ne peut pas être gardée.",
     "modulesReading": "Les modules du projet se lisent encore : réessayez dans un instant.",
