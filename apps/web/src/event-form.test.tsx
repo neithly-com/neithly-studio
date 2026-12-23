@@ -488,6 +488,86 @@ describe("the form of an event", () => {
     await expect.element(screen.getByText(/pendant le renommage/)).not.toBeInTheDocument();
   });
 
+  it("adds a field right after a name was typed, while TypeScript still renames (G18)", async () => {
+    const opened = new Map<string, string>();
+    const placeOf = (text: string, word: string) => {
+      const before = text.slice(0, text.lastIndexOf(word)).split("\n");
+      const start = { line: before.length - 1, character: before.at(-1)!.length };
+      return { start, end: { ...start, character: start.character + word.length } };
+    };
+    const formats = formatsKept();
+    // The formatter answers after the rename: a write that does not wait for it finds the file
+    // changed under it, and is refused.
+    worker.use(
+      http.post("*/projects/:projectId/repository/format", async ({ request }) => {
+        const body = (await request.json()) as { content: string };
+        formats.push(body.content);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return HttpResponse.json({ content: body.content });
+      }),
+      ws
+        .link("ws://*/api/projects/:projectId/repository/lsp")
+        .addEventListener("connection", ({ client }) => {
+          client.addEventListener("message", (event) => {
+            const { id, method, params } = JSON.parse(event.data as string);
+            const path = params?.textDocument?.uri.slice("file:///projet/".length);
+            const answer = (result: unknown) =>
+              client.send(JSON.stringify({ jsonrpc: "2.0", id, result }));
+            const text = opened.get(path) ?? "";
+            if (method === "initialize") answer({ capabilities: {} });
+            else if (method === "textDocument/didOpen") opened.set(path, params.textDocument.text);
+            else if (method === "textDocument/didChange") {
+              opened.set(path, params.contentChanges[0].text);
+            } else if (method === "textDocument/prepareRename") answer(placeOf(text, "amount"));
+            else if (method === "textDocument/rename") {
+              const range = placeOf(text, "amount");
+              setTimeout(
+                () =>
+                  answer({
+                    changes: { [params.textDocument.uri]: [{ range, newText: "total" }] },
+                  }),
+                150,
+              );
+            } else if (method === "textDocument/diagnostic") answer({ kind: "full", items: [] });
+            else if (id !== undefined) answer(null);
+          });
+        }),
+      http.post("*/projects/:projectId/repository/search", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          files: [],
+          total: 0,
+          truncated: false,
+          partial: false,
+          timedOut: false,
+        }),
+      ),
+    );
+    setPreferences({ eventView: "code" });
+    const screen = await renderApp(`${editor}?path=${ORDER_PAID}`, { keepPreferences: true });
+    await expect.element(screen.getByText("TypeScript prêt"), SOON).toBeVisible();
+    await screen
+      .getByRole("group", { name: "Vue de l'événement" })
+      .getByRole("button", { name: "Formulaire" })
+      .click();
+    const payload = screen.getByRole("table", { name: "Charge utile" });
+    await payload.getByRole("textbox", { name: "Nom du champ 2" }).fill("total");
+    await userEvent.keyboard("{Enter}");
+    await screen.getByRole("button", { name: "Ajouter un champ" }).click();
+
+    // Both land: the name, and the new field after it, with no refusal on the way.
+    await expect
+      .element(payload.getByRole("textbox", { name: "Nom du champ 5" }), SOON)
+      .toBeVisible();
+    await expect
+      .element(payload.getByRole("textbox", { name: "Nom du champ 2" }))
+      .toHaveValue("total");
+    await expect.poll(() => formats.at(-1), SOON).toContain("field: z.string(),");
+    expect(formats.at(-1)).toContain("total: ");
+    expect(screen.getByText(/Le code a changé pendant/).query()).toBeNull();
+  });
+
   it("says that a field is renamed in its file alone while TypeScript does not answer (L12)", async () => {
     const formats = formatsKept();
     const screen = await renderApp(`${editor}?path=${ORDER_PAID}`);

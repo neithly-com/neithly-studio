@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { countable, installDue, isMissingModule } from "#src/lib/editor/install-due";
+import {
+  countable,
+  installDue,
+  isMissingModule,
+  silenced,
+  unreadConfig,
+} from "#src/lib/editor/install-due";
 
 describe("the errors of a module not found, while an install is due (H1)", () => {
   it("knows a module TypeScript cannot resolve", () => {
@@ -54,5 +60,41 @@ describe("the errors of a module not found, while an install is due (H1)", () =>
     ];
     expect(countable(errors, true)).toEqual([errors[1]]);
     expect(countable(errors, false)).toEqual(errors);
+  });
+});
+
+describe("the errors of a file left out whole, with no install or configuration (H1)", () => {
+  const created = (path: string) => ({ path, kind: "added" });
+
+  it("reads a file without the configuration that is still a draft", () => {
+    // A new project: nothing under its root has its configuration read.
+    const project = [created("package.json"), created("tsconfig.json")];
+    expect(unreadConfig("apps/api/src/app.ts", [created("package.json")])).toBe(false);
+    expect(unreadConfig("apps/api/src/app.ts", project)).toBe(true);
+    // A new application: its files only.
+    const app = [created("apps/web/tsconfig.json")];
+    expect(unreadConfig("apps/web/src/main.ts", app)).toBe(true);
+    expect(unreadConfig("apps/api/src/app.ts", app)).toBe(false);
+    expect(unreadConfig("apps/webby/src/main.ts", app)).toBe(false);
+  });
+
+  it("reads a configuration that is committed, or only changed, as TypeScript's own", () => {
+    expect(unreadConfig("src/a.ts", [{ path: "tsconfig.json", kind: "modified" }])).toBe(false);
+    expect(unreadConfig("src/a.ts", [{ path: "tsconfig.json", kind: "deleted" }])).toBe(false);
+    expect(unreadConfig("src/a.ts", [created("src/b.ts")])).toBe(false);
+    expect(unreadConfig("src/a.ts", [created("docs/my-tsconfig.json")])).toBe(false);
+  });
+
+  it("is silenced while the packages are not there, or a job installs them", () => {
+    for (const status of ["not-installed", "installing", "install-failed"] as const) {
+      expect(silenced("src/a.ts", status, [])).toBe(true);
+    }
+    expect(silenced("src/a.ts", "ready", [], true)).toBe(true);
+  });
+
+  it("is not silenced for an installed branch with its configuration: a real error shows", () => {
+    expect(silenced("src/a.ts", "ready", [])).toBe(false);
+    // A package added in a draft only makes « Cannot find module » not count: not the rest.
+    expect(silenced("src/a.ts", "ready", [{ path: "package.json", kind: "modified" }])).toBe(false);
   });
 });

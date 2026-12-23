@@ -17,7 +17,7 @@ import {
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { forEachDiagnostic, setDiagnosticsEffect } from "@codemirror/lint";
+import { forceLinting, forEachDiagnostic, setDiagnosticsEffect } from "@codemirror/lint";
 import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -62,10 +62,17 @@ interface FileLanguageServer {
   languageId: LanguageId;
   /** The linter of the project, beside it: its errors are drawn with the type errors. */
   lint?: LanguageServerClient | undefined;
+  /** What the errors drawn leave out while an install is due (H1): the modules, or all. */
+  mute?: "all" | "modules" | undefined;
 }
 
-function serverOf(server: FileLanguageServer | undefined): Extension {
-  return server ? languageServerOf(server.client, server.path, server.languageId, server.lint) : [];
+function serverOf(
+  server: FileLanguageServer | undefined,
+  mute: () => "all" | "modules" | undefined,
+): Extension {
+  return server
+    ? languageServerOf(server.client, server.path, server.languageId, server.lint, mute)
+    : [];
 }
 
 // CodeMirror 6 for the files of a repository: loaded with the editor's page only.
@@ -290,6 +297,8 @@ export default function FileEditor({
     };
   });
 
+  // Read when the errors are asked, so that the compartment holds it whatever the page says later.
+  const muted = () => latest.current.languageServer?.mute;
   const stateFor = (doc: string) => {
     const options = latest.current;
     return EditorState.create({
@@ -331,7 +340,7 @@ export default function FileEditor({
         highlightActiveLineGutter(),
         highlightSelectionMatches(),
         languageOf(options.language),
-        server.current.of(serverOf(options.languageServer)),
+        server.current.of(serverOf(options.languageServer, muted)),
         syntaxHighlighting(highlight),
         searchPanel(),
         renameFields(),
@@ -562,9 +571,15 @@ export default function FileEditor({
     }
     configured.current = { client, path, lint };
     editor.dispatch({
-      effects: server.current.reconfigure(serverOf(latest.current.languageServer)),
+      effects: server.current.reconfigure(serverOf(latest.current.languageServer, muted)),
     });
   }, [client, path, lint]);
+
+  // An install done, a configuration committed: the errors are asked again, at once.
+  const mute = languageServer?.mute;
+  useEffect(() => {
+    if (view.current) forceLinting(view.current);
+  }, [mute]);
 
   useEffect(() => {
     view.current?.dispatch({
