@@ -400,12 +400,12 @@ const OLD_REPOSITORIES: Record<string, string> = {
   "neithly-com/nocode-platform-extensions": "neithly-com/neithly-studio-extensions",
 };
 
-const current = (repository: string) => {
-  const name = repository.toLowerCase();
-  return OLD_REPOSITORIES[name] ?? name;
-};
+/** The name a repository has today, when it is one the official repository had. */
+export function currentRepository(repository: string): string {
+  return OLD_REPOSITORIES[repository.toLowerCase()] ?? repository;
+}
 
 /** Whether two `owner/name` are one repository: GitHub ignores their case, and follows a rename. */
 export function sameRepository(left: string, right: string): boolean {
-  return current(left) === current(right);
+  return currentRepository(left).toLowerCase() === currentRepository(right).toLowerCase();
 }

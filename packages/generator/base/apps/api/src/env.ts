@@ -68,6 +68,10 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // gave may hold personal data. 0: for ever.
       RUN_RETENTION_DAYS: z.coerce.number().int().min(0).max(36_500).default(90),
       // end piece:engine
+      // Whether /docs, /docs-json and /docs-yaml answer anyone: `on` or `off`. Unset, they do in
+      // development only: in production they show every route of the API, and answer the admin key
+      // alone (the platform reads the routes of an environment there).
+      API_DOCS: z.enum(["on", "off"]).optional(),
       // The commit of the code that runs, that the admin API says: given to the build of the image,
       // or by whoever starts the app. Unset: read with git in development, unknown in production.
       APP_COMMIT: z
@@ -93,6 +97,11 @@ export function testModeOpen(env: Pick<ApiEnv, "ADMIN_TEST_MODE" | "NODE_ENV">) 
     : env.ADMIN_TEST_MODE === "on";
 }
 // end piece:engine
+
+/** Whether the documentation of the API answers anyone: as API_DOCS says, or in development only. */
+export function docsOpen(env: Pick<ApiEnv, "API_DOCS" | "NODE_ENV">) {
+  return env.API_DOCS === undefined ? env.NODE_ENV !== "production" : env.API_DOCS === "on";
+}
 
 export const ENV = Symbol("ENV");
 

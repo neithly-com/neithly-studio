@@ -78,6 +78,8 @@ L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 
 > Gardez la clé d'admin comme le mot de passe de la base de données : qui l'a lit les données, et peut donner n'importe quel [rôle](access.md#roles).
 
+En production, la documentation d'une API (`/docs`, `/docs-json`, `/docs-yaml`) ne répond qu'à la clé admin ; tout autre appel apprend que la page n'existe pas. L'outil lit les routes de l'environnement avec cette clé. Pour l'ouvrir à tous, pour une API publique, posez `API_DOCS=on`. Une API générée avant cela répond encore à tout le monde, et l'outil la lit toujours.
+
 | À savoir                    | Règle                                                                                                                                                 |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Déploiement                 | Rien ne le fait à votre place. Quand la branche avance, la page de surveillance dit que le commit qui tourne n'est pas sa tête. Seul Dev la suit seul |

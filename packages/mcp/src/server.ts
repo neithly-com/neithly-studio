@@ -132,7 +132,13 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         .max(200)
         .optional()
         .describe("One workflow slug, or several with commas"),
-      status: z.string().max(200).optional().describe("One status, or several with commas"),
+      status: z
+        .string()
+        .max(200)
+        .optional()
+        .describe(
+          "One status, or several with commas: pending, running, sleeping, waiting, paused, blocked, completed, failed or cancelled",
+        ),
       after: id.optional().describe("The id of the last run of the page before"),
       limit: z.number().int().min(1).max(100).optional(),
     },
@@ -230,7 +236,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   );
   act(
     "set_workflow_enabled",
-    'Cuts a workflow (it takes no new run) or lets it go on again. Example: {projectId, environmentId, applicationId, workflow: "ship-order", enabled: false}.',
+    'Cuts a workflow (it takes no new run) or lets it go on again. The input is named `workflow` and holds the slug that list_workflows gives as `slug`. Example: {projectId, environmentId, applicationId, workflow: "ship-order", enabled: false}.',
     {
       projectId,
       environmentId,
@@ -239,7 +245,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         .string()
         .min(1)
         .max(200)
-        .describe("The slug of the workflow, from list_workflows"),
+        .describe("The slug of the workflow, from list_workflows (its `slug` field)"),
       enabled: z.boolean(),
     },
     (input) => [

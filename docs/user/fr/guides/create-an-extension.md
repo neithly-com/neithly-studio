@@ -28,7 +28,7 @@ Le chemin figure aussi dans `permissions` de `extension.json` : changez les deux
 
 ## 3. Construire et vérifier
 
-`init` désigne une icône qu'il ne fabrique pas : ajoutez un PNG de 256 × 256 dans `assets/icon.png`, sinon `check` dit que l'icône n'est pas un PNG de l'extension.
+`init` a écrit une icône grise provisoire dans `assets/icon.png` : remplacez-la par votre PNG de 256 × 256.
 
 ```bash
 pnpm neithly-studio extension build <folder>

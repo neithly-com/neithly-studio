@@ -353,6 +353,7 @@ let mode:
   | "reset"
   | "shipping"
   | "no-docs"
+  | "docs-need-the-key"
   | "not-openapi"
   | "writes-closed"
   | "writes-lost"
@@ -463,6 +464,10 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   // The OpenAPI of the API: public, served whether its admin API is open or not.
   if (url.pathname.endsWith("/docs-json")) {
     if (mode === "no-docs") {
+      return answer(404, { statusCode: 404, message: "Not Found" });
+    }
+    // An API of production: its documentation answers the admin key alone, as a path not there.
+    if (mode === "docs-need-the-key" && incoming.headers.authorization !== `Bearer ${KEY}`) {
       return answer(404, { statusCode: 404, message: "Not Found" });
     }
     return answer(200, mode === "not-openapi" ? { title: "API" } : OPENAPI);
@@ -1647,7 +1652,7 @@ describe("the projects of the platform and their environments", () => {
     expect(listed.body).toEqual(runs);
   });
 
-  it("reads the routes of an API from the OpenAPI it serves, without its key", async () => {
+  it("reads the routes of an API from the OpenAPI it serves, with its key in the header", async () => {
     const projectId = await project();
     const environmentId = await environment(projectId);
 
@@ -1672,7 +1677,23 @@ describe("the projects of the platform and their environments", () => {
       summary: "Créer une commande",
       body: { required: true, schema: { title: "CreateOrderBody" } },
     });
-    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: undefined }]);
+    // The key goes as it does to the admin API, in the header, never in the address.
+    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: `Bearer ${KEY}` }]);
+  });
+
+  // An API of production closes its documentation to whoever has no key (API_DOCS).
+  it("reads the routes of a production API whose documentation answers the admin key alone", async () => {
+    mode = "docs-need-the-key";
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/routes`,
+      )
+      .expect(200);
+
+    expect(body.routes.length).toBeGreaterThan(0);
   });
 
   it("shows the documentation of an API as a page of the tool, which nothing it serves can script", async () => {
@@ -10100,10 +10121,13 @@ describe("the Dev of a project", () => {
     // Dev runs on the machine of the executor: read as Dev, never refused as a private address.
     const { body } = await api().get(routes(dev.id)).expect(200);
     expect(body).toEqual({ readAt: expect.any(String), routes: [] });
-    expect(openApi).toHaveBeenLastCalledWith(dev.deployments[0].url, { dev: true });
+    expect(openApi).toHaveBeenLastCalledWith(dev.deployments[0].url, {
+      dev: true,
+      key: expect.any(String),
+    });
     // Another environment goes through ENVIRONMENT_ADDRESSES.
     await api().get(routes(staging.id)).expect(200);
-    expect(openApi).toHaveBeenLastCalledWith("http://staging.test", { dev: undefined });
+    expect(openApi).toHaveBeenLastCalledWith("http://staging.test", { dev: undefined, key: KEY });
     expect(openApi).toHaveBeenCalledTimes(2);
   });
 
@@ -11520,6 +11544,38 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       .send({ expected: { source: head(id, "dev"), target: head(id, "main") } })
       .expect(200);
     expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
+    expect(head(id, "main")).toBe(head(id, "dev"));
+  });
+
+  it("never lets an API key move the branch of a protected environment", async () => {
+    const id = await project();
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const before = head(id, "main");
+    const asKey = vi
+      .spyOn(app.get(SessionReader), "read")
+      .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true } as never);
+    try {
+      const refused = answered(await merge(id, "dev", "main"), 409);
+      expect(refused.problem).toBe("branch_protected");
+      expect(head(id, "main")).toBe(before);
+      // The first promotion makes the branch of a protected environment: no more than a merge.
+      const made = await api()
+        .post(`/projects/${id}/repository/branches`)
+        .send({ name: "staging", from: "dev" });
+      expect(made.status, JSON.stringify(made.body)).toBe(409);
+      expect(head(id, "staging")).toBeNull();
+      // Any other branch is still the key's to merge into.
+      await api()
+        .post(`/projects/${id}/repository/branches`)
+        .send({ name: "mcp/orders", from: "dev" })
+        .expect(201);
+      await change(id, "mcp/orders", { "orders.md": "orders\n" }, "Add orders");
+      answered(await merge(id, "mcp/orders", "dev"), 200);
+    } finally {
+      asKey.mockRestore();
+    }
+    // The person who may promote keeps the way the console takes.
+    answered(await merge(id, "dev", "main"), 200);
     expect(head(id, "main")).toBe(head(id, "dev"));
   });
 

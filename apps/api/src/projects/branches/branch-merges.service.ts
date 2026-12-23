@@ -127,8 +127,13 @@ export class BranchMergesService {
     target: string,
     body: z.output<typeof mergeMergeRequestSchema>,
     author: CommitAuthor,
+    viaKey = false,
   ) {
     await this.repositories.existing(projectId);
+    // A promotion is a person's act, confirmed by typing the environment's name in the console. A
+    // key stands for a script or an assistant (ADR 0050): whatever its role, it never moves the
+    // branch of a protected environment, as it cannot write there.
+    if (viaKey) await this.branchCommits.refuseProtected(projectId, target);
     const comparison = await this.executor.compare(projectId, source, target);
     const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
     let merged;

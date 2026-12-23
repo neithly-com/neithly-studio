@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
 import { runInNewContext } from "node:vm";
+import { crc32, deflateSync } from "node:zlib";
 
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans } from "@repo/extensions/build";
@@ -28,6 +29,21 @@ const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 export async function readExtension(folder: string) {
   const files: Record<string, string> = {};
   const images: Record<string, ImageSize> = {};
+  // Run at the root of a repository, `build` read its whole tree and stopped at "More than 2000
+  // files": a folder with neither file of an extension is said to be none, and what to give (H12).
+  const isExtension = await Promise.all(
+    ["extension.json", "extension.ts"].map((name) =>
+      stat(join(folder, name)).then(
+        (file) => file.isFile(),
+        () => false,
+      ),
+    ),
+  );
+  if (!isExtension.includes(true)) {
+    throw new ExtensionError(
+      `${folder} is not the folder of an extension: it has no extension.json or extension.ts. Run the command in that folder, or give it: neithly-studio extension build <folder>`,
+    );
+  }
   let count = 0;
   const visit = async (dir: string) => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -112,6 +128,35 @@ export async function checkExtensionFolder(folder: string) {
   return checkExtension({ manifest, definition: definitionIn(files), files, images });
 }
 
+/**
+ * A plain 256 × 256 PNG for a module's icon, so that `check` passes right after `init`; the author
+ * replaces it with theirs (H11). A grey square, in a few hundred bytes once deflated.
+ */
+function placeholderIcon() {
+  const size = 256;
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length);
+    head.write(type, 4, "ascii");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
+    return Buffer.concat([head, data, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 0, 0, 0, 0], 8); // 8 bits, grey, no interlace
+  // Each row: the filter byte 0, then the grey of its pixels.
+  const rows = Buffer.alloc(size * (size + 1), 0x9a);
+  for (let row = 0; row < size; row += 1) rows[row * (size + 1)] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 /** A module to start from: its manifest, its `extension.ts`, a route, a README. */
 export async function initExtension(folder: string, id: string) {
   if (!/^[a-z0-9-]+\/[a-z][a-z0-9-]*$/.test(id)) {
@@ -171,7 +216,9 @@ export default defineRoute({
   );
   await write(
     "README.md",
-    `# ${title}\n\nWhat it brings, its settings, and how it is made.\n\nAdd a 256 × 256 PNG at assets/icon.png, then run \`neithly-studio extension build\` and \`neithly-studio extension check\`.\n`,
+    `# ${title}\n\nWhat it brings, its settings, and how it is made.\n\nReplace assets/icon.png, a grey placeholder, with your own 256 × 256 PNG, then run \`neithly-studio extension build\` and \`neithly-studio extension check\`.\n`,
   );
+  await mkdir(join(folder, "assets"), { recursive: true });
+  await writeFile(join(folder, "assets", "icon.png"), placeholderIcon());
   return buildExtension(folder);
 }

@@ -28,7 +28,7 @@ The path is also listed in `permissions` of `extension.json`: change both togeth
 
 ## 3. Build and check
 
-`init` names an icon it does not make: add a 256 × 256 PNG at `assets/icon.png`, or `check` says the icon is not a PNG of the extension.
+`init` wrote a grey placeholder icon at `assets/icon.png`: replace it with your own 256 × 256 PNG.
 
 ```bash
 pnpm neithly-studio extension build <folder>

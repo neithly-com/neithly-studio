@@ -78,6 +78,8 @@ The tool does not host them: it reads them. To add one:
 
 > Keep the admin key like the password of the database: whoever has it reads the data, and can give any [role](access.md#roles).
 
+In production, the documentation of an API (`/docs`, `/docs-json`, `/docs-yaml`) answers the admin key alone, and anyone else is told the page does not exist. The tool reads the routes of the environment with that key. To open it to anyone, for a public API, set `API_DOCS=on`. An API generated before this keeps answering anyone, and the tool still reads it.
+
 | What to know        | Rule                                                                                                                                         |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Deploying           | Nothing does it for you. When the branch moves on, the monitoring page says the commit that runs is not its head. Only Dev follows by itself |
