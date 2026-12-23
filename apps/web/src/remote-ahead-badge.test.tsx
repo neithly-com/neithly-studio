@@ -12,15 +12,26 @@ const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 
 let remoteState: () => Response | Promise<Response>;
 let fetched = 0;
+let fetchedState: () => Response | Promise<Response>;
 
 const checkedAt = "2026-12-23T12:00:00.000Z";
-const connected = (branches: RepositoryRemoteState["branches"]) => () =>
-  HttpResponse.json({
-    state: "connected",
-    checkedAt,
-    branches,
-    kept: [],
-  } satisfies RepositoryRemoteState);
+const connected =
+  (branches: RepositoryRemoteState["branches"], kept: RepositoryRemoteState["kept"] = []) =>
+  () =>
+    HttpResponse.json({
+      state: "connected",
+      checkedAt,
+      branches,
+      kept,
+    } satisfies RepositoryRemoteState);
+
+const KEPT = {
+  branch: "main",
+  head: "f".repeat(40),
+  commits: 2,
+  keptAt: "2026-12-23T12:01:00.000Z",
+};
+let recovered: string[] = [];
 
 const repository = {
   ...linkedRepository,
@@ -34,9 +45,18 @@ const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
   http.get("*/projects/:projectId/repository/remote-state", () => remoteState()),
+  http.post("*/projects/:projectId/repository/kept-histories", async ({ request }) => {
+    const { head } = (await request.json()) as { head: string };
+    recovered.push(head);
+    remoteState = connected([]);
+    return HttpResponse.json(
+      { name: "recovered/main-fffffff", head, pushed: true },
+      { status: 201 },
+    );
+  }),
   http.post("*/projects/:projectId/repository/fetch", () => {
     fetched += 1;
-    remoteState = connected([]);
+    remoteState = fetchedState;
     return HttpResponse.json(repository);
   }),
   http.get("*/projects/:projectId/repository/drafts", ({ request }) =>
@@ -58,6 +78,8 @@ const worker = mockApi(
 describe("the commits the remote has that the branch does not", () => {
   beforeEach(() => {
     fetched = 0;
+    recovered = [];
+    fetchedState = connected([]);
     worker.resetHandlers();
   });
 
@@ -73,6 +95,41 @@ describe("the commits the remote has that the branch does not", () => {
     await expect
       .element(screen.getByRole("button", { name: /sur le distant/ }))
       .not.toBeInTheDocument();
+  });
+
+  it("says in red that the remote rewrote the history, before anything is dropped, and keeps what a fetch replaced", async () => {
+    remoteState = connected([{ name: "main", ahead: 1, lost: 2 }]);
+    fetchedState = connected([], [KEPT]);
+    const screen = await renderApp("/projects/boutique/editor");
+
+    // Not « 1 sur le distant »: this one is not a push that went forward.
+    expect(screen.getByRole("button", { name: /sur le distant/ }).elements()).toEqual([]);
+    await screen.getByRole("button", { name: "Historique réécrit" }).click();
+    await expect.element(screen.getByText("Historique réécrit sur le distant")).toBeVisible();
+    // Nothing moves until the choice is made.
+    expect(fetched).toBe(0);
+    await screen.getByRole("button", { name: "Récupérer et les garder" }).click();
+    await expect.poll(() => fetched).toBe(1);
+
+    // The history is kept, said at once, and brought back as a branch in one press.
+    await expect.element(screen.getByText("2 commits gardés", { exact: false })).toBeVisible();
+    await screen.getByRole("button", { name: "Remettre en branche" }).click();
+    await expect.poll(() => recovered).toEqual([KEPT.head]);
+    await expect
+      .element(screen.getByText("recovered/main-fffffff", { exact: false }))
+      .toBeVisible();
+  });
+
+  it("says in the header, off the editor, what the remote has or that it does not answer", async () => {
+    remoteState = connected([{ name: "main", ahead: 3, lost: 0 }]);
+    let screen = await renderApp("/projects/boutique");
+    await expect.element(screen.getByRole("button", { name: "3 sur le distant" })).toBeVisible();
+    await screen.unmount();
+
+    remoteState = () =>
+      HttpResponse.json({ state: "unreachable", checkedAt, branches: [], kept: [] });
+    screen = await renderApp("/projects/boutique");
+    await expect.element(screen.getByRole("link", { name: /Distant injoignable/ })).toBeVisible();
   });
 
   it("says nothing of another branch, and nothing when the remote does not answer or is none", async () => {

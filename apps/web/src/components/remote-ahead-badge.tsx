@@ -1,39 +1,34 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { GitPullRequestArrow } from "lucide-react";
-import { useState } from "react";
+import { Popover } from "@base-ui/react/popover";
+import { GitPullRequestArrow, History } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import {
-  fetchRepository,
-  getGetRepositoryQueryKey,
-  getListJobsQueryKey,
-  getReadRepositoryConnectionQueryKey,
-  useReadRepositoryRemoteState,
-} from "#src/api/generated/api";
-import { repositoryRefusal } from "#src/components/repository-settings";
+import { useFetchRemote } from "#src/components/remote-fetch";
 import { Button } from "#src/components/ui/button";
+import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { WritersOnly } from "#src/components/writers-only";
-import { hideToast, showToast } from "#src/lib/toasts";
-
-/** How long what the remote has ahead is trusted: the server keeps it as long, and asks no more. */
-const REMOTE_STATE_MS = 60_000;
 
 /**
  * The commits pushed to the remote from outside the tool that the branch has not, beside its
  * select: « 2 on remote ». Pressed, it fetches them (Dev deploys again as it does after any
- * fetch). Nothing is shown with no remote, one that does not answer, or while it is read: a hint
- * that never fails the editor, and that only a writer can act on.
+ * fetch). A remote that rewrote the history of the branch says so instead, in red, before a
+ * fetch drops the commits of the tool (which the tool keeps). Nothing is shown with no remote,
+ * one that does not answer, or while it is read: a hint that never fails the editor, and that
+ * only a writer can act on.
  */
 export function RemoteAheadBadge({ projectId, branch }: { projectId: string; branch: string }) {
   const { t } = useTranslation(["editor", "common"]);
-  const queryClient = useQueryClient();
-  const [fetching, setFetching] = useState(false);
-  const state = useReadRepositoryRemoteState(projectId, {
-    query: { staleTime: REMOTE_STATE_MS, refetchInterval: REMOTE_STATE_MS, retry: false },
-  });
-  const ahead = state.data?.branches.find((item) => item.name === branch)?.ahead;
-  if (ahead === undefined || ahead === 0) return null;
+  const { state, fetching, fetchNow } = useFetchRemote(projectId);
+  const item = state.data?.branches.find((each) => each.name === branch);
+  if (item === undefined) return null;
+  if (item.lost > 0) {
+    return (
+      <WritersOnly>
+        <RewrittenBadge branch={branch} lost={item.lost} fetching={fetching} onFetch={fetchNow} />
+      </WritersOnly>
+    );
+  }
+  if (item.ahead === 0) return null;
   return (
     <WritersOnly>
       <Tooltip content={t("branch.onRemoteTip", { branch })}>
@@ -42,34 +37,69 @@ export function RemoteAheadBadge({ projectId, branch }: { projectId: string; bra
           size="xs"
           disabled={fetching}
           className="shrink-0 gap-1 border-status-waiting/40 text-status-waiting"
-          onClick={async () => {
-            setFetching(true);
-            hideToast("remote-fetch");
-            try {
-              queryClient.setQueryData(
-                getGetRepositoryQueryKey(projectId),
-                await fetchRepository(projectId),
-              );
-              void queryClient.invalidateQueries({
-                queryKey: getReadRepositoryConnectionQueryKey(projectId),
-              });
-              void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey(projectId) });
-              await state.refetch();
-            } catch (error) {
-              showToast("remote-fetch", {
-                text: repositoryRefusal(error),
-                closeLabel: t("common:actions.close"),
-                onClose: () => hideToast("remote-fetch"),
-              });
-            } finally {
-              setFetching(false);
-            }
-          }}
+          onClick={() => void fetchNow()}
         >
           <GitPullRequestArrow aria-hidden />
-          {fetching ? t("branch.fetching") : t("branch.onRemote", { count: ahead })}
+          {fetching ? t("branch.fetching") : t("branch.onRemote", { count: item.ahead })}
         </Button>
       </Tooltip>
     </WritersOnly>
+  );
+}
+
+/** The red badge of a branch whose history the remote rewrote, and the choice it opens. */
+export function RewrittenBadge({
+  branch,
+  lost,
+  fetching,
+  onFetch,
+  className,
+}: {
+  branch: string;
+  lost: number;
+  fetching: boolean;
+  onFetch: () => Promise<void>;
+  className?: string;
+}) {
+  const { t } = useTranslation(["editor", "common"]);
+  return (
+    <PopoverRoot>
+      <Tooltip content={t("branch.rewrittenText", { branch, count: lost })}>
+        <Popover.Trigger
+          render={
+            <Button
+              variant="outline"
+              size="xs"
+              className={
+                className ?? "min-w-0 shrink gap-1 border-status-failed/50 text-status-failed"
+              }
+            />
+          }
+          disabled={fetching}
+        >
+          <History aria-hidden />
+          <span className="truncate">
+            {fetching ? t("branch.fetching") : t("branch.rewritten")}
+          </span>
+        </Popover.Trigger>
+      </Tooltip>
+      <PopoverPopup
+        label={t("branch.rewrittenTitle")}
+        className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3 text-sm"
+      >
+        <p className="font-medium">{t("branch.rewrittenTitle")}</p>
+        <p className="text-muted-foreground">
+          {t("branch.rewrittenText", { branch, count: lost })}
+        </p>
+        <div className="flex justify-end gap-2">
+          <Popover.Close render={<Button variant="outline" size="sm" />}>
+            {t("common:actions.cancel")}
+          </Popover.Close>
+          <Popover.Close render={<Button size="sm" />} onClick={() => void onFetch()}>
+            {t("branch.fetchKeep", { count: lost })}
+          </Popover.Close>
+        </div>
+      </PopoverPopup>
+    </PopoverRoot>
   );
 }
