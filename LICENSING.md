@@ -4,7 +4,7 @@ Copyright (C) 2026 NachtTheFerret
 
 ## The tool
 
-The source code of Nocode Platform is public, but it is not open source: it is under the
+The source code of Neithly Studio is public, but it is not open source: it is under the
 [PolyForm Internal Use License 1.0.0](LICENSE), with the two permissions below. It comes without any
 warranty. In short, and the licence prevails:
 

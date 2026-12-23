@@ -123,7 +123,7 @@ describe("the tools that create, check and try", () => {
     expect(calls[0]!.headers.get("authorization")).toBe("Bearer nck_s");
   });
 
-  it("lower cases the names of NOCODE_HEADERS, so that one of the server replaces them", () => {
+  it("lower cases the names of NEITHLY_STUDIO_HEADERS, so that one of the server replaces them", () => {
     expect(headersFrom('{"Authorization":"x","CF-Access-Client-Id":"abc"}')).toEqual({
       authorization: "x",
       "cf-access-client-id": "abc",
@@ -131,14 +131,14 @@ describe("the tools that create, check and try", () => {
   });
 
   it.each(["not json s3cret", '["s3cret"]', '{"a":1,"b":"s3cret"}', '{"bad name":"s3cret"}'])(
-    "refuses NOCODE_HEADERS %s without printing it",
+    "refuses NEITHLY_STUDIO_HEADERS %s without printing it",
     async (value) => {
       let printed = "";
-      const code = await run([], { NOCODE_HEADERS: value }, (text) => {
+      const code = await run([], { NEITHLY_STUDIO_HEADERS: value }, (text) => {
         printed += text;
       });
       expect(code).toBe(2);
-      expect(printed).toContain("NOCODE_HEADERS");
+      expect(printed).toContain("NEITHLY_STUDIO_HEADERS");
       expect(printed).not.toContain("s3cret");
     },
   );

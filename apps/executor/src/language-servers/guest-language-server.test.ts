@@ -88,7 +88,7 @@ beforeAll(async () => {
     await mkdir(join(apps, folder), { recursive: true });
     await writeFile(
       join(apps, folder, "package.json"),
-      JSON.stringify({ name: folder, nocode: { kind } }),
+      JSON.stringify({ name: folder, "neithly-studio": { kind } }),
     );
   }
   await mkdir(join(apps, "py", ".venv"), { recursive: true });

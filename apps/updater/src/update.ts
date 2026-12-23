@@ -52,6 +52,24 @@ export interface Parts {
 
 const SUFFIX = "-previous";
 
+const CONTAINER = "neithly-studio";
+/** The name of the container of an install made before the rename, which keeps it. */
+const OLD_CONTAINER = "nocode";
+
+/** The container of the tool: the one configured, else the one of the two names that exists. */
+export async function toolContainer(docker: Docker, configured: string | undefined) {
+  if (configured !== undefined) return configured;
+  for (const name of [CONTAINER, OLD_CONTAINER]) {
+    try {
+      await docker.inspect(name);
+      return name;
+    } catch {
+      // Not this one. When neither is there, the update says so for the new name.
+    }
+  }
+  return CONTAINER;
+}
+
 /** What the user gave a container, and not what its image did: the image gives its own again. */
 export function configOf(info: ContainerInfo, image: ImageConfig): Record<string, unknown> {
   const { Env, Labels, Image, ...rest } = info.Config;

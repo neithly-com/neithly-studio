@@ -38,8 +38,8 @@ A project is what users build in the console, with its environments and runs
   browser-safe), `env` (t3-env), `logger` (pino), `db` (Drizzle, one file per table).
 - `packages/definition` the format of a no-code definition, in Zod, and its validation
   (`docs/nocode/design.md`, section 3). Browser-safe.
-- `packages/cli` the `nocode` command (ADR 0044): `nocode check --env` compares the code with a
-  running environment. Bundled by Rspack into one file: `pnpm nocode check --env <name>`.
+- `packages/cli` the `neithly-studio` command (ADR 0044): `neithly-studio check --env` compares the code with a
+  running environment. Bundled by Rspack into one file: `pnpm neithly-studio check --env <name>`.
 - `packages/environment-reader` what reads the admin API of an environment: the reader, the
   health, the routes. The API reads the environments through it with undici; the console reads
   Local through it from the browser (ADR 0020). Browser-safe, the network given by its caller.
@@ -47,8 +47,8 @@ A project is what users build in the console, with its environments and runs
   functions, events and tables, known by the suffix of their file, the outline of each workflow,
   and what is wrong. The executor indexes a branch with it; the console reads again the file it
   opens. Browser-safe, parsed with Lezer.
-- `packages/mcp` the `nocode-mcp` command (ADR 0050): an MCP server over stdio that reads the projects,
-  workflows, routes, runs and logs through the API, with the rights of one account. Read only unless `NOCODE_ALLOW_WRITES=true`.
+- `packages/mcp` the `neithly-studio-mcp` command (ADR 0050): an MCP server over stdio that reads the projects,
+  workflows, routes, runs and logs through the API, with the rights of one account. Read only unless `NEITHLY_STUDIO_ALLOW_WRITES=true`.
 - `packages/words` how a package says a sentence by its key, in the language the console shows.
 - `packages/extensions` the extensions of the tool (ADR 0036): the format of an `extension.json`,
   the store of those imported, and the kinds of application (ADR 0032): how a folder of `apps/` is

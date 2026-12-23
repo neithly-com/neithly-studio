@@ -68,7 +68,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
     );
   }
   return [
-    "// Written by the tool from nocode.extensions.json (ADR 0051), again on each install, update",
+    "// Written by the tool from neithly-studio.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
     `import { type InstalledExtension, ${calls.length > 0 ? "nodeCalls, " : ""}nodeRunner } from "@repo/extension-sdk/nestjs";`,
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),

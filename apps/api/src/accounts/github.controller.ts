@@ -32,7 +32,7 @@ import { ForReaders, NoKeys, Open, type SignedInRequest } from "#src/accounts/si
 import { refuse } from "#src/refusals";
 
 /** The cookie that holds the state of the trip to GitHub, in the browser that started it. */
-const STATE_COOKIE = "nocode_github";
+const STATE_COOKIE = "neithly_studio_github";
 
 function stateOf(request: Pick<IncomingMessage, "headers">) {
   for (const part of (request.headers.cookie ?? "").split(";")) {

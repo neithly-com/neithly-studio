@@ -1,14 +1,14 @@
 # Vérifier avant de déployer
 
-La commande `nocode check` trouve les problèmes avant de pousser ou de déployer.
+La commande `neithly-studio check` trouve les problèmes avant de pousser ou de déployer.
 
 ## Vérifier votre code
 
-`nocode check` lit le code de votre copie de travail comme le fait l’éditeur et liste ses problèmes, un
+`neithly-studio check` lit le code de votre copie de travail comme le fait l’éditeur et liste ses problèmes, un
 par ligne avec son fichier et sa ligne. Il n’a besoin ni du réseau ni d’une clé, et ne change rien.
 
 ```bash
-pnpm nocode check
+pnpm neithly-studio check
 ```
 
 Une erreur (un workflow déclaré deux fois, par exemple) le fait sortir avec le code 1 ; les
@@ -18,10 +18,10 @@ le dossier courant.
 
 ## Vérifier un environnement avant de déployer
 
-`nocode check --env <environnement>` compare le code que vous allez déployer avec ce qui tourne là.
+`neithly-studio check --env <environnement>` compare le code que vous allez déployer avec ce qui tourne là.
 Il lit votre arbre de travail et l’API d’administration de l’environnement, et ne change rien.
 
-Dites où tourne l’environnement dans `nocode.json`, à la racine du dépôt : l’adresse de chaque
+Dites où tourne l’environnement dans `neithly-studio.json`, à la racine du dépôt : l’adresse de chaque
 application de `apps/`. Il ne contient aucune clé.
 
 ```json
@@ -38,10 +38,10 @@ application de `apps/`. Il ne contient aucune clé.
 ```
 
 La clé d’administration de l’environnement (`ADMIN_API_KEY`) va dans la variable
-`NOCODE_KEY_<NOM>`, ici `NOCODE_KEY_STAGING`. Puis, depuis le dépôt de l’outil :
+`NEITHLY_STUDIO_KEY_<NOM>`, ici `NEITHLY_STUDIO_KEY_STAGING`. Puis, depuis le dépôt de l’outil :
 
 ```bash
-NOCODE_KEY_STAGING=… pnpm nocode check --env staging
+NEITHLY_STUDIO_KEY_STAGING=… pnpm neithly-studio check --env staging
 ```
 
 Il dit, pour chaque application, les variables que son `.env.example` attend et pour lesquelles

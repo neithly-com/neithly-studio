@@ -21,7 +21,7 @@ extension (ADR 0036):
   An extension is known by its `key`, `owner--name` (`keyOf`, `ownedBy` for a manifest 1, whose
   owner is that of its repository): its folder, its id in the API, its package in a project. Its
   `slug`, the last segment of its id, prefixes its tables and variables and names the kind it
-  brings. `toolAccepts` says whether the tool is new enough for its `engines.nocode`.
+  brings. `toolAccepts` says whether the tool is new enough for its `engines.neithly-studio`.
 - `@repo/extensions/plan`: the format of a plan (`planSchema`), what is wrong with one beyond its
   shape (`problemsOfPlan`), and the name of the plan of some settings (`planKey`), ADR 0051.
 - `@repo/extensions/store`: `ExtensionStore`, the extensions imported into a folder, Node only.
@@ -29,7 +29,7 @@ extension (ADR 0036):
   (`planInstall`), from its plan and the files of the project, without writing them: its package
   `packages/<key>` (named `@repo/<key>`, which the apps bundle), the runtime
   `packages/extension-sdk`, its tables in `packages/db/src/extensions.ts`, its variables, the
-  catalog, the lock file `nocode.extensions.json` and the list `src/extensions.ts` of each app,
+  catalog, the lock file `neithly-studio.extensions.json` and the list `src/extensions.ts` of each app,
   which `app.module.ts` imports once. The API commits it on a branch `ext/<key>`. Installed
   again, a file the person changed is kept or listed in `merges`, which the API merges from the
   version installed before (`baseFile`). The runtime is the tool's: each of these writes it again
@@ -52,7 +52,7 @@ extension (ADR 0036):
   boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
   manifest, plans, docs and assets, and what `exclude` or a false `include` condition leaves out;
   each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.hook.ts` read for what its operation needs.
-- `@repo/extensions/check`: the first level of `nocode extension check` (`checkExtension`): the
+- `@repo/extensions/check`: the first level of `neithly-studio extension check` (`checkExtension`): the
   manifest, what presents it (description, license, README, a 256 × 256 icon, a 1280 × 320
   banner), and for a module its plans against those `buildPlans` gives and its permissions.
 

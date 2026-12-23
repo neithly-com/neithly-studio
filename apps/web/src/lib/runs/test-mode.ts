@@ -218,7 +218,7 @@ export function testFailure(
   return problem ? `${PROBLEM[problem]}.` : fallback;
 }
 
-const SENT_PREFIX = "nocode.local-sent";
+const SENT_PREFIX = "neithly-studio.local-sent";
 /** The emissions this browser sent, remembered: at most so many, the latest. */
 const MAX_SENT = 200;
 

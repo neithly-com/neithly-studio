@@ -8,7 +8,7 @@ import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "#src/i18n/languages";
 // drawers. A field that does not read (an older version, a hand edit) falls back to its default
 // alone.
 
-export const PREFERENCES_KEY = "nocode.preferences";
+export const PREFERENCES_KEY = "neithly-studio.preferences";
 
 /** How many files the home of the editor lists as opened last, for each project. */
 export const RECENT_FILES = 6;

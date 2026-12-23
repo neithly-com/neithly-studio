@@ -3,7 +3,7 @@ import { matchesGlob } from "node:path";
 import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
 
 /**
- * What `nocode extension build` makes of the sources of a module (ADR 0051): a plan per combination
+ * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
  * of its boolean and choice settings, found as the SDK says. The files are its sources, read
  * without running them, but for `extension.ts`, whose conditions are functions: its caller
  * evaluates it and gives what `defineExtension` returned.

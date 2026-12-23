@@ -367,7 +367,7 @@ async function authorOf(api: Api) {
     account: { name: string; email: string } | null;
   };
   if (!session.account) {
-    throw new ApiError("A commit needs an account to be its author: set NOCODE_API_KEY");
+    throw new ApiError("A commit needs an account to be its author: set NEITHLY_STUDIO_API_KEY");
   }
   return { name: session.account.name, email: session.account.email };
 }

@@ -4,7 +4,7 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 // The data of the project (revision 6 of the admin API): its tables, as its code declares them in
 // `@repo/db`, described, read a page at a time, and written, for the page « Base de données » of
-// the no-code tool or any client of the project's own. The tables of the schema `public` only:
+// Neithly Studio or any client of the project's own. The tables of the schema `public` only:
 // those of the engine (`wf`) are read through the runs, never as rows.
 //
 // The statements are written here, with the names of the code quoted as identifiers and every
