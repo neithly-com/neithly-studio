@@ -124,6 +124,7 @@ and `pnpm --filter @repo/mcp build` done, from this folder:
 node docs-images/seed.ts      # once, on a tool with no account: the example account and project
 pnpm docs:images              # again each time the interface changes
 node docs-images/clinic.ts    # the screens of a filled application: see the head of the file
+node docs-images/troubles.ts  # a failed run, a refused migration and a flowchart: the same
 ```
 
 `DOCS_WEB_URL` and `DOCS_API_URL` point at another tool, `DOCS_THEME=light` takes the light theme,

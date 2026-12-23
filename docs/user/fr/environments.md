@@ -67,6 +67,8 @@ On y arrive de deux endroits. Dans la fenêtre qui fusionne une branche dans cel
 
 **Corriger la migration** est la page qui répond à un refus des lignes. Elle essaie les migrations que Dev n'a pas appliquées sur ses propres lignes, dans une transaction toujours annulée : rien ne change dans Dev. Elle liste d'un coup toutes les colonnes que Dev refuserait : une colonne obligatoire ajoutée à des lignes sans valeur, une clé étrangère que des lignes ne respectent pas, un type que les valeurs ne peuvent pas devenir. Elle verrouille les tables de Dev quelques secondes au plus, et dit que Dev est occupé si elle n'y arrive pas. Pour chaque colonne, vous choisissez :
 
+![La page qui corrige une migration : la colonne que Dev refuserait et quoi en faire](../images/fr/environments-fix-the-migration.webp)
+
 - **Donner une valeur** : les lignes qui existent la prennent, saisie selon le type de la colonne (une date, un nombre, un oui ou non, une valeur d'une liste). Elle s'écrit dans le SQL de la migration, et la colonne ne garde aucune valeur par défaut. Staging et Production jouent le même SQL sur leurs propres lignes.
 - **Rendre facultative** : la colonne accepte une valeur vide. Sur une clé étrangère, les lignes qui ne désignent rien sont mises à vide : la page dit combien perdent leur valeur, et ce n'est jamais le choix pris pour vous.
 - **Annuler ce changement** : la colonne redevient comme la dernière version que Dev a fait tourner l'avait, ou disparaît si Dev ne l'a jamais eue. Les autres changements de sa table restent.

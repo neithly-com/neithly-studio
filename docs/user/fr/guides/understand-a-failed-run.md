@@ -8,6 +8,8 @@ Ouvrez **Runs** dans l'environnement, et choisissez **Échoué** dans le filtre 
 
 Ouvrez le run échoué : **Erreur** dit pourquoi elle a échoué, **Entrée** sur quoi elle travaillait, quand le run l'a gardé. **Organigramme** montre où le run s'est arrêté.
 
+![Un run échoué : l'erreur, les étapes et l'entrée](../../images/fr/understand-a-failed-run-panel.webp)
+
 ## 3. Corriger et repartir
 
 | Bouton                           | Ce qu'il fait                                                        |
