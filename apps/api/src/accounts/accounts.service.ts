@@ -16,7 +16,7 @@ import {
 } from "#src/accounts/passwords";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_DAYS } from "#src/accounts/session-cookie";
-import { SignInLimit } from "#src/accounts/sign-in-limit";
+import { MAX_FAILURES_OF_ALL, SignInLimit } from "#src/accounts/sign-in-limit";
 import { DB } from "#src/database";
 import { refuse } from "#src/refusals";
 
@@ -102,8 +102,13 @@ export class AccountsService {
     return { account, token: await this.openSession(account.id, userAgent) };
   }
 
-  async signIn({ email, password }: z.output<typeof signInSchema>, userAgent?: string | null) {
-    const wait = this.limit.waitFor(email);
+  async signIn(
+    { email, password }: z.output<typeof signInSchema>,
+    userAgent?: string | null,
+    client = "",
+  ) {
+    const own = `${client} ${email}`;
+    const wait = Math.max(this.limit.waitFor(own), this.limit.waitFor(email, MAX_FAILURES_OF_ALL));
     if (wait > 0) {
       throw refuse.tooMany(
         "too_many_sign_ins",
@@ -114,12 +119,13 @@ export class AccountsService {
     const [row] = await this.db.select().from(accountsTable).where(eq(accountsTable.email, email));
     const right = await verifyPassword(password, row?.passwordHash ?? (await noAccountHashOf()));
     if (!row || !right) {
+      this.limit.failed(own);
       this.limit.failed(email);
       if (row)
         await this.log.note({ accountId: row.id, email, kind: "sign_in_refused", userAgent });
       throw new WrongSignIn();
     }
-    this.limit.succeeded(email);
+    this.limit.succeeded(own);
     return { account: accountOf(row), token: await this.openSession(row.id, userAgent) };
   }
 

@@ -163,6 +163,12 @@ describe("once there is an account", () => {
         .expect(401);
     }
     await api().post("/session").send({ email, password: "bob's password" }).expect(429);
+    // Its owner, from elsewhere, is not kept out by the failures of another.
+    await api()
+      .post("/session")
+      .set("X-Forwarded-For", "192.0.2.7")
+      .send({ email, password: "bob's password" })
+      .expect(201);
     // Six scrypt hashes (2^17, 8, 1 each): more than the 5 s of a test on a loaded runner.
   }, 30_000);
 

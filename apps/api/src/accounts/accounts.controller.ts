@@ -31,6 +31,7 @@ import {
   sessionCookie,
   sessionTokenOf,
 } from "#src/accounts/session-cookie";
+import { clientOf } from "#src/accounts/sign-in-limit";
 import { keyOf, Open } from "#src/accounts/signed-in.guard";
 
 /** The session of the browser (ADR 0039): open to all, as one comes here to sign in. */
@@ -86,7 +87,11 @@ export class AccountsController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    const { account, token } = await this.accounts.signIn(body, agentOf(request));
+    const { account, token } = await this.accounts.signIn(
+      body,
+      agentOf(request),
+      clientOf(request),
+    );
     response.setHeader("Set-Cookie", sessionCookie(request, token));
     return account;
   }
