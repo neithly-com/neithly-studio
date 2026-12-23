@@ -58,7 +58,8 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 type Health = ReturnType<typeof useEnvironmentHealth>;
 
 /**
- * What every tab reads the database by: a check of the environment that found an API up. Before
+ * What every tab reads the database by: a check of the environment that found an API up (its runs
+ * read or not). Before
  * it, while it fails with nothing kept, or with no API up, the tab says so; a later check that
  * fails keeps the tab, and says it above.
  */
@@ -73,7 +74,7 @@ function ThroughAnApi({
   environment: Environment;
   project: Project;
   place: EnvironmentPlace;
-  children: (up: NonNullable<ReturnType<typeof lastUpOf>>) => ReactNode;
+  children: (up: { revision: number }) => ReactNode;
 }) {
   const { t } = useTranslation(["database", "common"]);
   const deploying = useDeploying(
@@ -100,7 +101,16 @@ function ThroughAnApi({
       <Loading>{t("common:checkingEnvironment")}</Loading>
     );
   }
-  const up = lastUpOf(health.data);
+  // The tables are read from any API that serves them, runs or not: an environment whose code
+  // declares no workflow reads no runs (« unread »), and its API answers all the same.
+  const answering = health.data.applications.find(
+    (application) => application.http === null && application.state === "up",
+  );
+  const up =
+    lastUpOf(health.data) ??
+    (health.data.environment.state === "unread" && answering
+      ? { revision: answering.revision ?? 0 }
+      : undefined);
   return (
     <>
       <StaleNotice query={health} why={unverified()}>

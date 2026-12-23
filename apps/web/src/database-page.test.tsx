@@ -175,6 +175,22 @@ describe("the database of an environment", () => {
     expect(asked).toEqual([{ table: "orders", query: { limit: "50", offset: "0" } }]);
   });
 
+  // An environment whose code declares no workflow has no runs to read, but its API serves the
+  // tables all the same: the page said no API answered (test of 2026-12-23, H5).
+  it("reads the tables through an API that answers, though the environment has no workflow", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        environment: { state: "unread", message: "No API of the environment answers" },
+      }),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+
+    await expect.element(grid.getByText(ORDER)).toBeVisible();
+    expect(screen.getByText(/Aucune API ne répond/).elements()).toEqual([]);
+  });
+
   it("hides the columns its code marks private until the panel of the columns shows them (revision 23)", async () => {
     worker.use(
       getReadEnvironmentTablesMockHandler({
