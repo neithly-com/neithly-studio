@@ -27,7 +27,7 @@ import { cn } from "#src/lib/utils";
 // in a new block, takes one out of its block, or takes a block off (#1106).
 
 /** What the drawer of a part is opened for: its name, focused, or the question of its deletion. */
-export type OpenFor = "rename" | "delete";
+export type OpenFor = "rename";
 
 const ITEM = cn(
   menuItem,
@@ -121,6 +121,7 @@ export function NodeMenu({
   moves,
   isUndo,
   onOpen,
+  onRemove,
   onShowCode,
 }: {
   outline: OutlineNode[];
@@ -134,8 +135,10 @@ export function NodeMenu({
   moves: Moves;
   /** Whether a part is the step that undoes another: it is not deleted from its drawer. */
   isUndo: (node: OutlineNode) => boolean;
-  /** Opens the drawer of a part, for its name or its deletion when said. */
+  /** Opens the drawer of a part, for its name when said. */
   onOpen: (node: OutlineNode, openFor?: OpenFor) => void;
+  /** Removes a part at once: the notice that follows gives it back (G31). */
+  onRemove: (node: OutlineNode) => void;
   onShowCode: (line: number) => void;
 }) {
   const { t } = useTranslation("parts");
@@ -145,7 +148,7 @@ export function NodeMenu({
   const [id, setId] = useState<string>();
   const node =
     id === undefined ? undefined : findChosen(outline, { id, kind: "step", path: [] }, false);
-  // Closed, the focus stays where an item put it: in the drawer, on its name or its question.
+  // Closed, the focus stays where an item put it: in the drawer, on its name.
   const intoDrawer = useRef(false);
   if (open && !node) setOpen(false);
   const name = node && describe(node).title;
@@ -253,10 +256,7 @@ export function NodeMenu({
                       icon={<Trash2 aria-hidden />}
                       danger
                       disabled={locked}
-                      onClick={() => {
-                        intoDrawer.current = true;
-                        onOpen(node, "delete");
-                      }}
+                      onClick={() => onRemove(node)}
                     >
                       {t("nodeMenu.delete")}
                     </Item>

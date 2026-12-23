@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
-import { renderApp } from "#src/testing";
+import { openProblems, renderApp } from "#src/testing";
 import {
   COUNT_CODE,
   COUNT_ORDER,
@@ -15,6 +15,7 @@ import {
   SOON,
   TEXT,
   UNTIDY,
+  asCode,
   code,
   formatStatus,
   formats,
@@ -29,9 +30,10 @@ vi.mock("@repo/element-index", { spy: true });
 
 describe("the drawer writes the settings of a part in the code", () => {
   it("writes the attempts of a step in its decorator, reads it again, and saves the draft", async () => {
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await expect.element(attempts).toHaveValue("3");
 
@@ -40,7 +42,7 @@ describe("the drawer writes the settings of a part in the code", () => {
     await expect.poll(() => formats.at(-1), SOON).toContain("@Step({ attempts: 5 })");
     // The pile reads the code again, and the drawer stays on its part.
     await expect
-      .element(screen.getByRole("button", { name: /^label Appel HTTP POST .* · 5 essais$/ }), SOON)
+      .element(screen.getByRole("button", { name: /^label Étape de code .*5 essais$/ }), SOON)
       .toBeVisible();
     await expect.element(drawer.getByRole("textbox", { name: "Essais" })).toHaveValue("5");
     // As the formatter left it, not as the writer wrote it.
@@ -70,9 +72,10 @@ describe("the drawer writes the settings of a part in the code", () => {
   });
 
   it("says why an edit cannot be made, and leaves the code as it was", async () => {
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
 
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await attempts.fill("0");
@@ -212,13 +215,14 @@ describe("the drawer writes the settings of a part in the code", () => {
   });
 
   it("says why when the writer fails, and lets the field be used again", async () => {
+    served.shipOrder = asCode(TEXT);
     const failed = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(elementIndex.editWorkflow).mockImplementationOnce(() => {
       throw new Error("A bug of the writer");
     });
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await attempts.fill("5");
     await userEvent.keyboard("{Enter}");
@@ -254,11 +258,12 @@ describe("an event the decorator of a workflow does not declare", () => {
   // why (test of 2026-12-15, K21).
   it("is said above the file, and added to the list from there (K21)", async () => {
     const screen = await renderApp(`/projects/boutique/editor?path=${SHIP_ORDER}`);
-    const said = screen.getByText(
+    const list = await openProblems(screen);
+    const said = list.getByText(
       "Le code de ship-order émet shipping.failed, que son décorateur ne déclare pas dans emits.",
     );
     await expect.element(said).toBeVisible();
-    await screen.getByRole("button", { name: "Ajouter à emits" }).click();
+    await list.getByRole("button", { name: "Ajouter à emits" }).click();
     await expect.element(said).not.toBeInTheDocument();
     await expect
       .poll(() => saves.at(-1))
@@ -270,17 +275,17 @@ describe("an event the decorator of a workflow does not declare", () => {
 
 describe("the fields of the drawer", () => {
   it("writes a field when it is left, and a choice clicked meanwhile after it", async () => {
+    served.shipOrder = asCode(TEXT);
     const release = holdFormat();
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     await drawer.getByRole("textbox", { name: "Essais" }).fill("5");
     // The click leaves the field, which writes it, then asks for the choice.
     await drawer.getByRole("button", { name: "Continuer avec une valeur" }).click();
     await expect.poll(() => served.formatRequests, SOON).toBe(1);
     // A removal waits for it.
-    await drawer.getByRole("button", { name: "Supprimer" }).click();
-    const remove = drawer.getByRole("button", { name: "Oui, supprimer" });
+    const remove = drawer.getByRole("button", { name: "Supprimer" });
     await expect.element(remove).toBeDisabled();
     release();
 
@@ -292,11 +297,11 @@ describe("the fields of the drawer", () => {
   });
 
   it("writes a choice clicked meanwhile in a file the formatter changes above and below it", async () => {
-    served.shipOrder = UNTIDY;
+    served.shipOrder = asCode(UNTIDY);
     const release = holdFormat();
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     await drawer.getByRole("textbox", { name: "Essais" }).fill("5");
     await drawer.getByRole("button", { name: "Continuer avec une valeur" }).click();
     await expect.poll(() => served.formatRequests, SOON).toBe(1);
@@ -382,9 +387,10 @@ describe("the fields of the drawer", () => {
   });
 
   it("puts a field back on Échap, and closes the drawer on the next", async () => {
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await attempts.fill("9");
     await userEvent.keyboard("{Escape}");
@@ -554,9 +560,10 @@ describe("the specialised fields of the drawer (P15)", () => {
   });
 
   it("adds and takes off an attempt with + and −, written at once", async () => {
+    served.shipOrder = asCode(TEXT);
     const screen = await open();
-    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
-    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    await screen.getByRole("button", { name: /^label Étape de code/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Étape de code" });
     const attempts = drawer.getByRole("textbox", { name: "Essais" });
     await drawer.getByRole("button", { name: "Un essai de plus" }).click();
     await expect.poll(code, SOON).toContain("@Step({ attempts: 4 })");

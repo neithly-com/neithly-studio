@@ -736,7 +736,8 @@
     "merge": "Fusionner",
     "merging": "Fusion…",
     "addTo": "Ajouter à {{field}}",
-    "protectBy": "Protéger par {{value}}",
+    "protect": "Faire attendre la seconde",
+    "protectHint": "Elle attendra la fin de la première, puis verra les données à jour.",
     "keptVersion": "Version {{version}}, gardée pour les runs qui ont démarré avec elle : les nouveaux runs prennent le code de la version courante.",
     "mergeOn": "une fusion est en cours",
     "columnInCode": "Le nom de cette colonne ne se renomme que dans la vue Code.",
@@ -904,5 +905,22 @@
     "runs": "Lance le workflow",
     "undocumented": "Ce workflow n'a pas encore de documentation.",
     "noWorkflow": "Cette route ne lance aucun workflow du projet."
+  },
+  "problems": {
+    "all": "Tout · {{count, number}}",
+    "close": "Fermer",
+    "errors_one": "{{count, number}} erreur",
+    "errors_many": "{{count, number}} erreurs",
+    "errors_other": "{{count, number}} erreurs",
+    "filter": "Ce qui est affiché",
+    "line": "ligne {{line}}",
+    "open": "Alertes et erreurs : {{errors}}, {{warnings}}",
+    "opened": "{{file}} · ouvert",
+    "scope": "Toute la branche {{branch}} · cliquez pour aller à l'endroit concerné",
+    "title": "Alertes et erreurs",
+    "warnings_one": "{{count, number}} alerte",
+    "warnings_many": "{{count, number}} alertes",
+    "warnings_other": "{{count, number}} alertes",
+    "typescript": "Erreurs TypeScript : seulement pour les fichiers ouverts en code ou modifiés."
   }
 }

@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalSt
 import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { drafted } from "#src/components/index-with-drafts";
-import { errorsCounted } from "#src/components/language-server";
+import { errorsOf } from "#src/components/language-server";
+import type { CodeError } from "#src/components/problems/listed";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { type FileLanguage, languageOf } from "#src/lib/editor/files";
@@ -15,6 +16,7 @@ import {
   ROOT,
 } from "#src/lib/editor/language-server";
 import type { LanguageId } from "#src/lib/editor/open-files";
+import { plainMessage } from "#src/lib/editor/typescript-messages";
 
 /** The languages the language server reads, by the id the protocol gives them. */
 export const LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = {
@@ -225,7 +227,7 @@ export function useReconnectWhenInstalled(
  * it reads the other files in the folder of the branch, which has what is committed only. Nothing
  * is read while the server is not wanted (`client` null).
  *
- * A file counted with errors, then left for the one `shown`, is counted again as the drafts
+ * A file with a draft that no editor shows (`shown`) has its errors asked, again as the drafts
  * change: an event created since may be the one it imports.
  */
 export function useDraftsInServer(
@@ -235,8 +237,7 @@ export function useDraftsInServer(
   drafts: Drafts | undefined,
   counted: {
     shown: string | undefined;
-    errors: ReadonlyMap<string, number>;
-    onErrors: (path: string, errors: number) => void;
+    onErrors: (path: string, errors: CodeError[]) => void;
   },
 ) {
   const latest = useRef(counted);
@@ -271,6 +272,8 @@ export function useDraftsInServer(
     combine: drafted,
   });
   const head = drafts?.head;
+  // The files that had a draft at the last read, to ask again of those that lost it.
+  const before = useRef<{ client: LanguageServerClient; paths: string[] }>(undefined);
   useEffect(() => {
     if (!client || head === undefined) return;
     client.files.setDrafts(
@@ -281,15 +284,26 @@ export function useDraftsInServer(
         text: draft.kind === "deleted" ? null : read[index]?.content,
       })),
     );
+    const paths = code.map(({ draft }) => draft.path);
+    const had = before.current?.client === client ? before.current.paths : [];
+    before.current = { client, paths };
     if (client.status !== "ready") return;
-    const { errors, shown } = latest.current;
+    const { shown } = latest.current;
+    const count = async (path: string, gone: boolean) => {
+      const found = (await errorsOf(client, path))?.map(({ line, message }) => ({
+        line: line + 1,
+        message: plainMessage(message) ?? message,
+      }));
+      // Shown since: its editor counts them. A file discarded may be nowhere any more.
+      if (latest.current.shown === path || (found === undefined && !gone)) return;
+      latest.current.onErrors(path, found ?? []);
+    };
     for (const { draft } of code) {
-      if (draft.path === shown || !errors.has(draft.path)) continue;
-      void errorsCounted(client, draft.path).then((count) => {
-        // Shown since: its editor counts them.
-        if (count === undefined || latest.current.shown === draft.path) return;
-        latest.current.onErrors(draft.path, count);
-      });
+      if (draft.kind === "deleted") latest.current.onErrors(draft.path, []);
+      else if (draft.path !== shown) void count(draft.path, false);
+    }
+    for (const path of had) {
+      if (path !== shown && !paths.includes(path)) void count(path, true);
     }
   }, [client, head, code, read]);
 }

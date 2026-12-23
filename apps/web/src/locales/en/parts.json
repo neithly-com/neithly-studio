@@ -338,13 +338,10 @@
     "addAndDelete": "Add and delete",
     "addAfter": "Add after",
     "delete": "Delete",
-    "deletePart": "Delete this node",
-    "yesDelete": "Yes, delete",
     "views": {
       "form": "Form",
       "code": "Code"
     },
-    "confirmDelete": "Delete <part>{{name}}</part>? The methods and the imports nothing uses any more go with it. Ctrl Z in the Code view puts it back.",
     "in": {
       "group": "In the group",
       "transaction": "In the transaction",
@@ -494,7 +491,12 @@
     "address": "Address",
     "headers": "Headers",
     "body": "Body",
-    "inCode": "Its options are written in code: <code>{{code}}</code>. Change them in the Code view."
+    "inCode": "Its options are written in code: <code>{{code}}</code>. Change them in the Code view.",
+    "application": "Application",
+    "applicationRequired": "Required: the application this call goes to.",
+    "outside": "Another address (outside service)",
+    "path": "Path",
+    "applicationHint": "The address comes from {{variable}}: the tool sets it for Dev; for Staging and Production, you set it where you host them."
   },
   "whole": {
     "asJson": "{{name}} in JSON",
@@ -673,6 +675,7 @@
     "sameAsEmpty": "Equal to nothing is the same as “is empty”: the title says so.",
     "sameAsNotEmpty": "Different from nothing is the same as “is not empty”: the title says so.",
     "always": "Always true: add a condition to choose the branch.",
+    "alwaysLoop": "Always true: without a condition, the loop never ends.",
     "comparisons": {
       "eq": "is equal to",
       "ne": "is not equal to",
@@ -684,6 +687,7 @@
     "condition": "Condition {{number}}"
   },
   "conditionHint": "True: Then; false: Otherwise.",
+  "loopHint": "Repeated while true: something in the loop must make it false, or it never ends.",
   "settings": {
     "unit": "{{name}}: unit",
     "identifier": "Identifier",
@@ -710,7 +714,14 @@
     "days": "d",
     "noTimeout": "none",
     "timeoutHint": "After this time, the value is empty (null).",
-    "timeoutHintAbsent": "After this time, the value is empty (null). Empty: it waits without end."
+    "timeoutHintAbsent": "After this time, the value is empty (null). Empty: it waits without end.",
+    "retry": "Retry",
+    "noRetry": "No retry",
+    "noRetryHint": "The call is made once.",
+    "tries_one": "{{count}} attempt",
+    "tries_other": "{{count}} attempts",
+    "retryHint_one": "{{count}} time.",
+    "retryHint_other": "{{count}} times, only if the server is down or does not answer. Not on a 404 or 422 error."
   },
   "workflow": {
     "readOnly": "Read only",
@@ -903,5 +914,12 @@
     "change": "Change the start",
     "noInput": "No input: a scheduled start receives no data.",
     "inCode": "Its schedule is written in code: it is read in the Code view."
+  },
+  "removed": {
+    "step": "Step {{name}} removed",
+    "part": "Node {{name}} removed",
+    "undo": "Undo",
+    "close": "Close",
+    "tooLate": "The code changed since: Ctrl Z in the Code view takes it back."
   }
 }

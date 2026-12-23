@@ -183,7 +183,7 @@ describe("a workflow that reads a table, decides, then writes it", () => {
       {
         code: "read-then-write",
         message:
-          "If book is started twice at the same time, both can add a row to bookings. Put its steps in a Transaction block and add “Wait for its turn” on the value the decision depends on (an item, a member) first, so that the second one waits and decides on what the first wrote.",
+          "Two requests to book at the same time can both succeed, and each add a row to bookings. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”.",
       },
     ]);
     // The place is the query that writes.
@@ -469,5 +469,22 @@ ${body}
     const total = "    const booked = rows.length;";
     const full = `    if (booked >= 3) { throw new WorkflowError(409, "Complet"); }`;
     expect(codesWith(lines(LOCK, COUNT, total, full, ADD))).toEqual([]);
+  });
+});
+
+describe("the fix of the warning on the row changed itself (G28)", () => {
+  it("waits on `equipment_id` or `id` of the input when no column of the table is in it", () => {
+    const run = `
+    const equipment = await this.equipment(input.id);
+    if (equipment.quantity < 1) {
+      throw new WorkflowError(409, "Plus assez de matériel");
+    }
+    await this.rent(input.id);`;
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+      { path: PATH, text: workflow(run) },
+    ]);
+    const [problem] = problems.filter(({ code }) => code === "read-then-write");
+    expect(problem?.protect).toMatchObject({ value: "input.id" });
   });
 });

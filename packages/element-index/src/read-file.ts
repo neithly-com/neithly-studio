@@ -24,6 +24,7 @@ import type {
   IndexedTable,
   IndexedWorkflow,
   NodeFunction,
+  OutlineNode,
   Problem,
   TableColumn,
   WorkflowCodeSetting,
@@ -293,6 +294,7 @@ function workflowFrom(
   const emits = new Set<string>();
   const launches = new Set<string>();
   const waits = new Set<string>();
+  problems.push(...readsOfAnyRow(outline).map((problem) => ({ ...problem, path })));
   walkOutline(outline, (node) => {
     if (node.kind === "emit" && node.event) emits.add(node.event);
     if (node.kind === "launch" && node.workflow) launches.add(node.workflow);
@@ -453,6 +455,33 @@ export interface WorkflowIn {
    * writer edits them only when it is an object, the one the reader read.
    */
   object?: SyntaxNode;
+}
+
+/** The reads of one row with nothing to say which: no condition, no order (#519, G24). */
+function readsOfAnyRow(outline: OutlineNode[]) {
+  const found: Omit<Problem, "path">[] = [];
+  walkOutline(outline, (node) => {
+    if (node.kind !== "step") return;
+    const queries = [
+      ...(node.database ? [node.database] : []),
+      ...(node.actions ?? []).flatMap((action) =>
+        action.kind === "database" ? [action.database] : [],
+      ),
+    ];
+    // A step of one query says it twice: as its own, and as its one action.
+    const once = new Map(queries.map((query) => [query.at.from, query]));
+    for (const { operation, where, order, at } of once.values()) {
+      const unfiltered = !where || ("conditions" in where && where.conditions.length === 0);
+      if (operation !== "read" || !unfiltered || order) continue;
+      found.push({
+        severity: "warning",
+        code: "read-no-condition",
+        ...said("problem.noCondition"),
+        at,
+      });
+    }
+  });
+  return found;
 }
 
 const NO_CLASS = (): ClassInfo => ({ steps: new Map(), fields: new Map(), methods: new Map() });

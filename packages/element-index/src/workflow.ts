@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { appAddressOf, shownAddress } from "./app-address";
 import { dbOperationOf, dbQueryOf, dbSyntaxOf, plainReturn } from "./database";
 import { markMissingRows } from "./missing-rows";
 import {
@@ -310,7 +311,8 @@ function workOf(
       const given = argumentsOf(call)[0];
       const options = source.options(given);
       const method = source.string(options.get("method"));
-      const url = source.pattern(options.get("url"));
+      const address = options.get("url");
+      const url = shownAddress(address && source.of(address)) ?? source.pattern(address);
       return {
         does: "http" as const,
         detail: [method, url].filter(Boolean).join(" ") || undefined,
@@ -345,6 +347,7 @@ function requestOf(
   const method = options.get("method");
   const methodName = source.string(method);
   const url = options.get("url");
+  const app = url && appAddressOf(source.of(url));
   const headers = options.get("headers");
   const body = options.get("body");
   return {
@@ -352,6 +355,7 @@ function requestOf(
     ...(methodName === undefined ? {} : { method: methodName }),
     ...(method && methodName === undefined ? { methodCode: source.of(method).trim() } : {}),
     ...(url ? { url: valueOf(url, source) } : {}),
+    ...(app ? { application: app } : {}),
     ...(headers ? { headers: fieldsOrCode(headers, source) } : {}),
     ...(body
       ? {
@@ -436,7 +440,7 @@ function assigned(node: SyntaxNode | null | undefined) {
  * The condition of a `for` with its three parts: the expression before its last `;`, none when it
  * has none (`for (;;)`, `for (let i = 0; ; i++)`). A declaration holds its own `;`.
  */
-function forCondition(spec: SyntaxNode | null) {
+export function forCondition(spec: SyntaxNode | null) {
   const parts: SyntaxNode[] = [];
   for (let part = spec?.firstChild; part; part = part.nextSibling) {
     if (!part.name.endsWith("Comment")) parts.push(part);
@@ -447,7 +451,7 @@ function forCondition(spec: SyntaxNode | null) {
 }
 
 /** The condition of a `while` or a `do … while`: what its parentheses hold. */
-function parenthesized(node: SyntaxNode) {
+export function parenthesized(node: SyntaxNode) {
   const inner = node.getChild("ParenthesizedExpression")?.firstChild?.nextSibling;
   return inner && inner.name !== ")" ? inner : undefined;
 }
@@ -850,9 +854,10 @@ class OutlineReader {
     if (call && this.source.path(calleeOf(call))?.join(".") === "httpRequest") {
       const given = argumentsOf(call)[0];
       const options = this.source.options(given);
+      const url = options.get("url");
       const detail = [
         this.source.string(options.get("method")),
-        this.source.pattern(options.get("url")),
+        shownAddress(url && this.source.of(url)) ?? this.source.pattern(url),
       ]
         .filter(Boolean)
         .join(" ");

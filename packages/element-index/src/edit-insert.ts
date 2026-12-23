@@ -25,6 +25,7 @@ import {
   statementOf,
   type Writer,
 } from "./edit-writer";
+import { lockDefault } from "./lock-value";
 import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
 import { argumentsOf, children, ifBranches, importedBy, switchCases } from "./syntax";
@@ -124,9 +125,14 @@ export function destinationOf(writer: Writer, place: PartPlace): Destination {
   };
 }
 
-export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
+export function insertPart(writer: Writer, place: PartPlace, asked: NewPart) {
   const destination = destinationOf(writer, place);
   const { workflow } = destination;
+  // A lock with no value yet takes one the code has there.
+  const part =
+    asked.kind === "lock" && asked.value === undefined
+      ? { ...asked, ...lockDefault(workflow, writer.source.text, destination.at) }
+      : asked;
   checkClass(workflow, part);
   checkPart(writer, workflow, part, destination);
   // A call goes through the field of its function, which the class may have already.
@@ -341,7 +347,7 @@ function checkPart(
       // Outside a block the engine would let the lock go at once: the part is not offered there.
       if (transactionAt(workflow, at) === undefined) refuse(say("part.lockOutsideTransaction"));
       if (!IDENTIFIER.test(part.scope)) refuse(say("part.lockScope", { name: part.scope }));
-      checkExpression(part.value, say("valueName.lockValue"));
+      checkExpression(part.value!, say("valueName.lockValue"));
       break;
     case "launch":
       if (part.workflow.trim() === "" || /[\n\r]/.test(part.workflow)) {

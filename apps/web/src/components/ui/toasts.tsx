@@ -6,6 +6,19 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { TOAST_MS, type Toast, useToasts } from "#src/lib/toasts";
 import { cn } from "#src/lib/utils";
 
+/** The text, `part` of it in bold where it first stands. */
+function Emphasized({ text, part }: { text: string; part: string | undefined }) {
+  const at = part ? text.indexOf(part) : -1;
+  if (!part || at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <strong>{part}</strong>
+      {text.slice(at + part.length)}
+    </>
+  );
+}
+
 function ToastItem({ toast }: { toast: Toast }) {
   const tone = toast.tone ?? "info";
   // Counted again when its text changes: a new thing said is shown for the whole time.
@@ -23,8 +36,9 @@ function ToastItem({ toast }: { toast: Toast }) {
       role={tone === "error" ? "alert" : undefined}
       className="pointer-events-auto flex w-80 max-w-full animate-appear items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg"
     >
+      {toast.icon}
       <p className={cn("min-w-0 flex-1 break-words", tone === "error" && "text-destructive")}>
-        {toast.text}
+        <Emphasized text={toast.text} part={toast.emphasis} />
       </p>
       {toast.action && (
         <Button
@@ -33,6 +47,7 @@ function ToastItem({ toast }: { toast: Toast }) {
           disabled={toast.action.disabled}
           onClick={toast.action.onClick}
         >
+          {toast.action.icon}
           {toast.action.label}
         </Button>
       )}

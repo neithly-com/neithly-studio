@@ -57,7 +57,7 @@ sequenceDiagram
    the reader reports it (`lock-outside-transaction`), and the editor does not offer the part there.
 6. **In the editor:** a part « Wait for its turn » (a name, a value), offered in the Transaction
    block and shown with a padlock. The warning of a request workflow that reads, decides, then
-   writes now names it, stops once the workflow has one, and offers « Protect by item_id »: the
+   writes now names it, stops once the workflow has one, and offers « Make the second one wait »: the
    parts of `run` from the first to the one that writes go in a Transaction block that starts by
    waiting on the field of the input that is a column of the table written (`wrap` with a `lock`).
    No new setting of the workflow.

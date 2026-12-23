@@ -1,8 +1,9 @@
-import type { OutlineNode } from "@repo/element-index";
+import { type OutlineNode, walkOutline } from "@repo/element-index";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { createContext, use } from "react";
 import { useTranslation } from "react-i18next";
 
+import { describe } from "#src/components/organigram/outline-words";
 import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
@@ -87,4 +88,27 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
       <title>{saidText(worst)}</title>
     </Icon>
   );
+}
+
+/** The node a problem is in: the innermost that holds its place. */
+export function partHolding(
+  nodes: OutlineNode[],
+  at: { from: number } | undefined,
+): OutlineNode | undefined {
+  if (!at) return undefined;
+  let inner: OutlineNode | undefined;
+  walkOutline(nodes, (node) => {
+    const method = node.kind === "step" ? node.method : undefined;
+    const holds = [node.at, method].some(
+      (range) => range && at.from >= range.from && at.from <= range.to,
+    );
+    if (holds) inner = node;
+  });
+  return inner;
+}
+
+/** The name of a node, as its card says it. */
+export function partName(node: OutlineNode) {
+  const { title, detail } = describe(node);
+  return node.kind === "for" ? `${title} ${detail ?? ""}` : title;
 }

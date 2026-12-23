@@ -455,7 +455,8 @@
     "requestInCode": "This request is not written option by option: change it in the Code view.",
     "reference": "{{field}}: a reference is a name followed by its fields, like input.order_id.",
     "unknownName": "{{field}}: {{name}} is not a name known at this place.",
-    "number": "{{field}}: this number cannot be written."
+    "number": "{{field}}: this number cannot be written.",
+    "path": "A path is the end of an address: no backquote nor backslash in it."
   },
   "type": {
     "integer": "whole number",
@@ -538,15 +539,28 @@
     "routeMaybeCaptured": "The route {{route}} may never receive a request: {{other}}, in {{file}}, takes them all if its module is declared before. Give them paths that do not overlap.",
     "turnField": "{{name}} runs one at a time by {{field}}, which is not a field of its input: they all wait behind one another. Choose a field in its settings.",
     "readThenWrite": {
-      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. Put its steps in a Transaction block and add “Wait for its turn” on the value the decision depends on (an item, a member) first, so that the second one waits and decides on what the first wrote.",
-      "update": "If {{name}} is started twice at the same time, both can change {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing.",
-      "delete": "If {{name}} is started twice at the same time, both can delete a row of {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing."
+      "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}.",
+      "update": "Two requests to {{name}} at the same time can both succeed, and both change {{table}}.",
+      "delete": "Two requests to {{name}} at the same time can both succeed, and both delete from {{table}}."
     },
     "readThenWriteUnique": {
-      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
+      "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
-    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}."
+    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}.",
+    "loop": {
+      "always": "This condition is always true: this loop never ends.",
+      "alwaysCut": "This condition is always true: this loop never ends. The run would be cut at 10,000 steps.",
+      "unchanged": "Nothing in the loop changes this condition: once started, it never ends.",
+      "unchangedCut": "Nothing in the loop changes this condition: once started, it never ends. The run would be cut at 10,000 steps."
+    },
+    "noAddress": "This call has no address: fill in the URL before committing.",
+    "noCondition": "No condition: this step reads the first row of the table, with no filter.",
+    "readThenWriteAdvice": {
+      "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”.",
+      "update": "Two requests to {{name}} at the same time can both succeed, and both change {{table}}. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”.",
+      "delete": "Two requests to {{name}} at the same time can both succeed, and both delete from {{table}}. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+    }
   },
   "change": {
     "step": {

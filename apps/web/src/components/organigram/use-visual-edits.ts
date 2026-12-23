@@ -12,13 +12,23 @@ import {
   type TextChange,
   walkOutline,
 } from "@repo/element-index";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Trash2, Undo2 } from "lucide-react";
+import {
+  createElement,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatRepositoryFile } from "#src/api/generated/api";
 import type { FileEditorHandle } from "#src/components/file-editor";
 import {
   atPlace,
+  describe,
   findChosen,
   nodeId,
   partAt,
@@ -30,6 +40,7 @@ import { type MakeEdit, writeFailed } from "#src/components/organigram/part-sett
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
+import { hideToast, showToast } from "#src/lib/toasts";
 import { announce } from "#src/lib/ui/announce";
 
 // The visual edits of a workflow (ADR 0019, revised 2026-11-25): the part whose drawer is open,
@@ -339,6 +350,9 @@ export function useVisualEdits({
   // `awaiting`: a part just added, chosen in the text its edit left, found once that is read.
   const [chosenRef, setChosenRef] = useState<PartRef & { serial: number; awaiting?: string }>();
   const serial = useRef(0);
+  // The notice of a part just removed goes with the pane: its « Annuler » writes in this editor.
+  const removedToast = `removed:${path}`;
+  useEffect(() => () => hideToast(removedToast), [removedToast]);
   // The text an edit renamed a part in: the chosen part is then found by its place once.
   const [renamedIn, setRenamedIn] = useState<string>();
   const [adding, setAdding] = useState<Adding>();
@@ -524,6 +538,41 @@ export function useVisualEdits({
     return undefined;
   };
 
+  /**
+   * Says a part went, with « Annuler » for as long as the notice stays (G31): no question before,
+   * and the whole text of before comes back, its method and its imports with it.
+   */
+  const sayRemoved = (node: OutlineNode, { base, next }: Landed) => {
+    const { title } = describe(node);
+    const close = () => hideToast(removedToast);
+    showToast(removedToast, {
+      text: t(node.kind === "step" ? "removed.step" : "removed.part", { name: title }),
+      emphasis: title,
+      icon: createElement(Trash2, { "aria-hidden": true, className: "size-4 flex-none" }),
+      closeLabel: t("removed.close"),
+      onClose: close,
+      action: {
+        label: t("removed.undo"),
+        icon: createElement(Undo2, { "aria-hidden": true }),
+        onClick: () => {
+          const handle = editor.current;
+          // What was written since would go with it: the code view takes it back step by step.
+          if (!handle || lockedNow.current || handle.text() !== next) {
+            showToast(removedToast, {
+              text: t("removed.tooLate"),
+              tone: "error",
+              closeLabel: t("removed.close"),
+              onClose: close,
+            });
+            return;
+          }
+          handle.replace(base);
+          close();
+        },
+      },
+    });
+  };
+
   const edit: MakeEdit = (asked) => {
     const reason = readOnly ?? (lockedNow.current ? t("edits.merging") : undefined);
     if (reason !== undefined) return Promise.resolve(i18n.t("parts:drawer.readOnly", { reason }));
@@ -546,6 +595,9 @@ export function useVisualEdits({
           if (why !== undefined) return failed(why);
           // A part removed: its drawer closes, unless another was chosen meanwhile.
           if (asked.kind === "remove") {
+            const removed = outline && partAt(outline.nodes, asked.at);
+            const step = landed.current.at(-1);
+            if (removed && step && mounted.current) sayRemoved(removed, step);
             setChosenRef((now) => (now?.serial === shownSerial ? undefined : now));
           }
           return why;
@@ -556,6 +608,18 @@ export function useVisualEdits({
         },
       )
       .finally(() => setInFlight((count) => count - 1));
+  };
+
+  /** Removes a part with no drawer open to say why it could not be. */
+  const remove = async (node: OutlineNode) => {
+    const why = await edit({ kind: "remove", at: node.at.from });
+    if (why === undefined) return;
+    showToast(removedToast, {
+      text: why,
+      tone: "error",
+      closeLabel: t("removed.close"),
+      onClose: () => hideToast(removedToast),
+    });
   };
 
   const text = outline?.text;
@@ -611,6 +675,7 @@ export function useVisualEdits({
     open,
     close,
     edit,
+    remove,
     check,
     /** An edit is on its way. */
     editing: inFlight > 0,

@@ -53,6 +53,8 @@ import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import type { CodeError, OpenProblems } from "#src/components/problems/listed";
+import { ProblemsMenu } from "#src/components/problems/problems-menu";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SearchPanel, type SearchRequest } from "#src/components/search-panel";
 import { TestMode } from "#src/components/test-mode/test-mode";
@@ -198,19 +200,24 @@ export function EditorWorkspace({
   const [discards, setDiscards] = useState(0);
   // The errors TypeScript found in each file opened, by branch and path: the explorer marks them
   // and Changements names them before a commit (J35). A file not opened since is not known.
-  const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, number>>(new Map());
-  const errors = new Map(
-    [...errorsBy].flatMap(([key, count]) =>
-      key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), count] as const] : [],
+  const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, CodeError[]>>(new Map());
+  const codeErrors = new Map(
+    [...errorsBy].flatMap(([key, found]) =>
+      key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), found] as const] : [],
     ),
   );
-  const countErrors = (file: string, count: number) =>
+  const errors = new Map([...codeErrors].map(([file, found]) => [file, found.length]));
+  // The problems of the file open, as its pane has them.
+  const [openProblems, setOpenProblems] = useState<OpenProblems>();
+  const takeProblems = (file: string, next: OpenProblems | undefined) =>
+    setOpenProblems((current) => next ?? (current?.path === file ? undefined : current));
+  const countErrors = (file: string, found: CodeError[]) =>
     setErrorsBy((current) => {
       const key = `${branch}\u0000${file}`;
-      if ((current.get(key) ?? 0) === count) return current;
+      if (JSON.stringify(current.get(key) ?? []) === JSON.stringify(found)) return current;
       const next = new Map(current);
-      if (count === 0) next.delete(key);
-      else next.set(key, count);
+      if (found.length === 0) next.delete(key);
+      else next.set(key, found);
       return next;
     });
   const [side, setSide] = useState<Side>("files");
@@ -269,8 +276,7 @@ export function EditorWorkspace({
           false)),
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
-    shown: path,
-    errors,
+    shown: openProblems?.coded ? path : undefined,
     onErrors: countErrors,
   });
   // From the first file of a guest's application opened (Python, ADR 0032): the language server
@@ -506,6 +512,14 @@ export function EditorWorkspace({
             // a narrow bar: they then keep their icon, their name still said.
             className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
+            <ProblemsMenu
+              projectId={project.id}
+              branch={branch}
+              path={path}
+              open={openProblems}
+              codeErrors={codeErrors}
+              onOpen={onOpen}
+            />
             <ActivityMenu>
               <ChecksStatus projectId={project.id} branch={branch} />
               <TestsStatus projectId={project.id} branch={branch} />
@@ -724,6 +738,7 @@ export function EditorWorkspace({
               onArrived={onArrived}
               onOpen={onOpen}
               onErrors={countErrors}
+              onProblems={takeProblems}
             />
           </PaneLife>
         ) : path ? (

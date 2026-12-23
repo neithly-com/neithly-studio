@@ -681,7 +681,8 @@
     "merge": "Merge",
     "merging": "Merging…",
     "addTo": "Add to {{field}}",
-    "protectBy": "Protect by {{value}}",
+    "protect": "Make the second one wait",
+    "protectHint": "It waits for the first one to finish, then sees the data as they are now.",
     "keptVersion": "Version {{version}}, kept for the runs that started with it: new runs take the code of the current version.",
     "mergeOn": "a merge is in progress",
     "columnInCode": "The name of this column can only be changed in the Code view.",
@@ -843,5 +844,20 @@
     "runs": "Runs the workflow",
     "undocumented": "This workflow has no documentation yet.",
     "noWorkflow": "This route does not run a workflow of the project."
+  },
+  "problems": {
+    "all": "All · {{count, number}}",
+    "close": "Close",
+    "errors_one": "{{count, number}} error",
+    "errors_other": "{{count, number}} errors",
+    "filter": "Which to show",
+    "line": "line {{line}}",
+    "open": "Errors and warnings: {{errors}}, {{warnings}}",
+    "opened": "{{file}} · open",
+    "scope": "The whole {{branch}} branch · click to go to the place",
+    "title": "Errors and warnings",
+    "warnings_one": "{{count, number}} warning",
+    "warnings_other": "{{count, number}} warnings",
+    "typescript": "TypeScript errors: only for the files opened in the code or modified."
   }
 }

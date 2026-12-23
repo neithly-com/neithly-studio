@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { CHANGING, endlessLoop, LOOPS } from "./loops";
 import { said, type Said, type SayKey } from "./say";
 import { argumentsOf, children, findAll, type Source } from "./syntax";
 import type { BlockCall, Problem } from "./types";
@@ -228,7 +229,41 @@ function checkRun(run: SyntaxNode, checked: Checked) {
     }
   }
 
+  // A step's function is plain code: only the loops of the run are parts of the workflow.
+  for (const loop of findAll(body, (node) => LOOPS.includes(node.name)).filter(
+    (node) => replayed(node) && outsideSteps(node),
+  )) {
+    const endless = endlessLoop(loop, run, source);
+    if (!endless) continue;
+    // The engine cuts a run by its steps: a loop that makes none is cut by nothing.
+    const makesSteps = findAll(loop, (node) => node.name === "CallExpression").some((call) =>
+      engineCall(call, checked),
+    );
+    const words = said(`problem.loop.${endless}${makesSteps ? "Cut" : ""}`);
+    report(checked, "warning", "endless-loop", words, loop.firstChild ?? loop);
+  }
+
   checkTransactions(run, body, checked);
+}
+
+/** An address with nothing but its scheme, as a new HTTP call is written. */
+const NO_ADDRESS = /^\s*(https?:\/\/)?\s*$/i;
+
+/** The HTTP calls of some code that have no address. */
+function checkAddresses(node: SyntaxNode, checked: Checked) {
+  const { source } = checked;
+  for (const call of findAll(node, (candidate) => candidate.name === "CallExpression")) {
+    if (pathOf(calleeOf(call), source)?.join(".") !== "httpRequest") continue;
+    const options = argumentsOf(call)[0];
+    // `httpRequest(options)`, `{ ...defaults }`: the address may come from there.
+    if (options?.name !== "ObjectExpression" || options.getChild("Spread")) continue;
+    const entries = source.options(options);
+    const url = entries.get("url");
+    const written = url ? source.string(url) : "";
+    if (written !== undefined && NO_ADDRESS.test(written)) {
+      report(checked, "warning", "http-no-address", said("problem.noAddress"), call);
+    }
+  }
 }
 
 /** What the engine refuses in a transaction, each with the sentence that says why (ADR 0062). */
@@ -268,22 +303,6 @@ const CHANGES = new Set([
   "CallExpression",
 ]);
 
-/** The methods that change a list, a set or a map in place. */
-const CHANGING = new Set([
-  "push",
-  "unshift",
-  "splice",
-  "pop",
-  "shift",
-  "fill",
-  "sort",
-  "reverse",
-  "add",
-  "set",
-  "delete",
-  "clear",
-]);
-
 const PATTERNS = new Set(["ArrayPattern", "ObjectPattern"]);
 
 const definitionsIn = (node: SyntaxNode) =>
@@ -306,6 +325,9 @@ function changedBy(node: SyntaxNode, source: Source, ofRun: ReadonlySet<string>)
   switch (node.name) {
     case "UnaryExpression":
       return /^(\+\+|--)/.test(source.of(node)) ? nameOf(node.lastChild) : [];
+    // `x++`, not `x!`, which only reads it.
+    case "PostfixExpression":
+      return node.lastChild?.name === "ArithOp" ? nameOf(node.firstChild) : [];
     case "CallExpression": {
       const path = pathOf(calleeOf(node), source) ?? [];
       const [name = ""] = path;
@@ -604,9 +626,12 @@ export function checkClass(
   }
   checkSteps(className, body, context);
   if (run) checkRun(run, context);
+  const code = body ?? run;
+  if (code) checkAddresses(code, context);
 }
 
 /** Checks the `run` of `defineWorkflow`. */
 export function checkDefinedRun(run: SyntaxNode, context: Checked) {
   checkRun(run, context);
+  checkAddresses(run, context);
 }

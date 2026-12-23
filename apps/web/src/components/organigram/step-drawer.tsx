@@ -6,8 +6,8 @@ import {
   type ValueInput,
 } from "@repo/element-index";
 import { Code, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { CodeBlock } from "#src/components/code-text";
 import { useDescribed, useNodeOfStep } from "#src/components/extension-nodes/known-nodes";
@@ -165,7 +165,7 @@ export function StepDrawer({
   path?: string | undefined;
   /** The action chosen from its row in the pile, by its place among the rows of the step. */
   action?: number | undefined;
-  /** Opened from the menu of a right click: on its name, or on the question of its deletion. */
+  /** Opened from the menu of a right click: on its name. */
   openFor?: OpenFor | undefined;
 }) {
   const { t } = useTranslation(["parts", "common"]);
@@ -175,27 +175,10 @@ export function StepDrawer({
   const call = node.kind === "step" ? node.node : undefined;
   // What a step does, a row each (P11 C): its section says it, in place of its detail.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
-  // Supprimer asks first; why it could not be removed.
-  // Opened to delete, it asks at once, where its Supprimer would show.
-  const removable = onEdit && onAdd && readOnly === undefined && !undoing;
-  const [confirming, setConfirming] = useState(openFor === "delete" && !!removable && !locked);
+  // Why it could not be removed.
   const size = useDrawerWidth("step");
   const [removal, setRemoval] = useState<string>();
   const [removing, setRemoving] = useState(false);
-  // The focus goes into the question, on its safe answer, and back to Supprimer when it is not
-  // removed: the button it was on is gone, and an Échap from the page would close the drawer.
-  const removeButton = useRef<HTMLButtonElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(false);
-  useEffect(() => {
-    if (confirming) cancelButton.current?.focus();
-    else if (wasConfirming.current) removeButton.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
-  const cancel = () => {
-    setConfirming(false);
-    setRemoval(undefined);
-  };
   const part: PartAt = undoing ? { at: node.at.from, undo: true } : { at: node.at.from };
   // A step written as a method is read in its method, not where run calls it (ADR 0023).
   const place = node.kind === "step" && node.method ? node.method : node.at;
@@ -246,9 +229,7 @@ export function StepDrawer({
     if (!onEdit) return;
     setRemoving(true);
     try {
-      const why = await onEdit({ kind: "remove", ...part });
-      setRemoval(why);
-      if (why !== undefined) setConfirming(false);
+      setRemoval(await onEdit({ kind: "remove", ...part }));
     } finally {
       setRemoving(false);
     }
@@ -500,63 +481,19 @@ export function StepDrawer({
                     : t("drawer.in.case", { name: named })}
                 </Button>
               ))}
-              {!confirming && (
-                <Button
-                  ref={removeButton}
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  disabled={locked}
-                  onClick={() => {
-                    setRemoval(undefined);
-                    setConfirming(true);
-                  }}
-                >
-                  <Trash2 aria-hidden /> {t("drawer.delete")}
-                </Button>
-              )}
-            </div>
-            {confirming && (
-              <div
-                role="group"
-                aria-label={t("drawer.deletePart")}
-                className="flex flex-col gap-2 rounded-md border border-destructive/40 p-3"
-                onKeyDown={(event) => {
-                  // Échap there answers no, and leaves the drawer open.
-                  if (event.key !== "Escape" || removing) return;
-                  event.preventDefault();
-                  cancel();
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                disabled={busy || removing || locked}
+                onClick={() => {
+                  setRemoval(undefined);
+                  void remove();
                 }}
               >
-                <p className="text-sm">
-                  <Trans
-                    t={t}
-                    i18nKey="drawer.confirmDelete"
-                    values={{ name: title }}
-                    components={{ part: <span className="font-mono" /> }}
-                  />
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={busy || removing || locked}
-                    onClick={() => void remove()}
-                  >
-                    <Trash2 aria-hidden /> {t("drawer.yesDelete")}
-                  </Button>
-                  <Button
-                    ref={cancelButton}
-                    variant="ghost"
-                    size="sm"
-                    disabled={removing}
-                    onClick={cancel}
-                  >
-                    {t("common:actions.cancel")}
-                  </Button>
-                </div>
-              </div>
-            )}
+                <Trash2 aria-hidden /> {t("drawer.delete")}
+              </Button>
+            </div>
             <FormError message={removal} />
           </section>
         )}

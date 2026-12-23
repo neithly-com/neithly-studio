@@ -142,6 +142,8 @@ export interface ValuesContext {
   tables?: readonly KnownTable[] | undefined;
   /** The events of the application an « Émettre » can send instead of its own. */
   events?: readonly KnownEvent[] | undefined;
+  /** The other applications of the project an HTTP call can be made to (G30). */
+  applications?: readonly KnownApplication[] | undefined;
   /** The workflows of the application a « Lancer un workflow » can launch instead of its own. */
   workflows?: readonly KnownWorkflow[] | undefined;
   /** What TypeScript proposes in an expression, at the first of its places the writer takes. */
@@ -161,6 +163,14 @@ export interface ColumnFacts {
   filled?: true | undefined;
   /** No two rows share it: its primary key, or unique by itself. */
   key?: boolean | undefined;
+}
+
+/** Another application of the project, as the list of an HTTP call names it. */
+export interface KnownApplication {
+  slug: string;
+  name: string;
+  /** What it is made with (« FastAPI »), once its code was read. */
+  framework?: string | undefined;
 }
 
 /** A table of the project, as a file imports it: `ordersTable` from `@repo/db`. */
@@ -1269,7 +1279,10 @@ function IfCondition({
   onShowCode,
   onWrite,
   notice,
+  loop = false,
 }: {
+  /** The condition of a loop, which no « Then » nor « Otherwise » follows (G25). */
+  loop?: boolean;
   test: Value;
   disabled: boolean;
   editor: ReactNode;
@@ -1300,8 +1313,11 @@ function IfCondition({
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
       {notice}
-      <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
+      <span className="text-xs text-muted-foreground">
+        {t(loop ? "loopHint" : "conditionHint")}
+      </span>
       <ConditionForm
+        loop={loop}
         code={test.code}
         start={startingName(names)}
         disabled={disabled}
@@ -1901,6 +1917,96 @@ export const fieldsPlaced = (
     ((name: string) => showAt((value) => ({ kind: "field", ...part, in: where, name, value }))),
 });
 
+/**
+ * Where an HTTP call goes (G30): another application of the project and a path in it, its address
+ * given by each environment, or an address written whole, for a service outside.
+ */
+function AddressValue({
+  request,
+  part,
+  applications,
+  disabled,
+  onEdit,
+  address,
+}: {
+  request: HttpRequest;
+  part: PartAt;
+  applications: readonly KnownApplication[];
+  disabled: boolean;
+  onEdit: MakeEdit;
+  /** The field of an address written whole. */
+  address: ReactNode;
+}) {
+  const { t } = useTranslation("parts");
+  const { application, url } = request;
+  const unset =
+    !application && (!url || (url.kind === "fixed" && /^(https?:\/\/)?$/.test(String(url.fixed))));
+  // Picked, an address outside is still to type: the code says nothing of it yet.
+  const [outside, setOutside] = useState(false);
+  // With no other application, there is only an address to give.
+  if (applications.length === 0 && !application) return address;
+  const labelOf = (one: KnownApplication) =>
+    one.framework ? `${one.name} · ${one.framework}` : one.name;
+  const elsewhere = t("request.outside");
+  const chosen = application && applications.find((one) => one.slug === application.slug);
+  const external = !application && (!unset || outside);
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <ChoiceSelect
+          label={t("request.application")}
+          value={
+            application
+              ? chosen
+                ? labelOf(chosen)
+                : application.slug
+              : external
+                ? elsewhere
+                : undefined
+          }
+          options={[...applications.map(labelOf), elsewhere]}
+          disabled={disabled}
+          rootClassName="w-full"
+          className="w-full"
+          onChoose={async (label) => {
+            const next = applications.find((one) => labelOf(one) === label);
+            setOutside(!next);
+            if (next) {
+              return onEdit({
+                kind: "request",
+                ...part,
+                application: { slug: next.slug, path: application?.path ?? "/" },
+              });
+            }
+            return application
+              ? onEdit({ kind: "request", ...part, url: { fixed: "https://" } })
+              : undefined;
+          }}
+        />
+        {unset && !outside && (
+          <p className="text-xs text-muted-foreground">{t("request.applicationRequired")}</p>
+        )}
+      </div>
+      {application ? (
+        <SettingField
+          label={t("request.path")}
+          value={application.path}
+          mono
+          disabled={disabled}
+          hint={t("request.applicationHint", {
+            variable: `APP_URL_${application.slug.toUpperCase().replaceAll("-", "_")}`,
+          })}
+          onCommit={(path) =>
+            onEdit({ kind: "request", ...part, application: { slug: application.slug, path } })
+          }
+        />
+      ) : (
+        external && address
+      )}
+    </>
+  );
+}
+
 /** The method, the address, the headers and the body of an HTTP step. */
 function RequestValues({
   request,
@@ -1910,8 +2016,10 @@ function RequestValues({
   readOnly,
   disabled,
   places,
+  applications = [],
   onEdit,
 }: {
+  applications?: readonly KnownApplication[] | undefined;
   request: HttpRequest;
   part: PartAt;
   names: readonly ScopeName[];
@@ -1955,14 +2063,23 @@ function RequestValues({
           onChoose={(method) => onEdit({ kind: "request", ...part, method })}
         />
       )}
-      <ValueEditor
-        label={t("request.address")}
-        value={request.url}
-        names={names}
-        inputFields={inputFields}
+      <AddressValue
+        request={request}
+        part={part}
+        applications={applications}
         disabled={disabled}
-        {...placed(places, (url) => ({ kind: "request", ...part, url }))}
-        onCommit={(url) => onEdit({ kind: "request", ...part, url })}
+        onEdit={onEdit}
+        address={
+          <ValueEditor
+            label={t("request.address")}
+            value={request.url}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(places, (url) => ({ kind: "request", ...part, url }))}
+            onCommit={(url) => onEdit({ kind: "request", ...part, url })}
+          />
+        }
       />
       <FieldsOrJson
         label={t("request.headers")}
@@ -4046,6 +4163,7 @@ export function PartValues({
       }
       return node.test ? (
         <IfCondition
+          loop
           notice={notice}
           test={node.test}
           disabled={disabled}
@@ -4055,7 +4173,7 @@ export function PartValues({
               value={node.test}
               names={names}
               inputFields={inputFields}
-              hint={t("conditionHint")}
+              hint={t("loopHint")}
               disabled={disabled}
               {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
               onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
@@ -4284,6 +4402,7 @@ export function PartValues({
               readOnly={readOnly}
               disabled={disabled}
               places={context}
+              applications={context.applications}
               onEdit={onEdit}
             />
           )}

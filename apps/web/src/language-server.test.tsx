@@ -2,18 +2,21 @@ import "./styles.css";
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { EditorState, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http, ws } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { renderHook } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { lockOf } from "#src/components/file-editor";
 import { hoverDom, languageServer, offsetOf, positionOf } from "#src/components/language-server";
+import { useDraftsInServer } from "#src/components/use-language-server";
 import { LanguageServerClient, ROOT, statusOfClose } from "#src/lib/editor/language-server";
 import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, openProblems, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const PATH = "apps/api/src/main.ts";
@@ -490,6 +493,49 @@ describe("the language server in the editor", () => {
     await expect
       .element(screen.getByRole("treeitem", { name: "main.ts", exact: true }))
       .toBeVisible();
+  });
+
+  it("lists the errors of the code in the top bar, the open file first, and goes to them", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          truncated: false,
+          elements: [],
+          problems: [
+            {
+              severity: "warning",
+              code: "read-no-condition",
+              path: "apps/api/src/a.workflow.ts",
+              at: { from: 0, to: 1, line: 1, endLine: 1 },
+              message: "A read with no condition.",
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("Ln 1, Col 1")).toBeVisible();
+    // Away from the error, so that going to it shows.
+    await userEvent.click(document.querySelector(".cm-content")!);
+    await userEvent.keyboard("{Control>}{End}{/Control}");
+    await expect.element(screen.getByText("Ln 1, Col 1")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /^Alertes et erreurs : 1 erreur, 1 alerte$/ }))
+      .toBeVisible();
+
+    const list = await openProblems(screen);
+    await expect.element(list.getByRole("region", { name: PATH })).toBeVisible();
+    // Before a file that sorts above it.
+    expect([...list.element().querySelectorAll("section")].map((one) => one.ariaLabel)).toEqual([
+      PATH,
+      "apps/api/src/a.workflow.ts",
+    ]);
+    const error = list.getByRole("region", { name: PATH }).getByRole("button", { name: /ligne 1/ });
+    await error.click();
+    await expect.element(list).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/^Ln 1, Col 1$/)).toBeVisible();
   });
 
   // The commit dialog warned of nothing, and the commit went with the error (J35).
@@ -1145,6 +1191,54 @@ describe("the pieces of the language server", () => {
     view.dispatch({ changes: { from: 2, insert: "unt" } });
     expect(view.state.doc.toString()).toBe("count");
     view.destroy();
+  });
+
+  // A deleted or discarded file kept its errors in the list of the top bar.
+  it("forgets the errors of a file deleted, and asks again of one whose draft is gone", async () => {
+    const asked: string[] = [];
+    const counted: [string, number][] = [];
+    const client = {
+      status: "ready",
+      files: { setDrafts: () => {} },
+      request: (_method: string, { textDocument }: { textDocument: { uri: string } }) => {
+        asked.push(textDocument.uri);
+        return Promise.reject(new Error("no such file"));
+      },
+    } as unknown as LanguageServerClient;
+    const draft = (path: string, kind: "modified" | "deleted") => ({
+      path,
+      kind,
+      encoding: "utf-8" as const,
+      base: HEAD,
+      baseSha: null,
+      updatedAt: "2026-12-13T10:00:00.000Z",
+      savedBy: null,
+      stale: false,
+      conflicted: false,
+    });
+    const listed = (...drafts: ReturnType<typeof draft>[]) => ({
+      branch: "main",
+      head: HEAD,
+      drafts,
+    });
+    const onErrors = (path: string, errors: unknown[]) => counted.push([path, errors.length]);
+    const queries = new QueryClient();
+    const hook = await renderHook(
+      (drafts?: ReturnType<typeof listed>) =>
+        useDraftsInServer(client, project.id, "main", drafts, { shown: undefined, onErrors }),
+      {
+        initialProps: listed(draft("src/a.ts", "modified")),
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+
+    await hook.rerender(listed(draft("src/b.ts", "deleted")));
+
+    await expect.poll(() => counted).toContainEqual(["src/a.ts", 0]);
+    expect(counted).toContainEqual(["src/b.ts", 0]);
+    expect(asked).not.toContain(`${ROOT}src/b.ts`);
   });
 
   it("tells the closes of the executor apart", () => {

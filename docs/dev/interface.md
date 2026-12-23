@@ -86,6 +86,8 @@ forms; this guide says how they look and respond.
   of reach on a laptop screen. Every dialog is a `DialogShell` with `p-5`.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
+- What can be undone from the page happens at once, with no question: a toast says what was done and
+  offers **Undo** for 8 seconds (a step deleted from a workflow).
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
   (`confirm-deletion.tsx` to delete, in two steps with its name; `typed-confirmation.tsx` for another
   action on a protected place, one dialog with its name to type). Every such dialog is built on
@@ -121,6 +123,9 @@ forms; this guide says how they look and respond.
 - A part dragged in the flowchart or the stack is faded where it was, a line shows where it would go
   and its block is lit. Where it cannot go, the line is red and the reason follows the pointer;
   dropped there, nothing changes. A finger scrolls the view instead, and has the menu.
+- The errors and warnings of the editor are never banners above a file: the header counts those of
+  the branch (`ProblemsMenu`, `components/problems/`), and its dialog lists them by file, the open
+  one first, each file folding, each line a way to the place, with its fix as a button.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never

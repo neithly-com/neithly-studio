@@ -52,6 +52,21 @@ or with an exception of Nest (`BadRequestException`, `NotFoundException`, `Confl
 read the same, and so is one written directly in the workflow's `run`. What the console does not
 recognise stays a « Code » row.
 
+Deleting a step asks nothing: a message with **Undo** stays for 8 seconds and puts it back.
+
+The editor marks a part before anything runs, and says why when the pointer rests on the mark: a read
+of one row with no condition, a loop whose condition is always true or that nothing in the loop
+changes, and an HTTP call with no address. A run that still goes round is cut at 10,000 steps.
+
+### Calling a service
+
+The drawer of an **HTTP call** chooses the **Application** of the project it reaches, then the
+**Path**: the address is read from the variable `APP_URL_<SLUG>`, which the tool gives to Dev and
+which you set where you host Staging and Production. **Another address** takes any address. A route
+of the other application that only applications may call also needs their secret, added in the code
+(`appsHeaders()`). **New attempt** says how many times the call is tried: only when the server is down
+or does not answer, never on a 404 or a 422.
+
 ### Launching another workflow
 
 **Launch a workflow** starts any other workflow of the application, however that one starts (an
@@ -103,7 +118,7 @@ A step written with `transactional: true` works as before.
    **Transaction** and start it with **Wait for its turn** on what the requests have in common (the
    item). Requests for the same item go one after the other and the others do not wait; after 10
    seconds a request is answered 409, which means « try again ». The Problems panel offers it in one
-   click (« Protect by item_id »). A row that must exist only once, such as one account per email,
+   click (« Make the second one wait »). A row that must exist only once, such as one account per email,
    takes a unique column. The Problems panel warns you when it recognises the case, and stops once
    the step locks the row it depends on (`select … for update`), checks it again and then writes, all
    in one transaction.

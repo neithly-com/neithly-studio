@@ -12,7 +12,7 @@ import { sizeOf } from "#src/lib/format";
 import { setPreferences } from "#src/lib/preferences";
 import { TAB_ID } from "#src/lib/ui/tab-id";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { giveUpDraft, mockApi, renderApp } from "#src/testing";
+import { giveUpDraft, mockApi, openProblems, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 
@@ -701,7 +701,8 @@ describe("the editor of a project", () => {
     const screen = await renderApp(`${editor}?path=${encodeURIComponent(path)}`);
 
     await expect.element(screen.getByText(/clinicDay\(\)/).last()).toBeVisible();
-    await expect.element(screen.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
+    const list = await openProblems(screen);
+    await expect.element(list.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
   });
 
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {

@@ -73,11 +73,6 @@ export async function errorsOf(
   }
 }
 
-/** How many errors a file no editor shows has: none said when the server does not answer. */
-export async function errorsCounted(client: LanguageServerClient, path: string) {
-  return (await errorsOf(client, path))?.length;
-}
-
 /** An error said in plain words, with what TypeScript said under it: what one searches for. */
 function messageDom(plain: string, original: string) {
   const box = document.createElement("div");
