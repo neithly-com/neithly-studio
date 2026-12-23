@@ -3,28 +3,44 @@ import { SearchX, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { APPLICATION_TABS, ApplicationView } from "#src/components/application-view";
+import { ApplicationView } from "#src/components/application-view";
 import { usePlace } from "#src/components/environment-state";
 import { BackLink, Loading, PageLoadError, PageState } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { APPLICATION_TABS } from "#src/lib/address/tabs";
 import { environmentSettingsLink, type EnvironmentPlace, homeLink } from "#src/lib/links";
 
 // In `$app/index.tsx`: a route file whose name starts with `$` reloads the page of a browser test.
 export const Route = createFileRoute("/projects/$project/environments/$environment/apps/$app/")({
   // The part of an API shown; none: its overview.
   validateSearch: z.object({
-    tab: z.enum(APPLICATION_TABS).optional().catch(undefined),
+    // « performance » and « logs » were tabs of their own: an address kept from then lands on
+    // the tab that holds both.
+    tab: z
+      .preprocess(
+        (value) => (value === "performance" || value === "logs" ? "monitoring" : value),
+        z.enum(APPLICATION_TABS),
+      )
+      .optional()
+      .catch(undefined),
+    /** The request whose lines the log shows, by its trace. */
+    trace: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/)
+      .optional()
+      .catch(undefined),
   }),
-  component: ApplicationPage,
+  component: GatedApplicationPage,
 });
 
 /** An application of the project in an environment. */
 function ApplicationPage() {
   const { t } = useTranslation(["application", "common"]);
   const params = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, trace } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { projects, project, environment, missing, place } = usePlace(
     params.project,
@@ -83,7 +99,7 @@ function ApplicationPage() {
         actions={
           <HeaderAction
             icon={<Settings aria-hidden />}
-            label={t("common:nav.settings")}
+            label={t("common:nav.environmentSettings")}
             link={environmentSettingsLink(place)}
           />
         }
@@ -95,14 +111,24 @@ function ApplicationPage() {
           application={application}
           place={place}
           tab={tab}
+          trace={trace}
           onTab={(next) =>
             void navigate({
-              search: (previous) => ({ ...previous, tab: next === "overview" ? undefined : next }),
-              replace: true,
+              // The request of a link is said by its own tab only.
+              search: { tab: next === "overview" ? undefined : next },
             })
           }
         />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedApplicationPage() {
+  return (
+    <LocalGated page="applications">
+      <ApplicationPage />
+    </LocalGated>
   );
 }

@@ -879,7 +879,7 @@ describe("the error a failure records (test of 2026-12-13, J29)", () => {
 });
 
 describe("a refusal without a message (test of 2026-12-13, J20)", () => {
-  it("says in French that the workflow refused, with its status", async () => {
+  it("says that the workflow refused, with its status", async () => {
     const workflow = testWorkflow("lookup", async (ctx) => {
       await ctx.step("find", async (): Promise<never> => {
         throw new WorkflowError(404);

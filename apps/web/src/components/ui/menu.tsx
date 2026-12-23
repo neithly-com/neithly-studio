@@ -17,6 +17,10 @@ import { cn } from "#src/lib/utils";
 export const SURFACE =
   "max-w-[calc(100vw-1rem)] rounded-lg border bg-popover text-sm text-popover-foreground shadow-xl outline-none motion-popup origin-(--transform-origin)";
 
+/** The notch of a popup, on the side that faces its trigger. It takes the colours of the surface. */
+export const NOTCH_CLASS =
+  "size-2 rotate-45 border bg-popover data-[side=top]:-bottom-1 data-[side=top]:border-t-0 data-[side=top]:border-l-0 data-[side=bottom]:-top-1 data-[side=bottom]:border-r-0 data-[side=bottom]:border-b-0 data-[side=left]:-right-1 data-[side=left]:border-b-0 data-[side=left]:border-l-0 data-[side=right]:-left-1 data-[side=right]:border-t-0 data-[side=right]:border-r-0";
+
 /**
  * An item of a menu. The highlighted one has a ring too: its background is hardly lighter than the
  * popup. 44 px tall on a touch screen. The highlight moves at once, never behind the arrows.
@@ -250,6 +254,7 @@ export function PopoverPopup({
           {...(finalFocus === undefined ? {} : { finalFocus })}
         >
           {children}
+          <Popover.Arrow className={NOTCH_CLASS} />
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>

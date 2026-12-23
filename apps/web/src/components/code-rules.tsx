@@ -1,27 +1,31 @@
 import type { CodeRule, RuleEdit } from "@repo/element-index";
-import { Plus, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useCallback, useId, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { type KeyboardEvent, useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { ExpressionField } from "#src/components/organigram/expression-field";
 import { SettingField, useCommit, writeFailed } from "#src/components/organigram/part-settings";
 import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { RemoveButton } from "#src/components/ui/icon-button";
+import { Input } from "#src/components/ui/input";
+import { bodyOfCheck, checkOfBody, completeValue } from "#src/components/value-completion";
+import { WritersOnly } from "#src/components/writers-only";
 import { cn } from "#src/lib/utils";
 
 // The rules in code of a field or of a schema (G3, « Contraintes en code »). A rule that only
 // checks (`.refine`, `.superRefine`) shows its check as code, in the colours of the editor, and a
 // `.refine` its message: each is written in its place when its field is left or on Entrée, as the
-// settings of a drawer are, and « Retirer » takes the rule off. A rule that changes the value
+// settings of a drawer are, and « Retirer » takes the rule off. A check is shown as its body, a
+// code block over `value` that completes it (R24): `(value) =>` is written around it. A rule that changes the value
 // (`.trim()`, `.transform`) shows its code: it changes in the Code view. The button after them
-// adds a `.refine` with the check typed. element-index's writer writes each (edit-rules.ts).
+// adds a `.refine`: a block with its check and its message, written once its check is. element-index's writer writes each (edit-rules.ts).
 
 /** Writes an edit of a rule in code: why it could not, or nothing. */
 export type EditRule = (edit: RuleEdit) => Promise<string | undefined>;
 
-/** Adds a rule with that check: why it could not, or nothing. */
-export type AddRule = (check: string) => Promise<string | undefined>;
+/** Adds a rule with that check and that message: why it could not, or nothing. */
+export type AddRule = (check: string, message: string) => Promise<string | undefined>;
 
 /** What zod says when a `.refine` gives no message. */
 const ZOD_MESSAGE = "Invalid input";
@@ -51,26 +55,35 @@ function checkKeys(
 
 /** The check of a rule, written in its place when it changes. */
 function CheckField({
-  current,
+  check,
+  members,
   disabled,
   onCommit,
 }: {
-  current: string;
+  /** The check as the code has it, a function. */
+  check: string;
+  members: readonly string[];
   disabled: boolean;
   onCommit: (check: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");
   const id = useId();
+  // A function of `value` shows its body, and is written back around it; any other shape (another
+  // parameter name, a function of its own) is shown, and written, as it is.
+  const body = bodyOfCheck(check);
+  const current = body ?? check;
   const [draft, setDraft] = useState(current);
   const { error, setError, commit, putBack, fieldProps } = useCommit<string>({
     current,
     disabled,
-    onCommit,
-    onSync: () => setDraft(current),
+    onCommit: (next) => onCommit(body === undefined ? next : checkOfBody(next)),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now.trim()) ? now : current)),
   });
   const field = fieldProps(id, false);
   // The key of a write is the check itself, as `current` is.
   const write = () => commit(draft.trim(), draft.trim());
+  const complete = useMemo(() => completeValue(members), [members]);
   return (
     <Field data-invalid={error ? true : undefined} className="gap-1">
       <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
@@ -81,7 +94,7 @@ function CheckField({
         id={id}
         label={t("rules.check")}
         value={draft}
-        complete={undefined}
+        complete={body === undefined ? undefined : complete}
         readOnly={disabled || field.readOnly}
         onValue={(next) => {
           setDraft(next);
@@ -103,12 +116,14 @@ function CheckField({
 function Rule({
   rule,
   number,
+  members,
   disabled,
   onRule,
 }: {
   rule: CodeRule;
   /** Its place among the rules, from 1: what names it. */
   number: number;
+  members: readonly string[];
   disabled: boolean;
   onRule: EditRule | undefined;
 }) {
@@ -140,14 +155,12 @@ function Rule({
       <div className="flex min-h-6 items-center justify-between gap-2">
         <span className="truncate font-mono text-xs">{rule.name}</span>
         {checking && (
-          <IconButton
+          <RemoveButton
             label={t("rules.remove", { number })}
-            className="size-6 shrink-0"
+            className="size-6 shrink-0 [&_svg]:size-3.5"
             disabled={disabled || removing}
             onClick={() => void remove()}
-          >
-            <Trash2 className="size-3.5" />
-          </IconButton>
+          />
         )}
       </div>
       {checking === undefined ? (
@@ -160,7 +173,8 @@ function Rule({
       ) : (
         <>
           <CheckField
-            current={checking.check}
+            check={checking.check}
+            members={members}
             disabled={disabled}
             onCommit={(next) => checking.onRule({ kind: "rule-check", ...where, check: next })}
           />
@@ -192,16 +206,22 @@ function Rule({
 }
 
 /**
- * The check of a new rule: written on Entrée or when the field is left, then the rule shows with
- * the others; left empty, or on Échap, nothing is written.
+ * A new rule, at once a block as the others, with its two fields (R25): its check and its message.
+ * Nothing is written while the check is empty, so an empty block leaves the code as it is; with a
+ * check, Entrée in either field, or leaving the block, writes the rule (with its message), which
+ * then shows with the others. The trash gives it up, Échap too.
  */
 function NewRule({
   label,
+  members,
+  placeholder,
   disabled,
   onAdd,
   onDone,
 }: {
   label: string;
+  members: readonly string[];
+  placeholder: string;
   disabled: boolean;
   onAdd: AddRule;
   /** The rule is written, or given up: whether the focus goes back to the button. */
@@ -209,28 +229,27 @@ function NewRule({
 }) {
   const { t } = useTranslation("fields");
   const id = useId();
-  const [draft, setDraft] = useState("");
+  const [check, setCheck] = useState("");
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // The check on its way, and the last one refused: neither is written again when the field is
-  // left, nor once the rule is written and the field goes.
+  const complete = useMemo(() => completeValue(members), [members]);
+  // The rule on its way, and the last one refused: neither is written again when the block is
+  // left, nor once the rule is written and the block goes.
   const flying = useRef(false);
   const refused = useRef<string | undefined>(undefined);
   const done = useRef(false);
-  const write = async (leaving: boolean) => {
-    const check = draft.trim();
-    if (done.current || flying.current || disabled) return;
-    if (check === "") {
-      done.current = true;
-      onDone(!leaving);
-      return;
-    }
-    if (check === refused.current) return;
+  const write = async (refocus: boolean) => {
+    const body = check.trim();
+    if (done.current || flying.current || disabled || body === "") return;
+    const code = checkOfBody(body);
+    const key = `${code}\n${message}`;
+    if (key === refused.current) return;
     flying.current = true;
     setBusy(true);
     let why: string | undefined;
     try {
-      why = await onAdd(check);
+      why = await onAdd(code, message);
     } catch (failure) {
       console.error(failure);
       why = writeFailed();
@@ -239,9 +258,9 @@ function NewRule({
     setBusy(false);
     if (why === undefined) {
       done.current = true;
-      onDone(!leaving);
+      onDone(refocus);
     } else {
-      refused.current = check;
+      refused.current = key;
       setError(why);
     }
   };
@@ -249,37 +268,80 @@ function NewRule({
     done.current = true;
     onDone(true);
   };
+  const keys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void write(true);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      giveUp();
+    }
+  };
   return (
-    <Field data-invalid={error ? true : undefined} className="gap-1">
-      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </FieldLabel>
-      <ExpressionField
-        id={id}
-        label={label}
-        value={draft}
-        complete={undefined}
-        placeholder="(value) => …"
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by its button, to be typed in
-        autoFocus
-        readOnly={disabled || busy}
-        aria-busy={busy || undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
-        onValue={(next) => {
-          setDraft(next);
-          setError(undefined);
-        }}
-        onBlur={() => void write(true)}
-        onKeyDown={(event) => checkKeys(event, () => void write(false), giveUp)}
-      />
-      <FieldDescription id={`${id}-hint`} className="text-xs">
-        {t("rules.checkHint")}
-      </FieldDescription>
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-col gap-1.5 rounded-md border bg-muted/30 p-2"
+      // Focus going to something outside the block: it is left, and written if it holds a check.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) void write(false);
+      }}
+    >
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <span className="truncate font-mono text-xs">refine</span>
+        <RemoveButton
+          label={t("rules.discard")}
+          className="size-6 shrink-0 [&_svg]:size-3.5"
+          disabled={busy}
+          onClick={giveUp}
+        />
+      </div>
+      <Field data-invalid={error ? true : undefined} className="gap-1">
+        <FieldLabel htmlFor={`${id}-check`} className="text-xs text-muted-foreground">
+          {t("rules.check")}
+        </FieldLabel>
+        <ExpressionField
+          id={`${id}-check`}
+          label={t("rules.check")}
+          value={check}
+          complete={complete}
+          placeholder={placeholder}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by its button, to be typed in
+          autoFocus
+          readOnly={disabled || busy}
+          aria-busy={busy || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onValue={(next) => {
+            setCheck(next);
+            setError(undefined);
+          }}
+          onBlur={() => undefined}
+          onKeyDown={keys}
+        />
+      </Field>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${id}-message`} className="text-xs text-muted-foreground">
+          {t("rules.message")}
+        </FieldLabel>
+        <Input
+          id={`${id}-message`}
+          value={message}
+          placeholder={ZOD_MESSAGE}
+          disabled={disabled || busy}
+          onChange={(event) => {
+            setMessage(event.target.value);
+            setError(undefined);
+          }}
+          onKeyDown={keys}
+        />
+      </Field>
+      <FieldDescription className="text-xs">{t("rules.checkHint")}</FieldDescription>
       <FieldError id={`${id}-error`} className="text-xs">
         {error}
       </FieldError>
-    </Field>
+    </div>
   );
 }
 
@@ -292,6 +354,8 @@ export function CodeRules({
   label,
   addLabel,
   newLabel,
+  members = [],
+  placeholder = "value.length > 0",
   rules = [],
   disabled,
   onRule,
@@ -299,8 +363,12 @@ export function CodeRules({
 }: {
   label: string;
   addLabel: string;
-  /** The name of the field a new rule is typed in. */
+  /** The name of the block a new rule is typed in. */
   newLabel: string;
+  /** What `value` has, proposed after `value.` in a check: the fields of a schema, say. */
+  members?: readonly string[];
+  /** What the check of a new rule looks like. */
+  placeholder?: string;
   rules?: readonly CodeRule[] | undefined;
   disabled: boolean;
   onRule?: EditRule | undefined;
@@ -339,6 +407,7 @@ export function CodeRules({
               key={index}
               rule={rule}
               number={index + 1}
+              members={members}
               disabled={disabled}
               onRule={onRule}
             />
@@ -346,12 +415,16 @@ export function CodeRules({
         </ul>
       )}
       {!onRule && rules.length > 0 && (
-        <span className="text-xs text-muted-foreground">{t("rules.allInCode")}</span>
+        <WritersOnly>
+          <span className="text-xs text-muted-foreground">{t("rules.allInCode")}</span>
+        </WritersOnly>
       )}
       {onAdd &&
         (adding ? (
           <NewRule
             label={newLabel}
+            members={members}
+            placeholder={placeholder}
             disabled={disabled}
             onAdd={onAdd}
             onDone={(focus) => {

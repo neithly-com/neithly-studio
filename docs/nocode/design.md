@@ -59,7 +59,7 @@ Staging and Production ──▶ admin API ──▶ console of the tool
   monorepo is in the user's git repository, and it lives without it.
 - **The git repository is the reference (ADR 0019).** The TypeScript code is the definition: there
   is no more regeneration. What the tool wrote (the engine, the admin API, the configuration) is
-  updated through a merge request, when the developer asks for it (ADR 0030).
+  updated on a branch of its own, merged from the editor, when the developer asks for it (ADR 0030).
   - The tool reads the code, prints it again after a visual change, and commits it when the user
     asks for it.
   - What the developers push, the tool reads again.
@@ -153,7 +153,7 @@ await this.invoices.send(order.id, input.email);
   - an expression: all the rest.
 - **Synchronous or durable follows from the trigger:** an HTTP workflow runs in the request, all the
   others are durable. `sleep` and `waitFor` are refused in an HTTP workflow, by the editor and by
-  `nocode check`.
+  `neithly-studio check`.
 
 ### The code, the only source
 
@@ -194,7 +194,7 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   steps, `sleep`, `waitFor` and `group` have a key, under that of the `group` they are in (ADR
   0023).
 - **Discovery follows that of NestJS.** A workflow is a `@Workflow` class registered in the
-  `providers` of a module of the application. `nocode check` reports a decorated class that is in no
+  `providers` of a module of the application. `neithly-studio check` reports a decorated class that is in no
   module.
 - **The names in snake_case.** The keys, the columns and the steps keep that name in the code and
   its expressions: `input.product_id`. Code written by hand stays in camelCase.
@@ -203,7 +203,8 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   it. The API gives it to its route in its OpenAPI and in its admin description. The editor changes
   it, with the source and the preview side by side.
 - **The transaction.** It is a method `@Step({ transactional: true })`. Its writes, made with the
-  injected database `WORKFLOW_DB`, and its emissions go together.
+  injected database `WORKFLOW_DB`, and its emissions go together. Several steps share one in
+  a block, `transaction(name, fn)` ([ADR 0062](../decisions/0062-transaction-block.md)).
 - **The database conditions are not expressions.** `gte`, `increment` or `decrement` are executed by
   Postgres in the query: this is what decides between two simultaneous writes.
 - **The outputs are the types.** What a step returns is its TypeScript type. The language server of
@@ -218,24 +219,24 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
 
 What the editor recognises in the code:
 
-| In the editor        | In the code                                                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Step                 | a `@Step` method, called by `await this.key(…)`; or `await step("key", fn)`, written in place                                                                                   |
-| Settings of a step   | the settings of `@Step`: `attempts`, `backoff`, `onFailure`, `undo`, `transactional`                                                                                            |
-| HTTP call            | `httpRequest({ method, url, body })` in a step                                                                                                                                  |
-| Call a function      | `await this.invoices.send(…)`, an injected function                                                                                                                             |
-| If                   | `if (…) { … } else { … }`                                                                                                                                                       |
-| For each             | `for (const [index, item] of items.entries())`, with a `group` per turn                                                                                                         |
-| Try                  | `try { … } catch { … } finally { … }`                                                                                                                                           |
-| Group                | `group("name", async () => { … })`                                                                                                                                              |
-| Sleep, wait          | `sleep("1h")`, `waitFor(orderDeliveredEvent, { match, timeout })`                                                                                                               |
-| Emit                 | `emit(orderCreatedEvent, { … })`                                                                                                                                                |
-| Fail                 | `throw new WorkflowError(409, "…")`                                                                                                                                             |
-| Return               | `return …`; in a `group`, what the group returns                                                                                                                                |
-| Undo                 | `rollback()` or `rollback({ scope: "run" })`, in a `catch`                                                                                                                      |
-| Transaction          | `@Step({ transactional: true })`                                                                                                                                                |
-| Read, insert, update | in a step, `this.db.select().from(t).where(…).limit(1)`, `this.db.insert(t).values({ … })` or `this.db.update(t).set({ … }).where(…)`; conditions `eq` to `lte` joined by `and` |
-| Any other code       | an opaque code block, editable in the Code view                                                                                                                                 |
+| In the editor                | In the code                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Step                         | a `@Step` method, called by `await this.key(…)`; or `await step("key", fn)`, written in place                                                                                                                |
+| Settings of a step           | the settings of `@Step`: `attempts`, `backoff`, `onFailure`, `undo`, `transactional`                                                                                                                         |
+| HTTP call                    | `httpRequest({ method, url, body })` in a step                                                                                                                                                               |
+| Call a function              | `await this.invoices.send(…)`, an injected function                                                                                                                                                          |
+| If                           | `if (…) { … } else { … }`                                                                                                                                                                                    |
+| For each                     | `for (const [index, item] of items.entries())`, with a `group` per turn                                                                                                                                      |
+| Try                          | `try { … } catch { … } finally { … }`                                                                                                                                                                        |
+| Group                        | `group("name", async () => { … })`                                                                                                                                                                           |
+| Sleep, wait                  | `sleep("1h")`, `waitFor(orderDeliveredEvent, { match, timeout })`                                                                                                                                            |
+| Emit                         | `emit(orderCreatedEvent, { … })`                                                                                                                                                                             |
+| Fail                         | `throw new WorkflowError(409, "…")`                                                                                                                                                                          |
+| Return                       | `return …`; in a `group`, what the group returns                                                                                                                                                             |
+| Undo                         | `rollback()` or `rollback({ scope: "run" })`, in a `catch`                                                                                                                                                   |
+| Transaction                  | `transaction("name", async () => { … })` (ADR 0062); one step alone, `@Step({ transactional: true })`                                                                                                        |
+| Read, insert, update, delete | in a step, `this.db.select().from(t).where(…).limit(1)`, `this.db.insert(t).values({ … })` `this.db.update(t).set({ … }).where(…)` or `this.db.delete(t).where(…)`; conditions `eq` to `lte` joined by `and` |
+| Any other code               | an opaque code block, editable in the Code view                                                                                                                                                              |
 
 In a durable workflow, the condition of an If that reads something other than steps is recorded in
 the journal like a step, for example `step("late", async () => delivered === null)`: read again on
@@ -244,7 +245,7 @@ replay, it must give the same answer.
 ### To lighten before writing this code by hand
 
 Today's code was designed to be generated. Now it is written by people: it must first be lightened.
-These changes touch the engine, and are made in nocode-platform (`packages/workflow` and
+These changes touch the engine, and are made in neithly-studio (`packages/workflow` and
 `packages/generator/base`).
 
 - **The `module` field of the decorator** disappears: the folder says it. The admin API gives, for
@@ -364,7 +365,7 @@ trigger starts it through `this.workflows.run(CreateOrderWorkflow, body)`. A wor
   The old one stays in the code beside it (`FulfillOrderWorkflowV1`, in
   `fulfill-order.v1.workflow.ts`) for the runs that still use it. Its removal is suggested when no
   unfinished run uses it any more, never done by itself (statuses `draining` then `retired`).
-- **The warning comes at deployment**, never while editing. `nocode check --env` compares the code
+- **The warning comes at deployment**, never while editing. `neithly-studio check --env` compares the code
   with what is running, and says how many unfinished runs a change touches. A run whose version is
   in the code of no running instance is "blocked: version missing". The current version never goes
   down by itself.
@@ -438,6 +439,8 @@ declare function stepAwareDb(db: Db): Db;
   shows of its arguments.
 - `StepInfo`: the idempotency key of the step, to pass to external calls, and the number of the
   attempt.
+- `transaction(name, fn)`: a block whose steps share one transaction (ADR 0062). Each keeps its own
+  row in the journal, and runs in a savepoint.
 - `stepAwareDb(db)`: the database, or the transaction of the checkpoint inside a transactional step.
 - `group(name, …)`: the keys of what it contains are under `name`, one group per iteration; it also
   bounds what `rollback()` undoes.
@@ -475,6 +478,9 @@ async step<T>(id: string, fn: () => Promise<T>): Promise<T> {
 - **Exactly once** for database steps. The business write, the checkpoint and the events emitted go
   in the same transaction.
 - **A lease per run** (`lease_owner`, `lease_until`), extended regularly by the worker.
+- **At most three cuts in a row** (`cuts`): at the third with nothing recorded since the first, the step it
+  was cut in fails, or the run outside of a step. A step that freezes or kills its application would do it
+  again at each start. An application that stops when asked is not counted.
 - **Anti-zombie guard.** Each checkpoint checks in its transaction that the lease still belongs to
   the worker; otherwise, the write is given up.
 - **A single clock.** The decisions about time (lease, wake-up, delays) are compared with
@@ -491,9 +497,10 @@ async step<T>(id: string, fn: () => Promise<T>): Promise<T> {
 `emit`, journal of the run (inputs, outputs, duration and error of each step).
 
 **Put off:** parallel branches, sub-workflows, concurrency limits, cancellation, error-handling
-workflow, cron (BullMQ already handles it), versioning tools, purge of finished runs and old
-emissions (section 5). The handling of failures per step and per block is described in section 4.7.
-Done since: one run at a time per value (`oneAtATime`, ADR 0031).
+workflow, cron (BullMQ already handles it), versioning tools (section 5). Done since: the purge
+of finished runs and old emissions ([ADR 0085](../decisions/0085-how-long-runs-are-kept.md)). The handling of failures per step and per block is described in section 4.7.
+Done since: one run at a time per value (`oneAtATime`, ADR 0031),
+and starts on a schedule (ADR 0077).
 
 ### 4.6 Robustness tests (written before the engine)
 
@@ -533,9 +540,10 @@ succeeded: how do we undo it if something fails later?
 **Setting of the workflow:** if the run fails, undo automatically (by default) or undo nothing:
 `rollbackOnFailure` in its decorator. This only concerns the steps that have an `undo`.
 
-**One at a time:** a workflow that reads, decides then writes gets it wrong when two runs do it
-together. `oneAtATime` in its decorator has them go one after the other, all of them or by the value
-of a field of the input (ADR 0031).
+**One at a time:** `oneAtATime` in its decorator has the runs go one after the other, all of them
+or by the value of a field of the input (ADR 0031). It stays for the projects that use it, but the
+console no longer offers it: a double start is answered by an `Idempotency-Key`, and two people on
+the same row by a conditional write or a row lock (ADR 0060).
 
 **Two more blocks**, at the same level as `if` and the loop:
 
@@ -670,6 +678,7 @@ is only kept, for the versioning tools to come. Nobody writes in it by hand.
 | `idempotency_key`       | text        | unique, nullable                                                                          |
 | `lease_owner`           | text        | nullable                                                                                  |
 | `lease_until`           | timestamptz | nullable                                                                                  |
+| `cuts`                  | int         | default 0: how many times in a row its execution was cut with nothing recorded            |
 | `wake_at`               | timestamptz | next due time (sleep or time limit of a wait)                                             |
 | `emissions_after`       | bigint      | nullable; last `seq` of an emission at creation: the next ones are for its `waitFor`      |
 | `created_at`            | timestamptz |                                                                                           |
@@ -684,6 +693,7 @@ is only kept, for the versioning tools to come. Nobody writes in it by hand.
 | `kind`                  | text        | `step`, `sleep`, `wait`                                       |
 | `status`                | text        | `pending`, `running`, `completed`, `failed`, `skipped`        |
 | `attempts`              | int         | default 0                                                     |
+| `interruptions`         | int         | default 0: how many times it was started again after a cut    |
 | `input`                 | jsonb       | resolved inputs, for display                                  |
 | `output`                | jsonb       | capped size                                                   |
 | `error`                 | jsonb       |                                                               |
@@ -773,8 +783,9 @@ the worker takes the run all the same, as long as its `wake_at` has not changed.
 
 - Cap the size of the step outputs (a few hundred KB): an output that is too large makes the step
   fail, without truncation, because the replay reads this value again.
-- Purge the finished runs and the old emissions, otherwise `steps` and `event_occurrences` grow
-  indefinitely.
+- The finished runs and the old emissions are purged after 90 days by default, or `steps` and
+  `event_occurrences` would grow indefinitely
+  ([ADR 0085](../decisions/0085-how-long-runs-are-kept.md)).
 
 ---
 
@@ -819,7 +830,7 @@ We build from the bottom up: each layer is the target of the one above.
 
 **Phase 1 — the definition format.** Zod spec of the documents in `packages/definition`: app,
 tables, events, workflows and custom blocks. HTTP and event triggers to begin with. Short catalogue
-of operations: `db.get`, `db.insert`, `db.update`, `if`, `loop`, `transaction`, `try`, `rollback`,
+of operations: `db.get`, `db.insert`, `db.update`, `db.delete`, `if`, `loop`, `transaction`, `try`, `rollback`,
 `fail`, `emit`, `sleep`, `wait_for`, `http.request`, `code`, `custom`, with the failure settings of
 section 4.7. `create-order` and `fulfill-order` in JSON must pass the validation. This JSON format
 has since been replaced by TypeScript (ADR 0019); its schemas remain the in-memory model of the
@@ -844,7 +855,7 @@ comparison of versions (compatible or breaking).
    merges file by file through `git merge-file`. Replaced by ADR 0019: the git repository is the
    reference, and there is no more regeneration. The three-way merge now only serves a draft that
    started from an older commit. Since ADR 0030, the code of the tool is updated in a project
-   through a merge request.
+   on a branch of its own, merged from the editor.
 
 **Phase 3 — the editor.** The run viewer of phase 0 (stage 5) becomes its first screen, then the
 step stack editor. The canvas, the live preview and the other targets (bot, web, mobile) come after.
@@ -897,7 +908,8 @@ English by default, with French in the settings). In this order:
    next one: the guard of the worker checks its lease, and the status only stops it before the next
    step (ADR 0028, 12 December 2026, which also sets the refusals and the safeguards; revision 10 of
    the admin API).
-4. The runs laid on the stack of their workflow.
+4. The runs laid on the stack of their workflow. Done (20 December 2026, #559): the page of a run
+   draws the code of its version as a flowchart or a stack, each step marked by its journal.
 
 The following stages were reviewed by ADR 0019 (13 November 2026), then by ADR 0020 (15 November
 2026), which sets:
@@ -926,7 +938,7 @@ The final mock-up (60 screens) comes before the development.
    workflow (its `description` in Markdown) is changed there, with the same preview as the console
    (asked for by the owner on 12 November 2026).
 9. Safe changes at deployment:
-   - `nocode check --env`;
+   - `neithly-studio check --env`;
    - the status "blocked: version missing";
    - the refusals left open: a route with a parameter that captures another, a removed column that
      an old version uses.
@@ -943,20 +955,22 @@ The final mock-up (60 screens) comes before the development.
       Drizzle), an HTTP call, and a "Code" action for the rest; no steps, because a route is not
       durable and nothing is replayed in it;
     - it can call a function, as ordinary code outside a run;
-    - it can call a workflow: start one without waiting, through the event that triggers it, or
+    - it can call a workflow: start one without waiting (`launch`, ADR 0059), or
       execute an HTTP workflow and return its result (`this.workflows.run`), since a durable
       workflow is not waited for in a request (ADR 0019).
 
-    To be settled before building it:
-    - who can call it (a guard, a key);
-    - the responses it says by itself: 404 when the row read is missing, 400 for a refused body.
+    The document of a route and the actions it allows: ADR 0045.
+
+    Settled by ADR 0041: a key per application sent as `x-api-key`, with a public option per route;
+    404 when the row read is missing, 400 with the detail for a refused body.
 
     What the console shows of a route, which has no run, is settled by ADR 0027: its requests, its
     errors and its durations in Performance, its lines in the Logs.
 
 12. The minimal project (ADR 0025), asked for by the owner on 9 December 2026: the core alone at
     creation, then the pieces (an API, the database, the engine) brought by the first part that
-    needs them, and removed by the user when they are no longer used.
+    needs them, and removed by the user when they are no longer used. Started: the generator makes
+    the core alone and the core with the database; an API without them comes next.
 13. Later:
     - GitHub and GitLab through their API (PRs, webhooks, protected branches), with the history;
     - the opening to users and their accounts;

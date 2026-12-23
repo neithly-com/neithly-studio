@@ -7,7 +7,7 @@ import { freeSlug, SLUG_MAX, SLUG_PATTERN, slugOf } from "@repo/schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { apiEnv } from "#src/env";
-import { KeyVault } from "#src/projects/key-vault";
+import { KeyVault } from "#src/projects/repository/key-vault";
 
 // The migration of the applications lot runs on the owner's data, at the start of the API, with
 // no way back (ADR 0005): it is played here on rows made as the tables were before it. In a

@@ -1,6 +1,7 @@
 import { Fragment, memo, type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { sizeOf } from "#src/lib/format";
 import { cn } from "#src/lib/utils";
@@ -167,18 +168,19 @@ export const JsonPreview = memo(function JsonPreview({
           // Wider under a finger, as in the editors: its target stays within the block.
           <span className="w-4 shrink-0 text-center select-none pointer-coarse:w-6">
             {line.close !== undefined && (
-              <button
-                type="button"
-                aria-label={shut ? t("unfoldLine") : t("foldLine")}
-                title={shut ? t("unfold") : t("fold")}
-                aria-expanded={!shut}
-                onClick={() => toggle(at)}
-                className={cn(
-                  // A target of 24 px around a mark of a line: `hit-area` takes `::after`.
-                  "hit-area block w-full cursor-pointer text-muted-foreground hover:text-foreground",
-                  shut ? "before:content-['▸']" : "before:content-['▾']",
-                )}
-              />
+              <Tooltip content={shut ? t("unfold") : t("fold")}>
+                <button
+                  type="button"
+                  aria-label={shut ? t("unfoldLine") : t("foldLine")}
+                  aria-expanded={!shut}
+                  onClick={() => toggle(at)}
+                  className={cn(
+                    // A target of 24 px around a mark of a line: `hit-area` takes `::after`.
+                    "hit-area block w-full cursor-pointer text-muted-foreground hover:text-foreground",
+                    shut ? "before:content-['▸']" : "before:content-['▾']",
+                  )}
+                />
+              </Tooltip>
             )}
           </span>
         )}
@@ -186,15 +188,16 @@ export const JsonPreview = memo(function JsonPreview({
           {line.parts}
           {shut && (
             <>
-              <button
-                type="button"
-                aria-label={t("foldedCount", { held: line.count })}
-                title={t("unfold")}
-                onClick={() => toggle(at)}
-                className="hit-area mx-0.5 cursor-pointer rounded-sm bg-muted px-1 font-sans text-[0.9em] text-muted-foreground hover:text-foreground"
-              >
-                … {line.count}
-              </button>
+              <Tooltip content={t("unfold")}>
+                <button
+                  type="button"
+                  aria-label={t("foldedCount", { held: line.count })}
+                  onClick={() => toggle(at)}
+                  className="hit-area mx-0.5 cursor-pointer rounded-sm bg-muted px-1 font-sans text-[0.9em] text-muted-foreground hover:text-foreground"
+                >
+                  … {line.count}
+                </button>
+              </Tooltip>
               {lines[line.close!]!.tail}
             </>
           )}

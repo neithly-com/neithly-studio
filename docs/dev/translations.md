@@ -9,6 +9,11 @@ English is the source language. The language is chosen in **Settings** and kept 
 | The console                          | `apps/web/src/locales/en/<part>.json`   | `locales/<language>/<part>.json` |
 | Problems and refusals about the code | `packages/element-index/src/words.json` | `locales/<language>/code.json`   |
 | Checks of what is typed in a form    | `packages/schemas/src/words.json`       | `locales/<language>/forms.json`  |
+| The user guide, shown in **Guide**   | `docs/user/<page>.md`                   | `docs/user/<language>/<page>.md` |
+
+A translated page of the guide keeps the sections of the English one, in the same order and at the
+same levels: the console gives each section the anchor of its English heading, which the help
+buttons and the links of the guide name. A test fails on a page that differs.
 
 A component reads a text with `t("part.key")`. A function outside a component uses
 `i18n.t("part:key")`, when it needs the text: never in a constant, which would keep the language of
@@ -41,31 +46,37 @@ add a format to `apps/web/src/i18n/formats.ts`, as French does.
 
 ## Glossary
 
-Use the same word for the same thing, everywhere.
+Use the same word for the same thing, everywhere. Run, workflow and commit stay in English in
+French: they are the words of the developers who use the tool.
 
-| English                    | French                       | Meaning                                         |
-| -------------------------- | ---------------------------- | ----------------------------------------------- |
-| run                        | run                          | One execution of a workflow                     |
-| step                       | étape                        | A recorded part of a run                        |
-| part                       | élément, partie              | What the flowchart and the stack show           |
-| draft                      | brouillon                    | A change not committed yet                      |
-| payload                    | données                      | The content of an event                         |
-| trigger                    | déclencheur                  | What starts a workflow                          |
-| attempt                    | essai                        | One try of a step                               |
-| retry (a run)              | reprendre                    | Go on from the step that failed                 |
-| relaunch (a run)           | relancer                     | Start a new run with the same input             |
-| try again                  | réessayer                    | Do the last action of the page again            |
-| disable / enable again     | couper / réactiver           | A workflow, whether it takes new runs           |
-| cancel / undo              | annuler                      | Stop a run / take back an edit                  |
-| discard                    | abandonner                   | Throw a draft away                              |
-| current, draining, retired | courante, en vidage, retirée | The states of a version                         |
-| Flow                       | Flux                         | The page that maps applications and events      |
-| flowchart, stack           | organigramme, pile           | The two visual views of a workflow              |
-| execution server           | serveur d'exécution          | `apps/executor`                                 |
-| host                       | hébergeur                    | GitHub, GitLab, Gitea, Forgejo                  |
-| merge request              | demande de fusion            | At every host, GitHub included                  |
-| admin key                  | clé d'administration         | `ADMIN_API_KEY`                                 |
-| code of the tool           | code de l'outil              | What the tool wrote in a project and can update |
+| English                    | French                       | Meaning                                                |
+| -------------------------- | ---------------------------- | ------------------------------------------------------ |
+| run                        | run                          | One execution of a workflow                            |
+| step                       | étape                        | A recorded part of a run                               |
+| node                       | nœud                         | A piece of a workflow in the flowchart or stack        |
+| element                    | élément                      | What a project holds: workflow, function, event, table |
+| action                     | action                       | An operation a node can do                             |
+| draft                      | brouillon                    | A change not committed yet                             |
+| payload                    | charge utile                 | The content of an event                                |
+| trigger                    | déclencheur                  | What starts a workflow                                 |
+| attempt                    | essai                        | One try of a step                                      |
+| retry (a run)              | réessayer                    | Go on from the step that failed                        |
+| resume (a run)             | reprendre                    | Go on after a pause                                    |
+| relaunch (a run)           | relancer                     | Start a new run with the same input                    |
+| try again                  | réessayer                    | Do the last action of the page again                   |
+| disable / enable again     | suspendre / réactiver        | A workflow, whether it takes new runs                  |
+| reserved run, reservation  | run réservé, réservation     | A run a worker holds for a while                       |
+| preferences                | préférences                  | The choices of a person, kept in the browser           |
+| cancel / undo              | annuler                      | Stop a run / take back an edit                         |
+| discard                    | abandonner                   | Throw a draft away                                     |
+| current, draining, retired | courante, en vidage, retirée | The states of a version                                |
+| Flow                       | Flux                         | The page that maps applications and events             |
+| flowchart, stack           | organigramme, pile           | The two visual views of a workflow                     |
+| execution server           | serveur d'exécution          | `apps/executor`                                        |
+| host                       | hébergeur                    | GitHub, GitLab, Gitea, Forgejo                         |
+| merge request              | demande de fusion            | At every host, GitHub included                         |
+| admin key                  | clé d'administration         | `ADMIN_API_KEY`                                        |
+| code of the tool           | code de l'outil              | What the tool wrote in a project and can update        |
 
 The console addresses people as "you" in English and “vous” in French. Sentences are short, and say
 what to do next.

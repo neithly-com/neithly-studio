@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CircleCheck, CirclePause, CircleX, LoaderCircle, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -14,16 +14,19 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { DevStateApplicationsItem as DevApplication } from "#src/api/generated/api.schemas";
+import { AnsiText } from "#src/components/ansi-text";
 import { JobDialog, running, STEP_NAMES } from "#src/components/checks-status";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { withoutAnsi } from "#src/lib/ansi";
+import { failureCause } from "#src/lib/failure-cause";
 import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -83,14 +86,14 @@ function Logs({ application }: { application: DevApplication }) {
             ref={scrollToEnd}
             className="min-h-0 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap"
           >
-            {withoutAnsi(application.output)}
+            <AnsiText text={application.output} />
           </pre>
         )}
-        <div className="flex justify-end">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />}>
             {t("common:actions.close")}
           </Dialog.Close>
-        </div>
+        </DialogActions>
       </DialogShell>
     </>
   );
@@ -174,9 +177,11 @@ export function DevDeployment({
   );
   const checksFailed = checks?.status === "failed" ? checks : undefined;
   const checksStep = checksFailed?.steps.find((step) => step.status === "failed");
+  const checksCause = checksStep ? failureCause(checksStep.output) : null;
 
   const failedStep = job?.steps.find((step) => step.status === "failed");
   const runningStep = job?.steps.find((step) => step.status === "running");
+  const cause = job?.status === "failed" && failedStep ? failureCause(failedStep.output) : null;
   return (
     <section
       aria-labelledby={heading}
@@ -186,14 +191,16 @@ export function DevDeployment({
         <h2 id={heading} className="text-base font-semibold">
           {t("dev.title")}
         </h2>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!state || starting || deploying}
-          onClick={() => void deploy()}
-        >
-          <RotateCw aria-hidden /> {held ? t("dev.deployAnyway") : t("dev.redeploy")}
-        </Button>
+        <WritersOnly>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!state || starting || deploying}
+            onClick={() => void deploy()}
+          >
+            <RotateCw aria-hidden /> {held ? t("dev.deployAnyway") : t("dev.redeploy")}
+          </Button>
+        </WritersOnly>
       </div>
 
       {/* The data first: a read again that fails keeps what Dev ran, said stale. */}
@@ -241,7 +248,7 @@ export function DevDeployment({
 
           {checksFailed && deployed !== null && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <CircleX aria-hidden className="size-4 text-destructive" />
+              <JobStatusIcon state="failed" />
               <span className="text-destructive">
                 <Trans
                   t={t}
@@ -277,9 +284,11 @@ export function DevDeployment({
             </div>
           )}
 
+          {checksCause !== null && deployed !== null && <Cause line={checksCause} />}
+
           {job !== null && held && (
             <div className="flex items-start gap-2">
-              <CirclePause aria-hidden className="mt-0.5 size-4 shrink-0 text-status-waiting" />
+              <JobStatusIcon state="held" className="mt-0.5" />
               <p>
                 <Trans
                   t={t}
@@ -298,11 +307,29 @@ export function DevDeployment({
             </div>
           )}
 
+          {/* Repaired or removed there, which neither the step nor its output says. */}
+          {job?.status === "failed" && failedStep?.name === "database" && (
+            <p>
+              <Trans
+                t={t}
+                i18nKey="dev.migrationFailed"
+                components={{
+                  to: (
+                    <Link
+                      {...projectEditorLink(projectSlug, { branch: job.branch, migration: true })}
+                      className={textLink}
+                    />
+                  ),
+                }}
+              />
+            </p>
+          )}
+
           {job !== null && !held && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {deploying ? (
                 <>
-                  <LoaderCircle aria-hidden className="size-4 animate-spin text-muted-foreground" />
+                  <JobStatusIcon state="running" />
                   <span role="status">
                     {t("dev.deploying", {
                       step: STEP_NAMES[runningStep?.name ?? "checkout"].toLowerCase(),
@@ -311,7 +338,7 @@ export function DevDeployment({
                 </>
               ) : job.status === "passed" ? (
                 <>
-                  <CircleCheck aria-hidden className="size-4 text-status-completed" />
+                  <JobStatusIcon state="passed" />
                   <span>
                     <Trans
                       t={t}
@@ -322,7 +349,7 @@ export function DevDeployment({
                 </>
               ) : (
                 <>
-                  <CircleX aria-hidden className="size-4 text-destructive" />
+                  <JobStatusIcon state="failed" />
                   <span>
                     {failedStep
                       ? t("dev.failedAt", { step: STEP_NAMES[failedStep.name].toLowerCase() })
@@ -355,6 +382,8 @@ export function DevDeployment({
             </div>
           )}
 
+          {cause !== null && !held && <Cause line={cause} />}
+
           {state.applications.length === 0 ? (
             <p className="text-muted-foreground">{t("dev.noApi")}</p>
           ) : (
@@ -380,6 +409,9 @@ export function DevDeployment({
                         {t("dev.restarts", { count: application.restarts })}
                       </span>
                     )}
+                    {application.stoppedFor === "memory" && (
+                      <span className="text-destructive">{t("dev.overMemory")}</span>
+                    )}
                     {application.status === "running" && application.startedAt !== null && (
                       <span className="text-muted-foreground">
                         <Trans
@@ -399,5 +431,14 @@ export function DevDeployment({
       )}
       {failure !== undefined && <p className="text-destructive">{failure}</p>}
     </section>
+  );
+}
+
+/** The line of a failed step that says why, under the message of its failure. */
+function Cause({ line }: { line: string }) {
+  return (
+    <p className="rounded-lg border bg-muted/40 px-2.5 py-2 font-mono text-xs wrap-anywhere text-status-failed">
+      {line}
+    </p>
   );
 }

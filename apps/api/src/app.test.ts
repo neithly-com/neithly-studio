@@ -1,30 +1,22 @@
-// feature:queue
 import { once } from "node:events";
-// end feature:queue
 
 import type { INestApplication } from "@nestjs/common";
-// feature:queue
 import type { Redis } from "ioredis";
-// end feature:queue
 import request from "supertest";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { startApp } from "#src/testing";
-// feature:queue
 import { VALKEY } from "#src/valkey";
-// end feature:queue
 
 let app: INestApplication;
 
 beforeAll(async () => {
   app = await startApp();
-  // feature:queue
   // As a deployment waits for /health, which counts a connection still being made as down.
   const valkey = app.get<Redis>(VALKEY);
   if (valkey.status !== "ready") {
     await once(valkey, "ready");
   }
-  // end feature:queue
 });
 
 afterAll(async () => {

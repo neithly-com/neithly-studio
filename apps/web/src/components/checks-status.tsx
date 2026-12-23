@@ -3,7 +3,6 @@ import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  CircleCheck,
   CirclePause,
   CircleX,
   Database,
@@ -20,6 +19,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -29,6 +29,9 @@ import {
   getListDraftsQueryKey,
   getListJobsQueryKey,
   getReadDraftQueryKey,
+  getReadRepositoryFileQueryKey,
+  getReadRepositoryFilesQueryKey,
+  getReadRepositoryTreeQueryKey,
   readDraft,
   readRepositoryFile,
   saveDraft,
@@ -40,22 +43,28 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { Job, Project } from "#src/api/generated/api.schemas";
+import { ActivityRow, BadgeSummary, useActivityMenu } from "#src/components/activity-menu";
+import { AnsiText } from "#src/components/ansi-text";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
 import { Loading } from "#src/components/load-state";
 import { badgeClassName, type Tone } from "#src/components/project-status";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Summary } from "#src/components/ui/disclosure";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { withoutAnsi } from "#src/lib/ansi";
+import { withValueForRows } from "#src/lib/data/migration-values";
 import { overviewLink } from "#src/lib/links";
-import { withValueForRows } from "#src/lib/migration-values";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 export const STEP_NAMES = wordsOf<Job["steps"][number]["name"]>(
@@ -63,6 +72,7 @@ export const STEP_NAMES = wordsOf<Job["steps"][number]["name"]>(
     "checkout",
     "install",
     "checks",
+    "tests",
     "build",
     "database",
     "migrate",
@@ -115,7 +125,7 @@ function failedText(job: Job) {
 }
 
 /** The step a job failed at, as a sentence ends with it. */
-function failedStepOf(job: Job) {
+export function failedStepOf(job: Job) {
   const failed = job.steps.find((step) => step.status === "failed");
   return failed && stepName(job, failed.name).toLowerCase();
 }
@@ -123,6 +133,26 @@ function failedStepOf(job: Job) {
 /** A job that has not ended yet: its page reads it again. */
 export const running = (job: Job | null | undefined) =>
   job?.status === "queued" || job?.status === "running";
+
+/** The step that failed first, then the others in their order: what went wrong is read first. */
+function inOrderOfInterest(steps: Job["steps"]) {
+  const failed = steps.find((step) => step.status === "failed");
+  return failed === undefined ? steps : [failed, ...steps.filter((step) => step !== failed)];
+}
+
+const MOST_LINES = 12;
+
+/**
+ * What a failed step says went wrong: the end of its output, where a tool says why it stopped
+ * (the errors of the compiler, the summary of the tests, what drizzle-kit could not tell). Picking
+ * the lines that name an error was tried and dropped: it kept the error and lost the lines that
+ * explain it. The whole output stays one click away.
+ */
+function errorLines(output: string) {
+  const lines = output.split("\n").filter((line) => line.trim() !== "");
+  // A short output is its own excerpt: it is shown once, as it was, not twice.
+  return lines.length > MOST_LINES ? lines.slice(-MOST_LINES).join("\n") : undefined;
+}
 
 /** The steps of a job, each with what it wrote, in a dialog. */
 export function JobDialog({
@@ -140,6 +170,7 @@ export function JobDialog({
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation(["checks", "common"]);
+  const failedStep = job.steps.find((step) => step.status === "failed");
   return (
     <DialogShell
       open={open}
@@ -147,7 +178,15 @@ export function JobDialog({
       finalFocus={finalFocus}
       className="flex max-h-[min(calc(100dvh-2rem),48rem)] w-[min(calc(100vw-2rem),56rem)] max-w-none flex-col gap-3 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+        {/* Beside the title, not in it: the dialog keeps its name, and says where it failed. */}
+        {failedStep !== undefined && (
+          <span className="text-sm font-medium text-destructive">
+            {t("job.failedAt", { step: stepName(job, failedStep.name) })}
+          </span>
+        )}
+      </div>
       <Dialog.Description className="text-sm text-muted-foreground">
         {job.commit ? (
           <Trans
@@ -167,8 +206,8 @@ export function JobDialog({
         )}
       </Dialog.Description>
       <ol className="flex min-h-0 flex-col gap-3 overflow-auto">
-        {job.steps.map((step) => (
-          <li key={step.name} className="flex flex-col gap-1">
+        {inOrderOfInterest(job.steps).map((step) => {
+          const line = (
             <span className="text-sm">
               <Trans
                 t={t}
@@ -191,17 +230,61 @@ export function JobDialog({
                 }}
               />
             </span>
-            {step.output !== "" && (
-              <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
-                {withoutAnsi(step.output)}
-              </pre>
-            )}
-          </li>
-        ))}
+          );
+          const log = (
+            <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
+              <AnsiText text={step.output} />
+            </pre>
+          );
+          if (step.output === "") {
+            return (
+              <li key={step.name} className="flex flex-col gap-1">
+                {line}
+              </li>
+            );
+          }
+          // A step that passed is one line, its log one click away: the useful one is the step
+          // that failed, with its errors first.
+          if (step.status === "passed") {
+            return (
+              <li key={step.name}>
+                <details className="group rounded-lg border px-2.5 py-2">
+                  <Summary className="cursor-pointer items-center">{line}</Summary>
+                  <div className="mt-2">{log}</div>
+                </details>
+              </li>
+            );
+          }
+          const errors = step.status === "failed" ? errorLines(step.output) : undefined;
+          return (
+            <li key={step.name} className="flex flex-col gap-1">
+              {line}
+              {errors !== undefined && (
+                <pre
+                  role="group"
+                  aria-label={t("job.errors", { step: stepName(job, step.name) })}
+                  className="max-h-48 overflow-auto rounded-md border border-l-2 border-destructive/40 border-l-destructive bg-destructive/10 p-2 font-mono text-xs whitespace-pre-wrap"
+                >
+                  <AnsiText text={errors} />
+                </pre>
+              )}
+              {errors === undefined ? (
+                log
+              ) : (
+                <details className="group">
+                  <Summary className="cursor-pointer items-center text-xs text-muted-foreground">
+                    {t("job.fullLog")}
+                  </Summary>
+                  <div className="mt-2">{log}</div>
+                </details>
+              )}
+            </li>
+          );
+        })}
       </ol>
-      <div className="flex justify-end">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("common:actions.close")}</Dialog.Close>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }
@@ -212,7 +295,7 @@ export function JobDialog({
  * alone when all is well, an icon and a word otherwise, the whole sentence on hover and in its
  * name. What it says in full, and what acts on it, opens under it.
  */
-function JobBadge({
+export function JobBadge({
   tone,
   icon,
   word,
@@ -222,6 +305,7 @@ function JobBadge({
   onOpenChange,
   trigger,
   className,
+  row,
   children,
 }: {
   tone: Tone;
@@ -235,19 +319,48 @@ function JobBadge({
   onOpenChange: (open: boolean) => void;
   trigger: RefObject<HTMLButtonElement | null>;
   className?: string;
+  /** What it says as a row of the activity menu, where it goes when it asks nothing. */
+  row: { title: string; detail?: ReactNode; running?: boolean; order: number };
   children: ReactNode;
 }) {
+  const menu = useActivityMenu();
+  const quiet = menu !== null && (tone === "ok" || tone === "neutral");
+  // A row that fails leaves the menu for its own badge, which waits to be pressed: it does not
+  // open over the menu by itself.
+  const wasQuiet = useRef(quiet);
+  useLayoutEffect(() => {
+    if (wasQuiet.current && !quiet && open) onOpenChange(false);
+    wasQuiet.current = quiet;
+  });
+  if (quiet) {
+    return (
+      <ActivityRow
+        icon={icon}
+        title={row.title}
+        detail={row.detail}
+        running={row.running ?? false}
+        label={label}
+        order={row.order}
+        open={open}
+        onOpenChange={onOpenChange}
+        trigger={trigger}
+      >
+        {children}
+      </ActivityRow>
+    );
+  }
   return (
     <PopoverRoot open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger
-        ref={trigger}
-        title={message}
-        aria-label={message}
-        className={badgeClassName(tone, word !== undefined)}
-      >
-        {icon}
-        {word !== undefined && <span>{word}</span>}
-      </Popover.Trigger>
+      <Tooltip content={message}>
+        <Popover.Trigger
+          ref={trigger}
+          aria-label={message}
+          className={badgeClassName(tone, word !== undefined)}
+        >
+          {icon}
+          {word !== undefined && <span>{word}</span>}
+        </Popover.Trigger>
+      </Tooltip>
       <PopoverPopup
         label={label}
         align="end"
@@ -259,12 +372,12 @@ function JobBadge({
   );
 }
 
+/** The step a job is at, by its name. */
+export const currentStep = (job: Job) =>
+  stepName(job, job.steps.find((step) => step.status === "running")?.name ?? "checkout");
+
 /** The step a job is at, as a sentence ends with it. */
-const stepAt = (job: Job) =>
-  stepName(
-    job,
-    job.steps.find((step) => step.status === "running")?.name ?? "checkout",
-  ).toLowerCase();
+const stepAt = (job: Job) => currentStep(job).toLowerCase();
 
 /**
  * The checks of the branch, the CI of the tool (ADR 0019), in the header of the editor: the
@@ -288,6 +401,7 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
   const trigger = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string>();
   const [starting, setStarting] = useState(false);
+  const canWrite = useCanWrite();
   const latest = jobs.data?.jobs[0];
   // The drafts of the branch, as the editor reads them (the same query): « Vérifier » checks them
   // with the commit (the owner, 2026-12-13), and a result says when they changed since.
@@ -378,10 +492,19 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                 word: t("failed.alone"),
                 message: failedText(latest),
               };
+  const row =
+    jobs.data === undefined
+      ? { title: badge.message }
+      : latest === undefined
+        ? { title: t("unchecked.title"), detail: t("none") }
+        : running(latest)
+          ? { title: t("running.word"), detail: currentStep(latest), running: true }
+          : { title: badge.message, detail: <Time value={latest.endedAt} /> };
   return (
     <>
       <JobBadge
         {...badge}
+        row={{ ...row, order: 1 }}
         label={t("ofBranch", { branch })}
         open={shown}
         onOpenChange={setShown}
@@ -410,32 +533,31 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
           )
         ) : (
           <>
-            <div className="flex items-center gap-1.5">
-              {latest === undefined ? (
-                <span className="text-muted-foreground">{t("none")}</span>
-              ) : running(latest) ? (
-                <>
-                  <LoaderCircle
-                    aria-hidden
-                    className="size-3.5 animate-spin text-muted-foreground"
-                  />
-                  <span>{runningText(latest)}</span>
-                </>
-              ) : latest.status === "passed" ? (
-                <>
-                  <CircleCheck aria-hidden className="size-3.5 text-status-completed" />
-                  <span>
-                    {passedText(latest)} <Time value={latest.endedAt} />
-                  </span>
-                </>
-              ) : (
-                <>
-                  <CircleX aria-hidden className="size-3.5 text-destructive" />
-                  <span>{failedText(latest)}</span>
-                </>
-              )}
-            </div>
-            {hint !== undefined && <p className="text-muted-foreground">{hint}</p>}
+            <BadgeSummary>
+              <div className="flex items-center gap-1.5">
+                {latest === undefined ? (
+                  <span className="text-muted-foreground">{t("none")}</span>
+                ) : running(latest) ? (
+                  <>
+                    <JobStatusIcon state="running" className="size-3.5" />
+                    <span>{runningText(latest)}</span>
+                  </>
+                ) : latest.status === "passed" ? (
+                  <>
+                    <JobStatusIcon state="passed" className="size-3.5" />
+                    <span>
+                      {passedText(latest)} <Time value={latest.endedAt} />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <JobStatusIcon state="failed" className="size-3.5" />
+                    <span>{failedText(latest)}</span>
+                  </>
+                )}
+              </div>
+            </BadgeSummary>
+            {hint !== undefined && canWrite && <p className="text-muted-foreground">{hint}</p>}
             <div className="flex gap-1">
               {latest !== undefined && (
                 <Button
@@ -450,15 +572,17 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                   {t("details")}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
-                disabled={starting || running(latest)}
-                onClick={() => void run()}
-              >
-                <Play aria-hidden /> {latest === undefined ? t("check") : t("runAgain")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-1.5 text-xs"
+                  disabled={starting || running(latest)}
+                  onClick={() => void run()}
+                >
+                  <Play aria-hidden /> {latest === undefined ? t("check") : t("runAgain")}
+                </Button>
+              </WritersOnly>
             </div>
             {failure !== undefined && <p className="text-destructive">{failure}</p>}
           </>
@@ -527,6 +651,11 @@ export function DevStatus({
   return (
     <>
       <JobBadge
+        row={{
+          title: word,
+          ...(running(job) && { detail: currentStep(job), running: true }),
+          order: 5,
+        }}
         tone={running(job) ? "neutral" : held ? "warning" : "danger"}
         icon={
           running(job) ? (
@@ -545,35 +674,46 @@ export function DevStatus({
         trigger={trigger}
         className="w-80"
       >
-        <p>
-          {message}.
-          {!running(job) &&
-            dev.data?.commit != null &&
-            ` ${t("deploy.codeBefore", { environment: environment.name })}`}
-          {held && ` ${t("deploy.heldUntil")}`}
-        </p>
+        <BadgeSummary>
+          <p>
+            {message}.
+            {!running(job) &&
+              dev.data?.commit != null &&
+              ` ${t("deploy.codeBefore", { environment: environment.name })}`}
+            {held && ` ${t("deploy.heldUntil")}`}
+          </p>
+        </BadgeSummary>
         {blocking !== undefined && (
           <>
-            <p className="text-muted-foreground">
-              <Trans
-                t={t}
-                i18nKey="blocking.why"
-                values={{ name: blocking, environment: environment.name }}
-                components={{ code: <code className="font-mono break-all" /> }}
-              />
-            </p>
+            <div className="flex flex-col gap-1 text-muted-foreground">
+              <p>
+                <Trans
+                  t={t}
+                  i18nKey="blocking.why"
+                  values={{ name: blocking, environment: environment.name }}
+                  components={{ code: <code className="font-mono break-all" /> }}
+                />
+              </p>
+              <ul className="list-disc ps-5">
+                <li>{t("blocking.whyData")}</li>
+                <li>{t("blocking.whySql")}</li>
+                <li>{t("blocking.whyRemove")}</li>
+              </ul>
+            </div>
             <div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setShown(false);
-                  setRemoving(true);
-                }}
-              >
-                {t("blocking.open")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    setShown(false);
+                    setRemoving(true);
+                  }}
+                >
+                  {t("blocking.open")}
+                </Button>
+              </WritersOnly>
             </div>
           </>
         )}
@@ -830,6 +970,10 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
       },
     },
   );
+  // The checks install the packages: one that passed after the lockfile failed shows it is not
+  // behind any more (a merge, or a push from elsewhere, wrote it), whatever its job says (G48).
+  const checks = useListJobs(projectId, { branch, kind: "checks" });
+  const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
@@ -837,8 +981,36 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<string>();
   const latest = jobs.data?.jobs[0];
+  const checked = checks.data?.jobs[0];
+  // A lockfile written commits it: the explorer and the files open read the branch again, as
+  // they keep a read 30 s and showed pnpm-lock.yaml only once the page was reloaded (#459). The
+  // first one seen changes nothing: it was there when they were read.
+  const read = jobs.data !== undefined;
+  const written = latest?.status === "passed" ? latest.id : undefined;
+  // Null until the jobs are first read.
+  const seen = useRef<string | undefined | null>(null);
+  useEffect(() => {
+    if (!read || written === seen.current) return;
+    const first = seen.current === null;
+    seen.current = written;
+    if (first || written === undefined) return;
+    for (const key of [
+      getReadRepositoryTreeQueryKey(projectId),
+      getReadRepositoryFilesQueryKey(projectId),
+      getReadRepositoryFileQueryKey(projectId),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+  }, [read, written, queryClient, projectId]);
   // A read that fails says nothing: the checks beside read the same route, and say it.
   if (latest === undefined || latest.status === "passed") return null;
+  if (
+    latest.status === "failed" &&
+    checked?.status === "passed" &&
+    new Date(checked.createdAt) > new Date(latest.endedAt ?? latest.createdAt)
+  ) {
+    return null;
+  }
 
   const runAgain = async () => {
     setFailure(undefined);
@@ -857,6 +1029,11 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
   return (
     <>
       <JobBadge
+        row={{
+          title: t("packages.running"),
+          ...(busy && { detail: currentStep(latest), running: true }),
+          order: 3,
+        }}
         tone={busy ? "neutral" : "danger"}
         icon={
           busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <CircleX aria-hidden />
@@ -869,7 +1046,9 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
         trigger={trigger}
         className="w-80"
       >
-        <p>{message}</p>
+        <BadgeSummary>
+          <p>{message}</p>
+        </BadgeSummary>
         {!busy && <p className="text-muted-foreground">{t("packages.why")}</p>}
         <div className="flex gap-1">
           <Button
@@ -884,7 +1063,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
           >
             {t("details")}
           </Button>
-          {!busy && (
+          {!busy && canWrite && (
             <Button
               variant="ghost"
               size="sm"
@@ -922,9 +1101,14 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
   );
 }
 
-/** The latest job of migrations of a list, the latest first. */
-const latestMigration = (jobs: { jobs: Job[] } | undefined) =>
-  jobs?.jobs.find((job) => job.kind === "migrations");
+/**
+ * The latest job of migrations of a list, the latest first. One that failed, whose migration a merge
+ * or a push brought since, reads as one that had nothing to write.
+ */
+function latestMigration(jobs: { jobs: Job[] } | undefined): Job | undefined {
+  const latest = jobs?.jobs.find((job) => job.kind === "migrations");
+  return latest?.settled ? { ...latest, status: "passed", steps: [], questions: [] } : latest;
+}
 
 type MigrationWarning = NonNullable<Job["warnings"]>[number];
 
@@ -938,9 +1122,13 @@ export const WARNING_TEXT: Record<
   type_change: () => i18n.t("checks:warnings.typeChange"),
   drop_column: () => i18n.t("checks:warnings.dropColumn"),
   drop_table: () => i18n.t("checks:warnings.dropTable"),
+  // The table of the warning is the schema's name, shown before this text.
+  drop_schema: (schema) =>
+    i18n.t(schema === "wf" ? "checks:warnings.dropWorkflowSchema" : "checks:warnings.dropSchema"),
   // A constraint of a column, written from its popover (J23).
   add_check: (table, constraint) => i18n.t("checks:warnings.addCheck", { table, constraint }),
   add_unique: (table) => i18n.t("checks:warnings.addUnique", { table }),
+  rows_rewritten: (table) => i18n.t("checks:warnings.rowsRewritten", { table }),
 };
 
 /**
@@ -1084,12 +1272,14 @@ function MigrationWarnings({
               text: WARNING_TEXT[warning.kind](warning.table, warning.constraint),
             })}
             {warning.kind === "not_null_without_default" && warning.column !== undefined && (
-              <RowsValue
-                projectId={projectId}
-                branch={branch}
-                warning={{ ...warning, column: warning.column }}
-                {...(onOpen && { onOpen })}
-              />
+              <WritersOnly>
+                <RowsValue
+                  projectId={projectId}
+                  branch={branch}
+                  warning={{ ...warning, column: warning.column }}
+                  {...(onOpen && { onOpen })}
+                />
+              </WritersOnly>
             )}
           </li>
         ))}
@@ -1125,12 +1315,15 @@ function MigrationWarnings({
 export function MigrationsStatus({
   projectId,
   branch,
+  dev,
   asked = false,
   onAsked,
   onOpen,
 }: {
   projectId: string;
   branch: string;
+  /** The Dev that runs this branch, if one does. */
+  dev?: { id: string } | undefined;
   /** A link of the console leads to it: it opens as soon as it is read. */
   asked?: boolean;
   /** Told once it took that in: the address need not ask again. */
@@ -1148,6 +1341,7 @@ export function MigrationsStatus({
       },
     },
   );
+  const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(asked);
@@ -1159,6 +1353,8 @@ export function MigrationsStatus({
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<string>();
   const latest = latestMigration(jobs.data);
+  // A Dev deployed since, on this branch, has applied it: nothing is left to check.
+  const deployedSince = useReadDev(projectId, dev?.id ?? "", { query: { enabled: !!dev } }).data;
   // Nothing before the first one. A read that fails says nothing either: the checks beside read
   // the same route of the executor, and say it.
   if (latest === undefined) return null;
@@ -1187,6 +1383,10 @@ export function MigrationsStatus({
     latest.steps.find((step) => step.name === "commit")?.output ?? "",
   )?.[1];
   const warnings = latest.status === "passed" ? (latest.warnings ?? []) : [];
+  const applied =
+    deployedSince?.job?.status === "passed" &&
+    deployedSince.branch === branch &&
+    Date.parse(deployedSince.deployedAt ?? "") > Date.parse(latest.endedAt ?? "");
   const badge: { tone: Tone; icon: ReactNode; word?: string; message: string } = running(latest)
     ? {
         tone: "neutral",
@@ -1194,7 +1394,7 @@ export function MigrationsStatus({
         word: t("migration.running"),
         message: t("migration.runningAt", { step: stepAt(latest) }),
       }
-    : latest.status === "passed" && warnings.length > 0
+    : latest.status === "passed" && warnings.length > 0 && !applied
       ? {
           tone: "warning",
           icon: <TriangleAlert aria-hidden />,
@@ -1233,61 +1433,72 @@ export function MigrationsStatus({
                 word: t("migration.failed"),
                 message: failedMessage,
               };
+  const row = running(latest)
+    ? { title: t("migration.running"), detail: currentStep(latest), running: true }
+    : {
+        title: badge.message,
+        // Settled since: when that job ended says nothing of it.
+        ...(!latest.settled && { detail: <Time value={latest.endedAt} /> }),
+      };
   return (
     <>
       <JobBadge
         {...badge}
+        row={{ ...row, order: 4 }}
         label={t("migration.ofBranch", { branch })}
         open={shown}
         onOpenChange={setShown}
         trigger={trigger}
         className="w-96"
       >
-        <div className="flex items-center gap-1.5">
-          {running(latest) ? (
-            <>
-              <LoaderCircle aria-hidden className="size-3.5 animate-spin text-muted-foreground" />
-              <span>{t("migration.databaseRunningAt", { step: stepAt(latest) })}</span>
-            </>
-          ) : latest.status === "passed" ? (
-            <>
-              {warnings.length > 0 ? (
-                <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
-              ) : (
-                <CircleCheck aria-hidden className="size-3.5 text-status-completed" />
-              )}
-              <span>
-                {commit === undefined ? (
-                  t("migration.upToDate")
+        <BadgeSummary>
+          <div className="flex items-center gap-1.5">
+            {running(latest) ? (
+              <>
+                <LoaderCircle aria-hidden className="size-3.5 animate-spin text-muted-foreground" />
+                <span>{t("migration.databaseRunningAt", { step: stepAt(latest) })}</span>
+              </>
+            ) : latest.status === "passed" ? (
+              <>
+                {warnings.length > 0 ? (
+                  <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
                 ) : (
-                  <Trans
-                    t={t}
-                    i18nKey="migration.committedCode"
-                    values={{ commit: commit.slice(0, 7) }}
-                    components={{ code: <code className="font-mono" /> }}
-                  />
-                )}{" "}
-                <Time value={latest.endedAt} />
-              </span>
-            </>
-          ) : (
-            <>
-              {/* Refused waits for an answer, as its badge says: not a failure. */}
-              {refused || conflict ? (
-                <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
-              ) : (
-                <CircleX aria-hidden className="size-3.5 text-destructive" />
-              )}
-              <span>
-                {refused
-                  ? t("migration.refused")
-                  : conflict
-                    ? t("migration.conflict")
-                    : failedMessage}
-              </span>
-            </>
-          )}
-        </div>
+                  <JobStatusIcon state="passed" className="size-3.5" />
+                )}
+                <span>
+                  {commit === undefined ? (
+                    t("migration.upToDate")
+                  ) : (
+                    <Trans
+                      t={t}
+                      i18nKey="migration.committedCode"
+                      values={{ commit: commit.slice(0, 7) }}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
+                  )}{" "}
+                  {/* Settled since: when that job ended says nothing of it. */}
+                  {!latest.settled && <Time value={latest.endedAt} />}
+                </span>
+              </>
+            ) : (
+              <>
+                {/* Refused waits for an answer, as its badge says: not a failure. */}
+                {refused || conflict ? (
+                  <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
+                ) : (
+                  <JobStatusIcon state="failed" className="size-3.5" />
+                )}
+                <span>
+                  {refused
+                    ? t("migration.refused")
+                    : conflict
+                      ? t("migration.conflict")
+                      : failedMessage}
+                </span>
+              </>
+            )}
+          </div>
+        </BadgeSummary>
         {warnings.length > 0 && (
           <MigrationWarnings
             projectId={projectId}
@@ -1303,7 +1514,14 @@ export function MigrationsStatus({
         )}
         {refused &&
           (questions.length > 0 ? (
-            <MigrationAnswers key={latest.id} projectId={projectId} branch={branch} job={latest} />
+            <WritersOnly>
+              <MigrationAnswers
+                key={latest.id}
+                projectId={projectId}
+                branch={branch}
+                job={latest}
+              />
+            </WritersOnly>
           ) : (
             <p className="text-muted-foreground">
               <Trans
@@ -1318,14 +1536,16 @@ export function MigrationsStatus({
           <>
             <p className="text-muted-foreground">{t("migration.conflictWhy")}</p>
             <div>
-              <Button
-                size="sm"
-                className="h-7 text-xs"
-                disabled={starting}
-                onClick={() => void runAgain()}
-              >
-                {t("migration.repair")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs"
+                  disabled={starting}
+                  onClick={() => void runAgain()}
+                >
+                  {t("migration.repair")}
+                </Button>
+              </WritersOnly>
             </div>
           </>
         )}
@@ -1342,7 +1562,7 @@ export function MigrationsStatus({
           >
             {t("details")}
           </Button>
-          {latest.status === "failed" && questions.length === 0 && !conflict && (
+          {canWrite && latest.status === "failed" && questions.length === 0 && !conflict && (
             <Button
               variant="ghost"
               size="sm"

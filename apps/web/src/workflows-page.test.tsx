@@ -21,7 +21,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
 import { health, MAIN_API, project, workflows } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pickFacet, pollingClock, renderApp } from "#src/testing";
 
 /** What the API of Boutique says of its workflows: one called over HTTP, which wakes the other. */
 const plan: EnvironmentPlan = {
@@ -104,6 +104,15 @@ const revision8: EnvironmentHealth = {
   },
 };
 
+/** An API of revision 22: its statistics count the workflows run in the request too. */
+const revision22: EnvironmentHealth = {
+  ...health,
+  environment: {
+    ...(health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>),
+    revision: 22,
+  },
+};
+
 const FROM = "2026-11-09T13:00:00.000Z";
 const BUCKETS = Array.from({ length: 24 }, (_, index) =>
   new Date(Date.parse(FROM) + index * 3_600_000).toISOString(),
@@ -154,9 +163,9 @@ describe("the workflows of an environment", () => {
       .elements()
       .map((cell) => cell.textContent);
     expect(rows).toEqual([
-      "create-orderCréer une commande",
-      "fulfill-orderPréparer la commande",
-      "old-syncAncienne synchro",
+      "Créer une commandecreate-order",
+      "Préparer la commandefulfill-order",
+      "Ancienne synchroold-sync",
     ]);
     await expect.element(table.getByText("Événement order.created")).toBeVisible();
     await expect.element(table.getByText("Hors des applications déclarées")).toBeVisible();
@@ -277,6 +286,36 @@ describe("the workflows of an environment", () => {
     expect(inRequest.getByRole("img").elements()).toEqual([]);
   });
 
+  it("draws the workflows run in the request too, from revision 22, with their calls (CO-4)", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(revision22),
+      getReadEnvironmentRunStatsMockHandler({
+        ...day,
+        workflows: [
+          ...day.workflows,
+          {
+            slug: "create-order",
+            completed: hours({ 4: 6 }),
+            failed: hours({ 4: 1 }),
+            cancelled: hours(),
+            unfinished: hours(),
+          },
+        ],
+      }),
+    );
+    const screen = await renderApp(page);
+    const table = screen.getByRole("table", { name: "Workflows" });
+    const bars = table.getByRole("img", {
+      name: "Runs de create-order par heure sur 24 h : 6 terminés, 1 échoué.",
+    });
+
+    await expect.element(bars).toBeVisible();
+    // Its calls are counted, not opened: no link to runs it does not have.
+    const cell = bars.element().closest("td")!;
+    expect(cell.innerText).toContain("7 appels · 1 échec · dans la requête");
+    expect(cell.querySelectorAll("a")).toHaveLength(0);
+  });
+
   it("says when each workflow last ran beside its bars, on a phone", async () => {
     await browser.viewport(390, 844);
     onTestFinished(() => browser.viewport(1280, 800));
@@ -357,14 +396,81 @@ describe("the workflows of an environment", () => {
     expect(screen.getByRole("table", { name: "Workflows" }).elements()).toEqual([]);
   });
 
+  it("says in the middle of the page that no application is connected, with the way to connect one", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment) => ({
+              ...environment,
+              deployments: [],
+            })),
+          },
+        ],
+      }),
+    );
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
+      .toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
+      .toHaveAttribute("href", expect.stringMatching(/\/environments\/[^/]+\/settings$/));
+    expect(screen.getByRole("table", { name: "Workflows" }).elements()).toEqual([]);
+  });
+
+  it("sends a project with no application at all to its editor", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            applications: [],
+            environments: project.environments.map((environment) => ({
+              ...environment,
+              deployments: [],
+            })),
+          },
+        ],
+      }),
+    );
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect
+      .element(screen.getByRole("heading", { name: /^Aucune application dans / }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Ouvrir l'éditeur" }))
+      .toHaveAttribute("href", expect.stringMatching(/\/editor$/));
+  });
+
   it("counts each filter on the whole list, and keeps what it asks for", async () => {
     const screen = await renderApp(page);
-    const filters = screen.getByRole("group", { name: "Quels workflows" });
 
-    await expect.element(filters.getByRole("button", { name: "Tous 3" })).toBeVisible();
-    await expect.element(filters.getByRole("button", { name: "Avec des échecs 1" })).toBeVisible();
-    await expect.element(filters.getByRole("button", { name: "Désactivés 1" })).toBeVisible();
-    await filters.getByRole("button", { name: "Avec des échecs 1" }).click();
+    await screen.getByRole("button", { name: "État Tous" }).click();
+    await expect
+      .element(screen.getByRole("menuitemradio", { name: "Avec des échecs 1" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("menuitemradio", { name: "Suspendus 1" })).toBeVisible();
+    await screen.getByRole("menuitemradio", { name: "Avec des échecs 1" }).click();
 
     await expect.poll(() => screen.router.state.location.search).toEqual({ show: "failing" });
     const table = screen.getByRole("table", { name: "Workflows" });
@@ -373,7 +479,7 @@ describe("the workflows of an environment", () => {
         .getByRole("rowheader")
         .elements()
         .map((cell) => cell.textContent),
-    ).toEqual(["fulfill-orderPréparer la commande"]);
+    ).toEqual(["Préparer la commandefulfill-order"]);
   });
 
   it("heads the page as the runs do: the heading and the bar on a line, nothing under the heading", async () => {
@@ -389,17 +495,18 @@ describe("the workflows of an environment", () => {
       Math.abs(heading.element().getBoundingClientRect().top - field.getBoundingClientRect().top),
     ).toBeLessThan(8);
     expect(screen.getByText(/ · lu /).elements()).toEqual([]);
-    // The menus of the conditions under them, on a line of their own, as tall as each other.
-    const filters = screen.getByRole("group", { name: "Quels workflows" }).element();
-    const select = screen.getByRole("combobox", { name: "Application" }).element();
-    expect(filters.getBoundingClientRect().top).toBeGreaterThan(
-      field.getBoundingClientRect().bottom,
-    );
-    expect(filters.getBoundingClientRect().height).toBeCloseTo(
-      select.getBoundingClientRect().height,
+    // The compact menus of the conditions under them, on a line of their own, as tall as each other.
+    const state = screen.getByRole("button", { name: "État Tous" }).element();
+    const application = screen.getByRole("button", { name: /^Application / }).element();
+    expect(state.getBoundingClientRect().top).toBeGreaterThan(field.getBoundingClientRect().bottom);
+    expect(state.getBoundingClientRect().height).toBeCloseTo(
+      application.getBoundingClientRect().height,
       0,
     );
-    expect(filters.getBoundingClientRect().top).toBeCloseTo(select.getBoundingClientRect().top, 0);
+    expect(state.getBoundingClientRect().top).toBeCloseTo(
+      application.getBoundingClientRect().top,
+      0,
+    );
   });
 
   it("shows the application and the state of the address as chips of the bar, as its menus do", async () => {
@@ -410,26 +517,26 @@ describe("the workflows of an environment", () => {
     const chips = screen.getByRole("list", { name: "Conditions" }).getByRole("listitem");
     await expect.element(chips.nth(0)).toHaveTextContent("application:api");
     await expect.element(chips.nth(1)).toHaveTextContent("état:avec-échecs");
-    await expect.element(screen.getByRole("combobox", { name: "Application" })).toHaveValue("api");
     await expect
-      .element(screen.getByRole("button", { name: /^Avec des échecs/ }))
-      .toHaveAttribute("aria-pressed", "true");
+      .element(screen.getByRole("button", { name: "Application API principale" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "État Avec des échecs" }))
+      .toBeVisible();
   });
 
   it("applies a state chosen in the bar at once, and its filter follows", async () => {
     const screen = await renderApp(page);
     const bar = screen.getByRole("combobox", { name: "Chercher un workflow" });
 
-    await bar.fill("état:dés");
-    await screen.getByRole("option", { name: "désactivé" }).click();
+    await bar.fill("état:sus");
+    await screen.getByRole("option", { name: "suspendu" }).click();
 
     await expect.poll(() => screen.router.state.location.search).toEqual({ show: "disabled" });
     await expect
       .element(screen.getByRole("list", { name: "Conditions" }))
-      .toHaveTextContent("état:désactivé");
-    await expect
-      .element(screen.getByRole("button", { name: /^Désactivés/ }))
-      .toHaveAttribute("aria-pressed", "true");
+      .toHaveTextContent("état:suspendu");
+    await expect.element(screen.getByRole("button", { name: "État Suspendus" })).toBeVisible();
     await expect.element(bar).toHaveValue("");
   });
 
@@ -449,7 +556,9 @@ describe("the workflows of an environment", () => {
     await screen.getByRole("button", { name: "Retirer application:api" }).click();
 
     await expect.poll(() => screen.router.state.location.search).toEqual({ show: "disabled" });
-    await expect.element(screen.getByRole("combobox", { name: "Application" })).toHaveValue("");
+    await expect
+      .element(screen.getByRole("button", { name: "Application Toutes les applications" }))
+      .toBeVisible();
   });
 
   it("says a state it does not know, on Enter, and keeps the rest", async () => {
@@ -470,7 +579,7 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(page);
     const link = screen
       .getByRole("table", { name: "Workflows" })
-      .getByRole("link", { name: "fulfill-order" });
+      .getByRole("link", { name: "Préparer la commande" });
     await expect.element(link).toBeVisible();
     const probe = document.createElement("span");
     probe.style.color = "var(--selected-border)";
@@ -539,7 +648,9 @@ describe("the workflows of an environment", () => {
     );
     const screen = await renderApp(page);
 
-    await expect.element(screen.getByText("Aucun workflow dans Local.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucun workflow dans Local" }))
+      .toBeVisible();
     expect(screen.getByText(/ne décrivent pas leurs workflows/).elements()).toEqual([]);
     expect(screen.getByText(/ne répond à ces filtres/).elements()).toEqual([]);
   });
@@ -593,7 +704,9 @@ describe("the workflows of an environment", () => {
       getListEnvironmentWorkflowsMockHandler({ workflows: [] }),
     );
     const screen = await renderApp("/projects/boutique/environments/dev/workflows");
-    await expect.element(screen.getByText(/^Aucun workflow dans Dev\./)).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucun workflow dans Dev" }))
+      .toBeVisible();
     await expect
       .element(screen.getByText(/y arrive une fois commité, au déploiement qui suit/))
       .toBeVisible();
@@ -748,12 +861,13 @@ describe("the workflows of an environment", () => {
 
   it("shows an application of the address that none holds, and lets it go", async () => {
     const screen = await renderApp(`${page}?app=nowhere`);
-    const select = screen.getByRole("combobox", { name: "Application" });
+    const select = screen.getByRole("button", {
+      name: "Application nowhere (aucune application de ce nom)",
+    });
 
-    await expect.element(select).toHaveValue("nowhere");
-    await expect.element(select.getByRole("option", { name: /^nowhere/ })).toBeInTheDocument();
+    await expect.element(select).toBeVisible();
     await expect.element(screen.getByText("Aucun workflow ne répond à ces filtres.")).toBeVisible();
-    await select.selectOptions("Toutes les applications");
+    await pickFacet(select, "Tous");
 
     await expect.poll(() => screen.router.state.location.search).toEqual({});
     const table = screen.getByRole("table", { name: "Workflows" });
@@ -763,15 +877,34 @@ describe("the workflows of an environment", () => {
   it("lets an application of the address go where no API describes its workflows", async () => {
     worker.use(getReadEnvironmentPlanMockHandler({ applications: [] }));
     const screen = await renderApp(`${page}?app=api`);
-    const select = screen.getByRole("combobox", { name: "Application" });
+    const select = screen.getByRole("button", {
+      name: "Application API principale (aucun workflow décrit)",
+    });
 
-    await expect.element(select).toHaveValue("api");
-    await select.selectOptions("Toutes les applications");
+    await expect.element(select).toBeVisible();
+    await pickFacet(select, "Tous");
 
     await expect.poll(() => screen.router.state.location.search).toEqual({});
     await expect
       .element(screen.getByRole("table", { name: "Workflows" }).getByText("fulfill-order"))
       .toBeVisible();
+  });
+
+  it("claims no absence of workflow when the descriptions could not be read", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
+        HttpResponse.json({ statusCode: 500, message: "Internal" }, { status: 500 }),
+      ),
+      getListEnvironmentWorkflowsMockHandler({ workflows: [] }),
+    );
+    const screen = await renderApp(page);
+
+    await expect
+      .element(screen.getByRole("main").getByRole("alert"))
+      .toMatchTextContent(/descriptions des API n'ont pas pu se lire/);
+    await expect
+      .element(screen.getByRole("heading", { name: /Aucun workflow/ }))
+      .not.toBeInTheDocument();
   });
 
   it("says the descriptions of the APIs could not be read, and lists the workflows of the database", async () => {

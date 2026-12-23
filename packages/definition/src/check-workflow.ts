@@ -40,9 +40,9 @@ export function isReserved(name: string) {
  * and a constructor, and its steps are methods named by their ids (ADR 0023).
  */
 const USED_BY_GENERATED_CODE = new Set(
-  (
-    "and eq gt gte lt lte ne sql z undefined " + "step sleep emit group rollback run db constructor"
-  ).split(" "),
+  "and eq gt gte lt lte ne sql z undefined step sleep emit group rollback run db constructor".split(
+    " ",
+  ),
 );
 
 /** Steps and loop variables become variables of the generated code. */
@@ -57,6 +57,7 @@ const ALLOWED_IN_TRANSACTION = new Set([
   "db.get",
   "db.insert",
   "db.update",
+  "db.delete",
   "emit",
   "code",
   "custom",
@@ -224,6 +225,7 @@ export function checkWorkflow(workflow: Workflow, catalog: Catalog, report: Repo
         return table && rowShape(table);
       }
       case "db.update":
+      case "db.delete":
         return new Map([["count", false]]);
       case "http.request":
         return new Map([
@@ -283,6 +285,7 @@ export function checkWorkflow(workflow: Workflow, catalog: Catalog, report: Repo
       case "db.get":
       case "db.insert":
       case "db.update":
+      case "db.delete":
         database(item, place);
         break;
       case "http.request":

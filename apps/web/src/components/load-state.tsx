@@ -1,4 +1,4 @@
-import { Link, type LinkProps, useRouter } from "@tanstack/react-router";
+import { Link, type LinkProps, useParams, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeft,
   CircleX,
@@ -10,14 +10,15 @@ import {
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import type { Projects } from "#src/api/generated/api.schemas";
 import { PageBody, PageTitle, type PageWidth } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { i18n } from "#src/i18n/i18n";
-import { handOffFocus } from "#src/lib/focus";
 import { homeLink } from "#src/lib/links";
-import { failureOf } from "#src/lib/runs";
+import { failureOf } from "#src/lib/runs/runs";
+import { handOffFocus } from "#src/lib/ui/focus";
 import { cn } from "#src/lib/utils";
 
 // What a page or a panel shows instead of its data, in one way everywhere: loading, failed, not
@@ -77,7 +78,7 @@ export function LoadError({
  * Replaced by what loaded, with the focus in it: the heading of its section, of the side pane or
  * of the page takes the focus, which would fall to the document.
  */
-function useHandOff() {
+export function useHandOff() {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -93,7 +94,13 @@ function useHandOff() {
 }
 
 /** `primary` where it is the one way on: the action of a page that failed. */
-function RetryButton({ onRetry, primary = false }: { onRetry: () => unknown; primary?: boolean }) {
+export function RetryButton({
+  onRetry,
+  primary = false,
+}: {
+  onRetry: () => unknown;
+  primary?: boolean;
+}) {
   const { t } = useTranslation(["shell", "common"]);
   // The retries of a query may take seconds: the button says it is on it.
   const [busy, setBusy] = useState(false);
@@ -119,14 +126,17 @@ function RetryButton({ onRetry, primary = false }: { onRetry: () => unknown; pri
 export function StateBlock({
   icon: Icon,
   tone = "muted",
+  spin = false,
   heading,
   children,
   actions,
   className,
 }: {
   icon: LucideIcon;
-  /** `failed` for what went wrong: the colour of a failure. */
-  tone?: "muted" | "failed";
+  /** `failed` for what went wrong: the colour of a failure; or the text colour of a state. */
+  tone?: "muted" | "failed" | (string & {});
+  /** The icon turns: it is under way. */
+  spin?: boolean;
   /** The heading of the page (a `PageHeading`), or none in a pane. */
   heading?: ReactNode;
   /** What it is, in a sentence or two. */
@@ -144,10 +154,12 @@ export function StateBlock({
           "flex size-14 shrink-0 items-center justify-center rounded-2xl",
           tone === "failed"
             ? "bg-destructive/10 text-status-failed"
-            : "bg-muted text-muted-foreground",
+            : tone === "muted"
+              ? "bg-muted text-muted-foreground"
+              : cn("bg-current/10", tone),
         )}
       >
-        <Icon aria-hidden className="size-7" />
+        <Icon aria-hidden className={cn("size-7", spin && "motion-safe:animate-spin")} />
       </span>
       {(heading !== undefined || children !== undefined) && (
         <div className="flex max-w-md flex-col items-center gap-2">
@@ -171,7 +183,7 @@ export function StateBlock({
 export function PageState(props: Parameters<typeof StateBlock>[0]) {
   return (
     <PageBody
-      width="narrow"
+      width="form"
       className="min-h-[calc(100dvh-var(--header-h)-var(--safe-bottom))] justify-center"
     >
       <StateBlock {...props} />
@@ -339,6 +351,11 @@ export function MissingProject({
   );
 }
 
+/** What a page of an environment that is not there says it lacks: its project, or itself. */
+export function missingPlace(project: unknown) {
+  return i18n.t(project === undefined ? "common:missing.project" : "common:missing.environment");
+}
+
 /**
  * The body of a page of an environment until the environment is known: its heading over a loading
  * line, or, the whole page given to it, that the environment is not there, or that the projects
@@ -364,7 +381,14 @@ export function MissingEnvironment({
   error?: ReactNode;
 }) {
   const { t } = useTranslation(["shell", "common"]);
+  const ref = (useParams({ strict: false }) as { project?: string }).project;
   if (query.data !== undefined) {
+    const known = (query.data as Projects).projects.some(
+      (project) => project.slug === ref || project.id === ref,
+    );
+    if (!known) {
+      return <MissingProject query={query} />;
+    }
     return (
       <PageState
         icon={SearchX}

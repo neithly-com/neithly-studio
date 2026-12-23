@@ -12,6 +12,7 @@ import {
   StatWindowError,
 } from "./admin";
 import { beatInstance } from "./instances";
+import { MASK } from "./steps";
 import { wfEventOccurrences } from "./tables";
 import { testEvent, testWorkflow } from "./testing/fixtures";
 import { useHarness } from "./testing/harness";
@@ -78,7 +79,7 @@ describe("the reads of the admin API", () => {
     expect(meta).toEqual({
       api: "admin",
       version: 1,
-      revision: 18,
+      revision: 27,
       features: [
         "meta",
         "workflows.counts",
@@ -109,6 +110,15 @@ describe("the reads of the admin API", () => {
         "runs.retries",
         "runs.relaunch",
         "runs.turn",
+        "steps.interruptions",
+        "explicit",
+        "runs",
+        "workflows",
+        "variables",
+        "stats.requests",
+        "tables.private",
+        "rows.groups",
+        "calls",
       ],
       limits: { runs: 100, steps: MAX_STEPS },
       now: expect.any(Date),
@@ -119,7 +129,11 @@ describe("the reads of the admin API", () => {
       startedAt: expect.any(Date),
       instance: { id: expect.stringMatching(/^[0-9a-f-]{36}$/) },
     });
-    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([18, 29]);
+    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([27, 38]);
+    // The access of a person, only in a project people sign in to.
+    expect(
+      (await adminOf(t.db, { app: { id: "shipping" }, people: true }).meta()).features,
+    ).toEqual([...ADMIN_FEATURES, "people", "test.as"]);
     // The commit the app runs, as it was told at its start.
     expect(
       (await adminOf(t.db, { app: { id: "shipping" }, commit: "4e1f0c2a9b" }).meta()).commit,
@@ -340,6 +354,51 @@ describe("the reads of the admin API", () => {
       error: null,
       event: null,
     });
+  });
+
+  // The input is kept whole, for a replay: the admin API masks it for whoever reads.
+  it("shows no secret of an input or a payload, and finds no run by one", async () => {
+    const wf = await engine();
+    const given = { email: "ada@example.com", password: 'hu"nter2 hunter2' };
+    const id = await wf.trigger(ship.slug, given);
+    await wf.execute(id);
+    await wf.emit(paid.name, { orderId: 1, apiKey: "sk-1234" });
+    const admin = createAdmin(t.db);
+    const found = async (input: string) =>
+      (await admin.runs({ input, limit: 10 })).runs.map((run) => run.id);
+
+    expect((await admin.run(id))?.input).toEqual({ email: "ada@example.com", password: MASK });
+    expect((await admin.step(id, "label"))?.input).toEqual({
+      email: "ada@example.com",
+      password: MASK,
+    });
+    expect((await admin.emissions({ limit: 10 })).emissions[0]?.payload).toEqual({
+      orderId: 1,
+      apiKey: MASK,
+    });
+    expect(await found("ada@")).toEqual([id]);
+    expect(await found("hunter2")).toEqual([]);
+  });
+
+  it("finds no run by a secret of any type, nor by what an address hides", async () => {
+    const wf = await engine();
+    const given = {
+      email: "ada@example.com",
+      token: 424242,
+      callback: "https://bob:letmein@example.com/hook?key=abc123#frag",
+      mirror: 'https://bob:open"sesame@example.org/feed',
+      secretsOfTheShop: { inner: "deep-value" },
+    };
+    const id = await wf.trigger(ship.slug, given);
+    const admin = createAdmin(t.db);
+    const found = async (input: string) =>
+      (await admin.runs({ input, limit: 10 })).runs.map((run) => run.id);
+
+    expect(await found("example.com/hook")).toEqual([id]);
+    expect(await found("example.org/feed")).toEqual([id]);
+    for (const hidden of ["424242", "sesame", "letmein", "abc123", "frag", "deep-value"]) {
+      expect(await found(hidden)).toEqual([]);
+    }
   });
 
   it("reads a wait with its event and what the payload must hold", async () => {
@@ -718,6 +777,7 @@ describe("the statistics of the admin API (revision 8)", () => {
           failed: [0, 0, 1, 0],
           cancelled: [0, 1, 0, 0],
           unfinished: [0, 0, 0, 0],
+          refused: [0, 0, 0, 0],
         },
         {
           slug: ship.slug,
@@ -725,6 +785,7 @@ describe("the statistics of the admin API (revision 8)", () => {
           failed: [0, 0, 0, 0],
           cancelled: [0, 0, 0, 0],
           unfinished: [1, 0, 0, 0],
+          refused: [0, 0, 0, 0],
         },
       ],
     });

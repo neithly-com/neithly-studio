@@ -8,11 +8,12 @@ import { MiniBars } from "#src/components/charts/mini-bars";
 import { STATS_REVISION } from "#src/components/overview/run-charts";
 import { Time } from "#src/components/time";
 import { activeFilter } from "#src/components/workflow-view";
-import { useRunsOfTheDay } from "#src/lib/day-stats";
 import { formatCount } from "#src/lib/format";
-import { NONE_HIDDEN, useHiddenStats } from "#src/lib/hidden-stats";
 import { type EnvironmentPlace, runsLink } from "#src/lib/links";
-import { sumPerBucket } from "#src/lib/stats";
+import { failuresOf, startedOf } from "#src/lib/runs/calls";
+import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
+import { NONE_HIDDEN, useHiddenStats } from "#src/lib/runs/hidden-stats";
+import { sumPerBucket } from "#src/lib/runs/stats";
 import { cn } from "#src/lib/utils";
 
 /** What the workflows of an application did, as the project counted them. */
@@ -24,6 +25,8 @@ export type ApplicationDay = {
   /** The statuses of the runs not finished, as the project filters them. */
   active: ReturnType<typeof activeFilter>;
   completed: number[];
+  /** The calls its routes refused, from revision 25. */
+  refused?: number[] | undefined;
   failed: number[];
   labels: string[];
 };
@@ -66,6 +69,12 @@ export function useApplicationDays(ids: EnvironmentPlace, health: EnvironmentHea
           mine.map((workflow) => workflow.completed),
           length,
         ),
+        refused: mine.some((workflow) => workflow.refused !== undefined)
+          ? sumPerBucket(
+              mine.map((workflow) => workflow.refused ?? []),
+              length,
+            )
+          : undefined,
         failed: sumPerBucket(
           mine.map((workflow) => workflow.failed),
           length,
@@ -100,6 +109,7 @@ export function ApplicationRuns({
   const recent = figures?.recent ?? null;
   const workflow = day?.workflows.join(",");
   const done = day?.completed.reduce((sum, n) => sum + n, 0) ?? 0;
+  const turned = day?.refused?.reduce((sum, n) => sum + n, 0) ?? 0;
   const lost = day?.failed.reduce((sum, n) => sum + n, 0) ?? 0;
   return (
     <div className="flex flex-col gap-2">
@@ -108,10 +118,12 @@ export function ApplicationRuns({
         {day ? (
           <MiniBars
             completed={day.completed}
+            refused={day.refused}
             failed={day.failed}
             buckets={day.labels}
-            label={t("application.byHour", {
+            label={t(day.refused ? "application.byHourWithCalls" : "application.byHour", {
               name,
+              refused: t("common:runCounts.refused", { count: turned }),
               completed: t("common:runCounts.completed", { count: done }),
               failed: t("common:runCounts.failed", { count: lost }),
             })}
@@ -128,22 +140,39 @@ export function ApplicationRuns({
           link={workflow && day && runsLink(ids, { workflow, status: day.active })}
         />
         <Pill
-          count={recent?.runs ?? null}
+          count={recent && startedOf(recent)}
           word="started"
           name={name}
           hours={recent?.hours}
-          link={workflow && runsLink(ids, { workflow, since: `${recent?.hours ?? 24}h` })}
+          link={
+            workflow &&
+            (recent?.runs === 0 && recent.calls
+              ? runsLink(ids, { tab: "calls" })
+              : runsLink(ids, { workflow, since: `${recent?.hours ?? 24}h` }))
+          }
         />
+        {recent?.calls && (
+          <Pill
+            count={recent.calls.refused}
+            word="refused"
+            name={name}
+            hours={recent.hours}
+            link={runsLink(ids, { tab: "calls" })}
+            tone="text-status-waiting"
+          />
+        )}
         <Pill
-          count={recent?.failed ?? null}
+          count={recent && failuresOf(recent)}
           word="failed"
           name={name}
           hours={recent?.hours}
           link={
             workflow &&
-            runsLink(ids, { workflow, status: "failed", since: `${recent?.hours ?? 24}h` })
+            (recent?.failed === 0 && recent.calls
+              ? runsLink(ids, { tab: "calls" })
+              : runsLink(ids, { workflow, status: "failed", since: `${recent?.hours ?? 24}h` }))
           }
-          failure
+          tone="text-status-failed"
         />
       </ul>
       {figures?.lastFailedAt && (
@@ -165,25 +194,23 @@ function Pill({
   name,
   hours = 24,
   link,
-  failure = false,
+  tone,
 }: {
   count: number | null;
-  word: "active" | "started" | "failed";
+  word: "active" | "started" | "refused" | "failed";
   /** The application, and the hours the count covers: its link says them to a screen reader. */
   name: string;
   hours?: number;
   link: ReturnType<typeof runsLink> | undefined | "";
-  failure?: boolean;
+  /** Its colour above zero. */
+  tone?: string;
 }) {
   const { t } = useTranslation("dashboard");
   const pill = "inline-flex items-baseline gap-1 rounded-full border px-2.5 py-0.5 text-xs";
   const value = (
     <>
       <span
-        className={cn(
-          "font-mono font-semibold tabular-nums",
-          failure && count !== null && count > 0 && "text-status-failed",
-        )}
+        className={cn("font-mono font-semibold tabular-nums", count !== null && count > 0 && tone)}
       >
         {count === null ? "—" : formatCount(count)}
       </span>

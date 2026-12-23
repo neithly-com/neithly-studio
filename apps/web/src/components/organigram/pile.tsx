@@ -10,23 +10,27 @@ import {
   RotateCw,
   Undo2,
   Zap,
+  Clock,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeChip } from "#src/components/code-text";
+import { useDescribed } from "#src/components/extension-nodes/known-nodes";
 import {
   type AddPlace,
   type Adds,
   afterIn,
+  dropOf,
   emptyIn,
   firstIn,
   type Into,
 } from "#src/components/organigram/adding";
+import { GiveBack } from "#src/components/organigram/give-back";
 import {
   attemptsOf,
+  caseName,
   conditionSaid,
-  describe,
   endOf,
   firstLine,
   keyOfCondition,
@@ -36,6 +40,7 @@ import {
   Sentence,
   stepsIn,
 } from "#src/components/organigram/outline-words";
+import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
 import {
   type ActedStep,
   ActionButton,
@@ -47,6 +52,8 @@ import {
   FOLDED_BEYOND,
   hasActions,
 } from "#src/components/organigram/step-actions";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // The pile of the final mockup (F-pile): the workflow one part under the other, as its code reads,
@@ -74,6 +81,8 @@ const guide = (depth: number) =>
 /** What the pile knows as it draws: the chosen part, what is folded, where it is. */
 interface Context {
   selected: string | undefined;
+  /** The parts chosen together, with Shift (#1106); shown as the chosen one is. */
+  together: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its row, by its place among them. */
   action: number | undefined;
   /** Chooses a part, or an action of a step: its drawer opens on it. */
@@ -93,6 +102,8 @@ interface Context {
   renamed: { mark: (at: number) => void; take: (at: number) => boolean };
   /** A merge on its way: the « + » stay where they are, disabled, and no row is renamed. */
   locked: boolean;
+  /** The run laid on it, where it is at each part; none in the editor. */
+  marks: RunMarks | undefined;
 }
 
 /** Where a part is: its depth, the group whose steps `rollback()` undoes, a try that catches. */
@@ -187,7 +198,7 @@ function HttpDetail({ detail, more }: { detail: string; more: ReactNode[] }) {
 /** What a part says after its type, on its row. */
 function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
   const { t } = useTranslation("parts");
-  const { detail } = describe(node);
+  const { detail } = useDescribed(node);
   switch (node.kind) {
     case "step": {
       const more: ReactNode[] = [
@@ -219,18 +230,17 @@ function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
       );
     }
     case "group":
+    case "transaction":
     case "try": {
-      const count = stepsIn(node.kind === "group" ? node.body : node.try);
+      const count = stepsIn(node.kind === "try" ? node.try : node.body);
       return <Detail>{t("stepCount", { count })}</Detail>;
     }
     case "if": {
       const key = keyOfCondition(node);
+      // No « Otherwise: nothing » (#508): an If with no Otherwise is the usual one. An empty Then is
+      // said, since it is the half of the If that was meant to do something.
       const empty =
-        node.whenFalse.length === 0
-          ? t("branch.empty", { branch: t("branch.else") })
-          : node.whenTrue.length === 0
-            ? t("branch.empty", { branch: t("branch.then") })
-            : undefined;
+        node.whenTrue.length === 0 ? t("branch.empty", { branch: t("branch.then") }) : undefined;
       return (
         <Detail>
           {key !== undefined && (
@@ -247,6 +257,16 @@ function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
         </Detail>
       );
     }
+    case "switch":
+      return (
+        <Detail>
+          <Trans
+            t={t}
+            i18nKey="switchSubject"
+            components={{ subject: <CodeChip code={node.subject} /> }}
+          />
+        </Detail>
+      );
     case "for":
       // A loop over a list says what it goes over; one that repeats, its condition (J36).
       return node.while === undefined ? (
@@ -301,17 +321,18 @@ function After({ children }: { children: ReactNode }) {
  */
 function Name({ node }: { node: OutlineNode }) {
   const { t } = useTranslation("parts");
-  const { type, title } = describe(node);
+  const { type, title } = useDescribed(node);
   const key = (text: string) => (
-    <span className="max-w-[40%] flex-none truncate font-mono font-semibold" title={text}>
+    <CutText className="max-w-[40%] flex-none truncate font-mono font-semibold" title={text}>
       {text}
-    </span>
+    </CutText>
   );
   switch (node.kind) {
     case "step":
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return (
         <>
           {key(title)}
@@ -323,9 +344,9 @@ function Name({ node }: { node: OutlineNode }) {
       return (
         <>
           {checked === undefined ? (
-            <span className="min-w-0 truncate" title={node.condition}>
+            <CutText className="min-w-0 truncate" title={node.condition}>
               <Sentence words={conditionSaid(node.condition)} strong />
-            </span>
+            </CutText>
           ) : (
             key(checked)
           )}
@@ -377,41 +398,43 @@ function Gap({
   const { label } = place;
   const live = !locked && "group-hover/gap:opacity-100 group-focus-visible/gap:opacity-100";
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      // Elsewhere it is for the pointer only: the keyboard and a screen reader have those of the
-      // chosen row, not one between every two rows.
-      aria-hidden={shown ? undefined : true}
-      tabIndex={shown ? 0 : -1}
-      disabled={locked}
-      onClick={(click) => place.open(click.currentTarget)}
-      className={cn(
-        "group/gap absolute right-0 outline-none",
-        shown ? "h-[18px]" : "h-2.5 pointer-coarse:h-4",
-        edge === "top" ? "top-0 -translate-y-1/2" : "bottom-0 translate-y-1/2",
-      )}
-      style={{ left: 8 + depth * INDENT - 2, zIndex: depth + 1 }}
-    >
-      <span
-        aria-hidden
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        {...dropOf(place, "edge")}
+        // Elsewhere it is for the pointer only: the keyboard and a screen reader have those of the
+        // chosen row, not one between every two rows.
+        aria-hidden={shown ? undefined : true}
+        tabIndex={shown ? 0 : -1}
+        disabled={locked}
+        onClick={(click) => place.open(click.currentTarget)}
         className={cn(
-          "absolute top-1/2 right-2 left-5 h-0.5 -translate-y-1/2 rounded-full bg-primary opacity-0",
-          live,
+          "group/gap absolute right-0 outline-none",
+          shown ? "h-[18px]" : "h-2.5 pointer-coarse:h-4",
+          edge === "top" ? "top-0 -translate-y-1/2" : "bottom-0 translate-y-1/2",
         )}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          "absolute top-1/2 left-0 flex size-[18px] -translate-y-1/2 items-center justify-center rounded-full border border-primary bg-background text-primary opacity-0 group-focus-visible/gap:ring-2 group-focus-visible/gap:ring-ring",
-          live,
-          shown && (locked ? "opacity-50" : "opacity-100"),
-        )}
+        style={{ left: 8 + depth * INDENT - 2, zIndex: depth + 1 }}
       >
-        <Plus className="size-3" />
-      </span>
-    </button>
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1/2 right-2 left-5 h-0.5 -translate-y-1/2 rounded-full bg-primary opacity-0",
+            live,
+          )}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1/2 left-0 flex size-[18px] -translate-y-1/2 items-center justify-center rounded-full border border-primary bg-background text-primary opacity-0 group-focus-visible/gap:ring-2 group-focus-visible/gap:ring-ring",
+            live,
+            shown && (locked ? "opacity-50" : "opacity-100"),
+          )}
+        >
+          <Plus className="size-3" />
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -422,7 +445,7 @@ function EmptyBranch({
   text,
   label,
   locked,
-  onOpen,
+  place,
 }: {
   depth: number;
   lead: ReactNode;
@@ -430,7 +453,7 @@ function EmptyBranch({
   /** Its name, which holds its words: what a screen reader says holds what is shown. */
   label: string;
   locked: boolean;
-  onOpen: (opener: HTMLElement) => void;
+  place: AddPlace;
 }) {
   return (
     <li
@@ -442,7 +465,8 @@ function EmptyBranch({
         type="button"
         aria-label={label}
         disabled={locked}
-        onClick={(click) => onOpen(click.currentTarget)}
+        {...dropOf(place, "empty")}
+        onClick={(click) => place.open(click.currentTarget)}
         className="inline-flex h-7 items-center gap-1.5 rounded-md border border-dashed border-primary/60 px-2.5 text-xs text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pointer-coarse:h-10"
       >
         <Plus aria-hidden className="size-3.5" /> {text}
@@ -467,9 +491,9 @@ function Row({
   lead: ReactNode;
 }) {
   const { t } = useTranslation("parts");
-  const { icon: Icon, title, type } = describe(node);
+  const { icon: Icon, title, type } = useDescribed(node);
   const id = nodeId(node);
-  const chosen = context.selected === id;
+  const chosen = context.selected === id || context.together?.has(id) === true;
   const failing = node.kind === "fail";
   const code = node.kind === "code" ? firstLine(context.text, node.at) : undefined;
   const button = useRef<HTMLButtonElement>(null);
@@ -492,8 +516,9 @@ function Row({
   );
   return (
     <div
+      data-row=""
       className={cn(
-        "flex min-h-10 items-center gap-1.5 rounded-lg pr-2 hover:bg-accent/60",
+        "flex min-h-10 items-center gap-1.5 rounded-lg pr-2 hover:bg-accent/60 data-lit:ring-1 data-lit:ring-primary",
         chosen && "bg-selected ring-1 ring-primary hover:bg-selected",
       )}
       style={{ paddingLeft: 8 + place.depth * INDENT }}
@@ -522,6 +547,7 @@ function Row({
           ref={button}
           type="button"
           aria-pressed={chosen}
+          data-node={id}
           // The second click of a double-click is the double-click's: it leaves the drawer open.
           onClick={(click) => {
             if (click.detail < 2) context.onSelect(node);
@@ -550,6 +576,7 @@ function Row({
           )}
           {failing && place.caught && <After>{t("toCatch")}</After>}
           {node.kind === "code" && <After>{lines(node.at)}</After>}
+          <PartMark node={node} marks={context.marks} />
         </button>
       )}
     </div>
@@ -718,7 +745,8 @@ function ActionLine({
   const chosen = context.selected === nodeId(step) && context.action === index;
   const Icon = row.icon;
   return (
-    <li>
+    // A right click on an action is one on its step: the step is what the menu acts on.
+    <li data-node={nodeId(step)}>
       <div
         className={cn(
           "flex min-h-8 items-center gap-1.5 rounded-lg pr-2 hover:bg-accent/60",
@@ -859,9 +887,11 @@ function Item({
   const acted = acting && actionRows(acting.actions);
   const holds =
     node.kind === "group" ||
+    node.kind === "transaction" ||
     node.kind === "try" ||
     node.kind === "for" ||
     node.kind === "if" ||
+    node.kind === "switch" ||
     (node.kind === "step" && (node.undo.length > 0 || acted !== undefined));
   const open = holds
     ? isOpen(context, id, acted === undefined || acted.length <= FOLDED_BEYOND)
@@ -879,6 +909,7 @@ function Item({
     if (!open) return row;
     switch (node.kind) {
       case "group":
+      case "transaction":
         return (
           <>
             {row}
@@ -886,7 +917,7 @@ function Item({
               nodes={node.body}
               place={{ ...inner, group: node.key }}
               context={context}
-              into={{ block: node, label: t("in.group") }}
+              into={{ block: node, label: t(`in.${node.kind}`) }}
             />
           </>
         );
@@ -940,6 +971,26 @@ function Item({
             )}
           </>
         );
+      case "switch":
+        return (
+          <>
+            {row}
+            {node.cases.map((one, index) => (
+              <Rows
+                key={one.at.from}
+                nodes={one.body}
+                place={inner}
+                context={context}
+                lead={caseName(one)}
+                into={{
+                  block: node,
+                  branch: `case:${index}`,
+                  label: t("in.case", { name: caseName(one) }),
+                }}
+              />
+            ))}
+          </>
+        );
       case "if":
         return (
           <>
@@ -985,7 +1036,7 @@ function Item({
     }
   })();
   return (
-    <li className={before || after ? "relative" : undefined}>
+    <li data-part={id} className={before || after ? "relative" : undefined}>
       {before}
       {content}
       {after}
@@ -1036,7 +1087,7 @@ function Rows({
         text={text}
         label={label}
         locked={locked}
-        onOpen={first.open}
+        place={first}
       />,
     );
   }
@@ -1098,6 +1149,8 @@ function TriggerRow({
     <li className="flex min-h-10 items-center gap-2 pr-2 pl-[30px] text-[13px]">
       {trigger.type === "http" ? (
         <Globe aria-hidden className="size-4 flex-none text-muted-foreground" />
+      ) : trigger.type === "cron" ? (
+        <Clock aria-hidden className="size-4 flex-none text-muted-foreground" />
       ) : (
         <Zap aria-hidden className="size-4 flex-none text-muted-foreground" />
       )}
@@ -1113,6 +1166,8 @@ function TriggerRow({
           </>
         ) : route !== undefined ? (
           t("trigger.route")
+        ) : trigger.type === "cron" ? (
+          t("trigger.cron")
         ) : trigger.type === "manual" ? (
           t("trigger.manual")
         ) : (
@@ -1146,13 +1201,16 @@ export function Pile({
   inputFields,
   drawerOpen = false,
   selected,
+  together,
   selectedAction,
   onSelect,
   adds,
+  onGiveBack,
   onRename,
   locked = false,
   label,
   inPage = false,
+  marks,
 }: {
   workflow: IndexedWorkflow;
   /** The text of the file, for the first line of each block of code. */
@@ -1162,11 +1220,15 @@ export function Pile({
   /** The room the drawer takes at the right. */
   drawerOpen?: boolean;
   selected: string | undefined;
+  /** The parts chosen together, with Shift. */
+  together?: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its row, by its place among them. */
   selectedAction?: number | undefined;
   onSelect: (node: OutlineNode, action?: number) => void;
   /** Opens the menu that adds a part, at its « + »; none where it is read only. */
   adds?: Adds | undefined;
+  /** Adds the Return of a run that answers nothing; none where it is read only. */
+  onGiveBack?: ((name: string) => void) | undefined;
   /** Renames a part from its row, on a double-click or F2; none where it is read only. */
   onRename?: ((node: OutlineNode, name: string) => Promise<string | undefined>) | undefined;
   /** A merge on its way: the « + » stay in their place, disabled, as the drawer's buttons. */
@@ -1175,6 +1237,8 @@ export function Pile({
   label?: string;
   /** In a page, left where its section is, rather than a pane of its own that scrolls. */
   inPage?: boolean;
+  /** The run laid on it (#559): where it is at each part. */
+  marks?: RunMarks | undefined;
 }) {
   const { t } = useTranslation("parts");
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -1194,6 +1258,7 @@ export function Pile({
   );
   const context: Context = {
     selected,
+    together,
     action: selectedAction,
     onSelect,
     text,
@@ -1203,8 +1268,9 @@ export function Pile({
     rename: onRename,
     renamed,
     locked,
+    marks,
   };
-  const end = endOf(workflow.trigger);
+  const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const pile = (
     <ol
@@ -1230,12 +1296,21 @@ export function Pile({
         bare
       />
       <li className="flex min-h-10 items-center gap-2 pr-2 pl-[30px] text-[13px]">
-        <span className="flex items-center gap-2" title={end.title}>
-          <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
-          {end.text}
-        </span>
+        <Tooltip content={end.title}>
+          <span className="flex items-center gap-2">
+            <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
+            {end.text}
+          </span>
+        </Tooltip>
+        <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
       </li>
     </ol>
   );
-  return inPage ? pile : <div className="h-full overflow-auto">{pile}</div>;
+  return inPage ? (
+    pile
+  ) : (
+    <div data-scroller="" className="h-full overflow-auto">
+      {pile}
+    </div>
+  );
 }

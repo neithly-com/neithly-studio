@@ -19,7 +19,7 @@ export const environmentsTable = snakeCase.table(
     /** In the addresses of the console, within its project: chosen at creation, fixed afterwards. */
     slug: text().notNull(),
     name: text().notNull(),
-    /** Its icon and its colour in the console, by their names there; none by default. */
+    /** Its icon and its colour in the console, by their names there; a new project gives each its own (`FIXED_ENVIRONMENTS`). */
     icon: text(),
     color: text(),
     /** The branch of the repository it runs (ADR 0020): `dev` for Local and Dev; none until set. */

@@ -28,6 +28,38 @@ export default defineConfig({
     "vitest/require-mock-type-parameters": "off",
     // A bare toThrow() passes on any error, a TypeError of a bug included: each names its own.
     "vitest/require-to-throw-message": "error",
+    // any turns type checking off where it spreads: unknown, then a check. A file that keeps one
+    // says why on the line it disables the rule.
+    "typescript/no-explicit-any": "error",
+    // The React 17+ JSX transform (`"jsx": "react-jsx"` in tooling/tsconfig/react-vite.json)
+    // imports what JSX needs by itself, so React need not be in scope: this rule of the
+    // suspicious category would only report noise.
+    "react/react-in-jsx-scope": "off",
+    // The suspicious category, turned on rule by rule (#891). These are the rules with few
+    // findings on dev (#893); the larger ones follow in tasks of their own.
+    "no-new": "error",
+    "no-unexpected-multiline": "error",
+    "no-unmodified-loop-condition": "error",
+    "no-unneeded-ternary": "error",
+    "no-useless-concat": "error",
+    "preserve-caught-error": "error",
+    // Names that a library chose: zod's internals, and the key TanStack Router gives each entry
+    // of the history.
+    "no-underscore-dangle": ["error", { allow: ["_zod", "__TSR_key"] }],
+    "react/hooks": "error",
+    // A native `title` cannot be styled and never shows on a touch screen: `Tooltip`, or `CutText` for
+    // a text cut with an ellipsis (docs/dev/interface.md).
+    "react/forbid-dom-props": ["error", { forbid: ["title"] }],
+    // A cell of TanStack Table or a render prop is a function the parent calls, not a component
+    // that React mounts, so a new one at each render remounts nothing.
+    "react/no-unstable-nested-components": ["error", { allowAsProps: true }],
+    "typescript/no-unnecessary-template-expression": "error",
+    "typescript/no-unnecessary-type-arguments": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/require-array-sort-compare": "error",
+    "unicorn/no-array-reverse": "error",
+    "unicorn/prefer-add-event-listener": "error",
   },
   options: {
     typeAware: true,

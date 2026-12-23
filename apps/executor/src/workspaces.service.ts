@@ -1,7 +1,20 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { access, chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { createHmac, hkdfSync } from "node:crypto";
+import { existsSync } from "node:fs";
+import {
+  access,
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile as readText,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -20,33 +33,49 @@ import {
   readFile,
   versionStarts,
 } from "@repo/element-index";
+import {
+  generatedBytes,
+  type Lock,
+  LOCK_FILE,
+  OLD_LOCK_FILE,
+  readLock,
+} from "@repo/extensions/apply";
 
 import { baseEnv, CommandError, runCommand } from "#src/command";
-import { DevBackends, DevUnavailable } from "#src/dev-backends";
-import { DevProcess } from "#src/dev-process";
-import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev-store";
+import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
+import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
+import { DEV_MEMORY, DevProcess } from "#src/dev/dev-process";
+import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { holdDeploy, type Job, JobBoard, newJob, type StepName, tail } from "#src/jobs";
-import { CLOSE, LanguageServerRefusal, SESSIONS_PER_PROJECT } from "#src/language-server";
+import {
+  CLOSE,
+  LanguageServerRefusal,
+  SESSIONS_PER_PROJECT,
+} from "#src/language-servers/language-server";
 import { Locks } from "#src/locks";
+import { type Fix, FixRefused, fixStatements, literal } from "#src/migrations/migration-fix";
+import { fixTableFile } from "#src/migrations/migration-fix-tables";
 import {
   asNew,
   hintArguments,
   type MigrationHint,
   questionsOf,
   readEnvelope,
+  refusedAnswer,
   stoppedForAnswers,
   unresolvedOf,
-} from "#src/migration-hints";
-import { chained, UnknownHistory, without } from "#src/migration-history";
-import { type MigrationCheck, replayMigrations } from "#src/migration-replay";
-import { migrationWarnings, warningLines } from "#src/migration-warnings";
-import { branchName, InvalidRequest, projectId as validProjectId } from "#src/names";
-import { pnpmCommand } from "#src/pnpm";
+} from "#src/migrations/migration-hints";
+import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
+import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
+import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
+import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
+import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
   changedPaths,
   Conflict,
+  type Git,
   gitPrefix,
   type MergeInput,
   NotFound,
@@ -54,14 +83,25 @@ import {
   type RemoteAuth,
   Repository,
   type Change,
+  type CommitInput,
   type ResolutionInput,
+  type ToolAddition,
   type ToolCodeInput,
   type ToolCodeMerge,
   type ToolCodeUpdate,
   type ToolMarks,
 } from "#src/repository";
+import {
+  holdsRepository,
+  moveRepository,
+  repositoriesFolder,
+  repositoryDir,
+} from "#src/repository-home";
 import { patternOf, type SearchQuery } from "#src/search";
 import { runSearch } from "#src/searcher";
+import { extensionStore } from "#src/toolchains/extensions";
+import { pnpmCommand } from "#src/toolchains/pnpm";
+import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains/toolchains";
 import { defaultWorkspacesDir, repositoryAround } from "#src/workspaces-dir";
 
 /** The largest file the editor gets: larger ones are refused. */
@@ -81,6 +121,23 @@ export const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 
 /** The most files a migrations job commits at once: drizzle-kit writes two per migration. */
 const MAX_MIGRATION_FILES = 1000;
+
+/**
+ * The program that prints where the binary of the project's TypeScript is. TypeScript 7.1 takes
+ * the Node modules it needs as an argument (`getExePath({ fs, module, path, url })`), where 7.0
+ * took none and ignores one: both work given the modules. Called with none, 7.1 threw, the
+ * language server did not start and the console said « not responding ».
+ */
+export const exePathScript = (locate: string) =>
+  [
+    'import fs from "node:fs";',
+    'import module from "node:module";',
+    'import path from "node:path";',
+    'import url from "node:url";',
+    `import exe from ${JSON.stringify(locate)};`,
+    "console.log(exe({ fs, module, path, url }));",
+  ].join(" ");
+
 /** What the element index reads of a branch: its element files and modules, each this small. */
 const INDEX_LIMITS = { files: 2000, bytes: 512 * 1024 };
 /** The most paths the list of a branch's files gives: the palette's, not a copy of the repository. */
@@ -135,7 +192,23 @@ type ToolCodeConflictInput = { path: string; source: string; target: string };
 type Live = (text: string) => void;
 
 /** A language server of a project: counted once asked for, its process known once it runs. */
-type LanguageServerSlot = { server: ChildProcess | undefined };
+type LanguageServerSlot = { server: ChildProcess | undefined; kind: "typescript" | "lint" };
+
+/**
+ * How a language server starts: what its account runs once the session has its slot (finding
+ * TypeScript's binary, installing a guest's tools), then its program in its folder.
+ */
+type ServerCommand = {
+  start: (account: Awaited<ReturnType<Isolation["account"]>>) => Promise<{
+    program: string;
+    args: string[];
+    cwd: string;
+    env: Record<string, string>;
+  }>;
+};
+
+/** A folder of `apps/`, as the editor names the application of a guest's language server. */
+const APP_FOLDER = /^(?!\.)[A-Za-z0-9._-]{1,100}$/;
 
 /**
  * What the API asks of a project's Dev: its branch, and the admin key of each application. A
@@ -145,6 +218,8 @@ type LanguageServerSlot = { server: ChildProcess | undefined };
 export type DevInput = {
   branch: string;
   apps: { id: string; adminKey: string }[];
+  /** What a person gave Dev (ADR 0084). */
+  variables?: Record<string, string>;
   token?: string | undefined;
   anyway?: boolean;
 };
@@ -177,7 +252,44 @@ export type MigrationsInput = {
    * all those that block Dev (`blockingMigrations`), none else.
    */
   remove?: { message: string; migrations: string[] } | undefined;
+  /**
+   * The fixes of the columns Dev would refuse (ADR 0087), one for each, or `undoAll`: the table
+   * files are corrected and the pending migrations removed in a commit of its own with this
+   * message, then the migration is written again, with the values in its SQL.
+   */
+  fix?: { message: string; fixes: Fix[]; undoAll?: boolean | undefined } | undefined;
 };
+
+/** A fix with the blocker it answers: what writes its part of the SQL needs the type. */
+type Fill = { fix: Fix; blocker: Extract<Blocker, { column: string }> };
+
+type WrittenFile = { path: string; content: string };
+
+/**
+ * Puts the fixes in the SQL of the migrations drizzle-kit wrote: each in the first migration that
+ * has the statement it changes. One that none has, a column the schema no longer asks for, stops
+ * the commit: nothing is written that would not do what the person chose.
+ */
+function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
+  const sqls = changes.map((change) => change.content);
+  for (const { fix, blocker } of fills) {
+    if (fix.action === "undo" || (fix.action === "optional" && blocker.kind !== "reference"))
+      continue;
+    const at = sqls.findIndex((sql, place) => {
+      if (!changes[place]!.path.endsWith("/migration.sql")) return false;
+      try {
+        return fixStatements(sql, blocker, fix) !== sql;
+      } catch {
+        return false;
+      }
+    });
+    if (at < 0) {
+      throw new Error(`The migration written holds no statement for ${fix.table}.${fix.column}`);
+    }
+    sqls[at] = fixStatements(sqls[at]!, blocker, fix);
+  }
+  return changes.map((change, place) => ({ path: change.path, content: sqls[place]! }));
+}
 
 /** drizzle-kit generate of a project, as its package has it. */
 const GENERATE = ["--filter", "@repo/db", "db:generate"];
@@ -233,6 +345,20 @@ const REPLAYS = 50;
 /** The most commits listed of those a branch alone has, before its deletion (K32). */
 const OWN_COMMITS = 50;
 
+/** A migrations job as a restart leaves it: nothing written of the tables of `head`. */
+const interrupted = (job: Job, head: string): Job => ({
+  ...job,
+  commit: head,
+  status: "failed",
+  startedAt: job.createdAt,
+  endedAt: job.createdAt,
+  steps: job.steps.map((step, at) => ({
+    ...step,
+    status: "skipped",
+    ...(at === 0 && { output: "The tool restarted before this migration was written\n" }),
+  })),
+});
+
 /**
  * The git index of a checkout's folder, next to it. No folder of a branch takes that name: a `~`
  * in it stands for a `/` of the branch name, and no part of a branch name starts with `.`.
@@ -267,6 +393,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly isolation: Isolation;
   private readonly devStore: DevStore;
   private readonly devBackends: DevBackends;
+  private readonly toolchains: Toolchains;
+  private readonly extensions: ReturnType<typeof extensionStore>;
   /** The applications of Dev that run, by project then by application. */
   private readonly devApps = new Map<string, Map<string, DevProcess>>();
   private readonly logger = new Logger(WorkspacesService.name);
@@ -290,6 +418,32 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     this.isolation = new Isolation(isolationEnabled(env.ISOLATE), runCommand);
     this.devStore = new DevStore(this.root);
     this.devBackends = new DevBackends(env.DEV_DATABASE_URL, env.DEV_VALKEY_URL);
+    this.toolchains = new Toolchains(resolve(env.TOOLCHAINS_DIR));
+    this.extensions = extensionStore(resolve(env.EXTENSIONS_DIR));
+  }
+
+  /**
+   * What the commands of a checkout need of the toolchains of its applications' kinds (ADR 0032):
+   * their programs on the PATH and their variables, each tool installed on first need.
+   */
+  private async toolEnv(checkout: string, live?: Live) {
+    const tools = await toolsOf(checkout, this.extensions.read().kinds);
+    return this.toolchains.environment(tools, baseEnv(checkout).PATH!, live);
+  }
+
+  /**
+   * Removes the tools of the extensions that are gone (ADR 0036): the API asks after it installs
+   * or removes one, and the executor does it as it starts, for what was removed while it was
+   * down. A tool of an extension still installed stays, whatever its version.
+   */
+  async pruneToolchains() {
+    this.extensions.forget();
+    const tools = this.extensions.read().kinds.flatMap((kind) => kind.toolchain ?? []);
+    const removed = await this.toolchains.prune(tools);
+    if (removed.length > 0) {
+      this.logger.log(`Tools no extension names any more removed: ${removed.join(", ")}`);
+    }
+    return { removed };
   }
 
   async onModuleInit() {
@@ -307,15 +461,25 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     // the environment of the one git command that needs it, and holds no secret itself. In a
     // folder of a name no one can guess, made for it: the users of the projects run it, none of
     // them may change it.
-    this.askpassDir = await mkdtemp(join(tmpdir(), "nocode-askpass-"));
+    this.askpassDir = await mkdtemp(join(tmpdir(), "neithly-studio-askpass-"));
     await chmod(this.askpassDir, 0o755);
     this.askpass = join(this.askpassDir, "askpass.sh");
     await writeFile(
       this.askpass,
-      '#!/bin/sh\ncase "$1" in\n  Username*) echo "x-access-token" ;;\n  *) echo "$NOCODE_GIT_TOKEN" ;;\nesac\n',
+      '#!/bin/sh\ncase "$1" in\n  Username*) echo "x-access-token" ;;\n  *) echo "$NEITHLY_STUDIO_GIT_TOKEN" ;;\nesac\n',
       { flag: "wx", mode: 0o755 },
     );
     await chmod(this.askpass, 0o755);
+    // The tools of an extension removed while the executor was down.
+    this.pruneToolchains().catch((error: Error) =>
+      this.logger.warn(`The tools of the extensions gone were not removed: ${error.message}`),
+    );
+    for (const projectId of await readdir(this.root)) {
+      if (!PROJECT_ID.test(projectId)) continue;
+      await moveRepository(this.root, projectId, runCommand).catch((error: Error) =>
+        this.logger.warn(`The repository of ${projectId} was not moved: ${error.message}`),
+      );
+    }
     // The users of the projects live in the container: a new one makes them again first.
     await this.isolation.restore(this.root, (message) => this.logger.warn(message));
     // Dev runs again as it was, from what its last deploy built: in the background, but in the
@@ -327,6 +491,88 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const { projectId, config } of devs) {
       await this.recallHeld(projectId, config);
       void this.locks.run(`${projectId}#work`, () => this.bootDev(projectId, config));
+      await this.resumeDeploy(projectId, config);
+    }
+    // The dependencies of the branches nobody uses: now, for what was left while it was down, then
+    // each day. In the background: nothing waits for it.
+    const sweep = () =>
+      this.sweepInactive().catch((error: Error) =>
+        this.logger.warn(`The inactive branches were not swept: ${error.message}`),
+      );
+    void sweep();
+    this.sweeper = setInterval(() => void sweep(), 24 * 60 * 60_000);
+    this.sweeper.unref();
+  }
+
+  /**
+   * Removes the folders of the branches whose dependencies nobody has used for
+   * `INACTIVE_BRANCH_DAYS` (an install, an editor that opened them), then the packages of the
+   * project's store that no folder holds any more: each branch installed costs its folder, and
+   * nothing else removes it before its project goes. A branch opened again is installed in
+   * seconds, from what its project's store kept. A project with an editor open, or a job running,
+   * is left alone; so is a branch whose folder never had dependencies.
+   */
+  async sweepInactive(now = Date.now()) {
+    const days = this.env.INACTIVE_BRANCH_DAYS;
+    const removed: string[] = [];
+    if (days <= 0) return { removed };
+    const limit = now - days * 24 * 60 * 60_000;
+    for (const entry of await readdir(this.root).catch(() => [] as string[])) {
+      let id: string;
+      try {
+        id = validProjectId(entry);
+      } catch {
+        continue;
+      }
+      if ((this.languageServers.get(id)?.size ?? 0) > 0) continue;
+      await this.locks.run(`${id}#work`, async () => {
+        const home = this.home(id);
+        let swept = 0;
+        for (const area of ["work", "work-drafts"]) {
+          for (const name of await readdir(join(home, area)).catch(() => [] as string[])) {
+            const folder = join(home, area, name);
+            const used = await stat(join(folder, "node_modules")).catch(() => undefined);
+            if (used === undefined || used.mtimeMs >= limit) continue;
+            // An editor that opened the project while the lock was awaited: its branch is in
+            // use, whatever the age of its folder (`touchUse` only marks a start).
+            if ((this.languageServers.get(id)?.size ?? 0) > 0) {
+              if (swept > 0) await this.pruneStore(id);
+              return;
+            }
+            try {
+              await this.removeInProject(id, [folder, indexFile(folder)]);
+            } catch (error) {
+              this.logger.warn(`${folder} was not removed: ${(error as Error).message}`);
+              continue;
+            }
+            removed.push(`${id}/${area}/${name}`);
+            swept += 1;
+          }
+        }
+        if (swept > 0) await this.pruneStore(id);
+      });
+    }
+    if (removed.length > 0) {
+      this.logger.log(`Dependencies of ${removed.length} inactive branches removed`);
+    }
+    return { removed };
+  }
+
+  /** Removes from the store of a project the packages no folder of it holds any more. */
+  private async pruneStore(projectId: string) {
+    const home = this.home(projectId);
+    try {
+      const { exitCode, output } = await this.pnpm(projectId, home, [
+        "store",
+        "prune",
+        "--store-dir",
+        join(home, ".pnpm-store"),
+      ]);
+      if (exitCode !== 0) this.logger.warn(`The store of ${projectId} was not pruned: ${output}`);
+    } catch (error) {
+      this.logger.warn(
+        `The store of ${projectId} was not pruned: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -334,6 +580,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     // What the projects run, which leads a process group of its own on POSIX: it would outlive
     // the executor. The steps after it are skipped, and nothing starts any more.
     this.stopping = true;
+    clearInterval(this.sweeper);
     for (const controller of this.aborts.values()) controller.abort();
     this.aborts.clear();
     for (const slots of this.languageServers.values()) {
@@ -347,8 +594,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (this.askpassDir) await rm(this.askpassDir, { recursive: true, force: true });
   }
 
+  private sweeper: NodeJS.Timeout | undefined;
+
   private home(projectId: string) {
     return join(this.root, validProjectId(projectId));
+  }
+
+  private repositoryDir(projectId: string) {
+    return repositoryDir(this.root, validProjectId(projectId));
   }
 
   /** The folder a branch is put in for its checks and its language server. */
@@ -362,6 +615,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   private draftsFolder(projectId: string, branch: string) {
     return join(this.home(projectId), "work-drafts", branch.replaceAll("/", "~"));
+  }
+
+  /** Removes what is inside the folder of a project, as its user: never as root. */
+  private async removeInProject(projectId: string, paths: string[]) {
+    const home = this.home(projectId);
+    const account = await this.isolation.account(projectId, home);
+    await this.isolation.remove(paths, home, account);
   }
 
   private auth(token: string | undefined): RemoteAuth {
@@ -384,7 +644,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
 
   private async repository(projectId: string, { mustExist = true } = {}) {
     const home = this.home(projectId);
-    const dir = join(home, "repo.git");
+    const dir = this.repositoryDir(projectId);
     // Before its account: a project without a workspace gets no user.
     if (mustExist) {
       try {
@@ -394,19 +654,23 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       }
     }
     const account = await this.isolation.account(projectId, home);
-    const repository = new Repository(dir, (args, options = {}) =>
-      runCommand("git", [...gitPrefix(dir), ...args], {
-        cwd: home,
-        timeoutMs: this.env.COMMAND_TIMEOUT_MS,
-        account,
-        ...(options.env ? { env: options.env } : {}),
-        ...(options.input !== undefined ? { input: options.input } : {}),
-        ...(options.maxOutput !== undefined ? { maxOutput: options.maxOutput } : {}),
-        ...(options.accept ? { accept: options.accept } : {}),
-        ...(options.converse ? { converse: options.converse } : {}),
-      }),
-    );
-    return { repository, home, account };
+    const gitAccount = await this.isolation.gitAccount(projectId, dir, account);
+    const gitAs =
+      (as: typeof account): Git =>
+      (args, options = {}) =>
+        runCommand("git", [...gitPrefix(dir), ...args], {
+          cwd: home,
+          timeoutMs: this.env.COMMAND_TIMEOUT_MS,
+          account: as,
+          // Not the project's folder: what git and curl read in a home is the repository user's.
+          env: { HOME: dir, ...options.env },
+          ...(options.input !== undefined ? { input: options.input } : {}),
+          ...(options.maxOutput !== undefined ? { maxOutput: options.maxOutput } : {}),
+          ...(options.accept ? { accept: options.accept } : {}),
+          ...(options.converse ? { converse: options.converse } : {}),
+        });
+    const repository = new Repository(dir, gitAs(gitAccount), gitAs(account));
+    return { repository, home, account, gitAccount };
   }
 
   private async summary(repository: Repository) {
@@ -430,21 +694,30 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const url = input.remote ? this.remoteUrl(input.remote.url) : null;
     return this.locks.alone(projectId, async () => {
       const home = this.home(projectId);
+      const dir = this.repositoryDir(projectId);
       try {
-        await stat(join(home, "repo.git", "HEAD"));
+        await stat(join(dir, "HEAD"));
         throw new Conflict("This project already has a workspace", "workspace_exists");
       } catch (error) {
         if (error instanceof Conflict) throw error;
       }
+      // Its move failed at the start: a creation that fails removes the folder that holds it.
+      if (await holdsRepository(this.root, projectId)) {
+        throw new Conflict(
+          "The repository of this project was not moved: see the executor's log, then restart the tool",
+          "workspace_exists",
+        );
+      }
       await mkdir(home, { recursive: true });
-      const dir = join(home, "repo.git");
+      await repositoriesFolder(this.root);
       try {
         await runCommand("git", ["init", "--bare", `--initial-branch=${defaultBranch}`, dir], {
           cwd: home,
           timeoutMs: this.env.COMMAND_TIMEOUT_MS,
         });
-        const { repository, account } = await this.repository(projectId);
+        const { repository, account, gitAccount } = await this.repository(projectId);
         await this.isolation.own(home, account);
+        await this.isolation.ownRepository(dir, gitAccount);
         if (url !== null) {
           const auth = this.auth(input.remote?.token);
           await repository.setRemote(url);
@@ -457,7 +730,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       } catch (error) {
         // A workspace half made would block the next attempt; its user would outlive it. A user
         // that cannot be removed is said, and the error that stopped the creation answers.
+        await this.isolation.kill(projectId);
         await rm(home, { recursive: true, force: true });
+        await rm(dir, { recursive: true, force: true });
         await this.isolation
           .forget(projectId)
           .catch((cleanup: unknown) =>
@@ -495,6 +770,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           await this.removeDev(id);
           await this.devStore.forgetUnwritten(id);
           await rm(this.home(id), { recursive: true, force: true });
+          await rm(this.repositoryDir(id), { recursive: true, force: true });
           await this.isolation.forget(id);
           this.board.forget(id);
         }),
@@ -556,18 +832,145 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         checkout: () => this.checkout(projectId, job, work, drafts?.changes),
         install: (live) =>
           this.install(projectId, work, live, resolves ? ["--no-frozen-lockfile"] : []),
-        checks: (live) =>
-          this.pnpm(projectId, work, this.env.CHECK_ARGS.split(/\s+/).filter(Boolean), {}, live),
+        checks: (live) => this.check(projectId, work, live),
       }),
     );
     return job;
   }
 
-  jobs(projectId: string, branch: string | undefined, kind?: Job["kind"]) {
-    validProjectId(projectId);
+  /**
+   * The checks of a folder: the format first, as the project's CI has it, then `CHECK_ARGS`. Both
+   * run, so that a badly formatted file does not hide a type error and the other way round. A
+   * project with no `format:check` script (one written by hand) has no format check: it is the
+   * CI of the project that tells, so the tool never asks more than that CI does.
+   */
+  private async check(projectId: string, work: string, live: Live) {
+    const format = await this.hasScript(work, "format:check");
+    const formatted = format ? await this.pnpm(projectId, work, ["format:check"], {}, live) : null;
+    const checked = await this.pnpm(
+      projectId,
+      work,
+      this.env.CHECK_ARGS.split(/\s+/).filter(Boolean),
+      {},
+      live,
+    );
+    if (!formatted) return checked;
+    // The format's exit code wins when both fail: the first thing the CI of the project says.
     return {
-      jobs: this.board.list(projectId, branch === undefined ? undefined : branchName(branch), kind),
+      exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
+      output: tail(`${formatted.output}\n${checked.output}`),
     };
+  }
+
+  /** Whether the root `package.json` of a folder has this script. */
+  private async hasScript(work: string, name: string) {
+    try {
+      const manifest = JSON.parse(await readText(join(work, "package.json"), "utf8")) as {
+        scripts?: Record<string, unknown>;
+      };
+      return typeof manifest.scripts?.[name] === "string";
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Runs the tests of a branch as the checks are run: its head in a folder of its own, installed,
+   * then `TEST_ARGS`. A job like the others: one of a project at a time, in the background, its
+   * output kept. The drafts are not tested: the tests run on what is committed.
+   */
+  async startTests(projectId: string, input: { branch: string }) {
+    const branch = branchName(input.branch);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch, "tests");
+    this.board.add(projectId, job);
+    const work = this.workFolder(projectId, branch);
+    void this.locks.run(`${projectId}#work`, () =>
+      this.runJob(projectId, job, {
+        checkout: () => this.checkout(projectId, job, work),
+        install: (live) => this.install(projectId, work, live),
+        tests: (live) => this.test(projectId, work, live),
+      }),
+    );
+    return job;
+  }
+
+  /**
+   * The tests, on a database and a queue made for this run and removed after it: the checkout has
+   * no `.env`, and a generated project's tests need both. With no Postgres or Valkey given to the
+   * executor, they run as they are.
+   */
+  private test(projectId: string, work: string, live: Live) {
+    const args = this.env.TEST_ARGS.split(/\s+/).filter(Boolean);
+    const run = (env?: Record<string, string>) => this.pnpm(projectId, work, args, env, live);
+    return this.devBackends.available
+      ? this.devBackends.testing(this.env.JOB_STEP_TIMEOUT_MS, run)
+      : run();
+  }
+
+  /**
+   * Installs the dependencies of a branch and nothing else, as the checks do before they check:
+   * its head in a folder of its own, then `pnpm install`. The editor starts it for a branch that
+   * has none, so that TypeScript reads the packages of the project (C14).
+   */
+  async startInstall(projectId: string, input: { branch: string }) {
+    const branch = branchName(input.branch);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch, "install");
+    this.board.add(projectId, job);
+    const work = this.workFolder(projectId, branch);
+    void this.locks.run(`${projectId}#work`, () =>
+      this.runJob(projectId, job, {
+        checkout: () => this.checkout(projectId, job, work),
+        install: (live) => this.install(projectId, work, live),
+      }),
+    );
+    return job;
+  }
+
+  async jobs(projectId: string, branch: string | undefined, kind?: Job["kind"]) {
+    validProjectId(projectId);
+    const jobs = this.board.list(
+      projectId,
+      branch === undefined ? undefined : branchName(branch),
+      kind,
+    );
+    const seen = new Set<string>();
+    return {
+      jobs: await Promise.all(
+        jobs.map(async (job) => {
+          if (job.kind !== "migrations" || seen.has(job.branch)) return job;
+          seen.add(job.branch);
+          return (await this.settledSince(projectId, job)) ? { ...job, settled: true } : job;
+        }),
+      ),
+    };
+  }
+
+  /**
+   * Whether the migration a job could not write is on its branch since: a merge or a push brought
+   * it, and no job ran for it. Judged as for Dev, which then holds nothing (`heldBack`): the editor
+   * still asked its question (test of 2026-12-16, Q1).
+   */
+  private async settledSince(projectId: string, { status, commit: failed, branch }: Job) {
+    if (status !== "failed" || failed === null) return false;
+    try {
+      return await this.locks.read(projectId, async () => {
+        const { repository } = await this.repository(projectId);
+        const head = await repository.head(branch);
+        return head !== null && !(await stillUnwritten(repository, failed, head, null));
+      });
+    } catch (error) {
+      // Its question stays: answered again, it does no harm.
+      this.logger.warn(`Migrations of ${projectId} not compared: ${(error as Error).message}`);
+      return false;
+    }
   }
 
   job(projectId: string, id: string) {
@@ -612,6 +1015,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       step.endedAt = new Date().toISOString();
       failed = step.status === "failed";
     }
+    // What the job's commands left running, before the job reads as ended.
+    await this.isolation.killOrphans(projectId).catch((error: unknown) => {
+      this.logger.warn(`Processes of ${projectId} are left: ${(error as Error).message}`);
+    });
     job.status = failed ? "failed" : "passed";
     job.endedAt = new Date().toISOString();
   }
@@ -680,6 +1087,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const account = await this.isolation.account(projectId, home);
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
+    const tools = await this.toolEnv(work, live);
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -696,6 +1104,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
           NODE_OPTIONS: "--max-old-space-size=2048",
+          ...tools,
           ...extra,
         },
       },
@@ -747,18 +1156,30 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   async startMigrations(projectId: string, input: MigrationsInput) {
     const branch = branchName(input.branch);
-    await this.locks.read(projectId, async () => {
+    const head = await this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
-      await repository.requireHead(branch);
+      return repository.requireHead(branch);
     });
     if (input.remove) {
       const { message, migrations } = input.remove;
       await this.removeMigrations(projectId, { ...input, message }, migrations);
     }
     if (input.repair) await this.repairMigrations(projectId, { ...input, ...input.repair });
+    const fills = input.fix ? await this.fixMigrations(projectId, input, input.fix) : [];
     const job = newJob(branch, "migrations");
     if (input.hints && input.hints.length > 0) job.hints = input.hints;
+    // On the board first: the end of an earlier job, seeing it, leaves its record alone.
     this.board.add(projectId, job);
+    // Kept as not written until it ends: a restart forgets it, and the deploy of Dev it makes
+    // again would run the code without its migration.
+    // A store that cannot be written leaves the job to run all the same: it is on the board.
+    try {
+      await this.devStore.update(() =>
+        this.devStore.keepUnwritten(projectId, interrupted(job, head)),
+      );
+    } catch (error) {
+      this.logger.warn(`Migrations of ${projectId} not kept: ${(error as Error).message}`);
+    }
     const work = this.workFolder(projectId, branch);
     void this.locks.run(`${projectId}#work`, async () => {
       await this.runJob(projectId, job, {
@@ -768,25 +1189,35 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // tell a rename from (a column gone, another come), with no answer given, stops it with
         // its report, the step failed, nothing written: the job then holds what it asked.
         generate: async (live) => {
-          const run = await this.pnpm(
-            projectId,
-            work,
-            [
-              ...GENERATE,
-              ...(input.name ? ["--name", input.name] : []),
-              ...hintArguments(input.hints),
-            ],
-            GENERATE_ENV,
-            live,
-          );
+          const write = (hints: MigrationHint[]) =>
+            this.pnpm(
+              projectId,
+              work,
+              [...GENERATE, ...(input.name ? ["--name", input.name] : []), ...hintArguments(hints)],
+              GENERATE_ENV,
+              live,
+            );
+          let hints = input.hints ?? [];
+          let run = await write(hints);
+          if (run.exitCode !== 0 && refusedAnswer(run.output)) {
+            // An answer that no longer holds (a column renamed, then changed by hand): it asks.
+            hints = [];
+            delete job.hints;
+            run = await write(hints);
+          }
           if (run.exitCode !== 0 && stoppedForAnswers(run.output)) {
-            const questions = await this.migrationQuestions(projectId, work, input.hints ?? []);
+            const questions = await this.migrationQuestions(projectId, work, hints);
             if (questions) job.questions = questions;
           }
           return run;
         },
-        commit: () => this.commitMigrations(projectId, job, work, input),
+        commit: () => this.commitMigrations(projectId, job, work, input, fills),
       });
+      // One that failed before it read the branch is kept all the same, in place of the
+      // placeholder, which would say at the next start that a restart interrupted it.
+      if (!this.stopping && !this.closing.has(projectId) && job.status === "failed") {
+        job.commit ??= head;
+      }
       await this.keepUnwritten(projectId, job);
     });
     return job;
@@ -796,7 +1227,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async keepUnwritten(projectId: string, job: Job) {
     if (job.commit === null) return;
     try {
-      await this.devStore.update(() => this.devStore.keepUnwritten(projectId, job));
+      await this.devStore.update(async () => {
+        // A later job of the branch has its own record there: the end of this one keeps it.
+        const later = this.board
+          .list(projectId, job.branch, "migrations")
+          .some(({ id, status }) => id !== job.id && (status === "queued" || status === "running"));
+        if (!later) await this.devStore.keepUnwritten(projectId, job);
+      });
     } catch (error) {
       this.logger.warn(`Migrations of ${projectId} not kept: ${(error as Error).message}`);
     }
@@ -860,6 +1297,156 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       failed,
       migrations: [...names].filter((name) => name >= failed && !applied.has(name)).sort(),
     };
+  }
+
+  /**
+   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0087): all of the
+   * columns, tried on its rows in a transaction that is rolled back. Not tried while a deploy is
+   * under way: it holds the tables.
+   */
+  async tryPendingMigrations(
+    projectId: string,
+    branch: string,
+  ): Promise<{ trial: Trial; pending: string[] }> {
+    const id = validProjectId(projectId);
+    const config = await this.devStore.read(id);
+    if (!config) throw new NotFound("This project has no Dev", "no_dev");
+    const { migrations } = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      return repository.migrationsOfBranch(branch, COMPARE_LIMITS.migrations);
+    });
+    const applied = new Set(
+      await this.devBackends.appliedMigrations(projectUser(id), config.databasePassword),
+    );
+    const pending = migrations.filter((one) => !applied.has(migrationName(one.path)));
+    const names = pending.map((one) => migrationName(one.path)).sort();
+    const deploying = this.board
+      .list(id, undefined, "dev")
+      .some((job) => job.status === "queued" || job.status === "running");
+    if (deploying && pending.length > 0) {
+      return {
+        trial: { state: "untried", reason: "busy", migration: pending[0]!.path },
+        pending: names,
+      };
+    }
+    const trial = await this.devBackends.asProject(
+      projectUser(id),
+      config.databasePassword,
+      (client) => tryMigrations(client, pending),
+    );
+    return { trial, pending: names };
+  }
+
+  /**
+   * Corrects the table files for the fixes the person chose and removes the migrations Dev has not
+   * applied, in one commit; says what the migration written again must hold. Each blocker of the
+   * trial has its fix, or all of it is undone: a change of Dev since refuses it.
+   */
+  private async fixMigrations(
+    projectId: string,
+    input: LockfileInput,
+    fix: NonNullable<MigrationsInput["fix"]>,
+  ): Promise<Fill[]> {
+    const id = validProjectId(projectId);
+    const changed = () =>
+      new Conflict("The columns Dev refuses are not these any more", "migrations_changed");
+    const { trial, pending } = await this.tryPendingMigrations(id, input.branch);
+    if (pending.length === 0) throw changed();
+    if (trial.state === "untried" && trial.reason === "busy") {
+      throw new Conflict("Dev is deploying: try again when it has ended", "migrations_changed");
+    }
+    const fills: Fill[] = [];
+    if (!fix.undoAll) {
+      if (trial.state !== "blocked") throw changed();
+      const columns = trial.blockers.filter(
+        (one): one is Extract<Blocker, { column: string }> => one.kind !== "other",
+      );
+      if (columns.length !== trial.blockers.length) {
+        throw new Conflict("A migration is refused for a reason no fix settles", "fix_refused");
+      }
+      const key = (one: { table: string; column: string }) => `${one.table}.${one.column}`;
+      const wanted = columns.map(key).sort().join("\n");
+      if (wanted !== fix.fixes.map(key).sort().join("\n")) throw changed();
+      for (const blocker of columns) {
+        const chosen = fix.fixes.find((one) => key(one) === key(blocker))!;
+        const allowed =
+          chosen.action === "undo" ||
+          (chosen.action === "optional" && blocker.kind !== "type") ||
+          (chosen.action === "value" && blocker.kind === "required");
+        if (!allowed) {
+          throw new Conflict(`${key(blocker)} cannot be fixed that way`, "fix_refused");
+        }
+        if (chosen.action === "value") {
+          // Before anything is committed: a value no row could take stops here.
+          try {
+            literal(blocker.type, chosen.value, blocker.choices);
+          } catch (error) {
+            if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
+            throw error;
+          }
+        }
+        fills.push({ fix: chosen, blocker });
+      }
+    }
+    const { head, paths, files } = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      return repository.snapshots(input.branch, COMPARE_LIMITS.migrations);
+    });
+    const config = await this.devStore.read(id);
+    const tableChanges = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      const folder = "packages/db/src/tables";
+      const entries = (await repository.tree(input.branch, folder)).filter(
+        (entry) => entry.type === "file" && entry.name.endsWith(".table.ts"),
+      );
+      const out: Change[] = [];
+      for (const entry of entries) {
+        const current = (await repository.readFile(input.branch, entry.path, MAX_FILE_BYTES))
+          .content;
+        if (current === null) continue;
+        // The file as the last version Dev ran had it: none for a table it has never seen.
+        let previous: string | null = null;
+        if (config?.commit) {
+          try {
+            previous = (
+              await repository.readFile(input.branch, entry.path, MAX_FILE_BYTES, config.commit)
+            ).content;
+          } catch (error) {
+            if (!(error instanceof NotFound)) throw error;
+          }
+        }
+        let text: string;
+        try {
+          text = fix.undoAll
+            ? (previous ?? current)
+            : fixTableFile(
+                entry.path,
+                current,
+                previous,
+                fills.map((one) => one.fix),
+              );
+        } catch (error) {
+          if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
+          throw error;
+        }
+        if (text !== current) out.push({ path: entry.path, content: text });
+      }
+      return out;
+    });
+    const gone = new Set(pending);
+    try {
+      await this.commitHistory(id, { ...input, message: fix.message }, head, () => [
+        ...tableChanges,
+        ...paths
+          .filter((path) => gone.has(migrationName(path)))
+          .map((path) => ({ path, content: null })),
+        ...without(files, gone),
+      ]);
+    } catch (error) {
+      if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
+      throw error;
+    }
+    return fills;
   }
 
   /**
@@ -936,12 +1523,26 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Commits the migrations drizzle-kit wrote, and says what they may do to the rows there. */
-  private commitMigrations(projectId: string, job: Job, work: string, input: MigrationsInput) {
+  private commitMigrations(
+    projectId: string,
+    job: Job,
+    work: string,
+    input: MigrationsInput,
+    fills: Fill[],
+  ) {
     return this.commitWritten(projectId, job, work, input, {
+      // What the person decided for the columns Dev refuses goes into the SQL drizzle-kit wrote.
+      ...(fills.length > 0
+        ? { rewrite: (changes: WrittenFile[]) => fillMigrations(changes, fills) }
+        : {}),
       folder: MIGRATIONS,
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
       absent: "No migration: the project has no packages/db",
+      // The tables and their migrations are in `packages/`: a commit that left it alone gives the
+      // same migration, and no job comes to write it again (#1154). The version of drizzle-kit, set
+      // at the root, may have moved: the next change of a table writes with the new one.
+      readsOnly: "packages",
       committed: (changes) => {
         // Said once it is committed: the console shows them beside the deploy that applies them.
         const warnings = changes
@@ -950,6 +1551,24 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         if (warnings.length > 0) job.warnings = warnings;
         return warningLines(warnings);
       },
+    });
+  }
+
+  /** The commit what a job wrote goes on: the head, when the move since left `readsOnly` alone. */
+  private async parentOf(projectId: string, job: Job, readsOnly: string | undefined) {
+    const from = job.commit;
+    if (readsOnly === undefined || from === null) return from;
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      const head = await repository.head(job.branch);
+      if (head === null || head === from) return from;
+      // A history rewritten since keeps the refusal.
+      const same = await ofCommits(
+        async () =>
+          (await repository.isAncestor(from, head)) &&
+          !(await repository.changedBetween(from, head, readsOnly)),
+      );
+      return same ? head : from;
     });
   }
 
@@ -970,12 +1589,20 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       /** What the step says when there is nothing to commit, and when `folder` has no file. */
       none: string;
       absent: string;
+      /**
+       * The folder what it wrote comes from, when a branch that moved meanwhile without touching
+       * it may still take the commit; any move refuses it otherwise.
+       */
+      readsOnly?: string;
+      /** Changes what it wrote before it is committed: it throws to refuse the commit. */
+      rewrite?: (changes: WrittenFile[]) => WrittenFile[];
       /** What it says more of what it committed. */
       committed?: (changes: { path: string; content: string }[]) => string;
     },
   ) {
     const files = await this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
+      const { repository, home, account } = await this.repository(projectId);
+      await this.isolation.readable(work, home, account);
       return repository.changedFiles(work, indexFile(work), written.folder, {
         files: written.files,
         bytes: MAX_FILE_BYTES,
@@ -987,14 +1614,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       paths: files.map((file) => file.path),
     });
     const known = new Map(atHead.map((file) => [file.path, file.sha]));
-    const changes = files
+    let changes: WrittenFile[] = files
       .filter((file) => known.get(file.path) !== file.sha)
       .map((file) => ({ path: file.path, content: file.content.toString("utf8") }));
     if (changes.length === 0) return { exitCode: 0, output: `${written.none}\n` };
+    changes = written.rewrite ? written.rewrite(changes) : changes;
     // On the commit it was written from: a branch that moved meanwhile refuses it.
     const result = await this.commit(projectId, {
       branch: job.branch,
-      parent: job.commit,
+      parent: await this.parentOf(projectId, job, written.readsOnly),
       message: input.message,
       author: input.author,
       changes,
@@ -1006,13 +1634,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     };
   }
 
-  /** Makes a branch from the default one when the repository lacks it. */
+  /**
+   * Makes a branch from the default one when the repository lacks it, and brings one that is
+   * still on the first commit up to the default branch: `dev` is made with the project, before
+   * its lockfile and its first migration are committed on the default branch (ADR 0072), and a
+   * deploy of Dev that found it there without them would not build.
+   */
   private async ensureBranch(projectId: string, branch: string, token: string | undefined) {
     const from = await this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return (await repository.head(branch)) === null ? repository.defaultBranch() : null;
     });
-    if (from === null) return;
+    if (from === null) {
+      await this.locks.run(projectId, async () => {
+        const { repository } = await this.repository(projectId);
+        const main = await repository.defaultBranch();
+        const head = await repository.head(main);
+        if (head === null || branch === main) return;
+        await this.published(repository, token, async (publish) => ({
+          moved: await repository.catchUpUntouched(branch, head, publish),
+        }));
+      });
+      return;
+    }
     try {
       await this.createBranch(projectId, { name: branch, from, token });
     } catch (error) {
@@ -1023,35 +1667,75 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
 
   /**
    * Starts the language server of the editor in the folder of a branch, as the project's user:
-   * the project's own TypeScript 7 (`tsc --lsp --stdio`), the one its checks run. The folder is
-   * the one the checks of the branch installed; without it, nothing starts.
+   * the project's own TypeScript 7 (`tsc --lsp --stdio`), the one its checks run; or, for the
+   * application of `app`, the language server its kind brings (ADR 0032), a guest's. The folder
+   * is the one the checks of the branch installed; without it, nothing starts.
    */
-  async startLanguageServer(projectId: string, branch: string) {
+  async startLanguageServer(
+    projectId: string,
+    branch: string,
+    app?: string,
+    tool: "typescript" | "lint" = "typescript",
+    install?: "auto" | "retry",
+  ) {
     let id: string;
     let name: string;
     try {
       id = validProjectId(projectId);
       name = branchName(branch);
+      if (app !== undefined && !APP_FOLDER.test(app)) throw new Error("Not a folder of apps/");
     } catch {
       throw new LanguageServerRefusal(CLOSE.invalid, "invalid");
     }
     const home = this.home(id);
     if (this.closing.has(id)) throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     try {
-      await stat(join(home, "repo.git", "HEAD"));
+      await stat(join(this.repositoryDir(id), "HEAD"));
     } catch {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
     const folder = this.workFolder(id, name);
-    const locate = join(folder, "node_modules", "@typescript", "native", "lib", "getExePath.js");
+    let command: ServerCommand;
     try {
-      await stat(locate);
-    } catch {
-      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+      command =
+        tool === "lint"
+          ? await this.lintServer(folder)
+          : app === undefined
+            ? await this.typescriptServer(folder)
+            : await this.guestServer(folder, app);
+    } catch (error) {
+      // The type checker of a branch that has no dependencies yet: they are installed now, when
+      // the editor asked for it, instead of waiting for the checks.
+      if (
+        install !== undefined &&
+        tool === "typescript" &&
+        app === undefined &&
+        error instanceof LanguageServerRefusal &&
+        error.code === CLOSE.notInstalled
+      ) {
+        throw await this.installForEditor(id, name, install === "retry");
+      }
+      throw error;
     }
+    // TypeScript starts from the root of the branch, so it is there while a package added to a
+    // manifest since the last install is not (the first table gives `packages/db` its drizzle):
+    // it would answer « Cannot find module » at each import, with nothing to say why.
+    if (
+      install !== undefined &&
+      tool === "typescript" &&
+      app === undefined &&
+      (await this.dependenciesOutdated(id, name))
+    ) {
+      throw await this.installForEditor(id, name, install === "retry");
+    }
+    // The branch is used: its dependencies are not those of an inactive one (`sweepInactive`).
+    void this.touchUse(folder);
     const slots = this.languageServers.get(id) ?? new Set<LanguageServerSlot>();
-    if (slots.size >= SESSIONS_PER_PROJECT) throw new LanguageServerRefusal(CLOSE.busy, "busy");
-    const slot: LanguageServerSlot = { server: undefined };
+    // A guest's server is the heavy kind too: it counts with TypeScript.
+    const kind = tool === "lint" ? "lint" : "typescript";
+    const same = [...slots].filter((other) => other.kind === kind).length;
+    if (same >= SESSIONS_PER_PROJECT[kind]) throw new LanguageServerRefusal(CLOSE.busy, "busy");
+    const slot: LanguageServerSlot = { server: undefined, kind };
     slots.add(slot);
     this.languageServers.set(id, slots);
     const done = () => {
@@ -1062,26 +1746,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     };
     try {
       const account = await this.isolation.account(id, home);
-      // The binary of TypeScript 7 for this machine, as its own `tsc` finds it.
-      const { stdout } = await runCommand(
-        process.execPath,
-        [
-          "--input-type=module",
-          "-e",
-          `import exe from ${JSON.stringify(pathToFileURL(locate).href)}; console.log(exe());`,
-        ],
-        { cwd: folder, timeoutMs: 30_000, account },
-      );
+      const started = await command.start(account);
       if (this.closing.has(id)) throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
-      const exe = stdout.toString().trim();
       const linux = process.platform === "linux";
       const server = spawn(
-        linux ? "nice" : exe,
-        linux ? ["-n", "10", exe, "--lsp", "--stdio"] : ["--lsp", "--stdio"],
+        linux ? "nice" : started.program,
+        linux ? ["-n", "10", started.program, ...started.args] : started.args,
         {
-          cwd: folder,
+          cwd: started.cwd,
           // Nothing of the executor's: its secret above all.
-          env: { ...baseEnv(home), GOMEMLIMIT: "1536MiB" },
+          env: { ...baseEnv(home), ...started.env },
           stdio: ["pipe", "pipe", "pipe"],
           ...(account ? { uid: account.uid, gid: account.gid } : {}),
         },
@@ -1092,10 +1766,189 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       return { server, folder };
     } catch (error) {
       done();
-      throw error instanceof LanguageServerRefusal
-        ? error
-        : new LanguageServerRefusal(CLOSE.failed, "failed");
+      if (error instanceof LanguageServerRefusal) throw error;
+      // The console only gets « failed »: the cause is said here, or nobody can find it.
+      this.logger.error(
+        `The language server of ${id} (${name}) did not start: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw new LanguageServerRefusal(CLOSE.failed, "failed");
     }
+  }
+
+  /**
+   * The project's own linter (`oxlint --lsp`), once its checks installed it in the folder of the
+   * branch: it tells the lint errors of a file and the fixes it offers, as the project's `lint`
+   * script would, with the project's configuration.
+   */
+  private async lintServer(folder: string): Promise<ServerCommand> {
+    const program = join(folder, "node_modules", ".bin", "oxlint");
+    try {
+      await stat(program);
+    } catch {
+      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+    }
+    return { start: async () => ({ program, args: ["--lsp"], cwd: folder, env: {} }) };
+  }
+
+  /**
+   * Installs a branch for the editor, which asked because TypeScript cannot start without its
+   * dependencies, and returns what the editor is told: it is being installed, it failed, or it
+   * has nothing more to install. The same install as the checks make (the user, the store and the
+   * limits of the project's jobs), one job of a project at a time, and never started again over
+   * one that is queued, running, or failed on this commit: a failure waits for the person (`retry`).
+   */
+  private async installForEditor(projectId: string, branch: string, retry: boolean) {
+    const refusal = (code: number, reason: string) => new LanguageServerRefusal(code, reason);
+    const jobs = this.board.list(projectId, branch);
+    if (jobs.some((job) => job.status === "queued" || job.status === "running")) {
+      return refusal(CLOSE.installing, "installing");
+    }
+    // The latest job that tried an install: an install job, whichever step it failed at (a
+    // checkout that fails skips the install, and would otherwise be started again at each
+    // connection), or a job of another kind that got to its install.
+    const installed = jobs.find(
+      (job) =>
+        job.kind === "install" ||
+        job.steps.some(
+          (step) =>
+            step.name === "install" && step.status !== "pending" && step.status !== "skipped",
+        ),
+    );
+    if (installed) {
+      const failed =
+        installed.status === "failed" &&
+        (installed.kind === "install" ||
+          installed.steps.some((step) => step.name === "install" && step.status === "failed"));
+      let head: string | null = null;
+      try {
+        head = await this.locks.read(projectId, async () => {
+          const { repository } = await this.repository(projectId);
+          return repository.head(branch);
+        });
+      } catch {
+        return refusal(CLOSE.notFound, "no_workspace");
+      }
+      if (head === null) return refusal(CLOSE.notFound, "no_workspace");
+      // A commit not read (the checkout failed first) is the head it was started on.
+      if (installed.commit === head || (failed && installed.commit === null)) {
+        // Installed and still no TypeScript (the project has none): another install would not
+        // change that. Failed: the person decides.
+        // Unless the folder was swept since (`sweepInactive`): it has no dependencies again.
+        const swept = await stat(join(this.workFolder(projectId, branch), "node_modules")).then(
+          () => false,
+          () => true,
+        );
+        if (!failed && !swept) return refusal(CLOSE.notInstalled, "not_installed");
+        if (failed && !retry) return refusal(CLOSE.installFailed, "install_failed");
+      }
+    }
+    try {
+      await this.startInstall(projectId, { branch });
+    } catch (error) {
+      if (error instanceof NotFound) return refusal(CLOSE.notFound, "no_workspace");
+      throw error;
+    }
+    return refusal(CLOSE.installing, "installing");
+  }
+
+  /**
+   * Whether a manifest or the lockfile of the branch changed since the commit its last install
+   * went through: its `node_modules` then lack what they ask. False when nothing says what was
+   * installed (the checks of a branch that never got to it), or when the repository cannot say.
+   */
+  private async dependenciesOutdated(projectId: string, branch: string) {
+    const installed = this.board.list(projectId, branch).find(
+      (job) =>
+        // Its install went through, whatever a later step said (a lint that fails is no reason
+        // to install again).
+        job.commit !== null &&
+        job.steps.some((step) => step.name === "install" && step.status === "passed"),
+    );
+    if (!installed?.commit) return false;
+    try {
+      return await this.locks.read(projectId, async () => {
+        const { repository } = await this.repository(projectId);
+        const head = await repository.head(branch);
+        if (head === null || head === installed.commit) return false;
+        const names = await repository.changedNames(installed.commit!, head);
+        return names.some((name) => MANIFESTS.test(name) || name === LOCKFILE);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  /** Marks the dependencies of a branch as used now, for `sweepInactive`. Best effort. */
+  private async touchUse(folder: string) {
+    const now = new Date();
+    await utimes(join(folder, "node_modules"), now, now).catch(() => undefined);
+  }
+
+  /** The project's TypeScript 7, once its checks installed it in the folder of the branch. */
+  private async typescriptServer(folder: string): Promise<ServerCommand> {
+    const locate = join(folder, "node_modules", "@typescript", "native", "lib", "getExePath.js");
+    try {
+      await stat(locate);
+    } catch {
+      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+    }
+    return {
+      start: async (account) => {
+        // The binary of TypeScript 7 for this machine, as its own `tsc` finds it.
+        const { stdout } = await runCommand(
+          process.execPath,
+          ["--input-type=module", "-e", exePathScript(pathToFileURL(locate).href)],
+          { cwd: folder, timeoutMs: 30_000, account },
+        );
+        return {
+          program: stdout.toString().trim(),
+          args: ["--lsp", "--stdio"],
+          cwd: folder,
+          env: { GOMEMLIMIT: "1536MiB" },
+        };
+      },
+    };
+  }
+
+  /**
+   * The language server the kind of `apps/<app>` brings, from the folder of the application once
+   * its checks built it (`run.built`), with the tools of its kind, installed on first need, and
+   * the programs of its virtual environment first on the PATH: Pyright reads the libraries of
+   * the application through the Python it finds there.
+   */
+  private async guestServer(folder: string, app: string): Promise<ServerCommand> {
+    const appFolder = join(folder, "apps", app);
+    const kind = await kindOfFolder(appFolder, this.extensions.read().kinds);
+    if (!kind?.languageServer || !kind.run) {
+      throw new LanguageServerRefusal(CLOSE.notFound, "no_language_server");
+    }
+    try {
+      await stat(join(appFolder, kind.run.built));
+    } catch {
+      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+    }
+    const [program, ...args] = kind.languageServer.command;
+    return {
+      start: async () => {
+        const venv = join(appFolder, ".venv");
+        const tools = await this.toolchains.environment(
+          kind.toolchain ?? [],
+          baseEnv(folder).PATH!,
+        );
+        // The virtual environment comes before the tools: Pyright asks the first python of the
+        // PATH for the packages of the application, and the tool's own python has none of them.
+        const path = [
+          join(venv, process.platform === "win32" ? "Scripts" : "bin"),
+          tools.PATH ?? baseEnv(folder).PATH!,
+        ].join(delimiter);
+        return {
+          program: program!,
+          args,
+          cwd: appFolder,
+          env: { ...tools, PATH: path, VIRTUAL_ENV: venv },
+        };
+      },
+    };
   }
 
   // ---- Dev (ADR 0020, 0021): the applications of a project, run by the executor ----
@@ -1115,13 +1968,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     // Its workspace must be there; its branch is made by the job, after the jobs before it.
     await this.locks.read(projectId, () => this.repository(projectId));
+    const job = newJob(branch, "dev");
     // Under the lock of the store: the ports another deploy gives meanwhile are seen.
     const config = await this.devStore.update(async () => {
       // A project being deleted, or deleted since its workspace was seen, keeps no Dev.
       const gone = new NotFound("This project has no workspace", "no_workspace");
       if (this.closing.has(projectId)) throw gone;
       try {
-        await stat(join(this.home(projectId), "repo.git", "HEAD"));
+        await stat(join(this.repositoryDir(projectId), "HEAD"));
       } catch {
         throw gone;
       }
@@ -1138,18 +1992,61 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           adminKey: app.adminKey,
           port: ports.get(app.id) ?? 0,
         })),
+        variables: input.variables ?? {},
         databasePassword: current?.databasePassword ?? devPassword(),
         valkeyPassword: current?.valkeyPassword ?? devPassword(),
         slot: current?.slot ?? null,
         commit: current?.commit ?? null,
         deployedAt: current?.deployedAt ?? null,
+        owed: { job: job.id },
       };
       await this.devStore.write(projectId, next);
       return next;
     });
-    const job = this.board.add(projectId, newJob(branch, "dev"));
-    void this.locks.run(`${projectId}#work`, () => this.runDeploy(projectId, job, input));
+    this.queueDeploy(projectId, job, input);
     return { apps: config.apps.map(({ id, port }) => ({ id, port })), job };
+  }
+
+  /** A deploy of Dev after the jobs before it, then no longer owed. */
+  private queueDeploy(projectId: string, job: Job, input: Pick<DevInput, "token" | "anyway">) {
+    this.board.add(projectId, job);
+    void this.locks.run(`${projectId}#work`, async () => {
+      await this.runDeploy(projectId, job, input);
+      await this.settleDeploy(projectId, job);
+    });
+  }
+
+  /** Forgets that a deploy is owed once its job ends, unless the executor's stop ended it. */
+  private async settleDeploy(projectId: string, job: Job) {
+    if (this.stopping) return;
+    try {
+      await this.devStore.update(async () => {
+        const config = await this.devStore.read(projectId);
+        if (config?.owed?.job !== job.id) return;
+        await this.devStore.write(projectId, { ...config, owed: undefined });
+      });
+    } catch (error) {
+      this.logger.warn(`The deploy of ${projectId} not settled: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * At the start of the executor, makes again the deploy a restart interrupted: the commit it was
+   * asked for would otherwise wait for someone to see it, Dev running the one before.
+   */
+  private async resumeDeploy(projectId: string, config: DevConfig) {
+    if (!config.owed || config.owed.resumed) return;
+    const job = newJob(config.branch, "dev");
+    try {
+      await this.devStore.update(() =>
+        this.devStore.write(projectId, { ...config, owed: { job: job.id, resumed: true } }),
+      );
+    } catch (error) {
+      this.logger.warn(`The deploy of ${projectId} not made again: ${(error as Error).message}`);
+      return;
+    }
+    // Without the token of the remote: the branch of a deploy that was running is there.
+    this.queueDeploy(projectId, job, {});
   }
 
   /** The Dev of a project: its branch, its commit, and how each application runs. */
@@ -1226,7 +2123,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async teardownDev(projectId: string) {
     await this.stopDevApps(projectId);
     if (this.devBackends.available) await this.devBackends.drop(projectUser(projectId));
-    await rm(join(this.home(projectId), "dev"), { recursive: true, force: true });
+    await this.removeInProject(projectId, [join(this.home(projectId), "dev")]);
   }
 
   /**
@@ -1436,8 +2333,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const folder = join(this.home(projectId), "dev", previous);
     const apps: DevConfig["apps"] = [];
     for (const app of back.apps) {
+      const at = join(folder, "apps", app.id);
       try {
-        await access(join(folder, "apps", app.id, "dist", "main.js"));
+        const run = await runOf(at, this.extensions.read().kinds);
+        if (!run) continue;
+        await access(join(at, run.built));
         apps.push(app);
       } catch {
         // An application this deploy added: the version before has none.
@@ -1451,8 +2351,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * Applies the migrations of a project's Dev with the `dist/migrate.js` of the first application
-   * built that has one (generated APIs since 2026-12-14; they share the migrations of @repo/db),
+   * Applies the migrations of a project's Dev with the migration of the first application built
+   * whose kind has one and that has its file (`dist/migrate.js` of the generated APIs since
+   * 2026-12-14; they share the migrations of @repo/db),
    * as the project's user, before the version running stops. The step shows what Postgres said,
    * and a migration that fails stops nothing: the application used to migrate as it started, and
    * stopped at each start without a word, Dev down (test of 2026-12-14, J33). Without one, the
@@ -1460,16 +2361,21 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   private async migrateDev(projectId: string, folder: string, config: DevConfig, live?: Live) {
     let app: DevConfig["apps"][number] | undefined;
+    let migrate: NonNullable<AppRun["migrate"]> | undefined;
     for (const candidate of config.apps) {
+      const at = join(folder, "apps", candidate.id);
       try {
-        await access(join(folder, "apps", candidate.id, "dist", "migrate.js"));
+        const run = await runOf(at, this.extensions.read().kinds);
+        if (!run?.migrate) continue;
+        await access(join(at, run.migrate.requires));
         app = candidate;
+        migrate = run.migrate;
         break;
       } catch {
         // Built without it: an older project, or not an API.
       }
     }
-    if (!app) {
+    if (!app || !migrate) {
       return {
         exitCode: 0,
         output: "No dist/migrate.js: the applications migrate as they start\n",
@@ -1478,32 +2384,27 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const home = this.home(projectId);
     const account = await this.isolation.account(projectId, home);
     const linux = process.platform === "linux";
-    // The executor's own Node, as for the applications.
-    const node = [process.execPath, "dist/migrate.js"];
-    const { stdout, stderr, exitCode } = await runCommand(
-      linux ? "nice" : process.execPath,
-      linux ? ["-n", "10", ...node] : node.slice(1),
-      {
-        cwd: join(folder, "apps", app.id),
-        timeoutMs: this.env.JOB_STEP_TIMEOUT_MS,
-        account,
-        accept: () => true,
-        signal: this.abortSignal(projectId),
-        ...(live ? { onOutput: live } : {}),
-        env: {
-          HOME: home,
-          NODE_ENV: "production",
-          DATABASE_URL: this.devBackends.databaseUrlFor(
-            projectUser(projectId),
-            config.databasePassword,
-          ),
-          NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
-        },
+    const command = spawnOf(migrate.command, linux);
+    const { stdout, stderr, exitCode } = await runCommand(command.command, command.args, {
+      cwd: join(folder, "apps", app.id),
+      timeoutMs: this.env.JOB_STEP_TIMEOUT_MS,
+      account,
+      accept: () => true,
+      signal: this.abortSignal(projectId),
+      ...(live ? { onOutput: live } : {}),
+      env: {
+        HOME: home,
+        NODE_ENV: "production",
+        DATABASE_URL: this.devBackends.databaseUrlFor(
+          projectUser(projectId),
+          config.databasePassword,
+        ),
+        NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
       },
-    );
+    });
     return {
       exitCode,
-      output: tail(`${app.id}: dist/migrate.js\n${stdout.toString()}${stderr}`),
+      output: tail(`${app.id}: ${migrate.requires}\n${stdout.toString()}${stderr}`),
     };
   }
 
@@ -1521,9 +2422,36 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const folder = join(home, "dev", config.slot);
     const linux = process.platform === "linux";
     const apps = new Map<string, DevProcess>();
+    const generated = await this.generatedSecrets(folder);
+    // Installed by the build, unless removed since: then Dev starts without, and says so.
+    const tools = await this.toolEnv(folder).catch((error: Error) => {
+      this.logger.warn(`The tools of the Dev of ${projectId} are missing: ${error.message}`);
+      return {};
+    });
+    // How they call each other (ADR 0033): each at the address of the others, with the secret they
+    // share. That secret comes from the key of the environment, which every API of Dev holds
+    // already: no secret more to keep, and it changes with the key. The key cannot be read back
+    // from it, so an application given only the secret could not open the admin API.
+    const addresses = Object.fromEntries(
+      config.apps.map((app) => [appUrlVariable(app.id), `http://127.0.0.1:${app.port}`]),
+    );
     for (const app of config.apps) {
       const env = {
+        // What was given comes first: everything the tool sets after it wins (ADR 0084).
+        ...config.variables,
         ...baseEnv(home),
+        // The secrets of the modules next: none of them is a variable the tool sets further down.
+        ...Object.fromEntries(
+          generated
+            .filter((secret) => secret.apps.includes(app.id))
+            .map((secret) => [secret.name, devSecretOf(app.adminKey, secret.name, secret.bytes)]),
+        ),
+        ...addresses,
+        APPS_SECRET: appsSecretOf(app.adminKey),
+        // Without it the routes marked `access: key` refuse every call. Its callers in Dev are the
+        // test mode, which the app itself gives it to: no person needs to read it.
+        API_KEY: apiKeyOf(app.adminKey, app.id),
+        ...tools,
         NODE_ENV: "production",
         PORT: String(app.port),
         LOG_LEVEL: "info",
@@ -1539,14 +2467,23 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         ...(config.commit === null ? {} : { APP_COMMIT: config.commit }),
         NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
       };
-      // The executor's own Node: the version of the tool, which the projects ask for too.
-      const node = [process.execPath, "dist/main.js"];
+      const cwd = join(folder, "apps", app.id);
+      const run = await runOf(cwd, this.extensions.read().kinds);
+      if (!run) {
+        // Its extension removed since the deploy asked for it: waitForDev says it did not start.
+        this.logger.warn(`The Dev application ${app.id} of ${projectId} is of no kind installed`);
+        continue;
+      }
+      const { command, args } = spawnOf(run.start, linux);
       const running = new DevProcess({
-        command: linux ? "nice" : process.execPath,
-        args: linux ? ["-n", "10", ...node] : node.slice(1),
-        cwd: join(folder, "apps", app.id),
+        command,
+        args,
+        cwd,
         env,
         account,
+        maxMemory: DEV_MEMORY,
+        // A synchronous loop in a workflow freezes the process: only the executor can end that.
+        healthUrl: `http://127.0.0.1:${app.port}/health`,
         // A line in the logs of the tool at each stop, so that one is seen there too and not only
         // in the console's « Journaux » (first pass of the staging test of 2026-12-13). Without
         // what the application wrote: that is the project's data, kept out of these logs.
@@ -1559,6 +2496,37 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       running.start();
     }
     this.devApps.set(projectId, apps);
+  }
+
+  /**
+   * The secrets the extensions of a checkout ask to generate (`generate` in their manifest), which
+   * nothing else gives Dev: the repository never holds them (ADR 0051). The lock of a project made
+   * before it kept the length takes it from the manifest the tool imported.
+   */
+  private async generatedSecrets(folder: string) {
+    let lock: Lock;
+    try {
+      const current = existsSync(join(folder, LOCK_FILE)) ? LOCK_FILE : OLD_LOCK_FILE;
+      lock = readLock(await readText(join(folder, current), "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        // Not its message, which may quote the file.
+        this.logger.warn(`The extensions of ${folder} cannot be read: no secret made for them`);
+      }
+      return [];
+    }
+    const { extensions } = this.extensions.read();
+    return Object.values(lock.extensions).flatMap((locked) => {
+      const manifest = extensions.find(({ extension }) => extension.id === locked.id)?.extension;
+      return locked.env.flatMap(({ name, secret, generate }) => {
+        const bytes = generate ?? (manifest && generatedBytes(manifest, name));
+        // The lengths a manifest may ask: the lock is a file of the project, and any other
+        // would fail the start, the applications already stopped.
+        return secret && bytes && bytes >= 16 && bytes <= 128
+          ? [{ name, bytes, apps: locked.apps }]
+          : [];
+      });
+    });
   }
 
   private async stopDevApps(projectId: string) {
@@ -1580,10 +2548,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const app of config.apps) {
       const url = `http://127.0.0.1:${app.port}/health`;
       const running = this.devApps.get(projectId)?.get(app.id);
+      if (!running) {
+        failed = true;
+        lines.push(`${app.id}: not started, its kind is not installed: import its extension`);
+        continue;
+      }
       let ok = false;
       let stopping = false;
       while (!ok && Date.now() < until && !this.closing.has(projectId)) {
-        if ((running?.current.restarts ?? 0) >= START_STOPS) {
+        if (running.current.restarts >= START_STOPS) {
           stopping = true;
           break;
         }
@@ -1598,7 +2571,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         lines.push(`${app.id}: port ${app.port}, answers`);
       } else {
         failed = true;
-        const output = running?.current.output ?? "";
+        const output = running.current.output;
         const why = stopping
           ? `stopped ${START_STOPS} times before it answered /health`
           : "does not answer /health";
@@ -1746,13 +2719,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         const { repository } = await this.repository(projectId);
         // Made again meanwhile: the folders are its own.
         if (await repository.head(branch)) return;
-        for (const folder of [
-          this.workFolder(projectId, branch),
-          this.draftsFolder(projectId, branch),
-        ]) {
-          await rm(folder, { recursive: true, force: true });
-          await rm(indexFile(folder), { force: true });
-        }
+        const folders = [this.workFolder(projectId, branch), this.draftsFolder(projectId, branch)];
+        await this.removeInProject(
+          projectId,
+          folders.flatMap((folder) => [folder, indexFile(folder)]),
+        );
+        await this.pruneStore(projectId);
       })
       .catch((error: unknown) =>
         this.logger.warn(
@@ -1873,6 +2845,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * When each version of the workflow `slug` started on the branch, and why (ADR 0022,
    * « v4 · abc1234 »): read in the history of its file, as far as the index reads it.
    */
+  /** When the commits were made: `{ dates: { <full sha>: <ISO date> } }`. */
+  async commitDates(projectId: string, shas: string[]) {
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return { dates: await repository.commitDates(shas) };
+    });
+  }
+
   async versionHistory(projectId: string, branch: string, slug: string) {
     const index = await this.index(projectId, branch);
     const workflow = index.elements.find(
@@ -2001,6 +2981,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
+  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return repository.mergeTexts(input);
+    });
+  }
+
   /**
    * What merging a branch into another would do and bring (ADR 0029), each migration the target
    * lacks with what it may do to the rows there, as said at its commit. Given its commits, what it
@@ -2119,6 +3106,24 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
+  /** Keeps what the tool adds to a branch, for the next update of its code to start from. */
+  recordToolAdditions(
+    projectId: string,
+    input: ToolMarks & {
+      branch: string;
+      files: ToolAddition[];
+      author: { name: string; email: string };
+    },
+  ) {
+    return this.locks.run(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.recordToolAdditions(
+        { ...input, branch: branchName(input.branch) },
+        MAX_FILE_BYTES,
+      );
+    });
+  }
+
   /** What bringing it up to date would do: the files it changes, and those in conflict. */
   prepareToolCode(projectId: string, input: ToolCodeInput) {
     return this.locks.read(projectId, async () => {
@@ -2163,11 +3168,37 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
+  /** Whether the remote answers with this token, without the lock: it changes nothing. */
+  async checkRemote(projectId: string, token: string | undefined) {
+    const { repository } = await this.repository(projectId);
+    if ((await repository.remoteUrl()) === null) {
+      throw new Conflict("This project has no remote repository", "no_remote");
+    }
+    await repository.checkRemote(this.auth(token));
+  }
+
+  /**
+   * The commits the remote has that the project does not, by branch, without the lock: it moves no
+   * branch, it only reads the remote into refs of its own.
+   */
+  async remoteAhead(projectId: string, token: string | undefined) {
+    const { repository } = await this.repository(projectId);
+    if ((await repository.remoteUrl()) === null) {
+      throw new Conflict("This project has no remote repository", "no_remote");
+    }
+    return { branches: await repository.remoteAhead(this.auth(token)) };
+  }
+
   /**
    * Links a remote to a project that had none: the remote must be empty, and gets every branch. It
    * is the project's once it has them, as a page may read the project meanwhile.
    */
-  async linkRemote(projectId: string, remote: RemoteInput) {
+  async linkRemote(
+    projectId: string,
+    remote: RemoteInput & {
+      commit?: Pick<CommitInput, "message" | "author" | "changes"> | undefined;
+    },
+  ) {
     const url = this.remoteUrl(remote.url);
     return this.locks.run(projectId, async () => {
       const { repository } = await this.repository(projectId);
@@ -2178,8 +3209,30 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       if (!(await repository.remoteIsEmpty(url, auth))) {
         throw new Conflict("The remote repository is not empty", "remote_not_empty");
       }
-      await repository.pushAll(url, auth);
+      let added: { branch: string; commit: string; parent: string | null } | undefined;
+      if (remote.commit) {
+        const branch = await repository.defaultBranch();
+        const parent = await repository.head(branch);
+        added = await repository.commit({ ...remote.commit, branch, parent });
+      }
+      try {
+        await repository.pushAll(url, auth);
+      } catch (error) {
+        // Refused: the commit would stay, and be refused again with the box unticked.
+        if (added) await repository.takeBack(added);
+        throw error;
+      }
       await repository.setRemote(url);
+      return this.summary(repository);
+    });
+  }
+
+  /** Unlinks the remote: the branches stay as they are here, and nothing changes there. */
+  async unlinkRemote(projectId: string) {
+    return this.locks.run(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      // Gone already is done: the API may ask again after an answer it did not get.
+      if ((await repository.remoteUrl()) !== null) await repository.removeRemote();
       return this.summary(repository);
     });
   }
@@ -2204,3 +3257,28 @@ function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
     truncated,
   };
 }
+
+/** The variable that gives the address of an application: `billing-api` → `APP_URL_BILLING_API`. */
+export const appUrlVariable = (id: string) => `APP_URL_${id.toUpperCase().replaceAll("-", "_")}`;
+
+/** The secret the applications of Dev share to call each other, from the key of the environment. */
+export const appsSecretOf = (adminKey: string) =>
+  createHmac("sha256", adminKey).update("neithly-studio:apps-secret:v1").digest("hex");
+
+/**
+ * The key of the routes of an application of Dev marked `access: key` (`API_KEY`, ADR 0041): made
+ * from the admin key like the secret above, so that no value more is stored (ADR 0019), and one per
+ * application.
+ */
+export const apiKeyOf = (adminKey: string, appId: string) =>
+  createHmac("sha256", adminKey).update(`neithly-studio:api-key:v1:${appId}`).digest("hex");
+
+/**
+ * The value Dev gives a secret an extension asks to generate, `bytes` of it in hexadecimal. Made
+ * from the admin key, so it stays the same from one start to the next (tokens signed with it stay
+ * good) without being stored (ADR 0019), and is the same in every application.
+ */
+export const devSecretOf = (adminKey: string, name: string, bytes: number) =>
+  Buffer.from(
+    hkdfSync("sha256", adminKey, "", `neithly-studio:generated:v1:${name}`, bytes),
+  ).toString("hex");

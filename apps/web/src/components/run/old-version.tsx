@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { textLink } from "#src/components/ui/text-link";
 import { versionsHelpLink } from "#src/lib/links";
-import { isFinal } from "#src/lib/runs";
+import { isFinal } from "#src/lib/runs/runs";
 
 /**
  * On the page of a run of an older version than its workflow's current one (ADR 0022): that it

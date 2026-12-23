@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+
+import { type Plan, planKey, planSchema, problemsOfPlan } from "./plan";
+
+/** The plan of Basic Auth with sign-up and tokens (ADR 0051), valid, that the tests change. */
+const basicAuth: Plan = {
+  plan: 1,
+  settings: { registration: true, session: "token" },
+  operations: [
+    {
+      op: "files",
+      paths: [
+        "src/users.table.ts",
+        "src/basic.provider.ts",
+        "src/login.route.ts",
+        "src/create-user.node.ts",
+        "src/password.ts",
+        "src/guard.hook.ts",
+      ],
+    },
+    { op: "dependency", catalog: { "@node-rs/argon2": "^2.0.2" } },
+    { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
+    { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
+    { op: "provider", kind: "auth", name: "basic", file: "src/basic.provider.ts" },
+    { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+    { op: "node", file: "src/create-user.node.ts", category: "auth" },
+    { op: "hook", at: "nestjs.imports@1", file: "src/guard.hook.ts", order: "first" },
+  ],
+};
+
+const withOperation = (operation: unknown) => ({
+  ...basicAuth,
+  operations: [...basicAuth.operations, operation],
+});
+
+describe("the plan of an extension", () => {
+  it("is read when its shape is right, and has no problem", () => {
+    const plan = planSchema.parse(basicAuth);
+    expect(problemsOfPlan(plan, "basic-auth")).toEqual([]);
+  });
+
+  it("refuses an unknown operation, another version, and a path out of the package", () => {
+    for (const plan of [
+      withOperation({ op: "script", run: "rm -rf /" }),
+      { ...basicAuth, plan: 2 },
+      withOperation({ op: "files", paths: ["../apps/api/src/main.ts"] }),
+      withOperation({ op: "files", paths: ["/etc/passwd"] }),
+      withOperation({ op: "files", paths: ["src\\..\\x.ts"] }),
+      withOperation({ op: "files", paths: ["./src/x.ts"] }),
+      withOperation({ op: "hook", at: "anywhere", file: "src/guard.hook.ts" }),
+      withOperation({ op: "hook", at: "nestjs.imports@1", file: "../guard.hook.ts" }),
+      // As ADR 0051 wrote it, which nothing ever applied.
+      withOperation({ op: "hook", at: "nestjs.imports@1", import: "X", from: "@repo/basic-auth" }),
+    ]) {
+      expect(planSchema.safeParse(plan).success).toBe(false);
+    }
+  });
+
+  it("says a name without the prefix of the extension, a file it does not copy or of the wrong suffix", () => {
+    const plan = planSchema.parse(
+      withOperation({ op: "table", name: "users", file: "src/password.ts" }),
+    );
+    expect(problemsOfPlan(plan, "basic-auth")).toEqual([
+      "operations.8.file: a table is in a file ending .table.ts",
+      "operations.8.name: a table of the extension starts with basic_auth_",
+    ]);
+    const env = planSchema.parse(withOperation({ op: "env", name: "SECRET" }));
+    expect(problemsOfPlan(env, "basic-auth")).toEqual([
+      "operations.8.name: a variable of the extension starts with BASIC_AUTH_",
+    ]);
+    const missing = planSchema.parse(withOperation({ op: "workflow", file: "src/x.workflow.ts" }));
+    expect(problemsOfPlan(missing, "basic-auth")).toEqual([
+      "operations.8.file: src/x.workflow.ts is not among the files the plan copies",
+    ]);
+  });
+
+  it("says a hook in a file that is not one, and a route or table there twice", () => {
+    const other = planSchema.parse(
+      withOperation({ op: "hook", at: "nestjs.imports@1", file: "src/password.ts" }),
+    );
+    expect(problemsOfPlan(other, "basic-auth")).toEqual([
+      "operations.8.file: a hook is in a file ending .hook.ts",
+    ]);
+    const twice = planSchema.parse(
+      withOperation({
+        op: "route",
+        method: "POST",
+        path: "/auth/login",
+        file: "src/login.route.ts",
+      }),
+    );
+    expect(problemsOfPlan(twice, "basic-auth")).toEqual([
+      "The route POST /auth/login is there twice",
+    ]);
+  });
+});
+
+describe("the key of a plan", () => {
+  it("is the same whatever the order of the settings, and default without any", () => {
+    expect(planKey({ session: "token", registration: true })).toBe(
+      "registration=true,session=token",
+    );
+    expect(planKey({ registration: true, session: "token" })).toBe(
+      "registration=true,session=token",
+    );
+    expect(planKey({})).toBe("default");
+  });
+});

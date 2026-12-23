@@ -1,7 +1,8 @@
 # 0024. The data of a project, read and written through its admin API
 
 Date: 8 December 2026. Status: accepted (batch 9 of the big test, board F-base-de-donnees). Adds
-revisions 6, 7 and 15 of the admin API (`docs/nocode/design.md`, section 7, stage 10).
+revisions 6, 7 and 15 of the admin API (`docs/nocode/design.md`, section 7, stage 10). ADR 0069 makes one exception to its
+read-only environments: the role of a person, and whether they are blocked.
 
 ## Context
 
@@ -63,7 +64,8 @@ deletion without a count, and adding in batch says to generate the project again
 
 ### Who can write
 
-- **In the project:** writing is open in development, and closed in production, unless
+- **In the project:** writing is open in development, and closed in production or while `NODE_ENV` is
+  unset (ADR 0020, revision of 23 December 2026), unless
   `ADMIN_DATA_WRITES=on` opens it (`off` closes it everywhere). Closed, it answers 403. The executor
   opens it for Dev, which runs in production mode.
 - **In the tool:** a protected environment is read only ("Read only: protected environment"), even
@@ -79,3 +81,33 @@ and come with stage 10 of the roadmap.
 - The admin key of an environment where writing is open writes its data: keep it like a password of
   the database.
 - A project of revision 5 or less has no Data or Schema tabs: the page says to update it.
+
+## Update, 21 December 2026 (interface feedback, lot 2)
+
+- **The Engine tab is gone.** The owner found it useless: the Database page has two tabs, Data and
+  Schema. The dashboard keeps its health band (an outbox that waits, late wake-ups), and the admin
+  API route that reads the engine stays for other readers; no screen draws it for now. An address
+  with `?tab=engine` opens Data.
+- The table is changed from "All tables", not from a list over the rows; the heading of the rows
+  names it. A table an extension brought wears that extension's tag (`ExtensionTag`), read from the
+  extensions of the branch the environment follows.
+- **Private columns (revision 23, `tables.private`).** The code marks a column with
+  `privateColumn(text().notNull())`, a function around the builder (a builder takes no method, and
+  `private` is a reserved word). The admin API says `private: true` on it; the console starts it
+  hidden (the column layout's default), and its panel of the columns shows it. The
+  project's admin API gives every value under its key; since 23 December 2026 the tool withholds
+  them from its readers, with any sort or filter on such a column. The drawer of a
+  related row leaves private columns out. The element index reads `privateColumn(…)` as the column
+  it wraps, and the edits of the form work inside the call.
+- **Grouped filters (revision 24, `rows.groups`).** An item of the `filter` list is a filter or a
+  group, `{ "any": [...] }` (a row meets one) or `{ "all": [...] }` (all), as the condition of an If
+  is built; the list itself is an `all`. At most 5 levels (the 4 of the conditions of an If, and one for a list joined by "or"), 20 items a group. Additive: a list of
+  plain filters is read as ever, and the platform asks for `rows.groups` only when a request holds a
+  group (an older project is said to need regenerating, as for `in`). The console draws them with
+  the blocks of the condition of an If; the address and the saved views keep the same list, and a
+  filter with no value yet asks of nothing.
+- **The access of a person (revision 26, `people`).** `PATCH /admin/v1/people` changes `role` and
+  `blocked` in `auth_users`, whatever `ADMIN_DATA_WRITES` and on a protected environment too: ADR
+  0069 says why, and who may.
+- A value that points at a row opens it in a drawer (read only, stackable, with "back"), where it
+  used to jump to the rows of the other table; "Open the table" keeps that way.

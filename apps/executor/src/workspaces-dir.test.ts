@@ -22,12 +22,22 @@ describe("where the projects live", () => {
   it("is a folder of the user's by default, out of any repository, as /data in the image", () => {
     // Not in AppData: Windows gives what a packaged app starts a folder of that app's there.
     expect(defaultWorkspacesDir("C:\\Users\\me")).toBe(
-      join("C:\\Users\\me", ".nocode-platform", "workspaces"),
+      join("C:\\Users\\me", ".neithly-studio", "workspaces"),
     );
     expect(defaultWorkspacesDir("/home/me")).toBe(
-      join("/home/me", ".nocode-platform", "workspaces"),
+      join("/home/me", ".neithly-studio", "workspaces"),
     );
-    expect(defaultWorkspacesDir()).toBe(join(homedir(), ".nocode-platform", "workspaces"));
+    expect(defaultWorkspacesDir()).toBe(join(homedir(), ".neithly-studio", "workspaces"));
+  });
+
+  it("stays the folder of before the rename where only that one exists", async () => {
+    const home = await mkdtemp(join(tmpdir(), "home-"));
+    const OLD_home = join(home, ".nocode-platform");
+    await mkdir(OLD_home);
+    expect(defaultWorkspacesDir(home)).toBe(join(OLD_home, "workspaces"));
+    await mkdir(join(home, ".neithly-studio"));
+    expect(defaultWorkspacesDir(home)).toBe(join(home, ".neithly-studio", "workspaces"));
+    await rm(home, { recursive: true, force: true });
   });
 
   it("is that folder when WORKSPACES_DIR says nothing, and what it says otherwise", () => {

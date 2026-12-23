@@ -2,8 +2,13 @@ import "./styles.css";
 import type { AdminApp } from "@repo/schemas";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { userEvent } from "vitest/browser";
 
-import { getListProjectsQueryKey, getReadEnvironmentPlanQueryKey } from "#src/api/generated/api";
+import {
+  getListProjectsQueryKey,
+  getReadDevQueryKey,
+  getReadEnvironmentPlanQueryKey,
+} from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type {
   AdminMeta,
@@ -15,8 +20,8 @@ import type {
 import { forgetLocal } from "#src/lib/local/relay";
 import { POLL_MS } from "#src/lib/polling";
 import { PREFERENCES_KEY } from "#src/lib/preferences";
-import { PROBLEM } from "#src/lib/runs";
-import { testFailure } from "#src/lib/test-mode";
+import { PROBLEM } from "#src/lib/runs/runs";
+import { testFailure } from "#src/lib/runs/test-mode";
 import {
   engine,
   LOCAL,
@@ -28,7 +33,7 @@ import {
   run,
   workflows,
 } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
 const KEY = "a-local-admin-key-of-forty-characters-xx";
 const ADMIN = "http://localhost:3000/admin/v1";
@@ -41,7 +46,14 @@ const boutique: Project = {
       ? {
           ...environment,
           readByBrowser: true,
-          deployments: [{ applicationId: MAIN_API, url: "http://localhost:3000", keySetAt: null }],
+          deployments: [
+            {
+              applicationId: MAIN_API,
+              url: "http://localhost:3000",
+              connected: true,
+              keySetAt: null,
+            },
+          ],
         }
       : environment,
   ),
@@ -116,6 +128,7 @@ const withDev: Project = {
         {
           applicationId: MAIN_API,
           url: "http://127.0.0.1:41000",
+          connected: true,
           keySetAt: "2026-11-10T09:02:00.000Z",
         },
       ],
@@ -337,7 +350,7 @@ describe("the test mode of the editor", () => {
   // Production has none: a visit to it turned the test mode to it, which then said so (first pass
   // of the staging test of 2026-12-13). The test mode keeps the environment tested last.
   it("keeps the environment tested last while the console shows Production, which has none", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     lastVisited("production", "local");
     const screen = await renderApp(page, { keepPreferences: true });
     await expect.element(screen.getByText("Mode test · Local")).toBeVisible();
@@ -349,15 +362,36 @@ describe("the test mode of the editor", () => {
       .toBe(true);
   });
 
-  it("sends to the dashboard of Local to link it, until this browser has its key", async () => {
+  it("widens the panel to launch and inspect by its edge, and keeps that width (#476)", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    const panel = screen.getByRole("complementary", { name: "Lancer et inspecter" });
+    await expect.element(panel).toBeVisible();
+    const width = () => panel.element().parentElement!.getBoundingClientRect().width;
+    const own = width();
+
+    screen.getByRole("separator", { name: "Largeur du panneau" }).element().focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.poll(() => Math.abs(width() - own - 16)).toBeLessThanOrEqual(1);
+    await screen.unmount();
+
+    const next = await renderApp(page, { keepPreferences: true });
+    const again = next.getByRole("complementary", { name: "Lancer et inspecter" });
+    await expect.element(again).toBeVisible();
+    expect(
+      Math.abs(again.element().parentElement!.getBoundingClientRect().width - own - 16),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("sends to the dashboard of Local to start it, until this page has its key", async () => {
     const screen = await renderApp(page);
     await expect
-      .element(screen.getByRole("link", { name: "Relier votre projet local" }))
+      .element(screen.getByRole("link", { name: "Démarrer votre projet local" }))
       .toBeVisible();
   });
 
   it("says, centred, that the test mode of Local is not open when Local runs without it", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/meta`, () => HttpResponse.json({ ...localMeta, test: false })));
     const screen = await renderApp(page);
     await expect
@@ -368,7 +402,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("emits the event of a workflow, from the payload of its last emission, and says it sent it", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     // Local answers: the state of the project says so, in the header.
     await expect
@@ -379,7 +413,7 @@ describe("the test mode of the editor", () => {
       )
       .toBeVisible();
 
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect
       .element(field)
       .toHaveValue(JSON.stringify({ order_id: "o-1", quantity: 3 }, null, 2));
@@ -389,16 +423,18 @@ describe("the test mode of the editor", () => {
     await expect
       .poll(() => asked.find((call) => call.path === "events" && call.method === "POST")?.body)
       .toEqual({ event: "order.created", payload: { order_id: "o-2", quantity: 1 } });
+    // The runs are shown first in the dock; the events are one tab away.
+    await screen.getByRole("tab", { name: /^Événements/ }).click();
     await expect.element(screen.getByRole("cell", { name: "envoyé par vous" })).toBeVisible();
     expect(toTool).toEqual([]);
   });
 
   it("shows the payload of the first emission once it comes, and says so only then", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     emissions = [];
     const clock = pollingClock();
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect.element(field).toHaveValue("{}");
     await expect
       .element(field)
@@ -426,10 +462,10 @@ describe("the test mode of the editor", () => {
   });
 
   it("emits the payload of the last emission as the field shows it, null included", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     emissions = [emission("0198f0b2-0000-7000-8000-0000000000e1", 1, null)];
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect.element(field).toHaveValue("null");
     await expect
       .element(field)
@@ -442,9 +478,9 @@ describe("the test mode of the editor", () => {
   });
 
   it("keeps nothing typed for the event of a workflow once Local starts it otherwise", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await screen.getByLabelText("Contenu de order.created").fill('{ "order_id": "o-2" }');
+    await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-2" }');
 
     served = {
       ...app,
@@ -468,17 +504,38 @@ describe("the test mode of the editor", () => {
     expect(toTool).toEqual([]);
   });
 
+  it("keeps the runs, the events and the logs in one block, and sizes it from its edge", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    const tools = screen.getByRole("region", { name: "Outils du mode test" });
+
+    await expect.element(tools.getByRole("tab", { name: /^Runs/ })).toBeVisible();
+    await expect.element(tools.getByRole("tab", { name: /^Événements/ })).toBeVisible();
+    await expect.element(tools.getByRole("tab", { name: "Journaux" })).toBeVisible();
+    await expect.element(tools.getByRole("navigation", { name: "Derniers runs" })).toBeVisible();
+
+    const edge = tools.getByRole("separator", { name: "Hauteur des outils" });
+    edge.element().focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect
+      .poll(() => Number(edge.element().getAttribute("aria-valuenow")))
+      .toBeGreaterThan(224);
+    edge.element().dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await expect.element(edge).toHaveAttribute("aria-valuenow", "224");
+  });
+
   it("says the emissions of Local could not be read, when it answers something else", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/test/events`, () => HttpResponse.json({ nothing: true })));
     const screen = await renderApp(page);
+    await screen.getByRole("tab", { name: /^Événements/ }).click();
     await expect
       .element(screen.getByText("Les émissions de Local n'ont pas pu se lire."))
       .toBeVisible();
   });
 
   it("follows no redirect of Local, which could take the key elsewhere, and says so", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const elsewhere: string[] = [];
     worker.use(
       http.post(
@@ -504,7 +561,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says the runs of Local could not be read, never that it has none", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/runs`, () => HttpResponse.error()));
     const screen = await renderApp(page);
     const recent = screen.getByRole("navigation", { name: "Derniers runs" });
@@ -513,7 +570,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says the runs of Local load while they do, never that it has none", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     // Held until the test ends: a read left pending would keep the worker from stopping.
     let release = () => {};
     const held = new Promise<void>((resolve) => {
@@ -534,7 +591,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("keeps the runs of Local when a later read fails, and says they are shown as they were", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const clock = pollingClock();
     const screen = await renderApp(page);
     const recent = screen.getByRole("navigation", { name: "Derniers runs" });
@@ -549,9 +606,9 @@ describe("the test mode of the editor", () => {
   });
 
   it("refuses JSON that is none before it sends anything", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await field.fill("{ order_id: ");
     await expect.element(screen.getByText(/Ce n'est pas du JSON/)).toBeVisible();
     await expect
@@ -562,9 +619,9 @@ describe("the test mode of the editor", () => {
   // « Ce n'est pas du JSON : Expected property name or '}' in JSON at position 2 (line 1 column
   // 3) », half in English (test of 2026-12-13).
   it("says where typed JSON stops being JSON, in French", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await field.fill("{ order_id: ");
     await expect
       .element(
@@ -579,7 +636,7 @@ describe("the test mode of the editor", () => {
 
   // A workflow run in its request left no run, and nothing said so (test of 2026-12-13).
   it("says a workflow that answers in its request leaves no run, and an answer with no body", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(
       http.get(`${ADMIN}/runs`, () => HttpResponse.json({ runs: [], next: null })),
       http.post(`${ADMIN}/test/request`, () =>
@@ -590,7 +647,7 @@ describe("the test mode of the editor", () => {
     await expect
       .element(screen.getByText(/Un workflow qui répond dans la requête n'en laisse pas/))
       .toBeVisible();
-    await screen.getByLabelText("Workflow").selectOptions("create-order");
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
       .element(screen.getByText(/il ne laisse pas de run, seule sa réponse s'affiche ici/))
       .toBeVisible();
@@ -603,7 +660,7 @@ describe("the test mode of the editor", () => {
   // 499 reads of the runs and the emissions in a few minutes, the tab only open (test of
   // 2026-12-13).
   it("reads the runs at the pace of a run only while one moves", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     let reads = 0;
     let moving = false;
     worker.use(
@@ -635,9 +692,9 @@ describe("the test mode of the editor", () => {
   });
 
   it("sends a request to the route of a workflow, with the example of its OpenAPI, and shows the answer", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await screen.getByLabelText("Workflow").selectOptions("create-order");
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
       .element(screen.getByLabelText("Corps (JSON)"))
       .toHaveValue(JSON.stringify({ quantity: 2 }, null, 2));
@@ -649,12 +706,152 @@ describe("the test mode of the editor", () => {
     await expect.element(screen.getByText("HTTP 201")).toBeVisible();
   });
 
+  it("sends the headers added to a request, and none for a row left empty", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+    const add = screen.getByRole("button", { name: "Ajouter un en-tête" });
+    await add.click();
+    await add.click();
+    await screen.getByLabelText("Nom de l'en-tête 1").fill("Authorization");
+    await screen.getByLabelText("Valeur de l'en-tête 1").fill("Bearer abc");
+    await screen.getByLabelText("Nom de l'en-tête 2").fill("Not a name");
+    await expect.element(screen.getByRole("button", { name: "Envoyer la requête" })).toBeDisabled();
+    await screen.getByRole("button", { name: "Retirer l'en-tête 2" }).click();
+    await add.click();
+    await screen.getByRole("button", { name: "Envoyer la requête" }).click();
+
+    await expect
+      .poll(() => asked.find((call) => call.path === "request")?.body)
+      .toMatchObject({ headers: { Authorization: "Bearer abc" } });
+  });
+
+  // The app dropped it without a word: the request left without what was typed.
+  it("refuses a header the request sets itself, and says why", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+    await screen.getByRole("button", { name: "Ajouter un en-tête" }).click();
+    await screen.getByLabelText("Nom de l'en-tête 1").fill("Host");
+
+    await expect
+      .element(screen.getByText("L'en-tête Host est posé à l'envoi de la requête : retirez-le."))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Envoyer la requête" })).toBeDisabled();
+  });
+
+  // The run of another workflow stayed, and what a run was given read only in the console.
+  it("shows what the run was given, and no run of another workflow once one is chosen", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("region", { name: "Entrée" }))
+      .toMatchTextContent('"order_id": "o-1"');
+
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+    await expect
+      .element(screen.getByText(/^Aucun run de « Créer une commande » : il répond dans la requête/))
+      .toBeVisible();
+    expect(screen.getByRole("region", { name: "Entrée" }).query()).toBeNull();
+  });
+
+  it.each([
+    ["Sortie", { status: "completed", output: { sent: true } }, '"sent": true'],
+    ["Erreur", { status: "failed" }, "answered 500"],
+  ] as const)("shows the %s of a run", async (title, given, text) => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const shown: AdminRun = { ...run, workflow: "ship-order", ...given };
+    worker.use(
+      http.get(`${ADMIN}/runs`, () => HttpResponse.json({ runs: [shown], next: null })),
+      http.get(`${ADMIN}/runs/:runId`, () => HttpResponse.json(shown)),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("region", { name: title, exact: true }))
+      .toMatchTextContent(text);
+  });
+
+  describe("the person a route is called as", () => {
+    /** The route of create-order asks for a signed-in user; these people signed in to Local. */
+    const signedIn = (rows: () => Response) =>
+      worker.use(
+        http.get("http://localhost:3000/docs-json", () =>
+          HttpResponse.json({
+            openapi: "3.1.0",
+            paths: { "/orders": { post: { security: [{ bearer: [] }], responses: {} } } },
+            components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+          }),
+        ),
+        http.get(`${ADMIN}/tables/auth_users/rows`, rows),
+        http.get(`${ADMIN}/meta`, () =>
+          HttpResponse.json({
+            ...localMeta,
+            revision: 27,
+            features: [...localMeta.features, "tables", "people", "test.as"],
+          }),
+        ),
+      );
+
+    it("is chosen among those who signed in, and no one at first", async () => {
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+      signedIn(() =>
+        HttpResponse.json({
+          rows: [
+            { id: "basic-auth:1", name: "noe@example.com", role: "Seller", blocked: false },
+            { id: "github:2", name: null, role: null, blocked: false },
+          ],
+          total: 2,
+        }),
+      );
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      const as = screen.getByLabelText("En tant que");
+      await expect.element(as).toHaveValue("Personne");
+      const send = screen.getByRole("button", { name: "Envoyer la requête" });
+      await send.click();
+      await expect
+        .poll(() => asked.filter((call) => call.path === "request").map((call) => call.body))
+        .toEqual([{ method: "POST", path: "/orders" }]);
+
+      await pick(as, /noe@example\.com/);
+      await send.click();
+      await expect
+        .poll(() => asked.findLast((call) => call.path === "request")?.body)
+        .toEqual({ method: "POST", path: "/orders", as: "basic-auth:1" });
+      await pick(as, /github:2/);
+      await expect.element(as).toHaveValue("github:2");
+    });
+
+    it("says when the people could not be read, and still sends the request", async () => {
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+      signedIn(() => new HttpResponse(null, { status: 500 }));
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      await expect
+        .element(screen.getByText("Les personnes de cet environnement n'ont pas pu être lues."))
+        .toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: "Envoyer la requête" }))
+        .toBeEnabled();
+    });
+
+    it("is not asked by a route that takes no signed-in user", async () => {
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      await expect
+        .element(screen.getByLabelText("Corps (JSON)"))
+        .toHaveValue(JSON.stringify({ quantity: 2 }, null, 2));
+      await expect.element(screen.getByLabelText("En tant que")).not.toBeInTheDocument();
+    });
+  });
+
   // Under a request refused before it was sent, the green « HTTP 201 » of the one before read as its
   // own (test of 2026-12-15, K20).
   it("says an answer is of the request before once the request changes (K20)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await screen.getByLabelText("Workflow").selectOptions("create-order");
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     const body = screen.getByLabelText("Corps (JSON)");
     const example = JSON.stringify({ quantity: 2 }, null, 2);
     await expect.element(body).toHaveValue(example);
@@ -679,7 +876,7 @@ describe("the test mode of the editor", () => {
   // `:id` had no field: it was replaced by hand in the path, and sent as it was the API answered
   // 400 « id: Invalid UUID », with no word of the path (test of 2026-12-13, J34).
   it("asks each parameter of the path in a field of its own, and sends it in the path (J34)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     served = {
       ...app,
       workflows: [
@@ -725,7 +922,7 @@ describe("the test mode of the editor", () => {
       ),
     );
     const screen = await renderApp(page);
-    await screen.getByLabelText("Workflow").selectOptions("ship-parcel");
+    await pick(screen.getByLabelText("Workflow"), /^Expédier un colis/);
     const id = screen.getByLabelText(":id");
     await expect
       .element(id)
@@ -754,28 +951,28 @@ describe("the test mode of the editor", () => {
   // The list offered the first workflow, then the last one chosen, never that of the file open
   // (test of 2026-12-13, J40).
   it("starts on the workflow of the file open, and keeps the one chosen while that file stays (J40)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     indexed = boutiqueCode;
     const screen = await renderApp(`${page}&path=${encodeURIComponent(CREATE_ORDER)}`);
     const workflow = screen.getByLabelText("Workflow");
-    await expect.element(workflow).toHaveValue("create-order");
+    await expect.element(workflow).toHaveValue("Créer une commande");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toBeVisible();
 
-    await workflow.selectOptions("ship-order");
-    await expect.element(screen.getByLabelText("Contenu de order.created")).toBeVisible();
-    await expect.element(workflow).toHaveValue("ship-order");
+    await pick(workflow, /^Expédier(?! un)/);
+    await expect.element(screen.getByLabelText("Charge utile de order.created")).toBeVisible();
+    await expect.element(workflow).toHaveValue("Expédier");
   });
 
   // An event never emitted was offered `{}`, its schema known all the same (J40).
   it("starts the payload of an event never emitted from an example of its schema (J40)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     indexed = boutiqueCode;
     emissions = [];
     const screen = await renderApp(page);
-    await expect.element(screen.getByLabelText("Contenu de order.created")).toHaveValue(
+    await expect.element(screen.getByLabelText("Charge utile de order.created")).toHaveValue(
       JSON.stringify(
         {
-          order_id: "00000000-0000-0000-0000-000000000000",
+          order_id: "00000000-0000-4000-8000-000000000000",
           quantity: 1,
           paid: true,
           status: "new",
@@ -794,24 +991,24 @@ describe("the test mode of the editor", () => {
 
   // The path typed, with its id, was lost at each change of workflow (J40).
   it("keeps the path and the body typed for each workflow, when another is chosen and it comes back (J40)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const workflow = screen.getByLabelText("Workflow");
-    await workflow.selectOptions("create-order");
+    await pick(workflow, /^Créer une commande/);
     await screen.getByLabelText("Chemin").fill("/orders/42");
     await screen.getByLabelText("Corps (JSON)").fill('{ "quantity": 5 }');
-    await workflow.selectOptions("ship-order");
-    await screen.getByLabelText("Contenu de order.created").fill('{ "order_id": "o-9" }');
+    await pick(workflow, /^Expédier(?! un)/);
+    await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-9" }');
 
-    await workflow.selectOptions("create-order");
+    await pick(workflow, /^Créer une commande/);
     await expect.element(screen.getByLabelText("Chemin")).toHaveValue("/orders/42");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue('{ "quantity": 5 }');
-    await workflow.selectOptions("ship-order");
+    await pick(workflow, /^Expédier(?! un)/);
     await expect
-      .element(screen.getByLabelText("Contenu de order.created"))
+      .element(screen.getByLabelText("Charge utile de order.created"))
       .toHaveValue('{ "order_id": "o-9" }');
 
-    await workflow.selectOptions("create-order");
+    await pick(workflow, /^Créer une commande/);
     await screen.getByRole("button", { name: "Envoyer la requête" }).click();
     await expect
       .poll(() => asked.find((call) => call.path === "request")?.body)
@@ -819,7 +1016,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("moves a sleeping run on in time", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await screen.getByRole("button", { name: "Avancer le temps" }).click();
     await expect
@@ -830,7 +1027,7 @@ describe("the test mode of the editor", () => {
   // Only the events that start a workflow could be emitted: a run that waits for another could not
   // be answered (test of 2026-12-15, K24).
   it("emits the event a run waits for, from its schema and what the run asks of it (K24)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     indexed = boutiqueCode;
     const wait = {
       key: "wait:order.created",
@@ -872,7 +1069,7 @@ describe("the test mode of the editor", () => {
     await screen.getByRole("row", { name: /wait:order\.created/ }).click();
     const answer = screen.getByRole("region", { name: "Émettre order.created" });
     await expect
-      .element(answer.getByLabelText("Contenu de order.created"))
+      .element(answer.getByLabelText("Charge utile de order.created"))
       .toHaveValue(
         JSON.stringify(
           { order_id: "o-7", quantity: 1, paid: true, status: "new", lines: [{ sku: "texte" }] },
@@ -909,7 +1106,7 @@ describe("the test mode of the editor", () => {
   // « Avancer le temps » answered 404, « No run of a workflow of this app », with the run in sight
   // under it (test of 2026-12-15, K23).
   it("says the code of a run's version is gone, in place of moving it on in time (K23)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(
       http.get(`${ADMIN}/workflows`, () =>
         HttpResponse.json({
@@ -945,7 +1142,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("relaunches a run with the same input, as a new run of its workflow", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
     await expect
@@ -954,7 +1151,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("says a workflow is cut where it is launched, why no run comes, and lets it go on (L11)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     let enabled = false;
     const switched: unknown[] = [];
     worker.use(
@@ -986,14 +1183,14 @@ describe("the test mode of the editor", () => {
     );
     const screen = await renderApp(page);
     const launch = screen.getByRole("complementary", { name: "Lancer et inspecter" });
-    const notice = launch.getByText(/^ship-order est coupé dans Local : aucun run ne partira/);
+    const notice = launch.getByText(/^« Expédier » est suspendu dans Local : aucun run ne partira/);
     await expect.element(notice).toBeVisible();
 
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
     await expect
       .element(
         screen.getByText(
-          "ship-order est coupé dans Local : réactivez-le pour qu'il prenne de nouveaux runs.",
+          "ship-order est suspendu dans Local : réactivez-le pour qu'il prenne de nouveaux runs.",
         ),
       )
       .toBeVisible();
@@ -1001,6 +1198,10 @@ describe("the test mode of the editor", () => {
     await launch.getByRole("button", { name: "Réactiver" }).click();
     await expect.element(notice).not.toBeInTheDocument();
     expect(switched).toEqual([{ enabled: true }]);
+    // The refusal said before goes with it: it no longer holds (#457).
+    await expect
+      .element(screen.getByText(/^ship-order est suspendu dans Local : réactivez-le/))
+      .not.toBeInTheDocument();
     await expect
       .element(launch.getByRole("button", { name: "Émettre order.created" }))
       .toBeEnabled();
@@ -1008,7 +1209,7 @@ describe("the test mode of the editor", () => {
 
   // It started a run like another: « Déclenché par : un appel » (test of 2026-12-15, K25).
   it("relaunches a run that ended as a relaunch of it, so that each names the other (K25)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const relaunched: string[] = [];
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
@@ -1035,7 +1236,7 @@ describe("the test mode of the editor", () => {
   // The tab « Journaux » said « Plus tard » : after a 500, the log was in Monitoring, out of the
   // test mode (test of 2026-12-13, J22).
   it("shows the log of the API tested in its tab « Journaux », as Monitoring shows it (J22)", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
         HttpResponse.json({
@@ -1076,7 +1277,7 @@ describe("the test mode of the editor", () => {
   });
 
   it("has no tool to reset the database of Local for now", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect
       .element(screen.getByRole("tablist", { name: "Outils du mode test" }))
@@ -1094,20 +1295,20 @@ describe("Local in the state of the project, in the header of the editor", () =>
     screen.getByRole("group", { name: "État du projet" });
 
   it("says Local answers, and lets the test mode open", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(editor);
 
     const badge = statusOf(screen).getByRole("link", { name: "Local : connecté" });
     await expect.element(badge).toBeVisible();
     await expect.element(badge).toHaveAttribute("href", "/projects/boutique/environments/local");
     await expect
-      .element(screen.getByRole("link", { name: "Tester" }))
+      .element(screen.getByRole("link", { name: "Ouvrir le mode test" }))
       .toHaveAttribute("href", "/projects/boutique/editor?test=true");
     expect(toTool).toEqual([]);
   });
 
-  it("says Local does not answer, where, and what to start; « Tester » stays off and says why", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+  it("says Local does not answer, where, and what to start; « Ouvrir le mode test » stays off and says why", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp(editor);
 
@@ -1115,15 +1316,15 @@ describe("Local in the state of the project, in the header of the editor", () =>
       name: "Local éteint : Local ne répond pas sur http://localhost:3000 : lancez pnpm dev.",
     });
     await expect.element(badge).toHaveTextContent("Local éteint");
-    const test = screen.getByRole("button", { name: "Tester" });
+    const test = screen.getByRole("button", { name: "Ouvrir le mode test" });
     await expect.element(test).toHaveAttribute("aria-disabled", "true");
     await expect.element(test).toHaveAccessibleDescription("Lancez Local (pnpm dev) pour tester.");
     // A button that does nothing, no more a link to the test mode.
-    expect(screen.getByRole("link", { name: "Tester" }).query()).toBeNull();
+    expect(screen.getByRole("link", { name: "Ouvrir le mode test" }).query()).toBeNull();
   });
 
   it("lets the test mode be left while Local does not answer", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp(page);
 
@@ -1133,28 +1334,45 @@ describe("Local in the state of the project, in the header of the editor", () =>
       .toHaveAttribute("href", "/projects/boutique/editor");
   });
 
-  it("says this browser has no key of Local yet, the way to its dashboard; « Tester » says why", async () => {
+  it("says this page has no key of Local yet, the way to its dashboard; « Ouvrir le mode test » says why", async () => {
     const screen = await renderApp(editor);
 
     const badge = statusOf(screen).getByRole("link", { name: /^Local non relié : / });
     await expect.element(badge).toHaveTextContent("Local non relié");
     await expect.element(badge).toHaveAttribute("href", "/projects/boutique/environments/local");
-    const test = screen.getByRole("button", { name: "Tester" });
+    const test = screen.getByRole("button", { name: "Ouvrir le mode test" });
     await expect.element(test).toHaveAttribute("aria-disabled", "true");
     await expect
       .element(test)
       .toHaveAccessibleDescription(
-        "Reliez votre projet local pour tester : ce navigateur n'a pas encore sa clé.",
+        "Démarrez votre projet local pour tester : cette page ne l'a pas encore lu.",
       );
   });
 
-  it("lets « Tester » open on Production's console, for the environment tested last", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+  it("says nothing of Local in a browser, where it cannot be read (R38)", async () => {
+    const door = (window as { desktop?: unknown }).desktop;
+    delete (window as { desktop?: unknown }).desktop;
+    onTestFinished(() => {
+      (window as { desktop?: unknown }).desktop = door;
+    });
+    const screen = await renderApp(editor);
+
+    await expect.element(screen.getByRole("button", { name: "Ouvrir le mode test" })).toBeVisible();
+    expect(statusOf(screen).getByText("Local non relié").query()).toBeNull();
+    expect(
+      statusOf(screen)
+        .getByRole("link", { name: /^Local / })
+        .query(),
+    ).toBeNull();
+  });
+
+  it("lets « Ouvrir le mode test » open on Production's console, for the environment tested last", async () => {
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     lastVisited("production", "local");
     const screen = await renderApp(editor, { keepPreferences: true });
 
-    await expect.element(screen.getByRole("link", { name: "Tester" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Tester" }).query()).toBeNull();
+    await expect.element(screen.getByRole("link", { name: "Ouvrir le mode test" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Ouvrir le mode test" }).query()).toBeNull();
   });
 });
 
@@ -1207,23 +1425,213 @@ describe("the test mode of Dev, through the tool", () => {
   });
 
   it("drives Dev through the tool, which the header says: « Mode test · Dev »", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect.element(screen.getByText("Mode test · Dev")).toBeVisible();
 
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect.element(field).toHaveValue(JSON.stringify({ order_id: "o-7" }, null, 2));
     await screen.getByRole("button", { name: "Émettre order.created" }).click();
 
     await expect
       .poll(() => toDev.find((call) => call.path === "events" && call.method === "POST")?.body)
       .toEqual({ event: "order.created", payload: { order_id: "o-7" } });
+    // The runs are shown first in the dock; the events are one tab away.
+    await screen.getByRole("tab", { name: /^Événements/ }).click();
     await expect.element(screen.getByRole("cell", { name: "envoyé par vous" })).toBeVisible();
     await expect
       .element(screen.getByText(/Elles restent dans Dev : aucune ne part vers Local/))
       .toBeVisible();
     // Local, which this browser reads, is not asked.
     expect(asked).toEqual([]);
+  });
+
+  // The workflows committed stayed missing until the page was reloaded (demo apps, 2026-12-22).
+  it("reads the workflows and the routes again once Dev runs another commit", async () => {
+    let deployed = false;
+    const added = {
+      ...app.workflows[1]!,
+      slug: "cancel-order",
+      name: "Annuler",
+      versions: [
+        {
+          ...app.workflows[1]!.versions[0]!,
+          trigger: { type: "http" as const, method: "POST", path: "/cancellations" },
+        },
+      ],
+    };
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: (deployed ? "b" : "a").repeat(40),
+          commit: (deployed ? "b" : "a").repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: null,
+          applications: [
+            {
+              applicationId: MAIN_API,
+              name: "API",
+              status: "running",
+              restarts: 0,
+              startedAt: null,
+              output: "",
+            },
+          ],
+        }),
+      ),
+      http.get(`*/projects/:projectId/environments/${DEV}/plan`, () =>
+        HttpResponse.json({
+          applications: [
+            {
+              applicationId: MAIN_API,
+              source: "live",
+              readAt: "2026-12-09T10:00:00.000Z",
+              plan: deployed ? { ...app, workflows: [...app.workflows, added] } : app,
+            },
+          ],
+        }),
+      ),
+      http.get(`*/projects/:projectId/environments/${DEV}/applications/${MAIN_API}/routes`, () =>
+        HttpResponse.json({
+          routes: deployed
+            ? [
+                {
+                  method: "POST",
+                  path: "/cancellations",
+                  operationId: "cancel",
+                  summary: null,
+                  description: null,
+                  parameters: [],
+                  body: {
+                    required: true,
+                    schema: { type: "object", properties: { reason: { type: "string" } } },
+                  },
+                  responses: [],
+                },
+              ]
+            : [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    const chosen = screen.getByRole("combobox", { name: "Workflow" });
+    await chosen.click();
+    await expect.element(screen.getByRole("option", { name: /Créer une commande/ })).toBeVisible();
+    expect(screen.getByRole("option", { name: /^Annuler/ }).query()).toBeNull();
+    // A workflow with a route: the routes are read, and kept, before the deploy.
+    await screen.getByRole("option", { name: /Créer une commande/ }).click();
+    await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue("");
+
+    deployed = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await chosen.click();
+    await screen.getByRole("option", { name: /^Annuler/ }).click();
+    await expect
+      .element(screen.getByLabelText("Corps (JSON)"))
+      .toHaveValue(JSON.stringify({ reason: "texte" }, null, 2));
+  });
+
+  it("says which commit Dev runs, and which one it is deploying", async () => {
+    let deploying = false;
+    let queued = false;
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: (deploying ? "c" : "a").repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: deploying
+            ? {
+                id: "0198f0b2-0000-7000-8000-0000000000bc",
+                kind: "dev",
+                branch: "dev",
+                commit: queued ? null : "c".repeat(40),
+                status: queued ? "queued" : "running",
+                createdAt: "2026-12-09T10:00:00.000Z",
+                startedAt: "2026-12-09T10:00:00.000Z",
+                endedAt: null,
+                steps: [],
+              }
+            : null,
+          applications: [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
+
+    deploying = true;
+    queued = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
+
+    queued = false;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
+  });
+
+  // The old code was run without a word once Dev had not deployed a commit (demo apps).
+  it("says Dev is behind its branch, and deploys it again", async () => {
+    let asked: unknown;
+    let head = "c";
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: head.repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: null,
+          applications: [],
+        }),
+      ),
+      http.post(`*/projects/:projectId/environments/${DEV}/dev/deploy`, async ({ request }) => {
+        asked = await request.json();
+        head = "a";
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByText(/^Dev exécute encore aaaaaaa\. dev a avancé depuis : ccccccc/))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Redéployer" }).click();
+
+    await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
+    expect(asked).toEqual({ anyway: false });
+    expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
+  });
+
+  it("offers no redeploy of a deploy held back: the dashboard says what holds it", async () => {
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: "c".repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: {
+            id: "0198f0b2-0000-7000-8000-0000000000bd",
+            kind: "dev",
+            branch: "dev",
+            commit: "c".repeat(40),
+            status: "failed",
+            held: "migration",
+            createdAt: "2026-12-09T10:00:00.000Z",
+            startedAt: "2026-12-09T10:00:00.000Z",
+            endedAt: "2026-12-09T10:01:00.000Z",
+            steps: [],
+          },
+          applications: [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText(/^Dev exécute encore aaaaaaa/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
   });
 
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).
@@ -1269,15 +1677,15 @@ describe("the test mode of Dev, through the tool", () => {
     await expect.element(screen.getByText(/Dev se redéploie à chaque commit/)).toBeVisible();
   });
 
-  it("lets « Tester » open on Dev, whatever Local does", async () => {
+  it("lets « Ouvrir le mode test » open on Dev, whatever Local does", async () => {
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp("/projects/boutique/editor");
     await expect
-      .element(screen.getByRole("link", { name: "Tester" }))
+      .element(screen.getByRole("link", { name: "Ouvrir le mode test" }))
       .toHaveAttribute("href", "/projects/boutique/editor?test=true");
   });
 
-  it("has none on a Dev marked protected, which keeps its data: « Tester » off, and why", async () => {
+  it("has none on a Dev marked protected, which keeps its data: « Ouvrir le mode test » off, and why", async () => {
     worker.use(
       getListProjectsMockHandler({
         projects: [
@@ -1292,7 +1700,7 @@ describe("the test mode of Dev, through the tool", () => {
     );
     const screen = await renderApp("/projects/boutique/editor");
 
-    const test = screen.getByRole("button", { name: "Tester" });
+    const test = screen.getByRole("button", { name: "Ouvrir le mode test" });
     await expect.element(test).toHaveAttribute("aria-disabled", "true");
     await expect
       .element(test)
@@ -1333,7 +1741,7 @@ describe("the test mode of Dev, through the tool", () => {
   });
 
   it("follows the environment chosen in the sidebar, and stays in the editor", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await expect.element(screen.getByText("Mode test · Dev")).toBeVisible();
 

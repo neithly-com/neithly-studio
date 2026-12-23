@@ -1,9 +1,9 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { createProjectSchema, createRepositorySchema, FIXED_ENVIRONMENTS } from "@repo/schemas";
+import { createProjectSchema, createRepositorySchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, FolderGit2, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronRight, FolderGit2, Sparkles } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -16,6 +16,7 @@ import {
 import type { Project, Projects } from "#src/api/generated/api.schemas";
 import { FirstStart, FollowInstall, FollowLink, type StartStep } from "#src/components/first-start";
 import { errorMessage, FormError } from "#src/components/form";
+import { Missing } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -26,22 +27,23 @@ import {
   startBody,
   startErrors,
   hostOfAddress,
-  TokenField,
+  TokenOnce,
+  CiField,
 } from "#src/components/repository-settings";
+import { useTakenName } from "#src/components/taken-name";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { formatMs } from "#src/lib/format";
 import { homeLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
-import { useStaysOn } from "#src/lib/stays-on";
+import { useCanCreateProjects } from "#src/lib/rights";
+import { useStaysOn } from "#src/lib/ui/stays-on";
 
-export const Route = createFileRoute("/projects/new/")({ component: NewProjectPage });
+export const Route = createFileRoute("/projects/new/")({ component: NewProjectRoute });
 
-/** The folder of the first application of a new monorepo: the API the starter writes. */
-const FIRST_FOLDER = "api";
-
-type FieldName = "name" | "application" | "defaultBranch" | "url" | "token";
+type FieldName = "name" | "defaultBranch" | "url" | "token";
 type Errors = Partial<Record<FieldName, string>>;
 
 /**
@@ -52,6 +54,27 @@ type Phase = "idle" | "project" | "repository" | "failed" | "started";
 
 /** A project with its repository: what its first start follows, and how long the requests took. */
 type Started = { project: Project; branch: string; from: string; took: number };
+
+/** For whoever may create a project (ADR 0066): the API refuses the others, and so does this page. */
+function NewProjectRoute() {
+  const { t } = useTranslation(["projects", "common"]);
+  const title = t("common:actions.newProject");
+  if (useCanCreateProjects()) {
+    return <NewProjectPage />;
+  }
+  return (
+    <>
+      <PageTitle parts={[title]} />
+      <PageHeader
+        crumbs={[{ label: t("common:nav.projects"), link: homeLink() }, { label: title }]}
+      />
+      <PageBody width="form">
+        <PageHeading>{title}</PageHeading>
+        <Missing>{t("home.adminsCreate")}</Missing>
+      </PageBody>
+    </>
+  );
+}
 
 /**
  * A new project on one page (mockup V3-projet-nouveau): where its code starts, its name, and for a
@@ -67,7 +90,6 @@ function NewProjectPage() {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
-  const [application, setApplication] = useState(() => t("new.defaultApplication"));
   const [repository, setRepository] = useState<RepositoryStart>(NEW_START);
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -87,14 +109,14 @@ function NewProjectPage() {
     }
   }, [refusals]);
 
+  // Once the project is saved, its name is its own.
+  const taken = useTakenName(name);
   const empty = repository.start === "empty";
   const sending = phase === "project" || phase === "repository" || phase === "started";
   const set = (change: Partial<RepositoryStart>) => setRepository({ ...repository, ...change });
-  const projectBody = () => ({
-    name,
-    // A repository that exists brings its applications: they are read in its folders apps/*.
-    ...(empty ? { applications: [{ slug: FIRST_FOLDER, name: application, type: "api" }] } : {}),
-  });
+  // A new monorepo starts from its core alone, and an existing one brings its applications: they
+  // are read in its folders apps/* (ADR 0025).
+  const projectBody = () => ({ name });
 
   /** The errors of the fields still to send; false when there is one. */
   const check = () => {
@@ -102,8 +124,7 @@ function NewProjectPage() {
     if (created === undefined) {
       const parsed = createProjectSchema.safeParse(projectBody());
       for (const issue of parsed.success ? [] : parsed.error.issues) {
-        const field = issue.path[0] === "applications" ? "application" : "name";
-        mine[field] ??= issue.message;
+        mine.name ??= issue.message;
       }
     }
     Object.assign(mine, startErrors(repository));
@@ -134,6 +155,10 @@ function NewProjectPage() {
         setSaving(performance.now() - asked);
       } catch (error) {
         setPhase("idle");
+        if (taken.refused(error)) {
+          setRefusals((count) => count + 1);
+          return;
+        }
         setFailure(errorMessage(error as Error));
         return;
       }
@@ -211,13 +236,21 @@ function NewProjectPage() {
     },
   ];
 
+  const nameTaken = created === undefined && !sending ? taken.message : undefined;
+  const nameError = nameTaken ?? errors.name;
+
   const urlField = (
     <Field data-invalid={errors.url !== undefined}>
-      <FieldLabel htmlFor={`${id}-url`}>{t("new.url")}</FieldLabel>
+      {empty ? (
+        <FieldLabel htmlFor={`${id}-url`}>{t("new.url")}</FieldLabel>
+      ) : (
+        <RequiredLabel htmlFor={`${id}-url`}>{t("new.url")}</RequiredLabel>
+      )}
       <Input
         id={`${id}-url`}
         type="url"
         value={repository.url}
+        required={!empty}
         placeholder="https://…"
         autoComplete="off"
         spellCheck={false}
@@ -225,18 +258,20 @@ function NewProjectPage() {
         aria-describedby={`${id}-url-hint`}
         onChange={(event) => set({ url: event.target.value })}
       />
+      {/* What the tool cannot take: said before it is refused. */}
       <FieldDescription id={`${id}-url-hint`}>
-        {empty ? t("new.emptyUrlHint") : t("new.urlHint")}
+        {empty ? t("new.emptyUrlHint") : t("new.linkUrlHint")}
       </FieldDescription>
       {errors.url !== undefined && <FieldError errors={[{ message: errors.url }]} />}
     </Field>
   );
   const tokenField = (
-    <TokenField
-      value={repository.token}
+    <TokenOnce
+      given={repository.token !== ""}
       error={errors.token}
       host={hostOfAddress(repository.url)}
-      onChange={(token) => set({ token })}
+      ci={empty && repository.ci}
+      onGive={(token) => set({ token })}
     />
   );
 
@@ -285,16 +320,12 @@ function NewProjectPage() {
                     value="empty"
                     icon={<Sparkles aria-hidden className="size-4" />}
                     title={t("new.scratch")}
-                  >
-                    {t("new.scratchHint")}
-                  </StartCard>
+                  />
                   <StartCard
                     value="remote"
                     icon={<FolderGit2 aria-hidden className="size-4" />}
                     title={t("new.link")}
-                  >
-                    {t("new.linkHint")}
-                  </StartCard>
+                  />
                 </RadioGroup>
               </section>
             )}
@@ -307,17 +338,20 @@ function NewProjectPage() {
                 {created === undefined ? t("new.projectAndRepository") : t("new.projectRepository")}
               </h2>
               {created === undefined && (
-                <Field data-invalid={errors.name !== undefined}>
-                  <FieldLabel htmlFor={`${id}-name`}>{t("new.name")}</FieldLabel>
+                <Field data-invalid={nameError !== undefined}>
+                  <RequiredLabel htmlFor={`${id}-name`}>{t("new.name")}</RequiredLabel>
                   <Input
                     id={`${id}-name`}
                     value={name}
+                    required
                     placeholder={t("new.namePlaceholder")}
                     autoComplete="off"
-                    aria-invalid={errors.name !== undefined}
-                    onChange={(event) => setName(event.target.value)}
+                    aria-invalid={nameError !== undefined}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                    }}
                   />
-                  {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
+                  {nameError !== undefined && <FieldError errors={[{ message: nameError }]} />}
                 </Field>
               )}
               {empty ? (
@@ -331,59 +365,12 @@ function NewProjectPage() {
                       spellCheck={false}
                       className="font-mono"
                       aria-invalid={errors.defaultBranch !== undefined}
-                      aria-describedby={`${id}-branch-hint`}
                       onChange={(event) => set({ defaultBranch: event.target.value })}
                     />
                     {errors.defaultBranch !== undefined && (
                       <FieldError errors={[{ message: errors.defaultBranch }]} />
                     )}
-                    {/* The editor opens on the branch of Local, which the executor makes from
-                        this one when it first needs it (ADR 0020): said before it surprises. */}
-                    <FieldDescription id={`${id}-branch-hint`}>
-                      <Trans
-                        t={t}
-                        i18nKey="new.branchHint"
-                        values={{
-                          dev: branchOf("dev"),
-                          staging: branchOf("staging"),
-                          production: repository.defaultBranch || branchOf("production"),
-                        }}
-                        components={{ code: <code /> }}
-                      />
-                    </FieldDescription>
                   </Field>
-                  {created === undefined && (
-                    <Field data-invalid={errors.application !== undefined}>
-                      <FieldLabel htmlFor={`${id}-application`}>
-                        {t("new.firstApplication")}
-                      </FieldLabel>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id={`${id}-application`}
-                          value={application}
-                          autoComplete="off"
-                          className="min-w-0 flex-1"
-                          aria-invalid={errors.application !== undefined}
-                          aria-describedby={`${id}-application-folder`}
-                          onChange={(event) => setApplication(event.target.value)}
-                        />
-                        <span
-                          id={`${id}-application-folder`}
-                          className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-                        >
-                          <Trans
-                            t={t}
-                            i18nKey="new.inFolder"
-                            values={{ folder: `apps/${FIRST_FOLDER}` }}
-                            components={{ hidden: <span className="sr-only" /> }}
-                          />
-                        </span>
-                      </div>
-                      {errors.application !== undefined && (
-                        <FieldError errors={[{ message: errors.application }]} />
-                      )}
-                    </Field>
-                  )}
                   <details
                     open={remoteOpen}
                     onToggle={(event) => setRemoteOpen(event.currentTarget.open)}
@@ -404,23 +391,19 @@ function NewProjectPage() {
                         />
                       </span>
                     </summary>
-                    <div className="grid gap-4 border-t p-3 @lg/page:grid-cols-2">
+                    <div className="flex flex-col gap-4 border-t p-3">
                       {urlField}
                       {tokenField}
+                      <CiField
+                        url={repository.url}
+                        checked={repository.ci}
+                        onChange={(ci) => set({ ci })}
+                      />
                     </div>
                   </details>
-                  {repository.url.trim() === "" && (
-                    <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <TriangleAlert
-                        aria-hidden
-                        className="mt-0.5 size-4 shrink-0 text-status-waiting"
-                      />
-                      {t("new.noRemoteHint")}
-                    </p>
-                  )}
                 </>
               ) : (
-                <div className="grid gap-4 @lg/page:grid-cols-2">
+                <div className="flex flex-col gap-4">
                   {urlField}
                   {tokenField}
                 </div>
@@ -480,7 +463,7 @@ function NewProjectPage() {
               <Link {...homeLink()} className={buttonVariants({ variant: "ghost" })}>
                 {t("common:actions.cancel")}
               </Link>
-              <Button type="submit" disabled={sending}>
+              <Button type="submit" disabled={sending || nameTaken !== undefined}>
                 {!empty
                   ? t("new.linkAction")
                   : created
@@ -509,18 +492,14 @@ function StartCard({
   value,
   icon,
   title,
-  children,
 }: {
   value: RepositoryStart["start"];
   icon: ReactNode;
   title: string;
-  children: ReactNode;
 }) {
-  const id = useId();
   return (
     <Radio.Root
       value={value}
-      aria-describedby={`${id}-hint`}
       className="group flex cursor-pointer items-start gap-3 rounded-lg border bg-background p-3 text-left transition-colors duration-fast outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary data-checked:hover:border-primary forced-colors:data-checked:border-[Highlight] data-disabled:cursor-not-allowed"
     >
       <span
@@ -534,15 +513,7 @@ function StartCard({
           <span className="text-muted-foreground group-data-checked:text-primary">{icon}</span>
           {title}
         </span>
-        <span id={`${id}-hint`} className="text-sm text-muted-foreground">
-          {children}
-        </span>
       </span>
     </Radio.Root>
   );
-}
-
-/** The branch an environment of a new project follows, as the project is made with them. */
-function branchOf(slug: (typeof FIXED_ENVIRONMENTS)[number]["slug"]) {
-  return FIXED_ENVIRONMENTS.find((environment) => environment.slug === slug)!.branch;
 }

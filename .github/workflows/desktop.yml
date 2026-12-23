@@ -1,0 +1,154 @@
+name: Desktop
+
+# The installers of the desktop application (ADR 0054): Windows, macOS and Linux, each built on
+# its own system, then the packaged application started there and driven by Playwright
+# (apps/desktop/launch). Called by release.yml, which attaches the installers to the GitHub Release
+# of its tag; on a pull request or run by hand, it keeps them as artifacts of the run, to try an
+# installer before a release. A push to dev or staging replaces the installers of the rolling
+# pre-release `desktop-<branch>`, which the console links for an instance that follows that branch
+# (a pre-release is never `releases/latest`, which stays the last stable version).
+# The CI of dev starts it by name on staging, as its own push there starts nothing
+# (scripts/promote.ts): a run by name on staging publishes as a push does.
+on:
+  push:
+    branches: [dev, staging]
+  # A change to the application is built and launched on the three systems before it is merged;
+  # the installers are kept as artifacts of the run, to try them by hand.
+  pull_request:
+    paths:
+      - apps/desktop/**
+      - .github/workflows/desktop.yml
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release to attach the installers to.
+        required: true
+        type: string
+
+# One build per branch at a time, never cancelled: a run stopped between the delete and the
+# creation of the pre-release would leave the branch with none. A waiting run is replaced by a
+# newer one, so pushes in a row cost at most two builds.
+concurrency:
+  # On staging, a push and a run by name both publish: one group for the two.
+  group: desktop-${{ github.ref != 'refs/heads/staging' && github.event_name || 'publish' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installers:
+    # A repository made from the template does not publish this one.
+    if: github.repository == 'neithly-com/neithly-studio'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      # To attach the installers to the release.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # The version of the installers is the tag without its `v`: v2026.12.20 is 2026.12.20.
+      - name: Make the installers
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          # No certificate is held (ADR 0054): macOS gets no signature and no notarization.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          if [ -n "$TAG" ]; then
+            # Not `npm version`, which does not know the `catalog:` of the other fields.
+            node -e 'const f="apps/desktop/package.json",p=JSON.parse(require("fs").readFileSync(f));p.version=process.argv[1];require("fs").writeFileSync(f,JSON.stringify(p,null,2)+"\n")' "${TAG#v}"
+          fi
+          pnpm --filter @repo/desktop dist
+
+      # The packaged application, as the installer would put it on the disk, really started. On
+      # Linux a screen is made up (Xvfb); the other systems have one.
+      - name: Launch the application
+        shell: bash
+        env:
+          DESKTOP_PACKAGED: "1"
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get install -y xvfb
+            xvfb-run -a pnpm --filter @repo/desktop test:launch
+          else
+            pnpm --filter @repo/desktop test:launch
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: launch-report-${{ matrix.os }}
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.tag == '' && github.event_name != 'push' && github.ref != 'refs/heads/staging'
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+          if-no-files-found: error
+
+      # A push to dev or staging: the installers go to the next job, which publishes them once all
+      # three systems have built.
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' || github.ref == 'refs/heads/staging'
+        with:
+          name: branch-installers-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+          if-no-files-found: error
+
+      - name: Attach them to the release
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$TAG" apps/desktop/release/*.{exe,dmg,AppImage} --clobber
+
+  # The rolling pre-release of the branch: deleted and made again at the pushed commit, so that its
+  # tag follows the branch and holds only the installers of that commit. Nothing is published when
+  # a system failed to build: the previous installers stay.
+  branch:
+    needs: installers
+    if: (github.event_name == 'push' || github.ref == 'refs/heads/staging') && github.repository == 'neithly-com/neithly-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      # To download the artifacts of this run.
+      actions: read
+    steps:
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="desktop-$BRANCH"
+          # Each system's artifact in a folder of its own, the installers all in `installers/`.
+          gh run download "${{ github.run_id }}" --pattern 'branch-installers-*' --dir artifacts
+          mkdir installers
+          find artifacts -type f -exec mv {} installers/ \;
+          # Only a missing release is ignored: any other failure (rights, API) stops here.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --cleanup-tag --yes
+          fi
+          gh release create "$tag" installers/* \
+            --prerelease --target "$SHA" \
+            --title "Desktop application, $BRANCH" \
+            --notes "Unsigned installers of the desktop application, built from \`$BRANCH\` at ${SHA:0:7}. Replaced at each push to the branch; for an instance that follows \`$BRANCH\`."

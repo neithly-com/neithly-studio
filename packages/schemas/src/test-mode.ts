@@ -45,6 +45,8 @@ export const testRequestSchema = z.object({
     .regex(/^\/(?!\/)/, "A path of the app, from its root"),
   headers: z.record(z.string().regex(/^[A-Za-z0-9-]+$/), z.string().max(8192)).optional(),
   body: z.unknown().optional(),
+  /** The id of the person who calls, for a route that asks for a signed-in user (revision 27). */
+  as: z.string().min(1).optional(),
 });
 
 export type TestRequest = z.infer<typeof testRequestSchema>;

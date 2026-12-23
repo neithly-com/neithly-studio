@@ -61,7 +61,7 @@ function hold() {
 /** The pane reads each run as itself: its id, and the workflow of its row. */
 const eachRun = getReadEnvironmentRunMockHandler(({ params }) => ({
   ...run,
-  id: String(params.runId),
+  id: params.runId,
   workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
 }));
 
@@ -92,7 +92,7 @@ describe("the runs of an environment", () => {
     expect(screen.router.state.location.search).toMatchObject({ workflow: "fulfill-order" });
     await expect
       .element(screen.getByRole("table", { name: "Runs" }))
-      .toMatchTextContent(/fulfill-order/);
+      .toMatchTextContent(/Préparer la commande/);
     // The way back skips the address of ids: it was replaced, not pushed.
     expect(screen.router.history.length).toBe(1);
   });
@@ -101,7 +101,9 @@ describe("the runs of an environment", () => {
     const screen = await renderApp(page);
     const table = screen.getByRole("table", { name: "Runs" });
 
-    await expect.element(table.getByRole("row").nth(1)).toMatchTextContent(/Échoué.*fulfill-order/);
+    await expect
+      .element(table.getByRole("row").nth(1))
+      .toMatchTextContent(/Échoué.*Préparer la commande/);
     await expect
       .element(table.getByRole("row").nth(2))
       .toMatchTextContent(/Attend un événement.*ship-order/);
@@ -271,7 +273,7 @@ describe("the runs of an environment", () => {
     release();
     await expect
       .element(screen.getByRole("table", { name: "Runs" }))
-      .toMatchTextContent(/fulfill-order/);
+      .toMatchTextContent(/Préparer la commande/);
   });
 
   it("moves between the rows with the arrows, one-key shortcuts off, and peeks one with Space", async () => {
@@ -453,7 +455,7 @@ describe("the runs of an environment", () => {
       return box.top + box.height / 2;
     };
 
-    expect(Math.abs(middleOf("Échoué") - middleOf("fulfill-order"))).toBeLessThanOrEqual(1);
+    expect(Math.abs(middleOf("Échoué") - middleOf("Préparer la commande"))).toBeLessThanOrEqual(1);
   });
 
   it("shows new runs on demand instead of pushing the rows away", async () => {
@@ -635,6 +637,23 @@ describe("the runs of an environment", () => {
       .toHaveProperty("workflow", "fulfill-order");
   });
 
+  it("opens the menu of a row on a right-click, for its run, at its button, and not the run", async () => {
+    const screen = await renderApp(page);
+    const rows = screen.getByRole("table", { name: "Runs" }).getByRole("row");
+    await expect.element(rows.nth(2)).toBeVisible();
+    const before = screen.router.state.location;
+
+    await rows.nth(2).click({ button: "right" });
+    await expect
+      .element(browser.getByRole("menuitem", { name: "Seulement ship-order" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: `Actions sur le run ${OTHER_RUN}` }))
+      .toHaveAttribute("aria-expanded", "true");
+    expect(screen.router.state.location.pathname).toBe(before.pathname);
+    expect(screen.router.state.location.search).not.toHaveProperty("run");
+  });
+
   it("opens the chosen run with Enter from its row", async () => {
     const screen = await renderApp(page);
     await expect.element(screen.getByRole("table", { name: "Runs" })).toBeVisible();
@@ -714,7 +733,7 @@ describe("the runs of an environment", () => {
     const screen = await renderApp(page);
     await expect
       .element(screen.getByRole("table", { name: "Runs" }))
-      .toMatchTextContent(/fulfill-order/);
+      .toMatchTextContent(/Préparer la commande/);
 
     await screen.router.navigate({
       to: "/projects/$project/environments/$environment/runs",
@@ -739,7 +758,7 @@ describe("the runs of an environment", () => {
     const screen = await renderApp(page);
     await expect
       .element(screen.getByRole("table", { name: "Runs" }))
-      .toMatchTextContent(/fulfill-order/);
+      .toMatchTextContent(/Préparer la commande/);
 
     later = true;
     await screen.getByRole("button", { name: "Relire maintenant" }).click();
@@ -821,14 +840,14 @@ describe("the runs of an environment", () => {
         .getByRole("row")
         .elements()
         .slice(1)
-        .map((row) => row.textContent?.match(/fulfill-order|ship-order|pay-order/)?.[0]);
+        .map((row) => row.textContent?.match(/Préparer la commande|ship-order|pay-order/)?.[0]);
     await expect.element(table).toMatchTextContent(/ship-order/);
     more = true;
     await screen.getByRole("button", { name: "Relire maintenant" }).click();
     await expect
       .element(screen.getByRole("button", { name: "1 nouveau run : l'afficher" }))
       .toBeVisible();
-    expect(shown()).toEqual(["fulfill-order", "ship-order"]);
+    expect(shown()).toEqual(["Préparer la commande", "ship-order"]);
 
     void screen.router.navigate({
       to: "/projects/$project/environments/$environment/runs",
@@ -837,7 +856,7 @@ describe("the runs of an environment", () => {
     });
 
     await expect.element(table).toHaveAttribute("aria-busy", "true");
-    expect(shown()).toEqual(["fulfill-order", "ship-order"]);
+    expect(shown()).toEqual(["Préparer la commande", "ship-order"]);
   });
 
   it("says why the runs could not load, never as an empty list, and loads them on a retry", async () => {
@@ -864,7 +883,7 @@ describe("the runs of an environment", () => {
 
     await expect
       .element(screen.getByRole("table", { name: "Runs" }))
-      .toMatchTextContent(/fulfill-order/);
+      .toMatchTextContent(/Préparer la commande/);
   });
 
   it("opens a run whose id is pasted in the palette, in capitals too", async () => {
@@ -906,7 +925,7 @@ describe("the runs of an environment", () => {
       .toBeVisible();
     await expect
       .element(screen.getByRole("table", { name: "Runs" }))
-      .toMatchTextContent(/fulfill-order/);
+      .toMatchTextContent(/Préparer la commande/);
   });
 
   it("keeps the scroll bar of the page while a menu or the panel of the columns is open, and a click outside only closes it", async () => {
@@ -1110,7 +1129,7 @@ describe("the runs of an environment", () => {
     await expect.element(screen.getByRole("columnheader", { name: /^Workflow/ })).toBeVisible();
 
     await screen.getByRole("button", { name: /Colonnes : afficher/ }).click();
-    await screen.getByRole("checkbox", { name: "Workflow" }).click();
+    await screen.getByRole("button", { name: "Workflow", exact: true }).click();
     await userEvent.keyboard("{Escape}");
 
     await expect

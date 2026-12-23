@@ -2,10 +2,12 @@ import { Check, Copy, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
-import { copyAndAnnounce } from "#src/lib/clipboard";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { shortId } from "#src/lib/format";
 import { FEEDBACK_MS } from "#src/lib/polling";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -88,9 +90,9 @@ export function LongValue({
     <span
       className={cn("inline-flex max-w-full min-w-0 items-center gap-0.5 align-middle", className)}
     >
-      <code title={value} className="min-w-0 truncate font-mono">
+      <CutText as="code" title={value} className="min-w-0 truncate font-mono">
         {value}
-      </code>
+      </CutText>
       <CopyButton value={value} label={label} className="shrink-0" />
     </span>
   );
@@ -100,9 +102,9 @@ export function ShortId({ id, label }: { id: string; label?: string }) {
   const { t } = useTranslation(["shell", "common"]);
   return (
     <span className="inline-flex items-center gap-0.5">
-      <code title={id} className="font-mono text-xs text-muted-foreground">
-        {shortId(id)}
-      </code>
+      <Tooltip content={id}>
+        <code className="font-mono text-xs text-muted-foreground">{shortId(id)}</code>
+      </Tooltip>
       <CopyButton value={id} label={label ?? t("common:copy.id")} />
     </span>
   );

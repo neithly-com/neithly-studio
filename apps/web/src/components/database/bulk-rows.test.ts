@@ -170,6 +170,22 @@ describe("rows pasted to be added together", () => {
       );
     });
 
+    it("lists the values of a column of numbers that are none, and not what Postgres reads", () => {
+      const invalid = (name: string, value: string) => {
+        const read = readBulkRows(JSON.stringify([{ [name]: value }]), sites);
+        return read && !("error" in read) ? read.invalid : undefined;
+      };
+      expect(invalid("equipe", "trois")).toEqual([
+        { row: 1, column: "equipe", value: "trois", kind: "integer" },
+      ]);
+      expect(invalid("equipe", "2,5")).toHaveLength(1);
+      expect(invalid("equipe", "1 200")).toBeUndefined();
+      expect(invalid("budget", "25,5")).toBeUndefined();
+      expect(invalid("budget", "1.2E+05")).toBeUndefined();
+      expect(invalid("budget", "NaN")).toBeUndefined();
+      expect(invalid("budget", "douze")?.[0]?.kind).toBe("decimal");
+    });
+
     it("leaves to the project a number it does not read, and what Postgres writes itself", () => {
       expect(only("equipe", "trois")).toBe("trois");
       expect(only("equipe", "2,5")).toBe("2,5");
@@ -206,5 +222,80 @@ describe("rows pasted to be added together", () => {
     expect(rowsLeft("debut;budget\n05/12/2026;1200,50\n\n06/12/2026;3,5\n", 1)).toBe(
       "debut;budget\n06/12/2026;3,5\n",
     );
+  });
+
+  // Campaign of 5 projects, G34 to G36: what the preview let through and the project refused, or
+  // worse, kept changed.
+  describe("what a spreadsheet writes otherwise than the table (G34 to G36)", () => {
+    const plats: AdminTablesTablesItem = {
+      name: "plats",
+      columns: [
+        { ...column("nom"), notNull: true },
+        { ...column("categorie", "plats_categorie"), values: ["plat", "dessert"] },
+        column("prix", "integer"),
+        { ...column("stock", "integer"), notNull: true, hasDefault: true },
+      ],
+      primaryKey: [],
+      foreignKeys: [],
+    };
+
+    it("says a zero in front of a number goes, and sends the number that stays (G34)", () => {
+      expect(readBulkRows("nom;prix\nA;0612345678\nB;7", plats)).toMatchObject({
+        rows: [
+          { nom: "A", prix: "612345678" },
+          { nom: "B", prix: "7" },
+        ],
+        converted: { count: 1, from: "0612345678", to: "612345678" },
+      });
+      expect(readBulkRows("nom;prix\nA;0", plats)).toMatchObject({ rows: [{ prix: "0" }] });
+    });
+
+    it("refuses a quote that is never closed instead of reading one giant value (G35)", () => {
+      expect(readBulkRows('nom,categorie\n"Tiramisu,dessert\nPizza,plat', plats)).toEqual({
+        error:
+          "Un guillemet ouvert à la ligne 2 n'est jamais fermé : le reste du texte serait lu comme une seule valeur.",
+      });
+    });
+
+    it("refuses a row with no value for a column that needs one (G35)", () => {
+      expect(readBulkRows("nom,prix\nA,3\n,4", plats)).toEqual({
+        error: "La ligne 2 n'a pas de valeur pour nom, qui en demande une.",
+      });
+      // A column with a default does not need one.
+      expect(readBulkRows("nom,prix\nA,3", plats)).toMatchObject({
+        rows: [{ nom: "A", prix: "3" }],
+      });
+    });
+
+    it("refuses a row written with another separator than the first line (G35)", () => {
+      expect(readBulkRows("nom,categorie,prix\nA,plat,3\nB;dessert;4", plats)).toEqual({
+        error: expect.stringContaining(
+          "La ligne 2 est séparée par « ; », la première ligne par « , »",
+        ),
+      });
+    });
+
+    it("reads the names of a French spreadsheet as the columns they mean (G36)", () => {
+      expect(readBulkRows("Nom;Catégorie;Prix\nA;plat;3", plats)).toMatchObject({
+        rows: [{ nom: "A", categorie: "plat", prix: "3" }],
+        columns: ["nom", "categorie", "prix"],
+      });
+      expect(readBulkRows("Nom;Pays\nA;FR", plats)).toEqual({
+        error: "Colonne inconnue de plats : Pays.",
+      });
+    });
+
+    it("reads a value of a list of choices written otherwise, and refuses another with the values it takes (G36)", () => {
+      expect(readBulkRows("nom;categorie\nA;Plat\nB;DESSERT", plats)).toMatchObject({
+        rows: [
+          { nom: "A", categorie: "plat" },
+          { nom: "B", categorie: "dessert" },
+        ],
+      });
+      expect(readBulkRows("nom;categorie\nA;boisson", plats)).toEqual({
+        error:
+          "Ligne 1, colonne categorie : « boisson » n'est pas l'une de ses valeurs : plat, dessert.",
+      });
+    });
   });
 });

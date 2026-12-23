@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import type { Source } from "./syntax";
+import { children, Source } from "./syntax";
 import type { Fields, Value, ValueField } from "./types";
 
 // The values the code gives to the parts of a workflow (V3-valeur): what an emission sends, what
@@ -14,6 +14,17 @@ export function valueOf(node: SyntaxNode, source: Source): Value {
   if (fixed !== undefined) return { kind: "fixed", code, fixed };
   if (referenceOf(node, source)) return { kind: "reference", code };
   return { kind: "expression", code };
+}
+
+/**
+ * A value written apart from a file, as a side of the condition of an If is in its form (#518):
+ * read as `valueOf` reads it in the code. What is no expression is an expression still, as typed.
+ */
+export function valueOfCode(code: string): Value {
+  const source = new Source(`(${code});`);
+  const outer = source.top.firstChild?.firstChild;
+  const inner = outer?.name === "ParenthesizedExpression" ? children(outer)[0] : undefined;
+  return inner ? valueOf(inner, source) : { kind: "expression", code: code.trim() };
 }
 
 /**

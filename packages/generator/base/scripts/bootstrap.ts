@@ -1,6 +1,8 @@
 // pnpm bootstrap: what a fresh clone needs to run. The .env files, with passwords of their own,
 // the containers of Postgres and Valkey, and the migrations. Run again, it keeps what exists.
-import { execSync } from "node:child_process";
+// piece:database
+import { execSync, spawnSync } from "node:child_process";
+// end piece:database
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,14 +10,21 @@ import { parseEnv } from "node:util";
 
 const root = join(import.meta.dirname, "..");
 
+// piece:database
 function run(command: string) {
   console.log(`$ ${command}`);
   execSync(command, { cwd: root, stdio: "inherit" });
 }
+// end piece:database
 
 /** The folders with a .env.example: docker, and the apps and packages that read one. */
 function envFolders() {
-  const workspaces = ["apps", "packages"].flatMap((parent) =>
+  const workspaces = [
+    // piece:api
+    "apps",
+    // end piece:api
+    "packages",
+  ].flatMap((parent) =>
     readdirSync(join(root, parent), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${parent}/${entry.name}`),
@@ -81,6 +90,7 @@ const withPasswords = (env: string) =>
     return `${user}:${encodeURIComponent(password)}${rest}`;
   });
 
+// piece:api
 /**
  * The key of the admin API, in development: the same for every app, as the console of the
  * platform links Local with one key; the one an app already has, or a new one. In
@@ -92,6 +102,94 @@ const localKey =
     .map((content) => ADMIN_KEY.exec(content ?? "")?.[1]?.trim() ?? "")
     .find((key) => key !== "") ?? secret();
 
+/**
+ * How the applications call each other: the secret they share, the
+ * same in each .env, the one an app already has or a new one; and the address of each other app on
+ * this machine, `APP_URL_<ID>`, from the PORT of its .env.example. A value already set stays.
+ */
+const APPS_SECRET = /^APPS_SECRET=(.*)$/m;
+const appsSecret =
+  [...existing.values()]
+    .map((content) => APPS_SECRET.exec(content ?? "")?.[1]?.trim() ?? "")
+    .find((value) => value !== "") ?? secret();
+const appAddresses = folders.flatMap((folder) => {
+  if (!folder.startsWith("apps/")) return [];
+  const port = /^PORT=(\d+)\s*$/m.exec(readFileSync(join(root, folder, ".env.example"), "utf8"));
+  const id = folder.slice("apps/".length);
+  const name = `APP_URL_${id.toUpperCase().replaceAll("-", "_")}`;
+  return port ? [{ folder, name, url: `http://localhost:${port[1]}` }] : [];
+});
+
+/** The .env of an app, with the secret of the applications and the addresses of the others. */
+function withApps(folder: string, example: string, env: string) {
+  if (!APPS_SECRET.test(example)) return env;
+  let next = env;
+  const kept = APPS_SECRET.exec(next)?.[1]?.trim();
+  if (kept === undefined) {
+    next = `${next.trimEnd()}\nAPPS_SECRET=${appsSecret}\n`;
+  } else if (kept === "") {
+    next = next.replace(APPS_SECRET, () => `APPS_SECRET=${appsSecret}`);
+  }
+  for (const other of appAddresses) {
+    if (other.folder !== folder && !new RegExp(`^${other.name}=`, "m").test(next)) {
+      next = `${next.trimEnd()}\n${other.name}=${other.url}\n`;
+    }
+  }
+  return next;
+}
+/**
+ * The keys an app needs and nobody has to choose, made once and kept: API_KEY, for its routes
+ * marked `access: key`, its own; and the secrets its extensions ask to generate
+ * (`neithly-studio.extensions.json`), the same in every app that has the extension.
+ */
+// A project made before the rename to Neithly Studio still holds its lock under the old name.
+const OLD_lockFile = join(root, "nocode.extensions.json");
+const currentLockFile = join(root, "neithly-studio.extensions.json");
+const lockFile = existsSync(currentLockFile) ? currentLockFile : OLD_lockFile;
+const lock: {
+  extensions?: Record<
+    string,
+    { apps: string[]; env: { name: string; secret: boolean; generate?: number }[] }
+  >;
+} = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, "utf8")) : {};
+const shared = new Map<string, string>();
+
+const valueIn = (content: string | undefined, name: string) =>
+  new RegExp(`^${name}=(.*)$`, "m").exec(content ?? "")?.[1]?.trim() ?? "";
+
+function withSecrets(folder: string, example: string, env: string) {
+  const app = folder.slice("apps/".length);
+  const wanted: [string, () => string][] = [];
+  if (/^API_KEY=/m.test(example)) wanted.push(["API_KEY", secret]);
+  for (const extension of Object.values(lock.extensions ?? {})) {
+    if (!folder.startsWith("apps/") || !extension.apps.includes(app)) continue;
+    for (const { name, generate } of extension.env) {
+      // The lengths a manifest may ask: the lock is a file anyone may write.
+      if (generate === undefined || generate < 16 || generate > 128) continue;
+      wanted.push([
+        name,
+        () => {
+          const value =
+            shared.get(name) ??
+            [...existing.values()].map((content) => valueIn(content, name)).find(Boolean) ??
+            randomBytes(generate).toString("hex");
+          shared.set(name, value);
+          return value;
+        },
+      ]);
+    }
+  }
+  let next = env;
+  for (const [name, make] of wanted) {
+    if (valueIn(next, name) !== "") continue;
+    const line = `${name}=${make()}`;
+    const empty = new RegExp(`^${name}=.*$`, "m");
+    next = empty.test(next) ? next.replace(empty, () => line) : `${next.trimEnd()}\n${line}\n`;
+  }
+  return next;
+}
+// end piece:api
+
 for (const folder of folders) {
   const target = join(root, folder, ".env");
   const example = readFileSync(join(root, folder, ".env.example"), "utf8");
@@ -100,10 +198,16 @@ for (const folder of folders) {
     // Its URLs to the Postgres of docker/compose.yaml take the passwords the roles are given: those
     // of docker/.env, which differ when an earlier bootstrap wrote docker/.env again on its own.
     // A URL to another Postgres stays as it is.
+    // piece:api
     let env = withPasswords(kept);
+    // end piece:api
+    // piece:!api
+    const env = withPasswords(kept);
+    // end piece:!api
     if (env !== kept) {
       console.log(`Gave ${folder}/.env the passwords of docker/.env`);
     }
+    // piece:api
     // An app made before the admin API gets its key, and keeps the rest; one made when each app
     // had a key of its own takes that of the others. A key left empty on purpose closes the admin
     // API: it stays so.
@@ -115,6 +219,17 @@ for (const folder of folders) {
       env = env.replace(ADMIN_KEY, () => `ADMIN_API_KEY=${localKey}`);
       console.log(`Gave ${folder}/.env the key of the admin API of the other apps`);
     }
+    const keyed = withSecrets(folder, example, env);
+    if (keyed !== env) {
+      env = keyed;
+      console.log(`Gave ${folder}/.env the keys it lacked`);
+    }
+    const linked = withApps(folder, example, env);
+    if (linked !== env) {
+      env = linked;
+      console.log(`Gave ${folder}/.env the secret and the addresses of the other apps`);
+    }
+    // end piece:api
     if (env === kept) {
       console.log(`Kept ${folder}/.env`);
     } else {
@@ -124,15 +239,30 @@ for (const folder of folders) {
   }
   const env = withPasswords(
     example
+      // piece:api
       .replace(ADMIN_KEY, () => `ADMIN_API_KEY=${localKey}`)
+      // end piece:api
       .replace(/^POSTGRES_PASSWORD=.*$/m, () => `POSTGRES_PASSWORD=${postgres}`)
       .replace(/^APP_RW_PASSWORD=.*$/m, () => `APP_RW_PASSWORD=${readWrite}`)
       .replace(/^APP_RO_PASSWORD=.*$/m, () => `APP_RO_PASSWORD=${readOnly}`),
   );
+  // piece:api
+  writeFileSync(target, withApps(folder, example, withSecrets(folder, example, env)));
+  // end piece:api
+  // piece:!api
   writeFileSync(target, env);
+  // end piece:!api
   console.log(`Created ${folder}/.env`);
 }
 
+// piece:database
+// Asked first: without it, `infra:up` ends on the stack trace of a command that failed.
+if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0) {
+  console.error(
+    "Docker does not answer. Start Docker, then run pnpm bootstrap again: it keeps the .env files it wrote.",
+  );
+  process.exit(1);
+}
 const compose =
   "docker compose -f docker/compose.yaml exec -T postgres /docker-entrypoint-initdb.d";
 run("pnpm infra:up");
@@ -149,7 +279,13 @@ if (!hasMigrations) {
 }
 run("pnpm --filter @repo/db db:migrate");
 run("pnpm --filter @repo/db db:migrate:test");
+// end piece:database
+// piece:api
 console.log("\nReady: pnpm turbo run dev.");
 console.log(
   "The key of the admin API is ADMIN_API_KEY, the same in the .env of each app: the console of the platform links Local with it.",
 );
+// end piece:api
+// piece:!api
+console.log("\nReady.");
+// end piece:!api

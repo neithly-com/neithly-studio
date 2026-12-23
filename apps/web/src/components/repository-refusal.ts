@@ -41,23 +41,10 @@ export function repositoryRefusal(error: unknown) {
       return i18n.t("repository:refusal.draftMoved");
     case "dev_unavailable":
       return i18n.t("repository:refusal.devUnavailable");
-    case "host_forbidden":
-      // A token without the right, or the limit of calls reached: the host's words tell which.
-      return said
-        ? i18n.t("repository:refusal.forbiddenSaying", { said })
-        : i18n.t("repository:refusal.forbidden");
-    case "host_refused":
-      return said
-        ? i18n.t("repository:refusal.refusedSaying", { said })
-        : i18n.t("repository:refusal.refused");
-    case "target_absent":
-      return i18n.t("repository:refusal.targetAbsent");
     case "default_branch":
       return i18n.t("repository:refusal.defaultBranch");
     case "branch_of_environment":
       return i18n.t("repository:refusal.environmentBranch");
-    case "branch_in_request":
-      return i18n.t("repository:refusal.requestBranch");
     case "branch_not_merged":
       return i18n.t("repository:refusal.notMerged");
     case "migrations_unreadable":
@@ -70,10 +57,10 @@ export function repositoryRefusal(error: unknown) {
       return i18n.t("repository:refusal.migrationsChanged");
     case "migrations_elsewhere":
       return i18n.t("repository:refusal.migrationsElsewhere");
+    case "remote_workflows":
+      return i18n.t("repository:refusal.remoteWorkflows");
     case "remote_refused":
       return i18n.t("repository:refusal.remoteRefused");
-    case "fork_request":
-      return i18n.t("repository:refusal.forkRequest");
     case "too_large":
       return i18n.t("repository:refusal.tooLarge");
     case "unformatted":

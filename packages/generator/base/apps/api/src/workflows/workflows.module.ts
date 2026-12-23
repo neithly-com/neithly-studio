@@ -12,7 +12,15 @@ import {
   StandardSchemaValidationPipe,
   type Type,
 } from "@nestjs/common";
-import { APP_FILTER, BaseExceptionFilter, DiscoveryModule, DiscoveryService } from "@nestjs/core";
+import {
+  APP_FILTER,
+  APP_INTERCEPTOR,
+  BaseExceptionFilter,
+  DiscoveryModule,
+  DiscoveryService,
+  ModulesContainer,
+} from "@nestjs/core";
+import { trace } from "@opentelemetry/api";
 import type { Db } from "@repo/db";
 import {
   createEngine,
@@ -30,11 +38,13 @@ import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { IDENTITY } from "#src/identity";
 import { VALKEY } from "#src/valkey";
+import { IdempotencyInterceptor, requestKey } from "#src/workflows/idempotency-header";
+import { markStarted, StartedWorkflowInterceptor } from "#src/workflows/stopped-calls";
 import {
   type DescribedWorkflow,
   EventsMetadata,
+  type WorkflowOptions,
   WorkflowMetadata,
-  type WorkflowRun,
 } from "#src/workflows/workflow.decorator";
 
 export const ENGINE = Symbol("ENGINE");
@@ -51,13 +61,35 @@ export const WORKFLOW_DB = Symbol("WORKFLOW_DB");
 export interface WorkflowCatalog {
   /** By class: what `Workflows.run` looks up. */
   definitions: Map<Function, WorkflowDefinition>;
+  /** The instance each definition runs, by the same class: there once the app started. */
+  instances: Map<Function, () => CallableWorkflow>;
   /** What each definition does seen from outside: what the admin API says of the app. */
   descriptions: Map<WorkflowDefinition, DescribedWorkflow>;
   events: EventDefinition[];
 }
 
+/**
+ * The routes of the workflows of the modules, read from their decorators alone. A preview app
+ * (`openapi.ts`) instantiates nothing and Nest's discovery finds no workflow there, but the classes
+ * are in the modules container, and the metadata is on them.
+ */
+export function routesOfModules(modules: ModulesContainer) {
+  const routes: (WorkflowOptions["route"] | undefined)[] = [];
+  for (const module of modules.values()) {
+    for (const { metatype } of module.providers.values()) {
+      if (typeof metatype !== "function") continue;
+      const options = Reflect.getMetadata(WorkflowMetadata.KEY, metatype) as
+        | WorkflowOptions
+        | undefined;
+      if (options) routes.push(options.route);
+    }
+  }
+  return routes;
+}
+
 function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
   const definitions = new Map<Function, WorkflowDefinition>();
+  const instances = new Map<Function, () => CallableWorkflow>();
   const descriptions = new Map<WorkflowDefinition, DescribedWorkflow>();
   for (const wrapper of discovery.getProviders({ metadataKey: WorkflowMetadata.KEY })) {
     const options = discovery.getMetadataByDecorator(WorkflowMetadata, wrapper);
@@ -72,9 +104,16 @@ function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
         ...workflow,
         // The instance Nest made, with what it injected: there when a run starts.
         // The code of the class: its steps are methods, the engine is imported.
-        run: (_ctx, input) => (wrapper.instance as WorkflowRun).run(input),
+        run: (_ctx, input) => {
+          const workflow = wrapper.instance as { run(input: unknown): Promise<unknown> };
+          // Only a route gives a caller, through `Workflows.run`. An event, a schedule or `launch`
+          // has none, and no type says so: refused before the first step, not halfway.
+          if (workflow.run.length > 1) throw new WorkflowError(401, NO_CALLER);
+          return workflow.run(input);
+        },
       });
       definitions.set(wrapper.metatype, definition);
+      instances.set(wrapper.metatype, () => wrapper.instance as CallableWorkflow);
       descriptions.set(definition, { route, emits, waits, description, module: filedIn });
     }
   }
@@ -84,11 +123,25 @@ function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
       events.set(event.name, event);
     }
   }
-  return { definitions, descriptions, events: [...events.values()] };
+  return { definitions, instances, descriptions, events: [...events.values()] };
 }
+
+/** A workflow that asks who calls, started by something no one is signed in to. */
+const NO_CALLER = "This workflow needs a signed-in user: only a route can start it";
 
 /** What the routes check their own part of a request with: the same refusal, in the same words. */
 const WHOLE_INPUT = new StandardSchemaValidationPipe({ transform: false });
+
+/** The `run` of any workflow, with or without a caller beside its input. */
+type CallableRun = (input: never, caller: never) => Promise<unknown>;
+type CallableWorkflow = { run(input: unknown, caller: unknown): Promise<unknown> };
+
+/**
+ * What a route gives after the input: the caller a workflow asks for. A route may give one to a
+ * workflow that takes none yet: the editor writes it as soon as the route asks for a signed-in user.
+ */
+type CallerOf<Run extends CallableRun> =
+  Parameters<Run> extends [unknown, infer Caller] ? [caller: Caller] : [caller?: unknown];
 
 /** Runs a workflow of the app in the request: what it returns, or the refusal it throws. */
 @Injectable()
@@ -98,16 +151,47 @@ export class Workflows {
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
   ) {}
 
-  async run<Output>(workflow: Type<WorkflowRun<never, Output>>, input: unknown): Promise<Output> {
+  /**
+   * `caller`: the signed-in user of the route (`@Caller()`), asked for by the types when the `run`
+   * of the workflow takes one beside its input.
+   */
+  async run<Run extends CallableRun>(
+    workflow: Type<{ run: Run }>,
+    input: unknown,
+    ...[caller]: CallerOf<Run>
+  ): Promise<Awaited<ReturnType<Run>>> {
+    type Output = Awaited<ReturnType<Run>>;
     const definition = this.catalog.definitions.get(workflow);
-    if (!definition) {
+    const instance = this.catalog.instances.get(workflow);
+    if (!definition || !instance) {
       throw new Error(`${workflow.name} is not a provider of a module of this app`);
     }
     // A route whose path gives a part of the input checks it in two pieces, and a rule on the
     // whole (« Contrainte sur l'ensemble ») in none: broken, it is a 400 here, not a 500 of the
     // engine, which parses the input itself.
     await WHOLE_INPUT.transform(input, { type: "body", schema: definition.input });
-    return this.engine.runSync(definition as WorkflowDefinition<Output>, input);
+    // The key of the request, when it brings one: a repeat gets the first answer.
+    // The caller goes with this call alone: the definition the engine keeps has none.
+    const called: WorkflowDefinition =
+      caller === undefined
+        ? definition
+        : {
+            ...definition,
+            run: (_ctx, parsed) => instance().run(parsed, caller),
+          };
+    const key = requestKey();
+    const started = markStarted();
+    return this.engine.runSync(called as WorkflowDefinition<Output>, input, {
+      ...key,
+      onRun: started,
+      // A repeat answered from its key runs nothing: the first call was counted, this one is not.
+      ...(key && {
+        onReplay: () => {
+          key.onReplay();
+          started();
+        },
+      }),
+    });
   }
 }
 
@@ -152,6 +236,9 @@ class WorkflowEventsModule {}
           ),
           events: catalog.events,
           logger: new Logger("Workflows"),
+          retentionDays: env.RUN_RETENTION_DAYS,
+          // What leads from a refused or failed call to its lines of the log.
+          traceId: () => trace.getActiveSpan()?.spanContext().traceId,
           // The breakpoints of the test mode: in development, or where ADMIN_TEST_MODE opens it.
           ...(testModeOpen(env) && { testTools: new TestTools() }),
         });
@@ -160,6 +247,10 @@ class WorkflowEventsModule {}
     Workflows,
     { provide: WORKFLOW_DB, inject: [DB], useFactory: (db: Db) => stepAwareDb(db) },
     { provide: APP_FILTER, useClass: WorkflowErrorFilter },
+    // The key of a request that may be repeated, for the workflows it runs.
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    // Which requests reached their workflow: the others are counted by `countStoppedCalls`.
+    { provide: APP_INTERCEPTOR, useClass: StartedWorkflowInterceptor },
   ],
   exports: [ENGINE, WORKFLOW_CATALOG, WORKFLOW_DB, Workflows],
 })

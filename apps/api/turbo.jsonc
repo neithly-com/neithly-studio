@@ -7,26 +7,26 @@
       "dependsOn": ["openapi"],
     },
     "test": {
-      "dependsOn": [
-        "transit",
-        "@repo/db#db:migrate:test",
-        // feature:workflow
-        // The tests of the engine empty its tables, which these ones use.
-        "@repo/workflow#test",
-        // end feature:workflow
-      ],
+      "dependsOn": ["transit", "@repo/db#db:migrate:test"],
       "env": [
-        // feature:queue
         "VALKEY_URL",
-        // end feature:queue
         "DATABASE_URL",
         "LOG_LEVEL",
         "ENVIRONMENT_KEYS_SECRET",
         "ENVIRONMENT_ADDRESSES",
         "EXECUTOR_URL",
+        "EXTENSIONS_DIR",
+        "MARKETPLACE_URL",
         "EXECUTOR_SECRET",
         "ALLOWED_HOSTS",
         "HOST",
+        "TOOL_VERSION",
+        "TOOL_COMMIT",
+        "TOOL_CHANNEL",
+        "UPDATE_CHECK",
+        "UPDATE_CHANNEL",
+        "GITHUB_CLIENT_ID",
+        "GITHUB_CLIENT_SECRET",
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env"],
     },

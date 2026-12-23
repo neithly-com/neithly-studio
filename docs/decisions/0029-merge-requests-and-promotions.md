@@ -1,6 +1,6 @@
 # 0029. Merge requests and promotions
 
-Date: 15 December 2026. Status: accepted on 15 December 2026 ("Yes, accepted").
+Date: 15 December 2026. Status: accepted on 15 December 2026 ("Yes, accepted"); replaced on 20 December 2026 by [0048](0048-branch-merges.md): the merge requests, their mirrors of the hosts and the promotions are removed (#577, #576). The comparison, the merge and the host recognition stay.
 
 The owner chose, for J42 of the gardening test of 13 December, an action that promotes `dev` to
 `staging` then to `main` in the tool (option a). The request went further: "a whole system of merge,

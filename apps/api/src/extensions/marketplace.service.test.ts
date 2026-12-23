@@ -1,0 +1,249 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { ExtensionStore, SOURCE_FILE } from "@repo/extensions/store";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+
+import type { Fetch } from "#src/extensions/github";
+import {
+  MARKETPLACE_TTL,
+  MarketplaceService,
+  MarketplaceUnavailable,
+} from "#src/extensions/marketplace.service";
+
+const INDEX = "https://registry.test/index.json";
+const RAW = "https://raw.githubusercontent.com/neithly-com/extensions/c1/modules/basic-auth";
+
+const version = (number: string, more: object = {}) => ({
+  version: number,
+  tag: `v${number}`,
+  commit: "c1",
+  published: null,
+  revoked: false,
+  verified: true,
+  targets: ["nestjs"],
+  permissions: { routes: ["POST /auth/login"] },
+  engines: { plan: "1" },
+  docs: {
+    icon: null,
+    banner: null,
+    screenshots: [],
+    readme: `${RAW}/README.md`,
+    changelog: null,
+    locales: { fr: `${RAW}/docs/README.fr.md` },
+  },
+  ...more,
+});
+
+const basicAuth = {
+  id: "neithly-com/basic-auth",
+  key: "neithly-com--basic-auth",
+  kind: "module",
+  name: "Basic Auth",
+  description: "Sign in with an email and a password.",
+  author: "neithly-com",
+  categories: ["auth"],
+  license: "MIT",
+  homepage: null,
+  repository: "neithly-com/extensions",
+  path: "modules/basic-auth",
+  icon: `${RAW}/assets/icon.png`,
+  badges: ["official", "verified", "unknown"],
+  installs: null,
+  latest: "1.2.0",
+  versions: [
+    version("1.3.0", { revoked: true }),
+    version("1.2.0", { engines: { plan: "1", "neithly-studio": ">=2027.01.01" } }),
+    version("1.1.0"),
+  ],
+};
+
+/** The registry, answering `index` (or failing) and the files of `files`. */
+function registry(files: Record<string, string> = {}) {
+  const state = {
+    index: { index: 1, extensions: [basicAuth, { id: "broken" }] } as unknown,
+    down: false,
+  };
+  const asked: string[] = [];
+  const get: Fetch = async (url) => {
+    asked.push(url);
+    if (url === INDEX) {
+      if (state.down) throw new Error("connect ECONNREFUSED");
+      return Response.json(state.index);
+    }
+    const text = files[url];
+    return text === undefined ? new Response("", { status: 404 }) : new Response(text);
+  };
+  return { state, asked, get };
+}
+
+/** The extensions folder of the instance, with Basic Auth installed from `repository` if given. */
+function store(installed?: { repository: string; folder: string; version: string }) {
+  const dir = mkdtempSync(join(tmpdir(), "marketplace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  if (installed) {
+    const folder = join(dir, "neithly-com--basic-auth");
+    mkdirSync(folder);
+    writeFileSync(
+      join(folder, "extension.json"),
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "neithly-com/basic-auth",
+        name: "Basic Auth",
+        version: installed.version,
+        targets: ["nestjs"],
+      }),
+    );
+    writeFileSync(
+      join(folder, SOURCE_FILE),
+      JSON.stringify({
+        repository: installed.repository,
+        folder: installed.folder,
+        ref: `v${installed.version}`,
+        commit: "c".repeat(40),
+        installedAt: new Date().toISOString(),
+      }),
+    );
+  }
+  return new ExtensionStore(dir);
+}
+
+function marketplace(get: Fetch, extensions = store(), toolVersion?: string) {
+  return new MarketplaceService(
+    { MARKETPLACE_URL: INDEX, TOOL_VERSION: toolVersion },
+    extensions,
+    get,
+  );
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the marketplace", () => {
+  it("lists the extensions the registry gives, leaving out one it cannot read", async () => {
+    const { get } = registry();
+    const { extensions, stale } = await marketplace(get).list();
+    expect(stale).toBe(false);
+    expect(extensions.map((each) => each.key)).toEqual(["neithly-com--basic-auth"]);
+    // A badge the console does not know is not shown.
+    expect(extensions[0]!.badges).toEqual(["official", "verified"]);
+    expect(extensions[0]!.installed).toBeNull();
+  });
+
+  it("offers the newest version not revoked that this tool accepts", async () => {
+    const { get } = registry();
+    const [fromSource] = (await marketplace(get).list()).extensions;
+    // A tool built from its source accepts every version.
+    expect(fromSource!.offered).toBe("1.2.0");
+    const [old] = (await marketplace(get, store(), "2026.12.20").list()).extensions;
+    expect(old!.offered).toBe("1.1.0");
+  });
+
+  it("says the version installed from the folder it lists, not from another", async () => {
+    const { get } = registry();
+    const here = store({
+      repository: "Neithly-com/extensions",
+      folder: "modules/basic-auth",
+      version: "1.1.0",
+    });
+    expect((await marketplace(get, here).list()).extensions[0]!.installed).toBe("1.1.0");
+    const elsewhere = store({ repository: "someone/fork", folder: "basic-auth", version: "1.1.0" });
+    expect((await marketplace(get, elsewhere).list()).extensions[0]!.installed).toBeNull();
+  });
+
+  it("says installed what was installed under the former name of the official repository", async () => {
+    const { get, state } = registry();
+    state.index = {
+      index: 1,
+      extensions: [{ ...basicAuth, repository: "neithly-com/neithly-studio-extensions" }],
+    };
+    const here = store({
+      repository: "neithly-com/nocode-platform-extensions",
+      folder: "modules/basic-auth",
+      version: "1.1.0",
+    });
+    expect((await marketplace(get, here).list()).extensions[0]!.installed).toBe("1.1.0");
+  });
+
+  it("reads the registry again only once the list is old", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-20T20:00:00Z"), toFake: ["Date"] });
+    const { get, asked } = registry();
+    const service = marketplace(get);
+    await service.list();
+    await service.list();
+    expect(asked.filter((url) => url === INDEX)).toHaveLength(1);
+    vi.advanceTimersByTime(MARKETPLACE_TTL);
+    await service.list();
+    expect(asked.filter((url) => url === INDEX)).toHaveLength(2);
+  });
+
+  it("keeps the last list while the registry is down, and fails with none", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-20T20:00:00Z"), toFake: ["Date"] });
+    const { get, state } = registry();
+    const service = marketplace(get);
+    await service.list();
+    state.down = true;
+    vi.advanceTimersByTime(MARKETPLACE_TTL);
+    const kept = await service.list();
+    expect(kept.stale).toBe(true);
+    expect(kept.extensions).toHaveLength(1);
+    await expect(marketplace(get).list()).rejects.toThrow(MarketplaceUnavailable);
+  });
+
+  it("fails when the registry gives something else than an index", async () => {
+    const { get, state } = registry();
+    state.index = { extensions: "none" };
+    await expect(marketplace(get).list()).rejects.toThrow(MarketplaceUnavailable);
+  });
+});
+
+describe("the page of an extension", () => {
+  it("gives the README in the language asked, else in English, and no changelog it lacks", async () => {
+    const { get } = registry({
+      [`${RAW}/README.md`]: "# Basic Auth",
+      [`${RAW}/docs/README.fr.md`]: "# Basic Auth, en français",
+    });
+    const service = marketplace(get);
+    expect(await service.docs("neithly-com--basic-auth", "1.1.0", "fr")).toEqual({
+      readme: "# Basic Auth, en français",
+      language: "fr",
+      changelog: null,
+    });
+    expect(await service.docs("neithly-com--basic-auth", "1.1.0", "de")).toEqual({
+      readme: "# Basic Auth",
+      language: "en",
+      changelog: null,
+    });
+  });
+
+  it("reads no address outside the files of the releases", async () => {
+    const { get, state, asked } = registry();
+    const docs = { ...version("1.1.0").docs, readme: "http://169.254.169.254/latest", locales: {} };
+    state.index = {
+      index: 1,
+      extensions: [{ ...basicAuth, versions: [version("1.1.0", { docs })] }],
+    };
+    const read = await marketplace(get).docs("neithly-com--basic-auth", "1.1.0", undefined);
+    expect(read.readme).toBeNull();
+    expect(asked).toEqual([INDEX]);
+  });
+
+  it("answers 404 for a version the marketplace does not list", async () => {
+    const { get } = registry();
+    await expect(
+      marketplace(get).docs("neithly-com--basic-auth", "9.9.9", undefined),
+    ).rejects.toThrow("No version 9.9.9");
+    // The console says it in its language from the code and its values.
+    await expect(
+      marketplace(get).docs("neithly-com--basic-auth", "9.9.9", undefined),
+    ).rejects.toMatchObject({
+      response: {
+        problem: "no_such_version",
+        values: { version: "9.9.9", key: "neithly-com--basic-auth" },
+      },
+    });
+  });
+});

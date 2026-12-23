@@ -8,23 +8,26 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SessionGate } from "#src/components/accounts/session-gate";
 import { AppSidebar, NavigationDrawer, type Opens } from "#src/components/app-sidebar";
+import { DiskBanner } from "#src/components/disk/disk-alert";
+import { DevBlockedBanner } from "#src/components/migration-fix/dev-blocked-banner";
+import { Toasts } from "#src/components/ui/toasts";
 import { showLanguage } from "#src/i18n/i18n";
-import { announce, prepareAnnouncements } from "#src/lib/announce";
-import { deferred, whenIdle } from "#src/lib/deferred";
-import { pageHeading } from "#src/lib/focus";
-import { KEYMAP, type Shortcut, useShortcut } from "#src/lib/keymap";
 import {
   type EnvironmentSlugs,
+  databaseLink,
+  eventsLink,
   fluxLink,
   homeLink,
+  monitoringLink,
   overviewLink,
   runsLink,
+  accountLink,
   settingsLink,
   useEnvironmentSlugs,
   workflowsLink,
 } from "#src/lib/links";
-import { useWide } from "#src/lib/media";
 import {
   closeNavigationThen,
   navigation,
@@ -37,6 +40,11 @@ import {
   setPreferences,
   usePreference,
 } from "#src/lib/preferences";
+import { announce, prepareAnnouncements } from "#src/lib/ui/announce";
+import { deferred, whenIdle } from "#src/lib/ui/deferred";
+import { pageHeading } from "#src/lib/ui/focus";
+import { KEYMAP, type Shortcut, useShortcut } from "#src/lib/ui/keymap";
+import { useWide } from "#src/lib/ui/media";
 
 // The palette and the sheet of shortcuts come after Ctrl K or ?, not with the first page: their
 // code loads when the browser is idle, or when they are first asked for; asked for again after it
@@ -49,8 +57,36 @@ const { preload: preloadShortcuts, Deferred: ShortcutsDialog } = deferred(() =>
 );
 
 export const Route = createRootRoute({
-  component: Layout,
+  component: Root,
 });
+
+/**
+ * The page of an invitation is for someone with no account yet, and that of a reset link for
+ * someone who cannot sign in: each shows alone, outside the gate and the layout (ADR 0039, 0061).
+ */
+function Root() {
+  const invitation = useRouterState({
+    select: (state) =>
+      state.location.pathname.startsWith("/invitations/") ||
+      state.location.pathname.startsWith("/password-resets/"),
+  });
+  if (invitation) {
+    return (
+      <>
+        <Outlet />
+        <Toasts />
+      </>
+    );
+  }
+  return (
+    <>
+      <SessionGate>
+        <Layout />
+      </SessionGate>
+      <Toasts />
+    </>
+  );
+}
 
 /**
  * Whether a dialog was ever opened, and whether it is open now: once mounted, it stays, so that it
@@ -180,8 +216,14 @@ function Layout() {
   );
   useShortcut(KEYMAP.home, () => navigate(homeLink()));
   useShortcut(KEYMAP.settings, () => navigate(settingsLink()));
+  useShortcut(KEYMAP.account, () => navigate(accountLink()));
   useEnvironmentShortcut(KEYMAP.overview, environment, (place) => navigate(overviewLink(place)));
   useEnvironmentShortcut(KEYMAP.flux, environment, (place) => navigate(fluxLink(place)));
+  useEnvironmentShortcut(KEYMAP.monitoring, environment, (place) =>
+    navigate(monitoringLink(place)),
+  );
+  useEnvironmentShortcut(KEYMAP.database, environment, (place) => navigate(databaseLink(place)));
+  useEnvironmentShortcut(KEYMAP.events, environment, (place) => navigate(eventsLink(place)));
   useEnvironmentShortcut(KEYMAP.workflows, environment, (place) => navigate(workflowsLink(place)));
   useEnvironmentShortcut(KEYMAP.runs, environment, (place) => navigate(runsLink(place)));
 
@@ -216,6 +258,8 @@ function Layout() {
         tabIndex={-1}
         className="@container/main min-w-0 flex-1 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) outline-none"
       >
+        <DiskBanner />
+        <DevBlockedBanner />
         <Outlet />
       </main>
       {/* Each its own boundaries: the code of one loading never hides the other, nor takes the

@@ -1,4 +1,4 @@
-import { Braces, ListTree, Trash2, X } from "lucide-react";
+import { Braces, ListTree, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +7,7 @@ import type {
   AdminTablesTablesItem,
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
+import { ChoiceChips, MAX_CHIPS } from "#src/components/database/choice-chips";
 import {
   booleanOf,
   browserZone,
@@ -22,9 +23,10 @@ import { RelationField } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
 import { JsonPreview } from "#src/components/json-preview";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
@@ -209,6 +211,20 @@ function ColumnField({
         onLabel={setPointed}
       />
     );
+  } else if (asChoice && choices.length <= MAX_CHIPS) {
+    control = (
+      <ChoiceChips
+        label={column.name}
+        value={given ? (value as string) : undefined}
+        choices={choices}
+        said={choiceSaid}
+        // A new row may go back to leaving it out.
+        allowNone={creating || !given}
+        disabled={field.disabled}
+        describedBy={field["aria-describedby"]}
+        onChange={typed}
+      />
+    );
   } else if (asChoice) {
     control = (
       <Select
@@ -337,8 +353,8 @@ function ColumnField({
 }
 
 /**
- * The JSON side of a row: read, the row with its objects folded at will, as the runs show a value;
- * written, its text, which must stay an object. Its draft is the form's: a change on one side is
+ * The JSON side of a row: read only, the row with its objects folded at will, as the runs show a
+ * value; where it is written, its text at once, which must stay an object. Its draft is the form's: a change on one side is
  * on the other.
  */
 function JsonSide({
@@ -352,29 +368,12 @@ function JsonSide({
 }) {
   const { t } = useTranslation("database");
   const id = useId();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => JSON.stringify(draft, null, 2));
   const [invalid, setInvalid] = useState<string>();
-  if (!writable || !editing) {
+  if (!writable) {
     return (
-      <div className="flex flex-col gap-2">
-        <div className="overflow-auto rounded-lg border bg-background p-2 font-mono text-xs">
-          <JsonPreview value={draft} wrap />
-        </div>
-        {writable && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              setText(JSON.stringify(draft, null, 2));
-              setInvalid(undefined);
-              setEditing(true);
-            }}
-          >
-            {t("row.editJson")}
-          </Button>
-        )}
+      <div className="overflow-auto rounded-lg border bg-background p-2 font-mono text-xs">
+        <JsonPreview value={draft} wrap />
       </div>
     );
   }
@@ -429,6 +428,7 @@ export function RowPanel({
   onSave,
   onDelete,
   onClose,
+  footer,
 }: {
   ids: EnvironmentPlace;
   /** The tables of the code, which the relations of this one point at. */
@@ -443,6 +443,8 @@ export function RowPanel({
   onSave: (values: Record<string, unknown>) => Promise<AdminRowsRowsItem>;
   onDelete: () => void;
   onClose: () => void;
+  /** What a row that is read only still lets do, under its values. */
+  footer?: React.ReactNode;
 }) {
   const { t } = useTranslation(["database", "common"]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -540,7 +542,8 @@ export function RowPanel({
     >
       <DrawerEdge label={t("row.width")} size={size} />
       <div className="flex items-start gap-2 border-b p-3">
-        <h2
+        <CutText
+          as="h2"
           ref={heading}
           id="data-row-panel"
           tabIndex={-1}
@@ -548,24 +551,23 @@ export function RowPanel({
           title={title}
         >
           {title}
-        </h2>
+        </CutText>
+        {!creating && writable && (
+          <RemoveButton size="icon-sm" label={t("delete.action")} onClick={onDelete} />
+        )}
         <IconButton size="icon-sm" label={t("common:actions.close")} onClick={onClose}>
           <X aria-hidden />
         </IconButton>
       </div>
-      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+      <div className="border-b px-3 py-2">
         <Segmented
+          fill
           size="sm"
           label={t("row.view")}
           value={opened.side}
           options={sides()}
           onChange={onSide}
         />
-        {!creating && writable && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>
-            <Trash2 aria-hidden /> {t("delete.action")}
-          </Button>
-        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-scroll="">
         {opened.side === "form" ? (
@@ -602,6 +604,7 @@ export function RowPanel({
           />
         )}
       </div>
+      {!writable && footer}
       {writable && (
         <div className="flex flex-col gap-2 border-t p-3">
           {failure !== undefined && (

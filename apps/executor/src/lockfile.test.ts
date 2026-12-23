@@ -226,7 +226,7 @@ describe("the lockfile of a project", { timeout: 60_000 }, () => {
     run(id, {
       kind: "lockfile",
       message: "chore: package versions",
-      author: { name: "Outil", email: "outil@nocode.local" },
+      author: { name: "Outil", email: "outil@neithly.local" },
     });
 
   async function read(id: string, path: string) {

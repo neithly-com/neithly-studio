@@ -4,7 +4,7 @@ Copyright (C) 2026 NachtTheFerret
 
 ## The tool
 
-The source code of Nocode Platform is public, but it is not open source: it is under the
+The source code of Neithly Studio is public, but it is not open source: it is under the
 [PolyForm Internal Use License 1.0.0](LICENSE), with the two permissions below. It comes without any
 warranty. In short, and the licence prevails:
 
@@ -12,7 +12,7 @@ warranty. In short, and the licence prevails:
 - you may not distribute it, modified or not, sold or given away;
 - you may not offer it to others as a service.
 
-For anything else, ask first: open an [issue](https://github.com/NachtTheFerret/nocode-platform/issues),
+For anything else, ask first: open an [issue](https://github.com/neithly-com/neithly-studio/issues),
 and wait for a written agreement.
 
 ### Two more permissions
@@ -41,4 +41,7 @@ licence of the tool does not reach your projects.
 ## Third parties
 
 The libraries, fonts and programs the tool uses keep their own licences. The web console lists those
-of its bundle in `licenses.md` and of its fonts in `font-licenses.txt`, and the Docker image keeps the licence files of its packages.
+of its bundle in `licenses.md` and of its fonts in `font-licenses.txt`, and the Docker image keeps the licence files of its packages. The licences of Node, Valkey and
+Caddy, and of the code compiled into Valkey and Caddy, are in `/app/licenses` of the image; the notice of Apache ECharts is served as `/notices.txt`.
+The other programs of the image come from Debian, with their licences under `/usr/share/doc` and
+their sources at [sources.debian.org](https://sources.debian.org).

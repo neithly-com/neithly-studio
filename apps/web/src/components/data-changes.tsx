@@ -3,7 +3,10 @@ import {
   kindOfPath,
   readFile,
   type TableChange,
+  type ColumnRename,
+  snakeCased,
   tableChanges,
+  underNewNames,
   type TypeLoss,
 } from "@repo/element-index";
 import { useQueries } from "@tanstack/react-query";
@@ -16,7 +19,7 @@ import {
 } from "#src/api/generated/api";
 import type { AdminTablesTablesItem, Project } from "#src/api/generated/api.schemas";
 import { listOf } from "#src/lib/format";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 // What a commit does to the rows already there (gardening test of 2026-12-15, L5), said before it
 // is made: the deploy of Dev that follows applies its migration at once, and the values of a column
@@ -30,13 +33,9 @@ export interface TextChange {
   path: string;
   before: string;
   after: string;
+  /** The columns the tool renamed in it: their values are kept (test of 2026-12-15, L4). */
+  renames: ColumnRename[];
 }
-
-/** The name a column has in the database when its table gives it none: `prixUnitaire`. */
-const snakeCase = (name: string) =>
-  (name.match(/[\da-z]+|[A-Z]+(?![a-z])|[A-Z][\da-z]+/g) ?? [name])
-    .map((word) => word.toLowerCase())
-    .join("_");
 
 /** The filter that keeps the rows a change is about; none for all those of its table. */
 function filterOf(change: TableChange, column: string) {
@@ -68,7 +67,7 @@ function countOf(change: TableChange, tables: readonly AdminTablesTablesItem[]) 
   if (change.column === undefined || change.kind === "not_null_without_default") {
     return { table: table.name, filter: [] };
   }
-  const names = [change.column, snakeCase(change.column)];
+  const names = [change.column, snakeCased(change.column)];
   const column = table.columns.find(({ name }) => names.includes(name))?.name;
   return column === undefined ? undefined : { table: table.name, filter: filterOf(change, column) };
 }
@@ -114,7 +113,9 @@ export function useDataChanges(
           (element): element is IndexedTable => element.kind === "table",
         ),
       );
-    return tableChanges(tablesOf("before"), tablesOf("after"));
+    const renames = (JSON.parse(key) as TextChange[]).flatMap((file) => file.renames);
+    const after = tablesOf("after");
+    return tableChanges(underNewNames(tablesOf("before"), after, renames), after);
   }, [key]);
 
   const counted = enabled && dev !== undefined && changes.length > 0;

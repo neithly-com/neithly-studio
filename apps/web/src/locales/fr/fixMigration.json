@@ -1,0 +1,102 @@
+{
+  "heading": "Corriger la migration",
+  "back": "Retour",
+  "loading": "Essai des migrations sur les lignes de {{environment}}…",
+  "loadFailed": "Les migrations n'ont pas pu être essayées : {{why}}",
+  "intro_one": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait 1 colonne dans {{tables}}. La correction s'écrit sur {{branch}}, la branche que vous fusionnez.",
+  "intro_other": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
+  "columns": {
+    "column": "Colonne",
+    "problem": "Problème",
+    "action": "Que faire",
+    "value": "Valeur"
+  },
+  "table": "Table {{name}}",
+  "tableRows_one": "1 ligne",
+  "tableRows_other": "{{count, number}} lignes",
+  "problem": {
+    "required_one": "1 ligne n'a pas de valeur",
+    "required_other": "{{count, number}} lignes n'ont pas de valeur",
+    "reference_one": "1 ligne désigne une ligne qui n'existe pas",
+    "reference_other": "{{count, number}} lignes désignent une ligne qui n'existe pas",
+    "type_one": "1 valeur ne peut pas devenir {{type}} : aucune valeur n'y change rien",
+    "type_other": "{{count, number}} valeurs ne peuvent pas devenir {{type}} : aucune valeur n'y change rien",
+    "other": "Refusé : {{message}}",
+    "required_many": "{{count, number}} lignes n'ont pas de valeur",
+    "reference_many": "{{count, number}} lignes désignent une ligne qui n'existe pas",
+    "type_many": "{{count, number}} valeurs ne peuvent pas devenir {{type}} : aucune valeur n'y change rien"
+  },
+  "action": {
+    "value": "Donner une valeur",
+    "optional": "Rendre facultative",
+    "undo": "Annuler ce changement",
+    "label": "Que faire de {{column}}"
+  },
+  "valueLabel": "Valeur de {{column}}",
+  "effect": {
+    "optionalEmpty": "Reste vide",
+    "optionalLoses_one": "1 ligne perd son {{column}}",
+    "optionalLoses_other": "{{count, number}} lignes perdent leur {{column}}",
+    "undone": "La colonne redevient comme elle était",
+    "generated": "générée pour chaque ligne",
+    "yes": "Oui",
+    "no": "Non",
+    "increase": "Plus",
+    "decrease": "Moins",
+    "choose": "Choisir une valeur",
+    "optionalLoses_many": "{{count, number}} lignes perdent leur {{column}}"
+  },
+  "summary": "Colonnes : {{columns, number}} · avec une valeur : {{values, number}} · facultatives : {{optional, number}} · annulées : {{undone, number}}. Rien n'est appliqué avant la fusion.",
+  "elsewhere": "Les corrections s'écrivent dans la migration : Staging et Production la jouent sur leurs propres lignes, qui peuvent différer de celles-ci.",
+  "invalid": "Une valeur ne convient pas à sa colonne : {{why}}",
+  "cancel": "Annuler",
+  "undoMigration": "Annuler la migration",
+  "save": "Enregistrer les corrections",
+  "saving": "Enregistrement…",
+  "saved": "Les corrections sont enregistrées sur {{branch}} : la migration est réécrite, puis les vérifications tournent.",
+  "saveFailed": "Rien n'est enregistré : {{why}}",
+  "undoAll": {
+    "title": "Annuler la migration ?",
+    "confirm": "Annuler la migration",
+    "failed": "Rien n'est annulé : {{why}}",
+    "lostTitle": "Annulé",
+    "lost": "Les changements des tables depuis la dernière version que Dev a fait tourner, et les migrations que Dev n'a pas appliquées : ils quittent {{branch}}, dans un commit.",
+    "keptTitle": "Reste",
+    "keptChanges": "Vos autres changements.",
+    "keptTables": "Une table nouvelle depuis : aucune ligne n'en dépend.",
+    "keptRows": "Les lignes de Dev : rien n'en a été appliqué."
+  },
+  "none": {
+    "title": "Rien à corriger",
+    "body": "Dev accepterait les migrations qu'il n'a pas encore appliquées."
+  },
+  "heldBy": "{{environment}} a peut-être déjà appliqué une de ces migrations : l'outil ne les modifie pas. Réparez les données de Dev, ou le SQL de la migration.",
+  "other": "Une partie est refusée pour une raison qu'aucune correction ne règle. Vous pouvez annuler la migration, ou la corriger dans l'éditeur.",
+  "untried": {
+    "hand_written": "La migration {{migration}} est écrite à la main : l'outil ne sait pas l'essayer, et n'a rien exécuté.",
+    "outside_transaction": "La migration {{migration}} contient une instruction qui ne s'essaie pas dans une transaction : l'outil n'a rien exécuté.",
+    "busy": "Dev est occupé : un déploiement tourne, ou une autre session tient ses tables. Rien n'a été essayé.",
+    "too_long": "L'essai a pris trop de temps et a été arrêté. Rien n'est gardé."
+  },
+  "tryAgain": "Réessayer",
+  "intro_many": "Essayée sur les lignes de {{environment}}, dans une transaction toujours annulée : elle refuserait {{count, number}} colonnes dans {{tables}}. Les corrections s'écrivent sur {{branch}}, la branche que vous fusionnez.",
+  "tableRows_many": "{{count, number}} lignes",
+  "title": "Corriger la migration {{names}}",
+  "refused": {
+    "title": "{{environment}} refuserait la migration {{name}}",
+    "body_one": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : 1 colonne dans {{tables}} la bloque. Rien n'a été changé sur {{environment}}.",
+    "body_many": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
+    "body_other": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
+    "fix": "Corriger la migration"
+  },
+  "blocked": {
+    "text_one": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur 1 colonne dans {{tables}}.",
+    "text_many": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur {{count, number}} colonnes dans {{tables}}.",
+    "text_other": "{{environment}} est bloqué : après le push sur {{branch}}, la migration {{name}} échoue sur {{count, number}} colonnes dans {{tables}}.",
+    "fix": "Corriger la migration",
+    "label": "{{environment}} est bloqué"
+  },
+  "tablesCount_one": "{{count, number}} table",
+  "tablesCount_many": "{{count, number}} tables",
+  "tablesCount_other": "{{count, number}} tables"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@repo/mcp",
+  "private": true,
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "bin": {
+    "neithly-studio-mcp": "./dist/neithly-studio-mcp.js",
+    "nocode-mcp": "./dist/neithly-studio-mcp.js"
+  },
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@repo/element-index": "workspace:*",
+    "cron-parser": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@rspack/core": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,39 @@
+# Commit and merge
+
+Your changes stay drafts until you commit them. Commits and merges are signed with your account.
+
+## Commit your changes
+
+1. Open **Changes** and tick what goes into the commit.
+2. Say what you changed in a few words (a type such as `feat:` or `fix:` only where the project asks for one), read the warnings, then commit.
+
+> After the commit, the checks run in the background and Dev is deployed again.
+
+If the branch changed under a draft, merge it in the editor first.
+
+## Warnings before a commit
+
+The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm.
+
+## Run the tests
+
+At the top of the editor, **Activity** gathers what runs or has passed on the branch: checks, tests, packages, database migration, deployment of Dev. What fails or waits for you keeps a badge.
+
+The line of the tests runs the tests of the branch. They run on what is committed, not on drafts, on an empty database made for the run and removed after it.
+
+When something fails, "See the details" opens on the step that failed, where the tool says why it stopped.
+
+Where the tool has no database to give them, tests that need one say "Tests without database": this does not mean your code is wrong.
+
+## Manage branches
+
+The branch menu above the files creates, downloads (as a zip, while the project has no remote) and deletes branches. The default branch and those of the environments cannot be deleted.
+
+## Merge branches
+
+1. In the branch menu, choose **Merge into another branch…** and pick the target. The dialog proposes Dev's branch; from that branch, Staging's; otherwise the default branch.
+2. If both branches changed the same files, **Settle the conflicts**: keep one side or write the text. It is saved as one commit.
+3. If the last checks of the branch failed, or a migration does not apply, an amber block says so and the button reads **Merge anyway**: it is a warning, the merge stays yours.
+4. Merge. For the protected branch of an environment, type the name of the environment.
+
+With a remote, the tool fetches first and pushes the result. If a branch moved meanwhile, the merge is refused and you check again.

@@ -7,7 +7,8 @@ import { MissingProject } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader, projectCrumb } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { PROJECT_SETTINGS_TABS, ProjectSettings } from "#src/components/project-settings";
+import { ProjectSettings } from "#src/components/project-settings";
+import { PROJECT_SETTINGS_TABS } from "#src/lib/address/tabs";
 
 export const Route = createFileRoute("/projects/$project/settings/")({
   // The tab shown; none: the general one.
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/projects/$project/settings/")({
 
 /**
  * The settings of a project, in tabs (P3 A of the big test): its name, its applications and its
- * deletion; the default view of the editor; its repository.
+ * deletion; its repository; the code the tool wrote in it.
  */
 function ProjectSettingsPage() {
   const { t } = useTranslation(["projects", "common"]);
@@ -31,11 +32,11 @@ function ProjectSettingsPage() {
   const { projects, project, missing } = useProjectOf(params.project);
   return (
     <>
-      <PageTitle parts={[t("common:nav.settings"), project?.name]} />
+      <PageTitle parts={[t("common:nav.projectSettings"), project?.name]} />
       <PageHeader
         crumbs={[
           projectCrumb(params.project, { project, missing }),
-          { label: t("common:nav.settings") },
+          { label: t("common:nav.projectSettings") },
         ]}
       />
       {project ? (
@@ -52,7 +53,6 @@ function ProjectSettingsPage() {
                   ...previous,
                   tab: next === "general" ? undefined : next,
                 }),
-                replace: true,
               })
             }
           />

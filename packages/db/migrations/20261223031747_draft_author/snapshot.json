@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "25d54d99-400d-4124-84f9-c8f1fa1da46c",
+  "prevIds": [
+    "4004102b-fae6-414a-85a0-9bfef2201b62"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "drafts",
+        "saved_by_account"
+      ],
+      "writes": [
+        "s|col|public.drafts.saved_by_account",
+        "n|col|public.drafts.saved_by_account",
+        "e|col|public.drafts.saved_by_account"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drafts"
+      ],
+      "writes": [
+        "s|fk|public.drafts.drafts_saved_by_account_accounts_id_fkey",
+        "n|fk|public.drafts.drafts_saved_by_account_accounts_id_fkey",
+        "e|fk|public.drafts.drafts_saved_by_account_accounts_id_fkey",
+        "n|con|public.drafts.drafts_saved_by_account_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public",
+        "n|tbl|public.accounts",
+        "n|sch|public",
+        "n|col|public.drafts.saved_by_account",
+        "n|col|public.accounts.id",
+        "e|uniqueness|public.accounts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drafts",
+        "name": "saved_by_account",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drafts",
+        "name": "drafts_saved_by_account_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "saved_by_account"
+        ],
+        "schemaTo": "public",
+        "tableTo": "accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

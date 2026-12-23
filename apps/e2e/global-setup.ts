@@ -17,6 +17,7 @@ import {
 } from "#fixtures/environments";
 import { call } from "#fixtures/platform";
 import { ADMIN_ORIGIN } from "#fixtures/servers";
+import { openSession, SESSION_VARIABLE, writeStorageState } from "#fixtures/session";
 
 // Runs once, after the servers are up and before the tests: registers the projects of the e2e
 // through the platform API, gives their environments the addresses and keys of the fake (which the
@@ -248,6 +249,12 @@ async function checkFlux(flux: CreatedProject) {
 }
 
 export default async function globalSetup(config: FullConfig) {
+  // Every route asks a session once the tool has an account (ADR 0039): the e2e's, for the calls
+  // below, those of the tests (the workers inherit this variable), and the pages.
+  const session = await openSession();
+  process.env[SESSION_VARIABLE] = session;
+  writeStorageState(session);
+
   // The API writes in the database playwright.config.ts gave it, whose apiDatabaseUrl() refused
   // any other than that of the tests before the servers started: the one emptied here.
   // The tests own this database, as the API tests do: what an earlier run, or those tests, left

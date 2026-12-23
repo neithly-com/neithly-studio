@@ -1,6 +1,7 @@
 import code from "@repo/element-index/words.json";
 import forms from "@repo/schemas/words.json";
 
+import accounts from "../locales/en/accounts.json";
 import application from "../locales/en/application.json";
 import checks from "../locales/en/checks.json";
 import common from "../locales/en/common.json";
@@ -11,7 +12,9 @@ import editor from "../locales/en/editor.json";
 import environments from "../locales/en/environments.json";
 import errors from "../locales/en/errors.json";
 import events from "../locales/en/events.json";
+import extensions from "../locales/en/extensions.json";
 import fields from "../locales/en/fields.json";
+import fixMigration from "../locales/en/fixMigration.json";
 import flow from "../locales/en/flow.json";
 import monitoring from "../locales/en/monitoring.json";
 import parts from "../locales/en/parts.json";
@@ -31,6 +34,7 @@ import workflows from "../locales/en/workflows.json";
 
 /** The English texts, by part (`code` and `forms` are kept with the package that says them): their keys are those TypeScript accepts (i18next.d.ts). */
 export const SOURCE_WORDS = {
+  accounts,
   application,
   checks,
   code,
@@ -42,7 +46,9 @@ export const SOURCE_WORDS = {
   environments,
   errors,
   events,
+  extensions,
   fields,
+  fixMigration,
   flow,
   forms,
   monitoring,

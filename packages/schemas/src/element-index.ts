@@ -17,6 +17,11 @@ const triggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("http"), method: z.string().optional(), path: z.string().optional() }),
   z.object({ type: z.literal("event"), event: z.string().optional() }),
   z.object({ type: z.literal("manual") }),
+  z.object({
+    type: z.literal("cron"),
+    schedule: z.string().optional(),
+    timezone: z.string().optional(),
+  }),
   z.object({ type: z.literal("unknown") }),
 ]);
 
@@ -106,6 +111,9 @@ const common = {
   declaredAs: z.string().optional(),
 };
 
+/** A text of an extension in the languages of the console. */
+const textsSchema = z.object({ en: z.string(), fr: z.string() });
+
 /** The modules whose providers list a class, by the path of their file: what it can inject. */
 const modulesSchema = z.array(z.string()).optional();
 
@@ -158,6 +166,34 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     kind: z.literal("table"),
     name: z.string().optional(),
     columns: z.array(tableColumnSchema),
+    /** Its uniqueness over columns and its indexes: one over a single column finds a row by it. */
+    indexes: z
+      .array(z.object({ kind: z.enum(["unique", "index"]), columns: z.array(z.string()) }))
+      .optional(),
+  }),
+  /** A node of a module (ADR 0051), in `packages/<owner>--<name>/…/<slug>.node.ts`. */
+  z.object({
+    ...common,
+    kind: z.literal("node"),
+    extension: z.string().optional(),
+    slug: z.string(),
+    label: textsSchema.optional(),
+    description: textsSchema.optional(),
+    category: z.string().optional(),
+    /** The name of a Lucide icon, as the extension gives it. */
+    icon: z.string().optional(),
+    /** What its extension calls the fields of its input, by name: those it labels. */
+    fieldLabels: z.record(z.string(), textsSchema).optional(),
+    /** The function each application calls it by (ADR 0068): `BasicAuth.hashPassword`. */
+    calledAs: z
+      .array(z.object({ app: z.string(), object: z.string(), function: z.string() }))
+      .optional(),
+    schema: z
+      .object({
+        fields: z.array(schemaFieldSchema),
+        rules: z.array(codeRuleSchema).optional(),
+      })
+      .optional(),
   }),
 ]);
 

@@ -302,7 +302,7 @@ function undoRoute(writer: Writer, body: SyntaxNode, locals: ReadonlySet<string>
 }
 
 /** A member of a class taken out, its decorators with it, and the blank line that set it apart. */
-function removeMember(writer: Writer, member: SyntaxNode) {
+export function removeMember(writer: Writer, member: SyntaxNode) {
   const { text } = writer;
   const lines = ownLines(text, member.from, member.to);
   if (!lines) {

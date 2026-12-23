@@ -3,6 +3,7 @@
   "serves": "Sert {{parts}} · port {{port}}",
   "servesNothing": "Ne sert rien encore · port {{port}}",
   "copyAddress": "Copier l'adresse {{name, of}}",
+  "fromTheToolOnly": "Appelable depuis l'outil seulement",
   "revision": "API d'administration v1, révision {{revision}}",
   "documentation": "Documentation",
   "newTab": "(nouvel onglet)",
@@ -22,8 +23,16 @@
   "tabs": {
     "overview": "Aperçu",
     "routes": "Routes",
-    "performance": "Performances",
-    "logs": "Journaux"
+    "monitoring": "Monitoring",
+    "settings": "Réglages"
+  },
+  "settings": {
+    "title": "Réglages de l'application",
+    "groupHint": "Le groupe range l'application dans les tableaux et la barre latérale. Un groupe existe tant qu'une application y est rangée.",
+    "newGroup": "Nouveau groupe…",
+    "newGroupName": "Nom du nouveau groupe",
+    "danger": "Zone de danger",
+    "dangerHint": "Retirer une application de l'outil : son dossier est d'abord retiré du code, puis l'application est supprimée une fois son dossier disparu."
   },
   "missing": "Application introuvable",
   "missingHint": "Ce projet n'a pas cette application, ou plus.",

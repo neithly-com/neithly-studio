@@ -18,4 +18,16 @@ export {
   type MergeResult,
 } from "./project";
 export { readDefinition } from "./read";
-export { applicationFiles, starterFiles, toolFiles } from "./starter";
+export type { Piece } from "./pieces";
+export {
+  CI_FILES,
+  ciFile,
+  applicationFiles,
+  guestApplicationFiles,
+  pieceFiles,
+  type PieceFile,
+  projectFiles,
+  type ProjectShape,
+  starterFiles,
+  toolFiles,
+} from "./starter";

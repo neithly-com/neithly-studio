@@ -1,7 +1,7 @@
 # 0025. A minimal project: applications and packages on demand
 
 Date: 9 December 2026. Status: accepted. Changes a point of ADR 0017 (the "Main API" given to each
-project) and keeps that of ADR 0022 on the administration.
+project) and keeps that of ADR 0022 on the administration. ADR 0069 adds a piece, the signed-in users.
 
 ## Context
 
@@ -52,11 +52,12 @@ does what the project has: the install always, the first migration if it has a d
 of the piece as drafts, in the same commit as the part. The creation dialog says so beforehand:
 "Also adds: the database (`packages/db`, Postgres)".
 
-| Piece        | What it adds                                                                                             | Who brings it                         | What it needs                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| An API       | `apps/<id>`, its admin module, `pnpm bootstrap`                                                          | "New application"                     | `env`, `logger`, `tooling/rspack-config`, `tooling/vitest-config` |
-| The database | `packages/db`, Postgres in `docker/compose.yaml`, the migrations                                         | the first table, or the engine        | `env`                                                             |
-| The engine   | `packages/workflow`, `packages/queue`, Valkey in `docker/compose.yaml`, the workflows module of each API | the first workflow, event or function | the database, and an API                                          |
+| Piece           | What it adds                                                                                                                        | Who brings it                         | What it needs                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| An API          | `apps/<id>`, its admin module, `pnpm bootstrap`                                                                                     | "New application"                     | `env`, `logger`, `tooling/rspack-config`, `tooling/vitest-config` |
+| The database    | `packages/db`, Postgres in `docker/compose.yaml`, the migrations                                                                    | the first table, or the engine        | `env`                                                             |
+| The engine      | `packages/workflow` (of the generated project), `packages/queue`, Valkey in `docker/compose.yaml`, the workflows module of each API | the first workflow, event or function | the database, and an API                                          |
+| Signed-in users | `auth_users` and `roles.ts` in `packages/db`, the guard of the APIs (ADR 0069)                                                      | the first route that asks for a user  | the database, and an API                                          |
 
 - **A piece brings those it needs.** The first workflow of an empty project thus brings the engine,
   the database and an API.
@@ -71,13 +72,10 @@ of the piece as drafts, in the same commit as the part. The creation dialog says
   - The scripts `infra:up` and `infra:down` of `package.json` arrive with the first container.
   - `pnpm bootstrap` writes the `.env` files and starts the containers of the pieces present.
   - The `schema.ts` of `packages/db` exports the `wf` tables only with the engine.
-  - The principle is that of the features of the template (ADR 0012), but it is the tool that
-    writes, not a command.
 - **The application types to come** (web, bot, mobile) will have their own pieces, on the same
   model.
-- **The projects have no lockfile today.** Each job of the executor runs `pnpm install`, which
-  installs what a piece adds. If a lockfile comes one day, the executor will commit it with the
-  piece.
+- **The lockfile** is written and committed by the tool when the project is made and after a commit
+  that changes a manifest, a piece's included (ADR 0072).
 
 ### Removing a piece
 
@@ -135,17 +133,33 @@ is migrated: neither their code nor the database of the tool.
 The work is done in this order, each stage leaving today's projects intact:
 
 1. **The generator.** The base is split into a core and pieces: a list of the paths of each piece,
-   and the share of each one in the shared files. `starterFiles` gives the core, with or without an
-   API, and a function gives the files of a piece for a project. The admin module is split likewise.
-   `check-project` checks the full project, as today, then the core alone and the core with an API.
-   The tests of the generator cover each combination.
+   and the share of each one in the shared files. `projectFiles` gives a project with the pieces
+   asked for, and `pieceFiles` the files of a piece for a project. The admin module is split
+   likewise. `check-project` checks the core alone, the core with the database, the core with an API,
+   then the full project. The tests of the generator cover each combination.
+
+   Done on 16 December 2026 for the core alone and the core with the database, and on 20 December
+   for the API alone: an application brings the `api` piece and nothing else. The admin module splits
+   by piece: an API with no engine answers `meta` and `app`, the metrics, the logs and the variables
+   (`lean-admin.ts`), lists what it serves in `meta.features` with `explicit` (ADR 0032, so no
+   contract changes), and its health has no probe. `check-project` checks it. Nothing calls
+   `projectFiles` yet: the tool still creates full projects, and `generateMonorepo` keeps all the
+   pieces unless told otherwise.
+
 2. **The executor and the API of the tool.** The jobs skip what the project does not have (the
    migration, the database of Dev, the start without an API). "New project" can create a project
-   without an application.
+   without an application. Done on 20 December for the repository: a project with no application row
+   starts from its core alone (`projectFiles`) and writes no first migration. The first
+   application of such a project brings the files of the API piece: those it lacks, and the shared
+   ones it has not changed (a 409 names one changed by hand: no merge yet). An application added
+   later, and an update of the code of the tool, take only the share of the pieces the branch has,
+   each known by a file it always brings. To do: Dev and the first start skip what the project lacks.
 3. **The console.**
    - "New project" without an imposed application.
    - The dialogs "New table", "New workflow", "New event" and "New function" bring the missing
-     pieces, and say so.
+     pieces, and say so. Done on 22 December: `POST repository/pieces` writes the database or the
+     engine as drafts, merged with what was changed in the shared files, before the dialog writes its
+     own. A workflow in a project with no API is not offered one yet.
    - The pages of a project without an engine or without an API say what is missing.
 4. **Removing an unused piece.**
 

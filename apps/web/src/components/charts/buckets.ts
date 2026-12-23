@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { AdminRunStats } from "#src/api/generated/api.schemas";
 import type { ChartOption, ChartTheme } from "#src/components/charts/chart";
 import { usePreference } from "#src/lib/preferences";
-import { bucketLabel } from "#src/lib/stats";
+import { bucketLabel } from "#src/lib/runs/stats";
 
 /** The labels of the buckets of an answer of the statistics, as its axis writes them. */
 export function useBucketLabels(

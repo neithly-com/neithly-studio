@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { editorWords, highlight, theme } from "#src/components/codemirror-look";
 import { searchPanel } from "#src/components/codemirror-search";
 import { i18n } from "#src/i18n/i18n";
-import { changeBetween } from "#src/lib/change-between";
+import { changeBetween } from "#src/lib/editor/change-between";
 
 // CodeMirror 6, read only: loaded with the page of a run, never with the lists.
 
@@ -123,7 +123,7 @@ export default function CodeViewEditor({
                   ? i18n.t("values:foldedCode")
                   : i18n.t("values:foldedCount", { held: count }),
               );
-              chip.onclick = onclick;
+              chip.addEventListener("click", onclick);
               return chip;
             },
           }),

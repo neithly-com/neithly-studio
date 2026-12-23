@@ -1,10 +1,11 @@
-import { Timer } from "lucide-react";
+import { CircleSlash, Timer } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { EnvironmentHealth } from "#src/api/generated/api.schemas";
 import { RunStatusIcon, STATUS_TEXT } from "#src/components/status";
 import { formatCount } from "#src/lib/format";
+import { failuresOf, runsAndCalls, startedOf } from "#src/lib/runs/calls";
 import { cn } from "#src/lib/utils";
 
 /** An environment whose runs its reader read: their counts, as the project counted them. */
@@ -21,7 +22,7 @@ function Tile({
   value: number;
   icon: ReactNode;
   tone?: string;
-  hint?: string;
+  hint?: string | undefined;
 }) {
   return (
     <div className="min-w-0 rounded-xl border bg-card px-4 py-3">
@@ -48,6 +49,10 @@ function Tile({
 export function Tiles({ state }: { state: UpState }) {
   const { t } = useTranslation("dashboard");
   const count = (status: string) => state.runs[status] ?? 0;
+  // From revision 25, the calls of the routes are counted with the runs, and what they refused has
+  // a tile of its own: that of the paused runs then shows only when there are some.
+  const recent = state.recent;
+  const calls = recent?.calls;
   return (
     <dl className="grid auto-rows-fr grid-cols-2 gap-3 @2xl/page:grid-cols-3 @6xl/page:grid-cols-6">
       <Tile
@@ -82,24 +87,37 @@ export function Tiles({ state }: { state: UpState }) {
           })}
         />
       ) : (
-        <Tile
-          label={t("tiles.paused")}
-          value={count("paused")}
-          icon={<RunStatusIcon status="paused" />}
-        />
+        (!calls || count("paused") > 0) && (
+          <Tile
+            label={t("tiles.paused")}
+            value={count("paused")}
+            icon={<RunStatusIcon status="paused" />}
+          />
+        )
       )}
-      {state.recent ? (
+      {recent ? (
         <>
           <Tile
-            label={t("tiles.failedIn", { hours: state.recent.hours })}
-            value={state.recent.failed}
+            label={t("tiles.failedIn", { hours: recent.hours })}
+            value={failuresOf(recent)}
             icon={<RunStatusIcon status="failed" />}
-            tone={state.recent.failed ? STATUS_TEXT.failed : undefined}
+            tone={failuresOf(recent) ? STATUS_TEXT.failed : undefined}
+            hint={calls && runsAndCalls(recent.failed, calls.failed)}
           />
+          {calls && (
+            <Tile
+              label={t("tiles.refusedIn", { hours: recent.hours })}
+              value={calls.refused}
+              icon={<CircleSlash aria-hidden className="size-4 shrink-0 text-status-waiting" />}
+              tone={calls.refused ? STATUS_TEXT.waiting : undefined}
+              hint={t("tiles.refusedHint")}
+            />
+          )}
           <Tile
-            label={t("tiles.startedIn", { hours: state.recent.hours })}
-            value={state.recent.runs}
+            label={t("tiles.startedIn", { hours: recent.hours })}
+            value={startedOf(recent)}
             icon={<Timer aria-hidden className="size-4 shrink-0" />}
+            hint={calls && runsAndCalls(recent.runs, calls.total)}
           />
         </>
       ) : (

@@ -1,10 +1,12 @@
+import { servesFeature } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Cpu, Gauge, type LucideIcon, MemoryStick, Waypoints } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useReadApplicationMetrics } from "#src/api/generated/api";
 import type { AdminMetrics } from "#src/api/generated/api.schemas";
+import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
 import { bucketAxes, useBucketLabels } from "#src/components/charts/buckets";
 import { baseOption, Chart, type ChartOption, useChartTheme } from "#src/components/charts/chart";
 import { Sparkline } from "#src/components/charts/sparkline";
@@ -13,10 +15,13 @@ import { Key } from "#src/components/overview/run-charts";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
 import { Segmented } from "#src/components/ui/segmented";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs, formatTenths, shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { usePreference } from "#src/lib/preferences";
+import { isConsolePath } from "#src/lib/runs/console-calls";
 import { cn } from "#src/lib/utils";
 
 /** The revision of the admin API that measures the app and keeps the end of its log (ADR 0027). */
@@ -30,9 +35,19 @@ const megabytes = (value: number) => i18n.t("units.megabytes", { value: formatTe
 const share = (value: number) => i18n.t("units.percent", { value: formatTenths(value) });
 const delay = (value: number) => `${formatTenths(value)} ms`;
 
-/** Whether an API of this revision measures itself and keeps the end of its log. */
-export const measures = (revision: number | null | undefined) =>
-  revision !== null && revision !== undefined && revision >= MEASURES_REVISION;
+/**
+ * Whether an API measures itself (`metrics`) or keeps the end of its log (`logs`): by the features
+ * its meta lists, which an API of another kind may serve one by one (ADR 0032); by its revision
+ * when the platform does not give them.
+ */
+export const measures = (
+  revision: number | null | undefined,
+  features?: readonly string[],
+  feature: "metrics" | "logs" = "metrics",
+) =>
+  features
+    ? servesFeature({ features }, feature)
+    : revision !== null && revision !== undefined && revision >= MEASURES_REVISION;
 
 /** The window of the measures, as a choice of two. */
 export function WindowChoice({
@@ -57,7 +72,10 @@ export function WindowChoice({
   );
 }
 
-/** Why an API answering gives no measures or no log: it serves an older revision. */
+/**
+ * Why an API answering gives no measures or no log: it serves an older revision, or, as recent as
+ * it is, does not serve them (an API of another kind, ADR 0032).
+ */
 export function NotMeasured({
   name,
   revision,
@@ -70,45 +88,10 @@ export function NotMeasured({
   const { t } = useTranslation("monitoring");
   return (
     <p className="text-sm text-muted-foreground">
-      {t(`outdated.${what}`, { name, revision: revision ?? "?", needed: MEASURES_REVISION })}
+      {revision !== null && revision >= MEASURES_REVISION
+        ? t(`unserved.${what}`, { name })
+        : t(`outdated.${what}`, { name, revision: revision ?? "?", needed: MEASURES_REVISION })}
     </p>
-  );
-}
-
-/**
- * The tab « Performances » of the page of an API: its measures, over the window it picks. Its
- * heading is for a screen reader: the tab says it.
- */
-export function PerformanceTab({
-  place,
-  name,
-  applicationId,
-  revision,
-}: {
-  place: EnvironmentPlace;
-  name: string;
-  applicationId: string;
-  revision: number | null;
-}) {
-  const { t } = useTranslation("monitoring");
-  const [span, setSpan] = useState<MeasureWindow>("1h");
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="sr-only">
-        {t("performance.title")}
-      </h2>
-      {measures(revision) ? (
-        <>
-          <div className="flex justify-end">
-            <WindowChoice value={span} onChange={setSpan} />
-          </div>
-          <Performance place={place} applicationId={applicationId} span={span} />
-        </>
-      ) : (
-        <NotMeasured name={name} revision={revision} what="measures" />
-      )}
-    </section>
   );
 }
 
@@ -174,6 +157,19 @@ function Measures({ data }: { data: AdminMetrics }) {
     () => process.cpu.map((value) => (value === null ? null : value * 100)),
     [process.cpu],
   );
+  // The event loop is Node's: an app of another language measures none (ADR 0032).
+  const loop =
+    process.eventLoopP50 &&
+    process.eventLoopP99 &&
+    process.current.eventLoopP50 !== undefined &&
+    process.current.eventLoopP99 !== undefined
+      ? {
+          p50: process.eventLoopP50,
+          p99: process.eventLoopP99,
+          p50Now: process.current.eventLoopP50,
+          p99Now: process.current.eventLoopP99,
+        }
+      : undefined;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-muted-foreground">
@@ -187,7 +183,7 @@ function Measures({ data }: { data: AdminMetrics }) {
           }}
         />
       </p>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className={cn("grid gap-4", loop ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
         <ProcessPanel
           title={t("performance.memory")}
           icon={MemoryStick}
@@ -195,11 +191,15 @@ function Measures({ data }: { data: AdminMetrics }) {
           format={megabytes}
           lines={[
             { name: t("performance.memoryTotal"), values: process.rss, now: process.current.rss },
-            {
-              name: t("performance.memoryHeap"),
-              values: process.heapUsed,
-              now: process.current.heapUsed,
-            },
+            ...(process.heapUsed && process.current.heapUsed !== undefined
+              ? [
+                  {
+                    name: t("performance.memoryHeap"),
+                    values: process.heapUsed,
+                    now: process.current.heapUsed,
+                  },
+                ]
+              : []),
           ]}
         />
         <ProcessPanel
@@ -211,29 +211,32 @@ function Measures({ data }: { data: AdminMetrics }) {
             { name: t("performance.ofACore"), values: percents, now: process.current.cpu * 100 },
           ]}
         />
-        <ProcessPanel
-          title={t("performance.eventLoop")}
-          icon={Gauge}
-          labels={labels}
-          format={delay}
-          lines={[
-            {
-              name: t("performance.medianDelay"),
-              values: process.eventLoopP50,
-              now: process.current.eventLoopP50,
-            },
-            { name: "p99", values: process.eventLoopP99, now: process.current.eventLoopP99 },
-          ]}
-        />
+        {loop && (
+          <ProcessPanel
+            title={t("performance.eventLoop")}
+            icon={Gauge}
+            labels={labels}
+            format={delay}
+            lines={[
+              { name: t("performance.medianDelay"), values: loop.p50, now: loop.p50Now },
+              { name: "p99", values: loop.p99, now: loop.p99Now },
+            ]}
+          />
+        )}
       </div>
-      <Panel level={3} title={t("performance.routes")} icon={Waypoints}>
+      <Panel
+        level={3}
+        title={t("performance.routes")}
+        icon={Waypoints}
+        action={<ConsoleCallsToggle />}
+      >
         <Routes data={data} />
       </Panel>
     </div>
   );
 }
 
-/** The lines of a chart of the process, each its dash: told apart without their colour. */
+/** The lines of a chart of the process, each its colour and its dash: told apart without the colour. */
 const DASHES = [
   { dash: "solid", opacity: 1 },
   { dash: "dashed", opacity: 0.7 },
@@ -295,8 +298,8 @@ function ProcessPanel({
           showSymbol: true,
           showAllSymbol: true,
           symbolSize: 0,
-          lineStyle: { color: theme.foreground, opacity, width: 2, type: dash },
-          itemStyle: { color: theme.foreground, opacity },
+          lineStyle: { color: theme.series[index], opacity, width: 2, type: dash },
+          itemStyle: { color: theme.series[index], opacity },
           emphasis: { disabled: true },
         };
       }),
@@ -309,7 +312,7 @@ function ProcessPanel({
       <div className="flex flex-col gap-2 p-4">
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {lines.map(({ name, now }, index) => (
-            <Key key={name} color={theme.foreground} dash={(DASHES[index] ?? DASHES[0]).dash}>
+            <Key key={name} color={theme.series[index]!} dash={(DASHES[index] ?? DASHES[0]).dash}>
               {name}
               <span className="text-foreground tabular-nums">{format(now)}</span>
             </Key>
@@ -342,19 +345,27 @@ const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
 function Routes({ data }: { data: AdminMetrics }) {
   const { t } = useTranslation("monitoring");
   const { window } = data;
-  const rows = data.routes.map((route) => ({
+  const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
+  const shown = consoleCalls
+    ? data.routes
+    : data.routes.filter((route) => !isConsolePath(route.route));
+  const rows = shown.map((route) => ({
     ...route,
     total: sum(route.requests),
     client: sum(route.clientErrors),
     server: sum(route.serverErrors),
   }));
   // One scale for the whole table: a quiet route does not rise as high as the busiest.
-  const top = Math.max(0, ...data.routes.flatMap((route) => route.requests));
+  const top = Math.max(0, ...shown.flatMap((route) => route.requests));
   const unmatched = sum(data.unmatched);
   return (
     <>
       {rows.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">{t(`performance.noRequest.${window}`)}</p>
+        <p className="p-4 text-sm text-muted-foreground">
+          {data.routes.length > 0
+            ? t(`performance.onlyConsole.${window}`)
+            : t(`performance.noRequest.${window}`)}
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -370,10 +381,14 @@ function Routes({ data }: { data: AdminMetrics }) {
                   {t(`window.buckets.${window}`)}
                 </th>
                 <th scope="col" className={cn(HEAD, "text-right")}>
-                  <abbr title={t("performance.clientErrors")}>4xx</abbr>
+                  <Tooltip content={t("performance.clientErrors")}>
+                    <abbr>4xx</abbr>
+                  </Tooltip>
                 </th>
                 <th scope="col" className={cn(HEAD, "text-right")}>
-                  <abbr title={t("performance.serverErrors")}>5xx</abbr>
+                  <Tooltip content={t("performance.serverErrors")}>
+                    <abbr>5xx</abbr>
+                  </Tooltip>
                 </th>
                 <th scope="col" className={cn(HEAD, WIDE, "text-right")}>
                   p50

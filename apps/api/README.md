@@ -11,23 +11,22 @@ database (role `app_rw`). Its routes are modules, validated and serialized with 
   (`HOST`), and only answers requests addressed to `localhost`, to a subdomain of `localhost`, to an IP
   address or to a name of `ALLOWED_HOSTS` (separated by commas; a leading dot takes the subdomains): a page
   of another site that the DNS points at the machine (DNS rebinding) gets a 403.
+- Accounts ([ADR 0039](../../docs/decisions/0039-accounts.md), `src/accounts`): once the tool has one,
+  every route asks the session cookie (`/session`), but those marked `@Open()`: the health and the session.
 
 To add a route: a module in `AppModule`, its zod schemas in `@repo/schemas` (with a `.meta({ id })`, the
 name of the OpenAPI component), and method names that are unique across the controllers, since they name the
 hooks of the front end. Then `pnpm turbo run generate` generates the client of the front end again. In the
-tests, `apiClient(app)` of `src/testing.ts` calls the API.
+tests, `apiClient(app)` of `src/testing.ts` calls the API; `startApp` signs every request in with a test
+account, unless `sessions: "real"`.
 
 Commands: `pnpm turbo run dev --filter=@repo/api`, with the `.env` that `pnpm bootstrap` writes, and
 `pnpm turbo run openapi --filter=@repo/api`, which writes `openapi.json` for the client of the front end.
-
-<!-- feature:queue -->
 
 ## Bus
 
 `ValkeyModule` opens the connection to Valkey, which `/health` checks. The workers of the jobs (`defineJob`
 of `@repo/queue`) rely on it.
-
-<!-- end feature:queue -->
 
 ## Projects and environments
 
@@ -108,13 +107,14 @@ or for a remote repository: Cloudflare puts its own page in their place, and the
   resolving the name a second time.
   - `any` (default) refuses what is never an admin API: the link-local ranges, where clouds serve the metadata of
     their servers, the other metadata addresses they publish, `0.0.0.0/8`, multicast, the reserved ranges, and the
-    IPv6 forms that carry one of them. The list is in `src/projects/addresses.ts`.
+    IPv6 forms that carry one of them. The list is in `src/projects/environments/addresses.ts`.
   - `public` also refuses every address the internet does not route: the loopback, private networks,
     `100.64.0.0/10`, the documentation and test ranges. Choose it for a tool on a server whose environments are all
     on the internet (`-e ENVIRONMENT_ADDRESSES=public`, `docs/user/installation.md`). Keep `any` when environments
     run on the machine or the local network.
 
-The tool has no accounts: never publish it without access control in front of it.
+People sign in to the tool (`docs/user/accounts.md`). Do not serve it over plain HTTP outside your own
+machine, and keep it behind a VPN or an access proxy if you can.
 
 ## The repository of each project
 
@@ -147,11 +147,13 @@ the commit they start from (`base`) and the blob of the file at that commit (`ba
 
 - `GET …/repository/drafts?branch=` lists the drafts of a branch, with their kind, whether they are behind (`stale`:
   the branch changed the file since) and whether they hold conflict markers. `GET …/drafts/file`, `PUT …/drafts`
-  (the last save wins) and `DELETE …/drafts` read, save and discard a draft.
+  (the last save wins) and `DELETE …/drafts` read, save and discard a draft. A save says the columns the
+  tool renamed since the one before (`renames`): the draft keeps them, and two in a row make one.
 - `POST …/drafts/merge` merges a draft with the file at the head of the branch: it then starts from the head.
 - `POST …/repository/commits` commits the named drafts on the head of the branch, with the author the page gives.
   It refuses a draft that is behind (`draft_stale`) or holds markers (`draft_conflicts`). Committed drafts go, except
-  those saved again in the meantime.
+  those saved again in the meantime. Their renames go with the migration as answers to drizzle-kit, which
+  then asks nothing about these columns.
 
 ### Branches, checks, language server
 
