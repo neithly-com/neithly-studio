@@ -48,6 +48,13 @@ Deleting a table or a column deletes its data as soon as the migration is applie
 of a column may change its values for good: a decimal made an integer is rounded, and a text longer
 than the new length is cut.
 
+## Giving up a draft
+
+**Discard the draft** (in the pane, or **Discard this change** in Changes) puts a file back as the branch has it.
+For a file that only your drafts add, such as a workflow you just created, it also takes out of the
+other files what creating it wrote there: its import, its route, its place in a module. What you
+wrote in those files yourself stays.
+
 ## Commit
 
 **Changes** lists your drafts with their differences. Tick what goes into the commit. The window

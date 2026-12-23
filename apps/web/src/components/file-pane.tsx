@@ -69,6 +69,7 @@ import { BinaryFile, DownloadFile } from "#src/components/binary-file";
 import { CodeContextMenu } from "#src/components/code-context-menu";
 import type { AddRule, EditRule } from "#src/components/code-rules";
 import { CsvTable } from "#src/components/csv-table";
+import { DeletionWaits } from "#src/components/deletion-plan";
 import { ElementHeading, useElementFile, withKnownTrigger } from "#src/components/element-heading";
 import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
@@ -239,6 +240,7 @@ export function FilePane({
   path,
   summary,
   discarded = 0,
+  onGiveUpNew,
   readOnlyBranch,
   languageServer,
   at,
@@ -253,6 +255,11 @@ export function FilePane({
   summary: DraftsDraftsItem | undefined;
   /** How many times the Changements dialog gave its draft up: each time, it shows the file as read. */
   discarded?: number;
+  /**
+   * Gives up the draft of a new file with what its creation wrote in other files; undefined for
+   * any other draft, which is given up as it is.
+   */
+  onGiveUpNew?: (() => Promise<void>) | undefined;
   /** Why the branch opens read only: protected. */
   readOnlyBranch?: string | undefined;
   /** The language server of the branch, for a file of code. */
@@ -1145,6 +1152,14 @@ export function FilePane({
     dropWaiting();
     setFailure(undefined);
     setMergeFailure(undefined);
+    if (onGiveUpNew) {
+      try {
+        await onGiveUpNew();
+      } catch (error) {
+        setFailure(error instanceof DeletionWaits ? error.message : repositoryRefusal(error));
+      }
+      return;
+    }
     try {
       // An edit asked on the way to the button (a field left writes what is typed in it), and one
       // a field queued behind an edit on its way, land first, and go with the draft: landed after

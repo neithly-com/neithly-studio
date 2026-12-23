@@ -30,6 +30,7 @@ import {
 } from "#src/api/generated/api";
 import type { Draft, Drafts, DraftsDraftsItem, Project } from "#src/api/generated/api.schemas";
 import { agreementTo, DataChanges, loses, useDataChanges } from "#src/components/data-changes";
+import { DeletionWaits } from "#src/components/deletion-plan";
 import { DiffTable } from "#src/components/diff-table";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
@@ -133,6 +134,7 @@ export function ChangesDialog({
   onOpenChange,
   onOpenFile,
   onDiscarded,
+  giveUpNew,
   typeErrors,
 }: {
   project: Project;
@@ -143,6 +145,11 @@ export function ChangesDialog({
   onOpenFile: (path: string) => void;
   /** A draft given up here: the editor shows its file as read again. */
   onDiscarded: (path: string) => void;
+  /**
+   * What gives up the draft of a new file with what its creation wrote in other files; undefined
+   * for a draft that is given up as it is.
+   */
+  giveUpNew?: ((path: string) => (() => Promise<void>) | undefined) | undefined;
   /** The errors TypeScript found in each file opened, by path: a file with none is not in it. */
   typeErrors?: ReadonlyMap<string, number> | undefined;
 }) {
@@ -358,6 +365,12 @@ export function ChangesDialog({
   const giveUp = async (path: string) => {
     setFailure(undefined);
     try {
+      const undoCreation = giveUpNew?.(path);
+      if (undoCreation) {
+        await undoCreation();
+        refresh();
+        return;
+      }
       // After a save of the editor on its way, and in place of one that waits.
       const ran = await draftQueue(project.id, branch, path).giveUp(() =>
         discardDraft(project.id, { branch, path }),
@@ -365,7 +378,7 @@ export function ChangesDialog({
       refresh();
       if (ran) onDiscarded(path);
     } catch (error) {
-      setFailure(repositoryRefusal(error));
+      setFailure(error instanceof DeletionWaits ? error.message : repositoryRefusal(error));
     }
   };
 
