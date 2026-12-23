@@ -46,6 +46,16 @@ Un projet n'a qu'un seul Dev, partagé par toutes les personnes qui le modifient
 tourner une copie du projet, pas une par personne. Ce que l'une déploie sur Dev, les autres le voient
 là. Pour essayer quelque chose seul·e, utilisez votre Local.
 
+### Variables de Dev
+
+Le code qui lit une variable à lui, comme `CARRIER_URL`, la reçoit de **Variables**, dans les réglages
+de Dev. La carte liste ce que le code attend, dit ce qui manque et quels workflows le lisent, et
+**Ajouter une variable** en donne une autre. **Enregistrer** redéploie Dev avec les nouvelles valeurs.
+
+Une valeur n'est plus jamais affichée : remplacez-la ou retirez-la. L'outil génère lui-même certaines
+variables (`API_KEY`, `DATABASE_URL`, les secrets des modules) et refuse celles qu'il pose. Staging et
+Production reçoivent les leurs de votre hébergeur.
+
 ### Repartir d'une base vide
 
 Dans les réglages de Dev, **Remettre à zéro** vide sa base : les lignes des tables, les runs et les

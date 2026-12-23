@@ -209,6 +209,7 @@
     "intro_one": "One application has no value for variables its code expects.",
     "intro_other": "{{count, number}} applications have no value for variables their code expects.",
     "hint": "Only the names are shown, never a value: set them where this environment is hosted.",
+    "hintByTool": "Only the names are shown, never a value: give them in the <to>settings of Dev</to>.",
     "missing": "{{application}} has no value for {{names}}."
   }
 }

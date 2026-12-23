@@ -43,6 +43,7 @@ describe("the document of the routes of the projects", () => {
     expect(await answersOf()).toEqual({
       listProjects: ["200"],
       readDev: ["200", "400", "404", "503"],
+      readDevVariables: ["200", "400", "404", "503"],
       deployDev: ["202", "400", "404", "503"],
       createProject: ["201", "400", "403", "409"],
       renameProject: ["200", "400", "404", "409"],

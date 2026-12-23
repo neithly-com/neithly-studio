@@ -39,6 +39,7 @@ import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { applicationOf } from "#src/projects/applications.service";
 import { DEV_BRANCH, DevService } from "#src/projects/dev/dev.service";
+import { writeVariables } from "#src/projects/dev/stored-variables";
 import {
   type EnvironmentKey,
   environmentKey,
@@ -589,6 +590,7 @@ export class ProjectsService {
       if (!environment) {
         throw refuse.notFound("no_such_environment", "No such environment in this project");
       }
+      if (body.variables) await writeVariables(tx, this.vault, environmentId, body.variables);
       return environment;
     };
     try {
@@ -608,6 +610,15 @@ export class ProjectsService {
           throw refuse.notFound("no_such_environment", "No such environment in this project");
         }
         noManualDeployment(before, body.deployments, body.key);
+        const { variables } = body;
+        const givesVariables =
+          variables !== undefined && variables.set.length + variables.remove.length > 0;
+        if (givesVariables && !before.deployedByTool) {
+          throw refuse.badRequest(
+            "only_dev_takes_variables",
+            "Only an environment the tool deploys takes variables",
+          );
+        }
         if (!isAdmin) {
           const rows = await tx
             .select()
@@ -622,8 +633,9 @@ export class ProjectsService {
         // the repository, once made, deploys it on the branch saved here.
         if (
           before.deployedByTool &&
-          body.branch !== undefined &&
-          (before.branch ?? DEV_BRANCH) !== (body.branch ?? DEV_BRANCH) &&
+          (givesVariables ||
+            (body.branch !== undefined &&
+              (before.branch ?? DEV_BRANCH) !== (body.branch ?? DEV_BRANCH))) &&
           (await this.hasRepository(tx, projectId))
         ) {
           return true;
