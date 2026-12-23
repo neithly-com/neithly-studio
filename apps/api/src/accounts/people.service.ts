@@ -18,7 +18,7 @@ import type {
   Person,
   Role,
 } from "@repo/schemas";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { accountOf, avatarUrlOf } from "#src/accounts/account-row";
@@ -98,12 +98,12 @@ export class PeopleService {
   }
 
   /**
-   * Changes a role or removes a person, under a lock: the tool must keep one admin, whatever two
-   * admins demote or remove at once.
+   * Changes a role or removes a person, under a lock: the tool must keep one admin who can sign
+   * in, whatever two admins demote or remove at once. `lastAdmin` says `row` is that one.
    */
   private async changing<T>(
     accountId: string,
-    change: (tx: Db, row: typeof accountsTable.$inferSelect, admins: number) => Promise<T>,
+    change: (tx: Db, row: typeof accountsTable.$inferSelect, lastAdmin: boolean) => Promise<T>,
   ) {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`lock table ${accountsTable} in exclusive mode`);
@@ -112,8 +112,10 @@ export class PeopleService {
       const [count] = await tx
         .select({ admins: sql<number>`count(*)::int` })
         .from(accountsTable)
-        .where(eq(accountsTable.role, "admin"));
-      return change(tx as unknown as Db, row, count?.admins ?? 0);
+        .where(and(eq(accountsTable.role, "admin"), isNull(accountsTable.disabledAt)));
+      // A disabled admin signs in nowhere: removing or demoting them takes nothing away.
+      const lastAdmin = row.role === "admin" && !row.disabledAt && (count?.admins ?? 0) <= 1;
+      return change(tx as unknown as Db, row, lastAdmin);
     });
   }
 
@@ -126,8 +128,8 @@ export class PeopleService {
     { role, projectIds }: z.output<typeof newRoleSchema>,
     by?: Account,
   ) {
-    return this.changing(accountId, async (tx, row, admins) => {
-      if (row.role === "admin" && role !== "admin" && admins <= 1) {
+    return this.changing(accountId, async (tx, row, lastAdmin) => {
+      if (lastAdmin && role !== "admin") {
         throw refuse.conflict("last_admin", "The tool needs one admin at least");
       }
       const [updated] = await tx
@@ -135,14 +137,23 @@ export class PeopleService {
         .set({ role })
         .where(eq(accountsTable.id, accountId))
         .returning();
+      const before = await projectIdsOf(tx, accountId);
       if (projectIds) await assignProjects(tx, accountId, projectIds);
+      const after = await projectIdsOf(tx, accountId);
       if (row.role !== role) {
         await this.log.note(
           { accountId, email: row.email, kind: "role_changed", detail: role, actorId: by?.id },
           tx,
         );
       }
-      return personOf(updated!, await projectIdsOf(tx, accountId));
+      // Both lists are sorted by id.
+      if (before.join() !== after.join()) {
+        await this.log.note(
+          { accountId, email: row.email, kind: "projects_changed", actorId: by?.id },
+          tx,
+        );
+      }
+      return personOf(updated!, after);
     });
   }
 
@@ -151,8 +162,8 @@ export class PeopleService {
    * did it: themselves, or an admin. The log keeps the address, as the account is gone.
    */
   async remove(accountId: string, by?: string) {
-    await this.changing(accountId, async (tx, row, admins) => {
-      if (row.role === "admin" && admins <= 1) {
+    await this.changing(accountId, async (tx, row, lastAdmin) => {
+      if (lastAdmin) {
         throw refuse.conflict("last_admin", "The tool needs one admin at least");
       }
       await this.log.note(
@@ -168,11 +179,11 @@ export class PeopleService {
    * passkey, GitHub, API key). The last admin cannot be turned off: nobody could turn it on.
    */
   async setDisabled(accountId: string, disabled: boolean, by: Account) {
-    return this.changing(accountId, async (tx, row, admins) => {
+    return this.changing(accountId, async (tx, row, lastAdmin) => {
       if (disabled && row.id === by.id) {
         throw refuse.conflict("cannot_disable_yourself", "You cannot disable your own account");
       }
-      if (disabled && row.role === "admin" && admins <= 1) {
+      if (disabled && lastAdmin) {
         throw refuse.conflict("last_admin", "The tool needs one admin at least");
       }
       const [updated] = await tx

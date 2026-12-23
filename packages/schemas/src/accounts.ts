@@ -190,6 +190,7 @@ export const SECURITY_EVENTS = [
   "passkey_added",
   "passkey_removed",
   "role_changed",
+  "projects_changed",
   "account_disabled",
   "account_enabled",
   "admin_handed_over",

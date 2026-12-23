@@ -211,6 +211,19 @@ export class PlaceOrderWorkflow {
     expect(served(route('@Post(":order")', "place"))).toEqual([]);
   });
 
+  it.each([
+    ['"orders"', "@Post(PLACE)"],
+    ['"orders"', '@Post([":id", "place"])'],
+    ["PREFIX", '@Post(":id")'],
+  ])("is not judged where a path is written as code (%s, %s)", (prefix, decorator) => {
+    const text = controller(prefix, route('@Get(":id")', "one") + route(decorator, "place"));
+    const { problems } = indexProject([
+      { path: ORDERS, text },
+      { path: WORKFLOW, text: workflow },
+    ]);
+    expect(routesOf(problems)).toEqual([]);
+  });
+
   it("is not judged in an application where no controller is read", () => {
     expect(routesOf(indexProject([{ path: WORKFLOW, text: workflow }]).problems)).toEqual([]);
   });

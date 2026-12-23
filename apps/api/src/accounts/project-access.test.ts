@@ -224,6 +224,29 @@ describe("the projects an account reaches", () => {
     await api().get(`/projects/${shop}/views`).set("Cookie", developer.cookie).expect(404);
   });
 
+  it("notes a change of the projects of a person, and who made it", async () => {
+    const change = (projectIds?: string[]) =>
+      api()
+        .patch(`/people/${developer.id}`)
+        .set("Cookie", admin.cookie)
+        .send({ role: "developer", ...(projectIds && { projectIds }) })
+        .expect(200);
+    const noted = async () => {
+      const { body } = await api()
+        .get("/account/security-log")
+        .set("Cookie", developer.cookie)
+        .expect(200);
+      return body.events.filter(({ kind }: { kind: string }) => kind === "projects_changed");
+    };
+    await change([shop, secret]);
+    // The same projects, in another order or not sent at all, change nothing.
+    await change([secret, shop]);
+    await change();
+    expect(await noted()).toMatchObject([{ actorName: "admin" }]);
+    await change([]);
+    expect(await noted()).toHaveLength(2);
+  });
+
   it("gives a key the projects of its account, and no other", async () => {
     await assign(developer.id, shop);
     const key = await keyOf(developer.cookie);

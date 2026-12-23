@@ -36,11 +36,13 @@ export function DeleteAccountSection() {
   const account = useReadSession().data?.account;
   const hasPassword = account?.hasPassword;
   const admin = account?.role === "admin";
-  // Counted as the API counts them, an account turned off included. Unread, the button stays: the
-  // API answers for itself.
+  // Counted as the API counts them, those who can sign in. Unread, the button stays: the API
+  // answers for itself.
   const people = useListPeople({ query: { enabled: admin } });
   const alone =
-    admin && people.data?.people.filter((person) => person.role === "admin").length === 1;
+    admin &&
+    people.data?.people.filter((person) => person.role === "admin" && !person.disabled).length ===
+      1;
   const remove = useDeleteOwnAccount();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");

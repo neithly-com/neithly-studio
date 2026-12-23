@@ -21,7 +21,7 @@ const failedAt = (job: Job, name: (step: Job["steps"][number]["name"]) => string
 };
 
 /**
- * Tests that could not run for want of a database: the tool gives them none (ADR 0042), so this
+ * Tests that could not run for want of a database: where the tool has none to give (ADR 0042), so this
  * says nothing wrong of the code, and read as « Tests failed ».
  */
 const noDatabase = (job: Job) =>

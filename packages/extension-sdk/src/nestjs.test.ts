@@ -1,5 +1,7 @@
-import "reflect-metadata";
 import { type AddressInfo, connect } from "node:net";
+
+import "reflect-metadata";
+import { inspect } from "node:util";
 
 import {
   Controller,
@@ -263,6 +265,57 @@ describe("the routes of an extension in a NestJS app", () => {
       { err: cause, route: "GET /failing of demo" },
       "relation does not exist",
     );
+  });
+
+  // A handler may throw anything: nothing, or what a pg client of its own threw.
+  it.each([
+    ["nothing", null],
+    [
+      "an error of Postgres with a row in its detail",
+      Object.assign(new Error('invalid input syntax for type uuid: "ada@b.c"'), {
+        code: "22P02",
+        severity: "ERROR",
+        detail: "Failing row contains (ada@b.c).",
+      }),
+    ],
+    [
+      "an error that wraps a failed query",
+      new Error("Could not register", {
+        cause: Object.assign(new Error("Failed query: insert ada@b.c"), {
+          params: ["ada@b.c"],
+          cause: Object.assign(new Error("duplicate key"), {
+            code: "23505",
+            severity: "ERROR",
+            detail: "Key (email)=(ada@b.c) already exists.",
+          }),
+        }),
+      }),
+    ],
+    [
+      "two errors that are the cause of one another",
+      (() => {
+        const first = new Error("first");
+        first.cause = new Error("second", { cause: first });
+        return first;
+      })(),
+    ],
+  ])("answers 500 and logs no value when a handler throws %s", async (_, thrown) => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+    const throwing = demo();
+    for (const route of throwing.routes ?? []) {
+      if (route.path !== "/failing") continue;
+      route.handle = () => {
+        throw thrown;
+      };
+    }
+
+    await request((await app([throwing])).getHttpServer())
+      .get("/failing")
+      .expect(500);
+
+    expect(written).toHaveBeenCalledOnce();
+    expect(inspect(written.mock.calls, { depth: 10 })).not.toContain("ada@b.c");
   });
 
   it("applies the overrides of the person: path, access, rate limit", async () => {

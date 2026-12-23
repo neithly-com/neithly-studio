@@ -15,7 +15,7 @@ que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore 
 
 Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle :
 
-- **Administrateur** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins.
+- **Administrateur** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins qui peut se connecter.
 - **Développeur** modifie le code, déploie et agit sur les runs de ses projets.
 - **Lecteur** lit ses projets et ne change rien : les pages montrent tout ce qu'elles contiennent, avec la
   mention **Lecture seule** en haut, sans les boutons qui écrivent.
@@ -52,7 +52,7 @@ Autres choses qu'un administrateur fait à quelqu'un d'autre, depuis le **…** 
   qu'elle a fait dans les projets reste.
 
 **Activité**, en bas de la page, liste les connexions et changements sensibles de tous les comptes (mot de passe, adresse,
-rôle, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
+rôle, projets, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
 
 Un nouveau mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie
 (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.

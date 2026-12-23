@@ -96,6 +96,27 @@ export function readRoutes(path: string, source: Source): IndexedRoute[] {
   return handledRoutes(path, source).map((handled) => handled.route);
 }
 
+/**
+ * Whether a controller of the file writes the path of a route as code (a constant, an array): its
+ * routes are then not all known.
+ */
+export function hasUnreadRoute(source: Source): boolean {
+  return classes(source).some((declared) => {
+    const controller = decoratorSettings(declared.decorators, "Controller", source);
+    if (!controller || !declared.body) return false;
+    const calls = declared.body
+      .getChildren("MethodDeclaration")
+      .flatMap((member) => member.getChildren("Decorator"))
+      .flatMap((decorator) => {
+        const call = decorator.getChild("CallExpression");
+        const callee = call?.firstChild;
+        const name = callee?.name === "VariableName" ? source.of(callee) : undefined;
+        return call && METHODS.includes(name as (typeof METHODS)[number]) ? [call] : [];
+      });
+    return [controller.call, ...calls].some((call) => pathOf(call, source) === undefined);
+  });
+}
+
 /** What each route does, as the outline of the method that handles it (#510). */
 export function readRouteFlows(
   path: string,

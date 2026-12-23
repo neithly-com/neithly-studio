@@ -71,6 +71,21 @@ call. The OpenAPI of the API says which routes need the key. A route can also as
 A route written by hand in a workflow also needs its method in the application's controller: without
 it, the application answers 404, and the Problems panel warns of it.
 
+`/docs` cannot read from such a method what it answers: declare it there. Here `Order` is a schema
+of yours, and the answer is checked against it, its other fields left out:
+
+```ts
+const orderResponse = z.object({ id: z.uuid(), total: z.number() }).meta({ id: "Order" });
+
+@Get(":id")
+@SerializeOptions({ schema: orderResponse })
+@ApiOkResponse({ standardSchema: orderResponse })
+readOrder(@Param("id") id: string) { … }
+```
+
+A `@Post` answers 201: use `@ApiCreatedResponse` there. `SerializeOptions` comes from
+`@nestjs/common`, the two others from `@nestjs/swagger`.
+
 | Where                  | Who sets `API_KEY` and the secrets a module generates                               |
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | Local                  | `pnpm bootstrap`, in the `.env` of each application                                 |
@@ -106,7 +121,7 @@ The starter repository has a GitHub workflow that runs the same checks. The tool
 its `pnpm-lock.yaml`, which that workflow and the Docker image of each application need.
 
 `pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in your database while its tables
-are empty; `pnpm db:seed --reset` empties every table first.
+are empty; `pnpm db:seed --reset` empties every table first, never under `NODE_ENV=production`.
 
 ## Logs and traces
 

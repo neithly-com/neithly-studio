@@ -8640,6 +8640,45 @@ describe("the checks of a project", () => {
     expect(await committed("apps/api/src/notes.css")).toBe(".a {\n  color: red;\n}\n");
   });
 
+  it("commits as written what the project's formatter leaves out, and formats JSON5 and GraphQL", async () => {
+    const { id, head } = await started();
+    const { commit: settled } = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "chore: settings",
+      author: PLATFORM_AUTHOR,
+      changes: [{ path: ".oxfmtrc.json", content: '{ "ignorePatterns": ["vendor/"] }' }],
+    });
+    const drafts = {
+      "apps/api/vendor/kept.ts": "export const kept = {a:1}\n",
+      "apps/api/src/notes.json5": "{a:1}\n",
+      "apps/api/src/notes.graphql": "type A{b:Int}\n",
+    };
+    for (const [path, content] of Object.entries(drafts)) {
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: settled, baseSha: null })
+        .expect(200);
+    }
+
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: Object.keys(drafts),
+      })
+      .expect(201);
+
+    const committed = async (path: string) =>
+      (await api().get(`/projects/${id}/repository/file`).query({ branch: "main", path })).body
+        .content as string;
+    expect(await committed("apps/api/vendor/kept.ts")).toBe("export const kept = {a:1}\n");
+    expect(await committed("apps/api/src/notes.json5")).toBe("{ a: 1 }\n");
+    expect(await committed("apps/api/src/notes.graphql")).toBe("type A {\n  b: Int\n}\n");
+  });
+
   it("tells drizzle-kit the columns the tool renamed in what is committed (L4)", async () => {
     const { id, head } = await started();
     const asked = vi.spyOn(executor, "startMigrations");

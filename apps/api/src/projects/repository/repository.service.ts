@@ -55,6 +55,7 @@ import {
   type ExecutorWorkspace,
 } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
+import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
 import { refuse } from "#src/refusals";
@@ -91,9 +92,11 @@ const LOCKFILE_MESSAGE = "chore: package versions";
 
 /** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
 const isFormatted = (path: string) =>
-  /\.([cm]?[tj]sx?|jsonc?|s?css|less|html|vue|md|ya?ml|toml)$/.test(path) &&
+  /\.([cm]?[tj]sx?|json[c5]?|s?css|less|html|vue|md|ya?ml|toml|graphql|gql)$/.test(path) &&
   !path.startsWith("packages/db/migrations/") &&
   !/(^|\/)pnpm-lock\.yaml$/.test(path);
+
+type FormatSettings = { options: FormatConfig; ignored: string[] };
 
 type Row = typeof repositoriesTable.$inferSelect;
 
@@ -945,7 +948,7 @@ export class RepositoryService {
    */
   async format(projectId: string, body: z.output<typeof formatFileSchema>) {
     await this.existing(projectId);
-    const options = await this.formatOptions(projectId, body.branch);
+    const { options } = await this.formatSettings(projectId, body.branch);
     let { code, errors } = await this.formatter.format(body.path, body.content, options);
     if (errors[0]?.startsWith("Failed to parse configuration")) {
       // Settings the formatter refuses: its own, as for settings that are not JSON.
@@ -975,14 +978,16 @@ export class RepositoryService {
     branch: string,
     changes: Change[],
   ): Promise<Change[]> {
-    let options: Promise<FormatConfig> | undefined;
+    let settings: Promise<FormatSettings> | undefined;
     return Promise.all(
       changes.map(async (change) => {
         const { path, content, encoding } = change;
         if (content === null || encoding === "base64" || !isFormatted(path)) return change;
         try {
-          options ??= this.formatOptions(projectId, branch);
-          const { code, errors } = await this.formatter.format(path, content, await options);
+          settings ??= this.formatSettings(projectId, branch);
+          const { options, ignored } = await settings;
+          if (isIgnored(path, ignored)) return change;
+          const { code, errors } = await this.formatter.format(path, content, options);
           return errors.length > 0 ? change : { ...change, content: code };
         } catch (error) {
           this.logger.warn(`${path} of ${projectId} not formatted: ${messageOf(error)}`);
@@ -992,20 +997,26 @@ export class RepositoryService {
     );
   }
 
-  /** The settings of the formatter on a branch, those that say how to write a file. */
-  private async formatOptions(projectId: string, branch: string): Promise<FormatConfig> {
+  /**
+   * The settings of the formatter on a branch: those that say how to write a file, and the paths
+   * it leaves out.
+   */
+  private async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
     let text: string | null;
     try {
       text = (await this.executor.file(projectId, branch, ".oxfmtrc.json")).content;
     } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") return {};
+      if (error instanceof ExecutorError && error.problem === "not_found") {
+        return { options: {}, ignored: [] };
+      }
       throw error;
     }
+    const ignored = ignorePatternsOf(text ?? undefined);
     try {
-      return formatOptionsOf(text ?? undefined);
+      return { options: formatOptionsOf(text ?? undefined), ignored };
     } catch {
       // Settings that do not read: the formatter's own, rather than no formatting at all.
-      return {};
+      return { options: {}, ignored };
     }
   }
 

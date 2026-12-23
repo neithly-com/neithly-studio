@@ -14,12 +14,21 @@ export class TablesNotEmpty extends Error {
   }
 }
 
+/** `--reset` empties every table: never those of production. */
+export class ResetInProduction extends Error {
+  constructor() {
+    super("`--reset` empties every table: it is refused under NODE_ENV=production.");
+    this.name = "ResetInProduction";
+  }
+}
+
 /**
  * `pnpm db:seed`: writes the test data of `seed` in empty tables, or in none of them. With
  * `reset`, empties them first, as « Réinitialiser la base » of the test mode does.
  */
 export async function loadSeed(db: SeedDb, { reset = false }: { reset?: boolean } = {}) {
   if (reset) {
+    if (process.env["NODE_ENV"] === "production") throw new ResetInProduction();
     await resetDatabase(db);
     return;
   }

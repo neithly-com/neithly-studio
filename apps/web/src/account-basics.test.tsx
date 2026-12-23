@@ -303,6 +303,25 @@ describe("the sessions, the activity and leaving", () => {
     expect(screen.getByText(/Vous êtes le seul administrateur/).elements()).toEqual([]);
   });
 
+  it("counts as alone an admin whose only peer is disabled", async () => {
+    account();
+    worker.use(
+      http.get("*/people", () =>
+        HttpResponse.json({
+          people: [
+            { ...ADA, role: "admin", disabled: false },
+            { ...ADA, id: "other", role: "admin", disabled: true },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp("/account");
+    await expect.element(screen.getByText(/Vous êtes le seul admin/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Supprimer mon compte" }))
+      .not.toBeInTheDocument();
+  });
+
   it("says why the last admin cannot leave, and keeps the account", async () => {
     account();
     worker.use(

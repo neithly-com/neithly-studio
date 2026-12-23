@@ -2,17 +2,22 @@
 import { once } from "node:events";
 
 // end piece:engine
-import { Controller, Get, type INestApplication } from "@nestjs/common";
+import { Controller, Get, type INestApplication, SerializeOptions } from "@nestjs/common";
+import { ApiOkResponse } from "@nestjs/swagger";
 // piece:engine
 import type { Redis } from "ioredis";
 // end piece:engine
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
+import { createOpenApiDocument } from "#src/app.setup";
 import { startApp } from "#src/testing";
 // piece:engine
 import { VALKEY } from "#src/valkey";
 // end piece:engine
+
+const declared = z.object({ id: z.string() }).meta({ id: "ProbeDeclared" });
 
 /** A route with a parameter written before a literal one, as workflows sorted by id can be. */
 @Controller("probe")
@@ -20,6 +25,13 @@ class RouteProbeController {
   @Get(":id")
   probeById() {
     return { route: "by id" };
+  }
+
+  @Get("declared/one")
+  @SerializeOptions({ schema: declared })
+  @ApiOkResponse({ standardSchema: declared })
+  probeDeclared() {
+    return { id: "a", secret: "not declared" };
   }
 
   @Get("latest")
@@ -54,6 +66,20 @@ describe("API", () => {
     const { body } = await request(app.getHttpServer()).get("/probe/latest").expect(200);
 
     expect(body).toEqual({ route: "latest" });
+  });
+
+  // What the guide asks of a route written by hand (« Who can call a route »).
+  it("describes the answer a route written by hand declares, and answers only that", async () => {
+    const { paths, components } = createOpenApiDocument(app);
+
+    expect(paths["/probe/declared/one"]?.get?.responses["200"]).toMatchObject({
+      content: {
+        "application/json": { schema: { $ref: "#/components/schemas/ProbeDeclared" } },
+      },
+    });
+    expect(components?.schemas?.["ProbeDeclared"]).toMatchObject({ required: ["id"] });
+    const { body } = await request(app.getHttpServer()).get("/probe/declared/one").expect(200);
+    expect(body).toEqual({ id: "a" });
   });
 
   it("rejects cross-site writes", async () => {
