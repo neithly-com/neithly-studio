@@ -33,6 +33,7 @@ import { formatCount, formatMs } from "#src/lib/format";
 import { type EnvironmentPlace, runsLink } from "#src/lib/links";
 import { environmentQuery, statsQuery } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
+import { CALLS_REVISION } from "#src/lib/runs/calls";
 import { hiddenAmong, useHiddenStats } from "#src/lib/runs/hidden-stats";
 import {
   PERIODS,
@@ -151,6 +152,14 @@ export function RunCharts({ ids, up }: { ids: EnvironmentPlace; up: UpState }) {
           {shown.length === 0
             ? t("allHidden")
             : t("common:statsWithout", { count: left.length, names: left.join(", ") })}
+        </p>
+      )}
+      {counted && up.revision >= REQUESTS_REVISION && up.revision < CALLS_REVISION && (
+        // The charts count the calls of the workflows run in the request from revision 22, the
+        // tiles and the cards beside them only from revision 25: said, so the two are not read as
+        // one count that disagrees with itself.
+        <p className="text-sm text-muted-foreground">
+          {t("callsOnlyInCharts", { revision: up.revision, needed: CALLS_REVISION })}
         </p>
       )}
       {counted && left.length > 0 && shown.length === 0 ? null : counted ? (

@@ -1305,6 +1305,8 @@ describe("the projects of the platform and their environments", () => {
       "/admin/v1/engine",
       "/admin/v1/meta",
       "/admin/v1/workflows?counts=active",
+      // The health of the application itself, once: what its dependencies say.
+      "/health",
     ]);
   });
 
@@ -1402,7 +1404,9 @@ describe("the projects of the platform and their environments", () => {
     // Its address and path, not what its query or fragment carry.
     expect(body.message).toContain(`${adminUrl}/elsewhere`);
     expect(JSON.stringify(health)).not.toContain("a-secret");
-    expect(received.map((item) => item.path)).toEqual(["/admin/v1/meta"]);
+    // The meta and the /health beside it (which says a dependency is down) both stop at the
+    // redirect, whatever their order; nothing is asked at its target.
+    expect(received.map((item) => item.path).toSorted()).toEqual(["/admin/v1/meta", "/health"]);
   });
 
   it.each([
@@ -4524,10 +4528,32 @@ describe("the repository of a project", () => {
       .expect(201);
     executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
     const { body } = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
-    expect(body.branches).toEqual([{ name: "main", ahead: 1 }]);
+    expect(body.branches).toEqual([{ name: "main", ahead: 1, lost: 0 }]);
+    expect(body.kept).toEqual([]);
     expect(executor.calls.findLast((call) => call.action === "remoteAhead")).toMatchObject({
       token: TOKEN,
     });
+  });
+
+  it("brings a kept history back as a branch, on the remote too, and says when it is there already", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const head = "d".repeat(40);
+    const made = await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head })
+      .expect(201);
+    expect(made.body).toEqual({ name: `recovered/kept-${"d".repeat(7)}`, head, pushed: true });
+    expect(executor.remotes.get(REMOTE)!.branches.get(made.body.name)).toBe(head);
+    await api().post(`/projects/${id}/repository/kept-histories`).send({ head }).expect(409);
+    await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head: "nope" })
+      .expect(400);
   });
 
   it("says no remote, or a remote that does not answer, as a state and not as an error", async () => {
@@ -7115,6 +7141,38 @@ describe("the drafts of a project", () => {
       .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(201);
     expect((await read(id, "README.md")).content).toBe("# Les deux\n");
+  });
+
+  it("does not commit a file the .gitignore leaves out, nor a secret without being told", async () => {
+    const { id, head } = await started();
+    const add = (path: string, content: string) =>
+      save(id, { path, content, base: head, baseSha: null }).expect(200);
+    await add(".gitignore", ".env*\n!.env.example\n");
+    await add(".env", "API_KEY=abc123\n");
+    const commit = (paths: string[], extra = {}) =>
+      api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: a", paths, ...extra });
+
+    const ignored = await commit([".env"]).expect(409);
+    expect(ignored.body).toMatchObject({ problem: "draft_ignored", paths: [".env"] });
+    // No option to go past it: the file is left out whatever is ticked.
+    await commit([".env"], { acceptSecrets: true }).expect(409);
+
+    await add(
+      "src/pay.ts",
+      `export const key = "${["sk", "live", "a1B2c3D4e5F6g7H8"].join("_")}";\n`,
+    );
+    await add(".env.example", "API_KEY=\n");
+    const secret = await commit(["src/pay.ts"]).expect(409);
+    expect(secret.body).toMatchObject({
+      problem: "secrets_found",
+      findings: [{ path: "src/pay.ts", line: 1, kind: "stripe_key" }],
+    });
+    // The answer says where, never what.
+    expect(JSON.stringify(secret.body)).not.toContain("a1B2c3D4");
+    await commit([".env.example"]).expect(201);
+    await commit(["src/pay.ts"], { acceptSecrets: true }).expect(201);
   });
 
   it("creates again a file the branch deleted since the draft", async () => {

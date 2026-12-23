@@ -1492,7 +1492,9 @@ describe("the repository of a project", () => {
     await section.getByRole("button", { name: "Enregistrer l'hébergeur" }).click();
     await expect
       .element(section.getByRole("alert"))
-      .toHaveTextContent("Le dépôt distant ne répond pas : vérifiez son adresse.");
+      .toHaveTextContent(
+        "Le dépôt distant ne répond pas. Rien n'est perdu : votre brouillon est gardé, et le commit pourra être refait quand il répondra.",
+      );
     // Refused: the choice stays as it was.
     await expect
       .element(section.getByRole("definition").filter({ hasText: /^Gitea ·/ }))

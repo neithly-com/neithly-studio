@@ -15,7 +15,7 @@ données, notamment au titre du RGPD. L'auteur de l'outil n'en reçoit aucune.
 | Journaux des conteneurs : méthode et chemin ; un message d'erreur peut citer un e-mail      | Selon Docker            | Voir [Installation](installation.md) pour les faire tourner |
 | Sauvegardes du bouton de mise à jour : tout `/data`                                         | Les trois dernières     | Un compte supprimé y reste jusqu'à leur remplacement        |
 
-Le cookie de session est le seul, et l'outil en a besoin pour fonctionner.
+Deux cookies, que l'outil utilise pour fonctionner : le cookie de session, et un cookie qui dit à l'outil que ce navigateur s'est déjà connecté à un compte (un an, un par compte ; il contient une empreinte, pas un mot de passe), pour que quelqu'un qui échoue à se connecter à votre place ne puisse pas vous empêcher d'entrer.
 
 ## Ce que gardent les applications
 

@@ -854,6 +854,20 @@ describe("the columns a read keeps (« Champs gardés »)", () => {
     });
   });
 
+  it("renames the step with its table when asked, and still changes the table when it cannot", () => {
+    const table = (rename?: string) => (at: number) =>
+      ({ kind: "table", at, table: { local: "cartsTable", from: "@repo/db" }, rename }) as const;
+    const renamed = applied("order", table("cart"));
+    expect(renamed).toContain("const cart = await this.cart(input.order_id);");
+    expect(renamed).toContain("async cart(orderId: string)");
+    expect(renamed).toContain("cart.total_cents");
+    expect(renamed).toContain(".from(cartsTable)");
+    // A name another step has: the table changes, the step keeps its name.
+    const taken = applied("order", table("mark"));
+    expect(taken).toContain(".from(cartsTable)");
+    expect(taken).toContain("async order(orderId: string)");
+  });
+
   it("refuses a read that keeps nothing, and a column that is no name", () => {
     expect(apply("order", kept([]))).toEqual({ refused: "A read keeps at least one field." });
     expect(apply("order", kept(["total cents"]))).toEqual({
@@ -1270,6 +1284,46 @@ export class SaisirDesHeuresWorkflow implements WorkflowRun<Input> {
       value: { expression: "new Date()" },
     }));
     expect(global).toContain("  async heures() {\n");
+  });
+
+  it("offers the item of a loop, typed by the list it goes over, and passes it (test of 2026-12-23)", () => {
+    const loop = (list: string, item: string) =>
+      HOURS.replace(
+        "heures: z.number() }",
+        "heures: z.number(), lignes: z.array(z.number()) }",
+      ).replace(
+        "  async run() {\n    const jardinier = await this.jardinier();\n    await this.heures();\n",
+        `  async run(input: Input) {\n    const jardinier = await this.jardinier();\n    for (const ${item} of ${list}) {\n      await this.heures();\n    }\n`,
+      );
+    const names = (text: string) =>
+      namesAt(text, text.indexOf("async heures(") + 20, text.indexOf("this.heures("));
+    // A list that is a field of the input.
+    const fromInput = loop("input.lignes", "ligne");
+    expect(names(fromInput).find(({ name }) => name === "ligne")).toMatchObject({
+      origin: "loop",
+      passed: true,
+    });
+    const read = edited("heures", column("ligne", { reference: "ligne" }), fromInput);
+    expect(read).toContain("      await this.heures(ligne);\n");
+    expect(read).toContain('  async heures(ligne: Input["lignes"][number]) {\n');
+    // A list a step gave.
+    const fromStep = loop("jardinier", "autre");
+    expect(names(fromStep).find(({ name }) => name === "autre")).toMatchObject({
+      origin: "loop",
+      passed: true,
+    });
+    const typed = edited("heures", column("autre", { reference: "autre" }), fromStep);
+    expect(typed).toContain(`  async heures(autre: ${RESULT}[number]) {\n`);
+    // Outside the loop, its item is not there.
+    const outside = HOURS.replace(
+      "    await this.heures();\n",
+      "    for (const x of []) {}\n    await this.heures();\n",
+    );
+    expect(
+      namesAt(outside, outside.indexOf("async heures(") + 20, outside.indexOf("this.heures(")).map(
+        ({ name }) => name,
+      ),
+    ).not.toContain("x");
   });
 
   it("offers the signed-in user its class can take, and gives it to run after the input", () => {

@@ -12,6 +12,7 @@
     "30j": "sur les 30 derniers jours"
   },
   "notCounted": "Le projet ne compte pas ses runs dans le temps : il sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+  "callsOnlyInCharts": "Les graphiques comptent les appels des routes exécutés dans la requête, mais les tuiles et les cartes à côté ne comptent que les runs : le projet sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}} et les mêmes chiffres partout.",
   "launches": {
     "started_one": "{{count, number}} lancé",
     "started_many": "{{count, number}} lancés",

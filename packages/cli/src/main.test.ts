@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -491,7 +492,18 @@ export default defineExtension({
 
     const io = output();
     expect(await run(["extension", "build", folder], {}, io)).toBe(0);
-    expect(io.text).toBe("Wrote plans/loud=false.json\nWrote plans/loud=true.json\n");
+    // The setting is written in extension.json too, and the plan of the days before is gone (E2, E3).
+    expect(io.text).toBe(
+      "Wrote plans/loud=false.json\nWrote plans/loud=true.json\nWrote the settings of extension.json\n",
+    );
+    expect(existsSync(join(folder, "plans", "default.json"))).toBe(false);
+    expect(JSON.parse(await readFile(join(folder, "extension.json"), "utf8")).settings).toEqual({
+      loud: { type: "boolean", default: false },
+    });
+    const rebuilt = output();
+    await run(["extension", "check", folder], {}, rebuilt);
+    expect(rebuilt.text).not.toContain("settings are not what extension.ts says");
+    expect(rebuilt.text).not.toContain("default.json");
     const plan = (key: string) =>
       readFile(join(folder, "plans", `${key}.json`), "utf8").then((text) => JSON.parse(text));
     expect((await plan("loud=false")).operations[0].paths).toEqual(["src/hello.route.ts"]);

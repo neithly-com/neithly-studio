@@ -79,6 +79,7 @@ import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/ed
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable, installDue } from "#src/lib/editor/install-due";
+import { undoesCreation } from "#src/lib/editor/undoes-creation";
 import { rememberFile, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
@@ -435,6 +436,16 @@ export function EditorWorkspace({
     if (listerShown !== undefined) onOpen(listerShown);
   };
 
+  // A new file's draft given up, from the pane or from Changements: what creating it wrote in
+  // other files (its import and route in a controller, its place in a module, its export in the
+  // schema) goes with it, as a deletion from the explorer does it, and nothing else of those files
+  // (the owner's test of 2026-12-23: a workflow given up left its import and broke the build).
+  // Undefined for any other draft, which is given up as it is.
+  const giveUpNew = (file: string) =>
+    drafts.data && undoesCreation(drafts.data.drafts, file)
+      ? async () => deleteFiles([file], await deletionPlan(project.id, branch, [file]))
+      : undefined;
+
   // A file moved or renamed from the explorer (F-deplacer): its text, with what its pane still had
   // to save, goes to a draft at its new path, and a draft deletes it at the old one. Open, the file
   // closes first, as for a deletion, and opens again at its new path, or at its old one if the
@@ -736,6 +747,7 @@ export function EditorWorkspace({
               path={path}
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
+              onGiveUpNew={giveUpNew(path)}
               readOnlyBranch={
                 !canWrite
                   ? t("workspace.reader")
@@ -828,6 +840,7 @@ export function EditorWorkspace({
             setChanges(false);
             onOpen(file, at);
           }}
+          giveUpNew={giveUpNew}
           onDiscarded={(file) => {
             if (file === path) setDiscards((count) => count + 1);
           }}

@@ -80,6 +80,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("an API whose dependency is down", () => {
+  function sick(body: unknown, status = 503) {
+    return environment({
+      transport: async (_to, url) => {
+        if (url.pathname === "/health") return Response.json(body, { status });
+        const path = url.pathname.replace(/^\/admin\/v1\//, "");
+        return answers[path] === undefined
+          ? new Response(null, { status: 404 })
+          : Response.json(answers[path]);
+      },
+    });
+  }
+
+  it("is not told as responding while its /health answers 503", async () => {
+    const { reader } = sick({
+      status: "error",
+      error: { valkey: { status: "down" } },
+      details: { postgres: { status: "up" }, valkey: { status: "down" } },
+    });
+
+    const health = await reader.health(params);
+    expect(health.applications[0]).toMatchObject({
+      state: "failed",
+      message: expect.stringContaining("valkey is down"),
+    });
+    // The runs are read through an application that answers: none does, the page says why.
+    expect(health.environment.state).toBe("unread");
+  });
+
+  it("is responding when /health says nothing of the kind", async () => {
+    const { reader } = sick({ status: "ok" }, 200);
+
+    expect((await reader.health(params)).applications[0]).toMatchObject({ state: "up" });
+  });
+});
+
 describe("the calls run in the request, in the health", () => {
   const calls = {
     hours: 24,

@@ -365,6 +365,64 @@ describe("a value of a field whose type its schema says (P15)", () => {
     });
   });
 
+  // H2, the real journey: the name is typed and Enter pressed, not picked in the list.
+  describe("a name typed for a Date column (H2)", () => {
+    const WHEN: SchemaField = { name: "at", type: "date", code: "z.date()", at };
+    const input: ScopeName & {
+      fieldTypes: Record<string, string>;
+      fieldValueTypes: Record<string, SchemaField>;
+    } = {
+      name: "input",
+      origin: "input",
+      type: "Input",
+      whole: true,
+      fieldTypes: { start: "date and time", note: "text" },
+      fieldValueTypes: {
+        start: { name: "start", type: "text", format: "datetime", code: "", at },
+        note: { name: "note", type: "text", code: "", at },
+      },
+    };
+    const open = async (onCommit: (input: ValueInput) => Promise<undefined>) => {
+      const screen = await render(
+        <ValueEditor
+          label="at"
+          value={undefined}
+          expected={WHEN}
+          names={[input]}
+          inputFields={["start", "note"]}
+          disabled={false}
+          onCommit={onCommit}
+        />,
+      );
+      await screen.getByRole("button", { name: "Référence" }).click();
+      return screen;
+    };
+
+    it("is written new Date(…) when it holds a moment, as when it is picked", async () => {
+      const onCommit = vi.fn(async () => undefined);
+      const screen = await open(onCommit);
+      const field = screen.getByRole("combobox", { name: "at", exact: true });
+      await field.fill("input.start");
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() =>
+        expect(onCommit).toHaveBeenCalledExactlyOnceWith({ expression: "new Date(input.start)" }),
+      );
+    });
+
+    it("is refused, and not written, when it holds a plain text or the whole input", async () => {
+      const onCommit = vi.fn(async () => undefined);
+      const screen = await open(onCommit);
+      const field = screen.getByRole("combobox", { name: "at", exact: true });
+      await field.fill("input.note");
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByText(/input\.note.*un texte/)).toBeVisible();
+      await field.fill("input");
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByText(/« input ».*plusieurs champs/)).toBeVisible();
+      expect(onCommit).not.toHaveBeenCalled();
+    });
+  });
+
   it("asks no type of a text or a number the schema says, but keeps null's list to leave it (#523)", async () => {
     const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
     const QUANTITY: SchemaField = { name: "quantity", type: "number", code: "z.int()", at };

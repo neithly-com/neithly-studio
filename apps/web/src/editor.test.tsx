@@ -2842,6 +2842,46 @@ export class OrdersModule {}
     expect(commits).toEqual([expect.objectContaining({ message: "chore: met à jour le nom" })]);
   });
 
+  it("warns of a possible secret, and commits it only once told to", async () => {
+    resetDrafts();
+    serverDrafts.set(".env", { content: "PORT=3000\nAPI_KEY=abc123\n" });
+    serverDrafts.set("package.json", { content: '{\n  "name": "x"\n}\n' });
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 2" }).click();
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("chore: env");
+    await expect
+      .element(dialog.getByText("Ce commit contient peut-être des secrets"))
+      .toBeVisible();
+    // The warning says where, and the button waits for the box.
+    await expect.element(dialog.getByText(/la ligne 2 donne une valeur/)).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Valider 2 fichiers" })).toBeDisabled();
+
+    await dialog
+      .getByRole("checkbox", { name: "Valider quand même : ce ne sont pas des secrets" })
+      .click();
+    await dialog.getByRole("button", { name: "Valider 2 fichiers" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(commits).toMatchObject([{ acceptSecrets: true, paths: [".env", "package.json"] }]);
+  });
+
+  it("lets the file with a secret be unticked, which settles the warning", async () => {
+    resetDrafts();
+    serverDrafts.set(".env", { content: "API_KEY=abc123\n" });
+    serverDrafts.set("package.json", { content: '{\n  "name": "x"\n}\n' });
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 2" }).click();
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Décocher .env" }).click();
+    await expect
+      .element(dialog.getByText("Ce commit contient peut-être des secrets"))
+      .not.toBeInTheDocument();
+    await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("chore: x");
+    await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(commits).toEqual([{ branch: "main", message: "chore: x", paths: ["package.json"] }]);
+  });
+
   it("says why a commit is refused", async () => {
     resetDrafts();
     serverDrafts.set("package.json", { content: "x\n" });

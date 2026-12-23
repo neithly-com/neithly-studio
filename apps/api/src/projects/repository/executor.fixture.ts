@@ -214,6 +214,21 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return { name: input.name, head, pushed: workspace.remote !== null };
   }
 
+  /** The fake keeps no history: it makes the branch at the head, as a fetch would have kept. */
+  async recoverRewritten(projectId: string, input: { head: string; token?: string | undefined }) {
+    this.record("recoverRewritten", projectId, input.token);
+    const workspace = this.workspace(projectId);
+    const name = `recovered/kept-${input.head.slice(0, 7)}`;
+    if (workspace.branches.has(name)) {
+      throw new ExecutorError(409, "branch_exists", `The branch ${name} already exists`);
+    }
+    if (workspace.remote !== null) {
+      this.remote(workspace.remote, input.token).branches.set(name, input.head);
+    }
+    workspace.branches.set(name, input.head);
+    return { name, head: input.head, pushed: workspace.remote !== null };
+  }
+
   /** The commits a branch has and no other does, the newest first. */
   private own(workspace: FakeWorkspace, name: string) {
     const others = new Set(
@@ -1431,7 +1446,8 @@ export class FakeExecutor implements Public<ExecutorClient> {
         .filter(
           ([name, head]) => workspace.branches.has(name) && workspace.branches.get(name) !== head,
         )
-        .map(([name]) => ({ name, ahead: 1 })),
+        .map(([name]) => ({ name, ahead: 1, lost: 0 })),
+      kept: [],
     };
   }
 

@@ -12,11 +12,20 @@ import {
   bytesOfBase64,
   type CommitConvention,
   commitDraftsSchema,
+  findSecrets,
   commitTitleProblem,
 } from "@repo/schemas";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, GitCommitHorizontal, SquarePen, Undo2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  GitCommitHorizontal,
+  SquarePen,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation, Trans } from "react-i18next";
@@ -33,6 +42,7 @@ import type { Draft, Drafts, DraftsDraftsItem, Project } from "#src/api/generate
 import { CommitChecksPanel, useCommitChecks } from "#src/components/commit-checks";
 import { CommitFiles } from "#src/components/commit-files";
 import { agreementTo, DataChanges, loses, useDataChanges } from "#src/components/data-changes";
+import { DeletionWaits } from "#src/components/deletion-plan";
 import { DiffTable } from "#src/components/diff-table";
 import { FormError } from "#src/components/form";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
@@ -120,6 +130,13 @@ function commitRefusal(error: unknown) {
   if (problem === "branch_moved") {
     return i18n.t("editor:commit.refused.moved");
   }
+  if (problem === "secrets_found") {
+    return i18n.t("editor:commit.refused.secrets");
+  }
+  if (problem === "draft_ignored") {
+    const paths = (error as { info?: { paths?: string[] } }).info?.paths ?? [];
+    return i18n.t("editor:commit.refused.ignored", { count: paths.length, files: listOf(paths) });
+  }
   return repositoryRefusal(error);
 }
 
@@ -136,6 +153,7 @@ export function ChangesDialog({
   onOpenChange,
   onOpenFile,
   onDiscarded,
+  giveUpNew,
   languageServer,
   typeStatus,
   moduleDue = false,
@@ -148,6 +166,11 @@ export function ChangesDialog({
   onOpenFile: (path: string, at?: { line: number; character: number }) => void;
   /** A draft given up here: the editor shows its file as read again. */
   onDiscarded: (path: string) => void;
+  /**
+   * What gives up the draft of a new file with what its creation wrote in other files; undefined
+   * for a draft that is given up as it is.
+   */
+  giveUpNew?: ((path: string) => (() => Promise<void>) | undefined) | undefined;
   /** The branch's TypeScript: each file of the commit is asked, opened or not. */
   languageServer?: LanguageServerClient | null | undefined;
   /**
@@ -180,6 +203,8 @@ export function ChangesDialog({
   const [keepingCode, setKeepingCode] = useState(false);
   // What the person agreed to lose, as it was said: asked again once something else goes.
   const [agreed, setAgreed] = useState<string>();
+  // The same for the possible secrets: another file in the list asks again.
+  const [secretsAgreed, setSecretsAgreed] = useState<string>();
 
   const ready = (draft: DraftsDraftsItem) => !draft.stale && !draft.conflicted;
   const checked = drafts.drafts.filter((draft) => ready(draft) && !unchecked.has(draft.path));
@@ -386,6 +411,17 @@ export function ChangesDialog({
     }),
     open,
   );
+  // What of the commit looks like a secret (the server looks again, and refuses without
+  // `acceptSecrets`): said before the click, with what the person has ticked.
+  const secrets = findSecrets(
+    drafts.drafts.flatMap((draft, position) => {
+      const read = draftTexts[position]?.data;
+      return checked.includes(draft) && read?.encoding === "utf-8" && read.content != null
+        ? [{ path: draft.path, text: read.content }]
+        : [];
+    }),
+  );
+  const secretsNow = JSON.stringify(secrets.map(({ path, line, kind }) => [path, line, kind]));
   // What a table not read yet would lose is not known: the commit waits for it.
   const tablesReading = drafts.drafts.some(
     (draft, position) =>
@@ -461,6 +497,13 @@ export function ChangesDialog({
   const giveUp = async (path: string) => {
     setFailure(undefined);
     try {
+      const undoCreation = giveUpNew?.(path);
+      if (undoCreation) {
+        await undoCreation();
+        refresh();
+        if (drafts.drafts.every((draft) => draft.path === path)) onOpenChange(false);
+        return;
+      }
       // After a save of the editor on its way, and in place of one that waits.
       const ran = await draftQueue(project.id, branch, path).giveUp(() =>
         discardDraft(project.id, { branch, path }),
@@ -470,7 +513,7 @@ export function ChangesDialog({
       // Nothing left to commit: the dialog has nothing to show.
       if (drafts.drafts.every((draft) => draft.path === path)) onOpenChange(false);
     } catch (error) {
-      setFailure(repositoryRefusal(error));
+      setFailure(error instanceof DeletionWaits ? error.message : repositoryRefusal(error));
     }
   };
 
@@ -505,6 +548,9 @@ export function ChangesDialog({
       }
       const done = await commitDrafts(project.id, {
         ...parsed.data,
+        // The button waits for the box while something looks like a secret, so sent as soon as there
+        // is one; the server asks again by itself if what it finds differs.
+        ...(secrets.length > 0 && { acceptSecrets: true }),
         paths: [...new Set([...parsed.data.paths, ...keeping.paths])],
       });
       announce(
@@ -823,6 +869,50 @@ export function ChangesDialog({
             )}
           </div>
         )}
+        {secrets.length > 0 && (
+          <div className="flex flex-col gap-1 rounded-lg bg-status-failed/12 px-3 py-2 text-sm">
+            <p className="flex items-center gap-2 font-semibold">
+              <TriangleAlert aria-hidden className="size-4" />
+              {t("commit.secrets.title")}
+            </p>
+            <ul aria-label={t("commit.secrets.title")} className="flex flex-col gap-1">
+              {secrets.map(({ path, line, kind }) => (
+                <li key={`${path}:${kind}`} className="flex flex-wrap items-center gap-x-2">
+                  <code className="font-mono text-xs">{path}</code>
+                  <span className="text-muted-foreground">
+                    {t(`commit.secrets.kinds.${kind}`, { line })}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    aria-label={t("commit.secrets.untickNamed", { path })}
+                    onClick={() => {
+                      setUnchecked((current) => new Set(current).add(path));
+                      setSecretsAgreed(undefined);
+                    }}
+                  >
+                    {t("commit.secrets.untick")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">{t("commit.secrets.hint")}</p>
+            <div className="flex items-start gap-2">
+              <Checkbox.Root
+                id={`${id}-secrets`}
+                checked={secretsAgreed === secretsNow}
+                onCheckedChange={(next) => setSecretsAgreed(next ? secretsNow : undefined)}
+                className="hit-area mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border border-input data-[checked]:border-primary data-[checked]:bg-primary"
+              >
+                <Checkbox.Indicator className="text-primary-foreground">
+                  <Check aria-hidden className="size-3" />
+                </Checkbox.Indicator>
+              </Checkbox.Root>
+              <label htmlFor={`${id}-secrets`}>{t("commit.secrets.agree")}</label>
+            </div>
+          </div>
+        )}
         <FormError message={failure} />
         <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
@@ -830,7 +920,13 @@ export function ChangesDialog({
           </Dialog.Close>
           <Button
             type="submit"
-            disabled={sending || keepingCode || checked.length === 0 || tablesReading}
+            disabled={
+              sending ||
+              keepingCode ||
+              checked.length === 0 ||
+              tablesReading ||
+              (secrets.length > 0 && secretsAgreed !== secretsNow)
+            }
           >
             <GitCommitHorizontal aria-hidden />
             {sending
