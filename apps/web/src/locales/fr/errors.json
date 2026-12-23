@@ -101,6 +101,8 @@
     "last_admin": "L'outil a besoin d'un administrateur au moins.",
     "last_sign_in_method": "C'est la seule façon dont ce compte se connecte : définissez d'abord un mot de passe.",
     "new_address_needs_key": "Une nouvelle adresse demande de nouveau la clé : une clé gardée ne va jamais vers une autre adresse.",
+    "only_dev_takes_variables": "Seul Dev reçoit des variables ici.",
+    "too_many_variables": "Dev reçoit au plus {{max}} variables.",
     "no_api_deployed": "Aucune API de cet identifiant n'est déployée dans cet environnement.",
     "no_host": "La requête ne nomme aucun hôte.",
     "no_key_here": "La plateforme ne garde aucune clé pour cette application ici : donnez-la.",

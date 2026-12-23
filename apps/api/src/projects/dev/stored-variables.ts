@@ -69,6 +69,8 @@ export async function writeVariables(
   }
   const kept = await tx.$count(table, eq(table.environmentId, environmentId));
   if (kept > MAX_USER_VARIABLES) {
-    throw refuse.badRequest("too_many_variables", `At most ${MAX_USER_VARIABLES} variables`);
+    throw refuse.badRequest("too_many_variables", `At most ${MAX_USER_VARIABLES} variables`, {
+      max: MAX_USER_VARIABLES,
+    });
   }
 }
