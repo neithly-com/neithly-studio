@@ -70,17 +70,20 @@ docker stop neithly-studio
 docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
   sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
     && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data'
-docker start neithly-studio
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data' \
+  && docker start neithly-studio
 ```
 
-Put the name of your copy, twice. It is read once before anything is removed, so a damaged one stops
-there. Without Compose, `backups` is the folder you gave the updater, such as
-`/srv/neithly-studio-backups`.
+Put the name of your copy, twice. It is listed before anything is removed, which stops on most
+damaged copies. If the second command fails, the tool stays stopped: do not start it on a volume half
+restored, run the command again, with another copy if need be. Without Compose, `backups` is the
+folder you gave the updater, such as `/srv/neithly-studio-backups`.
 
 A copy goes with the version that made it. After an update that failed, the previous version already
-runs again. After one that went through, make the container again with the previous version (its tag,
-such as `v2026.12.20`) before the `docker start`: the new one would change the database again.
+runs again. After one that went through, go back to the previous version first: with Compose, put its
+tag, such as `v2026.12.20`, in the `image:` of the tool, then run
+`docker compose up --no-start neithly-studio` before the commands above. `dev` and `staging` have no
+tag for an earlier version: build the image from its commit.
 
 ## Coming from No-code platform
 

@@ -6,7 +6,8 @@ import { siteAddress } from "#src/config";
  */
 export function addressOf(env: NodeJS.ProcessEnv, path: string) {
   const [site = ""] = siteAddress(env).split(/[\s,]+/);
-  if (site.startsWith(":")) return `http://<the address of your tool>${path}`;
+  // Neither the name nor the scheme: a platform in front of the tool may serve it over https.
+  if (site.startsWith(":")) return `<the address of your tool>${path}`;
   const origin = /^https?:\/\//.test(site) ? site.replace(/\/+$/, "") : `https://${site}`;
   return `${origin}${path}`;
 }

@@ -18,6 +18,6 @@ describe("addressOf", () => {
   });
 
   it("leaves the name to fill in when the tool has no domain", () => {
-    expect(addressOf({}, path)).toBe("http://<the address of your tool>/password-resets/abc");
+    expect(addressOf({}, path)).toBe("<the address of your tool>/password-resets/abc");
   });
 });
