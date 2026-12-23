@@ -65,14 +65,14 @@ Avec les écritures permises, l'assistant travaille sur le code comme vous dans 
 des fichiers d'une branche en brouillons, puis les commite. Il peut travailler sur n'importe quelle
 branche sauf celles d'un environnement protégé, que l'outil refuse.
 
-| Outil                                                        | Ce qu'il fait                                                         |
-| ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)              |
-| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes       |
-| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié |
-| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier, en brouillons                     |
-| `commit_changes`                                             | Commite les brouillons, avec le compte comme auteur                   |
-| `create_branch`, `compare_branches`, `merge_branches`        | Les branches, comme dans l'éditeur                                    |
+| Outil                                                        | Ce qu'il fait                                                           |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)                |
+| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes         |
+| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié   |
+| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier ; la suppression nettoie les imports |
+| `commit_changes`                                             | Commite les brouillons, avec le compte comme auteur                     |
+| `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion demande avant une migration risquée            |
 
 Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
 l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même

@@ -69,9 +69,9 @@ environment, which the tool refuses.
 | `list_branches`, `list_files`, `list_directory`, `read_file` | Read the repository (`read_file` gives the draft first)              |
 | `list_drafts`, `read_index`                                  | What is not committed yet; the elements and the problems of a branch |
 | `write_file`                                                 | Creates or replaces a file; TypeScript is formatted, then checked    |
-| `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts                                   |
+| `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts; a delete cleans the imports      |
 | `commit_changes`                                             | Commits the drafts, with the account as the author                   |
-| `create_branch`, `compare_branches`, `merge_branches`        | Branches, as in the editor                                           |
+| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge asks before a risky migration                      |
 
 Each `write_file` is read again by the checks of the editor and answers with their problems, with
 the place and the sentence you would see: the assistant can correct them. Code that cannot even be

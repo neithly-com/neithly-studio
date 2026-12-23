@@ -257,6 +257,116 @@ export class AWorkflow {
     expect(post.body).toMatchObject({ expected: { source: HEAD, target: SHA } });
   });
 
+  it("refuses to write an environment file, and allows .env.example", async () => {
+    const { client, seen } = await connect({
+      [`GET ${REPO}`]: repository,
+      [`GET ${REPO}/file`]: () => json({ message: "No such file" }, 404),
+      [`PUT ${REPO}/drafts`]: () => json({}),
+    });
+    for (const file of [".env", "apps/api/.env", "apps/api/.env.production"]) {
+      const result = await client.callTool({
+        name: "write_file",
+        arguments: { projectId: P, branch: "feature/x", path: file, content: "SECRET=1" },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("environment file");
+    }
+    const moved = await client.callTool({
+      name: "move_file",
+      arguments: { projectId: P, branch: "feature/x", from: "a.txt", to: "apps/api/.env" },
+    });
+    expect(moved.isError).toBe(true);
+    expect(seen.some((call) => call.method === "PUT" || call.path.endsWith("/move"))).toBe(false);
+    const example = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/.env.example",
+        content: "A=",
+      },
+    });
+    expect(example.isError).not.toBe(true);
+  });
+
+  it("takes a deleted workflow out of the files that import it, in the same deletion", async () => {
+    const workflow = "export class ShipWorkflow {}\n";
+    const module = `import { Module } from "@nestjs/common";
+
+import { ShipWorkflow } from "#src/orders/ship.workflow";
+
+@Module({ providers: [ShipWorkflow] })
+export class AppModule {}
+`;
+    const { client, seen } = await connect({
+      [`GET ${REPO}/drafts/file`]: () => json({ message: "none" }, 404),
+      [`GET ${REPO}/file`]: (call) =>
+        json({
+          content: call.query.path === "apps/api/src/app.module.ts" ? module : workflow,
+          encoding: "utf-8",
+          commit: HEAD,
+          sha: SHA,
+        }),
+      [`POST ${REPO}/search`]: () => json({ files: [{ path: "apps/api/src/app.module.ts" }] }),
+      [`POST ${REPO}/format`]: (call) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`POST ${REPO}/drafts/delete`]: () => json({ file: null, rewritten: [], deleted: [] }),
+    });
+    const result = await client.callTool({
+      name: "delete_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/src/orders/ship.workflow.ts",
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const body = seen.find((call) => call.path.endsWith("/drafts/delete"))!.body as {
+      path: string;
+      rewrites: { path: string; content: string; base: string; baseSha: string }[];
+    };
+    expect(body.path).toBe("apps/api/src/orders/ship.workflow.ts");
+    expect(body.rewrites).toHaveLength(1);
+    expect(body.rewrites[0]).toMatchObject({
+      path: "apps/api/src/app.module.ts",
+      base: HEAD,
+      baseSha: SHA,
+    });
+    expect(body.rewrites[0]!.content).not.toContain("ShipWorkflow");
+  });
+
+  it("does not merge migrations that may fail on existing rows, unless told to", async () => {
+    const warnings = [{ kind: "not_null_without_default", path: "m.sql", table: "t", column: "c" }];
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET /projects/${P}/branch-merges/comparison`]: () =>
+        json({
+          source: { head: HEAD },
+          target: { head: SHA },
+          migrations: [{ path: "m.sql", warnings }],
+        }),
+      [`POST /projects/${P}/branch-merges`]: () => json({ commit: HEAD, method: "merge_commit" }),
+    });
+    const refused = await client.callTool({
+      name: "merge_branches",
+      arguments: { projectId: P, source: "feature/x", target: "main" },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("not_null_without_default");
+    expect(seen.some((call) => call.method === "POST")).toBe(false);
+    const accepted = await client.callTool({
+      name: "merge_branches",
+      arguments: {
+        projectId: P,
+        source: "feature/x",
+        target: "main",
+        acceptMigrationWarnings: true,
+      },
+    });
+    expect(accepted.isError).not.toBe(true);
+    expect(seen.some((call) => call.method === "POST")).toBe(true);
+  });
+
   it("sees the clock behind a helper of another file, and runs the checks when asked", async () => {
     const workflow = `import { today } from "#src/time";
 
