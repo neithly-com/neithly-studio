@@ -21,6 +21,8 @@ const MAX_FILES = 2000;
 const MAX_BYTES = 5 * 1024 * 1024;
 const SKIPPED = new Set(["node_modules", ".git", "dist"]);
 const TEXT = /\.(ts|tsx|js|mjs|json|md|sql|txt|yaml|yml|css|html)$/;
+/** A licence file is text, whatever it is called: it is often without an extension. */
+const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
 /** The files of an extension, by their path in it with `/`: the texts, and the size of each PNG. */
 export async function readExtension(folder: string) {
@@ -41,7 +43,7 @@ export async function readExtension(folder: string) {
       const name = relative(folder, path).split(sep).join("/");
       if ((await stat(path)).size > MAX_BYTES) continue;
       if (name.endsWith(".png")) images[name] = pngSize(await readFile(path));
-      else if (TEXT.test(name)) files[name] = await readFile(path, "utf8");
+      else if (TEXT.test(name) || LICENCE.test(name)) files[name] = await readFile(path, "utf8");
     }
   };
   await visit(folder);

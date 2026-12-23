@@ -107,6 +107,7 @@ describe("plan", () => {
       "LICENSING.md",
       "apps/supervisor/src/main.ts",
       "apps/updater/src/main.ts",
+      "docker/licenses/caddy.txt",
     ]) {
       expect(plan([file], NONE, NONE).image).toBe(true);
     }

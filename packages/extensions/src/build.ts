@@ -31,7 +31,10 @@ export interface BuiltPlan {
   plan: Plan;
 }
 
-/** The files of a module that are not code to copy: its manifest, its plans, its docs, its assets. */
+/**
+ * The files of a module that are not code to copy: its manifest, its plans, its docs, its assets.
+ * Its licence files are copied, `.md` or not: most licences ask to go with the code.
+ */
 const NOT_COPIED = [
   "extension.ts",
   "extension.json",
@@ -39,7 +42,6 @@ const NOT_COPIED = [
   "docs/**",
   "assets/**",
   "*.md",
-  "LICENSE*",
   "package.json",
   "tsconfig.json",
 ];
@@ -106,6 +108,9 @@ function ownKeys(text: string, call: string) {
 const tableName = (text: string) =>
   /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
 
+/** A licence file at the root of a module, whatever its extension. */
+const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
+
 const byPath = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The plans of a module, with what could not be read in its files, one line each. */
@@ -116,7 +121,9 @@ export function buildPlans(
   const problems: string[] = [];
   const target = definition.targets?.[0] ?? "";
   const sources = Object.keys(files)
-    .filter((path) => !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)))
+    .filter(
+      (path) => LICENCE.test(path) || !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)),
+    )
     .filter((path) => !(definition.exclude ?? []).some((pattern) => matchesGlob(path, pattern)))
     .sort(byPath);
   for (const pattern of Object.keys(definition.include ?? {})) {

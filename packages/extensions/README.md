@@ -50,7 +50,7 @@ extension (ADR 0036):
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 - `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
   boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
-  manifest, plans, docs and assets, and what `exclude` or a false `include` condition leaves out;
+  manifest, plans, docs and assets (its `LICENSE` is copied), and what `exclude` or a false `include` condition leaves out;
   each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.hook.ts` read for what its operation needs.
 - `@repo/extensions/check`: the first level of `neithly-studio extension check` (`checkExtension`): the
   manifest, what presents it (description, license, README, a 256 × 256 icon, a 1280 × 320
