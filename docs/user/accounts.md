@@ -53,6 +53,18 @@ projects, passkeys, GitHub, devices signed out), kept for 180 days.
 A new password must be 8 characters at least, not one that everybody tries first (`password123`,
 `12345678`…), and not made of the person's name or email address.
 
+### When the only admin lost their password
+
+No one else can make their link from **People**. Whoever runs the server does it there:
+
+```bash
+docker exec neithly-studio node /app/supervisor/src/reset-password.ts you@example.com
+```
+
+It prints a link that works once, for an hour. The password stays as it is until the link is used, and
+**Activity** notes that a link was made. Without a domain (`SITE_ADDRESS`), put the address you open
+the tool at in place of the one between `<` and `>`.
+
 ## Sign in with a passkey
 
 In **Account**, **Passkeys** lists the passkeys of your account. Give one a name (the device, say)
