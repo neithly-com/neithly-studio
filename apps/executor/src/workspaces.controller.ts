@@ -810,6 +810,16 @@ export class WorkspacesController {
     await this.workspaces.checkRemote(projectId, body.token);
   }
 
+  /** The commits the remote has that the project does not, by branch; nothing is moved. */
+  @Post("remote/ahead")
+  @HttpCode(200)
+  remoteAhead(
+    @Param("projectId") projectId: string,
+    @Body({ schema: tokenSchema }) body: z.output<typeof tokenSchema>,
+  ) {
+    return this.workspaces.remoteAhead(projectId, body.token);
+  }
+
   @Put("remote")
   linkRemote(
     @Param("projectId") projectId: string,

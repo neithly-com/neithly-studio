@@ -4489,6 +4489,64 @@ describe("the repository of a project", () => {
     expect(body.problem).toBe("no_remote");
   });
 
+  // The badge « N on remote » of the editor: commits pushed from outside the tool (H14).
+  it("counts what the remote has that the project does not, keeps it a minute, and forgets it at a fetch", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const asked = () => executor.calls.filter((call) => call.action === "remoteAhead").length;
+
+    const same = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(same.body).toMatchObject({ state: "connected", branches: [] });
+
+    executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
+    // Kept: the remote is not asked again at the next reading, and says what it said.
+    const kept = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(kept.body.branches).toEqual([]);
+    expect(asked()).toBe(1);
+
+    await api().post(`/projects/${id}/repository/fetch`).expect(200);
+    const after = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    // The fetch took the remote's main: nothing is ahead any more.
+    expect(after.body.branches).toEqual([]);
+    expect(asked()).toBe(2);
+  });
+
+  it("lists the branches the remote moved, and passes its token", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
+    const { body } = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(body.branches).toEqual([{ name: "main", ahead: 1 }]);
+    expect(executor.calls.findLast((call) => call.action === "remoteAhead")).toMatchObject({
+      token: TOKEN,
+    });
+  });
+
+  it("says no remote, or a remote that does not answer, as a state and not as an error", async () => {
+    const none = await newProject();
+    await api().put(`/projects/${none}/repository`).send({ start: "empty" }).expect(201);
+    const absent = await api().get(`/projects/${none}/repository/remote-state`).expect(200);
+    expect(absent.body).toMatchObject({ state: "none", branches: [] });
+
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    executor.remotes.delete(REMOTE);
+    const gone = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(gone.body).toMatchObject({ state: "unreachable", branches: [] });
+  });
+
   it("has nothing to fetch without a remote", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);

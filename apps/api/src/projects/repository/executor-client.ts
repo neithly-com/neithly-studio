@@ -705,6 +705,16 @@ export class ExecutorClient {
     });
   }
 
+  /** The commits the remote has that the project does not, by branch. */
+  remoteAhead(projectId: string, token: string | undefined) {
+    return this.call<{ branches: { name: string; ahead: number }[] }>(
+      "POST",
+      projectId,
+      "remote/ahead",
+      { body: token === undefined ? {} : { token } },
+    );
+  }
+
   linkRemote(
     projectId: string,
     remote: { url: string; token?: string | undefined } & {

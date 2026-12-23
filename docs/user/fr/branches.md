@@ -45,6 +45,10 @@ laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est ref
 peut pas lire les protections affiche « Hébergeur : non lue », avec la raison ; les autres hébergeurs
 n'affichent rien.
 
+## Commits poussés ailleurs
+
+Quand un remote est relié, l'outil le vérifie (au plus une fois par minute) et affiche un badge « N sur le distant » à droite du sélecteur de branche lorsque le remote a des commits que la branche n'a pas, par exemple après un push depuis votre ordinateur. Appuyez dessus pour les récupérer. Le badge n'apparaît qu'aux personnes qui peuvent écrire, et rien ne bouge avant votre appui. Quand le remote est injoignable, aucun badge n'est affiché.
+
 ## Fusionner des branches
 
 Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#merge-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
