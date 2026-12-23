@@ -99,7 +99,7 @@ and come with stage 10 of the roadmap.
   them from its readers, with any sort or filter on such a column. The drawer of a
   related row leaves private columns out. The element index reads `privateColumn(…)` as the column
   it wraps, and the edits of the form work inside the call.
-- **Secret columns (24 December 2026).** `private` is a display mark that a code may forget, and
+- **Secret columns (23 December 2026).** `private` is a display mark that a code may forget, and
   that a reader alone is held to. A module's manifest says `secretColumns` (the file of a table,
   the keys of its columns); the lock records it, and the tool reads the columns of that table in
   the code of the branch the environment runs. It withholds them from every role, in the rows, in

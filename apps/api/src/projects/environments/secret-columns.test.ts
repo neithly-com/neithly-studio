@@ -80,12 +80,32 @@ describe("the secret columns of an environment", () => {
     expect(await service.of(params)).toEqual(new Map([["basic_auth_users", new Set(["email"])]]));
   });
 
-  it("name nothing for a project with no lock, no branch, or a lock it cannot read", async () => {
+  it("name nothing for a project with no lock, or no branch", async () => {
     expect((await setup({}).of(params)).size).toBe(0);
     expect((await setup({}, { branch: null, deployedByTool: false }).of(params)).size).toBe(0);
-    expect(
-      (await setup({ "release:neithly-studio.extensions.json": "{ not json" }).of(params)).size,
-    ).toBe(0);
+  });
+
+  it("refuse the rows when what protects a column cannot be read", async () => {
+    const lock = lockOf({
+      id: "neithly-com/basic-auth",
+      tables: [{ name: "basic_auth_users", file: "src/users.table.ts" }],
+    });
+    const broken: Record<string, string>[] = [
+      { "release:neithly-studio.extensions.json": "{ not json" },
+      // The table file is gone, or no longer declares the column.
+      { "release:neithly-studio.extensions.json": lock },
+      {
+        "release:neithly-studio.extensions.json": lock,
+        "release:packages/basic-auth/src/users.table.ts": USERS.replace("passwordHash", "other"),
+      },
+      {
+        "release:neithly-studio.extensions.json": lock,
+        "release:packages/basic-auth/src/users.table.ts": "export const x = 1;",
+      },
+    ];
+    for (const files of broken) {
+      await expect(setup(files).of(params)).rejects.toMatchObject({ status: 503 });
+    }
   });
 
   it("follow dev for an environment the tool deploys", async () => {

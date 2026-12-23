@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { DB } from "#src/database";
 import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { refuse } from "#src/refusals";
 
 /**
  * The columns the tool gives to nobody, whatever their role: the password hash of a module, which
@@ -46,17 +47,24 @@ export class SecretColumnsService {
       if (lockText !== null) break;
     }
     if (lockText === null) return result;
+    // Whatever the tool cannot read of what protects a column, it does not guess: the rows are
+    // refused (503) until the lock, the table file and the columns it names agree again.
+    const unreadable = () =>
+      refuse.unavailable(
+        "secret_columns_unreadable",
+        "The columns this project keeps secret cannot be read: the rows are not given until they can",
+      );
     let tables;
     try {
       tables = secretTablesOf(lockText);
     } catch {
-      // A lock broken by hand protects nothing it cannot read; the tool does not fail for it.
-      return result;
+      throw unreadable();
     }
     for (const { path, keys } of tables) {
       const content = await this.text(params.projectId, branch, path);
       const secret = content === null ? undefined : secretColumnsOf(content, keys);
-      if (secret) result.set(secret.table, new Set(secret.columns));
+      if (secret === undefined || secret.columns.length < new Set(keys).size) throw unreadable();
+      result.set(secret.table, new Set(secret.columns));
     }
     return result;
   }

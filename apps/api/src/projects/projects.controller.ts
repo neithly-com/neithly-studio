@@ -817,7 +817,10 @@ export class ProjectsController {
       ]);
       // A sort or a filter on a column says what it holds, row after row.
       if ([query.sort, ...filteredColumns(query.filter)].some((name) => name && hidden.has(name))) {
-        throw refuse.forbidden("private_column", "A reader may not read a private column");
+        throw refuse.forbidden(
+          "private_column",
+          "This column is not given: it is private or secret",
+        );
       }
       const page = await this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
         query: asQuery(query),

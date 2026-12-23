@@ -77,7 +77,11 @@ export const lockSchema = z.object({
   kept: z
     .record(
       z.string(),
-      z.object({ tables: z.array(z.object({ name: z.string(), file: z.string() })) }),
+      z.object({
+        tables: z.array(z.object({ name: z.string(), file: z.string() })),
+        /** Its secret columns when it went, kept with the tables: the rows are still there. */
+        secretColumns: z.record(z.string(), z.array(z.string())).optional(),
+      }),
     )
     .optional(),
 });

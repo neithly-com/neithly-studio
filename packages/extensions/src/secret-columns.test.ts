@@ -69,6 +69,24 @@ describe("the secret columns of a project", () => {
       { path: "packages/basic-auth/src/users.table.ts", keys: ["passwordHash"] },
     ]);
     expect(secretTablesOf("{}")).toEqual([]);
+    expect(() => secretTablesOf("[1]")).toThrow(/expected object/i);
+  });
+
+  it("stay known for a module removed, as its manifest said them", () => {
+    const lock = lockOf(
+      {},
+      {
+        kept: {
+          "someone--sessions": {
+            tables: [{ name: "sessions", file: "src/sessions.table.ts" }],
+            secretColumns: { "src/sessions.table.ts": ["token"] },
+          },
+        },
+      },
+    );
+    expect(secretTablesOf(lock)).toEqual([
+      { path: "packages/db/src/kept/someone--sessions/sessions.table.ts", keys: ["token"] },
+    ]);
   });
 
   it("name nothing for a module with no secret", () => {

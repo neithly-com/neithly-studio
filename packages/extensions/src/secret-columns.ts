@@ -29,7 +29,15 @@ const lockSecretsSchema = z.object({
       }),
     )
     .default({}),
-  kept: z.record(z.string(), z.object({ tables: tableList })).optional(),
+  kept: z
+    .record(
+      z.string(),
+      z.object({
+        tables: tableList,
+        secretColumns: z.record(z.string(), z.array(z.string())).optional(),
+      }),
+    )
+    .optional(),
 });
 
 /**
@@ -39,9 +47,9 @@ const lockSecretsSchema = z.object({
  * (`lock.kept`) still has its rows, so its tables count too.
  */
 export function secretTablesOf(lockText: string): { path: string; keys: string[] }[] {
-  const parsed = lockSecretsSchema.safeParse(JSON.parse(lockText));
-  if (!parsed.success) return [];
-  const lock = parsed.data;
+  // A lock that cannot be read says nothing of its secrets: it throws, and the tool gives no rows
+  // rather than guess that there are none.
+  const lock = lockSecretsSchema.parse(JSON.parse(lockText));
   const found: { path: string; keys: string[] }[] = [];
   for (const [slug, locked] of Object.entries(lock.extensions)) {
     const declared = locked.secretColumns ?? BEFORE_THE_MANIFEST[slugOf(locked.id)] ?? {};
@@ -51,7 +59,7 @@ export function secretTablesOf(lockText: string): { path: string; keys: string[]
     }
   }
   for (const [slug, kept] of Object.entries(lock.kept ?? {})) {
-    const declared = BEFORE_THE_MANIFEST[slug] ?? {};
+    const declared = kept.secretColumns ?? BEFORE_THE_MANIFEST[slug.split("--").pop()!] ?? {};
     for (const table of kept.tables) {
       const keys = declared[table.file];
       if (keys) {

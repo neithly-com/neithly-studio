@@ -767,7 +767,13 @@ export function planRemove({
       }
       changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, content);
     }
-    lock.kept = { ...lock.kept, [slug]: { tables: locked.tables } };
+    lock.kept = {
+      ...lock.kept,
+      [slug]: {
+        tables: locked.tables,
+        ...(locked.secretColumns ? { secretColumns: locked.secretColumns } : {}),
+      },
+    };
   }
 
   // Its package.
