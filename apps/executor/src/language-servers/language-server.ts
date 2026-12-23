@@ -10,8 +10,13 @@ import { pathToFileURL } from "node:url";
  */
 export const VIRTUAL_ROOT = "file:///projet/";
 
-/** The most sessions a project has at once: each one is a TypeScript of its own. */
-export const SESSIONS_PER_PROJECT = 3;
+/**
+ * The most sessions a project has at once, by tool. Each tab of the editor opens a TypeScript and
+ * a linter, so one limit for both gave two tabs four sessions and refused the second (H13). The
+ * limit stays 3 for TypeScript, the heavy one; oxlint idles near 110 MB on this repository
+ * (measured), so it is counted apart and allows twice as many.
+ */
+export const SESSIONS_PER_PROJECT = { typescript: 3, lint: 6 } as const;
 
 /** A session that says nothing for that long is closed. */
 export const IDLE_MS = 30 * 60_000;

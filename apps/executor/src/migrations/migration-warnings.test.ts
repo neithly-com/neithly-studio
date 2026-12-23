@@ -57,6 +57,26 @@ describe("the warnings of a migration (test of 2026-12-14, J33)", () => {
     ]);
   });
 
+  it("find a schema dropped, the workflow engine's above all (H8)", () => {
+    const warnings = migrationWarnings(
+      PATH,
+      migration(
+        'ALTER TABLE "wf"."events" DROP CONSTRAINT "events_run_fk";',
+        'DROP TABLE "wf"."events" CASCADE;',
+        'DROP SCHEMA "wf" CASCADE;',
+        'DROP SCHEMA IF EXISTS "extra";',
+      ),
+    );
+    expect(warnings).toEqual([
+      { kind: "drop_table", path: PATH, table: "events" },
+      { kind: "drop_schema", path: PATH, table: "wf" },
+      { kind: "drop_schema", path: PATH, table: "extra" },
+    ]);
+    expect(warningLines(warnings.slice(1))).toContain(
+      "wf: schema dropped, with all the tables of the workflow engine",
+    );
+  });
+
   it("name the table without its schema, and the same change once", () => {
     // An enum made again: the column goes to text, then back to the enum.
     expect(

@@ -6,31 +6,24 @@ L'éditeur travaille sur une branche du projet. Vos changements sont des brouill
 
 L'explorateur montre le projet par ses **éléments** ou par ses fichiers. La fin du nom d'un fichier en fait un élément :
 
-| Fichier        | Élément                                   | Vues                     |
-| -------------- | ----------------------------------------- | ------------------------ |
-| `.workflow.ts` | Workflow                                  | Organigramme, Pile, Code |
-| `.function.ts` | Fonction partagée par plusieurs workflows | Code                     |
-| `.event.ts`    | Événement                                 | Formulaire, Code         |
-| `.table.ts`    | Table de la base de données               | Formulaire, Code         |
+| Fichier        | Élément                                   | Vues                                     |
+| -------------- | ----------------------------------------- | ---------------------------------------- |
+| `.workflow.ts` | Workflow                                  | Organigramme, Pile, Code                 |
+| `.function.ts` | Fonction partagée par plusieurs workflows | Organigramme, Pile (lecture seule), Code |
+| `.event.ts`    | Événement                                 | Formulaire, Code                         |
+| `.table.ts`    | Table de la base de données               | Formulaire, Code                         |
 
-- **Clic droit** sur un dossier pour créer ou supprimer, sur un fichier pour renommer, déplacer ou supprimer.
-- La fenêtre qui crée un workflow, une fonction ou un événement dit le dossier où il va : changez-le là. Le nom d’une fonction devient des mots en minuscules avec des tirets à mesure que vous l’écrivez.
-- **+** crée un workflow, une fonction, un événement ou une table.
-- **Éléments**, sous les fichiers, liste ceux de la branche, brouillons compris. Un clic ouvre le fichier. Un workflow gardé en plusieurs versions est une seule ligne, la dernière, marquée `v3 · actuelle` : la flèche à côté déplie les anciennes. Tirez son bord bas pour changer sa hauteur.
-- **Tout replier** referme tous les dossiers.
-- **La recherche** parcourt toute la branche.
-- Les fichiers système (configuration des outils, paquets du moteur) sont grisés : le réglage **Fichiers secondaires** les cache ou les montre.
+| Vous voulez…                         | Faites ceci                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Créer, renommer, déplacer, supprimer | Clic droit sur un dossier ou un fichier                                                                                          |
+| Créer un élément                     | **+**, ou clic droit sur un dossier. La fenêtre dit le dossier où il va ; le nom d'une fonction devient `comme-ceci`             |
+| Voir les éléments                    | **Éléments**, sous les fichiers, brouillons compris. Un workflow à plusieurs versions est une ligne, la dernière `v3 · actuelle` |
+| Chercher                             | **La recherche** parcourt toute la branche                                                                                       |
+| Cacher les fichiers système          | Le réglage **Fichiers secondaires**                                                                                              |
 
-Partout où la console demande une branche, une table, un événement, un workflow ou une application, le champ est une barre de recherche : cliquez pour voir tous les choix, tapez pour les filtrer.
+Partout où la console demande une branche, une table, un événement, un workflow ou une application, le champ est une barre de recherche.
 
-TypeScript a besoin des paquets de la branche. Quand vous ouvrez une branche qui n'en a pas encore,
-l'éditeur les installe de lui-même : la barre d'état dit « Installation de la branche en cours… », et
-TypeScript démarre dès qu'elle est finie, sans rien presser. Si l'installation échoue, la barre le dit,
-avec **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut
-que lire ne lance jamais d'installation. Tant que la branche n'est pas installée, ou qu'un fichier non validé ajoute un paquet, l'import d'un
-paquet que TypeScript ne trouve pas n'est pas compté comme une erreur : les vérifications tranchent une
-fois les paquets là. Les paquets d'une branche que personne n'a ouverte depuis deux
-semaines sont retirés, et réinstallés quand on l'ouvre.
+TypeScript a besoin des paquets de la branche. L'éditeur les installe de lui-même quand vous ouvrez une branche qui n'en a pas : la barre d'état dit « Installation de la branche en cours… », et TypeScript démarre dès qu'elle est finie. Si l'installation échoue, la barre propose **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut que lire ne lance jamais d'installation. Les paquets d'une branche que personne n'a ouverte depuis deux semaines sont retirés, et réinstallés quand on l'ouvre. Tant que la branche n'est pas installée, ou qu'un fichier non commité ajoute un paquet, l'import d'un paquet que TypeScript ne trouve pas n'est pas compté comme une erreur : les vérifications tranchent une fois les paquets là.
 
 ## Dossiers
 

@@ -23,18 +23,18 @@ son propre code.
 | **Événement**     | Un fait avec un nom et une charge utile, comme `order.shipped`. Il lance ou reprend des runs |
 | **Brouillon**     | Un changement fait dans l'éditeur et pas encore commité                                      |
 
-Ce guide est aussi dans l'outil : **Guide**, en bas de la barre latérale, et le **?** en haut d'une
-page, qui ouvre la section qui en parle.
+Ce guide est aussi dans l'outil : **Guide**, en bas de la barre latérale. Le **?** en haut d'une page
+ouvre la section qui en parle. Sur une page du guide, appuyez sur `/` pour y chercher.
 
-La langue, le thème, la densité et les dates sont dans **Préférences**, et restent dans votre
-navigateur. Tant que vous n'avez rien choisi, la console parle la langue de votre navigateur si elle
-l'a (français ou anglais), et l'anglais sinon. **Compte**, **Préférences**, les raccourcis et **Se déconnecter** sont dans le menu de
-votre nom, en bas de la barre latérale. Votre compte est dans **Compte** : votre image, nom, adresse e-mail et mot de passe (chaque ligne a un bouton **Modifier** qui ouvre son formulaire sur place), vos clés d'accès,
-votre compte GitHub (là où l'outil le propose), les appareils connectés (déconnectez-en un que vous ne connaissez pas), vos clés
-d'API, ce qui s'est passé sur le compte, et un moyen de le supprimer. Changer le mot de passe ou
-l'adresse, ou supprimer le compte, redemande votre mot de passe actuel.
+Dans le menu de votre nom, en bas de la barre latérale :
 
-Si vous oubliez votre mot de passe, demandez à un administrateur : dans **Personnes**, il vous fait un lien qui
-ne sert qu'une fois, pendant une heure. Ouvrez-le et choisissez un nouveau mot de passe.
-Appuyez sur `Ctrl K` pour aller n'importe où, et sur `?` pour voir les raccourcis clavier.
-Sur une page du guide, appuyez sur `/` pour y chercher.
+| Entrée             | Ce qu'elle contient                                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Préférences**    | Langue, thème, densité et dates, gardés dans votre navigateur. Au départ, la console parle la langue de votre navigateur (français ou anglais), sinon l'anglais        |
+| **Compte**         | Image, nom, adresse e-mail, mot de passe, clés d'accès, compte GitHub (là où il est proposé), appareils connectés, clés d'API, historique du compte, et sa suppression |
+| Les raccourcis     | La liste des raccourcis clavier, aussi avec `?`. `Ctrl K` va n'importe où                                                                                              |
+| **Se déconnecter** | Termine votre session                                                                                                                                                  |
+
+Changer votre mot de passe ou votre adresse, ou supprimer votre compte, redemande votre mot de passe
+actuel. Mot de passe oublié ? Demandez à un administrateur : dans **Personnes**, il vous fait un lien
+qui ne sert qu'une fois, pendant une heure.

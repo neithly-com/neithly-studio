@@ -42,7 +42,7 @@ function sectionsOfPage(page: GuidePage, language: string): Section[] {
         ? block.items
         : block.kind === "table"
           ? [block.head, ...block.rows].map((row) => row.join(" · "))
-          : [block.text];
+          : [block.kind === "image" ? block.alt : block.text];
     const section = sections.at(-1)!;
     section.text += `${section.text ? " " : ""}${lines.map(plain).join(" ")}`;
   }
@@ -62,13 +62,13 @@ function indexOf(language: string) {
 }
 
 /** The most results listed: the rest is found by typing more. */
-const SHOWN = 12;
+const SHOWN = 30;
 
 /**
  * The sections that hold every word typed, those whose heading does first, then those of a page
  * whose title does.
  */
-export function searchGuide(query: string, language: string) {
+function matches(query: string, language: string) {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const has = (text: string) => {
@@ -78,8 +78,29 @@ export function searchGuide(query: string, language: string) {
   const rank = (section: Section) => (has(section.title) ? 0 : has(section.pageTitle) ? 1 : 2);
   return indexOf(language)
     .filter((section) => has(`${section.pageTitle} ${section.title} ${section.text}`))
-    .toSorted((a, b) => rank(a) - rank(b))
-    .slice(0, SHOWN);
+    .toSorted((a, b) => rank(a) - rank(b));
+}
+
+export const searchGuide = (query: string, language: string) =>
+  matches(query, language).slice(0, SHOWN);
+
+/**
+ * The results page by page, a page where its best section is, with how many sections and pages
+ * hold the words, those not listed included.
+ */
+export function searchByPage(query: string, language: string) {
+  const found = matches(query, language);
+  const groups = new Map<GuidePage, Section[]>();
+  for (const section of found.slice(0, SHOWN)) {
+    const sections = groups.get(section.page);
+    if (sections) sections.push(section);
+    else groups.set(section.page, [section]);
+  }
+  return {
+    total: found.length,
+    pages: new Set(found.map((section) => section.page)).size,
+    groups: [...groups].map(([page, items]) => ({ page, title: items[0]!.pageTitle, items })),
+  };
 }
 
 /** The part of a text around the first word found in it. */
@@ -92,7 +113,8 @@ export function snippetOf(text: string, query: string) {
     .filter((at) => at >= 0);
   const at = found.length > 0 ? Math.min(...found) : 0;
   const start = at > 40 ? text.lastIndexOf(" ", at - 30) + 1 : 0;
-  const end = start + 120;
+  // About two lines of the dialog.
+  const end = start + 170;
   return `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`;
 }
 

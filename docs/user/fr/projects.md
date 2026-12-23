@@ -25,12 +25,14 @@ L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt, su
 
 ### Lire la page du projet
 
-La page du projet montre chaque application dans chaque environnement :
+La page du projet montre chaque application dans chaque environnement.
 
-- l'en-tête d'un environnement : son nom (un lien vers son tableau de bord), son état dans un badge, la branche qu'il suit, et un cadenas s'il est protégé ;
-- pour une API : le commit qui tourne, relié à sa page chez l'hébergeur du dépôt distant, et la date de ce commit.
+| Partie                        | Ce qu'elle montre                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| En-tête d'un environnement    | Son nom (un lien vers son tableau de bord), son état, la branche qu'il suit, un cadenas s'il est protégé |
+| Une API dans un environnement | Le commit qui tourne, relié à l'hébergeur du dépôt distant, et la date de ce commit                      |
 
-Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages. Quand les environnements ne tiennent pas tous dans la page, une flèche à droite du tableau amène le suivant.
+Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages.
 
 ### Modifier une application
 
@@ -44,13 +46,14 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 
 ## La page des projets
 
-L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux vues.
+L'accueil liste les projets en **Cartes** ou en **Liste**. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux vues.
 
-Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local est laissé de côté), puis **+N**, qui mène à la page du projet. Chaque marque tourne pendant que son état est demandé. En bas, la dernière ouverture du projet et par qui : vous ou la personne nommée (un compte supprimé laisse la date seule).
+| Vue        | Ce qu'elle montre                                                                                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cartes** | Les environnements que le projet déploie (trois au plus, sans Local, puis **+N**), sa dernière ouverture et par qui                                               |
+| **Liste**  | Un projet par ligne, une colonne par environnement (un mot et une icône, un tiret quand rien n'y est déployé), et les accès à l'éditeur, aux runs et aux réglages |
 
-La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), sa dernière ouverture et par qui, et les accès à son éditeur, aux runs de son Dev et à ses réglages.
-
-Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement utilisé en dernier. **Tous les projets** mène aux autres.
+Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts et ouvre chacun sur l'environnement utilisé en dernier. **Tous les projets** mène aux autres.
 
 ## Étiquettes et groupes
 

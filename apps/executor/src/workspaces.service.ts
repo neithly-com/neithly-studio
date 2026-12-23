@@ -192,7 +192,7 @@ type ToolCodeConflictInput = { path: string; source: string; target: string };
 type Live = (text: string) => void;
 
 /** A language server of a project: counted once asked for, its process known once it runs. */
-type LanguageServerSlot = { server: ChildProcess | undefined };
+type LanguageServerSlot = { server: ChildProcess | undefined; kind: "typescript" | "lint" };
 
 /**
  * How a language server starts: what its account runs once the session has its slot (finding
@@ -1731,8 +1731,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     // The branch is used: its dependencies are not those of an inactive one (`sweepInactive`).
     void this.touchUse(folder);
     const slots = this.languageServers.get(id) ?? new Set<LanguageServerSlot>();
-    if (slots.size >= SESSIONS_PER_PROJECT) throw new LanguageServerRefusal(CLOSE.busy, "busy");
-    const slot: LanguageServerSlot = { server: undefined };
+    // A guest's server is the heavy kind too: it counts with TypeScript.
+    const kind = tool === "lint" ? "lint" : "typescript";
+    const same = [...slots].filter((other) => other.kind === kind).length;
+    if (same >= SESSIONS_PER_PROJECT[kind]) throw new LanguageServerRefusal(CLOSE.busy, "busy");
+    const slot: LanguageServerSlot = { server: undefined, kind };
     slots.add(slot);
     this.languageServers.set(id, slots);
     const done = () => {

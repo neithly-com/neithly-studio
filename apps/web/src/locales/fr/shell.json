@@ -188,13 +188,35 @@
       "start": "Démarrer",
       "build": "Construire",
       "run": "Faire tourner",
-      "more": "Aller plus loin"
+      "more": "Aller plus loin",
+      "guideStart": "Démarrer",
+      "guideWorkflows": "Workflows",
+      "guideData": "Routes et données",
+      "guideProduction": "En production",
+      "guideExtend": "Étendre"
     },
     "search": {
       "button": "Rechercher…",
       "label": "Rechercher dans le guide",
       "placeholder": "Rechercher dans le guide…",
-      "none": "Aucune section du guide ne contient ces mots."
+      "none": "Aucune section du guide ne contient ces mots.",
+      "top": "Début de la page",
+      "found_one": "{{count}} passage dans {{pages}} page",
+      "found_many": "{{count}} passages dans {{pages}} pages",
+      "found_other": "{{count}} passages dans {{pages}} pages",
+      "found_one_one": "{{count}} passage dans {{pages}} page",
+      "found_one_many": "{{count}} passages dans {{pages}} page",
+      "found_one_other": "{{count}} passages dans {{pages}} page"
+    },
+    "parts": {
+      "label": "Parties du guide",
+      "docs": "Documentation",
+      "guides": "Guides",
+      "reference": "Référence"
+    },
+    "image": {
+      "enlarge": "Agrandir l'image : {{alt}}",
+      "close": "Fermer l'image"
     }
   },
   "account": {

@@ -4,13 +4,15 @@ Keep the tool up to date, and keep a copy of what it holds.
 
 ## Update
 
-The console tells you when a newer version is out: **Preferences → Version of the tool** shows the
-version that runs, the newer one, what it brings and the commands below, and the sidebar shows a
-"New version" link until you update. The tool follows the branch its image was made from (`main`,
-the releases, for `latest`); set `UPDATE_CHANNEL` to follow another one. It asks GitHub once a day,
-and says nothing when it cannot reach it. Set `UPDATE_CHECK=off` to never ask.
+**Preferences → Version of the tool** shows the version that runs, the newer one, what it brings and the commands below. The sidebar shows **New version** until you update.
 
-The new version migrates the database as it starts, and cannot go back. Copy the database first:
+| Setting          | Effect                                                                          |
+| ---------------- | ------------------------------------------------------------------------------- |
+| (default)        | Follows the branch the image was made from (`main`, the releases, for `latest`) |
+| `UPDATE_CHANNEL` | Follows another branch                                                          |
+| `UPDATE_CHECK`   | `off`: never asks GitHub (by default, once a day)                               |
+
+> The new version migrates the database as it starts, and cannot go back. Copy the database first.
 
 ```bash
 tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
@@ -20,18 +22,24 @@ docker pull ghcr.io/neithly-com/neithly-studio:latest &&
 docker rm -f "$tool"
 ```
 
-With Compose, run `docker compose pull && docker compose up -d` instead. Otherwise run the same
-`docker run` as at the start. The volume `neithly-studio-data` keeps everything. Pull the
-tag you started from: `staging`, `dev` or a release. An image you built yourself is updated with
-`git pull`, then `docker build -t neithly-studio .`, in place of `docker pull`.
+| How you run it  | Replace the last two lines by                             |
+| --------------- | --------------------------------------------------------- |
+| Compose         | `docker compose pull && docker compose up -d`             |
+| `docker run`    | Keep them, then run the same `docker run` as at the start |
+| Image you built | `git pull`, then `docker build -t neithly-studio .`       |
+
+The volume `neithly-studio-data` keeps everything. Pull the tag you started from: `staging`, `dev` or a release.
 
 ### From the console
 
-With the Compose file of [the installation](installation.md#2-start-the-tool), the updater is already there. Without it, there is no button, and
-the section says so: you update by hand as above. A tool run from its sources does not know its
-version, so it has no button either: update it with `git pull` and start it again. An **updater** container next to the tool replaces it for you, when
-an admin chooses **Update the tool** in **Preferences → Version of the tool**. The tool never holds
-the Docker socket: only the updater does, so keep it on a private network and never publish its port.
+An admin chooses **Update the tool** in **Preferences → Version of the tool**: the **updater** container next to the tool replaces it. It comes with the Compose file of [the installation](installation.md#2-start-the-tool).
+
+| Case                     | The button                          |
+| ------------------------ | ----------------------------------- |
+| Without the updater      | None: update by hand, as above      |
+| Tool run from its source | None: `git pull` and start it again |
+
+> The tool never holds the Docker socket, only the updater does: keep it on a private network and never publish its port.
 
 To add one to a tool started with `docker run`:
 
@@ -49,16 +57,23 @@ them (`docker rm -f neithly-studio`, then the same `docker run` as at the start,
 `-e UPDATER_URL=http://neithly-studio-updater:3300 -e UPDATER_SECRET=<the same secret>` and
 `--network neithly-studio-net`).
 
-An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
-its whole volume, compressed, to the `backups` folder, makes the container again from the same
-settings (a Compose container stays one), and waits until it is healthy, then two more minutes to see
-that it stays so. If the new version does not, the previous one is started again and the console says
-so, with the name of the backup. The three latest copies are kept, and the one made before a version
-that failed until an update goes through. When the disk lacks the room of the last copy, the update
-is refused before the tool stops. An updater cut in the middle (a restart of the server) finishes or
-undoes the update when it starts again. **The database is not restored by itself**: the new version may have changed it,
-and the backup is yours to use. A version that keeps the repositories of the projects apart from their folders moves them at its first start: a previous version put back over it does not find them until the backup is restored. The updater is not updated by this button: run
-`docker compose pull updater && docker compose up -d updater` from time to time.
+An update stops the tool for a few minutes:
+
+1. The updater fetches the image and stops the tool.
+2. It copies the whole volume, compressed, to the `backups` folder.
+3. It makes the container again from the same settings (a Compose container stays one).
+4. It waits until the tool is healthy, then two more minutes to see that it stays so.
+
+| Case                              | What happens                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| The new version is not healthy    | The previous one is started again; the console says so, with the backup's name |
+| Not enough disk for the copy      | The update is refused before the tool stops                                    |
+| The server restarts in the middle | The updater finishes or undoes the update when it starts again                 |
+| Copies kept                       | The three latest, and the one made before a failed update until one succeeds   |
+
+> **The database is not restored by itself**: the new version may have changed it, and the backup is yours to use.
+
+A version that moves the repositories of the projects apart from their folders does it at its first start: a previous version put back over it does not find them until the backup is restored. The button does not update the updater: run `docker compose pull updater && docker compose up -d updater` from time to time.
 
 ### Restore a backup of the button
 

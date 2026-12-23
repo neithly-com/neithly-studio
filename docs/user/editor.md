@@ -6,30 +6,24 @@ The editor works on a branch of the project. Your changes are drafts, saved on t
 
 The explorer shows the project by its **elements** or by its files. The end of a file name makes it an element:
 
-| File           | Element                              | Views                  |
-| -------------- | ------------------------------------ | ---------------------- |
-| `.workflow.ts` | Workflow                             | Flowchart, Stack, Code |
-| `.function.ts` | Function shared by several workflows | Code                   |
-| `.event.ts`    | Event                                | Form, Code             |
-| `.table.ts`    | Table of the database                | Form, Code             |
+| File           | Element                              | Views                              |
+| -------------- | ------------------------------------ | ---------------------------------- |
+| `.workflow.ts` | Workflow                             | Flowchart, Stack, Code             |
+| `.function.ts` | Function shared by several workflows | Flowchart, Stack (read only), Code |
+| `.event.ts`    | Event                                | Form, Code                         |
+| `.table.ts`    | Table of the database                | Form, Code                         |
 
-- **Right-click** a folder to create or delete, a file to rename, move or delete.
-- A window that creates a workflow, a function or an event says the folder it goes in: change it there. The name of a function is turned into lowercase words with hyphens as you type it.
-- **+** creates a workflow, a function, an event or a table.
-- **Elements**, under the files, lists those of the branch, drafts included. A click opens the file. A workflow kept in several versions is one row, the latest, marked `v3 · current`: the arrow beside it unfolds the older ones. Drag its lower edge to resize it.
-- **Collapse all** folds every folder.
-- **Search** looks through the whole branch.
-- System files (tool configuration, engine packages) are greyed: the **Secondary files** setting hides or shows them.
+| You want to…                 | Do this                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Create, rename, move, delete | Right-click a folder or a file                                                                                         |
+| Create an element            | **+**, or right-click a folder. The window says the folder it goes in; a function's name becomes `like-this`           |
+| See the elements             | **Elements**, under the files, drafts included. A workflow with several versions is one row, the latest `v3 · current` |
+| Search                       | **Search** looks through the whole branch                                                                              |
+| Hide system files            | The **Secondary files** setting                                                                                        |
 
-Wherever the console asks for a branch, a table, an event, a workflow or an application, the field is a search bar: click to see every choice, type to narrow them.
+Wherever the console asks for a branch, a table, an event, a workflow or an application, the field is a search bar.
 
-TypeScript needs the packages of the branch. When you open a branch that has none yet, the editor
-installs them by itself: the status bar says "Installing the branch…", and TypeScript starts as soon
-as it is done, without pressing anything. If the install fails, the bar says so, with **See the log**
-and **Try again**; it is not tried again by itself. Someone who can only read never starts an install.
-Until the branch is installed, or while a file you have not committed adds a package, an import of a
-package TypeScript cannot find is not counted as an error: the checks decide once the packages are there.
-The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened.
+TypeScript needs the packages of the branch. The editor installs them by itself when you open a branch that has none: the status bar says "Installing the branch…", and TypeScript starts as soon as it is done. If the install fails, the bar offers **See the log** and **Try again**; it is not tried again by itself. Someone who can only read never starts an install. The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened. Until the branch is installed, or while a file you have not committed adds a package, an import TypeScript cannot find is not counted as an error: the checks decide once the packages are there.
 
 ## Folders
 

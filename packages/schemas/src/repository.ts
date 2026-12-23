@@ -994,6 +994,7 @@ export const MIGRATION_WARNING_KINDS = [
   "type_change",
   "drop_column",
   "drop_table",
+  "drop_schema",
   "add_check",
   "add_unique",
   "rows_rewritten",

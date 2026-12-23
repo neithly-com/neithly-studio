@@ -568,6 +568,33 @@ describe("the language server of a branch", { timeout: 60_000 }, () => {
     await session.closed;
   });
 
+  it("lets the TypeScript and the linter of each tab count apart: two tabs are four sessions (H13)", async () => {
+    const id = await installed();
+    const folder = join(root, "workspaces", id, "work", "main");
+    await mkdir(join(folder, "node_modules", ".bin"), { recursive: true });
+    await symlink(
+      resolve(import.meta.dirname, "../../../../node_modules/.bin/oxlint"),
+      join(folder, "node_modules", ".bin", "oxlint"),
+    );
+    const tabs = [
+      connect(id),
+      connect(id, { lint: true }),
+      connect(id),
+      connect(id, { lint: true }),
+    ];
+    await Promise.all(tabs.map((session) => session.opened));
+    await Promise.all(tabs.map((session) => session.call("initialize", { capabilities: {} })));
+    // A third tab still fits: three TypeScripts, three linters.
+    const third = [connect(id), connect(id, { lint: true })];
+    await Promise.all(third.map((session) => session.opened));
+    // The fourth TypeScript is refused, with its own count.
+    expect(await connect(id).closed).toEqual({ code: CLOSE.busy, reason: "busy" });
+    for (const session of [...tabs, ...third]) {
+      session.socket.close();
+      await session.closed;
+    }
+  });
+
   it("refuses a wrong secret, a branch not installed, a project that is not there, and more than three at once", async () => {
     const id = await installed();
     expect((await connect(id, { secret: "x".repeat(64) }).closed).code).toBe(CLOSE.unauthorized);
