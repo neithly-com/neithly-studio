@@ -183,7 +183,7 @@ export class UserGuard implements CanActivate {
       throw new ForbiddenException(
         caller.role === null
           ? `This account has no role yet and this route ${needs}: ask an administrator of the application to give it one`
-          : `This account has the role ${caller.role}, and this route ${needs}`,
+          : `This account has the role ${String(caller.role)}, and this route ${needs}`,
       );
     }
     request.currentUser = caller;

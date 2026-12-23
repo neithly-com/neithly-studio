@@ -185,7 +185,7 @@ describe("a route for some roles", () => {
     expect(none.body.message).toMatch(/no role yet.*needs the role .*ask an administrator/);
     await set("ada", { role: SELLER });
     const other = await call("manager", ada).expect(403);
-    expect(other.body.message).toContain(`has the role ${SELLER}`);
+    expect(other.body.message).toContain(`has the role ${String(SELLER)}`);
     await call("either", ada).expect(200);
     await set("ada", { role: MANAGER });
     const { body } = await call("manager", ada).expect(200);
