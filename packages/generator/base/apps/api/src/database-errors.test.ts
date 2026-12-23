@@ -1,5 +1,5 @@
 // What a route or a workflow run in a request answers when Postgres refuses what it writes (test
-// of 2026-12-13, J21): a refusal of the caller's values, said in French, never a mute 500.
+// of 2026-12-13, J21): a refusal of the caller's values, said in English, never a mute 500.
 import { inspect } from "node:util";
 
 import { Controller, Get, Inject, type INestApplication, Logger, Query } from "@nestjs/common";

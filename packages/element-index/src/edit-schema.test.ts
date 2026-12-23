@@ -94,7 +94,7 @@ describe("writing the constraints of a field", () => {
       ["url", "z.url()"],
       ["uuid", "z.uuid()"],
       ["date", "z.iso.date()"],
-      ["datetime", "z.iso.datetime()"],
+      ["datetime", "z.iso.datetime({ offset: true })"],
       ["ip", "z.ipv4()"],
     ];
     for (const [format, code] of formats) {
@@ -107,6 +107,13 @@ describe("writing the constraints of a field", () => {
       code: "z.string()",
       read: {},
     });
+    // The offset goes with the constructor: no option is left on another format.
+    expect(
+      constrain("  value: z.iso.datetime({ offset: true }),", "value", () => ({})),
+    ).toMatchObject({ code: "z.string()", read: {} });
+    expect(
+      constrain("  value: z.iso.datetime({ offset: true }),", "value", () => ({ format: "email" })),
+    ).toMatchObject({ code: "z.email()", read: { format: "email" } });
   });
 
   it("changes only the constraint that changes: a message, a rule in code, the rest stay", () => {

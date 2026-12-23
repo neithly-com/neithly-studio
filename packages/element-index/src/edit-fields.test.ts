@@ -482,7 +482,7 @@ describe("giving a field another type", () => {
     for (const [type, code, read] of [
       ["int", "z.int()", { type: "number", int: true }],
       ["uuid", "z.uuid()", { type: "text", format: "uuid" }],
-      ["datetime", "z.iso.datetime()", { type: "text", format: "datetime" }],
+      ["datetime", "z.iso.datetime({ offset: true })", { type: "text", format: "datetime" }],
     ] as const) {
       expect(
         edit("z.object({ n: z.string().min(3) })", "n", { kind: "field-type", type }),

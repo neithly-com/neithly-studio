@@ -33,7 +33,7 @@ export const NEW_FIELD_TYPES = {
   boolean: "z.boolean()",
   uuid: "z.uuid()",
   date: "z.iso.date()",
-  datetime: "z.iso.datetime()",
+  datetime: "z.iso.datetime({ offset: true })",
   enum: "z.enum([])",
   object: "z.object({})",
 } as const;

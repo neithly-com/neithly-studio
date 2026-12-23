@@ -438,7 +438,7 @@ export class AdminTestController {
 /** A refusal of the engine as an answer: an input or a payload its schema refuses is a 400. */
 function refusalOf(error: unknown) {
   if (error instanceof z.ZodError) {
-    // Each with its field: « Obligatoire; Obligatoire » said nothing of which (demo apps).
+    // Each with its field: « Required; Required » said nothing of which (demo apps).
     const said = error.issues.map((issue) =>
       issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
     );
