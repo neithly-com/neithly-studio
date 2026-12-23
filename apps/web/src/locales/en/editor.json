@@ -500,7 +500,10 @@
     "refused": {
       "stale": "The branch has changed one of these files since your draft: merge it in the editor, then commit.",
       "conflicts": "Conflicts are left to resolve in one of these files: open it in the editor.",
-      "moved": "The branch got a commit in the meantime: open this window again, and start again."
+      "moved": "The branch got a commit in the meantime: open this window again, and start again.",
+      "secrets": "A draft looks like it holds a secret: open this window again, and tick the box to commit anyway.",
+      "ignored_one": "{{files}} is left out by the .gitignore of the project, so it is not committed. Discard its draft, or remove the line of the .gitignore that takes it if it belongs in the repository.",
+      "ignored_other": "{{files}} are left out by the .gitignore of the project, so they are not committed. Discard their drafts, or remove the line of the .gitignore that takes them if they belong in the repository."
     },
     "noModule": "No module declares {{path}}: version {{version}} cannot be kept.",
     "modulesReading": "The modules of the project are still being read: try again in a moment.",
@@ -559,7 +562,25 @@
     "noneChecked": "No file is ticked.",
     "noErrors_one": "No TypeScript error in the file of the commit.",
     "noErrors_other": "No TypeScript error in the {{count, number}} files of the commit.",
-    "notChecked": "TypeScript could not check the files of the commit."
+    "notChecked": "TypeScript could not check the files of the commit.",
+    "secrets": {
+      "title": "This commit may hold secrets",
+      "kinds": {
+        "env_file": "line {{line}} sets a value for a key or a password in an environment file.",
+        "private_key": "line {{line}} is a private key.",
+        "aws_key": "line {{line}} looks like an AWS access key.",
+        "github_token": "line {{line}} looks like a GitHub token.",
+        "stripe_key": "line {{line}} looks like a Stripe secret key.",
+        "slack_token": "line {{line}} looks like a Slack token.",
+        "google_key": "line {{line}} looks like a Google API key.",
+        "anthropic_key": "line {{line}} looks like an Anthropic API key.",
+        "openai_key": "line {{line}} looks like an OpenAI API key."
+      },
+      "untick": "Untick",
+      "untickNamed": "Untick {{path}}",
+      "hint": "A committed secret stays in the history: untick these files and use a variable of the environment instead.",
+      "agree": "Commit anyway: these are not secrets"
+    }
   },
   "explorer": {
     "whyFolder": "A folder cannot be renamed or moved: move its files.",
