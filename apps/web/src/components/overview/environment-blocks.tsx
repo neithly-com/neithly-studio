@@ -359,11 +359,14 @@ export function ApplicationCards({
   ids,
   environmentName,
   health,
+  noWorkflow = false,
 }: {
   project: Project;
   ids: EnvironmentPlace;
   environmentName: string;
   health: EnvironmentHealth;
+  /** The code declares no workflow: an API that answers has no run to count, and nothing is down. */
+  noWorkflow?: boolean;
 }) {
   const { t } = useTranslation(["dashboard", "common"]);
   const canWrite = useCanWrite();
@@ -473,7 +476,9 @@ export function ApplicationCards({
                       </dd>
                     </dl>
                   ) : state?.state === "up" && state.figures === null ? (
-                    <p className="text-sm text-muted-foreground">{uncountedOf(state, health)}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {uncountedOf(state, health, noWorkflow)}
+                    </p>
                   ) : days.counted ? (
                     <ApplicationRuns
                       ids={ids}

@@ -227,10 +227,15 @@ export function defaultEnvironmentOf(project: Pick<Project, "environments">) {
 export function uncountedOf(
   state: EnvironmentHealth["applications"][number],
   health: EnvironmentHealth,
+  /** The code of the environment declares no workflow: nothing is down (H5, 23 Dec). */
+  noWorkflow = false,
 ) {
   // An app that lists what it serves without runs (an API of another language, ADR 0032) runs no
   // workflow: nothing is missing, there is nothing to count.
-  if (state.features !== undefined && !servesFeature({ features: state.features }, "runs")) {
+  if (
+    noWorkflow ||
+    (state.features !== undefined && !servesFeature({ features: state.features }, "runs"))
+  ) {
     return i18n.t("environments:uncounted.noRuns");
   }
   if (health.environment.state !== "up") {

@@ -278,6 +278,7 @@ function EnvironmentPage() {
                 ids={ids}
                 environmentName={environment.name}
                 health={data}
+                noWorkflow={noWorkflow}
               />
             </>
           </div>

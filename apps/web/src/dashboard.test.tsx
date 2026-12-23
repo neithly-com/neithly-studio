@@ -726,6 +726,14 @@ describe("the dashboard of an environment", () => {
     expect(screen.getByRole("alert").elements()).toEqual([]);
     expect(screen.getByText(/No API of the environment answers/).elements()).toEqual([]);
     expect(screen.getByText(/Les runs ne se lisent pas/).elements()).toEqual([]);
+    expect(screen.getByText(/Ses runs ne se lisent pas/).elements()).toEqual([]);
+    await expect
+      .element(
+        screen
+          .getByRole("region", { name: "Applications" })
+          .getByText("Elle ne lance aucun workflow : elle n'a pas de runs à compter."),
+      )
+      .toBeVisible();
   });
 
   it("asks to regenerate only an API that does not describe its workflows: before revision 2", async () => {
