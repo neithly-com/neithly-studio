@@ -191,6 +191,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "checkHealth",
       module: null,
       system: false,
+      signedIn: false,
       summary: null,
       description: null,
       parameters: [],
@@ -203,6 +204,7 @@ export const apiRoutes: ApplicationRoutes = {
       operationId: "payOrder",
       module: "orders",
       system: false,
+      signedIn: false,
       summary: "Payer une commande",
       description: "Encaisse le **paiement** de la commande.",
       parameters: [

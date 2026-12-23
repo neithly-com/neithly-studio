@@ -771,6 +771,81 @@ describe("the test mode of the editor", () => {
       .toMatchTextContent(text);
   });
 
+  describe("the person a route is called as", () => {
+    /** The route of create-order asks for a signed-in user; these people signed in to Local. */
+    const signedIn = (rows: () => Response) =>
+      worker.use(
+        http.get("http://localhost:3000/docs-json", () =>
+          HttpResponse.json({
+            openapi: "3.1.0",
+            paths: { "/orders": { post: { security: [{ bearer: [] }], responses: {} } } },
+            components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+          }),
+        ),
+        http.get(`${ADMIN}/tables/auth_users/rows`, rows),
+        http.get(`${ADMIN}/meta`, () =>
+          HttpResponse.json({
+            ...localMeta,
+            revision: 27,
+            features: [...localMeta.features, "tables", "people", "test.as"],
+          }),
+        ),
+      );
+
+    it("is chosen among those who signed in, and no one at first", async () => {
+      localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+      signedIn(() =>
+        HttpResponse.json({
+          rows: [
+            { id: "basic-auth:1", name: "noe@example.com", role: "Seller", blocked: false },
+            { id: "github:2", name: null, role: null, blocked: false },
+          ],
+          total: 2,
+        }),
+      );
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      const as = screen.getByLabelText("En tant que");
+      await expect.element(as).toHaveValue("Personne");
+      const send = screen.getByRole("button", { name: "Envoyer la requête" });
+      await send.click();
+      await expect
+        .poll(() => asked.filter((call) => call.path === "request").map((call) => call.body))
+        .toEqual([{ method: "POST", path: "/orders" }]);
+
+      await pick(as, /noe@example\.com/);
+      await send.click();
+      await expect
+        .poll(() => asked.findLast((call) => call.path === "request")?.body)
+        .toEqual({ method: "POST", path: "/orders", as: "basic-auth:1" });
+      await pick(as, /github:2/);
+      await expect.element(as).toHaveValue("github:2");
+    });
+
+    it("says when the people could not be read, and still sends the request", async () => {
+      localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+      signedIn(() => new HttpResponse(null, { status: 500 }));
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      await expect
+        .element(screen.getByText("Les personnes de cet environnement n'ont pas pu être lues."))
+        .toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: "Envoyer la requête" }))
+        .toBeEnabled();
+    });
+
+    it("is not asked by a route that takes no signed-in user", async () => {
+      localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      await expect
+        .element(screen.getByLabelText("Corps (JSON)"))
+        .toHaveValue(JSON.stringify({ quantity: 2 }, null, 2));
+      await expect.element(screen.getByLabelText("En tant que")).not.toBeInTheDocument();
+    });
+  });
+
   // Under a request refused before it was sent, the green « HTTP 201 » of the one before read as its
   // own (test of 2026-12-15, K20).
   it("says an answer is of the request before once the request changes (K20)", async () => {

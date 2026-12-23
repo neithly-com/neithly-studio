@@ -8,6 +8,7 @@ import {
   sendTestRequest,
   setWorkflowEnabled,
   startTestRun,
+  useListEnvironmentRows,
   useReadApplicationRoutes,
 } from "#src/api/generated/api";
 import type { TestAnswer } from "#src/api/generated/api.schemas";
@@ -414,6 +415,57 @@ function RequestHeaders({
   );
 }
 
+/** The table of the people who sign in to the applications of a project (ADR 0069). */
+const PEOPLE_TABLE = "auth_users";
+/** As many people as the list offers: a page of rows, those who came last. */
+const LISTED = 100;
+
+/**
+ * « En tant que »: the person a route is called as, among those who signed in to the environment.
+ * No one, at first: the route then refuses the request, as it does anyone who is not signed in.
+ */
+function CallerField({
+  tested,
+  value,
+  onChange,
+}: {
+  tested: TestedEnvironment;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const { t } = useTranslation("testMode");
+  const id = useId();
+  const people = useListEnvironmentRows(
+    tested.projectId,
+    tested.environmentId,
+    PEOPLE_TABLE,
+    { limit: LISTED, sort: "created_at", order: "desc" },
+    { query: { retry: false } },
+  );
+  const rows = people.data?.rows ?? [];
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t("request.as")}</FieldLabel>
+      <Combobox
+        id={id}
+        value={value}
+        options={[
+          { value: "", label: t("request.asNoOne") },
+          ...rows.map((row) => ({
+            value: String(row.id),
+            label: String(row.name ?? row.id),
+            ...(typeof row.role === "string" && { hint: row.role }),
+          })),
+        ]}
+        onValueChange={onChange}
+      />
+      {people.isError && !people.data && (
+        <FieldError errors={[{ message: t("request.asFailed") }]} />
+      )}
+    </Field>
+  );
+}
+
 /** Sends a request to the route of the workflow, through the admin API of its app. */
 function RequestLaunch({
   tested,
@@ -469,11 +521,13 @@ function RequestLaunch({
   // Typed, the body stays; until then, the example of the route as it comes.
   const [typed, setTyped] = useKept<string | undefined>(kept, `${keep}:body`, () => undefined);
   const text = typed ?? (example === undefined ? "" : pretty(example));
+  const [caller, setCaller] = useKept(kept, `${keep}:as`, () => "");
+  const as = route?.signedIn ? caller : "";
   const request = useTestAction(tested, t("launch.failed"));
   const json = parsed(text);
   const withBody = method !== "GET" && method !== "DELETE";
   // What the request is now, to tell whether the answer shown is its own.
-  const asked = `${method} ${sentPath} ${JSON.stringify(sentHeaders)}${withBody ? ` ${text}` : ""}`;
+  const asked = `${as} ${method} ${sentPath} ${JSON.stringify(sentHeaders)}${withBody ? ` ${text}` : ""}`;
   const [answer, setAnswer] = useState<{ asked: string; is: TestAnswer }>();
   const send = () => {
     if ((withBody && !json.ok) || badHeader) return;
@@ -492,6 +546,7 @@ function RequestLaunch({
           path: sentPath,
           ...(named.length > 0 && { headers: sentHeaders }),
           ...(withBody && json.ok && json.value !== undefined ? { body: json.value } : {}),
+          ...(as !== "" && { as }),
         },
       );
       setAnswer({ asked, is });
@@ -561,6 +616,7 @@ function RequestLaunch({
           ))}
         </div>
       )}
+      {route?.signedIn && <CallerField tested={tested} value={caller} onChange={setCaller} />}
       <RequestHeaders headers={headers} onChange={setHeaders} badName={badName} own={own} />
       {withBody && (
         <JsonField
