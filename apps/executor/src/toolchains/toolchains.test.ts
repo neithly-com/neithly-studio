@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -101,6 +102,38 @@ describe("the toolchains of the extensions", () => {
       ),
     ).rejects.toThrow(/has no nowhere/);
     expect(existsSync(join(dir, "uv", "0.14.0-linux-x64"))).toBe(false);
+  });
+
+  // The executor is root: what an archive says of its files must not be taken at its word.
+  it("installs no setuid program, and refuses an archive with anything but files and links", async () => {
+    const source = temporary();
+    mkdirSync(join(source, "uv-linux"));
+    writeFileSync(join(source, "uv-linux", "uv"), "#!/bin/sh\n");
+    chmodSync(join(source, "uv-linux", "uv"), 0o6755);
+    const pack = () => {
+      const file = join(source, "uv.tar.gz");
+      execFileSync("tar", ["--mode=u+s,g+s", "-czf", file, "-C", source, "uv-linux"]);
+      return readFileSync(file);
+    };
+    const bytes = pack();
+    const dir = temporary();
+    await new Toolchains(dir, serving(bytes).get, "linux-x64").environment(
+      [uvOf(bytes)],
+      "/usr/bin",
+    );
+    const installed = join(dir, "uv", "0.14.0-linux-x64", "uv-linux", "uv");
+    expect(statSync(installed).mode & 0o7000).toBe(0);
+
+    execFileSync("mkfifo", [join(source, "uv-linux", "pipe")]);
+    const withPipe = pack();
+    const other = temporary();
+    await expect(
+      new Toolchains(other, serving(withPipe).get, "linux-x64").environment(
+        [uvOf(withPipe)],
+        "/usr/bin",
+      ),
+    ).rejects.toThrow(/neither a file/);
+    expect(existsSync(join(other, "uv", "0.14.0-linux-x64"))).toBe(false);
   });
 
   it("tries again after a download that failed", async () => {

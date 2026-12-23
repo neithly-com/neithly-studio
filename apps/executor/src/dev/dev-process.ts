@@ -27,6 +27,50 @@ export async function killProcessesOf(uid: number) {
   return killed;
 }
 
+/** The uid and the parent of a process; nothing once it is gone. */
+async function identityOf(pid: number) {
+  try {
+    const status = await readFile(`/proc/${pid}/status`, "utf8");
+    return {
+      uid: Number(/^Uid:\s+(\d+)/m.exec(status)?.[1]),
+      parent: Number(/^PPid:\s+(\d+)/m.exec(status)?.[1]),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * As `killProcessesOf`, keeping what descends from `keeper`, this process: what is left is what
+ * outlived the command that started it, adopted by another process since.
+ */
+export async function killOrphansOf(uid: number, keeper = process.pid) {
+  if (process.platform !== "linux" || uid === 0) return 0;
+  const processes = new Map<number, { uid: number; parent: number }>();
+  for (const entry of await readdir("/proc")) {
+    if (!/^\d+$/.test(entry)) continue;
+    const identity = await identityOf(Number(entry));
+    if (identity) processes.set(Number(entry), identity);
+  }
+  const kept = (pid: number) => {
+    for (let at = processes.get(pid); at; at = processes.get(at.parent)) {
+      if (at.parent === keeper) return true;
+    }
+    return false;
+  };
+  let killed = 0;
+  for (const [pid, identity] of processes) {
+    if (identity.uid !== uid || kept(pid)) continue;
+    try {
+      process.kill(pid, "SIGKILL");
+      killed += 1;
+    } catch {
+      // Gone in between.
+    }
+  }
+  return killed;
+}
+
 /**
  * The memory a process takes, in bytes, what was moved to the swap included: as much is taken from
  * the server. Nothing once it is gone, nor elsewhere than on Linux, where /proc says it.

@@ -718,6 +718,35 @@ describe("Isolation", () => {
     expect(existsSync(folder)).toBe(true);
   });
 
+  // As root, a link its code put on the way would have root remove what it leads to.
+  it("removes the folders of a project as its user, and kills what its jobs left", async () => {
+    const calls: { line: string; options: CommandOptions }[] = [];
+    const killed: number[] = [];
+    let left = 2;
+    const on = new Isolation(
+      true,
+      async (bin, args, options) => {
+        calls.push({ line: [bin, ...args].join(" "), options });
+        return { stdout: Buffer.from("1001\n"), stderr: "", exitCode: 0 };
+      },
+      async () => undefined,
+      async () => 0,
+      async () => undefined,
+      async (uid) => {
+        killed.push(uid);
+        return left--;
+      },
+    );
+    const account = { uid: 1001, gid: 1002 };
+    await on.remove(["/workspaces/x/work/main", "/workspaces/x/work/main.index"], cwd, account);
+    expect(calls.map((call) => call.line)).toEqual([
+      "rm -rf -- /workspaces/x/work/main /workspaces/x/work/main.index",
+    ]);
+    expect(calls[0]?.options).toMatchObject({ cwd, account });
+    await on.killOrphans(id);
+    expect(killed).toEqual([1001, 1001, 1001]);
+  });
+
   it("moves an old file as the project's user, never a folder or what a link leads to", async () => {
     const calls: { bin: string; args: string[]; options: CommandOptions }[] = [];
     // The command its user would run, run here by the user of the tests.
