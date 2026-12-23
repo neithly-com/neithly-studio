@@ -170,7 +170,7 @@ export function storageWarning(storage: Storage) {
   return (
     (storage === "none"
       ? "/data is not a volume: everything (projects, database, secrets) is lost when the container is removed."
-      : "/data is a volume with no name (the `docker run` has no `-v nocode-data:/data`): it is easily lost, and removed with the container by `docker rm -v` or `--rm`.") +
-    " Start the tool with `-v nocode-data:/data`."
+      : "/data is a volume with no name (the `docker run` has no `-v neithly-studio-data:/data`): it is easily lost, and removed with the container by `docker rm -v` or `--rm`.") +
+    " Start the tool with `-v neithly-studio-data:/data`."
   );
 }

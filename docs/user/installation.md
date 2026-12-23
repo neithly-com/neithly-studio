@@ -159,7 +159,7 @@ If the log says `refusing to start`, nothing was changed on the volume:
   migrated. Start the newer image, or restore a backup made before the update. This check exists
   from this version on; an older image does not make it.
 
-The log also warns when `/data` is not a named volume (no `-v nocode-data:/data`): the data is then
+The log also warns when `/data` is not a named volume (no `-v neithly-studio-data:/data`): the data is then
 lost with the container.
 
 ## What runs in the container
