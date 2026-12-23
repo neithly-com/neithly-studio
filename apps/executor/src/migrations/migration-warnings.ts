@@ -159,7 +159,10 @@ export function migrationWarnings(path: string, sql: string): MigrationWarning[]
   return [...warnings.values()];
 }
 
-/** A statement that removes the schema of the workflow engine, or a table in it. */
+/**
+ * A statement that removes the schema of the workflow engine, or a table in it, as drizzle-kit
+ * writes it (quoted, one table a statement): a hand-written variant may go unseen.
+ */
 const ENGINE_DROP = /^DROP (?:SCHEMA (?:IF EXISTS )?"wf"|TABLE (?:IF EXISTS )?"wf"\.)/i;
 
 /**
