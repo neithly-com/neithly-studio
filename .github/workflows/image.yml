@@ -33,7 +33,7 @@ jobs:
     # A fork publishes nothing under this name.
     # By name, on staging only: the tag of the image is the name of the branch.
     if: >-
-      github.repository == 'neithly-com/nocode-platform' &&
+      contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository) &&
       (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-latest
     timeout-minutes: 10
