@@ -6,7 +6,7 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, MAIN_API, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, openProblems, renderApp } from "#src/testing";
 
 // What the flowchart warns of before anything runs (G24, G25, G29), the application an HTTP call
 // reaches and how often it is tried (G26), and a step deleted with « Annuler » (G31).
@@ -57,7 +57,7 @@ beforeEach(() => {
   setPreferences({ editorView: "organigram" });
 });
 
-mockApi(
+const worker = mockApi(
   getListProjectsMockHandler({
     projects: [
       {
@@ -168,6 +168,76 @@ describe("the list of errors and warnings", () => {
     await expect
       .element(screen.getByRole("complementary", { name: "askCarrier · Appel HTTP" }))
       .toBeVisible();
+  });
+});
+
+describe("the list, over several files", () => {
+  const OTHER = "apps/api/src/parcels/ship.workflow.ts";
+  const SHIP = `import { emit, Step } from "@repo/workflow";
+
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "ship", trigger: { type: "manual" } })
+export class ShipWorkflow {
+  async run() {
+    await this.tell();
+  }
+
+  @Step()
+  async tell() {
+    await emit("parcel.sent", {});
+  }
+}
+`;
+
+  it("lists a draft not open, goes to it and mends it from there", async () => {
+    const saved: string[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository/drafts", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          drafts: [
+            {
+              path: OTHER,
+              kind: "added",
+              encoding: "utf-8",
+              base: HEAD,
+              baseSha: null,
+              updatedAt: "2026-12-14T10:00:00.000Z",
+              savedBy: null,
+              stale: false,
+              conflicted: false,
+            },
+          ],
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/drafts/file", () =>
+        HttpResponse.json({
+          branch: "main",
+          path: OTHER,
+          kind: "added",
+          encoding: "utf-8",
+          content: saved.at(-1) ?? SHIP,
+          base: HEAD,
+          baseSha: null,
+          updatedAt: "2026-12-14T10:00:00.000Z",
+        }),
+      ),
+      http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
+        const body = (await request.json()) as { path: string; content: string };
+        saved.push(body.content);
+        return HttpResponse.json({ ...body, branch: "main", base: HEAD, baseSha: null });
+      }),
+    );
+    const { screen } = await open();
+    const list = await openProblems(screen);
+    const other = list.getByRole("region", { name: OTHER });
+    await expect.element(other.getByText(/parcel\.sent/)).toBeVisible();
+
+    await other.getByRole("button", { name: "Ajouter à emits" }).click();
+
+    await expect.poll(() => saved.at(-1), { timeout: 10_000 }).toContain('emits: ["parcel.sent"]');
   });
 });
 

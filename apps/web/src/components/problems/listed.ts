@@ -12,6 +12,12 @@ export interface ListedProblem {
   action?: { label: string; hint?: string | undefined; disabled: boolean } | undefined;
 }
 
+/** An error the code editor or the language server finds in a file. */
+export interface CodeError {
+  line: number;
+  message: string;
+}
+
 /** What the pane of the open file does for one of its problems, by its key. */
 export interface ProblemHandlers {
   go: (key: string) => void;
@@ -22,6 +28,12 @@ export interface ProblemHandlers {
 export interface OpenProblems extends ProblemHandlers {
   path: string;
   list: ListedProblem[];
+  /** The pane has read its file: what it offers can be done. */
+  ready: boolean;
+  /** The code editor is shown: it says the errors of the file itself. */
+  coded: boolean;
+  /** Nothing can be written: a read-only branch, or a merge. */
+  locked: boolean;
 }
 
 export const problemKey = (problem: {

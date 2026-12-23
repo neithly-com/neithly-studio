@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalSt
 import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { drafted } from "#src/components/index-with-drafts";
-import { errorsCounted } from "#src/components/language-server";
+import { errorsFound } from "#src/components/language-server";
+import type { CodeError } from "#src/components/problems/listed";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { type FileLanguage, languageOf } from "#src/lib/editor/files";
@@ -225,7 +226,7 @@ export function useReconnectWhenInstalled(
  * it reads the other files in the folder of the branch, which has what is committed only. Nothing
  * is read while the server is not wanted (`client` null).
  *
- * A file counted with errors, then left for the one `shown`, is counted again as the drafts
+ * A file with a draft that no editor shows (`shown`) has its errors asked, again as the drafts
  * change: an event created since may be the one it imports.
  */
 export function useDraftsInServer(
@@ -235,8 +236,7 @@ export function useDraftsInServer(
   drafts: Drafts | undefined,
   counted: {
     shown: string | undefined;
-    errors: ReadonlyMap<string, number>;
-    onErrors: (path: string, errors: number) => void;
+    onErrors: (path: string, errors: CodeError[]) => void;
   },
 ) {
   const latest = useRef(counted);
@@ -282,13 +282,13 @@ export function useDraftsInServer(
       })),
     );
     if (client.status !== "ready") return;
-    const { errors, shown } = latest.current;
+    const { shown } = latest.current;
     for (const { draft } of code) {
-      if (draft.path === shown || !errors.has(draft.path)) continue;
-      void errorsCounted(client, draft.path).then((count) => {
+      if (draft.path === shown || draft.kind === "deleted") continue;
+      void errorsFound(client, draft.path).then((found) => {
         // Shown since: its editor counts them.
-        if (count === undefined || latest.current.shown === draft.path) return;
-        latest.current.onErrors(draft.path, count);
+        if (found === undefined || latest.current.shown === draft.path) return;
+        latest.current.onErrors(draft.path, found);
       });
     }
   }, [client, head, code, read]);

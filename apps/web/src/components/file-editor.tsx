@@ -38,6 +38,7 @@ import {
   offsetOf,
   positionOf,
 } from "#src/components/language-server";
+import type { CodeError } from "#src/components/problems/listed";
 import { openRename, type RenameRequest, renameFields } from "#src/components/rename-field";
 import { changeBetween } from "#src/lib/editor/change-between";
 import type { Position } from "#src/lib/editor/completion-items";
@@ -231,7 +232,7 @@ export default function FileEditor({
   onChange: (text: string) => void;
   onCursor: (cursor: Cursor) => void;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
-  onErrors?: ((errors: number) => void) | undefined;
+  onErrors?: ((errors: CodeError[]) => void) | undefined;
   onReady: (handle: FileEditorHandle) => void;
   /** A command asked by its key, or by Ctrl and a click on a name (its definition). */
   onCommand?: ((command: CodeCommand) => void) | undefined;
@@ -397,7 +398,17 @@ export default function FileEditor({
           const linted = update.transactions.some((transaction) =>
             transaction.effects.some((effect) => effect.is(setDiagnosticsEffect)),
           );
-          if (linted) latest.current.onErrors?.(errorsIn(update.state).length);
+          if (linted) {
+            const found: CodeError[] = [];
+            forEachDiagnostic(update.state, (diagnostic, from) => {
+              if (diagnostic.severity !== "error") return;
+              found.push({
+                line: update.state.doc.lineAt(from).number,
+                message: diagnostic.message,
+              });
+            });
+            latest.current.onErrors?.(found);
+          }
         }),
         EditorView.contentAttributes.of({ "aria-labelledby": options.labelledBy }),
       ],

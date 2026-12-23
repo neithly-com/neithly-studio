@@ -1,4 +1,4 @@
-import { type Problem, readFile, turnProblems } from "@repo/element-index";
+import { declarationGaps, type Problem, readFile, turnProblems } from "@repo/element-index";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, CircleAlert, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -6,11 +6,17 @@ import { useTranslation } from "react-i18next";
 
 import { getReadDraftQueryOptions } from "#src/api/generated/api";
 import { drafted, useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { type ListedProblem, type OpenProblems, problemKey } from "#src/components/problems/listed";
+import {
+  type CodeError,
+  type ListedProblem,
+  type OpenProblems,
+  problemKey,
+} from "#src/components/problems/listed";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Segmented } from "#src/components/ui/segmented";
+import type { CodeTarget } from "#src/components/use-code-commands";
 import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
@@ -42,6 +48,7 @@ export function ProblemsMenu({
   branch,
   path,
   open,
+  codeErrors,
   onOpen,
 }: {
   projectId: string;
@@ -49,7 +56,9 @@ export function ProblemsMenu({
   /** The file open in the editor. */
   path: string | undefined;
   open: OpenProblems | undefined;
-  onOpen: (path: string) => void;
+  /** The errors TypeScript found, by file opened as code or with a draft. */
+  codeErrors: ReadonlyMap<string, CodeError[]>;
+  onOpen: (path: string, at?: CodeTarget) => void;
 }) {
   const { t } = useTranslation("editor");
   const [shown, setShown] = useState(false);
@@ -96,32 +105,58 @@ export function ProblemsMenu({
     for (const draft of read) {
       if (!draft || draft.encoding !== "utf-8" || draft.content === null) continue;
       const file = readFile(draft.path, draft.content);
-      const turns = file.elements.flatMap((element) =>
-        element.kind === "workflow" ? turnProblems(element, elements) : [],
-      );
-      for (const problem of [...file.problems, ...turns]) add(draft.path, listed(problem));
+      for (const problem of file.problems) add(draft.path, listed(problem));
+      for (const element of file.elements) {
+        if (element.kind !== "workflow") continue;
+        // Mended from the list once the file is open, as its pane offers it.
+        for (const { problem, missing } of declarationGaps(element)) {
+          add(draft.path, {
+            ...listed(problem),
+            ...(missing && element.form !== "define"
+              ? {
+                  action: {
+                    label: t("file.addTo", { field: missing.field }),
+                    disabled: false,
+                  },
+                }
+              : {}),
+          });
+        }
+        for (const problem of turnProblems(element, elements)) add(draft.path, listed(problem));
+      }
     }
     if (path && open?.path === path) {
       byFile.delete(path);
       if (open.list.length > 0) byFile.set(path, open.list);
     }
+    for (const [file, found] of codeErrors) {
+      for (const { line, message } of found) {
+        add(file, {
+          key: `code:${line}:${message}`,
+          severity: "error",
+          said: message,
+          line,
+        });
+      }
+    }
     return [...byFile].toSorted(
       ([a], [b]) => Number(b === path) - Number(a === path) || a.localeCompare(b),
     );
-  }, [index.data, changed, read, path, open]);
+  }, [index.data, changed, read, path, open, codeErrors, t]);
 
-  // Asked of a file not open yet: done once its pane has said its problems.
-  const pending = useRef<{ path: string; line: number | undefined; said: string; run: boolean }>(
-    undefined,
-  );
+  // Asked of a file not open yet: done once its pane says that problem, at that line. A click
+  // left unanswered for ten seconds is forgotten: nothing is written long after it.
+  const pending = useRef<{ problem: ListedProblem; path: string; run: boolean }>(undefined);
   useEffect(() => {
     const asked = pending.current;
-    if (!asked || open?.path !== asked.path) return;
-    const found = open.list.find((one) => one.said === asked.said);
+    if (!asked || !open) return;
+    if (open.path !== asked.path || !open.ready) return;
+    const { said, line } = asked.problem;
+    const found = open.list.find((one) => one.said === said && one.line === line);
     if (!found) return;
     pending.current = undefined;
-    if (asked.run) open.run(found.key);
-    else open.go(found.key);
+    if (!asked.run) open.go(found.key);
+    else if (found.action && !found.action.disabled) open.run(found.key);
   }, [open]);
 
   const all = files.flatMap(([, list]) => list);
@@ -129,12 +164,22 @@ export function ProblemsMenu({
   const warnings = all.length - errors;
   const act = (file: string, problem: ListedProblem, run: boolean) => {
     setShown(false);
+    pending.current = undefined;
+    // An error of the code is at its line, in the code.
+    if (problem.key.startsWith("code:")) {
+      onOpen(file, { line: problem.line!, character: 0 });
+      return;
+    }
     if (open && file === open.path && file === path) {
       // After the dialog gave the focus back.
       requestAnimationFrame(() => (run ? open.run : open.go)(problem.key));
       return;
     }
-    pending.current = { path: file, line: problem.line, said: problem.said, run };
+    const asked = { problem, path: file, run };
+    pending.current = asked;
+    setTimeout(() => {
+      if (pending.current === asked) pending.current = undefined;
+    }, 10_000);
     onOpen(file);
   };
   if (all.length === 0) return null;
@@ -181,6 +226,7 @@ export function ProblemsMenu({
             </IconButton>
           </div>
           <p className="text-sm text-muted-foreground">{t("problems.scope", { branch })}</p>
+          <p className="text-xs text-muted-foreground">{t("problems.typescript")}</p>
           <Segmented
             label={t("problems.filter")}
             size="sm"
@@ -246,7 +292,7 @@ export function ProblemsMenu({
                     {problem.action && (
                       <Button
                         size="xs"
-                        disabled={problem.action.disabled}
+                        disabled={problem.action.disabled || (open?.locked ?? false)}
                         onClick={() => act(file, problem, true)}
                       >
                         {problem.action.label === "protect"

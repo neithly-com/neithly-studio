@@ -803,6 +803,7 @@
     "scope": "The whole {{branch}} branch · click to go to the place",
     "title": "Errors and warnings",
     "warnings_one": "{{count, number}} warning",
-    "warnings_other": "{{count, number}} warnings"
+    "warnings_other": "{{count, number}} warnings",
+    "typescript": "TypeScript errors: only for the files opened in the code or modified."
   }
 }

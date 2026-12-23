@@ -10,6 +10,7 @@ import { type Diagnostic, forceLinting, linter } from "@codemirror/lint";
 import { type Extension, Facet, StateEffect, type Text } from "@codemirror/state";
 import { type EditorView, hoverTooltip, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 
+import type { CodeError } from "#src/components/problems/listed";
 import { styleOf } from "#src/lib/editor/code-tokens";
 import {
   type CompletionAnswer,
@@ -49,14 +50,18 @@ type DiagnosticReport = {
 
 const SEVERITIES = ["error", "error", "warning", "info", "hint"] as const;
 
-/** How many errors a file no editor shows has: none said when the server does not answer. */
-export async function errorsCounted(client: LanguageServerClient, path: string) {
+/** The errors of a file no editor shows; none said when the server does not answer. */
+export async function errorsFound(client: LanguageServerClient, path: string) {
   try {
     const report = await client.request<DiagnosticReport | null>("textDocument/diagnostic", {
       textDocument: { uri: `${ROOT}${path}` },
     });
-    return (report?.items ?? []).filter((item) => SEVERITIES[item.severity ?? 1] === "error")
-      .length;
+    return (report?.items ?? [])
+      .filter((item) => SEVERITIES[item.severity ?? 1] === "error")
+      .map((item): CodeError => ({
+        line: item.range.start.line + 1,
+        message: plainMessage(item.message) ?? item.message,
+      }));
   } catch {
     return undefined;
   }

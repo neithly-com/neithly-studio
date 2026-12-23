@@ -129,7 +129,7 @@ import {
   type MakeWorkflowEdit,
   WorkflowSettings,
 } from "#src/components/organigram/workflow-settings";
-import { type OpenProblems, problemKey } from "#src/components/problems/listed";
+import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
@@ -302,7 +302,7 @@ export function FilePane({
   /** Opens another file of the branch: the event that starts a workflow, a definition. */
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
-  onErrors?: ((path: string, errors: number) => void) | undefined;
+  onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
   /** The problems of this file, for the list of the top bar; none once the pane is gone. */
   onProblems?: ((path: string, open: OpenProblems | undefined) => void) | undefined;
 }) {
@@ -873,10 +873,15 @@ export function FilePane({
     latestFound.current = found;
     goToLatest.current = goTo;
   });
-  const said = JSON.stringify(found.map((one) => one.listed));
+  const coded = !codeHidden;
+  const ready = editorReady && (workflow === undefined || outline !== undefined);
+  const said = JSON.stringify([ready, coded, locked, found.map((one) => one.listed)]);
   const report = useEffectEvent(() => {
     onProblems?.(path, {
       path,
+      ready,
+      coded,
+      locked,
       list: found.map((one) => one.listed),
       go: (key) => goToLatest.current(key),
       run: (key) => latestFound.current.find((each) => each.listed.key === key)?.run?.(),
@@ -2260,9 +2265,9 @@ export function FilePane({
                     }
                     onChange={onChange}
                     onCursor={setCursor}
-                    onErrors={(count) => {
-                      setErrors(count);
-                      onErrors?.(path, count);
+                    onErrors={(found) => {
+                      setErrors(found.length);
+                      onErrors?.(path, found);
                     }}
                     onReady={(ready) => {
                       handle.current = ready;

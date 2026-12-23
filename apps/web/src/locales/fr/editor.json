@@ -855,6 +855,7 @@
     "title": "Alertes et erreurs",
     "warnings_one": "{{count, number}} alerte",
     "warnings_many": "{{count, number}} alertes",
-    "warnings_other": "{{count, number}} alertes"
+    "warnings_other": "{{count, number}} alertes",
+    "typescript": "Erreurs TypeScript : seulement pour les fichiers ouverts en code ou modifiés."
   }
 }
