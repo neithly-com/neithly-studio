@@ -8,6 +8,7 @@ import {
   planInstall,
   planOverrides,
   planRemove,
+  pluggedHooks,
   readLock,
   withExtensionsModule,
 } from "./apply";
@@ -405,7 +406,8 @@ describe("the hook points of an application (ADR 0076)", () => {
       operations: [
         ...operations,
         { op: "workflow", file },
-        { op: "hook", at: "api.imports@1", import: "X", from: "@repo/neithly-com--basic-auth/x" },
+        { op: "hook", at: "api.imports@1", file },
+        { op: "hook", at: "api.routes@1", file },
         { op: "provider", kind: "mail", name: "smtp", file },
       ],
     });
@@ -413,6 +415,7 @@ describe("the hook points of an application (ADR 0076)", () => {
     expect(result.problems).toEqual([
       "apps/api has no hook point for the workflow src/password.ts",
       "apps/api has no hook point for the hook api.imports@1",
+      "api.routes@1 takes a route, not a hook",
       "apps/api has no hook point for a provider of the kind mail",
     ]);
     expect(result.changes).toEqual([]);
@@ -431,6 +434,125 @@ describe("the hook points of an application (ADR 0076)", () => {
     expect(Object.keys(SOCKETS)).toEqual(
       APP_KINDS.filter((kind) => kind.hookPoints).map((kind) => kind.id),
     );
+  });
+});
+
+describe("an extension that hooks into its application (ADR 0076)", () => {
+  const project = {
+    ...PROJECT,
+    "pnpm-workspace.yaml": PROJECT["pnpm-workspace.yaml"]!.replace(
+      "catalog:\n",
+      'catalog:\n  "@nestjs/core": ^12.3.2\n',
+    ),
+  };
+  /** Adds `alice/<name>`, whose only contribution is a hook, or none. */
+  const hooked = (
+    on: Record<string, string>,
+    name: string,
+    hook: { order?: "first" | "last" } | null = {},
+    folder = "api",
+  ) => {
+    const file = "src/audit.hook.ts";
+    return install(on, {
+      extension: extensionSchema.parse({
+        manifest: 2,
+        kind: "module",
+        id: `alice/${name}`,
+        name,
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+      plan: planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: [file] },
+          ...(hook ? [{ op: "hook", at: "nestjs.imports@1", file, ...hook }] : []),
+        ],
+      }),
+      settings: {},
+      apps: [{ folder, kind: "nestjs" }],
+      extensionFile: () => "export default 1;\n",
+    });
+  };
+
+  it("is listed with its hook, and gets the packages of the framework it imports", () => {
+    const result = hooked(project, "audit");
+    expect(result.problems).toEqual([]);
+    const after = applied(project, result.changes);
+    const list = after["apps/api/src/extensions.ts"];
+    expect(list).toContain(`import aliceAudit0 from "@repo/alice--audit/src/audit.hook";`);
+    expect(list).toContain("    hooks: [aliceAudit0],");
+    for (const manifest of ["packages/alice--audit/package.json", "apps/api/package.json"]) {
+      expect(JSON.parse(after[manifest]!).dependencies).toMatchObject({
+        "@nestjs/common": "catalog:",
+        "@nestjs/core": "catalog:",
+      });
+    }
+    // Without it, the decorators of its module do not compile in the tests of the application.
+    expect(JSON.parse(after["packages/alice--audit/tsconfig.json"]!)).toEqual({
+      extends: "@repo/tsconfig/nest.json",
+      include: ["src"],
+    });
+    expect(readLock(after[LOCK_FILE]).extensions["alice--audit"]!.hooks).toEqual([
+      { at: "nestjs.imports@1", file: "src/audit.hook.ts" },
+    ]);
+    expect(hooked(PROJECT, "audit").problems).toEqual([
+      "The catalog of pnpm-workspace.yaml has no @nestjs/core, which the extension needs",
+    ]);
+  });
+
+  it("makes the lock file one an older tool refuses, for as long as a hook is there", () => {
+    const version = (files: Record<string, string>) => JSON.parse(files[LOCK_FILE]!).version;
+    const without = applied(project, install(project).changes);
+    expect(version(without)).toBe(1);
+    const both = applied(without, hooked(without, "audit").changes);
+    expect(version(both)).toBe(2);
+    const removed = planRemove({
+      slug: "alice--audit",
+      deleteTables: false,
+      projectFile: (path) => both[path],
+      sdkFiles: SDK_FILES,
+    });
+    const after = applied(both, removed.changes);
+    // As if it had never been there.
+    expect(after[LOCK_FILE]).toBe(without[LOCK_FILE]);
+    expect(Object.keys(after).filter((path) => path.includes("alice--audit"))).toEqual([]);
+    expect(after["apps/api/src/extensions.ts"]).toBe(without["apps/api/src/extensions.ts"]);
+  });
+
+  it("says the point an update adds or takes away", () => {
+    const once = applied(project, hooked(project, "audit", null).changes);
+    const added = hooked(once, "audit");
+    expect(added.warnings).toEqual(["It now plugs into nestjs.imports@1"]);
+    const twice = applied(once, added.changes);
+    expect(hooked(twice, "audit").warnings).toEqual([]);
+    const gone = hooked(twice, "audit", null);
+    expect(gone.warnings).toEqual(["It no longer plugs into nestjs.imports@1"]);
+    const after = applied(twice, gone.changes);
+    expect(after["apps/api/src/extensions.ts"]).not.toContain("hooks");
+    expect(after).not.toHaveProperty(["packages/alice--audit/tsconfig.json"]);
+  });
+
+  it("comes among those of its application by what it asks, then by its key", () => {
+    let now: Record<string, string> = {
+      ...project,
+      "apps/other/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/other/src/app.module.ts": APP_MODULE,
+    };
+    const add = (...asked: Parameters<typeof hooked> extends [unknown, ...infer R] ? R : never) => {
+      const { changes, lock } = hooked(now, ...asked);
+      now = applied(now, changes);
+      return pluggedHooks(lock, `alice--${asked[0]}`);
+    };
+    const at = "nestjs.imports@1";
+    expect(add("b")).toEqual([{ at, before: [], after: [] }]);
+    expect(add("a", { order: "last" })).toEqual([{ at, before: ["alice--b"], after: [] }]);
+    expect(add("z", { order: "first" })).toEqual([
+      { at, before: [], after: ["alice--b", "alice--a"] },
+    ]);
+    expect(add("c")).toEqual([{ at, before: ["alice--z", "alice--b"], after: ["alice--a"] }]);
+    expect(add("d", {}, "other")).toEqual([{ at, before: [], after: [] }]);
   });
 });
 

@@ -66,11 +66,14 @@ const isGuide = (file: string) => file.startsWith("docs/user/");
  * the admin API, which it runs against the answers of the generated apps. The Markdown of the base
  * counts, as the project checks its format; the READMEs of the two packages are in no project.
  *
+ * It also adds an extension to an API: what writes it there, and the runtime it runs on, count too.
+ *
  * The TypeScript project is the only one the tool generates. An application of another kind is
  * copied from an extension, which is not in this repository.
  */
 const isGenerated = (file: string) =>
-  (/^packages\/(generator|definition)\//.test(file) && !isDocumentation(file)) ||
+  (/^packages\/(generator|definition|extensions|extension-sdk)\//.test(file) &&
+    !isDocumentation(file)) ||
   file === "packages/schemas/src/admin.ts";
 
 /** The apps the `Dockerfile` builds: turbo finds them affected by their packages too. */

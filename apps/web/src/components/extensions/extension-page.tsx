@@ -49,7 +49,7 @@ export const EXTENSION_PAGE_TABS = ["docs", "brings", "versions", "uses", "sourc
 type PageTab = (typeof EXTENSION_PAGE_TABS)[number];
 
 /** The kinds of permission a manifest declares, in the order the page lists them. */
-const PERMISSIONS = ["tables", "routes", "env", "network"] as const;
+const PERMISSIONS = ["hooks", "tables", "routes", "env", "network"] as const;
 
 /**
  * The page of an extension (R15, 21 Dec feedback), in place of the two side panels it had: the one

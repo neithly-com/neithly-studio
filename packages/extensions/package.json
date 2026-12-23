@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./extension": "./src/extension.ts",
     "./store": "./src/store.ts",
+    "./runtime-files": "./src/runtime-files.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
     "./apply": "./src/apply.ts",

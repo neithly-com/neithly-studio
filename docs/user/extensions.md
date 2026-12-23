@@ -31,7 +31,7 @@ An extension is known by its owner and its name (`neithly-com/basic-auth`). One 
 A module adds code to the applications of a kind (NestJS), such as routes, tables or a way to sign in.
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. Pick the branch, the applications and the settings. The dialog shows what it would write: files, tables, routes, variables. You can rename its tables and columns now: only the names in the database change, and an update keeps yours.
+2. Pick the branch, the applications and the settings. The dialog shows what it would write: files, tables, routes, variables. **Plugs into** says what else of the application it reaches, and which modules come before or after it there: **every request of the API**, which it can answer in place of your routes, or a **NestJS module**, which can change anything in the API, so add one only from an author you trust. You can rename its tables and columns now: only the names in the database change, and an update keeps yours.
 3. The tool writes it on a new branch, `ext/<owner>--<name>`. Review and merge it in the editor like any branch.
 
 A module is refused, before anything is written, when it plugs into something the application does not have, or when another module of the same application already answers one of its routes. The dialog names the route and the module: give that route another path from **Routes** of the module already there, merge that branch, then add the other.
@@ -60,4 +60,4 @@ pnpm nocode extension build
 pnpm nocode extension check
 ```
 
-`build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared, something it plugs into that its applications do not have.
+`build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.

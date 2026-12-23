@@ -86,7 +86,8 @@ the updater, the user guide, the `Dockerfile` and the files it copies. `bootstra
 `pnpm bootstrap` can see the change: its script, `docker/`, an `.env.example`, or `@repo/db`,
 `@repo/queue` and their packages. A new `COPY` of the `Dockerfile`, or a new file that the bootstrap
 reads, goes in the lists of the script. `generated-project` and `check-project` run when the generator,
-the definition or the contract of the admin API (`packages/schemas/src/admin.ts`) changes. A change of
+the definition, the extensions (`packages/extensions`, `packages/extension-sdk`) or the contract of
+the admin API (`packages/schemas/src/admin.ts`) changes. A change of
 the CI, of `package.json`, of the catalog or of the lockfile runs everything. On `dev`, `ci` and
 `web-tests` run, to fill the cache, and `generated-project` and `check-project`, to check together the
 pull requests that passed apart; on `main`, everything runs.

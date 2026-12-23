@@ -3,7 +3,7 @@ import type { z } from "zod";
 /**
  * The SDK of an extension (ADR 0051). An extension is a TypeScript package laid out as its author
  * likes: `extension.ts` at its root says what it is, and each contribution lives in a file found by
- * its suffix (`*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.table.ts`), exporting by default what
+ * its suffix (`*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.table.ts`, `*.hook.ts`), exporting by default what
  * one of the `define…()` below returns. Every other file is free code. The functions only give
  * their argument a type and a mark: the tool never runs them to install, it reads the plan that
  * `nocode extension build` writes from them; the application runs them once installed.
@@ -218,6 +218,45 @@ export function defineNode<I extends z.ZodType, O extends z.ZodType = z.ZodUnkno
   definition: NodeDefinition<I, O>,
 ) {
   return { kind: "node" as const, ...definition };
+}
+
+// ----- Hooks -----
+
+/** A NestJS module, as the `imports` of another take it. Said by its shape: this file knows no framework. */
+export type NestImport =
+  | (new (...injected: never[]) => object)
+  | { module: new (...injected: never[]) => object };
+
+/**
+ * What plugs into a hook point of the application that no other contribution reaches (ADR 0076).
+ * `at` and `order` are written as strings: the tool reads them without running the file.
+ */
+export type HookDefinition = {
+  /** Among the extensions at the same point: before or after the others, else by their keys. */
+  order?: "first" | "last";
+} & (
+  | {
+      /** A NestJS module the application imports: its guards, interceptors and start-up code come with it. */
+      at: "nestjs.imports@1";
+      module: NestImport;
+    }
+  | {
+      /**
+       * Called before each request, to a route of the application or of an extension: what it gives
+       * answers in place of the route, nothing lets the request go on. The admin API and `/health`
+       * never go through it.
+       */
+      at: "api.request@1";
+      run: (
+        request: ExtensionRequest,
+        context: ExtensionContext,
+      ) => Promise<RouteResult | void> | RouteResult | void;
+    }
+);
+export type ExtensionHook = HookDefinition & { kind: "hook" };
+
+export function defineHook(definition: HookDefinition): ExtensionHook {
+  return { kind: "hook", ...definition };
 }
 
 // ----- Tables -----

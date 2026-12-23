@@ -91,6 +91,9 @@ describe("plan", () => {
     expect(plan(["packages/generator/base/README.md"], NONE, NONE).generator).toBe(true);
     // The contract that check-project runs against the generated admin API.
     expect(plan(["packages/schemas/src/admin.ts"], NONE, NONE).generator).toBe(true);
+    // An extension is added to a generated API.
+    expect(plan(["packages/extensions/src/apply.ts"], NONE, NONE).generator).toBe(true);
+    expect(plan(["packages/extension-sdk/src/nestjs.ts"], NONE, NONE).generator).toBe(true);
     expect(plan(["packages/schemas/src/projects.ts"], NONE, NONE).generator).toBe(false);
     expect(plan(["packages/generator/README.md"], NONE, NONE).generator).toBe(false);
     expect(plan(["apps/web/src/main.tsx"], BOTH, NONE).generator).toBe(false);
