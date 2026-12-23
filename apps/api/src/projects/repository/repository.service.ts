@@ -14,6 +14,8 @@ import {
   applicationFiles,
   DefinitionError,
   guestApplicationFiles,
+  CI_FILES,
+  ciFile,
   type Piece,
   pieceFiles,
   formatOptionsOf,
@@ -55,6 +57,7 @@ import {
   type ExecutorWorkspace,
 } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
+import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
 import { refuse } from "#src/refusals";
@@ -73,6 +76,7 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
 export const PLATFORM_AUTHOR = { name: "Neithly Studio", email: "neithly-studio@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
+const CI_MESSAGE = "ci: check the code of the project";
 /** The commit of what the tool writes: the next update is known by it in the history. */
 export const TOOL_MESSAGE = "chore: code of the tool";
 
@@ -91,9 +95,11 @@ const LOCKFILE_MESSAGE = "chore: package versions";
 
 /** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
 const isFormatted = (path: string) =>
-  /\.([cm]?[tj]sx?|jsonc?|s?css|less|html|vue|md|ya?ml|toml)$/.test(path) &&
+  /\.([cm]?[tj]sx?|json[c5]?|s?css|less|html|vue|md|ya?ml|toml|graphql|gql)$/.test(path) &&
   !path.startsWith("packages/db/migrations/") &&
   !/(^|\/)pnpm-lock\.yaml$/.test(path);
+
+type FormatSettings = { options: FormatConfig; ignored: string[] };
 
 type Row = typeof repositoriesTable.$inferSelect;
 
@@ -102,6 +108,8 @@ export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["database", "packages/db/package.json"],
   ["engine", "packages/workflow/package.json"],
   ["users", "packages/db/src/roles.ts"],
+  ["github", CI_FILES.github],
+  ["gitlab", CI_FILES.gitlab],
 ];
 
 /** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */
@@ -486,10 +494,11 @@ export class RepositoryService {
           // application brings the API piece with it.
           const app = await this.starterApp(projectId);
           coreOnly = app === undefined;
+          const ci = body.remote?.ci ? [body.remote.ci] : [];
           files =
             app === undefined
-              ? await projectFiles(title, { pieces: [] }, { base: this.base })
-              : await starterFiles(title, app, { base: this.base });
+              ? await projectFiles(title, { pieces: ci }, { base: this.base })
+              : await starterFiles(title, app, { base: this.base }, ci);
         } catch (error) {
           if (error instanceof DefinitionError) {
             throw new ExecutorError(400, "invalid", error.message);
@@ -591,7 +600,11 @@ export class RepositoryService {
     if (row.remoteUrl !== null) {
       throw new ExecutorError(409, "has_remote", "The project has a remote repository already");
     }
-    const workspace = await this.executor.linkRemote(projectId, remote);
+    const { ci, ...address } = remote;
+    const workspace = await this.executor.linkRemote(projectId, {
+      ...address,
+      ...(ci && (await this.ciCommit(projectId, ci))),
+    });
     const [updated] = await this.db
       .update(repositoriesTable)
       .set({
@@ -602,6 +615,38 @@ export class RepositoryService {
       .where(eq(repositoriesTable.projectId, projectId))
       .returning();
     return this.view(await this.recognizeQuietly(updated!), workspace);
+  }
+
+  /**
+   * The commit that gives the main branch the CI asked for, none if it has one. The executor makes
+   * it with the push of the link, and drops it if the remote turns that push down.
+   */
+  private async ciCommit(projectId: string, ci: keyof typeof CI_FILES) {
+    const { defaultBranch } = await this.executor.describeWorkspace(projectId);
+    const pieces = await this.piecesOn(projectId, defaultBranch);
+    if (pieces.includes(ci)) return undefined;
+    const { path, content } = ciFile(ci, pieces, { base: this.base });
+    return {
+      commit: { message: CI_MESSAGE, author: PLATFORM_AUTHOR, changes: [{ path, content }] },
+    };
+  }
+
+  /** Forgets the remote of a project: its address, its token and its host. The code stays. */
+  async unlinkRemote(projectId: string) {
+    this.withRemote(await this.existing(projectId));
+    const workspace = await this.executor.unlinkRemote(projectId);
+    const [updated] = await this.db
+      .update(repositoriesTable)
+      .set({
+        remoteUrl: null,
+        ...this.sealed(projectId, "", undefined),
+        fetchedAt: null,
+        host: null,
+        hostChosen: false,
+      })
+      .where(eq(repositoriesTable.projectId, projectId))
+      .returning();
+    return this.view(updated!, workspace);
   }
 
   /**
@@ -810,9 +855,10 @@ export class RepositoryService {
   }
 
   /**
-   * Writes the first migration of a project again when the tool tried and failed, before Dev
-   * deploys `devBranch`: its build needs one, and no commit of a table may come to write it
-   * (#1154). Nothing while a job runs, once one passed, or once the branch has a migration.
+   * Writes the first migration of a project again before Dev deploys `devBranch`: its build needs
+   * one, and no commit of a table may come to write it (#1154). Nothing while a job runs, once one
+   * passed, or once the branch has a migration. With no job kept, as after a restart of the
+   * executor (#1192), only for a database in a repository the tool made.
    */
   async retryFirstMigration(projectId: string, devBranch: string) {
     const { branches, defaultBranch } = await this.executor.describeWorkspace(projectId);
@@ -820,14 +866,32 @@ export class RepositoryService {
     const branch = branches.some((known) => known.name === devBranch) ? devBranch : defaultBranch;
     const { jobs } = await this.executor.jobs(projectId, undefined, "migrations");
     const tried = jobs.filter((job) => job.branch === branch || job.branch === defaultBranch);
-    if (tried.length === 0 || tried.some((job) => job.status !== "failed")) return;
-    try {
-      await this.executor.tree(projectId, branch, "packages/db/migrations");
-      return;
-    } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
-    }
+    if (tried.some((job) => job.status !== "failed")) return;
+    if (await this.has(projectId, branch, "packages/db/migrations")) return;
+    if (tried.length === 0 && !(await this.toolMadeDatabase(projectId, branch))) return;
     await this.startFirstMigration(projectId, branch, this.token(await this.existing(projectId)));
+  }
+
+  /** Whether the branch has the database of the tool, in a repository the tool wrote. */
+  private async toolMadeDatabase(projectId: string, branch: string) {
+    if (!(await this.piecesOn(projectId, branch)).includes("database")) return false;
+    const { commit } = await this.executor.toolCode(projectId, {
+      branch,
+      email: PLATFORM_AUTHOR.email,
+      subjects: TOOL_SUBJECTS,
+    });
+    return commit !== null;
+  }
+
+  /** Whether a folder is on a branch. */
+  private async has(projectId: string, branch: string, folder: string) {
+    try {
+      await this.executor.tree(projectId, branch, folder);
+      return true;
+    } catch (error) {
+      if (error instanceof ExecutorError && error.statusCode === 404) return false;
+      throw error;
+    }
   }
 
   private startFirstMigration(projectId: string, branch: string, token: string | undefined) {
@@ -926,7 +990,7 @@ export class RepositoryService {
    */
   async format(projectId: string, body: z.output<typeof formatFileSchema>) {
     await this.existing(projectId);
-    const options = await this.formatOptions(projectId, body.branch);
+    const { options } = await this.formatSettings(projectId, body.branch);
     let { code, errors } = await this.formatter.format(body.path, body.content, options);
     if (errors[0]?.startsWith("Failed to parse configuration")) {
       // Settings the formatter refuses: its own, as for settings that are not JSON.
@@ -956,14 +1020,16 @@ export class RepositoryService {
     branch: string,
     changes: Change[],
   ): Promise<Change[]> {
-    let options: Promise<FormatConfig> | undefined;
+    let settings: Promise<FormatSettings> | undefined;
     return Promise.all(
       changes.map(async (change) => {
         const { path, content, encoding } = change;
         if (content === null || encoding === "base64" || !isFormatted(path)) return change;
         try {
-          options ??= this.formatOptions(projectId, branch);
-          const { code, errors } = await this.formatter.format(path, content, await options);
+          settings ??= this.formatSettings(projectId, branch);
+          const { options, ignored } = await settings;
+          if (isIgnored(path, ignored)) return change;
+          const { code, errors } = await this.formatter.format(path, content, options);
           return errors.length > 0 ? change : { ...change, content: code };
         } catch (error) {
           this.logger.warn(`${path} of ${projectId} not formatted: ${messageOf(error)}`);
@@ -973,20 +1039,26 @@ export class RepositoryService {
     );
   }
 
-  /** The settings of the formatter on a branch, those that say how to write a file. */
-  private async formatOptions(projectId: string, branch: string): Promise<FormatConfig> {
+  /**
+   * The settings of the formatter on a branch: those that say how to write a file, and the paths
+   * it leaves out.
+   */
+  private async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
     let text: string | null;
     try {
       text = (await this.executor.file(projectId, branch, ".oxfmtrc.json")).content;
     } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") return {};
+      if (error instanceof ExecutorError && error.problem === "not_found") {
+        return { options: {}, ignored: [] };
+      }
       throw error;
     }
+    const ignored = ignorePatternsOf(text ?? undefined);
     try {
-      return formatOptionsOf(text ?? undefined);
+      return { options: formatOptionsOf(text ?? undefined), ignored };
     } catch {
       // Settings that do not read: the formatter's own, rather than no formatting at all.
-      return {};
+      return { options: {}, ignored };
     }
   }
 

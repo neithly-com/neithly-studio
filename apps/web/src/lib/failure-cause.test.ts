@@ -43,6 +43,48 @@ describe("the line that says why a step failed", () => {
     expect(failureCause(output)).toBe("./src/main.ts: Syntax Error: Unexpected token `=`.");
   });
 
+  it("is the first rule of the linter that fails, with where it is, warnings aside", () => {
+    for (const [mark, corner, dash] of [
+      ["x", ",", "-"],
+      ["×", "╭", "─"],
+    ]) {
+      const output = [
+        "api:lint:   ! eslint(no-unused-vars): Variable 'unused' is declared but never used.",
+        `api:lint:    ${corner}${dash}[src/a.ts:1:7]`,
+        `api:lint:   ${mark} eslint(no-debugger): \`debugger\` statement is not allowed`,
+        `api:lint:    ${corner}${dash}[src/b.ts:3:1]`,
+        "api:lint: Found 1 warning and 1 error.",
+      ].join("\n");
+      expect(failureCause(output)).toBe(
+        "src/b.ts:3:1: eslint(no-debugger): `debugger` statement is not allowed",
+      );
+    }
+  });
+
+  it("is never a warning of the linter, nor the code it quotes", () => {
+    const warning = [
+      "api:lint:   ! eslint(no-unused-vars): Cannot find a use of 'error'.",
+      "api:lint:    ,-[src/a.ts:3:7]",
+      'api:lint:  3 |   console.error("boom");',
+      "api:lint:    :   ^^^ error",
+      "api:lint:   help: Remove the error.",
+    ];
+    expect(
+      failureCause(
+        [...warning, "api:lint:   x eslint(no-debugger): `debugger` statement is not allowed"].join(
+          "\n",
+        ),
+      ),
+    ).toBe("eslint(no-debugger): `debugger` statement is not allowed");
+    expect(
+      failureCause(
+        [...warning, "api:typecheck: src/b.ts(1,1): error TS2304: Cannot find name 'x'."].join(
+          "\n",
+        ),
+      ),
+    ).toBe("src/b.ts(1,1): error TS2304: Cannot find name 'x'.");
+  });
+
   it("is the first error of the compiler, or of the install", () => {
     expect(
       failureCause(

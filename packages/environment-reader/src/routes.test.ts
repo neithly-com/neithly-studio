@@ -130,6 +130,7 @@ describe("the routes of an API, from its OpenAPI", () => {
         operationId: null,
         module: null,
         system: false,
+        signedIn: false,
         summary: null,
         description: null,
         parameters: [],
@@ -137,6 +138,37 @@ describe("the routes of an API, from its OpenAPI", () => {
         responses: [],
       },
     ]);
+  });
+});
+
+describe("who a route asks for", () => {
+  const signedInOf = (security: unknown, tags: string[] = []) =>
+    routesOf({
+      openapi: "3.0.0",
+      paths: { "/x": { get: { security, tags } } },
+      components: {
+        securitySchemes: {
+          bearer: { type: "http", scheme: "bearer" },
+          "api-key": { type: "apiKey", name: "x-api-key", in: "header" },
+        },
+      },
+    })[0]?.signedIn;
+
+  it("says a route asks for a signed-in user when it names the bearer token of the API", () => {
+    expect(signedInOf([{ bearer: [] }])).toBe(true);
+  });
+
+  it.each([
+    ["the key of the application", [{ "api-key": [] }]],
+    ["nothing", undefined],
+    ["a scheme the document does not have", [{ other: [] }]],
+    ["what cannot be read", "bearer"],
+  ])("does not for a route that names %s", (_, security) => {
+    expect(signedInOf(security)).toBe(false);
+  });
+
+  it("does not for the admin API, whose key is a bearer token too", () => {
+    expect(signedInOf([{ bearer: [] }], ["admin"])).toBe(false);
   });
 });
 
@@ -211,6 +243,7 @@ describe("the routes of an OpenAPI whose schemas are named many times", () => {
       operationId: null,
       module: null,
       system: false,
+      signedIn: false,
       summary: null,
       description: null,
       parameters: [{ name: "filter", in: "query", required: false, description: null, schema: {} }],

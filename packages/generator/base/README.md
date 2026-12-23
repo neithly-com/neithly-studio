@@ -79,7 +79,7 @@ characters, no space, or the API does not start. So does `ADMIN_API_KEY`, the ke
 <!-- piece:database -->
 
 `pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in the database, while its
-tables are empty; `pnpm db:seed --reset` empties every table first.
+tables are empty; `pnpm db:seed --reset` empties every table first, never under `NODE_ENV=production`.
 
 <!-- end piece:database -->
 <!-- end piece:api -->
@@ -121,7 +121,7 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-Once on GitHub, the repository does the same at each push (`.github/workflows/ci.yml`).
+A CI, when the repository has one, does the same at each push.
 
 <!-- piece:api -->
 

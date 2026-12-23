@@ -112,6 +112,9 @@ const appResponse = z
               method: z.string().optional(),
               path: z.string().optional(),
               event: z.string().optional(),
+              /** A scheduled start: the cron expression and the time zone it is read in. */
+              schedule: z.string().optional(),
+              timezone: z.string().optional(),
             }),
             emits: z.array(z.string()),
             waits: z.array(z.string()),
@@ -344,6 +347,7 @@ const stepResponse = stepSummary
     event: z.string().nullable(),
     match: value,
     matchedOccurrenceId: z.uuid().nullable(),
+    plannedWakeAt: instant,
   })
   .meta({ id: "AdminStep" });
 

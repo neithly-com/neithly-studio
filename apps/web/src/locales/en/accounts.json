@@ -174,6 +174,7 @@
       "passkey_added": "Passkey added",
       "passkey_removed": "Passkey removed",
       "role_changed": "Role changed to {{detail}}",
+      "projects_changed": "Projects changed",
       "account_disabled": "Account disabled",
       "account_enabled": "Account enabled",
       "admin_handed_over": "Received the admin role",
@@ -186,7 +187,7 @@
   },
   "danger": {
     "title": "Delete the account",
-    "onlyAdmin": "You are the only admin, and the tool must always keep one. To leave, hand this role over to someone in <people>People</people> first.",
+    "onlyAdmin": "You are the only admin who can sign in, and the tool must always keep one. To leave, hand this role over to someone in <people>People</people> first.",
     "hint": "Deletes your account, its sessions, passkeys and API keys. What you made in the projects stays.",
     "button": "Delete my account",
     "dialogTitle": "Delete your account?",

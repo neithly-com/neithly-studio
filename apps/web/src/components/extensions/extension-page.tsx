@@ -34,6 +34,7 @@ import { Markdown } from "#src/components/markdown";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { useSidebarPlace } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -48,7 +49,7 @@ export const EXTENSION_PAGE_TABS = ["docs", "brings", "versions", "uses", "sourc
 type PageTab = (typeof EXTENSION_PAGE_TABS)[number];
 
 /** The kinds of permission a manifest declares, in the order the page lists them. */
-const PERMISSIONS = ["tables", "routes", "env", "network"] as const;
+const PERMISSIONS = ["hooks", "tables", "routes", "env", "network"] as const;
 
 /**
  * The page of an extension (R15, 21 Dec feedback), in place of the two side panels it had: the one
@@ -58,7 +59,7 @@ const PERMISSIONS = ["tables", "routes", "env", "network"] as const;
  */
 export function ExtensionPage({
   extensionKey,
-  search,
+  search: asked,
   onTab,
 }: {
   extensionKey: string;
@@ -70,6 +71,10 @@ export function ExtensionPage({
   onTab: (tab: PageTab) => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
+  // Opened with no `project` (a link, a reload, the address typed): the project of the sidebar is
+  // the one it is about, as it is for the list (G21).
+  const place = useSidebarPlace();
+  const search = { ...asked, project: asked.project ?? place.project?.slug };
   const extensions = useListExtensions();
   const marketplace = useListMarketplace({ query: { retry: false } });
   const projects = useListProjects({ query: { enabled: search.project !== undefined } });

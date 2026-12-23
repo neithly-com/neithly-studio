@@ -132,6 +132,25 @@ describe("the variables an environment lacks (ADR 0043)", () => {
     expect(read.applications[0]).toMatchObject({ missing: ["BASIC_AUTH_SECRET"] });
   });
 
+  it("expects API_KEY when a route file of a module asks the key", async () => {
+    const route = { method: "GET", path: "/stats", file: "src/stats.route.ts" };
+    const { service } = setup({
+      files: {
+        "release:apps/api/.env.example": "API_KEY=\n",
+        "release:packages/demo/src/stats.route.ts": `  access: "key",\n`,
+        "release:neithly-studio.extensions.json": JSON.stringify({
+          version: 1,
+          extensions: { demo: { apps: ["api"], env: [], routes: [route] } },
+        }),
+      },
+      lacking: { api: ["API_KEY"] },
+    });
+
+    const read = await service.read(params);
+
+    expect(read.applications[0]).toMatchObject({ missing: ["API_KEY"] });
+  });
+
   it("does not expect API_KEY of an application whose routes are all public", async () => {
     const { service, asked } = setup({
       files: {

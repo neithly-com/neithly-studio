@@ -71,6 +71,21 @@ demandent la clé. Une route peut aussi demander un [utilisateur connecté](acce
 Une route écrite à la main dans un workflow a aussi besoin de sa méthode dans le contrôleur de
 l'application : sans elle, l'application répond 404, et le panneau Problèmes le signale.
 
+`/docs` ne peut pas lire dans une telle méthode ce qu'elle répond : déclarez-le là. Ici `Order` est
+un schéma à vous, et la réponse est vérifiée contre lui, ses autres champs laissés de côté :
+
+```ts
+const orderResponse = z.object({ id: z.uuid(), total: z.number() }).meta({ id: "Order" });
+
+@Get(":id")
+@SerializeOptions({ schema: orderResponse })
+@ApiOkResponse({ standardSchema: orderResponse })
+readOrder(@Param("id") id: string) { … }
+```
+
+Un `@Post` répond 201 : utilisez-y `@ApiCreatedResponse`. `SerializeOptions` vient de
+`@nestjs/common`, les deux autres de `@nestjs/swagger`.
+
 | Où                    | Qui règle `API_KEY` et les secrets qu'un module génère                                      |
 | --------------------- | ------------------------------------------------------------------------------------------- |
 | Local                 | `pnpm bootstrap`, dans le `.env` de chaque application                                      |
@@ -107,7 +122,7 @@ Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications. 
 son `pnpm-lock.yaml`, dont ce workflow et l’image Docker de chaque application ont besoin.
 
 `pnpm db:seed` écrit les données d’exemple de `packages/db/src/seed.ts` dans votre base tant que ses
-tables sont vides ; `pnpm db:seed --reset` vide d’abord toutes les tables.
+tables sont vides ; `pnpm db:seed --reset` vide d’abord toutes les tables, jamais avec `NODE_ENV=production`.
 
 ## Journaux et traces
 

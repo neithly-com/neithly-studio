@@ -11,6 +11,7 @@ import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { NoWorkflowState } from "#src/components/no-workflow-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
@@ -299,14 +300,16 @@ export function WorkflowsList({
         <DaysUnread days={days} />
         {all.length === 0 && starting ? (
           // What answers while Dev deploys is the version before, or none: the list is not there
-          // yet, which « Aucun workflow » would deny (test of 2026-12-13, J18).
+          // yet, which « Aucun workflow » would deny (test of 2026-12-13, J18). With the
+          // descriptions unread, which is said above, none is not claimed either.
           <Loading>{startingWords(starting)}</Loading>
-        ) : all.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t(environment.deployedByTool ? "noneDeployedByTool" : "none", {
-              name: environment.name,
-            })}
-          </p>
+        ) : all.length === 0 && plan.isError && !plan.data ? null : all.length === 0 ? (
+          <NoWorkflowState
+            tab="workflows"
+            environment={environment.name}
+            project={project.slug}
+            deployedByTool={environment.deployedByTool}
+          />
         ) : count === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noMatch")}</p>
         ) : (

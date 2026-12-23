@@ -39,6 +39,7 @@ import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { IDENTITY } from "#src/identity";
 import { VALKEY } from "#src/valkey";
 import { IdempotencyInterceptor, requestKey } from "#src/workflows/idempotency-header";
+import { markStarted, StartedWorkflowInterceptor } from "#src/workflows/stopped-calls";
 import {
   type DescribedWorkflow,
   EventsMetadata,
@@ -178,7 +179,19 @@ export class Workflows {
             ...definition,
             run: (_ctx, parsed) => instance().run(parsed, caller),
           };
-    return this.engine.runSync(called as WorkflowDefinition<Output>, input, requestKey());
+    const key = requestKey();
+    const started = markStarted();
+    return this.engine.runSync(called as WorkflowDefinition<Output>, input, {
+      ...key,
+      onRun: started,
+      // A repeat answered from its key runs nothing: the first call was counted, this one is not.
+      ...(key && {
+        onReplay: () => {
+          key.onReplay();
+          started();
+        },
+      }),
+    });
   }
 }
 
@@ -235,6 +248,8 @@ class WorkflowEventsModule {}
     { provide: APP_FILTER, useClass: WorkflowErrorFilter },
     // The key of a request that may be repeated, for the workflows it runs.
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    // Which requests reached their workflow: the others are counted by `countStoppedCalls`.
+    { provide: APP_INTERCEPTOR, useClass: StartedWorkflowInterceptor },
   ],
   exports: [ENGINE, WORKFLOW_CATALOG, WORKFLOW_DB, Workflows],
 })

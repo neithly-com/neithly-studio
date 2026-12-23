@@ -44,7 +44,18 @@ function useProjectImage(project: Project, kind: ProjectImageKind) {
     busy,
     failure,
     set: async (file: File) => {
-      const read = await readImageFile(file, kind);
+      // Reducing a large image takes a moment: nothing else is chosen meanwhile.
+      setFailure(undefined);
+      setBusy(true);
+      let read: Awaited<ReturnType<typeof readImageFile>>;
+      try {
+        read = await readImageFile(file, kind);
+      } catch (error) {
+        // A file that cannot be read any more: moved, or gone with its drive.
+        setFailure(refusalOf(error as Error));
+        setBusy(false);
+        return;
+      }
       if (read.image === undefined) {
         setFailure(
           read.refused === "type"
@@ -53,6 +64,7 @@ function useProjectImage(project: Project, kind: ProjectImageKind) {
                 max: `${PROJECT_IMAGE_MAX_BYTES[kind] / 1024} KB`,
               }),
         );
+        setBusy(false);
         return;
       }
       await run(() => setProjectImage(project.id, kind, read.image));
@@ -201,6 +213,7 @@ export function ProjectBannerField({ project }: { project: Project }) {
       {url === undefined && (
         <Picker
           legend={t("projects:banner.color")}
+          twoRows
           name={`${id}-banner-color`}
           value={project.banner}
           options={PLACE_COLORS.map((key) => ({

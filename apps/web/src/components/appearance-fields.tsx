@@ -25,6 +25,7 @@ export function Picker<Key extends string>({
   value,
   options,
   onChange,
+  twoRows = false,
 }: {
   legend: string;
   /** The name of its radios. */
@@ -32,6 +33,8 @@ export function Picker<Key extends string>({
   value: Key | null;
   options: { key: Key; label: string; look: ReactNode }[];
   onChange: (value: Key | null) => void;
+  /** Eleven options, « Aucune » among them: even rows where one does not hold them. */
+  twoRows?: boolean;
 }) {
   const { t } = useTranslation("projects");
   const none = {
@@ -42,20 +45,32 @@ export function Picker<Key extends string>({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-1">
-        {[none, ...options].map(({ key, label, look }) => (
-          <CutText as="label" key={key ?? ""} className={option} title={label}>
-            <input
-              type="radio"
-              name={name}
-              className={radio}
-              checked={value === key}
-              onChange={() => onChange(key)}
-            />
-            {look}
-            <span className="sr-only">{label}</span>
-          </CutText>
-        ))}
+      {/* A fieldset makes a poor container of its own: the width is read from this block. */}
+      <div className="@container">
+        <div
+          className={cn(
+            "gap-1",
+            // The widths of a row of 6, then of 11, larger on a touch screen. Under 6 (320 px),
+            // rows of 4, 4 and 3: rows of 5 would leave one alone again.
+            twoRows
+              ? "grid grid-cols-[repeat(4,max-content)] pointer-coarse:@min-[17.75rem]:grid-cols-[repeat(6,max-content)] pointer-coarse:@min-[32.75rem]:flex pointer-fine:@min-[11.75rem]:grid-cols-[repeat(6,max-content)] pointer-fine:@min-[21.75rem]:flex"
+              : "flex flex-wrap",
+          )}
+        >
+          {[none, ...options].map(({ key, label, look }) => (
+            <CutText as="label" key={key ?? ""} className={option} title={label}>
+              <input
+                type="radio"
+                name={name}
+                className={radio}
+                checked={value === key}
+                onChange={() => onChange(key)}
+              />
+              {look}
+              <span className="sr-only">{label}</span>
+            </CutText>
+          ))}
+        </div>
       </div>
     </fieldset>
   );
@@ -109,6 +124,7 @@ export function AppearanceFields({
         <div className="flex min-w-0 flex-col gap-4">
           <Picker
             legend={t(`appearance.color.${of}`)}
+            twoRows
             name={`${id}-color`}
             value={color}
             options={PLACE_COLORS.map((key) => ({

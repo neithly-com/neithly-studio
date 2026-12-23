@@ -1,6 +1,7 @@
 import { type BuildDefinition, buildPlans } from "./build";
-import { extensionSchema, slugOf } from "./extension";
+import { engineVersion, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
+import { hookPoint } from "./index";
 import { planSchema, problemsOfPlan } from "./plan";
 
 /**
@@ -62,7 +63,8 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     icon?: string;
     banner?: string;
     docs?: { readme?: string };
-    permissions?: { tables?: string[]; routes?: string[]; env?: string[] };
+    permissions?: { tables?: string[]; routes?: string[]; env?: string[]; hooks?: string[] };
+    engines?: Parameters<typeof toolEngine>[0];
   };
 
   // What presents it on the marketplace: a card and a page.
@@ -133,10 +135,20 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
             ? (["routes", `${operation.method} ${operation.path}`] as const)
             : operation.op === "env"
               ? (["env", operation.name] as const)
-              : [undefined, undefined];
+              : operation.op === "hook"
+                ? (["hooks", operation.at] as const)
+                : [undefined, undefined];
       if (list && !(permissions[list] ?? []).includes(name)) {
         problems.push(
           `extension.json: permissions.${list} does not name ${name}, which ${path} has`,
+        );
+      }
+      // An older tool has no such point: it must not offer the extension.
+      const since = operation.op === "hook" ? hookPoint(operation.at)?.since : undefined;
+      const engine = toolEngine(present.engines);
+      if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
+        problems.push(
+          `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${name}`,
         );
       }
     }

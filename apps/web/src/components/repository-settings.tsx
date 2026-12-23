@@ -23,6 +23,7 @@ import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
+  unlinkRemote,
   createRepository,
   fetchRepository,
   getGetRepositoryQueryKey,
@@ -42,11 +43,18 @@ import type {
   Repository,
   SetRepositoryHostBodyHost,
 } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
 import { Button, buttonVariants } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -92,6 +100,8 @@ export interface RepositoryStart {
   defaultBranch: string;
   url: string;
   token: string;
+  /** Adds the CI of the host of the address. */
+  ci: boolean;
 }
 
 export const NEW_START: RepositoryStart = {
@@ -99,6 +109,7 @@ export const NEW_START: RepositoryStart = {
   defaultBranch: "main",
   url: "",
   token: "",
+  ci: false,
 };
 
 /**
@@ -106,14 +117,62 @@ export const NEW_START: RepositoryStart = {
  * the branch only for a new monorepo. A repository that exists keeps its own: its field is hidden,
  * and what it still holds must not stop the form.
  */
-export function startBody({ start, defaultBranch, url, token }: RepositoryStart) {
+export function startBody({ start, defaultBranch, url, token, ci }: RepositoryStart) {
   return {
     start,
     ...(start === "empty" ? { defaultBranch } : {}),
     ...(url.trim() === "" && start === "empty"
       ? {}
-      : { remote: { url, ...(token.trim() === "" ? {} : { token }) } }),
+      : {
+          remote: {
+            url,
+            ...(token.trim() === "" ? {} : { token }),
+            // A repository that exists has its own CI, or none: nothing is added to it.
+            ...(start === "empty" ? ciOf(url, ci) : {}),
+          },
+        }),
   };
+}
+
+/** The CI asked for, by the host of the address: none for a host the tool writes none for. */
+function ciOf(url: string, ci: boolean) {
+  const host = hostOfAddress(url);
+  return ci && (host === "github" || host === "gitlab") ? { ci: host } : {};
+}
+
+/** The box that adds the CI of the host of the address: not there for another host. */
+export function CiField({
+  url,
+  checked,
+  onChange,
+}: {
+  url: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const { t } = useTranslation("repository");
+  const id = useId();
+  const host = hostOfAddress(url);
+  if (host !== "github" && host !== "gitlab") return null;
+  return (
+    <div className="flex items-start gap-2 border-t pt-3">
+      <Checkbox
+        id={id}
+        checked={checked}
+        aria-describedby={`${id}-hint`}
+        className="mt-0.5"
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={id} className="text-sm font-medium">
+          {t(`ci.${host}.label`)}
+        </label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {t(`ci.${host}.hint`)}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 type StartErrors = Partial<Record<"defaultBranch" | "url" | "token", string>>;
@@ -184,6 +243,7 @@ export function RepositoryStartFields({
       <RemoteFields
         url={value.url}
         token={value.token}
+        ci={empty ? value.ci : undefined}
         errors={errors}
         optional={empty}
         onChange={(remote) => set(remote)}
@@ -202,6 +262,7 @@ export function RepositoryStartFields({
 function RemoteFields({
   url,
   token,
+  ci,
   errors,
   optional,
   tokenOnce = false,
@@ -209,12 +270,14 @@ function RemoteFields({
 }: {
   url: string;
   token: string;
+  /** None for a repository that exists, which gets no CI. */
+  ci?: boolean;
   errors: StartErrors;
   /** The address may stay empty: then the project has no remote. */
   optional: boolean;
   /** The token given once, in a dialog, and never shown again (#546), rather than a field. */
   tokenOnce?: boolean;
-  onChange: (value: { url: string; token: string }) => void;
+  onChange: (value: { url?: string; token?: string; ci?: boolean }) => void;
 }) {
   const { t } = useTranslation(["repository", "projects"]);
   const id = useId();
@@ -241,7 +304,7 @@ function RemoteFields({
           spellCheck={false}
           aria-invalid={errors.url !== undefined}
           aria-describedby={`${id}-url-hint`}
-          onChange={(event) => onChange({ url: event.target.value, token })}
+          onChange={(event) => onChange({ url: event.target.value })}
         />
         <FieldDescription id={`${id}-url-hint`}>
           {optional ? t("remote.urlOptionalHint") : t("remote.urlHint")}
@@ -253,15 +316,20 @@ function RemoteFields({
           given={token !== ""}
           error={errors.token}
           host={hostOfAddress(url)}
-          onGive={(value) => onChange({ url, token: value })}
+          ci={ci}
+          onGive={(value) => onChange({ token: value })}
         />
       ) : (
         <TokenField
           value={token}
           error={errors.token}
           host={hostOfAddress(url)}
-          onChange={(value) => onChange({ url, token: value })}
+          ci={ci}
+          onChange={(value) => onChange({ token: value })}
         />
+      )}
+      {ci !== undefined && (
+        <CiField url={url} checked={ci} onChange={(value) => onChange({ ci: value })} />
       )}
     </div>
   );
@@ -271,12 +339,14 @@ function RemoteFields({
  * The token of a remote to link, given once in a dialog: the form then says only that it is given,
  * never what it is, and it can be given again.
  */
-function TokenOnce({
+export function TokenOnce({
   given,
   error,
   host,
+  ci,
   onGive,
 }: {
+  ci?: boolean | undefined;
   given: boolean;
   error: string | undefined;
   host: RepositoryHost | null;
@@ -306,12 +376,19 @@ function TokenOnce({
           />
           {given ? t("token.given") : t("token.notGiven")}
         </span>
-        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+        {/* Refused, it is what the form gives the focus to. */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-invalid={error !== undefined}
+          onClick={() => setOpen(true)}
+        >
           {given ? t("token.change") : t("token.give")}
         </Button>
       </div>
       <FieldDescription id={`${id}-hint`}>
-        {tokenRights(host)} {t("token.hidden")}
+        {tokenRights(host, ci)} {t("token.hidden")}
       </FieldDescription>
       {error !== undefined && <FieldError errors={[{ message: error }]} />}
       <TokenDialog
@@ -319,6 +396,7 @@ function TokenOnce({
         onOpenChange={setOpen}
         title={t("token.giveTitle")}
         host={host}
+        ci={ci}
         submit={t("token.confirm")}
         onToken={async (token) => {
           onGive(token);
@@ -339,9 +417,11 @@ function TokenDialog({
   title,
   hint,
   host,
+  ci,
   submit,
   onToken,
 }: {
+  ci?: boolean | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -396,7 +476,7 @@ function TokenDialog({
         }}
       >
         <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
-        <TokenField value={token} error={error} host={host} onChange={setToken} />
+        <TokenField value={token} error={error} host={host} ci={ci} onChange={setToken} />
         {hint !== undefined && <p className="text-sm text-muted-foreground">{hint}</p>}
         <FormError message={failure} />
         <DialogActions>
@@ -413,13 +493,15 @@ function TokenDialog({
 }
 
 /** The rights a token needs, at the host it is for (ADR 0029). */
-function tokenRights(host: RepositoryHost | null) {
+function tokenRights(host: RepositoryHost | null, ci = false) {
   switch (host) {
     case "github":
-      return i18n.t("repository:token.rights.github");
+      // GitHub asks a right of its own to write a workflow file.
+      return ci
+        ? i18n.t("repository:token.rights.githubCi")
+        : i18n.t("repository:token.rights.github");
     case "gitlab":
-      // Its merge requests need the scope `api`, which reaches every project of its account: a
-      // project's token keeps it to this one.
+      // `read_api` reads which branches are protected, `write_repository` pushes.
       return i18n.t("repository:token.rights.gitlab");
     case "gitea":
     case "forgejo":
@@ -435,8 +517,10 @@ export function TokenField({
   error,
   label,
   host,
+  ci,
   onChange,
 }: {
+  ci?: boolean | undefined;
   value: string;
   error: string | undefined;
   label?: string;
@@ -460,7 +544,7 @@ export function TokenField({
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldDescription id={`${id}-token-hint`}>
-        {tokenRights(host)} {t("token.hidden")}
+        {tokenRights(host, ci)} {t("token.hidden")}
       </FieldDescription>
       {error !== undefined && <FieldError errors={[{ message: error }]} />}
     </Field>
@@ -905,7 +989,7 @@ function CommitConventionSetting({
 function LinkRemote({ project }: { project: Project }) {
   const { t } = useTranslation("repository");
   const keep = useKeepRepository(project.id);
-  const [remote, setRemote] = useState({ url: "", token: "" });
+  const [remote, setRemote] = useState({ url: "", token: "", ci: false });
   const [errors, setErrors] = useState<StartErrors>({});
   const [failure, setFailure] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -919,6 +1003,7 @@ function LinkRemote({ project }: { project: Project }) {
         const body = {
           url: remote.url,
           ...(remote.token.trim() === "" ? {} : { token: remote.token }),
+          ...ciOf(remote.url, remote.ci),
         };
         const parsed = remoteSchema.safeParse(body);
         if (!parsed.success) {
@@ -943,10 +1028,11 @@ function LinkRemote({ project }: { project: Project }) {
       <RemoteFields
         url={remote.url}
         token={remote.token}
+        ci={remote.ci}
         errors={errors}
         optional={false}
         tokenOnce
-        onChange={setRemote}
+        onChange={(change) => setRemote((current) => ({ ...current, ...change }))}
       />
       <FormError message={failure} />
       <div className="flex justify-end">
@@ -966,6 +1052,7 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
   const [fetchFailure, setFetchFailure] = useState<string>();
   const [replacing, setReplacing] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid gap-x-4 gap-y-2 text-sm @lg/page:grid-cols-[auto_1fr]">
@@ -979,12 +1066,7 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
             <>
               {remote.host.chosen
                 ? t("remote.hostChosen", { host: HOST_NAMES[remote.host.kind] })
-                : t("remote.hostRecognised", { host: HOST_NAMES[remote.host.kind] })}{" "}
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {remote.host.kind === "git"
-                  ? t("remote.heldByTool")
-                  : t("remote.heldByHost", { host: HOST_NAMES[remote.host.kind] })}
-              </span>
+                : t("remote.hostRecognised", { host: HOST_NAMES[remote.host.kind] })}
             </>
           )}
         </dd>
@@ -1042,6 +1124,15 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
               {t("remote.correctHost")}
             </Button>
           )}
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setUnlinking(true)}
+          >
+            {t("remote.unlink")}
+          </Button>
         </div>
       </WritersOnly>
       <FormError message={fetchFailure} />
@@ -1055,6 +1146,19 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
           }}
         />
       )}
+      <UnlinkDialog
+        open={unlinking}
+        onOpenChange={setUnlinking}
+        address={remote.url}
+        onUnlink={async () => {
+          try {
+            keep(await unlinkRemote(project.id));
+            return undefined;
+          } catch (failed) {
+            return repositoryRefusal(failed);
+          }
+        }}
+      />
       <TokenDialog
         open={replacing}
         onOpenChange={setReplacing}
@@ -1072,6 +1176,61 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
         }}
       />
     </div>
+  );
+}
+
+/** « Délier le dépôt », asked once: the address and the token go, the code stays. */
+function UnlinkDialog({
+  open,
+  onOpenChange,
+  address,
+  onUnlink,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  address: string;
+  /** Answers why it is refused, or nothing once done. */
+  onUnlink: () => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation(["repository", "common"]);
+  const [failure, setFailure] = useState<string>();
+  const [sending, setSending] = useState(false);
+  return (
+    <DialogShell
+      alert
+      open={open}
+      onOpenChange={(next) => {
+        if (sending) return;
+        setFailure(undefined);
+        onOpenChange(next);
+      }}
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
+    >
+      <ConfirmHeading title={t("remote.unlinkTitle")} target={address} />
+      <Consequences>
+        <Consequence tone="kept">{t("remote.unlinkKept")}</Consequence>
+      </Consequences>
+      <FormError message={failure} />
+      <ConfirmActions>
+        <Dialog.Close render={<Button type="button" variant="ghost" />} disabled={sending}>
+          {t("common:actions.cancel")}
+        </Dialog.Close>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={sending}
+          onClick={async () => {
+            setSending(true);
+            const refused = await onUnlink();
+            setSending(false);
+            setFailure(refused);
+            if (refused === undefined) onOpenChange(false);
+          }}
+        >
+          {t("remote.unlinkConfirm")}
+        </Button>
+      </ConfirmActions>
+    </DialogShell>
   );
 }
 

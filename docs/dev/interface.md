@@ -24,7 +24,8 @@ forms; this guide says how they look and respond.
 - Above a list, every control is 30 px tall (the default size: search, chips, views, actions), in
   every list and toolbar of a list, and the title and the icons sit on the same middle line as the
   controls beside them. 24 px is only for the controls inside the rows and the header of a dense
-  table. There is no third height.
+  table. There is no third height. A page title is a line of 30 px with a mouse, controls beside it
+  or not, so that it does not move from one page to the next.
 - An extensions list with nothing in it, or a catalogue that does not answer, says it with
   `StateBlock` (`components/load-state.tsx`): an icon, a title, one sentence and the ways out. A
   server of someone else that does not answer is not the viewer's mistake: grey, not red.
@@ -37,6 +38,9 @@ forms; this guide says how they look and respond.
   are four states, each with one word and one icon wherever it is said (badge, cell, card):
   deploying, offline, unreadable, no application. A page never writes its own sentence for them.
   "Try again" only where it can change something (offline).
+- An environment that answers but whose code declares no workflow is not an outage: the Workflows,
+  Flow, Events and Runs pages say in their middle what the page needs and where the first workflow is
+  made (`NoWorkflowState`, `components/no-workflow-state.tsx`).
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
   is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
   extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.

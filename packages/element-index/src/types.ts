@@ -895,6 +895,8 @@ export interface IndexedFile {
   flows?: CodeFlow[];
   /** A controller's routes, in the order Nest registers them; none in another file. */
   routes?: IndexedRoute[];
+  /** A controller of the file writes a path as code: not all its routes are in `routes`. */
+  unreadRoute?: boolean;
   /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
   nodeFunctions?: NodeFunction[];
   modules: IndexedModule[];

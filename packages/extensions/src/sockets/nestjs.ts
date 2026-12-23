@@ -31,6 +31,11 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       imports.push(`import ${name} from "${moduleOf(slug, provider.file)}";`);
       return name;
     });
+    const hooks = (locked.hooks ?? []).map((hook) => {
+      const name = local();
+      imports.push(`import ${name} from "${moduleOf(slug, hook.file)}";`);
+      return name;
+    });
     const functions: string[] = [];
     const nodes = locked.nodes.map((node) => {
       const name = local();
@@ -56,6 +61,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         `    routes: [${routes.join(", ")}],`,
         `    providers: [${providers.join(", ")}],`,
         ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
+        ...(hooks.length > 0 ? [`    hooks: [${hooks.join(", ")}],`] : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
         "  },",
       ].join("\n"),

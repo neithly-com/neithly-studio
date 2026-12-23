@@ -5,7 +5,7 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk`: `defineExtension` (`extension.ts`, the only file required), `setting`,
   `target`, and one `define…()` per contribution, each in a file found by its suffix:
   `defineRoute` (`*.route.ts`), `defineProvider` (`*.provider.ts`), `defineNode` (`*.node.ts`),
-  `defineTable` (`*.table.ts`). Any other file is free code.
+  `defineTable` (`*.table.ts`), `defineHook` (`*.hook.ts`). Any other file is free code.
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
@@ -76,9 +76,60 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
 `engines.neithly-studio` the first version of the tool that has it.
 
+## Hooking into the application
+
+What no other contribution reaches goes through a hook point of the application, by its name and its
+version (ADR 0076):
+
+- `api.request@1` calls a function before each request, to a route of the application or of an
+  extension. It answers in place of the route, or gives nothing and lets the request go on.
+- `nestjs.imports@1` imports a NestJS module, whose guards, interceptors, middleware and start-up
+  code then work for the whole application. Prefer `api.request@1` when it is enough: it says what
+  the extension does, and knows no framework.
+
+```ts
+// src/maintenance.hook.ts
+import { defineHook } from "@repo/extension-sdk";
+
+export default defineHook({
+  at: "api.request@1",
+  run: ({ method }, { env }) =>
+    env.MAINTENANCE_ON === "true" && method !== "GET"
+      ? { status: 503, body: { message: "Back in a moment" } }
+      : undefined,
+});
+```
+
+```ts
+// src/audit.hook.ts
+import { defineHook } from "@repo/extension-sdk";
+
+import { AuditModule } from "./audit.module";
+
+export default defineHook({ at: "nestjs.imports@1", module: AuditModule });
+```
+
+- `at` is written as a string: `neithly-studio extension build` reads it without running the file.
+- Extensions at one point come in the order of their keys (`owner--name`); `order: "first"` or
+  `"last"` puts one before or after the others.
+- The manifest names the point in `permissions.hooks`, and asks in `engines["neithly-studio"]` for a version of
+  the tool that has it: `neithly-studio extension check` says which.
+- A function at `api.request@1` is given the method, the path, the headers and the address of the
+  caller, not the body, and the same `env`, `settings` and `services` as a route. When it throws, the
+  request gets a 500 and the log names the extension.
+- The path is the one the application finds the route by, without a slash at its end. Its case is that
+  of the client, and a route answers whatever the case: compare it with `path.toLowerCase()`, or
+  `/Orders` passes a hook that guards `/orders`.
+- It never sees what the tool needs: the admin API (`/admin/v1`) and `GET /health`. While an extension
+  is at this point, no other route of the application answers under `/admin/v1`. Nor does it see the
+  documentation of the API (`/docs`, `/docs-json`), which is served before any of this.
+- A module at `nestjs.imports@1` may import `@nestjs/common` and `@nestjs/core`, which the project gives it. It is not
+  given the settings nor the services of a route: it reads its variables in `process.env`, and
+  `include` picks another file by setting.
+
 ## Testing an extension
 
-`@repo/extension-sdk/testing` calls a route or a provider as an application would, with no server:
+`@repo/extension-sdk/testing` calls a route, a provider or a hook at `api.request@1` (`callHook`) as an application would, with no server:
 its input validated, its access asked, its middleware and rate limit run, with the variables, the
 settings and the services the test gives.
 

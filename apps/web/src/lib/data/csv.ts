@@ -2,7 +2,7 @@
 // (V3-fichier-ordinaire): a field may be quoted, and then holds the delimiter, line breaks and
 // doubled quotes. Nothing here writes CSV: the source stays the file's text.
 
-const DELIMITERS = [",", ";", "\t"] as const;
+export const DELIMITERS = [",", ";", "\t"] as const;
 
 /**
  * The delimiter of a CSV text: the one its first line holds most, outside quotes; a comma when
@@ -29,7 +29,20 @@ export function delimiterOf(text: string) {
  * reads it.
  */
 export function parseCsv(text: string, delimiter = delimiterOf(text)): string[][] {
+  return readCsv(text, delimiter).rows;
+}
+
+/**
+ * `parseCsv`, and where a quote was left open, if one was: the number of the row it opens in,
+ * from 1, counting the lines with nothing on them out. A file is shown as a spreadsheet reads it;
+ * what is added to a table is refused instead (G35).
+ */
+export function readCsv(
+  text: string,
+  delimiter = delimiterOf(text),
+): { rows: string[][]; unclosed?: number } {
   const rows: string[][] = [];
+  let opened = 0;
   let row: string[] = [];
   let field = "";
   let quoted = false;
@@ -51,6 +64,7 @@ export function parseCsv(text: string, delimiter = delimiterOf(text)): string[][
       } else quoted = false;
     } else if (char === '"') {
       quoted = true;
+      opened = rows.length + 1;
       started = true;
     } else if (char === delimiter) {
       row.push(field);
@@ -65,6 +79,7 @@ export function parseCsv(text: string, delimiter = delimiterOf(text)): string[][
       started = true;
     }
   }
+  const unclosed = quoted ? opened : undefined;
   endRow();
-  return rows;
+  return unclosed === undefined ? { rows } : { rows, unclosed };
 }

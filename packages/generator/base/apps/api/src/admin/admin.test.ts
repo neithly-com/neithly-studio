@@ -74,13 +74,26 @@ class QuoteWorkflow implements WorkflowRun<object, number> {
   }
 }
 
+/** Started by the clock: the admin API must say when, or the console shows a schedule with no time. */
+@Workflow({
+  slug: "admin-probe-nightly",
+  name: "Nightly",
+  trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+  input: z.object({}),
+})
+class NightlyWorkflow implements WorkflowRun<object, number> {
+  async run() {
+    return 1;
+  }
+}
+
 /**
  * Named as the root module of an app: the workflows it declares are filed in no module. A class of
  * its own, beside the real one, which declares no workflow.
  */
 @Module({
   imports: [WorkflowsModule.forFeature({ events: [pinged, charge, charged] })],
-  providers: [ShipWorkflow, ChargeWorkflow],
+  providers: [ShipWorkflow, ChargeWorkflow, NightlyWorkflow],
 })
 class AppModule {}
 
@@ -181,6 +194,18 @@ describe("the admin API", () => {
         },
       ],
     });
+    // The response schema keeps the schedule and the time zone: a scheduled workflow said the
+    // same through the API as in the description of the app.
+    expect(body.workflows).toContainEqual(
+      expect.objectContaining({
+        slug: "admin-probe-nightly",
+        versions: [
+          expect.objectContaining({
+            trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+          }),
+        ],
+      }),
+    );
     expect(body.events).toContainEqual({ name: charged.name, label: null });
     // Names, never what an input or an event holds.
     expect(JSON.stringify(body)).not.toMatch(/"(?:input|schema|payload|order)"/);
@@ -262,12 +287,14 @@ describe("the admin API", () => {
   it("says its revision, what it adds, its limits and the clock of Postgres", async () => {
     const { body } = await get("/admin/v1/meta").expect(200);
 
-    // `people` apart: listed only where someone signs in to the APIs.
-    const features = body.features.filter((name: string) => name !== "people");
+    // These apart: listed only where someone signs in to the APIs.
+    const features = body.features.filter(
+      (name: string) => name !== "people" && name !== "test.as",
+    );
     expect({ ...body, features }).toEqual({
       api: "admin",
       version: 1,
-      revision: 26,
+      revision: 27,
       features: [
         "meta",
         "workflows.counts",

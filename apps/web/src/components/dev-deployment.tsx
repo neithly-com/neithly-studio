@@ -177,6 +177,7 @@ export function DevDeployment({
   );
   const checksFailed = checks?.status === "failed" ? checks : undefined;
   const checksStep = checksFailed?.steps.find((step) => step.status === "failed");
+  const checksCause = checksStep ? failureCause(checksStep.output) : null;
 
   const failedStep = job?.steps.find((step) => step.status === "failed");
   const runningStep = job?.steps.find((step) => step.status === "running");
@@ -283,6 +284,8 @@ export function DevDeployment({
             </div>
           )}
 
+          {checksCause !== null && deployed !== null && <Cause line={checksCause} />}
+
           {job !== null && held && (
             <div className="flex items-start gap-2">
               <JobStatusIcon state="held" className="mt-0.5" />
@@ -379,11 +382,7 @@ export function DevDeployment({
             </div>
           )}
 
-          {cause !== null && !held && (
-            <p className="rounded-lg border bg-muted/40 px-2.5 py-2 font-mono text-xs wrap-anywhere text-status-failed">
-              {cause}
-            </p>
-          )}
+          {cause !== null && !held && <Cause line={cause} />}
 
           {state.applications.length === 0 ? (
             <p className="text-muted-foreground">{t("dev.noApi")}</p>
@@ -432,5 +431,14 @@ export function DevDeployment({
       )}
       {failure !== undefined && <p className="text-destructive">{failure}</p>}
     </section>
+  );
+}
+
+/** The line of a failed step that says why, under the message of its failure. */
+function Cause({ line }: { line: string }) {
+  return (
+    <p className="rounded-lg border bg-muted/40 px-2.5 py-2 font-mono text-xs wrap-anywhere text-status-failed">
+      {line}
+    </p>
   );
 }

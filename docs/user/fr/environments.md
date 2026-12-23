@@ -29,7 +29,8 @@ page donne le commit déployé, l'état de chaque application et ses journaux. Q
 code précédent continue de tourner.
 
 Quand un déploiement de Dev échoue, sa carte montre sous le message la ligne d'erreur de l'étape en
-échec, quand le journal en a une. **Voir le détail** ouvre le journal entier.
+échec, quand le journal en a une. **Voir le détail** ouvre le journal entier. Elle fait de même quand
+le commit que Dev fait tourner a échoué à ses vérifications.
 
 Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.

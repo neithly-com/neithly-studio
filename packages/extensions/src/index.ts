@@ -78,12 +78,19 @@ export type AppKind = {
  * A place of an application, or of the project, where an extension plugs in (ADR 0076): its name
  * and version, `api.routes@1`, and the operation of a plan that reaches it. What an extension relies
  * on there may gain an option; anything that could break one takes the next version, beside this.
+ * The console says what each one for `hook` lets an extension do (`add-module-dialog.tsx`).
  */
 export type HookPoint = {
   id: `${string}@${number}`;
-  operation: "route" | "provider" | "node" | "table";
+  operation: "route" | "provider" | "node" | "table" | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
+  /** The first version of the tool that has it: what an extension that needs it asks for. */
+  since?: string;
+  /** What a file that hooks into it imports from the framework, in the catalog of the project. */
+  dependencies?: readonly string[];
+  /** The TypeScript configuration of the project those files need, such as for their decorators. */
+  tsconfig?: string;
 };
 
 /**
@@ -136,6 +143,18 @@ const nestjs: AppKind = {
     { id: "api.routes@1", operation: "route" },
     { id: "api.auth@1", operation: "provider", provider: "auth" },
     { id: "workflow.nodes@1", operation: "node" },
+    {
+      id: "nestjs.imports@1",
+      operation: "hook",
+      since: "2026.12.23",
+      dependencies: ["@nestjs/common", "@nestjs/core"],
+      tsconfig: "@repo/tsconfig/nest.json",
+    },
+    {
+      id: "api.request@1",
+      operation: "hook",
+      since: "2026.12.23",
+    },
   ],
 };
 
@@ -156,6 +175,12 @@ export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
 export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
   { id: "db.tables@1", operation: "table" },
 ];
+
+/** The hook point of this name, whatever declares it. */
+export const hookPoint = (id: string): HookPoint | undefined =>
+  [...PROJECT_HOOK_POINTS, ...APP_KINDS.flatMap((kind) => kind.hookPoints ?? [])].find(
+    (point) => point.id === id,
+  );
 
 /** The dependencies a `package.json`, parsed, lists: those of development too. */
 export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {

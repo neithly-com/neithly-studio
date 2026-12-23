@@ -145,6 +145,15 @@
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
     "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, on a new branch from {{branch}}.",
+    "hooks": "Plugs into:",
+    "hookDetails": "{{hook}} ({{details}})",
+    "hookAfter": "after {{names}}",
+    "hookBefore": "before {{names}}",
+    "hookPoints": {
+      "nestjsModule": "NestJS module",
+      "nestjsModuleNote": "can change anything in the API",
+      "apiRequest": "every request of the API"
+    },
     "tables": "Tables:",
     "routes": "Routes:",
     "env": "Variables:",
@@ -244,8 +253,9 @@
       "noneOffered": "No version of this extension can be installed by this version of the tool.",
       "newerNeedsTool": "Version {{latest}} needs a newer tool: {{offered}} is the one this tool installs.",
       "asks": "What it asks for",
-      "asksNothing": "It declares no table, route, variable or address.",
+      "asksNothing": "It declares no hook point, table, route, variable or address.",
       "permissions": {
+        "hooks": "Hook point",
         "tables": "Table",
         "routes": "Route",
         "env": "Variable",

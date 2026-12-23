@@ -116,6 +116,27 @@ describe("the first level of checking an extension", () => {
     ]);
   });
 
+  it("asks an extension with a hook to say its point, and the version of the tool that has it", () => {
+    const files = withPlans({
+      ...sources,
+      "src/audit.hook.ts": `export default defineHook({ at: "nestjs.imports@1", module: Audit });\n`,
+    });
+    const problems = (more: object) =>
+      checkExtension({ manifest: { ...manifest, ...more }, definition, files, images });
+    const permissions = { ...manifest.permissions, hooks: ["nestjs.imports@1"] };
+    expect(problems({ permissions, engines: { nocode: ">=2026.12.23" } })).toEqual([]); // OLD_ key
+    expect(problems({ engines: { "neithly-studio": ">=2027.01.04" } })).toEqual([
+      "extension.json: permissions.hooks does not name nestjs.imports@1, which plans/shout=false.json has",
+      "extension.json: permissions.hooks does not name nestjs.imports@1, which plans/shout=true.json has",
+    ]);
+    const tooOld =
+      'extension.json: engines["neithly-studio"] has to be >=2026.12.23 or later, the first version with nestjs.imports@1';
+    expect(problems({ permissions })).toEqual([tooOld]);
+    expect(problems({ permissions, engines: { "neithly-studio": ">=2026.12.20" } })).toEqual([
+      tooOld,
+    ]);
+  });
+
   it("refuses a manifest that is not one, and a module without extension.ts", () => {
     expect(checkExtension({ manifest: undefined, files: {}, images: {} })).toEqual([
       "extension.json is missing, or is not JSON",

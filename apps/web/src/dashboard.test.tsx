@@ -256,6 +256,9 @@ describe("the dashboard of an environment", () => {
     const band = screen.getByRole("region", { name: "Santé" });
 
     await expect.element(band.getByText("1 sur 2 répondent")).toBeVisible();
+    // Its title on a line of 30 px: it stays put from page to page.
+    const title = screen.getByRole("heading", { name: "Tableau de bord", level: 1 }).element();
+    expect(title.getBoundingClientRect().height).toBeCloseTo(30, 0);
     await expect.element(band.getByText("2 en 24 h")).toBeVisible();
     await expect.element(band.getByText("1 run en retard")).toBeVisible();
     await expect.element(band.getByText("send-invoice")).toBeVisible();

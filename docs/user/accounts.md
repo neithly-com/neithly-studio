@@ -15,7 +15,7 @@ as the tool is up, and after updating a tool that had no accounts yet.
 
 An admin opens **People** in the sidebar. Each person has a role:
 
-- **Admin** sees every project, creates them, and manages the people. At least one admin always remains.
+- **Admin** sees every project, creates them, and manages the people. At least one admin who can sign in always remains.
 - **Developer** edits the code, deploys and acts on the runs of their projects.
 - **Reader** reads their projects and changes nothing: the pages show all they hold, marked **Read only** at
   the top, without the buttons that write.
@@ -48,7 +48,7 @@ Other things an admin does to someone else, from the **…** of their row in **P
   in the projects stays.
 
 **Activity**, at the bottom of the page, lists the sign-ins and sensitive changes of every account (password, address, role,
-passkeys, GitHub, devices signed out), kept for 180 days.
+projects, passkeys, GitHub, devices signed out), kept for 180 days.
 
 A new password must be 8 characters at least, not one that everybody tries first (`password123`,
 `12345678`…), and not made of the person's name or email address.

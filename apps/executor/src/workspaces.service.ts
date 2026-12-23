@@ -79,6 +79,7 @@ import {
   type RemoteAuth,
   Repository,
   type Change,
+  type CommitInput,
   type ResolutionInput,
   type ToolAddition,
   type ToolCodeInput,
@@ -745,11 +746,46 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         checkout: () => this.checkout(projectId, job, work, drafts?.changes),
         install: (live) =>
           this.install(projectId, work, live, resolves ? ["--no-frozen-lockfile"] : []),
-        checks: (live) =>
-          this.pnpm(projectId, work, this.env.CHECK_ARGS.split(/\s+/).filter(Boolean), {}, live),
+        checks: (live) => this.check(projectId, work, live),
       }),
     );
     return job;
+  }
+
+  /**
+   * The checks of a folder: the format first, as the project's CI has it, then `CHECK_ARGS`. Both
+   * run, so that a badly formatted file does not hide a type error and the other way round. A
+   * project with no `format:check` script (one written by hand) has no format check: it is the
+   * CI of the project that tells, so the tool never asks more than that CI does.
+   */
+  private async check(projectId: string, work: string, live: Live) {
+    const format = await this.hasScript(work, "format:check");
+    const formatted = format ? await this.pnpm(projectId, work, ["format:check"], {}, live) : null;
+    const checked = await this.pnpm(
+      projectId,
+      work,
+      this.env.CHECK_ARGS.split(/\s+/).filter(Boolean),
+      {},
+      live,
+    );
+    if (!formatted) return checked;
+    // The format's exit code wins when both fail: the first thing the CI of the project says.
+    return {
+      exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
+      output: tail(`${formatted.output}\n${checked.output}`),
+    };
+  }
+
+  /** Whether the root `package.json` of a folder has this script. */
+  private async hasScript(work: string, name: string) {
+    try {
+      const manifest = JSON.parse(await readText(join(work, "package.json"), "utf8")) as {
+        scripts?: Record<string, unknown>;
+      };
+      return typeof manifest.scripts?.[name] === "string";
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -2868,7 +2904,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * Links a remote to a project that had none: the remote must be empty, and gets every branch. It
    * is the project's once it has them, as a page may read the project meanwhile.
    */
-  async linkRemote(projectId: string, remote: RemoteInput) {
+  async linkRemote(
+    projectId: string,
+    remote: RemoteInput & {
+      commit?: Pick<CommitInput, "message" | "author" | "changes"> | undefined;
+    },
+  ) {
     const url = this.remoteUrl(remote.url);
     return this.locks.run(projectId, async () => {
       const { repository } = await this.repository(projectId);
@@ -2879,8 +2920,30 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       if (!(await repository.remoteIsEmpty(url, auth))) {
         throw new Conflict("The remote repository is not empty", "remote_not_empty");
       }
-      await repository.pushAll(url, auth);
+      let added: { branch: string; commit: string; parent: string | null } | undefined;
+      if (remote.commit) {
+        const branch = await repository.defaultBranch();
+        const parent = await repository.head(branch);
+        added = await repository.commit({ ...remote.commit, branch, parent });
+      }
+      try {
+        await repository.pushAll(url, auth);
+      } catch (error) {
+        // Refused: the commit would stay, and be refused again with the box unticked.
+        if (added) await repository.takeBack(added);
+        throw error;
+      }
       await repository.setRemote(url);
+      return this.summary(repository);
+    });
+  }
+
+  /** Unlinks the remote: the branches stay as they are here, and nothing changes there. */
+  async unlinkRemote(projectId: string) {
+    return this.locks.run(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      // Gone already is done: the API may ask again after an answer it did not get.
+      if ((await repository.remoteUrl()) !== null) await repository.removeRemote();
       return this.summary(repository);
     });
   }

@@ -330,6 +330,111 @@ describe("a new workflow", () => {
     await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
   });
 
+  it("makes the API of a project with no application in the same gesture, its route behind the key", async () => {
+    // A minimal project (ADR 0025): neither database nor engine yet.
+    for (const path of ["packages/db/package.json", "packages/workflow/package.json"]) {
+      delete files[path];
+      onTestFinished(() => {
+        files[path] = "{}";
+      });
+    }
+    const asked: unknown[] = [];
+    const save = (path: string, content: string) =>
+      drafts.set(path, { content, base: HEAD, baseSha: null });
+    worker.use(
+      getListProjectsMockHandler({ projects: [{ ...project, applications: [] }] }),
+      http.post("*/projects/:projectId/applications", async ({ request }) => {
+        asked.push(await request.json());
+        save(
+          APP_MODULE,
+          files[APP_MODULE]!.replaceAll(/.*Orders.*\n/g, "").replace(", OrdersModule", ""),
+        );
+        save("apps/api/src/apps/api-key.guard.ts", "export const ForKey = () => null;\n");
+        return HttpResponse.json(
+          { application: project.applications[0], files: [APP_MODULE] },
+          { status: 201 },
+        );
+      }),
+      http.post("*/projects/:projectId/repository/pieces", async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json({ files: [] });
+      }),
+    );
+    const dialog = await fromRoot((path) => (path === "" ? [] : 404));
+
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Nom de l'API" }), SOON)
+      .toHaveValue("API");
+    await expect
+      .element(dialog.getByRole("note"))
+      .toMatchTextContent(/une API, la base de données et le moteur/);
+    await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.poll(() => batches.length, SOON).toBe(1);
+    expect(asked).toEqual([
+      { name: "API", slug: "api", type: "api", kind: "nestjs", port: 3000, branch: "main" },
+      { branch: "main", piece: "engine" },
+    ]);
+    const written = new Map(batches[0]!.map((draft) => [draft.path, draft.content]));
+    expect([...written.keys()].toSorted()).toContain("apps/api/src/ping.workflow.ts");
+    expect([...written.values()].join()).toContain("ForKey");
+  });
+
+  it("keeps the route behind the key when tried again after the pieces could not be added", async () => {
+    // A minimal project (ADR 0025): neither database nor engine yet.
+    for (const path of ["packages/db/package.json", "packages/workflow/package.json"]) {
+      delete files[path];
+      onTestFinished(() => {
+        files[path] = "{}";
+      });
+    }
+    const asked: unknown[] = [];
+    const save = (path: string, content: string) =>
+      drafts.set(path, { content, base: HEAD, baseSha: null });
+    worker.use(
+      // The API is in the project once made, as the list read again says.
+      getListProjectsMockHandler(() => ({
+        projects: [asked.length === 0 ? { ...project, applications: [] } : project],
+      })),
+      http.post("*/projects/:projectId/applications", async ({ request }) => {
+        asked.push(await request.json());
+        save(
+          APP_MODULE,
+          files[APP_MODULE]!.replaceAll(/.*Orders.*\n/g, "").replace(", OrdersModule", ""),
+        );
+        save("apps/api/src/apps/api-key.guard.ts", "export const ForKey = () => null;\n");
+        return HttpResponse.json(
+          { application: project.applications[0], files: [APP_MODULE] },
+          { status: 201 },
+        );
+      }),
+      http.post("*/projects/:projectId/repository/pieces", async ({ request }) => {
+        asked.push(await request.json());
+        if (asked.length === 2) return HttpResponse.json({ message: "busy" }, { status: 500 });
+        return HttpResponse.json({ files: [] });
+      }),
+    );
+    // Once the API is made, the branch has it.
+    const dialog = await fromRoot((path) =>
+      asked.length === 0 ? (path === "" ? [] : 404) : (trees[path] ?? []),
+    );
+
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Nom de l'API" }), SOON)
+      .toHaveValue("API");
+    await expect
+      .element(dialog.getByRole("note"))
+      .toMatchTextContent(/une API, la base de données et le moteur/);
+    await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect.element(dialog.getByRole("alert"), SOON).toBeVisible();
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.poll(() => batches.length, SOON).toBe(1);
+    expect(batches[0]!.map((draft) => draft.content).join()).toContain("@ForKey()");
+  });
+
   it("says, from the root, that the applications could not be read", async () => {
     const dialog = await fromRoot((path) => (path.startsWith("apps") ? 503 : (trees[path] ?? [])));
 

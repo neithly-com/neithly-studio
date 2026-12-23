@@ -106,6 +106,8 @@ export const ADMIN_FEATURES = [
   // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
   // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
   "people",
+  // Revision 27: the test mode calls a route as one of these people (`as`), listed as `people` is.
+  "test.as",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -383,6 +385,8 @@ export const adminStepSchema = adminStepSummarySchema.extend({
   event: z.string().nullable(),
   match: value,
   matchedOccurrenceId: z.uuid().nullable(),
+  /** A sleep or a wait the test mode cut short: when it was to wake. Absent before the column. */
+  plannedWakeAt: instant.optional(),
 });
 
 /** Revision 1: how the engine is doing. */

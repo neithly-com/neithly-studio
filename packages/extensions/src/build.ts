@@ -1,6 +1,6 @@
 import { matchesGlob } from "node:path";
 
-import { type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -83,6 +83,25 @@ function given(text: string, key: string) {
   return new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(text)?.[1];
 }
 
+/**
+ * What the object given to `call` says itself: neither what is written before it, nor what its
+ * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
+ */
+function ownKeys(text: string, call: string) {
+  const tokens =
+    /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[^]/g;
+  let depth = 0;
+  let own = "";
+  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(tokens)) {
+    if (/^[)\]}]$/.test(token)) depth -= 1;
+    // Inside the parenthesis of the call, then the brace of its object.
+    if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
+    if (/^[([{]$/.test(token)) depth += 1;
+    if (depth === 0 && own !== "") break;
+  }
+  return own;
+}
+
 /** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
 const tableName = (text: string) =>
   /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
@@ -151,6 +170,21 @@ export function buildPlans(
         problems.push(`${file}: its method and its path are not written as strings`);
       } else {
         operations.push({ op: "route", method: method as "GET", path, file });
+      }
+    }
+    for (const file of of(".hook.ts")) {
+      const text = ownKeys(files[file]!, "defineHook(");
+      const at = given(text, "at");
+      const order = given(text, "order");
+      if (at === undefined || !HOOK_POINT.test(at)) {
+        problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);
+      } else {
+        operations.push({
+          op: "hook",
+          at,
+          file,
+          ...(order === "first" || order === "last" ? { order } : {}),
+        });
       }
     }
     return {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
+import { HOOK_POINT } from "./plan";
 
 /**
  * An extension (ADR 0036, 0051): a folder whose `extension.json` says its kind, then what that kind
@@ -216,6 +217,8 @@ const common = {
       routes: z.array(z.string().regex(/^(GET|POST|PUT|PATCH|DELETE) \/\S*$/)).optional(),
       env: z.array(z.string().regex(ENV_NAME)).optional(),
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
+      /** The hook points it plugs into, by name (ADR 0076). */
+      hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
     })
     .optional(),
 };

@@ -64,6 +64,8 @@ export const remoteSchema = z.object({
   url: remoteUrlSchema,
   /** None for a public repository read without a token (it cannot be pushed to). */
   token: repositoryTokenSchema.optional(),
+  /** The CI to add to the code pushed to this empty remote. */
+  ci: z.enum(["github", "gitlab"]).optional(),
 });
 
 /**
@@ -409,6 +411,8 @@ export const REPOSITORY_PROBLEMS = [
   "up_to_date",
   /** The remote refused a push: a protected branch, a hook. */
   "remote_refused",
+  /** The token may not write the workflow files of GitHub Actions. */
+  "remote_workflows",
   /** The migration of the last change of the tables of the source is being written: wait for it. */
   "migration_writing",
   /** It could not be written, and the target is the branch of a protected environment. */

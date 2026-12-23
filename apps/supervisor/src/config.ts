@@ -44,7 +44,7 @@ export const DATABASE = { name: "neithly_studio", role: "app_rw" };
 /** The Valkey user of the API. */
 export const VALKEY_USER = "neithly_studio";
 
-/** The names an instance made before the rename to Neithly Studio holds (ADR 0079). */
+/** The names an instance made before the rename to Neithly Studio holds (ADR 0081). */
 export const OLD_DATABASE_NAME = "nocode";
 export const OLD_VALKEY_USER = "nocode";
 export const OLD_EXECUTOR_ROLE = "nocode_executor";
@@ -91,7 +91,7 @@ export function bootstrapSql(secrets: Secrets) {
   return `\\set ON_ERROR_STOP on
 \\set password '${secrets.appRwPassword}'
 \\set executor_password '${secrets.executorDatabasePassword}'
--- Before the rename (ADR 0079): the database and the executor's role take their new name with
+-- Before the rename (ADR 0081): the database and the executor's role take their new name with
 -- all they hold. Nothing is connected yet.
 -- An empty database that takes no connection holds the old name: an earlier version started again
 -- on this volume (the updater does it when the new one is not healthy) then fails, instead of

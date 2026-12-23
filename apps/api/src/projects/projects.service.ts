@@ -3,6 +3,7 @@ import { randomUUIDv7 } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import {
   applicationsTable,
+  accountsTable,
   type Db,
   deploymentsTable,
   environmentsTable,
@@ -222,7 +223,7 @@ export class ProjectsService {
   /** The projects, with their applications and environments: all of them, or those of `ids`. */
   private async read(ids?: string[]): Promise<Project[]> {
     const of = (column: Column) => (ids === undefined ? undefined : inArray(column, ids));
-    const [projects, applications, environments, deployments, images] = await Promise.all([
+    const [projects, applications, environments, deployments, images, openers] = await Promise.all([
       this.db
         .select()
         .from(projectsTable)
@@ -260,7 +261,14 @@ export class ProjectsService {
         })
         .from(projectImagesTable)
         .where(of(projectImagesTable.projectId)),
+      // The names of those who opened them last: the name alone, nothing else of an account.
+      this.db
+        .select({ projectId: projectsTable.id, id: accountsTable.id, name: accountsTable.name })
+        .from(projectsTable)
+        .innerJoin(accountsTable, eq(accountsTable.id, projectsTable.openedBy))
+        .where(of(projectsTable.id)),
     ]);
+    const openerOf = new Map(openers.map(({ projectId, id, name }) => [projectId, { id, name }]));
     const imagesOf = Map.groupBy(images, (row) => row.projectId);
     const imageAt = (id: string, kind: ProjectImageKind) =>
       imagesOf
@@ -283,6 +291,10 @@ export class ProjectsService {
       bannerImageAt: imageAt(project.id, "banner"),
       iconImageAt: imageAt(project.id, "icon"),
       createdAt: project.createdAt.toISOString(),
+      lastOpened: project.openedAt && {
+        at: project.openedAt.toISOString(),
+        by: openerOf.get(project.id) ?? null,
+      },
       applications: (applicationsOf.get(project.id) ?? []).map(applicationOf),
       environments: (environmentsOf.get(project.id) ?? [])
         .toSorted((one, other) => rankOf(one) - rankOf(other))
@@ -335,6 +347,16 @@ export class ProjectsService {
   /** Those someone reaches (ADR 0066): all of them for an admin. */
   list(reach?: Reach): Promise<Project[]> {
     return this.read(reach && [...reach]);
+  }
+
+  /** Keeps who opened a project last; `by` is undefined while the tool has no account. */
+  async recordOpened(projectId: string, by: string | undefined) {
+    const updated = await this.db
+      .update(projectsTable)
+      .set({ openedAt: sql`now()`, openedBy: by ?? null })
+      .where(eq(projectsTable.id, projectId))
+      .returning({ id: projectsTable.id });
+    if (updated.length === 0) throw refuse.notFound("no_such_project", "No such project");
   }
 
   /**

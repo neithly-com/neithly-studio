@@ -46,13 +46,23 @@ const lockedExtension = z.object({
   routes: z.array(z.object({ method: z.string(), path: z.string(), file: z.string() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string(), file: z.string() })),
   nodes: z.array(z.object({ file: z.string(), category: z.string() })),
+  /** What it plugs into the hook points of its applications (ADR 0076); absent when nothing. */
+  hooks: z
+    .array(
+      z.object({ at: z.string(), file: z.string(), order: z.enum(["first", "last"]).optional() }),
+    )
+    .optional(),
   /** What the person changed on its routes, by `METHOD /path`: kept through its updates. */
   overrides: z.record(z.string(), routeOverride),
 });
 export type LockedExtension = z.infer<typeof lockedExtension>;
 
 export const lockSchema = z.object({
-  version: z.literal(1),
+  /**
+   * 2 as soon as an extension has a hook: a tool from before them refuses the file, where it would
+   * drop the hooks as it writes it back.
+   */
+  version: z.union([z.literal(1), z.literal(2)]),
   extensions: z.record(z.string(), lockedExtension),
   /**
    * The tables of modules removed without their data (ADR 0051), by slug: their declarations live
@@ -73,6 +83,12 @@ export const emptyLock = (): Lock => ({ version: 1, extensions: {} });
 /** The lock file of a project, empty when it has none. */
 export function readLock(text: string | undefined): Lock {
   return text === undefined ? emptyLock() : lockSchema.parse(JSON.parse(text));
+}
+
+/** The lock file as it is written, at the lowest version that says all it holds. */
+export function lockText(lock: Lock) {
+  const hooked = Object.values(lock.extensions).some((locked) => (locked.hooks ?? []).length > 0);
+  return `${JSON.stringify({ ...lock, version: hooked ? 2 : 1 }, null, 2)}\n`;
 }
 
 /** An import of a file of a package, as the project writes it: without its extension. */

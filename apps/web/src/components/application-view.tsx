@@ -190,7 +190,7 @@ export function ApplicationView({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <PageHeading>
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 align-top">
             <span aria-hidden className="relative flex shrink-0">
               <Icon className={cn("size-5", look.tone)} />
               <StateDisc disc={look.disc} />

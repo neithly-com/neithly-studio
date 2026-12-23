@@ -22,6 +22,7 @@ import { type ApiEnv, ENV } from "#src/env";
 import { addErrorResponses } from "#src/error-responses";
 // piece:engine
 import { addIdempotencyHeader } from "#src/workflows/idempotency-header";
+import { countStoppedCalls } from "#src/workflows/stopped-calls";
 import { routesOfModules } from "#src/workflows/workflows.module";
 // end piece:engine
 
@@ -57,6 +58,10 @@ export function configureApp(app: INestApplication) {
   // the app (revision 9).
   app.use(recordRequests());
   app.useSecurityHeaders();
+  // piece:engine
+  // A call of a route refused before its workflow is one of its calls all the same.
+  app.use(countStoppedCalls(app));
+  // end piece:engine
   // In development, the test mode, the data and the actions of the console write from its own
   // site, behind the key.
   // piece:engine

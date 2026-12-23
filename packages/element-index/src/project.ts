@@ -270,9 +270,13 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   const routes = read.flatMap((file) => file.routes ?? []);
   problems.push(...capturedRoutes(routes));
   // An old version starts no run, and keeps the route it had.
+  // An application with a path written as code may serve a route under it: it is not judged.
+  const unjudged = new Set(read.flatMap((file) => (file.unreadRoute ? [appOf(file.path)] : [])));
   problems.push(
     ...unservedRoutes(
-      workflows.filter((workflow) => !KEPT_VERSION.test(workflow.path)),
+      workflows.filter(
+        (workflow) => !KEPT_VERSION.test(workflow.path) && !unjudged.has(appOf(workflow.path)),
+      ),
       routes,
     ),
   );

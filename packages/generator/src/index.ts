@@ -20,6 +20,8 @@ export {
 export { readDefinition } from "./read";
 export type { Piece } from "./pieces";
 export {
+  CI_FILES,
+  ciFile,
   applicationFiles,
   guestApplicationFiles,
   pieceFiles,

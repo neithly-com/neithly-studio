@@ -107,4 +107,9 @@ describe("an input its schema refuses", () => {
       .expect(400);
     expect(body.message).toHaveLength(3);
   });
+
+  it("refuses a name the query does not know, so that a typo is not an answer to another question", async () => {
+    const { body } = await request(app.getHttpServer()).get("/validation-probe?pgae=2").expect(400);
+    expect(JSON.stringify(body.message)).toContain("pgae");
+  });
 });

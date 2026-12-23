@@ -8,7 +8,7 @@ export interface RunMark {
 }
 
 /** The parts the journal keeps a row for: the others say where the code goes, not a step. */
-const JOURNALED = new Set(["step", "sleep", "wait"]);
+const JOURNALED = new Set(["step", "sleep", "wait", "transaction"]);
 
 /** Whether the journal keeps a row for this part, so that a run that did not reach it says so. */
 export const journaled = (node: OutlineNode) => JOURNALED.has(node.kind);

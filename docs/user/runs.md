@@ -21,6 +21,8 @@ menu: open it, copy its id or link, show only its workflow, or act on it.
 | **Failed**                    | Ended on an error                                  |
 | **Cancelled**                 | Stopped by someone                                 |
 
+A sleep or a wait that the test mode ended early says so in its step: **Planned duration** and **End: Cut short by the test mode** (an app whose code of the tool is up to date).
+
 ## Route calls
 
 A route answers at once, so it creates no run. **Runs › Route calls** counts the calls of the last 24
@@ -38,8 +40,9 @@ runs and the calls together: "0 runs · 2 calls" under the count says which.
 
 Choose a workflow to read, in its **Runs** tab, its last 20 calls refused or failed, with their
 cause. **See the logs** opens the log of the API on the lines of that request. What the call was sent
-is not kept, since it may hold personal data. A request stopped before the workflow starts (a missing
-key, a body its schema refuses) is not counted here: read it in **Monitoring**.
+is not kept, since it may hold personal data. Refusals never push a failure out of this list. A request stopped before the workflow starts (a missing
+key, a body its schema refuses, no turn) counts too, for the workflow of its route. The routes of the
+modules, such as a sign-in, are not workflows: read them in **Monitoring** and the logs.
 
 These counts need an API of revision 25:
 [update the code of the tool](branches.md#updating-the-code-of-the-tool). Before it, the refusals are
@@ -56,7 +59,8 @@ answer of an API has them. The name of the workflow, at the top of the page, ope
 
 **Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
 the branch of the environment has it (or the last commit that had it, for an old version): each
-step says whether it is done, in progress, failed or not reached yet. A click on a step the run
+step says whether it is done, in progress, failed or not reached yet. A **Transaction** block says
+it too, and **Rolled back** when it failed: none of the writes of its steps was kept. A click on a step the run
 went through opens its detail, as in the timeline. Without a repository in the tool, only the
 timeline reads the run.
 
@@ -91,7 +95,7 @@ The console also calls each API, to read it. Its own calls are hidden from the r
 
 ## The database
 
-**Database** opens on a card per table under a search, showing its row as an object: each column with its type, `?` when it may be null, its key and the table it points to; a card opens the rows of the table, and "All tables" goes back to choose another: the table is not chosen from a list over its rows. A table an extension brought wears a tag with the name of that extension, on its card, over its rows and in the Schema tab; the others are the project's own. A column the code marks private (`privateColumn(…)`, see Your code) starts hidden; the Columns panel shows it. A date with a time zone is shown at the hour of the other pages, and in UTC on hover. The values of an enum are chips. Choosing a related value (a key that points at a row) opens that row in a drawer, read only, where its own related values open the next one; the arrow goes back one row, and "Open the table" leads to the rows of its table. **Filter** works as the condition of an If: filters (a column, a comparison, a value) are blocks that you add, drag and remove, joined by "and" or "or", in groups that nest; a filter with no value yet asks nothing of the rows. A project older than revision 24 must be regenerated for groups. A sort and filters can be kept as a **view** of the table, under a name, and applied again with a click (kept in this browser). Its **Schema** tab draws the tables as a canvas, which zooms and drags, and lights the relations of the table or the column under the pointer. Rows can be added, changed and deleted, one by one, or imported together from a file (CSV, TXT, JSON or the `INSERT` of a SQL file) or from pasted cells. A row opens in a panel, as a form or as JSON. There is no undo.
+**Database** opens on a card per table under a search, showing its row as an object: each column with its type, `?` when it may be null, its key and the table it points to; a card opens the rows of the table, and "All tables" goes back to choose another: the table is not chosen from a list over its rows. A table an extension brought wears a tag with the name of that extension, on its card, over its rows and in the Schema tab; the others are the project's own. A column the code marks private (`privateColumn(…)`, see Your code) starts hidden; the Columns panel shows it. A date with a time zone is shown at the hour of the other pages, and in UTC on hover. The values of an enum are chips. Choosing a related value (a key that points at a row) opens that row in a drawer, read only, where its own related values open the next one; the arrow goes back one row, and "Open the table" leads to the rows of its table. **Filter** works as the condition of an If: filters (a column, a comparison, a value) are blocks that you add, drag and remove, joined by "and" or "or", in groups that nest; a filter with no value yet asks nothing of the rows. A project older than revision 24 must be regenerated for groups. A sort and filters can be kept as a **view** of the table, under a name, and applied again with a click (kept in this browser). Its **Schema** tab draws the tables as a canvas, which zooms and drags, and lights the relations of the table or the column under the pointer. Rows can be added, changed and deleted, one by one, or imported together from a file (CSV, TXT, JSON or the `INSERT` of a SQL file) or from pasted cells. The first line may name the columns as a spreadsheet writes them (`Catégorie` for `categorie`); a value of a list of choices may differ in case or accents; a quote never closed, a row with another separator, a missing value for a required column and a value outside a list are refused in the preview, with the row. A zero in front of a number does not stay: `0612…` is added as `612…`, and the preview says so. A row opens in a panel, as a form or as JSON. There is no undo.
 
 A protected environment is read-only here, but for [the access of a person](access.md#give-a-role-or-block-someone). Elsewhere, an API running in production only accepts
 writes with `ADMIN_DATA_WRITES=on` in its environment.

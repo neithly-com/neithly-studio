@@ -13,6 +13,7 @@ import { Table } from "lucide-react";
 import { type FormEvent, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useListProjects } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
@@ -60,6 +61,9 @@ export function NewTableDialog({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const pieces = useMissingPieces(projectId, branch, "database", { enabled: open });
+  // A table with no API is allowed, and said to be read by nothing (ADR 0025).
+  const applications = useListProjects().data?.projects.find((each) => each.id === projectId)
+    ?.applications.length;
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   // The key of the modules the other dialogs read: a creation reads them all again.
@@ -220,6 +224,9 @@ export function NewTableDialog({
             after={<ColumnItem name="created_at" summary={wordsOf("datetime")} />}
           />
           {pieces.note}
+          {applications === 0 && (
+            <p className="text-sm text-muted-foreground">{t("table.noApi")}</p>
+          )}
         </div>
         <FormError message={shown} />
         <DialogActions className="mt-2">

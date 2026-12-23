@@ -14,7 +14,7 @@ import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
-const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused"]);
+const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused", "remote_workflows"]);
 
 /**
  * Merging one branch into another from the editor (ADR 0048), through git, with or without a
@@ -116,8 +116,9 @@ export class BranchMergesService {
 
   /**
    * Merges `source` into `target` on the heads the page showed: a fast-forward, else a merge commit
-   * by the person who merges, then the target pushed when there is a remote. The target is then
-   * checked, and deployed again when Dev runs it, as after a commit. Refused for tables whose
+   * by the person who merges, then the target pushed when there is a remote. The target gets its
+   * lockfile and its migration when the merge calls for them, is then checked, and is deployed
+   * again when Dev runs it, as after a commit. Refused for tables whose
    * migration is missing.
    */
   async merge(
@@ -128,10 +129,8 @@ export class BranchMergesService {
     author: CommitAuthor,
   ) {
     await this.repositories.existing(projectId);
-    const unwritten = await this.branchCommits.refuseUnwritten(
-      projectId,
-      await this.executor.compare(projectId, source, target),
-    );
+    const comparison = await this.executor.compare(projectId, source, target);
+    const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
     let merged;
     try {
       merged = await this.repositories.mergeBranches(projectId, {
@@ -146,8 +145,19 @@ export class BranchMergesService {
       await this.refetchAfter(projectId, error);
       throw error;
     }
-    if (unwritten) {
-      await this.branchCommits.writeMigration(projectId, { branch: target, commit: merged.commit });
+    // What the merge brought, as a commit would have: a module merged in brings manifests the
+    // lockfile of the target lacks, and tables whose migration the comparison did not see missing
+    // (test of 2026-12-22, G6 and G7). Not on the branch of a protected environment, which the tool
+    // never commits to: its changes come with their lockfile and migration from the branch merged.
+    if (!(await this.branchCommits.isProtected(projectId, target))) {
+      // Over the files the comparison lists, nothing is known of the rest: both are asked for.
+      const { items, total } = comparison.files;
+      await this.branchCommits.settle(projectId, {
+        branch: target,
+        commit: merged.commit,
+        paths: items.flatMap((file) => (file.from ? [file.path, file.from] : [file.path])),
+        migrate: unwritten || total > items.length,
+      });
     }
     inBackground(this.logger, `Checks of ${projectId} on ${target} not started`, () =>
       this.executor.startChecks(projectId, target),

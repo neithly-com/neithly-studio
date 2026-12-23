@@ -92,6 +92,32 @@ function isUnavailable(error: DrizzleQueryError) {
   return /Connection terminated|timeout exceeded when trying to connect/.test(String(message));
 }
 
+/** What the log keeps of the error of Postgres: names of the schema, never a value. */
+const NAMES = ["code", "severity", "schema", "table", "column", "constraint", "routine"] as const;
+
+/**
+ * A failed statement as the log keeps it: the statement and what Postgres said, none of its values
+ * (an email, a whole row). Those are in the `detail` of Postgres, quoted in its message for a data
+ * exception (class 22), and in the error of Drizzle when it keeps the params of a statement.
+ */
+function loggedError(error: DrizzleQueryError): Error {
+  const cause = (error.cause ?? {}) as Partial<Record<string, unknown>>;
+  const said = typeof cause["message"] === "string" ? cause["message"] : "Failed query";
+  const message = String(cause["code"]).startsWith("22")
+    ? said.replace(/"[\s\S]*"/, '"[redacted]"')
+    : said;
+  const stack = typeof cause["stack"] === "string" ? cause["stack"] : "";
+  const frames = stack.split("\n").filter((line) => /^\s+at /.test(line));
+  const logged = Object.assign(new Error(message), { query: error.query });
+  logged.stack = [`Error: ${message}`, ...frames].join("\n");
+  for (const name of NAMES) {
+    if (typeof cause[name] === "string") {
+      Object.assign(logged, { [name]: cause[name] });
+    }
+  }
+  return logged;
+}
+
 /**
  * A statement that the values of the caller made Postgres refuse, as the answer of a request: 400
  * when a value cannot be read as its type, 409 when the row conflicts with others (a value taken,
@@ -167,12 +193,13 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
 
   override catch(error: DrizzleQueryError, host: ArgumentsHost) {
     const postgres = postgresErrorOf(error);
+    const logged = loggedError(error);
     const refusal = postgres && refusalOf(postgres);
     if (refusal) {
       // An unreadable value may be the server's own (a sum out of range in a step): kept in the
       // logs, under what Postgres said.
       if (refusal.status === Number(HttpStatus.BAD_REQUEST)) {
-        this.logger.warn({ err: error, code: postgres.code }, postgres.message);
+        this.logger.warn({ err: logged, code: postgres.code }, logged.message);
       }
       const { status, message, fields } = refusal;
       super.catch(
@@ -182,17 +209,14 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
       return;
     }
     if (isUnavailable(error)) {
-      this.logger.error({ err: error }, "Postgres could not be reached");
+      this.logger.error({ err: logged }, "Postgres could not be reached");
       super.catch(
         new HttpException("The database is unavailable.", HttpStatus.SERVICE_UNAVAILABLE),
         host,
       );
       return;
     }
-    this.logger.error(
-      { err: error, ...(postgres && { code: postgres.code }) },
-      postgres?.message || error.message,
-    );
+    this.logger.error({ err: logged, ...(postgres && { code: postgres.code }) }, logged.message);
     // The body Nest answers for an error it does not know, which it would log a second time.
     super.catch(
       new HttpException(

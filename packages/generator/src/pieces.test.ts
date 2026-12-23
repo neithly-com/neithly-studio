@@ -127,10 +127,16 @@ describe("projectFiles", () => {
         pieces: pieces.length > 1 ? ["database", "engine"] : ["database"],
         apps: api,
       });
-      const test = "apps/api/src/admin/admin.test.ts";
-      if (pathsOf(files).includes(test)) {
-        expect(contentOf(files, test)).toBe(contentOf(without, test));
+      // Nor a change to a file it may have in an older form: the merge would refuse the piece.
+      for (const same of [
+        "apps/api/src/admin/admin.test.ts",
+        "apps/api/src/admin/test-mode/test.controller.ts",
+        "apps/api/src/admin/test-mode/test-mode.test.ts",
+      ].filter((path) => pathsOf(files).includes(path))) {
+        expect(contentOf(files, same)).toBe(contentOf(without, same));
       }
+      // And only a project with the people says it has them.
+      expect(contentOf(without, "apps/api/src/admin/admin.module.ts")).not.toContain("PEOPLE");
     }
   });
 

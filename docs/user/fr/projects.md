@@ -30,7 +30,7 @@ La page du projet montre chaque application dans chaque environnement :
 - l'en-tête d'un environnement : son nom (un lien vers son tableau de bord), son état dans un badge, la branche qu'il suit, et un cadenas s'il est protégé ;
 - pour une API : le commit qui tourne, relié à sa page chez l'hébergeur du dépôt distant, et la date de ce commit.
 
-Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages.
+Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages. Quand les environnements ne tiennent pas tous dans la page, une flèche à droite du tableau amène le suivant.
 
 ### Modifier une application
 
@@ -46,9 +46,9 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 
 L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux vues.
 
-Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local est laissé de côté), puis **+N**, qui mène à la page du projet. Chaque marque tourne pendant que son état est demandé.
+Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local est laissé de côté), puis **+N**, qui mène à la page du projet. Chaque marque tourne pendant que son état est demandé. En bas, la dernière ouverture du projet et par qui : vous ou la personne nommée (un compte supprimé laisse la date seule).
 
-La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), sa dernière ouverture ici, et les accès à son éditeur, aux runs de son Dev et à ses réglages.
+La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), sa dernière ouverture et par qui, et les accès à son éditeur, aux runs de son Dev et à ses réglages.
 
 Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement utilisé en dernier. **Tous les projets** mène aux autres.
 
@@ -71,6 +71,6 @@ enregistré tant qu'un autre nom n'est pas saisi.
 
 La page d'un projet peut porter une bannière : une bande en haut, qui est une image ou une couleur de
 la palette. Réglez-la dans les **Réglages du projet**, carte **Apparence** : **Choisir une image**
-(PNG, JPEG, WebP ou GIF, 2 Mo au plus), ou une couleur en dessous ; **Retirer l'image** l'enlève.
-L'icône d'un projet peut aussi être une image (256 Ko au plus, carrée) : elle prend la place de
+(PNG, JPEG, WebP ou GIF ; au-delà de 2 Mo elle est réduite, sauf une image animée), ou une couleur en dessous ; **Retirer l'image** l'enlève.
+L'icône d'un projet peut aussi être une image (carrée ; au-delà de 256 Ko elle est réduite, sauf une image animée) : elle prend la place de
 l'icône du jeu sur la carte, la page et la barre latérale. Les fichiers SVG ne sont pas pris.

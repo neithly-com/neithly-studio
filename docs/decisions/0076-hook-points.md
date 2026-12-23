@@ -1,8 +1,8 @@
 # 0076. Hook points: where an extension plugs into an application
 
-Date: 22 December 2026. Status: accepted, built in part (#1204): the points have a name, the
-wiring of NestJS is behind its kind, and an operation without a point is refused; `hook` is not
-applied yet (#1206, #1207). It replaces in ADR 0051 the shape of the `hook` operation and the way
+Date: 22 December 2026. Status: accepted, built (#1204): the points have a name, the
+wiring of NestJS is behind its kind, an operation without a point is refused, and `hook` works with
+`nestjs.imports@1` and `api.request@1`. It replaces in ADR 0051 the shape of the `hook` operation and the way
 an application is linked to its extensions, and completes ADR 0032 (a kind says what it can do).
 
 ## Context
@@ -29,12 +29,13 @@ case to `apply.ts`.
 `<owner>.<place>@<version>`. A **kind of application** declares those of its applications in its
 `AppKind`; the **base of the generator** declares those of the whole project. A declaration says:
 
-| Field       | What it says                                                                   |
-| ----------- | ------------------------------------------------------------------------------ |
-| `id`        | `api.request@1`                                                                |
-| `operation` | The operation that reaches it: `route`, `provider`, `node`, `table`, `hook`    |
-| `provider`  | For the operation `provider`, the kind of provider it takes                    |
-| `label`     | What it lets an extension do, for the preview: comes with the points of `hook` |
+| Field                      | What it says                                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `api.request@1`                                                                                                                  |
+| `operation`                | The operation that reaches it: `route`, `provider`, `node`, `table`, `hook`                                                      |
+| `provider`                 | For the operation `provider`, the kind of provider it takes                                                                      |
+| `since`                    | For `hook`: the first version of the tool that has it                                                                            |
+| `dependencies`, `tsconfig` | For `hook`: the packages of the framework and the TypeScript configuration its files need, given to the package of the extension |
 
 A prefix says how far a contract goes: `api.*` names nothing of the framework, `nestjs.*` is NestJS
 itself, `db.*` and `workflow.*` belong to the project.
@@ -48,14 +49,18 @@ itself, `db.*` and `workflow.*` belong to the project.
 | `nestjs.imports@1` | `nestjs`    | `hook`            | new                 |
 | `api.request@1`    | `nestjs`    | `hook`            | new                 |
 
-- **`nestjs.imports@1`** takes a NestJS module: its guards, interceptors and start-up code come with
+- **`nestjs.imports@1`** takes a NestJS module, in `module` in place of `run`: its guards, interceptors and start-up code come with
   it. It can change anything in the application, and the preview says so. It gives no right that
   the code of an extension lacks today (ADR 0051, Security): it makes it visible. ADR 0051 wrote
   this example `api.imports@1`; the new name does not suggest that it works elsewhere.
 - **`api.request@1`** takes a function called before each request, for the routes of the application
-  and of the extensions. It lets the request go on, or answers in its place. It never sees
-  `/admin/v1` nor `/health`: an extension must not cut the application off from the tool, nor have it
-  restarted. If it throws, that request gets a 500 and the log names the extension.
+  and of the extensions. It lets the request go on, or answers in its place. It never sees the
+  admin API (`/admin/v1`) nor a reading of `/health`: an extension must not cut the application off
+  from the tool, nor have it restarted. If it throws, that request gets a 500 and the log names the
+  extension. `POST /health` and `/health/visits` may be routes of the project: it sees them. While
+  an extension is at this point, only the controllers of `admin/v1` answer under `/admin/v1`: a route
+  such as `/:tenant/v1/orders` would run there unseen, so it answers a 404. The path it is given is
+  the one the application finds the route by, and it is not given the body, which a route validates.
 
 **An operation is applied or refused, never ignored.** Each operation that links something needs a
 point the application has; otherwise the preview says which is missing and nothing is written.
@@ -92,7 +97,7 @@ have to record it.
 
 - `src/extensions.ts`, which the tool owns and writes whole, gets the hooks beside the routes.
 - `ExtensionsModule` reads them there: the modules join its own imports; the functions of
-  `api.request@1` become one middleware. NestJS registers middleware before it calls the start-up
+  `api.request@1` become one middleware, after the one that logs the requests. NestJS registers middleware before it calls the start-up
   hook in which the routes of extensions are mounted, so theirs are covered too (read in
   `@nestjs/core` 12.3.2; a test will hold it).
 - **`app.module.ts` does not change**, in new projects or existing ones, since `forRoot` receives
@@ -116,7 +121,7 @@ have to record it.
 
 - The lock file keeps the hooks of each extension. An install, an update or a removal writes the
   list again from it: a removed extension leaves no line behind. Its tables are kept as in ADR 0051.
-- The preview of an update shows the points added and removed.
+- The preview of an update says the points added and removed, among its warnings.
 - A lock file that holds a hook is `version: 2`. An older tool refuses it, where it would otherwise
   drop the hooks when writing it back.
 - **Versions**: an optional addition keeps the number; anything that could break an extension makes
@@ -182,10 +187,10 @@ the raw body of its call, and `api.routes@1` gives only the parsed one.
 1. **Name the points, and let the kind hold the wiring** (#1205, built). The declarations, the socket of `nestjs`
    moved out of `apply.ts`, an operation without a point refused, two equal routes refused. The files
    written for Basic Auth and GitHub Auth stay identical.
-2. **Make `hook` work, with `nestjs.imports@1`** (#1206). `defineHook`, `build`, `check`, permissions, lock
+2. **Make `hook` work, with `nestjs.imports@1`** (#1206, built). `defineHook`, `build`, `check`, permissions, lock
    file, install, update, removal, and one line in the preview (mockup first). Tested with a witness
    extension in a generated project.
-3. **`api.request@1`** (#1207). The first point that changes a behavior without knowing the framework.
+3. **`api.request@1`** (#1207, built). The first point that changes a behavior without knowing the framework.
 
 Steps 1 and 2 are the smallest useful part. Not included: opening the list of the types of extension, a socket brought by an
 extension, `workflow.events@1`, points for Vite.
@@ -203,6 +208,8 @@ extension, `workflow.events@1`, points for Vite.
 ## Consequences
 
 - A new type of extension reuses the points there are, or adds one in one place.
+- A module at `nestjs.imports@1` gets neither the settings nor the services lent to routes: Nest
+  builds it before they exist. It reads its variables in the environment.
 - Each point is a public contract: it needs a test in a generated project, and a page for authors.
 - The core still holds the socket of NestJS. It is one file, no longer spread over `apply.ts`.
 

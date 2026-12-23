@@ -196,7 +196,12 @@
     "unknown_one": "Unknown column of {{table}}: {{names}}.",
     "unknown_other": "Unknown columns of {{table}}: {{names}}.",
     "sqlColumns": "The INSERT statements of the file do not name the same columns.",
-    "sqlNone": "No INSERT INTO {{table}} (columns) VALUES found in this file."
+    "sqlNone": "No INSERT INTO {{table}} (columns) VALUES found in this file.",
+    "unclosed": "A quote opened on line {{line}} is never closed: the rest of the text would be read as one value.",
+    "otherSeparator": "Row {{row}} is separated by “{{found}}”, the first line by “{{expected}}”: its values would end up in one column. Use the same separator everywhere.",
+    "tab": "a tab",
+    "required": "Row {{row}} has no value for {{column}}, which needs one.",
+    "notChoice": "Row {{row}}, column {{column}}: “{{value}}” is not one of its values: {{values}}."
   },
   "notANumber": {
     "integer": "A whole number: 25.",

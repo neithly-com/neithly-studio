@@ -23,6 +23,9 @@ Local, on your machine, and Dev, which the tool runs.
 
 ## 2. Add a workflow
 
+A workflow runs in an API. In a project that has none yet, choose **New workflow** from the root:
+the window asks the name and the folder of the API too, and creates both, the route behind the key.
+
 1. In the explorer, go to `apps/api/src`, right-click the folder and choose **New workflow**.
 2. Name it, choose **HTTP request** as its trigger, with the method `POST` and a path such as
    `/hello`. In a project that has the key of the API, **Access** says who may call it: the

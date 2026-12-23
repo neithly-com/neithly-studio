@@ -818,7 +818,8 @@
   },
   "writeFailed": "Cette modification n'a pas pu s'écrire : faites-la dans la vue Code.",
   "run": {
-    "unreached": "Pas atteint"
+    "unreached": "Pas atteint",
+    "rolledBack": "Annulée"
   },
   "virtual": {
     "discard": "Abandonner la nouvelle colonne calculée",

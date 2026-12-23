@@ -224,6 +224,29 @@ describe("the projects an account reaches", () => {
     await api().get(`/projects/${shop}/views`).set("Cookie", developer.cookie).expect(404);
   });
 
+  it("notes a change of the projects of a person, and who made it", async () => {
+    const change = (projectIds?: string[]) =>
+      api()
+        .patch(`/people/${developer.id}`)
+        .set("Cookie", admin.cookie)
+        .send({ role: "developer", ...(projectIds && { projectIds }) })
+        .expect(200);
+    const noted = async () => {
+      const { body } = await api()
+        .get("/account/security-log")
+        .set("Cookie", developer.cookie)
+        .expect(200);
+      return body.events.filter(({ kind }: { kind: string }) => kind === "projects_changed");
+    };
+    await change([shop, secret]);
+    // The same projects, in another order or not sent at all, change nothing.
+    await change([secret, shop]);
+    await change();
+    expect(await noted()).toMatchObject([{ actorName: "admin" }]);
+    await change([]);
+    expect(await noted()).toHaveLength(2);
+  });
+
   it("gives a key the projects of its account, and no other", async () => {
     await assign(developer.id, shop);
     const key = await keyOf(developer.cookie);
@@ -309,6 +332,39 @@ describe("the projects an account reaches", () => {
     // Past the check: the project has no repository, which the relay says with a close of its own.
     expect((await once(open(shop, developer.cookie), "close"))[0]).toBe(4404);
     expect((await once(open(secret, admin.cookie), "close"))[0]).toBe(4404);
+  });
+});
+
+describe("the last opening of a project", () => {
+  const lastOpened = async () => {
+    const { body } = await api().get("/projects").set("Cookie", admin.cookie).expect(200);
+    return body.projects.find(({ id }: { id: string }) => id === shop).lastOpened;
+  };
+
+  it("keeps who opened it last, a reader too, and names them to the others", async () => {
+    await assign(developer.id, shop);
+    await assign(reader.id, shop);
+    expect(await lastOpened()).toBeNull();
+    await api().post(`/projects/${shop}/opened`).set("Cookie", developer.cookie).expect(204);
+    await api().post(`/projects/${shop}/opened`).set("Cookie", reader.cookie).expect(204);
+    expect(await lastOpened()).toEqual({
+      at: expect.any(String),
+      by: { id: reader.id, name: "reader" },
+    });
+  });
+
+  it("keeps the date with no name once the account is removed", async () => {
+    await assign(developer.id, shop);
+    await api().post(`/projects/${shop}/opened`).set("Cookie", developer.cookie).expect(204);
+    await db.delete(accountsTable).where(eq(accountsTable.id, developer.id));
+    expect(await lastOpened()).toEqual({ at: expect.any(String), by: null });
+  });
+
+  it("is not kept for a key, nor for a project the viewer does not reach", async () => {
+    const key = await keyOf(admin.cookie);
+    await api().post(`/projects/${shop}/opened`).set(key).expect(204);
+    await api().post(`/projects/${shop}/opened`).set("Cookie", developer.cookie).expect(404);
+    expect(await lastOpened()).toBeNull();
   });
 });
 

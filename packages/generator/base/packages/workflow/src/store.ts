@@ -889,7 +889,11 @@ export class Store {
       // After the run: its step is due no later than the run is claimed.
       await tx
         .update(wfSteps)
-        .set({ wakeAt: CLOCK })
+        .set({
+          wakeAt: CLOCK,
+          // Read before the update: the time it was to wake. A retry delay is not kept.
+          plannedWakeAt: sql`case when ${wfSteps.kind} <> 'step' then ${wfSteps.wakeAt} end`,
+        })
         .where(
           and(
             eq(wfSteps.runId, runId),
@@ -1136,7 +1140,8 @@ export class Store {
     // The columns of the table, in its order.
     const held = sql`select ${runId}::uuid, ${stepKey}::text, 'step'::text, ${write.status}::text,
       ${write.attempts ?? 0}::int, ${write.interruptions ?? 0}::int, ${json(write.input)},
-      ${json(write.output)}, ${json(write.error)}, null::timestamptz, null::uuid, null::jsonb,
+      ${json(write.output)}, ${json(write.error)}, null::timestamptz, null::timestamptz, null::uuid,
+      null::jsonb,
       null::uuid, ${CLOCK}, ${final ? CLOCK : sql`null::timestamptz`}
       from ${wfRuns}
       where ${this.holdsLease(runId, leaseOwner)}

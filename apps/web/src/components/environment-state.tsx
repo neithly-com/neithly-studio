@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { useListProjects } from "#src/api/generated/api";
 import type { EnvironmentHealth } from "#src/api/generated/api.schemas";
+import { useRecordOpened } from "#src/components/last-opened";
 import { i18n } from "#src/i18n/i18n";
 import {
   defaultEnvironmentOf,
@@ -188,6 +189,8 @@ export function useProjectOf(projectRef: string) {
   useIdentifierInAddress("project", projectRef, project?.slug);
   // When the project was opened, which its card on the home page says: each page of it opens it.
   const opened = project?.id;
+  useRecordOpened(opened);
+  // Kept by the browser too: the sidebar and the home page order by the viewer's own visits.
   useEffect(() => {
     if (opened) {
       setPreferences({

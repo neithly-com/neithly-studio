@@ -1,5 +1,12 @@
-import type { AuthUser, ExtensionProvider, ExtensionRoute, RouteResult, Settings } from "./index";
-import { contextOf, RateLimiter, routesToMount, runRoute, userOf } from "./runtime";
+import type {
+  AuthUser,
+  ExtensionHook,
+  ExtensionProvider,
+  ExtensionRoute,
+  RouteResult,
+  Settings,
+} from "./index";
+import { answerBefore, contextOf, RateLimiter, routesToMount, runRoute, userOf } from "./runtime";
 
 /**
  * What the tests of an extension use (ADR 0051): a route or a provider called as an application
@@ -70,6 +77,33 @@ export function callRoute(
     [extension],
     context.services ?? {},
     context.limiter ?? new RateLimiter(),
+    env,
+  );
+}
+
+/** What a hook at `api.request@1` answers to a request, none when it lets it go on. */
+export function callHook(
+  hook: ExtensionHook,
+  request: { method?: string; path: string } & Pick<TestRequest, "headers" | "ip">,
+  context: Pick<TestContext, "settings" | "env" | "services"> = {},
+): Promise<RouteResult | undefined> {
+  const env = context.env ?? {};
+  return answerBefore(
+    {
+      method: request.method ?? "GET",
+      path: request.path,
+      headers: request.headers ?? {},
+      ip: request.ip ?? "127.0.0.1",
+    },
+    [
+      {
+        slug: "test",
+        settings: context.settings ?? {},
+        env: Object.keys(env),
+        hooks: [hook],
+      },
+    ],
+    context.services ?? {},
     env,
   );
 }

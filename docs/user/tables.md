@@ -2,6 +2,8 @@
 
 Describe your data in a form. You never write a migration: after the commit, the tool generates it and commits it too.
 
+A table can be made before any API; the window then says that nothing reads it yet.
+
 ## Columns
 
 - **Add a column** writes an optional text named `column_1`: rename, retype and constrain it in its row.

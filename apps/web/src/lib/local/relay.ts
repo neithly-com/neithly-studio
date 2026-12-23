@@ -552,6 +552,7 @@ async function testAnswer(
             method: "POST",
             body: given,
             schema: adminTestAnswerSchema,
+            ...(given.as !== undefined && { needs: "test.as" }),
             ...write,
           }),
         ),

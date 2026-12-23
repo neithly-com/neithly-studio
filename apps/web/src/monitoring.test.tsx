@@ -570,6 +570,26 @@ describe("the monitoring of an environment", () => {
     expect(screen.getByRole("region", { name: "Runs par heure, 24 h" }).elements()).toEqual([]);
   });
 
+  it("says it at once, with no panel, when no API is connected and the check has not answered", async () => {
+    const late = Promise.withResolvers<void>();
+    onTestFinished(() => late.resolve());
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", async ({ params }) => {
+        await late.promise;
+        return HttpResponse.json(healths[params.environmentId as string]!);
+      }),
+    );
+    const screen = await renderApp(pageOf("dev"));
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune application dans Dev" }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("region").getByText("Vérification de l'environnement…").query(),
+    ).toBeNull();
+    expect(screen.getByRole("region", { name: "Runs par heure, 24 h" }).elements()).toEqual([]);
+  });
+
   it("keeps the applications it checked when a check fails, without the counts", async () => {
     let fail = false;
     worker.use(

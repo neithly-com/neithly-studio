@@ -80,7 +80,6 @@
     "refusals_one": "{{count, number}} refused",
     "refusals_other": "{{count, number}} refused"
   },
-  "noApi": "No API is deployed in {{name}}: the flow follows the workflows of the APIs.",
   "unfoldAll": "Expand all",
   "foldAll": "Collapse all",
   "loadFailed": "The flow could not be loaded.",

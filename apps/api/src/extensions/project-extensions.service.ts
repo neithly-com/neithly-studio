@@ -8,10 +8,11 @@ import {
   type InstallResult,
   type LockedExtension,
   LOCK_FILES,
-  lockText,
+  lockSource,
   planInstall,
   planOverrides,
   planRemove,
+  pluggedHooks,
   readLock,
   SDK_FOLDER,
 } from "@repo/extensions/apply";
@@ -139,12 +140,22 @@ export class ProjectExtensionsService {
       providers: plan.operations.flatMap((each) =>
         each.op === "provider" ? [{ kind: each.kind, name: each.name }] : [],
       ),
+      hooks: pluggedHooks(result.lock, slug).map(({ at, before, after }) => ({
+        at,
+        before: before.map((key) => this.nameOf(key)),
+        after: after.map((key) => this.nameOf(key)),
+      })),
       dependencies: plan.operations.flatMap((each) =>
         each.op === "dependency" ? Object.keys(each.catalog) : [],
       ),
       problems: result.problems,
       warnings: result.warnings,
     };
+  }
+
+  /** The name of an extension of a project: its key when the instance no longer has it. */
+  private nameOf(key: string) {
+    return this.store.find(key)?.extension.name ?? key;
   }
 
   /** Adds the module of `slug` on a new branch from `body.branch`, to merge from the editor. */
@@ -363,7 +374,7 @@ export class ProjectExtensionsService {
       ]);
     }
     const plan = read.data;
-    const planProblems = problemsOfPlan(plan, extension.slug, extension.key);
+    const planProblems = problemsOfPlan(plan, extension.slug);
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
         `The plan ${key} of ${extension.name} is not valid`,
@@ -377,7 +388,7 @@ export class ProjectExtensionsService {
       slug,
       apps.map((app) => app.folder),
     );
-    const previous = readLock(lockText((path) => project.get(path))).extensions[slug];
+    const previous = readLock(lockSource((path) => project.get(path))).extensions[slug];
     const base = previous ? await this.baseOf(installed, previous) : undefined;
     const result: InstallResult = planInstall({
       extension,
@@ -534,6 +545,7 @@ export class ProjectExtensionsService {
       "packages/db/src/extensions.ts",
       "packages/db/package.json",
       `packages/${slug}/package.json`,
+      `packages/${slug}/tsconfig.json`,
       ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
       ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
       ...[...folders].flatMap((folder) =>
@@ -568,7 +580,7 @@ export class ProjectExtensionsService {
       files.set(path, await this.read(projectId, branch, path));
       if (files.get(path) !== undefined) break;
     }
-    return readLock(lockText((path) => files.get(path)));
+    return readLock(lockSource((path) => files.get(path)));
   }
 
   private async read(projectId: string, branch: string, path: string) {

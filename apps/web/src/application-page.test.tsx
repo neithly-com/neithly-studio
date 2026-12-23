@@ -801,6 +801,7 @@ describe("the page of an application", () => {
             operationId: "readMeta",
             module: null,
             system: true,
+            signedIn: false,
             summary: null,
             description: null,
             parameters: [],

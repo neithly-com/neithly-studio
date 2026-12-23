@@ -181,6 +181,7 @@ environments run committed code. The editor's own checks read every file you wri
 - A workflow: one class decorated with \`@Workflow({...})\`, whose \`run(input)\` is ordinary code and whose
   \`@Step()\` methods are the steps. Its class is listed in \`providers\` of a module; its HTTP route is a
   method of the controller of that module (the generator writes both).
+  One started on a schedule (\`cron\` trigger) has no route and its \`input\` stays empty.
 - Names: slugs and branches use lowercase words and dashes; events are \`words.separated.by.dots\`; tables
   and columns are \`snake_case\`.
 

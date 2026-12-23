@@ -11,6 +11,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Put,
@@ -167,6 +168,8 @@ const requestBody = z.object({
     .optional(),
   /** Sent as JSON. */
   body: z.unknown().optional(),
+  /** The id of the person who calls (`auth_users`), without their token: none, no one is signed in. */
+  as: z.string().min(1).optional(),
 });
 const answerResponse = z
   .object({
@@ -194,6 +197,17 @@ const OWN_HEADERS = new Set([
 ]);
 
 /**
+ * What makes a request as a person, given by `UserAccessModule` in a project people sign in to
+ * (`People.lend`). By a symbol both write, not by an import: this file is the same in every project,
+ * so that the signed-in users are added to one without touching it.
+ */
+const TEST_CALLERS = Symbol.for("nocode.test-callers");
+interface TestCallers {
+  /** The headers of one request made as this person, and what ends them; none for no such person. */
+  lend(id: string): Promise<{ headers: Record<string, string>; end(): void } | null>;
+}
+
+/**
  * The test mode of the console of the platform, in development or with ADMIN_TEST_MODE=on
  * (`meta.test`): breakpoints, runs let go on or moved on in time, emissions, the database reset to
  * its test data, and a route of the app called from the console.
@@ -214,6 +228,7 @@ export class AdminTestController {
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
     @Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost,
     @Inject(ENV) private readonly env: ApiEnv,
+    @Optional() @Inject(TEST_CALLERS) private readonly callers?: TestCallers,
   ) {}
 
   private get tools() {
@@ -356,6 +371,18 @@ export class AdminTestController {
     if (this.env.API_KEY !== undefined && !own) {
       headers[API_KEY_HEADER] = this.env.API_KEY;
     }
+    const caller =
+      request.as === undefined ? undefined : ((await this.callers?.lend(request.as)) ?? null);
+    if (caller === null) {
+      throw new NotFoundException("No such person signed in to this project");
+    }
+    // A header typed in the request never takes its place, whatever its case: fetch joins both.
+    for (const [name, value] of Object.entries(caller?.headers ?? {})) {
+      for (const typed of Object.keys(headers)) {
+        if (typed.toLowerCase() === name.toLowerCase()) delete headers[typed];
+      }
+      headers[name] = value;
+    }
     const hasBody = request.body !== undefined && request.method !== "GET";
     const started = performance.now();
     let response: Response;
@@ -375,6 +402,9 @@ export class AdminTestController {
       }
       // Another failure, as a connection closed before the answer: what the transport says of it.
       throw new ConflictException(`The route did not answer: ${reasonOf(error)}`);
+    } finally {
+      // A route that asks for no one leaves it unused.
+      caller?.end();
     }
     const { text, truncated } = await startOf(response, MAX_ANSWER_BYTES);
     return {

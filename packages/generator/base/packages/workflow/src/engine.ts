@@ -6,6 +6,7 @@ import type { Redis } from "ioredis";
 import type { Pool } from "pg";
 
 import { BackgroundLoop } from "./background-loop";
+import { problemOfAnswer } from "./call-problems";
 import { decode, encode } from "./codec";
 import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
@@ -14,7 +15,7 @@ import { createRegistry, type EventDefinition, type WorkflowDefinition } from ".
 import { executeRun, type RunnerDeps } from "./runner";
 import { createSchedules, scheduledOf, unscheduledOf } from "./schedules";
 import { type RunRow, Store } from "./store";
-import { runSync } from "./sync-context";
+import { countStoppedCall, runSync } from "./sync-context";
 import type { TestTools } from "./test-tools";
 import { RequestTurns } from "./turns";
 import { createWakeQueue, wakeJobOf, type WakeUp } from "./wake";
@@ -168,8 +169,19 @@ export interface Engine {
   runSync<Output>(
     workflow: WorkflowDefinition<Output>,
     input: unknown,
-    options?: { idempotencyKey?: string; scope?: string; onReplay?: () => void },
+    options?: {
+      idempotencyKey?: string;
+      scope?: string;
+      onReplay?: () => void;
+      /** Called as the workflow starts: from there, the call is counted. */
+      onRun?: () => void;
+    },
   ): Promise<Output>;
+  /**
+   * Counts and keeps a call of a route that was answered `status` before its workflow ran, as
+   * those the workflow refuses are.
+   */
+  countStopped(slug: string, status: number, message: string): Promise<void>;
   /** Distributes the emissions not yet dispatched, and returns how many. */
   dispatchOnce(): Promise<number>;
   /** Wakes the due runs and those whose lease has expired, and returns how many. */
@@ -247,6 +259,7 @@ export function createEngine(options: EngineOptions): Engine {
     leaseMs: Math.floor(leaseMs / 2),
     waitMs: leaseMs,
   });
+  const syncDeps = { store, registry, logger, requestTurns, traceId: options.traceId };
 
   const idempotency = new Idempotency(store, logger, {
     ttlMs: IDEMPOTENCY_KEY_TTL_MS,
@@ -547,13 +560,8 @@ export function createEngine(options: EngineOptions): Engine {
     },
 
     execute: (runId) => executeRun(runnerDeps, runId),
-    runSync: (workflow, input, { idempotencyKey, scope, onReplay } = {}) => {
-      const run = () =>
-        runSync(
-          { store, registry, logger, requestTurns, traceId: options.traceId },
-          workflow,
-          input,
-        );
+    runSync: (workflow, input, { idempotencyKey, scope, onReplay, onRun } = {}) => {
+      const run = () => runSync(syncDeps, workflow, input, onRun);
       return idempotencyKey === undefined
         ? run()
         : idempotency.run(workflow.slug, idempotencyKey, input, run, {
@@ -561,6 +569,8 @@ export function createEngine(options: EngineOptions): Engine {
             ...(scope === undefined ? {} : { scope }),
           });
     },
+    countStopped: (slug, status, message) =>
+      countStoppedCall(syncDeps, slug, problemOfAnswer(status, message)),
     dispatchOnce: () => dispatcher.dispatchOnce(),
     catchUpOnce,
   };

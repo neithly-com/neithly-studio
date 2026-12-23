@@ -810,7 +810,8 @@
   },
   "writeFailed": "This change could not be written: make it in the Code view.",
   "run": {
-    "unreached": "Not reached"
+    "unreached": "Not reached",
+    "rolledBack": "Rolled back"
   },
   "virtual": {
     "discard": "Discard the new computed column",
