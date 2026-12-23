@@ -8,6 +8,7 @@ import {
   checkDrafts,
   editorProblemsOf,
   gateOnChecks,
+  openedRoutesOf,
   type DraftRead,
   type FileRead,
   hiddenEffectsOf,
@@ -182,7 +183,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   read(
     "read_index",
-    "Reads what the code of a branch holds as the editor understands it: its workflows (with their steps), functions, events and tables, its routes, and the problems found in the code (each with the file, the place and the sentence the editor shows), and the modules no other module imports. It reads the files as committed, not your uncommitted drafts: commit first, or run_checks with `drafts: true`, to see the problems of what you wrote. Use it after a commit to check the project. Example: {projectId, branch}.",
+    "Reads what the code of a branch holds as the editor understands it: its workflows (with their steps), functions, events and tables, its routes (each HTTP workflow with its `access`: key, user or public), and the problems found in the code (each with the file, the place and the sentence the editor shows), and the modules no other module imports. It reads the files as committed, not your uncommitted drafts: commit first, or run_checks with `drafts: true`, to see the problems of what you wrote. Use it after a commit to check the project. Example: {projectId, branch}.",
     { projectId, branch },
     async ({ projectId: project, branch: name }: { projectId: string; branch: string }) => {
       const index = (await api.get(`${repository(project)}/index`, { branch: name })) as {
@@ -339,7 +340,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
@@ -378,7 +379,11 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       const checks = skipChecks
         ? undefined
         : await gateOnChecks(api, project, name, { drafts: true, doing: "committed" });
-      const problems = [...editor.errors, ...editor.warnings];
+      const problems = [
+        ...editor.errors,
+        ...editor.warnings,
+        ...(await openedRoutesOf(api, project, name, files)),
+      ];
       const made = (await api.send("POST", `${repository(project)}/commits`, {
         branch: name,
         message,

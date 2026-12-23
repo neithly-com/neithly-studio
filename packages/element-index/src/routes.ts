@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { classes, classInfoOf, decoratorSettings, EXTENSIONS_FILE, kindOfPath } from "./read-file";
+import type { RouteAccess } from "./route-access";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
 import type { CodeFlow, Location, Problem, Trigger } from "./types";
@@ -28,6 +29,25 @@ export interface IndexedRoute {
   route: string;
   /** Its place among the routes of its file, from 0: Express takes the first that matches. */
   order: number;
+  /**
+   * Who may call it, as its method or its controller guards it: `@ForKey()`, `@ForUser()`, or
+   * neither, which is public.
+   */
+  access: RouteAccess;
+  /** The class of the workflow its method runs (`this.engine.run(OrderWorkflow, …)`), if it runs one. */
+  runs?: string;
+}
+
+/** `@ForKey()` or `@ForUser()` among decorators, as the controller says who may call a route. */
+function accessOf(decorators: SyntaxNode[], source: Source): RouteAccess | undefined {
+  for (const decorator of decorators) {
+    const call = decorator.getChild("CallExpression");
+    const callee = call?.firstChild;
+    const name = callee?.name === "VariableName" ? source.of(callee) : undefined;
+    if (name === "ForKey") return "key";
+    if (name === "ForUser") return "user";
+  }
+  return undefined;
 }
 
 /** `/orders/:id/`, `orders//:id` and `orders/:id` are the same route. */
@@ -56,6 +76,12 @@ interface Handled {
   body: SyntaxNode;
 }
 
+/** The class a method runs, `.run(OrderWorkflow`; nothing when it runs none. */
+function runsOf(text: string) {
+  const runs = /\.run\(\s*(\w+)/.exec(text)?.[1];
+  return runs === undefined ? {} : { runs };
+}
+
 function handledRoutes(path: string, source: Source): Handled[] {
   const routes: Handled[] = [];
   for (const declared of classes(source)) {
@@ -80,6 +106,11 @@ function handledRoutes(path: string, source: Source): Handled[] {
             method: name!.toUpperCase() as IndexedRoute["method"],
             route: normalRoute(prefix, own),
             order: routes.length,
+            access:
+              accessOf(member.getChildren("Decorator"), source) ??
+              accessOf(declared.decorators, source) ??
+              "public",
+            ...runsOf(source.of(member)),
           },
         });
       }
