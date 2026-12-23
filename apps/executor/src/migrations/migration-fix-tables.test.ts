@@ -47,6 +47,38 @@ describe("the table files a fix changes", () => {
     ]);
     expect(text).toContain("price: text(),");
     expect(text).toContain("city: text().notNull(),");
+    // The only column that read `integer` is gone: its import goes, or the lint fails (#1433).
+    expect(text).toContain('import { snakeCase, text, uuid } from "drizzle-orm/pg-core";');
+  });
+
+  it("imports again the type a column put back needs, which the file had dropped", () => {
+    const handEdited = `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const clientsTable = snakeCase.table("clients", {
+  id: uuid().primaryKey(),
+  price: text().notNull(),
+});
+`;
+    const devWithInteger = `import { integer, snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const clientsTable = snakeCase.table("clients", {
+  id: uuid().primaryKey(),
+  price: integer(),
+});
+`;
+    const text = fixTableFile(PATH, handEdited, devWithInteger, [
+      { table: "clients", column: "price", action: "undo" },
+    ]);
+    expect(text).toContain("price: integer(),");
+    expect(text).toContain('import { integer, snakeCase, uuid } from "drizzle-orm/pg-core";');
+  });
+
+  it("keeps an import the file left unused before the fix", () => {
+    const unused = branch.replace("snakeCase, text", "snakeCase, text, boolean");
+    const text = fixTableFile(PATH, unused, dev, [
+      { table: "clients", column: "city", action: "undo" },
+    ]);
+    expect(text).toContain("boolean");
   });
 
   it("leaves a file alone when a fix names no column of it", () => {
