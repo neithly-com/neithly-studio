@@ -985,10 +985,14 @@ function Piece({
           chosen={selection.together?.has(nodeId(node)) === true}
           width={360}
           header={
-            // Not a button, but a part as the others: right-clicked, dragged, chosen with Shift.
-            <div
+            // A button as the header of a Group or a Try: a click opens its drawer, where the list to
+            // go over is chosen (a header that was no button opened nothing, scenario 01 passe 2).
+            <button
+              type="button"
+              aria-pressed={isChosen(selection, node)}
               data-node={nodeId(node)}
-              className="-mx-3 flex h-full flex-1 items-center gap-2 px-3"
+              onClick={() => selection.onSelect(node)}
+              className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
               <IconSquare icon={Repeat} chosen={isChosen(selection, node)} />
               <span className="truncate text-[11.5px] whitespace-nowrap text-muted-foreground">
@@ -1011,7 +1015,7 @@ function Piece({
                 )}
               </span>
               <ProblemMark node={node} className="ml-auto" />
-            </div>
+            </button>
           }
         >
           <div className="flex flex-col items-center px-3 py-4">
