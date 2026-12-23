@@ -770,25 +770,42 @@ export function FilePane({
   // A column of a table of the file added, made optional, taken off, or renamed by TypeScript at
   // its name, which renames the code that reads it too.
   const tableEdits: TableFormEdits = {
-    edit: (edit) => visual.edit(edit),
+    // A column added waits for the renames under way, as a field does (G18): written meanwhile, it
+    // was refused ("The code is still changing").
+    edit: (edit) =>
+      edit.kind === "column-add"
+        ? inTurn(async () => {
+            await shownSettled();
+            return fieldNow.current.edit(edit);
+          })
+        : visual.edit(edit),
     rename: (column, next) => {
       const text = elementFile?.text ?? "";
       const key = keyOffset(text, column.name, column.at.from);
       if (key === undefined) return Promise.resolve(t("file.columnInCode"));
-      // TypeScript does not answer or does not link the name (the branch is not installed, or it
-      // is not responding): the name changes in this file, as a field's does, rather than going
-      // back to the old one.
-      const inFileOnly = () =>
-        visual.edit({ kind: "column-name", at: column.at.from, name: next }).then((refused) => {
-          if (refused === undefined) {
-            commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
-          }
-          return refused;
-        });
-      if (languageServer?.status === "ready") {
-        return commands.renameAt(key, column.name, next, inFileOnly);
-      }
-      return inFileOnly();
+      return inTurn(async () => {
+        await shownSettled();
+        const now = fieldNow.current.shown;
+        // Its key again, by its rank among those of its name, in the file the others left.
+        const from =
+          now === undefined || now === text ? key : movedKey(text, now, column.name, key);
+        if (from === undefined) return t("code.typedMeanwhile", { name: column.name });
+        const at = from + (column.at.from - key);
+        // TypeScript does not answer or does not link the name (the branch is not installed, or it
+        // is not responding): the name changes in this file, as a field's does, rather than going
+        // back to the old one.
+        const inFileOnly = () =>
+          fieldNow.current.edit({ kind: "column-name", at, name: next }).then((refused) => {
+            if (refused === undefined) {
+              commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
+            }
+            return refused;
+          });
+        if (languageServer?.status === "ready") {
+          return commands.renameAt(from, column.name, next, inFileOnly);
+        }
+        return inFileOnly();
+      });
     },
   };
   const onAddField: AddField = (name) =>

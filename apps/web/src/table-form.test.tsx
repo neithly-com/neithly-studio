@@ -210,23 +210,27 @@ const server = lsp.addEventListener("connection", ({ client }) => {
         answer(word?.word === "nom" ? word.range : null);
         break;
       case "textDocument/rename":
-        answer(
-          word?.word === "nom"
-            ? {
-                changes: Object.fromEntries(
-                  // As the real one: in the files open, and what it links to the column only.
-                  [CHANTIERS, REPORT]
-                    .filter((file) => opened.has(file))
-                    .map((file) => [
-                      uriOf(file),
-                      occurrences(textOf(file), "nom").map((range) => ({
-                        range,
-                        newText: params.newName,
-                      })),
-                    ]),
-                ),
-              }
-            : null,
+        setTimeout(
+          () =>
+            answer(
+              word?.word === "nom"
+                ? {
+                    changes: Object.fromEntries(
+                      // As the real one: in the files open, and what it links to the column only.
+                      [CHANTIERS, REPORT]
+                        .filter((file) => opened.has(file))
+                        .map((file) => [
+                          uriOf(file),
+                          occurrences(textOf(file), "nom").map((range) => ({
+                            range,
+                            newText: params.newName,
+                          })),
+                        ]),
+                    ),
+                  }
+                : null,
+            ),
+          renameTakes,
         );
         break;
       case "textDocument/diagnostic":
@@ -272,6 +276,10 @@ const renames: unknown[] = [];
 const formats: string[] = [];
 /** While set, the formatter answers once it settles: an edit still on its way. */
 let held: Promise<void> | undefined;
+/** How long TypeScript takes to answer a rename, in ms. */
+let renameTakes = 0;
+/** How long the server takes to save a draft, in ms. */
+let saveTakes = 0;
 let formatRequests = 0;
 
 /** Holds the formatter's answers until the release it gives, or the end of the test. */
@@ -292,6 +300,8 @@ beforeEach(() => {
   drafts.clear();
   formats.length = 0;
   held = undefined;
+  renameTakes = 0;
+  saveTakes = 0;
   formatRequests = 0;
   asked.length = 0;
   searched.length = 0;
@@ -326,6 +336,7 @@ const worker = mockApi(
   }),
   http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
     const body = (await request.json()) as { path: string; content: string; renames?: [] };
+    await new Promise((resolve) => setTimeout(resolve, saveTakes));
     drafts.set(body.path, body.content);
     renames.push(...(body.renames ?? []));
     return HttpResponse.json(draftBody(body.path, body.content));
@@ -632,6 +643,31 @@ describe("the form of a table", () => {
     await userEvent.keyboard("{Enter}");
     return screen;
   };
+
+  it("adds a column right after a name was typed, while TypeScript still renames (G18)", async () => {
+    // The pane shows the renamed text once its draft is saved: a column added in between read the
+    // file before the rename and was refused ("The code is still changing"). This test also passes
+    // without the queue, as the console here renders at once; the refusal was reproduced in the
+    // tool launched in full (G18).
+    renameTakes = 20;
+    saveTakes = 400;
+    setPreferences({ tableView: "code" });
+    const screen = await renderApp(editor, { keepPreferences: true });
+    await expect.element(screen.getByText("TypeScript prêt"), SOON).toBeVisible();
+    await screen
+      .getByRole("group", { name: "Vue de la table" })
+      .getByRole("button", { name: "Formulaire" })
+      .click();
+    const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
+    await columns.getByRole("textbox", { name: "Nom de la colonne nom" }).fill("intitule");
+    await userEvent.keyboard("{Enter}");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click();
+
+    await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  intitule: text().notNull(),");
+    await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  colonne_1: text(),");
+    expect(screen.getByText(/Le code change encore/).query()).toBeNull();
+  });
 
   it("renames what TypeScript refuses after it too, and says what is left to write by hand (L3)", async () => {
     readers = [CHANTIERS, REPORT, OPENING];
