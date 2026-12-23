@@ -138,6 +138,7 @@ export function ChangesDialog({
   onDiscarded,
   languageServer,
   typeStatus,
+  moduleDue = false,
 }: {
   project: Project;
   branch: string;
@@ -154,6 +155,11 @@ export function ChangesDialog({
    * row would assure a clean commit before TypeScript has looked.
    */
   typeStatus?: LanguageServerStatus | undefined;
+  /**
+   * An install is still due for what TypeScript reads (H1): « Cannot find module » for a package is
+   * then no error of the code, and is neither counted nor said to fail the checks.
+   */
+  moduleDue?: boolean;
 }) {
   const { t } = useTranslation(["editor", "common", "requests"]);
   const queryClient = useQueryClient();
@@ -266,6 +272,7 @@ export function ChangesDialog({
     },
     client: languageServer,
     status: typeStatus,
+    moduleDue,
     open,
   });
 

@@ -27,8 +27,14 @@ export const isMissingModule = (message: string) => {
 export function installDue(
   status: LanguageServerStatus,
   drafts: readonly { path: string; kind: string }[],
+  /**
+   * A job of the branch is installing it: the server running was started before, and keeps
+   * answering « Cannot find module » for what the install brings until the page connects again.
+   */
+  installRunning = false,
 ) {
   return (
+    installRunning ||
     status === "not-installed" ||
     status === "installing" ||
     status === "install-failed" ||

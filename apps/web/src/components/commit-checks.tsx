@@ -42,6 +42,7 @@ export function useCommitChecks({
   told,
   client,
   status,
+  moduleDue,
   open,
 }: {
   projectId: string;
@@ -54,6 +55,8 @@ export function useCommitChecks({
   told: { state: "loading" | "read" | "failed"; stamp: string };
   client: LanguageServerClient | null | undefined;
   status: LanguageServerStatus | undefined;
+  /** An install is due: the unresolved packages are left out, as the badge of the editor does. */
+  moduleDue: boolean;
   open: boolean;
 }) {
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
@@ -78,7 +81,10 @@ export function useCommitChecks({
   const errors = new Map<string, FileError[]>(
     code.flatMap((file, position) => {
       const found = asked[position]?.data;
-      return found?.length ? [[file.path, found]] : [];
+      // While an install is due, what TypeScript says of the files hangs on packages it has not
+      // seen (H1): the commit window found 285 errors on a new project whose checks pass, the
+      // unresolved `#src` imports and the missing types of Node among them, not only the packages.
+      return found?.length && !moduleDue ? [[file.path, found]] : [];
     }),
   );
   const warnings = new Map<string, Problem[]>(
@@ -119,7 +125,8 @@ export function useCommitChecks({
     }
     if (!ready) return "unchecked";
     if (asked.some((query) => query.isPending)) return "checking";
-    return asked.some((query) => query.data === null) ? "unchecked" : "checked";
+    if (asked.some((query) => query.data === null)) return "unchecked";
+    return moduleDue ? "installDue" : "checked";
   }
 }
 
@@ -212,11 +219,13 @@ export function CommitChecksPanel({
                 ? errorCount > 0
                   ? "commit.lookedErrors"
                   : "commit.looked"
-                : state === "noCode"
-                  ? "commit.noCode"
-                  : state === "checking"
-                    ? "commit.checking"
-                    : "commit.notChecked"
+                : state === "installDue"
+                  ? "commit.installDue"
+                  : state === "noCode"
+                    ? "commit.noCode"
+                    : state === "checking"
+                      ? "commit.checking"
+                      : "commit.notChecked"
             }
             count={total}
           />
@@ -227,11 +236,13 @@ export function CommitChecksPanel({
             ? t("commit.noneChecked")
             : state === "checked"
               ? t("commit.noErrors", { count: total })
-              : state === "noCode"
-                ? t("commit.noCode")
-                : state === "checking"
-                  ? t("commit.checking")
-                  : t("commit.notChecked")}
+              : state === "installDue"
+                ? t("commit.installDue")
+                : state === "noCode"
+                  ? t("commit.noCode")
+                  : state === "checking"
+                    ? t("commit.checking")
+                    : t("commit.notChecked")}
         </p>
       )}
     </div>
