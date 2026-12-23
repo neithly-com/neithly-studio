@@ -23,6 +23,16 @@ La clé d'une table se change dans la vue Code.
 
 > Si une colonne a pu être renommée plutôt que supprimée puis créée, l'outil vous le demande. Il ne le demande pas pour une colonne renommée avec l'outil : ses valeurs sont gardées. Quand TypeScript ne répond pas (la branche n'est pas encore installée, ou il ne répond plus), une colonne renommée dans le formulaire l'est dans son fichier seulement, et le formulaire le dit : le code qui la lit n'est pas suivi.
 
+## Options d'une colonne
+
+Les options d'une colonne sont des étiquettes : **Facultatif**, **Unique**, **Privée**, **Liste de valeurs**, **Clé primaire**. Dans **Nouvelle table**, elles sont dans un seul champ de la colonne ; dans le formulaire d'une table, ce sont les étiquettes de sa ligne, et le **+** en bout de ligne en ajoute une. Deux étiquettes qui s'excluent disent pourquoi (_pas avec Unique_, _pas avec une liste_). Changer le type ouvre une fenêtre depuis le type lui-même.
+
+Dans une fenêtre étroite, les boutons d'une colonne passent dans son menu **⋯** (**Actions de la colonne**).
+
+Une relation dit **À la suppression**, dans le formulaire de la table et dans la fenêtre du type : **Refuser** (la ligne ne peut pas être supprimée tant qu'une autre la désigne), **Supprimer aussi ces lignes**, ou **Vider le champ**.
+
+Une ligne qui en désigne une autre est nommée par une colonne dont le nom distingue les lignes (nom, titre, e-mail…), seule. Sans elle, elle est nommée par le début de sa clé, à côté du texte.
+
 ## Unicité, index et règles
 
 - **Unicité et index** couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple ; un index accélère les recherches. L'ordre des colonnes est celui de l'index.

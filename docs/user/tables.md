@@ -23,6 +23,16 @@ The key of a table is changed in the Code view.
 
 > If a column may have been renamed rather than deleted and created, the tool asks you. It does not ask about a column you renamed with the tool: its values are kept. When TypeScript does not answer (the branch is not installed yet, or it is not responding), a column renamed in the form is renamed in its file only, and the form says so: the code that reads it is not followed.
 
+## Options of a column
+
+The options of a column are tags: **Optional**, **Unique**, **Private**, **List of values**, **Primary key**. In **New table**, they sit in one field of the column; in the form of a table, they are the tags of its row, and the **+** at the end adds one. Two tags that exclude each other say why (_not with Unique_, _not with a list_). Changing the type opens a popover from the type itself.
+
+On a narrow window, the buttons of a column move into its **⋯** menu (**Actions of the column**).
+
+A relation says **On delete**, in the table form and in the type popover: **Refuse** (the row cannot be deleted while another points at it), **Delete these rows too**, or **Empty the field**.
+
+A row that points at another is named by a column whose name tells rows apart (name, title, email…), alone. Without one, it is named by the start of its key, beside the text.
+
 ## Uniqueness, indexes and rules
 
 - **Uniqueness and indexes** covers several columns: _Unique over name, city_ forbids two rows with the same pair; an index makes searches faster. The order of the columns is that of the index.
