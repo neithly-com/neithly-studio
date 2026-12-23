@@ -103,6 +103,9 @@ export class ToolVersionService {
     const tag = release.tag_name;
     const newer = tag !== version && (version === null || byVersion([tag, version])[0] === tag);
     if (!newer) return { check: "current", latest: null };
+    // The release exists before its image does (the CI builds it after): announced now, the
+    // update button would pull a tag that is not there yet. Said again once the image is out.
+    if (!(await this.imagePublished(tag))) return { check: "current", latest: null };
     return {
       check: "available",
       latest: {
@@ -114,6 +117,37 @@ export class ToolVersionService {
         ahead: null,
       },
     };
+  }
+
+  /** Whether the registry has the image of a release: anonymous, as `docker pull` is. */
+  private async imagePublished(tag: string) {
+    const name = TOOL_IMAGE.replace("ghcr.io/", "");
+    const options = (headers: Record<string, string>) => ({
+      headers: { "User-Agent": "neithly-studio", ...headers },
+      signal: AbortSignal.timeout(10_000),
+    });
+    try {
+      const auth = await this.get(
+        `https://ghcr.io/token?service=ghcr.io&scope=repository:${name}:pull`,
+        options({}),
+      );
+      if (!auth.ok) throw new Unreachable(`ghcr.io answered ${auth.status} for a token`);
+      const { token } = (await auth.json()) as { token: string };
+      const response = await this.get(
+        `https://ghcr.io/v2/${name}/manifests/${encodeURIComponent(tag)}`,
+        options({
+          Authorization: `Bearer ${token}`,
+          Accept:
+            "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json",
+        }),
+      );
+      if (response.status === 404) return false;
+      if (!response.ok) throw new Unreachable(`ghcr.io answered ${response.status} for ${tag}`);
+      return true;
+    } catch (error) {
+      if (error instanceof Unreachable) throw error;
+      throw new Unreachable(`ghcr.io does not answer: ${(error as Error).message}`);
+    }
   }
 
   /** Another branch: its head, newer when it has commits the running one has not. */
