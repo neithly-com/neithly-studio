@@ -89,17 +89,17 @@ sa version : mettez-la à jour depuis ses sources.
 
 Aucun n'est obligatoire. À son premier démarrage, l'outil crée ses secrets et sa base de données.
 
-| Variable                        | Effet                                                                                                                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`                  | Le domaine de l'outil, qui pointe vers le serveur. Caddy obtient son certificat HTTPS. Sans lui, l'outil répond en http sur le port 80                                                      |
-| `ALLOWED_HOSTS`                 | D'autres noms auxquels l'outil répond, séparés par des virgules, comme le nom du serveur dans votre VPN. Il refuse une page servie sous tout autre nom, contre le DNS rebinding             |
-| `ENVIRONMENT_ADDRESSES`         | `public` : l'outil ne se connecte qu'à des environnements sur internet, jamais au serveur ni à son réseau. `any` par défaut                                                                 |
-| `LOG_LEVEL`                     | Le niveau des journaux : `info` par défaut                                                                                                                                                  |
-| `UPDATE_CHECK`                  | `off` : l'outil ne demande jamais à GitHub si une version plus récente est sortie. Sans internet, il n'affiche rien de toute façon                                                          |
-| `UPDATE_CHANNEL`                | La branche dont l'outil signale les nouvelles versions, à la place de celle de son image : `staging`, `dev`…                                                                                |
-| `UPDATER_URL`, `UPDATER_SECRET` | L'updater à côté de l'outil et son secret, ensemble : ils activent le bouton de mise à jour de la console (voir [Depuis la console](updates.md#from-the-console))                           |
-| `GITHUB_CLIENT_ID`              | Avec `GITHUB_CLIENT_SECRET` : l'OAuth App qui permet de se connecter avec GitHub (voir [Se connecter avec GitHub](accounts.md#sign-in-with-github)). Sans elles, le bouton n'est pas montré |
-| `GITHUB_CLIENT_SECRET`          | Le secret de cette OAuth App. Gardez-le hors du dépôt                                                                                                                                       |
+| Variable                        | Effet                                                                                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SITE_ADDRESS`                  | Le domaine de l'outil, qui pointe vers le serveur. Caddy obtient son certificat HTTPS. Sans lui, l'outil répond en http sur le port 80                                                           |
+| `ALLOWED_HOSTS`                 | D'autres noms auxquels l'outil répond, séparés par des virgules, comme le nom du serveur dans votre VPN. Il refuse une page servie sous tout autre nom, contre le DNS rebinding                  |
+| `ENVIRONMENT_ADDRESSES`         | `public` : l'outil ne se connecte qu'à des environnements sur internet, jamais au serveur ni à son réseau. `any` par défaut                                                                      |
+| `LOG_LEVEL`                     | Le niveau des journaux : `info` par défaut                                                                                                                                                       |
+| `UPDATE_CHECK`                  | `off` : l'outil ne demande jamais à GitHub si une version plus récente est sortie. Sans internet, il n'affiche rien de toute façon                                                               |
+| `UPDATE_CHANNEL`                | La branche dont l'outil signale les nouvelles versions, à la place de celle de son image : `staging`, `dev`…                                                                                     |
+| `UPDATER_URL`, `UPDATER_SECRET` | L'updater à côté de l'outil et son secret, ensemble : ils activent le bouton de mise à jour de la console (voir [Depuis la console](updates.md#depuis-la-console))                               |
+| `GITHUB_CLIENT_ID`              | Avec `GITHUB_CLIENT_SECRET` : l'OAuth App qui permet de se connecter avec GitHub (voir [Se connecter avec GitHub](accounts.md#se-connecter-avec-github)). Sans elles, le bouton n'est pas montré |
+| `GITHUB_CLIENT_SECRET`          | Le secret de cette OAuth App. Gardez-le hors du dépôt                                                                                                                                            |
 
 Derrière une plateforme qui tient déjà les ports 80 et 443 (Coolify, Dokploy…), laissez
 `SITE_ADDRESS` de côté, envoyez la plateforme vers le port 80 du conteneur, et mettez le domaine dans

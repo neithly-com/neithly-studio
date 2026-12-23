@@ -15,7 +15,7 @@ pnpm --filter @repo/mcp build
 
 ## 2. Faire une clé
 
-Dans **Compte > Clés d'API**, faites une clé, **Lecture seule** pour commencer. Copiez-la : elle n'est affichée qu'une fois.
+Dans **Compte > Clés d'API**, donnez-lui un nom, choisissez **Lecture seule** pour commencer, puis **Faire une clé d'API**. Copiez-la : elle n'est affichée qu'une fois.
 
 ![Le formulaire qui fait une clé d'API en lecture seule](../../images/fr/connect-an-ai-assistant-key.webp)
 
@@ -25,7 +25,7 @@ Pour Claude Code :
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /chemin/du/depot/packages/mcp/dist/neithly-studio-mcp.js
 ```

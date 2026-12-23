@@ -41,7 +41,7 @@ Un refus n'est jamais compté comme un échec : il a son propre compte, en ambre
 | Requête arrêtée avant le workflow (clé absente, corps invalide, pas de tour) | Comptée, pour le workflow de sa route                                                                                                             |
 | Routes des modules (une connexion)                                           | Ce ne sont pas des workflows : lisez-les dans **Monitoring** et les logs                                                                          |
 
-Ces comptes demandent que le [code de l'outil soit à jour](branches.md#updating-the-code-of-the-tool) dans le projet. Avant cela, les refus sont comptés avec les échecs, dans les graphes seulement.
+Ces comptes demandent que le [code de l'outil soit à jour](branches.md#mettre-à-jour-le-code-de-loutil) dans le projet. Avant cela, les refus sont comptés avec les échecs, dans les graphes seulement.
 
 ## Lire un run
 
@@ -83,7 +83,7 @@ continuent.
 **Monitoring** montre les runs dans le temps, leurs durées, les étapes les plus lentes et les erreurs
 les plus fréquentes. Pour chaque API, il ajoute les requêtes, les temps de réponse, la mémoire et les
 derniers journaux ; la page d'une API a les mêmes deux blocs dans son onglet **Monitoring**. Ces mesures sont gardées en mémoire par l'application et repartent de zéro avec
-elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](code-reference.md#logs-and-traces).
+elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](code-reference.md#journaux-et-traces).
 
 La console appelle aussi chaque API, pour la lire. Ses propres appels sont masqués des routes et des
 journaux (**Afficher les appels de la console** les montre à nouveau).
@@ -92,12 +92,12 @@ journaux (**Afficher les appels de la console** les montre à nouveau).
 
 **Base de données** s'ouvre sur une carte par table, avec une recherche.
 
-| Dans les lignes d'une table | Ce que cela fait                                                                                                                 |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Colonne privée              | Démarre masquée (`privateColumn(…)`, voir les [colonnes privées](your-code.md#a-private-column)) ; le panneau Colonnes la montre |
-| Valeur liée                 | Ouvre cette ligne dans un tiroir, en lecture seule ; ses propres valeurs liées ouvrent la suivante                               |
-| Ajouter, changer, supprimer | Une ligne à la fois, en formulaire ou en JSON. **Il n'y a pas d'annulation**                                                     |
-| Importer                    | Un fichier (CSV, TXT, JSON, ou les `INSERT` d'un fichier SQL) ou des cellules collées                                            |
+| Dans les lignes d'une table | Ce que cela fait                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Colonne privée              | Démarre masquée (`privateColumn(…)`, voir les [colonnes privées](your-code.md#une-colonne-privée)) ; le panneau Colonnes la montre |
+| Valeur liée                 | Ouvre cette ligne dans un tiroir, en lecture seule ; ses propres valeurs liées ouvrent la suivante                                 |
+| Ajouter, changer, supprimer | Une ligne à la fois, en formulaire ou en JSON. **Il n'y a pas d'annulation**                                                       |
+| Importer                    | Un fichier (CSV, TXT, JSON, ou les `INSERT` d'un fichier SQL) ou des cellules collées                                              |
 
 Sur l'import :
 
@@ -106,4 +106,4 @@ Sur l'import :
 - Un texte dans une colonne de nombres est marqué dans l'aperçu, et rien n'est importé tant qu'il n'est pas corrigé.
 - Un zéro devant un nombre ne reste pas : `0612…` est ajouté comme `612…`.
 
-> Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#give-a-role-or-block-someone). Ailleurs, une API qui tourne en production n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on`.
+> Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#donner-un-rôle-ou-bloquer-une-personne). Ailleurs, une API qui tourne en production n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on`.

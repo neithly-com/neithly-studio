@@ -15,7 +15,7 @@ pnpm --filter @repo/mcp build
 
 ## 2. Make a key
 
-In **Account > API keys**, make a key, **Read only** to start. Copy it: it is shown once.
+In **Account > API keys**, give it a name, choose **Read only** to start, then **Make an API key**. Copy it: it is shown once.
 
 ![The form that makes a read only API key](../images/en/connect-an-ai-assistant-key.webp)
 
@@ -25,7 +25,7 @@ For Claude Code:
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
 ```
