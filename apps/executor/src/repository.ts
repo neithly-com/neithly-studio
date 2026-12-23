@@ -1387,7 +1387,36 @@ export class Repository {
         keptAt: new Date(seconds * 1000).toISOString(),
       });
     }
-    return kept.sort((a, b) => b.keptAt.localeCompare(a.keptAt));
+    // A history brought back as a branch has no commit left that no branch has: nothing to say.
+    return kept
+      .filter(({ commits }) => commits > 0)
+      .sort((a, b) => b.keptAt.localeCompare(a.keptAt));
+  }
+
+  /**
+   * Brings a kept history back as the branch `recovered/<branch>-<sha7>`, published when asked: a
+   * branch the remote lacks would be dropped by the next fetch, as the history was.
+   */
+  async recoverRewritten(head: string, publish?: Publish) {
+    const commit = objectId(head);
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--points-at",
+      commit,
+      "--format=%(refname:strip=2)",
+      "refs/rewritten",
+    ]);
+    const kept = stdout.toString().split("\n").find(Boolean);
+    if (kept === undefined) throw new NotFound(`No kept history at ${commit}`);
+    const name = `recovered/${kept.slice(0, kept.lastIndexOf("/"))}-${commit.slice(0, 7)}`;
+    try {
+      await this.move(name, commit, null, publish);
+    } catch (error) {
+      if (error instanceof CommandError)
+        throw new Conflict(`The branch ${name} already exists`, "branch_exists");
+      throw error;
+    }
+    return { name, head: commit };
   }
 
   /**

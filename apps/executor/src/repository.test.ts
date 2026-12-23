@@ -277,6 +277,22 @@ describe("the commits a remote has that the repository does not", () => {
     expect((await localGit(["cat-file", "-t", kept])).stdout.toString().trim()).toBe("commit");
   });
 
+  it("brings a kept history back as a branch, once, and no longer lists it", async () => {
+    const repository = new Repository(local, localGit);
+    const [history] = await repository.rewritten();
+    const brought = await repository.recoverRewritten(history!.head);
+    expect(brought).toEqual({
+      name: `recovered/rewrite-${history!.head.slice(0, 7)}`,
+      head: history!.head,
+    });
+    expect(await repository.head(brought.name)).toBe(history!.head);
+    expect(await repository.rewritten()).toEqual([]);
+    await expect(repository.recoverRewritten(history!.head)).rejects.toMatchObject({
+      code: "branch_exists",
+    });
+    await expect(repository.recoverRewritten("f".repeat(40))).rejects.toBeInstanceOf(NotFound);
+  });
+
   it("keeps nothing when the remote only moved forward", async () => {
     const repository = new Repository(local, localGit);
     await repository.fetch(AUTH);

@@ -2618,6 +2618,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return made;
   }
 
+  /** Brings a history a fetch kept back as a branch, pushed when the project has a remote. */
+  recoverRewritten(projectId: string, input: { head: string; token?: string | undefined }) {
+    return this.locks.run(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return this.published(repository, input.token, (publish) =>
+        repository.recoverRewritten(input.head, publish),
+      );
+    });
+  }
+
   /**
    * Tells a branch just made that the migration of its tables is missing, when the one it comes
    * from lacks it: the same code went where that one could not (test of 2026-12-16, O1). With the

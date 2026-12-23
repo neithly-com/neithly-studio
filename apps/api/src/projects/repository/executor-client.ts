@@ -468,6 +468,13 @@ export class ExecutorClient {
     });
   }
 
+  /** Brings a kept history back as a branch, pushed when the project has a remote. */
+  recoverRewritten(projectId: string, input: { head: string; token?: string | undefined }) {
+    return this.call<ExecutorBranch & { pushed: boolean }>("POST", projectId, "rewritten/recover", {
+      body: input,
+    });
+  }
+
   /** The commits a branch has and no other does: what its deletion would lose (K32). */
   ownCommits(projectId: string, branch: string) {
     return this.call<{ branch: string; head: string } & BranchDeletion["commits"]>(

@@ -106,6 +106,9 @@ export const replaceTokenSchema = z.object({ token: repositoryTokenSchema });
 
 export const newBranchSchema = z.object({ name: branchNameSchema, from: branchNameSchema });
 
+/** A history a fetch kept, brought back as a branch: by its head. */
+export const recoverHistorySchema = z.object({ head: z.string().regex(/^[0-9a-f]{40}$/) });
+
 export const repositoryBranchSchema = z.object({ name: z.string(), head: z.string() });
 
 /** A branch made by the platform: pushed when the project has a remote. */

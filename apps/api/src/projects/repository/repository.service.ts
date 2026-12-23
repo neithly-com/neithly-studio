@@ -32,6 +32,7 @@ import type {
   MigrationHint,
   deleteBranchSchema,
   newBranchSchema,
+  recoverHistorySchema,
   Repository,
   RepositoryConnection,
   RepositoryRemoteState,
@@ -972,6 +973,17 @@ export class RepositoryService {
   async createBranch(projectId: string, body: z.output<typeof newBranchSchema>) {
     const row = await this.existing(projectId);
     return this.executor.createBranch(projectId, { ...body, token: this.token(row) });
+  }
+
+  /** Brings a history a fetch kept back as a branch, on the remote too. */
+  async recoverHistory(projectId: string, body: z.output<typeof recoverHistorySchema>) {
+    const row = await this.existing(projectId);
+    const branch = await this.executor.recoverRewritten(projectId, {
+      head: body.head,
+      token: this.token(row),
+    });
+    this.remoteStates.delete(projectId);
+    return branch;
   }
 
   /** Deletes a branch (K32), on the remote with the token kept. */

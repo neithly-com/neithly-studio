@@ -82,6 +82,11 @@ const remoteSchema = z.object({
   token: z.string().min(1).max(4096).optional(),
 });
 
+const recoverSchema = z.object({
+  head: z.string().regex(/^[0-9a-f]{40}$/),
+  token: z.string().min(1).max(4096).optional(),
+});
+
 const createSchema = z.object({
   defaultBranch: z.string().min(1).max(200),
   remote: remoteSchema.optional(),
@@ -462,6 +467,16 @@ export class WorkspacesController {
     @Body({ schema: branchSchema }) body: z.output<typeof branchSchema>,
   ) {
     return this.workspaces.createBranch(projectId, body);
+  }
+
+  /** Brings a history kept by a fetch (a rewritten remote) back as a branch. */
+  @Post("rewritten/recover")
+  @HttpCode(201)
+  recoverRewritten(
+    @Param("projectId") projectId: string,
+    @Body({ schema: recoverSchema }) body: z.output<typeof recoverSchema>,
+  ) {
+    return this.workspaces.recoverRewritten(projectId, body);
   }
 
   /** The commits a branch has and no other does: what its deletion would lose. */
