@@ -114,7 +114,7 @@ docker logs neithly-studio
 
 Le conteneur est `healthy` dès que l'API répond.
 
-> Valkey peut écrire `WARNING Memory overcommit must be enabled`. C'est sans danger ici : l'outil garde ses tâches dans un fichier que Valkey écrit au fil de l'eau, ce qui ne demande pas de mémoire en plus. Seuls son instantané périodique et la compaction de ce fichier, qui copient quelques kilo-octets, peuvent échouer sur un serveur à court de mémoire, et l'essai suivant rattrape. Pour faire taire l'avertissement, lancez sur l'hôte `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/valkey.conf && sudo sysctl --system`.
+> Valkey peut écrire `WARNING Memory overcommit must be enabled`. C'est sans danger ici : l'outil garde ses tâches dans un fichier que Valkey écrit au fil de l'eau, et ne prend aucun instantané, donc ne demande pas de mémoire en plus. La compaction de ce fichier peut échouer sur un serveur à court de mémoire, et l'essai suivant rattrape. Pour faire taire l'avertissement, lancez sur l'hôte `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/valkey.conf && sudo sysctl --system`.
 
 ## L'application de bureau
 

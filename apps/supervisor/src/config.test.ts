@@ -100,6 +100,7 @@ describe("Valkey", () => {
     const config = valkeyConfig();
     expect(config).toContain("bind 127.0.0.1\n");
     expect(config).toContain("appendonly yes\n");
+    expect(config).toContain('save ""\n');
     expect(config).toContain("aclfile /data/valkey/users.acl\n");
   });
 
