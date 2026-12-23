@@ -25,12 +25,15 @@ export function ExtensionCard({
   link,
   heading: Heading = "h2",
   listing,
+  inProject = false,
 }: {
   extension: ExtensionItem;
   link: LinkProps;
   heading?: "h2" | "h3";
   /** What the marketplace says of it, once read. */
   listing?: ReturnType<typeof listingOf>;
+  /** Used by an application of the project the page is about: said on the card, not by its place. */
+  inProject?: boolean;
 }) {
   const { t } = useTranslation("extensions");
   const color = colorOf(extension);
@@ -114,6 +117,11 @@ export function ExtensionCard({
           )}
         </ul>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
+          {inProject && (
+            <span className="rounded-md bg-primary/10 px-1.5 leading-5 text-foreground">
+              {t("card.inProject")}
+            </span>
+          )}
           {extension.uses.length === 0 ? (
             <span className="flex-1">{t("card.unused")}</span>
           ) : (

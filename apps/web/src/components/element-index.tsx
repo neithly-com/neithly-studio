@@ -26,6 +26,7 @@ type Element = ElementIndex["elements"][number];
 type Problem = ElementIndex["problems"][number];
 
 const ORDER = ["workflow", "event", "table", "function"] as const;
+type Kind = (typeof ORDER)[number];
 const PLURALS = wordsOf(ORDER, (kind) => i18n.t(`editor:elements.kinds.${kind}`));
 
 const identityOf = (element: Element) =>
@@ -101,7 +102,10 @@ function IndexBody({
   const retiring = useRetiring(project, index).filter(
     (entry) => entry.retiring.kind === "retirable" || entry.retiring.kind === "waiting",
   );
-  if (index.elements.length === 0 && index.problems.length === 0) {
+  // Only the kinds listed below are shown: a branch with nothing else (one of an extension, which
+  // has nodes) says there is no element, rather than showing an empty panel.
+  const shown = index.elements.filter((element) => ORDER.includes(element.kind as Kind));
+  if (shown.length === 0 && index.problems.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("elements.none")}</p>;
   }
   const count = index.problems.length + retiring.length;

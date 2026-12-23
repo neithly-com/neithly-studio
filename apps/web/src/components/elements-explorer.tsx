@@ -1,4 +1,4 @@
-import { type LucideIcon, SquareFunction, Table, Workflow, Zap } from "lucide-react";
+import { ChevronRight, type LucideIcon, SquareFunction, Table, Workflow, Zap } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -32,6 +32,36 @@ const nameOf = (element: Element) =>
   ("name" in element && element.name) ||
   ("slug" in element && element.slug) ||
   element.path.slice(element.path.lastIndexOf("/") + 1);
+
+type Row = { element: Element; older: Element[] };
+
+/**
+ * The rows of one kind. The versions a workflow keeps share a slug and each has its file: they
+ * make one row, the latest, with the older ones under it (#1321), where each used to be a row of
+ * the same name, none of them numbered.
+ */
+function rowsOf(ofKind: Element[]): Row[] {
+  const rows: Row[] = [];
+  const bySlug = new Map<string, Row>();
+  for (const element of ofKind) {
+    const slug = element.kind === "workflow" ? element.slug : undefined;
+    const group = slug === undefined ? undefined : bySlug.get(slug);
+    if (group === undefined) {
+      const row = { element, older: [] };
+      rows.push(row);
+      if (slug !== undefined) bySlug.set(slug, row);
+    } else if (versionOf(element) > versionOf(group.element)) {
+      group.older.push(group.element);
+      group.element = element;
+    } else {
+      group.older.push(element);
+    }
+  }
+  for (const row of rows) row.older.sort((a, b) => versionOf(b) - versionOf(a));
+  return rows;
+}
+
+const versionOf = (element: Element) => (element.kind === "workflow" ? element.version : 0);
 
 /**
  * A second explorer under the files (#495): the workflows, functions, events and tables of the
@@ -134,33 +164,25 @@ export function ElementsExplorer({
             const ofKind = elements
               .filter((element) => element.kind === kind)
               .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+            const rows = rowsOf(ofKind);
             const Icon = KIND_ICONS[kind];
             return (
-              ofKind.length > 0 && (
+              rows.length > 0 && (
                 <section key={kind} aria-label={t(`elements.kinds.${kind}`)}>
                   <h3 className="flex items-center gap-1.5 px-2 pt-2 pb-0.5 text-xs font-medium text-muted-foreground">
                     <Icon aria-hidden className="size-3.5 shrink-0" />
                     {t(`elements.kinds.${kind}`)}
-                    <span className="font-normal">· {ofKind.length}</span>
+                    <span className="font-normal">· {rows.length}</span>
                   </h3>
                   <ul>
-                    {ofKind.map((element) => (
-                      <li key={`${element.path}:${element.at.from}`}>
-                        <CutText
-                          as="button"
-                          title={element.path}
-                          type="button"
-                          aria-current={element.path === selected || undefined}
-                          onClick={() => onOpen(element.path)}
-                          className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent"
-                        >
-                          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 flex-1 truncate">{nameOf(element)}</span>
-                          {extensionOfPath(element.path) !== undefined && (
-                            <ExtensionTag id={extensionOfPath(element.path)!} />
-                          )}
-                        </CutText>
-                      </li>
+                    {rows.map((row) => (
+                      <ElementRow
+                        key={`${row.element.path}:${row.element.at.from}`}
+                        row={row}
+                        icon={Icon}
+                        selected={selected}
+                        onOpen={onOpen}
+                      />
                     ))}
                   </ul>
                 </section>
@@ -170,5 +192,87 @@ export function ElementsExplorer({
         )}
       </div>
     </details>
+  );
+}
+
+const VERSION_CHIP = "shrink-0 rounded-md border px-1.5 font-mono text-xs text-muted-foreground";
+
+function ElementRow({
+  row,
+  icon: Icon,
+  selected,
+  onOpen,
+}: {
+  row: Row;
+  icon: LucideIcon;
+  selected: string | undefined;
+  onOpen: (path: string) => void;
+}) {
+  const { t } = useTranslation("editor");
+  const { element, older } = row;
+  const [open, setOpen] = useState(false);
+  // The version being edited stays in view, whatever the toggle says.
+  const shown = open || older.some((other) => other.path === selected);
+  const tag = extensionOfPath(element.path);
+  const versionRow = (item: Element, indented: boolean) => (
+    <CutText
+      as="button"
+      title={item.path}
+      type="button"
+      aria-current={item.path === selected || undefined}
+      onClick={() => onOpen(item.path)}
+      className={cn(
+        "flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent",
+        indented ? "ml-5 w-[calc(100%-1.25rem)]" : "min-w-0 flex-1",
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">{nameOf(item)}</span>
+      {item.kind === "workflow" && older.length > 0 && (
+        <span
+          className={cn(
+            VERSION_CHIP,
+            item === element && "border-primary/50 bg-primary/10 text-foreground",
+          )}
+        >
+          {item === element
+            ? t("elements.versionCurrent", { version: item.version })
+            : t("elements.version", { version: item.version })}
+        </span>
+      )}
+      {item === element && tag !== undefined && <ExtensionTag id={tag} />}
+    </CutText>
+  );
+  return (
+    <li>
+      {older.length === 0 ? (
+        <div className="flex">{versionRow(element, false)}</div>
+      ) : (
+        <div className="flex items-center">
+          <button
+            type="button"
+            aria-expanded={shown}
+            aria-label={t(shown ? "elements.hideVersions" : "elements.showVersions", {
+              name: nameOf(element),
+            })}
+            onClick={() => setOpen(!shown)}
+            className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
+          >
+            <ChevronRight
+              aria-hidden
+              className={cn("size-3.5 transition-transform duration-fast", shown && "rotate-90")}
+            />
+          </button>
+          {versionRow(element, false)}
+        </div>
+      )}
+      {shown && older.length > 0 && (
+        <ul>
+          {older.map((item) => (
+            <li key={`${item.path}:${item.at.from}`}>{versionRow(item, true)}</li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

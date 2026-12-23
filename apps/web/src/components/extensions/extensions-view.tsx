@@ -2,7 +2,7 @@ import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
 import { useNavigate } from "@tanstack/react-router";
 import { PackagePlus, Puzzle } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -152,7 +152,7 @@ function Installed({
   onImport: () => void;
   onDiscover: () => void;
 }) {
-  const { t } = useTranslation(["extensions", "common"]);
+  const { t, i18n } = useTranslation(["extensions", "common"]);
   // What is typed, at once: the address follows it.
   const [query, setQuery] = useState(filters.q ?? "");
   const tiers = filters.tier ?? [];
@@ -163,25 +163,24 @@ function Installed({
       (tiers.length === 0 || tiers.includes(extension.tier)) &&
       (filters.type === undefined || extension.type === filters.type),
   );
-  const filtered = words.length > 0 || tiers.length > 0 || filters.type !== undefined;
   const clear = () => {
     setQuery("");
     onFilters({ q: undefined, tier: undefined, type: undefined });
   };
 
-  // Under a project, those its applications use first.
-  const ofProject = project
-    ? shown.filter((extension) => extension.uses.some((use) => use.projectId === project.id))
-    : [];
-  const others = project ? shown.filter((extension) => !ofProject.includes(extension)) : shown;
-  const grid = (items: ExtensionItem[], heading: "h2" | "h3") => (
+  // One order, the same under every project: by name. What a project uses is said on the card.
+  const ordered = [...shown].sort((a, b) => a.name.localeCompare(b.name, i18n.language));
+  const grid = (items: ExtensionItem[]) => (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
       {items.map((extension) => (
         <ExtensionCard
           key={extension.id}
           extension={extension}
           link={extensionLink(extension.id, { project: project?.slug, view: "installed" })}
-          heading={heading}
+          heading="h2"
+          inProject={
+            project !== undefined && extension.uses.some((use) => use.projectId === project.id)
+          }
           listing={listingOf(extension, marketplace)}
         />
       ))}
@@ -272,38 +271,9 @@ function Installed({
             }}
           />
         </p>
-      ) : project ? (
-        <>
-          <Section title={t("sections.project", { name: project.name })}>
-            {ofProject.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {filtered
-                  ? t("sections.projectNoMatch", { name: project.name })
-                  : t("sections.projectNone", { name: project.name })}
-              </p>
-            ) : (
-              grid(ofProject, "h3")
-            )}
-          </Section>
-          {others.length > 0 && (
-            <Section title={t("sections.others")}>{grid(others, "h3")}</Section>
-          )}
-        </>
       ) : (
-        grid(shown, "h2")
+        grid(ordered)
       )}
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
-      <h2 id={id} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h2>
-      {children}
-    </section>
   );
 }

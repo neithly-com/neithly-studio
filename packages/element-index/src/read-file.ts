@@ -845,15 +845,29 @@ function enumsOf(source: Source) {
   return enums;
 }
 
-/** `snakeCase.table("orders", { … })`, or `pgTable("orders", { … })`. */
+/**
+ * The call that declares a table: `snakeCase.table("orders", { … })` or `pgTable("orders", { … })`,
+ * alone or wrapped in `defineTable(…)`, which an extension's `*.table.ts` writes (ADR 0051).
+ */
+function tableCallOf(value: SyntaxNode, source: Source): SyntaxNode | undefined {
+  if (value.name !== "CallExpression") return undefined;
+  const callee = source.path(calleeOf(value));
+  if (!callee) return undefined;
+  if (callee.join(".") === "defineTable") {
+    const [inner] = argumentsOf(value);
+    return inner ? tableCallOf(inner, source) : undefined;
+  }
+  return callee.at(-1) === "table" || callee.join(".") === "pgTable" ? value : undefined;
+}
+
+/** The tables of a file, read with `tableCallOf`. */
 function readTables(path: string, source: Source, problems: Problem[]) {
   const tables: IndexedTable[] = [];
   const enums = enumsOf(source);
   for (const { name, value, node } of constants(source)) {
-    if (value.name !== "CallExpression") continue;
-    const callee = source.path(calleeOf(value));
-    if (!callee || (callee.at(-1) !== "table" && callee.join(".") !== "pgTable")) continue;
-    const [id, shape, extras] = argumentsOf(value);
+    const call = tableCallOf(value, source);
+    if (!call) continue;
+    const [id, shape, extras] = argumentsOf(call);
     const tableName = source.string(id);
     const columns: TableColumn[] = [...source.properties(shape)].map(([column, definition]) => ({
       name: column,

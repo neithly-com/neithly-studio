@@ -2,7 +2,14 @@
 import { once } from "node:events";
 
 // end piece:engine
-import { Controller, Get, type INestApplication, SerializeOptions } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Global,
+  type INestApplication,
+  Module,
+  SerializeOptions,
+} from "@nestjs/common";
 import { ApiOkResponse } from "@nestjs/swagger";
 // piece:engine
 import type { Redis } from "ioredis";
@@ -39,6 +46,29 @@ class RouteProbeController {
     return { route: "latest" };
   }
 }
+
+/** What `ExtensionsModule` of the SDK provides under that name, as far as the app uses it. */
+const EXTENSION_USERS = Symbol.for("nocode.extension-users");
+
+@Global()
+@Module({
+  providers: [
+    {
+      provide: EXTENSION_USERS,
+      useValue: {
+        checkPeople: () => {},
+        openApiPaths: () => ({
+          "/auth/login": {
+            post: { summary: "Sign in", responses: { 200: { description: "ok" } } },
+          },
+          "/health": { post: { summary: "not the one of the controller" } },
+        }),
+      },
+    },
+  ],
+  exports: [EXTENSION_USERS],
+})
+class ExtensionsProbeModule {}
 
 let app: INestApplication;
 
@@ -80,6 +110,21 @@ describe("API", () => {
     expect(components?.schemas?.["ProbeDeclared"]).toMatchObject({ required: ["id"] });
     const { body } = await request(app.getHttpServer()).get("/probe/declared/one").expect(200);
     expect(body).toEqual({ id: "a" });
+  });
+
+  it("lists in its document the routes the extensions mount, and keeps those of the controllers", async () => {
+    const withExtensions = await startApp({ imports: [ExtensionsProbeModule] });
+    try {
+      const { paths } = createOpenApiDocument(withExtensions);
+
+      expect(paths["/auth/login"]?.post?.summary).toBe("Sign in");
+      // The controller of /health answers first, so its method is the one the document keeps.
+      expect(paths["/health"]?.get).toBeDefined();
+    } finally {
+      await withExtensions.close();
+    }
+    // A project with no extension has none to list.
+    expect(createOpenApiDocument(app).paths["/auth/login"]).toBeUndefined();
   });
 
   it("rejects cross-site writes", async () => {

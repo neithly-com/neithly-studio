@@ -95,7 +95,7 @@
     "zoomOut": "Zoom out",
     "zoomReset": "Back to 100 %",
     "fit": "Fit",
-    "fitLabel": "Fit the graph to the width",
+    "fitLabel": "Fit the graph to its frame",
     "unblocks": "unblocks the wait",
     "start": "{{start}}, starts {{name}}",
     "found_one": "{{count, number}} workflow or event matches.",

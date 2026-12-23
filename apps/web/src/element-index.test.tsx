@@ -196,6 +196,27 @@ describe("the element index", () => {
       .toEqual({ branch: "main", path: SHIP_ORDER });
   });
 
+  it("says there is no element on a branch that has only nodes, not an empty panel", async () => {
+    index = {
+      ...indexed,
+      elements: [
+        {
+          kind: "node",
+          path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+          at: at(1),
+          extension: "neithly-com--basic-auth",
+          slug: "hash-password",
+        },
+      ],
+      problems: [],
+    };
+    const screen = await renderApp(editor);
+    const elements = screen.getByRole("region", { name: "Éléments" });
+
+    await expect.element(elements.getByText(/Aucun élément/)).toBeVisible();
+    index = indexed;
+  });
+
   it("says why the index could not be read, and reads it again", async () => {
     index = "failed";
     const screen = await renderApp(editor);
