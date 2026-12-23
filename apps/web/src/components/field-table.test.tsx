@@ -39,3 +39,28 @@ describe("the name of a field, refused by TypeScript", () => {
     await expect.element(page.getByText("TypeScript could not rename field2.")).toBeVisible();
   });
 });
+
+describe("fields added one after the other (G18)", () => {
+  it("gives each its own name while the form still shows the code before the last one", async () => {
+    // The shape is read again a moment after an addition resolves: a click in between used to
+    // take the name the one before had, and was refused as a duplicate ("field3" twice).
+    const names: string[] = [];
+    const onAdd = vi.fn(async (name: string) => {
+      names.push(name);
+      return undefined;
+    });
+    await render(
+      <FieldTable
+        shape={{ fields: [], rules: [] } as unknown as SchemaShape}
+        label="Input"
+        onAdd={onAdd}
+        disabled={false}
+      />,
+    );
+    const add = page.getByRole("button", { name: "Ajouter un champ" });
+    await add.click();
+    await add.click();
+    await add.click();
+    expect(names).toEqual(["field", "field2", "field3"]);
+  });
+});

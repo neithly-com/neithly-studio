@@ -3,7 +3,15 @@ import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo
 import { canIgnoreCase, isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
 import { BookText, Ellipsis, Plus } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useCallback, useId, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
@@ -154,36 +162,54 @@ export function TableForm({
   const rulesId = useId();
   const [narrow, sizeRef] = useNarrow();
   const [error, setError] = useState<string>();
-  const [sending, setSending] = useState(false);
-  const disabled = !edits || locked || sending;
+  // Writes under way: a name typed or a column added is queued (G18), so the field of a name and
+  // the button that adds a column stay live while another write is sent. Disabled, a click on
+  // « Add a column » that left a name field (and so started its rename) fell on a button that had just
+  // gone inactive and was lost, as the keys typed into the row it added.
+  const [sending, setSending] = useState(0);
+  const unwritable = !edits || locked;
+  const disabled = unwritable || sending > 0;
 
   /** Writes a change, its refusal said under the columns. */
   const write = async (made: () => Promise<string | undefined>) => {
-    setSending(true);
+    setSending((count) => count + 1);
     setError(undefined);
     try {
       const refused = await made();
       setError(refused);
       return refused;
     } finally {
-      setSending(false);
+      setSending((count) => count - 1);
     }
   };
 
   // « Ajouter une colonne » writes a column at once, an optional text under a name no column has:
   // it is renamed, retyped and constrained in its row, as any other (#533).
+  // The names given to columns still on their way (G18): a click lands before the render that shows
+  // the column of the one before, so the columns alone gave both the same name and the second
+  // was refused. A name leaves the set once the table shows it, or when its addition is refused.
+  const handedOut = useRef(new Set<string>());
+  useEffect(() => {
+    for (const name of handedOut.current) {
+      if (table.columns.some((column) => column.name === name)) handedOut.current.delete(name);
+    }
+  });
   const addAtOnce = () => {
     const base = t("column.baseName");
-    const taken = new Set(table.columns.map((column) => column.name));
+    const taken = new Set([...table.columns.map((column) => column.name), ...handedOut.current]);
     let number = 1;
     while (taken.has(`${base}_${number}`)) number += 1;
+    const name = `${base}_${number}`;
+    handedOut.current.add(name);
     void write(() =>
       edits!.edit({
         kind: "column-add",
         table: place,
-        column: { name: `${base}_${number}`, type: "string", optional: true },
+        column: { name, type: "string", optional: true },
       }),
-    );
+    ).then((refused) => {
+      if (refused !== undefined) handedOut.current.delete(name);
+    });
   };
 
   const head = `py-2 font-medium whitespace-nowrap ${narrow ? "px-2" : "px-3"}`;
@@ -260,6 +286,7 @@ export function TableForm({
                 column={column}
                 type={typeOf(column, tables)}
                 disabled={disabled}
+                nameLocked={unwritable}
                 onRename={(name) => write(() => edits!.rename(column, name))}
                 onToggle={(option, on) =>
                   void write(() =>
@@ -363,7 +390,7 @@ export function TableForm({
           variant="outline"
           size="sm"
           className="self-start"
-          disabled={disabled}
+          disabled={unwritable}
           onClick={addAtOnce}
         >
           <Plus aria-hidden /> {t("column.add")}
@@ -428,6 +455,7 @@ function ColumnLine({
   column,
   type,
   disabled,
+  nameLocked,
   onRename,
   onToggle,
   onRemove,
@@ -442,6 +470,8 @@ function ColumnLine({
   column: TableColumn;
   type: string;
   disabled: boolean;
+  /** Its name field is not written now: its own gesture is queued, so a write under way keeps it live. */
+  nameLocked: boolean;
   onRename: (name: string) => Promise<string | undefined>;
   onToggle: (option: ColumnOption["key"], on: boolean) => void;
   onRemove: () => Promise<string | undefined>;
@@ -546,7 +576,7 @@ function ColumnLine({
             autoComplete="off"
             spellCheck={false}
             aria-label={t("column.name", { name: column.name })}
-            disabled={disabled || key}
+            disabled={nameLocked || key}
             title={key ? keyNote : undefined}
             onChange={(changed) => setName(changed.target.value)}
             onBlur={() => void rename()}
