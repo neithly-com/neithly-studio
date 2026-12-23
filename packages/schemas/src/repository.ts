@@ -266,6 +266,19 @@ export const repositoryConnectionSchema = z.object({
 
 export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
 
+/**
+ * What the remote has that the project does not, by branch (the commits someone pushed from outside
+ * the tool): `none` with no remote, `unreachable` when it does not answer: neither is an error, the
+ * page only shows no badge. Kept for a minute, not asked of the remote at each reading.
+ */
+export const repositoryRemoteStateSchema = z.object({
+  state: z.enum(["none", "connected", "unreachable"]),
+  checkedAt: datetime,
+  branches: z.array(z.object({ name: z.string(), ahead: z.number().int().positive() })),
+});
+
+export type RepositoryRemoteState = z.infer<typeof repositoryRemoteStateSchema>;
+
 /** Commits by their sha, full or abbreviated, at most 20, separated by commas. */
 export const commitDatesQuerySchema = z.object({
   shas: z

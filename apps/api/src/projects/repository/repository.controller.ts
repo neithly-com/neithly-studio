@@ -51,6 +51,7 @@ import {
   remoteSchema,
   replaceTokenSchema,
   repositoryConnectionSchema,
+  repositoryRemoteStateSchema,
   repositoryArchiveQuerySchema,
   repositoryErrorSchema,
   repositoryFileQuerySchema,
@@ -248,6 +249,19 @@ export class RepositoryController {
     @Body({ schema: commitConventionSchema }) body: z.output<typeof commitConventionSchema>,
   ) {
     return this.repositories.setCommitConvention(projectId, body);
+  }
+
+  /** The commits the remote has that the project does not, by branch: kept for a minute. */
+  @Get("remote-state")
+  @OnTheRepository()
+  @SerializeOptions({ schema: repositoryRemoteStateSchema })
+  @ApiOkResponse({
+    standardSchema: repositoryRemoteStateSchema.meta({ id: "RepositoryRemoteState" }),
+  })
+  readRepositoryRemoteState(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+  ) {
+    return this.repositories.remoteState(projectId);
   }
 
   /** Whether the remote answers with the token kept, asked now. */

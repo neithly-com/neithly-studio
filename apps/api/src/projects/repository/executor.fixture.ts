@@ -1402,6 +1402,23 @@ export class FakeExecutor implements Public<ExecutorClient> {
     this.remote(workspace.remote, token);
   }
 
+  /** One commit ahead for each branch both sides have, whose heads differ: the fake has no history. */
+  async remoteAhead(projectId: string, token: string | undefined) {
+    this.record("remoteAhead", projectId, token);
+    const workspace = this.workspace(projectId);
+    if (workspace.remote === null) {
+      throw new ExecutorError(409, "no_remote", "This project has no remote repository");
+    }
+    const remote = this.remote(workspace.remote, token);
+    return {
+      branches: [...remote.branches]
+        .filter(
+          ([name, head]) => workspace.branches.has(name) && workspace.branches.get(name) !== head,
+        )
+        .map(([name]) => ({ name, ahead: 1 })),
+    };
+  }
+
   async unlinkRemote(projectId: string) {
     this.record("unlinkRemote", projectId, undefined);
     const workspace = this.workspace(projectId);
