@@ -1,8 +1,8 @@
 # Travailler avec un assistant IA
 
 L'outil a un serveur MCP, `neithly-studio-mcp`, qui laisse un assistant IA (Claude, l'agent de votre éditeur)
-lire vos projets : leurs applications, workflows, routes, runs et journaux. Il lit seulement, avec
-les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
+lire vos projets : leurs applications, workflows, routes, runs et journaux. Par défaut, il lit seulement,
+avec les droits du compte que vous lui donnez.
 
 ## Ce que l'assistant peut lire
 
