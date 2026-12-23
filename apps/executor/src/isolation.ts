@@ -2,7 +2,7 @@ import { lstat, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type Account, CommandError, type CommandOptions, type CommandResult } from "#src/command";
-import { killProcessesOf } from "#src/dev/dev-process";
+import { killOrphansOf, killProcessesOf } from "#src/dev/dev-process";
 import { PROJECT_ID } from "#src/names";
 
 type Run = (bin: string, args: string[], options: CommandOptions) => Promise<CommandResult>;
@@ -85,6 +85,7 @@ export class Isolation {
     private readonly killAll: Kill = killProcessesOf,
     private readonly pause: (ms: number) => Promise<void> = (ms) =>
       new Promise((resolve) => setTimeout(resolve, ms)),
+    private readonly orphans: Kill = killOrphansOf,
   ) {}
 
   /**
@@ -188,6 +189,32 @@ export class Isolation {
       timeoutMs: 30_000,
       account,
     });
+  }
+
+  /**
+   * Removes files and folders inside the folder of a project (`cwd`), as the project's user: its
+   * code may have put a link on the way, which then leads nowhere its user may not write.
+   */
+  async remove(paths: string[], cwd: string, account: Account) {
+    if (!account) {
+      for (const path of paths) await rm(path, { recursive: true, force: true });
+      return;
+    }
+    await this.run("rm", ["-rf", "--", ...paths], { cwd, timeoutMs: 5 * 60_000, account });
+  }
+
+  /**
+   * Kills what a project's user still runs that the executor no longer holds: the processes a
+   * job left behind. Its Dev, its language servers and its running commands are kept.
+   */
+  async killOrphans(projectId: string) {
+    if (!this.enabled) return;
+    const uid = await this.uidOf(projectId);
+    if (uid === undefined || !Number.isInteger(uid) || uid === 0) return;
+    for (let round = 0; round < 20; round += 1) {
+      if ((await this.orphans(uid)) === 0) return;
+      await this.pause(50);
+    }
   }
 
   /** The uid of a project's user, if it has one: never made here. */

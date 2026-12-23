@@ -93,6 +93,11 @@ forms; this guide says how they look and respond.
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
+- Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
+  (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
+- The files of a commit are grouped by folder, each one folded or open, and a file with errors says
+  how many; the errors are listed under the message with their file and line (`commit-files.tsx`,
+  `commit-checks.tsx`).
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened

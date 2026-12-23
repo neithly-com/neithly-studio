@@ -54,27 +54,29 @@ Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites
 `--network neithly-studio-net`).
 
 Une mise à jour arrête l'outil quelques minutes : l'updater télécharge l'image, arrête l'outil, copie
-tout son volume dans le dossier `backups` (les trois dernières copies sont gardées, aussi grosses
-que le volume), refait le conteneur avec les mêmes réglages (un conteneur Compose le reste), et
-attend qu'il soit en bonne santé. Si
-la nouvelle version ne démarre pas bien, la précédente est relancée et la console le dit, avec le nom
-de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
+tout son volume, compressé, dans le dossier `backups`, refait le conteneur avec les mêmes réglages
+(un conteneur Compose le reste), attend qu'il soit en bonne santé, puis deux minutes de plus pour
+voir qu'il le reste. Sinon, la version précédente est relancée et la console le dit, avec le nom de
+la sauvegarde. Les trois dernières copies sont gardées, et celle faite avant une version qui a échoué
+tant qu'aucune mise à jour n'a réussi. Quand le disque n'a pas la place de la dernière copie, la mise
+à jour est refusée avant d'arrêter l'outil. Un updater coupé au milieu (un redémarrage du serveur)
+termine ou annule la mise à jour quand il redémarre. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
 modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
 lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
 ### Restaurer une sauvegarde du bouton
 
 Le bouton garde ses copies du volume dans le dossier `backups`, nommées par leur date, comme
-`2026-12-23T04-10-00Z.tar`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
+`2026-12-23T04-10-00Z.tar.gz`. En restaurer une **remplace tout ce que l'outil contient maintenant** : ce
 qui a été fait depuis la copie est perdu. Gardez d'abord une copie des données actuelles
 ([Sauvegarder](updates.md#back-up)), puis, depuis le dossier qui contient `backups` :
 
 ```bash
 docker stop neithly-studio
 docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
+  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
     && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data' \
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
   && docker start neithly-studio
 ```
 

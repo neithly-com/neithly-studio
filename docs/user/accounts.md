@@ -21,7 +21,8 @@ An admin opens **People** in the sidebar. Each person has a role:
   the top, without the buttons that write.
 
 A developer or a reader sees only the projects an admin gives them: the others are nowhere in their
-console. Only an admin creates a project.
+console. Only an admin creates a project, and only an admin imports, updates or uninstalls an extension:
+every project of the tool gets it.
 
 Three things are for admins alone: deleting a project; what Production reads (its addresses, its
 admin key, which applications are connected, and removing an application it deploys); and the

@@ -29,6 +29,7 @@ import {
   signedIn,
   step,
   tables,
+  onTheTool,
 } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -239,6 +240,13 @@ const screens: Place[] = [
     path: `${base}/environments/production/settings`,
     holds: (screen: Screen) => screen.getByRole("textbox", { name: "Adresse" }).first(),
     writes: [button("Enregistrer")],
+  },
+  {
+    name: "the settings of an environment the tool deploys",
+    path: `${base}/environments/local/settings`,
+    before: () => worker.use(getListProjectsMockHandler({ projects: [onTheTool(project)] })),
+    holds: (screen: Screen) => screen.getByRole("textbox", { name: "Nom" }),
+    writes: [button("Enregistrer"), button("Ajouter une variable")],
   },
   {
     name: "the rows of a table",

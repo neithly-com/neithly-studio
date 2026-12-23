@@ -85,6 +85,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       branch: string;
       commit: string | null;
       apps: { id: string; adminKey: string; port: number }[];
+      variables: Record<string, string>;
     }
   >();
   /** The executor has no Postgres or Valkey for Dev. */
@@ -1102,6 +1103,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
     input: {
       branch: string;
       apps: { id: string; adminKey: string }[];
+      variables: Record<string, string>;
       token?: string | undefined;
       anyway: boolean;
     },
@@ -1136,7 +1138,12 @@ export class FakeExecutor implements Public<ExecutorClient> {
       taken.add(port);
       return { ...app, port };
     });
-    this.devs.set(projectId, { branch: input.branch, commit: head ?? null, apps });
+    this.devs.set(projectId, {
+      branch: input.branch,
+      commit: head ?? null,
+      apps,
+      variables: input.variables,
+    });
     const job = this.queue(projectId, "dev", input.branch);
     // Taken already, as the real one does: only its answer is late.
     await this.devAnswers;

@@ -21,7 +21,8 @@ Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a
   mention **Lecture seule** en haut, sans les boutons qui écrivent.
 
 Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui donne : les autres ne sont nulle
-part dans sa console. Seul un administrateur crée un projet.
+part dans sa console. Seul un administrateur crée un projet, et seul un administrateur importe, met à jour ou
+désinstalle une extension : tous les projets de l'outil la reçoivent.
 
 Trois choses sont réservées aux administrateurs : supprimer un projet ; ce que lit la Production (ses
 adresses, sa clé d'administration, les applications connectées, et le retrait d'une application

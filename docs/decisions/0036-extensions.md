@@ -85,3 +85,9 @@ A tool downloaded for an extension stayed in `TOOLCHAINS_DIR` after it was unins
 
 - Installing the official extensions on the first start: a download the administrator did not
   ask for, and the same import path written twice.
+
+## Revision of 23 December 2026: who installs, and what an archive may hold
+
+- Only an admin imports and removes extensions: every project of the tool gets them.
+- An archive of a tool is unpacked without the owners and modes it says, and is refused when it holds
+  more than files, folders and links.

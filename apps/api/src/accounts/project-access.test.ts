@@ -282,8 +282,25 @@ describe("the projects an account reaches", () => {
       .expect(201);
   });
 
+  // Every project of the tool gets an extension, those of others included.
+  it("lets only an admin import or remove an extension", async () => {
+    for (const { cookie } of [developer, reader]) {
+      const imported = await api().post("/extensions").set("Cookie", cookie).send({}).expect(403);
+      expect(imported.body.problem).toMatch(/^(admin_only|reader_read_only)$/);
+      await api().delete("/extensions/fastapi").set("Cookie", cookie).expect(403);
+    }
+    await api().post("/extensions").set("Cookie", admin.cookie).send({}).expect(400);
+    // An admin's key too: this asks the role, not someone signed in.
+    await api()
+      .post("/extensions")
+      .set(await keyOf(admin.cookie))
+      .send({})
+      .expect(400);
+  });
+
   it("asks nothing while the tool has no account", async () => {
     await db.delete(accountsTable);
+    await api().post("/extensions").send({}).expect(400);
     expect(await seenBy({})).toEqual(["secret", "shop"]);
     await api().get(`/projects/${secret}/views`).expect(200);
     await api().post("/projects").send({ name: "First", applications: [] }).expect(201);
@@ -315,6 +332,31 @@ describe("the projects an account reaches", () => {
     expect(await unread(admin)).toBe(2);
     expect(await unread(developer)).toBe(1);
     expect(await unread(reader)).toBe(0);
+  });
+
+  it("names who typed the last save of a draft, until their account is gone", async () => {
+    await db.insert(repositoriesTable).values({ projectId: shop });
+    await assign(developer.id, shop);
+    const typist = await signedIn("typist");
+    await assign(typist.id, shop);
+    const draft = { branch: "main", path: "README.md" };
+    await api()
+      .put(`/projects/${shop}/repository/drafts`)
+      .set("Cookie", typist.cookie)
+      .send({ ...draft, content: "# One\n", base: "a".repeat(40), baseSha: null })
+      .expect(200);
+    const read = async (cookie = developer.cookie) => {
+      const { body } = await api()
+        .get(`/projects/${shop}/repository/drafts/file`)
+        .query(draft)
+        .set("Cookie", cookie)
+        .expect(200);
+      return { name: body.savedByName, me: body.savedByMe };
+    };
+    expect(await read()).toEqual({ name: "typist", me: false });
+    expect(await read(typist.cookie)).toEqual({ name: "typist", me: true });
+    await db.delete(accountsTable).where(eq(accountsTable.id, typist.id));
+    expect(await read()).toEqual({ name: null, me: false });
   });
 
   it("closes the language server of a project of others, and opens that of theirs", async () => {

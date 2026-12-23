@@ -22,7 +22,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
-import { WritersOnly } from "#src/components/writers-only";
+import { AdminsOnly } from "#src/components/writers-only";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -83,11 +83,11 @@ function Unreachable({ onRetry, onImport }: { onRetry: () => unknown; onImport: 
         actions={
           <>
             <RetryButton primary onRetry={onRetry} />
-            <WritersOnly>
+            <AdminsOnly>
               <Button variant="outline" onClick={onImport}>
                 {t("market.importUnlisted")}
               </Button>
-            </WritersOnly>
+            </AdminsOnly>
           </>
         }
       >
@@ -132,11 +132,11 @@ function Shelves({
       <ListHead
         search={<SearchField label={t("market.search")} value={query} onChange={setQuery} />}
         aside={
-          <WritersOnly>
+          <AdminsOnly>
             <Button variant="outline" onClick={onImport}>
               <PackagePlus aria-hidden /> {t("market.importUnlisted")}
             </Button>
-          </WritersOnly>
+          </AdminsOnly>
         }
         filters={
           <FacetMenu

@@ -4,7 +4,7 @@ Your changes stay drafts until you commit them. Commits and merges are signed wi
 
 ## Commit your changes
 
-1. Open **Changes**: each draft is listed with its differences.
+1. Open **Changes**: the drafts are listed by folder, each with its differences. Click a folder to fold or unfold it.
 2. Tick what goes into the commit.
 3. Read the warnings, then commit.
 
@@ -14,12 +14,14 @@ If the branch changed under a draft, merge it in the editor first. A new version
 
 ## Warnings before a commit
 
-| The window warns about                               | What to do                 |
-| ---------------------------------------------------- | -------------------------- |
-| A needed file you did not tick                       | Tick it                    |
-| TypeScript errors in the open files                  | Open the file and fix them |
-| A [new version](workflows.md#versions) of a workflow | Read why it is needed      |
-| Data of Dev lost, changed or refused                 | Check the box to confirm   |
+| The window warns about                               | What to do                  |
+| ---------------------------------------------------- | --------------------------- |
+| A needed file you did not tick                       | Tick it                     |
+| TypeScript errors, with the file and line of each    | Click the file and fix them |
+| A [new version](workflows.md#versions) of a workflow | Read why it is needed       |
+| Data of Dev lost, changed or refused                 | Check the box to confirm    |
+
+The window checks every ticked file, opened or not, and recalls the warnings of the editor.
 
 ## Run the tests
 

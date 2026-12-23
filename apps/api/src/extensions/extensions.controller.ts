@@ -48,7 +48,7 @@ import {
 import { z } from "zod";
 
 import { ProjectAccess } from "#src/accounts/project-access";
-import type { SignedInRequest } from "#src/accounts/signed-in.guard";
+import { AdminRole, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHubError } from "#src/extensions/github";
 import { MarketplaceService, MarketplaceUnavailable } from "#src/extensions/marketplace.service";
@@ -185,6 +185,7 @@ export class ExtensionsController {
   }
 
   /** Imports an extension, or updates the one installed from the same repository. */
+  @AdminRole()
   @Post("extensions")
   @SerializeOptions({ schema: extensionItemSchema })
   @ApiOkResponse({ standardSchema: extensionItemSchema.meta({ id: "ExtensionItem" }) })
@@ -199,6 +200,7 @@ export class ExtensionsController {
     return this.extensions.install(body, await this.access.reachOf(request.account));
   }
 
+  @AdminRole()
   @Delete("extensions/:extensionId")
   @HttpCode(204)
   @ApiNoContentResponse({ description: "Removed: no project can use its kind any more" })

@@ -8,6 +8,7 @@ import {
   getReadEnvironmentTablesMockHandler,
   getResetTestDatabaseMockHandler,
   getSaveEnvironmentMockHandler,
+  getReadDevVariablesMockHandler,
   getTestConnectionMockHandler,
 } from "#src/api/generated/api.msw";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
@@ -92,6 +93,8 @@ const worker = mockApi(
           : { state: "up", self: "api", revision: 2, ms: 84 },
       ),
   ),
+  // Dev lists its variables (ADR 0084): none, unless a test says otherwise.
+  getReadDevVariablesMockHandler({ variables: [] }),
   http.get("*/projects/:projectId/environments/:environmentId/*", () =>
     HttpResponse.json(
       { statusCode: 424, problem: "unreachable", message: "not in the test" },
@@ -1078,5 +1081,114 @@ describe("what a protected environment and Production ask", () => {
 
     await expect.element(screen.getByText("Base remise à zéro.")).toBeVisible();
     expect(resets).toBe(1);
+  });
+});
+
+// Given here, a value goes to Dev and is never shown again (ADR 0084).
+describe("the variables of Dev", () => {
+  const variables = [
+    {
+      name: "CARRIER_URL",
+      source: "user" as const,
+      defined: false,
+      stored: false,
+      readBy: { workflows: ["Suivre un colis"], places: 3 },
+    },
+    {
+      name: "SMTP_URL",
+      source: "user" as const,
+      defined: true,
+      stored: true,
+      readBy: { workflows: [], places: 0 },
+    },
+    {
+      name: "API_KEY",
+      source: "tool" as const,
+      defined: true,
+      stored: true,
+      readBy: { workflows: [], places: 0 },
+    },
+  ];
+
+  function watched() {
+    const sent: unknown[] = [];
+    worker.use(
+      getReadDevVariablesMockHandler({ variables }),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return dev;
+      }),
+    );
+    return sent;
+  }
+
+  it("says what is missing and who reads it, and sends what is typed or taken back", async () => {
+    const sent = watched();
+    const screen = await renderApp(settingsOf(dev));
+
+    await expect.element(screen.getByText("manquante")).toBeVisible();
+    await expect
+      .element(screen.getByText("Lue par le workflow « Suivre un colis » (3 endroits du code)."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Valeur de API_KEY" }))
+      .not.toBeInTheDocument();
+    await screen
+      .getByRole("textbox", { name: "Valeur de CARRIER_URL" })
+      .fill("https://carrier.test");
+    await screen.getByRole("button", { name: "Retirer SMTP_URL" }).click();
+    await screen.getByRole("button", { name: "Ajouter une variable" }).click();
+    await screen.getByRole("textbox", { name: "Nom de la nouvelle variable 1" }).fill("REGION");
+    await screen.getByRole("textbox", { name: "Valeur de la nouvelle variable 1" }).fill("eu");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([
+      {
+        variables: {
+          set: [
+            { name: "CARRIER_URL", value: "https://carrier.test" },
+            { name: "REGION", value: "eu" },
+          ],
+          remove: ["SMTP_URL"],
+        },
+      },
+    ]);
+  });
+
+  it("forgets what was typed for a value that no longer opens, once it is removed", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getReadDevVariablesMockHandler({
+        variables: [{ ...variables[0]!, stored: true }],
+      }),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return dev;
+      }),
+    );
+    const screen = await renderApp(settingsOf(dev));
+
+    await screen.getByRole("textbox", { name: "Valeur de CARRIER_URL" }).fill("typed");
+    await screen.getByRole("button", { name: "Retirer CARRIER_URL" }).click();
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([{ variables: { set: [], remove: ["CARRIER_URL"] } }]);
+  });
+
+  it("refuses a name the tool sets, on its field", async () => {
+    const sent = watched();
+    const screen = await renderApp(settingsOf(dev));
+
+    await screen.getByRole("button", { name: "Ajouter une variable" }).click();
+    await screen
+      .getByRole("textbox", { name: "Nom de la nouvelle variable 1" })
+      .fill("DATABASE_URL");
+    await screen.getByRole("textbox", { name: "Valeur de la nouvelle variable 1" }).fill("x");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("L'outil pose lui-même cette variable")).toBeVisible();
+    expect(sent).toEqual([]);
   });
 });

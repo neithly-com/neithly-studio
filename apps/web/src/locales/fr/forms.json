@@ -24,6 +24,10 @@
   "image": {
     "type": "Une image PNG, JPEG, WebP ou GIF"
   },
+  "variables": {
+    "toolName": "L'outil pose lui-même cette variable",
+    "value": "Une valeur est attendue"
+  },
   "applications": {
     "tooMany": "{{max}} applications au plus",
     "once": "Une application à la fois",

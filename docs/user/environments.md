@@ -45,6 +45,16 @@ A project has a single Dev, shared by everyone who edits it: the server runs one
 project, not one per person. What one person deploys to Dev is what the others see there. To try
 something on your own, use your Local.
 
+### Variables of Dev
+
+Code that reads a variable of its own, such as `CARRIER_URL`, gets it from **Variables** in the
+settings of Dev. The card lists what the code expects, says what is missing and which workflows read
+it, and **Add a variable** gives any other one. **Save** deploys Dev again with the new values.
+
+A value is never shown again: replace it or remove it. The tool makes some variables itself
+(`API_KEY`, `DATABASE_URL`, the secrets of modules) and refuses those it sets. Staging and Production
+get their variables from your host.
+
 ### Start again from an empty database
 
 In the settings of Dev, **Reset** empties its database: the rows of the tables, the runs and the

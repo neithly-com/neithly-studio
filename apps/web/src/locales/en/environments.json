@@ -164,6 +164,43 @@
     "sameAs": "This address is also that of {{other}}",
     "sameAsHint": "{{where}} and {{other}} would read the same data. Give each environment its own instance."
   },
+  "variables": {
+    "toolName": "The tool sets this variable itself: what you give is ignored.",
+    "title": "Variables",
+    "hint": "read by the applications of Dev as they start",
+    "loading": "Reading the variables…",
+    "loadError": "The variables could not be read.",
+    "state": {
+      "missing": "missing",
+      "defined": "set",
+      "tool": "made by the tool"
+    },
+    "apiKey": "Secret: the tool never shows it. The test mode adds it to your requests.",
+    "database": "The database of Dev, apart from those of Staging and Production.",
+    "generated": "Secret: the tool makes it and never shows it.",
+    "kept": "Value saved: it is no longer shown.",
+    "removed": "Removed when you save.",
+    "value": "Value of {{name}}",
+    "valuePlaceholder": "Value",
+    "namePlaceholder": "NAME",
+    "newName": "Name of new variable {{number}}",
+    "newValue": "Value of new variable {{number}}",
+    "drop": "Do not add variable {{number}}",
+    "replace": "Replace",
+    "replaceNamed": "Replace the value of {{name}}",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}",
+    "keep": "Cancel",
+    "undo": "Undo",
+    "undoNamed": "Keep {{name}}",
+    "add": "Add a variable",
+    "restarts": "Dev restarts when you save.",
+    "readByNone": "The code of the branch does not read it.",
+    "readByCode_one": "Read by the code ({{count}} place).",
+    "readByCode_other": "Read by the code ({{count}} places).",
+    "readByWorkflow_one": "Read by the workflow “{{names}}” ({{count}} place in the code).",
+    "readByWorkflow_other": "Read by the workflow “{{names}}” ({{count}} places in the code)."
+  },
   "dev": {
     "status": {
       "running": "Running",

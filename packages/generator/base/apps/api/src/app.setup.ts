@@ -1,7 +1,5 @@
 import type { INestApplication, NestApplicationOptions } from "@nestjs/common";
-// piece:engine
 import { ModulesContainer } from "@nestjs/core";
-// end piece:engine
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import { z } from "zod";
@@ -120,19 +118,22 @@ const EXTENSION_USERS = Symbol.for("nocode.extension-users");
  * The routes of the extensions are mounted on the HTTP adapter, so no controller names them and
  * Nest leaves them out of its document: the service of the extensions lists them, for the console.
  * A project made before that service could list them has none to add.
+ *
+ * Found among the providers of the modules, never by `app.get(token)`: an app made by
+ * `NestFactory.create` answers a token it does not know by logging it and exiting the process, with
+ * no exception to catch, and a project with no extension has no such provider.
  */
 function addExtensionRoutes(
   app: INestApplication,
   document: ReturnType<typeof SwaggerModule.createDocument>,
 ) {
-  let extensions: { openApiPaths?: () => OpenAPIObject["paths"] } | undefined;
-  try {
-    extensions = app.get(EXTENSION_USERS, { strict: false });
-  } catch {
-    return;
-  }
-  for (const [path, item] of Object.entries(extensions?.openApiPaths?.() ?? {})) {
-    // A path a controller has already keeps its own methods, which answer first.
-    document.paths[path] = { ...item, ...document.paths[path] };
+  for (const module of app.get(ModulesContainer, { strict: false }).values()) {
+    const extensions = module.providers.get(EXTENSION_USERS)?.instance as
+      | { openApiPaths?: () => OpenAPIObject["paths"] }
+      | undefined;
+    for (const [path, item] of Object.entries(extensions?.openApiPaths?.() ?? {})) {
+      // A path a controller has already keeps its own methods, which answer first.
+      document.paths[path] = { ...item, ...document.paths[path] };
+    }
   }
 }
