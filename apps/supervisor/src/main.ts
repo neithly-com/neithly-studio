@@ -97,8 +97,15 @@ async function main() {
   // what is left of the projects is stopped; it comes back once the service listens again.
   const guardOf = (name: string, port: number) => async () => {
     const executor = name === "executor" ? undefined : named("executor");
+    // At once, the executor may take seconds to stop; then again, for what it started meanwhile.
+    // A failure is said, and never keeps the executor from coming back.
+    const sweep = () =>
+      stopProjects().catch((error: Error) =>
+        log(`the processes of the projects were not stopped: ${error.message}`),
+      );
+    await sweep();
     await executor?.pause(STOP_TIMEOUT_MS);
-    await stopProjects();
+    await sweep();
     return async () => {
       try {
         await waitFor(name, () => listening(port), { timeoutMs: 60_000 });
