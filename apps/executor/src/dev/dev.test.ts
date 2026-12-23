@@ -1527,7 +1527,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       const first = await commit(id, "dev", null, withDb("v1", "first"));
       expect((await redeploy(id)).job.status).toBe("passed");
       try {
-        await commit(id, "dev", first, { ...withDb("v2", "second"), "state.txt": "stuck\n" });
+        await commit(id, "dev", first, { ...withDb("v2", "second"), "state.txt": "slow\n" });
         const { body: stuck } = await deploy(id);
         await running(id, stuck.job.id, 2);
 
@@ -1548,11 +1548,13 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           },
           { timeout: 30_000, interval: 100 },
         );
-        // And the deploy it made again is its own job, not told passed before its steps ran.
+        // And the deploy it made again is a job of its own, which ends passed on the new commit.
         const { body } = await call("get", `/v1/projects/${id}/jobs`)
           .query({ kind: "dev" })
           .expect(200);
-        expect(body.jobs.map((job: { id: string }) => job.id)).toContain(stuck.job.id);
+        const again = body.jobs.find((job: { id: string }) => job.id !== stuck.job.id);
+        expect(again).toBeDefined();
+        expect(await ended(id, again.id)).toMatchObject({ status: "passed" });
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }

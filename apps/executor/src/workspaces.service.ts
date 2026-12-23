@@ -2614,7 +2614,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       await this.isolation.kill(projectId);
       // Without isolation the user is the executor's own and cannot tell them: what runs from the
       // folders of Dev is what the executor that died left, since this one has started none yet.
-      if (!this.isolation.enabled) await killProcessesIn(join(this.home(projectId), "dev"));
+      if (!this.isolation.enabled) {
+        const killed = await killProcessesIn(join(this.home(projectId), "dev"));
+        if (killed > 0) {
+          this.logger.warn(
+            `Stopped ${killed} process(es) a previous executor left in the Dev of ${projectId}`,
+          );
+        }
+      }
       await this.devBackends.ensure(projectUser(projectId), {
         database: config.databasePassword,
         valkey: config.valkeyPassword,
