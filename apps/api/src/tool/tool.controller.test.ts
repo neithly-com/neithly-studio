@@ -31,6 +31,9 @@ describe("GET /tool/version", () => {
     });
     expect(asked).toEqual([
       "https://api.github.com/repos/neithly-com/neithly-studio/releases/latest",
+      // The image of the release must be out before it is announced.
+      "https://ghcr.io/token?service=ghcr.io&scope=repository:neithly-com/neithly-studio:pull",
+      "https://ghcr.io/v2/neithly-com/neithly-studio/manifests/v2026.12.21",
     ]);
   });
 
