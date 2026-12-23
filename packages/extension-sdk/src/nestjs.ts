@@ -66,14 +66,16 @@ const NAMES = ["code", "severity", "schema", "table", "column", "constraint", "r
  * The error as the log keeps it, without the values of a query (an email, a hash, a whole row).
  * That of Drizzle carries them in its message: what Postgres said, under it, is logged in its
  * place. That of Postgres carries them in its `detail`, and, for a data exception (class 22),
- * quoted in its message. Its chain of causes is logged too, so it is read through.
+ * quoted in its message. Its chain of causes is logged too, so it is read through, once each.
  */
-function loggable(error: unknown): unknown {
+function loggable(error: unknown, seen = new Set<Error>()): unknown {
   if (!(error instanceof Error)) return error;
+  if (seen.has(error)) return undefined;
+  seen.add(error);
   const { cause, params, code, severity } = error as Error & Record<string, unknown>;
-  if (params !== undefined && cause instanceof Error) return loggable(cause);
+  if (params !== undefined && cause instanceof Error) return loggable(cause, seen);
   const fromPostgres = typeof code === "string" && typeof severity === "string";
-  const under = loggable(cause);
+  const under = loggable(cause, seen);
   if (!fromPostgres && under === cause) return error;
   const message =
     fromPostgres && code.startsWith("22")

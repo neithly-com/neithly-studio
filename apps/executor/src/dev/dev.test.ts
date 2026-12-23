@@ -583,6 +583,8 @@ describe("the bases made for the tests of a project", () => {
     onTestFinished(() => left.disconnect());
     await left.set(`${killed}:probe`, "1");
     await left.set(`${killed}-tests-1:probe`, "1");
+    const silent = `m_${hourAgo}${"1".repeat(12)}_test`;
+    await left.call("ACL", "SETUSER", silent, "on", "nopass");
 
     const name = await backends.testing(60_000, async (env) => {
       const queue = new Redis(env.VALKEY_URL!, {
@@ -600,6 +602,7 @@ describe("the bases made for the tests of a project", () => {
 
     expect(await left.keys(`${killed}*`)).toEqual([]);
     expect(await left.keys(`${name}*`)).toEqual([]);
+    expect(await left.call("ACL", "GETUSER", silent)).toBeNull();
   });
 
   it("removes them when the tests throw", async () => {

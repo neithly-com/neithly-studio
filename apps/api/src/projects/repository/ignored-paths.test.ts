@@ -12,6 +12,9 @@ describe("isIgnored", () => {
     ["apps/web/src/api.gen.ts", "/apps/web/src/*.gen.ts", true],
     ["generated", "generated/", false],
     ["apps/web/src/api.ts", "*.gen.ts", false],
+    [".vscode/settings.json", "**/*.json", true],
+    [".prettierrc.json", "*.json", true],
+    [".vscode/settings.json", ".vscode", true],
   ])("says whether %s is left out by %s", (path, pattern, ignored) => {
     expect(isIgnored(path, [pattern])).toBe(ignored);
   });

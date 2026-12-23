@@ -12,6 +12,9 @@ export function ignorePatternsOf(configText: string | undefined): string[] {
   }
 }
 
+/** `*` of Node takes no name that starts with a dot, that of the formatter does. */
+const dotless = (path: string) => path.replace(/(^|\/)\./g, "$1\u0001");
+
 /** Whether one pattern, written as in a `.gitignore`, takes the path or a folder over it. */
 function takes(pattern: string, segments: string[]) {
   const onlyFolders = pattern.endsWith("/");
@@ -23,7 +26,10 @@ function takes(pattern: string, segments: string[]) {
   return segments
     .slice(0, upTo)
     .some((segment, index) =>
-      posix.matchesGlob(anchored ? segments.slice(0, index + 1).join("/") : segment, glob),
+      posix.matchesGlob(
+        dotless(anchored ? segments.slice(0, index + 1).join("/") : segment),
+        dotless(glob),
+      ),
     );
 }
 

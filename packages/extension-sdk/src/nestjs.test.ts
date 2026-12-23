@@ -278,6 +278,14 @@ describe("the routes of an extension in a NestJS app", () => {
         }),
       }),
     ],
+    [
+      "two errors that are the cause of one another",
+      (() => {
+        const first = new Error("first");
+        first.cause = new Error("second", { cause: first });
+        return first;
+      })(),
+    ],
   ])("answers 500 and logs no value when a handler throws %s", async (_, thrown) => {
     const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
     onTestFinished(() => written.mockRestore());

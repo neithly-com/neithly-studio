@@ -327,6 +327,11 @@ export class DevBackends {
       }
       cursor = next;
     } while (cursor !== "0");
+    // A run killed before it wrote any key left its user only.
+    for (const user of (await client.call("ACL", "USERS")) as string[]) {
+      const made = user.endsWith("_test") ? SCRATCH.exec(user)?.[1] : undefined;
+      if (made && Date.now() - Number.parseInt(made, 16) > SCRATCH_AGE_MS) old.add(user);
+    }
     for (const name of old) await this.removeUser(client, name);
   }
 
