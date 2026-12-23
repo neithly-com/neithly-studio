@@ -278,9 +278,17 @@ export class DraftsService {
     // By code point, as git sorts paths, so the job lists them as the commit would.
     const sorted = rows.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const savedAt = Math.max(...rows.map((row) => row.updatedAt.getTime()));
+    // As the commit will write them: its `format:check` would otherwise fail on a draft the
+    // commit formats anyway, a Markdown file written with no final newline for one (test of
+    // 2026-12-23: a commit stopped by the checks for a NOTES.md).
+    const changes = await this.repositories.formatChanges(
+      projectId,
+      body.branch,
+      sorted.map(({ path, content, encoding }) => ({ path, content, encoding })),
+    );
     return this.executor.startChecks(projectId, body.branch, {
       savedAt: new Date(savedAt).toISOString(),
-      changes: sorted.map(({ path, content, encoding }) => ({ path, content, encoding })),
+      changes,
     });
   }
 
