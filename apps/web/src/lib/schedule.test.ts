@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { cronOf, defaultSchedule, nextStarts, type Schedule, timeZones } from "#src/lib/schedule";
+import {
+  cronOf,
+  scheduleOf,
+  defaultSchedule,
+  nextStarts,
+  type Schedule,
+  timeZones,
+} from "#src/lib/schedule";
 
 const schedule = (given: Partial<Schedule>): Schedule => ({ ...defaultSchedule(), ...given });
 
@@ -54,5 +61,23 @@ describe("the next starts", () => {
   it("offer UTC first", () => {
     expect(timeZones()[0]).toBe("UTC");
     expect(timeZones()).toContain("Europe/Paris");
+  });
+});
+
+describe("scheduleOf", () => {
+  it.each([
+    ["* * * * *", "minutes"],
+    ["*/15 * * * *", "minutes"],
+    ["0 * * * *", "hourly"],
+    ["30 6 * * *", "daily"],
+    ["0 6 * * 1", "weekly"],
+    ["0 6 15 * *", "monthly"],
+    ["*/15 8-18 * * 1-5", "custom"],
+    ["*/7 * * * *", "custom"],
+    ["0 6 1 1 *", "custom"],
+  ])("reads %s as %s, and writes it back as it was", (expression, frequency) => {
+    const schedule = scheduleOf(expression, "Europe/Paris");
+    expect(schedule).toMatchObject({ frequency, timezone: "Europe/Paris" });
+    expect(cronOf(schedule)).toBe(expression);
   });
 });

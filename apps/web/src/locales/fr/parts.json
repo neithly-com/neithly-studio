@@ -306,7 +306,8 @@
     "unknown": "Déclencheur inconnu",
     "label": "Déclencheur",
     "event": "Quand <event>{{event}}</event> est émis",
-    "input": "entrée <fields>{{fields}}</fields>"
+    "input": "entrée <fields>{{fields}}</fields>",
+    "cron": "Selon son horaire"
   },
   "zoom": {
     "label": "Zoom",
@@ -726,8 +727,7 @@
     "unknownEvent": "Cet événement n'est pas dans l'application.",
     "unknownWorkflow": "Ce workflow n'est pas dans l'application.",
     "startedBy": "Lancé par",
-    "otherKinds": "(planifié, une table…, ou écrit en code : il se lit dans la vue Code)",
-    "otherStart": "(une autre sorte de départ s'écrit dans la vue Code)",
+    "otherKinds": "(une table…, ou écrit en code : il se lit dans la vue Code)",
     "input": "Entrée",
     "inputFields": "Champs de l'entrée",
     "inputInCode": "Son entrée se modifie dans la vue Code pour l'instant.",
@@ -749,7 +749,8 @@
       "event": "Un événement",
       "http": "Une requête HTTP",
       "manual": "À la main",
-      "unknown": "Une autre sorte de départ"
+      "unknown": "Une autre sorte de départ",
+      "cron": "Planifié"
     },
     "lostFields_one": "<event>{{event}}</event> n'a pas le champ <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui le lit ne se compilera plus. Corrigez-le dans la vue Code.",
     "lostFields_many": "<event>{{event}}</event> n'a pas les champs <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui les lit ne se compilera plus. Corrigez-le dans la vue Code.",
@@ -900,5 +901,18 @@
       "atMost_many": "{{count, number}} caractères au plus",
       "atMost_other": "{{count, number}} caractères au plus"
     }
+  },
+  "start": {
+    "confirmTitle": {
+      "cron": "Passer « {{name}} » en départ planifié ?",
+      "http": "Lancer « {{name}} » par une requête HTTP ?",
+      "event": "Lancer « {{name}} » par un événement ?"
+    },
+    "losesRoute": "La route {{route}} sera retirée du contrôleur et l'entrée du workflow sera vidée. Ceux qui appellent cette route recevront une 404.",
+    "losesRouteForEvent": "La route {{route}} sera retirée du contrôleur et l'entrée du workflow sera celle de l'événement {{event}}. Ceux qui appellent cette route recevront une 404.",
+    "losesEvent": "L'entrée du workflow ne viendra plus de l'événement {{event}} : elle sera vidée.",
+    "change": "Changer le départ",
+    "noInput": "Sans entrée : un départ planifié ne reçoit aucune donnée.",
+    "inCode": "Son horaire est écrit en code : il se lit dans la vue Code."
   }
 }

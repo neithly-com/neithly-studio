@@ -1919,13 +1919,14 @@ ${shape}
     await expect.element(route).toHaveAccessibleDescription(/pas lue en entier/);
     await screen.unmount();
 
-    // A kind of start the console does not write (cron, a table…) is no code of its own.
+    // A schedule written in code leaves its fields out.
     served.shipOrder = TEXT.replace('trigger: { type: "manual" }', 'trigger: { type: "cron" }');
     screen = await open();
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const trigger = screen.getByRole("region", { name: "Déclencheur" });
-    await expect.poll(() => trigger.query()?.textContent).toContain("Une autre sorte de départ");
-    expect(trigger.element().textContent).not.toContain("Écrit en code");
+    await expect
+      .poll(() => trigger.query()?.textContent)
+      .toContain("Son horaire est écrit en code");
     await screen.unmount();
 
     // A trigger written in code is no kind the reader reads: the same words say it may be code.
@@ -1938,18 +1939,6 @@ ${shape}
     await expect
       .poll(() => screen.getByRole("region", { name: "Déclencheur" }).query()?.textContent)
       .toContain("ou écrit en code : il se lit dans la vue Code");
-  });
-
-  it("changes the kind of start of a workflow that no event starts, rewritten in its trigger (ED-18)", async () => {
-    served.shipOrder = TEXT.replace('trigger: { type: "manual" }', 'trigger: { type: "cron" }');
-    const screen = await open();
-    await screen.getByRole("tab", { name: "Réglages" }).click();
-    const kind = screen.getByRole("combobox", { name: "Type de départ" });
-    await expect.element(kind).toHaveValue("cron");
-    await kind.selectOptions("table");
-    await expect.poll(() => formats.at(-1), SOON).toContain('trigger: { type: "table" }');
-    // The code read again says it.
-    await expect.element(kind).toHaveValue("table");
   });
 
   it("leaves a setting written in code to the Code view", async () => {

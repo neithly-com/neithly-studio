@@ -87,10 +87,10 @@ function ReadOnlyBadge({ id }: { id?: string }) {
 }
 
 /**
- * How each kind of start is said. A kind the console does not write (cron, a table…), or a start
+ * How each kind of start is said. A kind the console does not write (a table…), or a start
  * written in code that it does not read (`trigger: TRIGGER`), is « another ».
  */
-const TRIGGERS = wordsOf(["event", "http", "manual", "unknown"], (kind) =>
+const TRIGGERS = wordsOf(["cron", "event", "http", "manual", "unknown"], (kind) =>
   i18n.t(`parts:workflow.triggers.${kind}`),
 );
 
@@ -161,40 +161,6 @@ function ReadOnlyField({ label, value, hint }: { label: string; value: string; h
         {hint}
       </p>
     </div>
-  );
-}
-
-/** The kinds of start that carry nothing else than their kind, which the console rewrites. */
-const KINDS = ["http", "cron", "table", "discord"] as const;
-
-/**
- * The kind of start of a workflow that is not started by an event: another kind in the list,
- * rewritten in its trigger. Read only when the code does not write it as a literal: the writer
- * would refuse any change.
- */
-function KindChoice({
-  workflow,
-  disabled,
-  onEdit,
-}: {
-  workflow: IndexedWorkflow;
-  disabled: boolean;
-  onEdit: MakeWorkflowEdit;
-}) {
-  const { t } = useTranslation("parts");
-  const { trigger } = workflow;
-  if (trigger.type !== "http" && trigger.type !== "unknown") return null;
-  return (
-    <ChoiceSelect
-      label={t("choice.kind")}
-      value={trigger.type === "http" ? "http" : trigger.kind}
-      options={KINDS}
-      disabled={disabled}
-      className="w-80 max-w-full font-mono"
-      onChoose={(kind) =>
-        onEdit({ kind: "workflow-trigger", trigger: kind as (typeof KINDS)[number] })
-      }
-    />
   );
 }
 
@@ -309,6 +275,7 @@ export function WorkflowSettings({
   onOpen,
   route,
   routeAccess,
+  start,
 }: {
   workflow: IndexedWorkflow;
   /** The event that starts it, as the index of the branch knows it. */
@@ -332,11 +299,19 @@ export function WorkflowSettings({
   routeAccess?: ReactNode;
   /** The route of an HTTP workflow as it can be changed; read only without it. */
   route?: ReactNode;
+  /** What starts it, chosen; absent where nothing can be written. */
+  start?: ReactNode;
 }) {
   const { t } = useTranslation(["parts", "workflows"]);
   const { trigger } = workflow;
   // Its input is the schema of the event that starts it: it changes in the file of that event.
   const fromEvent = workflow.inputOf === "event";
+  // A start that is chosen: one of the three, of a class written with its decorator.
+  const changeable =
+    (trigger.type === "http" || trigger.type === "event" || trigger.type === "cron") &&
+    workflow.form !== "define" &&
+    workflow.declaredAs !== undefined &&
+    workflow.slug !== undefined;
   return (
     // A column in the middle of the pane, however wide: a form is read there, not against an edge.
     <div className={cn(pageColumn.form, "flex flex-col gap-4 p-4")}>
@@ -356,16 +331,20 @@ export function WorkflowSettings({
         />
       </p>
       <Card icon={Zap} title={t("trigger.label")}>
-        <p className="text-sm">
-          <span className="text-xs font-medium text-muted-foreground">
-            {t("workflow.startedBy")}
-          </span>
-          <br />
-          {TRIGGERS[trigger.type]}{" "}
-          <span className="text-xs text-muted-foreground">
-            {trigger.type === "unknown" ? t("workflow.otherKinds") : t("workflow.otherStart")}
-          </span>
-        </p>
+        {start && changeable ? (
+          start
+        ) : (
+          <p className="text-sm">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("workflow.startedBy")}
+            </span>
+            <br />
+            {TRIGGERS[trigger.type]}{" "}
+            {trigger.type === "unknown" && (
+              <span className="text-xs text-muted-foreground">{t("workflow.otherKinds")}</span>
+            )}
+          </p>
+        )}
         <EventChoice
           workflow={workflow}
           started={started}
@@ -373,60 +352,62 @@ export function WorkflowSettings({
           disabled={locked}
           onEdit={onEdit}
         />
-        <KindChoice workflow={workflow} disabled={locked} onEdit={onEdit} />
         {trigger.type === "http" && (route ?? <RouteOf trigger={trigger} />)}
         {trigger.type === "http" && routeAccess}
       </Card>
-      <Card
-        icon={LogIn}
-        title={t("workflow.input")}
-        aside={
-          fromEvent ? (
+      {/* The clock gives nothing: no input to show or add to. */}
+      {trigger.type !== "cron" && (
+        <Card
+          icon={LogIn}
+          title={t("workflow.input")}
+          aside={
+            fromEvent ? (
+              <>
+                <ReadOnlyBadge />
+                <WritersOnly>
+                  {started && onOpen && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto"
+                      onClick={() => onOpen(started.path)}
+                    >
+                      <Pencil aria-hidden />{" "}
+                      <Trans
+                        t={t}
+                        i18nKey="workflow.change"
+                        values={{ name: started.name }}
+                        components={{ event: <span className="font-mono" /> }}
+                      />
+                    </Button>
+                  )}
+                </WritersOnly>
+              </>
+            ) : undefined
+          }
+        >
+          {fromEvent ? (
+            <EventInput started={started} />
+          ) : (
             <>
-              <ReadOnlyBadge />
-              <WritersOnly>
-                {started && onOpen && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="ml-auto"
-                    onClick={() => onOpen(started.path)}
-                  >
-                    <Pencil aria-hidden />{" "}
-                    <Trans
-                      t={t}
-                      i18nKey="workflow.change"
-                      values={{ name: started.name }}
-                      components={{ event: <span className="font-mono" /> }}
-                    />
-                  </Button>
-                )}
-              </WritersOnly>
+              {workflow.input ? (
+                <FieldTable
+                  shape={workflow.input}
+                  label={t("workflow.inputFields")}
+                  onConstrain={onConstrain}
+                  onEdit={onField}
+                  onAdd={onAddField}
+                  onRule={onRule}
+                  onAddRule={onAddRule}
+                  disabled={locked}
+                />
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("workflow.inputInCode")}</p>
+              )}
             </>
-          ) : undefined
-        }
-      >
-        {fromEvent ? (
-          <EventInput started={started} />
-        ) : (
-          <>
-            {workflow.input ? (
-              <FieldTable
-                shape={workflow.input}
-                label={t("workflow.inputFields")}
-                onConstrain={onConstrain}
-                onEdit={onField}
-                onAdd={onAddField}
-                onRule={onRule}
-                onAddRule={onAddRule}
-                disabled={locked}
-              />
-            ) : (
-              <p className="text-xs text-muted-foreground">{t("workflow.inputInCode")}</p>
-            )}
-          </>
-        )}
-      </Card>
+          )}
+        </Card>
+      )}
       {/* Idempotency keys and conditional writes answer a double start now (ADR 0060): the setting
           stays for a workflow that already uses it, and is no longer offered to the others. */}
       {usesOneAtATime(workflow) ? (

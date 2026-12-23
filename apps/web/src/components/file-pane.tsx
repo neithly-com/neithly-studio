@@ -112,6 +112,7 @@ import { Pile } from "#src/components/organigram/pile";
 import { ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
 import { RouteField } from "#src/components/organigram/route-field";
+import { StartField } from "#src/components/organigram/start-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -2350,6 +2351,18 @@ export function FilePane({
                       drafts={index.drafts}
                       workflow={workflow}
                       trigger={workflow.trigger}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
+                start={
+                  index.drafts && (
+                    <StartField
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
                       locked={locked}
                       onEdit={onWorkflowEdit}
                     />

@@ -49,6 +49,36 @@ export function cronOf({ frequency, every, time, weekday, day, expression }: Sch
 }
 
 /**
+ * The fields that write an expression: those of a frequency of the list when they write it back
+ * exactly, else `custom` with the expression as it is.
+ */
+export function scheduleOf(expression: string, timezone: string): Schedule {
+  const [minute, hour, day, month, weekday] = expression.trim().split(/\s+/);
+  const base: Schedule = { ...defaultSchedule(), expression, timezone };
+  const time = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  const every = minute === "*" ? 1 : Number(minute?.slice(2));
+  const candidates: Schedule[] = [
+    ...(MINUTE_STEPS.some((step) => step === every)
+      ? [{ ...base, frequency: "minutes" as const, every }]
+      : []),
+    { ...base, frequency: "hourly" },
+    { ...base, frequency: "daily", time },
+    ...(/^[0-6]$/.test(weekday ?? "")
+      ? [{ ...base, frequency: "weekly" as const, time, weekday: Number(weekday) }]
+      : []),
+    ...(/^([1-9]|[12]\d|3[01])$/.test(day ?? "") && month === "*"
+      ? [{ ...base, frequency: "monthly" as const, time, day: Number(day) }]
+      : []),
+  ];
+  return (
+    candidates.find((one) => cronOf(one) === expression) ?? {
+      ...base,
+      frequency: "custom" as const,
+    }
+  );
+}
+
+/**
  * The next times an expression of five fields starts, after `from`; undefined when it cannot be
  * read, or never comes (the 31st of February). Read with the library BullMQ reads it with, so
  * that what is shown is what the app does.

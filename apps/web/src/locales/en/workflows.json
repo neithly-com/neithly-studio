@@ -93,6 +93,8 @@
     "route": "Started by an HTTP request: {{route}}",
     "http": "Started by an HTTP request",
     "manual": "Started by hand",
-    "manualShort": "manual"
+    "manualShort": "manual",
+    "cron": "Started on a schedule",
+    "cronShort": "scheduled"
   }
 }

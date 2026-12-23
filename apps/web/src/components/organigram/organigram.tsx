@@ -17,6 +17,7 @@ import {
   Shield,
   Undo2,
   Zap,
+  Clock,
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
@@ -1138,7 +1139,10 @@ function TriggerNode({
   return (
     <div className={NODE.replace("hover:bg-accent", "")}>
       <span className="flex items-center gap-2">
-        <IconSquare icon={trigger.type === "http" ? Globe : Zap} chosen={false} />
+        <IconSquare
+          icon={trigger.type === "http" ? Globe : trigger.type === "cron" ? Clock : Zap}
+          chosen={false}
+        />
         <span className="truncate">
           {event !== undefined ? (
             <>
@@ -1151,6 +1155,8 @@ function TriggerNode({
             </>
           ) : route !== undefined ? (
             t("trigger.route")
+          ) : trigger.type === "cron" ? (
+            t("trigger.cron")
           ) : trigger.type === "manual" ? (
             t("trigger.manual")
           ) : (
