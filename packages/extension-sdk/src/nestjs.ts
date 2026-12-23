@@ -15,6 +15,7 @@ import {
 import { APP_GUARD, HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
 import type { ExtensionRequest, RouteResult } from "./index";
+import { openApiPathsOf } from "./openapi";
 import {
   answerBefore,
   HookError,
@@ -235,6 +236,14 @@ class ExtensionRoutes implements OnModuleInit {
   /** Who the extensions recognise, and which one did, before the app is asked (`checkPeople`). */
   signedInOf(request: IncomingMessage) {
     return signedInOf(rawOf(request as Request), this.extensions, this.services());
+  }
+
+  /**
+   * The routes of the extensions as OpenAPI paths: the app merges them into its document, which
+   * Nest writes from its controllers alone (`createOpenApiDocument`).
+   */
+  openApiPaths() {
+    return openApiPathsOf(this.extensions);
   }
 
   /** From now on, the routes that ask for a user ask `check` too: the app gives it as it starts. */

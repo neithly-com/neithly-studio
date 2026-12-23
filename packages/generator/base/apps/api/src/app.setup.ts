@@ -2,7 +2,7 @@ import type { INestApplication, NestApplicationOptions } from "@nestjs/common";
 // piece:engine
 import { ModulesContainer } from "@nestjs/core";
 // end piece:engine
-import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import { z } from "zod";
 import { createSchema } from "zod-openapi";
@@ -97,9 +97,37 @@ export function createOpenApiDocument(app: INestApplication) {
     standardSchemaConverter: (schema, { schemaType }) =>
       createSchema(schema as z.ZodType, { io: schemaType, openapiVersion: "3.0.0" }),
   });
+  addExtensionRoutes(app, document);
   // piece:engine
   // The routes that run a workflow take an idempotency key.
   addIdempotencyHeader(document, routesOfModules(app.get(ModulesContainer, { strict: false })));
   // end piece:engine
   return addErrorResponses(document);
+}
+
+/**
+ * The service of the extensions, by its name: the package is in the project only once an extension
+ * is installed, so nothing is imported from it (as `user.guard.ts` does).
+ */
+const EXTENSION_USERS = Symbol.for("nocode.extension-users");
+
+/**
+ * The routes of the extensions are mounted on the HTTP adapter, so no controller names them and
+ * Nest leaves them out of its document: the service of the extensions lists them, for the console.
+ * A project made before that service could list them has none to add.
+ */
+function addExtensionRoutes(
+  app: INestApplication,
+  document: ReturnType<typeof SwaggerModule.createDocument>,
+) {
+  let extensions: { openApiPaths?: () => OpenAPIObject["paths"] } | undefined;
+  try {
+    extensions = app.get(EXTENSION_USERS, { strict: false });
+  } catch {
+    return;
+  }
+  for (const [path, item] of Object.entries(extensions?.openApiPaths?.() ?? {})) {
+    // A path a controller has already keeps its own methods, which answer first.
+    document.paths[path] = { ...item, ...document.paths[path] };
+  }
 }

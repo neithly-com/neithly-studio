@@ -190,3 +190,25 @@ whose lock predates the length, Dev reads it from the imported manifest; Local n
 installed or updated again, or the value written by hand. That is final: `pnpm bootstrap` runs in the
 project, without the tool or its manifests, and writing the length into old locks would take a commit
 in every project for a value one line of `.env` gives.
+
+## The routes of a module are in the document of the API (2026-12-23)
+
+A module's routes are mounted on the HTTP adapter of the app, so no Nest controller names them and
+`SwaggerModule` left them out of the OpenAPI document. The console reads that document for its
+Routes tab, which therefore showed none of the routes of Basic Auth (`/auth/login`, …) though they
+answered.
+
+`ExtensionsModule` now lists them: `openApiPaths()` of its service (`packages/extension-sdk/src/openapi.ts`)
+writes each mounted route (its overrides applied, an option that is off left out) with its summary,
+parameters, body, answers by status and the security its access asks (`bearer` for a user or a role,
+`api-key` for the key). `createOpenApiDocument` of the app merges them, finding the service by its
+name (`Symbol.for("nocode.extension-users")`) as the guard does, so that a project with no extension
+imports nothing; a path a controller already has keeps the controller's methods.
+
+- **Existing projects** keep working and listing what they listed: nothing changes until they take
+  both halves. `app.setup.ts` comes with "Update the code of the tool"; the runtime of the SDK
+  (`packages/extension-sdk`) is copied by the tool each time a module is installed, updated or
+  given overrides. An old `app.setup.ts` ignores the new method, and an old runtime has none for a
+  new `app.setup.ts` to call (`openApiPaths?.()`): the routes stay unlisted as before, never wrong.
+- The tag is not set: the console files a route under its module by the first tag of its operation,
+  which is a workflow's module. The extension's name on a route comes from its lock (`ExtensionTag`).
