@@ -358,6 +358,8 @@ export class AppModule {}
     });
     expect(refused.isError).toBe(true);
     expect(textOf(refused)).toContain("not_null_without_default");
+    // A later migration does not undo the first: the advice names the file to change (D4).
+    expect(textOf(refused)).toContain("change that migration's own migration.sql");
     expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(false);
     const accepted = await client.callTool({
       name: "merge_branches",

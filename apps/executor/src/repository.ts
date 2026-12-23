@@ -1472,7 +1472,37 @@ export class Repository {
         limits.files,
       ),
       migrations: await this.migrationsBetween(sourceHead, targetHead, limits.migrations),
+      rewrittenMigrations:
+        base === null ? [] : await this.migrationsRewritten(base, sourceHead, limits.migrations),
     };
+  }
+
+  /**
+   * The migrations the source changed or deleted since the commit both branches share: the target
+   * has them as they were, and may have applied them. A database made new later replays the
+   * rewritten text, so the two histories no longer say the same (test of 2026-12-23, D3).
+   */
+  private async migrationsRewritten(
+    base: string,
+    source: string,
+    limits: CompareLimits["migrations"],
+  ) {
+    const { stdout } = await this.git([
+      "diff-tree",
+      "-r",
+      "-z",
+      "--name-only",
+      "--diff-filter=MD",
+      base,
+      source,
+      "--",
+      repoPath(limits.folder),
+    ]);
+    return stdout
+      .toString()
+      .split("\0")
+      .filter((path) => path.endsWith("/migration.sql"))
+      .slice(0, limits.files);
   }
 
   /**

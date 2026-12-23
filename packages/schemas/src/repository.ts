@@ -1011,6 +1011,8 @@ export const MIGRATION_WARNING_KINDS = [
   "add_check",
   "add_unique",
   "rows_rewritten",
+  /** A migration both branches have, whose text the merge changes: the target may have applied it. */
+  "migration_rewritten",
 ] as const;
 
 /** One of them, in a migration file of the branch: its table, and its column but for a table. */

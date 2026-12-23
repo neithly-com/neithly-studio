@@ -441,7 +441,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       const warned = (comparison.migrations ?? []).filter((one) => one.warnings.length > 0);
       if (warned.length > 0 && !acceptMigrationWarnings) {
         throw new ApiError(
-          `Not merged: these migrations may fail on rows already in the database of ${target}, or lose data: ${JSON.stringify(warned)}. Give the column a default or optional, or check the data, then commit again; to merge as it is, call merge_branches again with acceptMigrationWarnings: true.`,
+          `Not merged: these migrations may fail on rows already in the database of ${target}, or lose data: ${JSON.stringify(warned)}. A migration already in the branch is not undone by a later one: to give a new column a default or make it optional, change that migration's own migration.sql (a later DROP NOT NULL still leaves the first one failing), or check the data, then commit again. A migration rewritten after it was applied is listed as migration_rewritten: add a new migration instead. To merge as it is, call merge_branches again with acceptMigrationWarnings: true.`,
         );
       }
       const checks = skipChecks
