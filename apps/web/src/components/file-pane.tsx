@@ -696,7 +696,10 @@ export function FilePane({
     fieldNow.current = { edit: visual.edit, shown: edited?.text };
   });
   // After a rename, the pane shows the new text a render later: an edit read before that would
-  // carry its offsets from a text the editor no longer holds.
+  // carry its offsets from a text the editor no longer holds. It waits up to a second (40 × 25 ms):
+  // a render takes a few milliseconds, so past that something else is wrong, and the edit goes on
+  // and is refused with the usual message rather than hanging. A promise the pane exposes for its
+  // shown text would replace this loop.
   const shownSettled = async () => {
     for (let wait = 0; wait < 40 && fieldNow.current.shown !== handle.current?.text(); wait += 1) {
       await new Promise((resolve) => setTimeout(resolve, 25));
