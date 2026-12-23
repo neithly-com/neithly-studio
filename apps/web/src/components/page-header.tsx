@@ -6,6 +6,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DesktopDownloadButton } from "#src/components/desktop-download";
+import { DiskCounter } from "#src/components/disk/disk-alert";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
 import { PageProjectStatus } from "#src/components/project-status";
@@ -114,6 +115,7 @@ export function PageHeader({
   environment,
   actions,
   local = false,
+  diskCounter = true,
 }: {
   crumbs: Crumb[];
   /** The environment of the page: its colour is the accent of the header. */
@@ -121,6 +123,8 @@ export function PageHeader({
   actions?: ReactNode;
   /** The state of the project says whether Local answers too: the editor, which tests on it. */
   local?: boolean;
+  /** Off where the page lists the almost full disk with its own errors and warnings. */
+  diskCounter?: boolean;
 }) {
   const { t } = useTranslation("shell");
   return (
@@ -241,6 +245,7 @@ export function PageHeader({
         )}
         <PageProjectStatus local={local} />
         <ReadOnlyMark />
+        {diskCounter && <DiskCounter />}
         {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
         {actions && (
           <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>

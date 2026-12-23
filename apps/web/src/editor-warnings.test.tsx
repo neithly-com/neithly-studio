@@ -171,6 +171,23 @@ describe("the list of errors and warnings", () => {
   });
 });
 
+describe("the disk of the server, in the editor", () => {
+  it("counts the almost full disk with the warnings of the branch, listed first", async () => {
+    worker.use(
+      http.get("*/tool/disk", () => HttpResponse.json({ level: "low", free: 1.8e9, total: 40e9 })),
+    );
+    const { screen } = await open();
+
+    const dialog = await openProblems(screen);
+
+    await expect.element(dialog.getByRole("region", { name: "Serveur" })).toBeVisible();
+    // One counter in the bar: that of the editor, not a second one for the disk.
+    await expect
+      .element(screen.getByRole("button", { name: /presque plein/ }))
+      .not.toBeInTheDocument();
+  });
+});
+
 describe("the list, over several files", () => {
   const OTHER = "apps/api/src/parcels/ship.workflow.ts";
   const SHIP = `import { emit, Step } from "@repo/workflow";

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import { DiskRow, useToolDisk } from "#src/components/disk/disk-alert";
 import { drafted, useIndexWithDrafts } from "#src/components/index-with-drafts";
 import {
   type CodeError,
@@ -161,7 +162,9 @@ export function ProblemsMenu({
 
   const all = files.flatMap(([, list]) => list);
   const errors = all.filter((one) => one.severity === "error").length;
-  const warnings = all.length - errors;
+  // The almost full disk is a warning of the server, listed before those of the files.
+  const disk = useToolDisk()?.level === "low" ? 1 : 0;
+  const warnings = all.length - errors + disk;
   const act = (file: string, problem: ListedProblem, run: boolean) => {
     setShown(false);
     pending.current = undefined;
@@ -182,7 +185,7 @@ export function ProblemsMenu({
     }, 10_000);
     onOpen(file);
   };
-  if (all.length === 0) return null;
+  if (all.length + disk === 0) return null;
 
   return (
     <>
@@ -233,12 +236,13 @@ export function ProblemsMenu({
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: t("problems.all", { count: all.length }) },
+              { value: "all", label: t("problems.all", { count: all.length + disk }) },
               { value: "error", label: t("problems.errors", { count: errors }) },
               { value: "warning", label: t("problems.warnings", { count: warnings }) },
             ]}
           />
         </div>
+        {filter !== "error" && <DiskRow onFollow={() => setShown(false)} />}
         {files.map(([file, list]) => {
           const rows = list.filter((one) => filter === "all" || one.severity === filter);
           if (rows.length === 0) return null;

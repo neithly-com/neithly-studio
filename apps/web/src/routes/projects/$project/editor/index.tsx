@@ -84,6 +84,8 @@ function EditorPage() {
       />
       <PageHeader
         local={wide}
+        // The wide editor counts the disk with its errors and warnings.
+        diskCounter={!wide}
         crumbs={[
           projectCrumb(params.project, { project, missing }),
           { label: t("common:nav.editor") },

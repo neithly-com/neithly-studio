@@ -140,6 +140,21 @@ the same console, in a window: it holds no server, so the tool must run first (s
 Local, the project on your computer, runs in the application only (see [Environments](environments.md#local)). The address is kept on your machine. A link to another website opens in your browser. The
 application does not update itself yet: download the new installer after a release.
 
+## When the disk fills up
+
+The console warns when the disk of the server has less than 2 GB free: a mark in the top bar. Under
+500 MB, a banner on every page says so: the tool may no longer save, so free some space before you
+go on.
+
+On the server, see what takes the room with `df -h` and `docker system df`. What is safe to remove:
+
+- images and build caches nothing uses: `docker image prune -a` and `docker builder prune`;
+- old copies in the `backups` folder of the updater, but keep the latest one.
+
+Do not remove the volume `neithly-studio-data`: it holds everything the tool has. Do not run
+`docker system prune` while an update is running: it removes the previous version, kept until the new
+one is checked. Then run `docker restart neithly-studio` if the tool does not answer.
+
 ## What runs in the container
 
 | Process          | User             | Role                                                          |

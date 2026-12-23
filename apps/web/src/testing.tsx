@@ -179,6 +179,8 @@ const fallbacks = [
       finishedAt: null,
     }),
   ),
+  // Room on the disk of the tool, unless a test says otherwise: nothing warns of it.
+  http.get("*/tool/disk", () => HttpResponse.json({ level: "ok", free: null, total: null })),
   // No OAuth App of GitHub, unless a test says otherwise: nothing of it is shown.
   http.get("*/session/github", () => HttpResponse.json({ enabled: false })),
   http.get("*/projects/:projectId/environments/:environmentId/health", () =>

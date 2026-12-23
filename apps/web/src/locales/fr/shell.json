@@ -232,5 +232,16 @@
   "desktop": {
     "download": "Télécharger l'application bureau",
     "short": "Application bureau"
+  },
+  "disk": {
+    "server": "Serveur",
+    "lowRow": "Le disque du serveur est presque plein : il reste {{free}} Go sur {{total}} Go.",
+    "open": "Alertes et erreurs : le disque du serveur est presque plein",
+    "title": "Alertes et erreurs",
+    "close": "Fermer",
+    "scope": "Cliquez pour voir comment régler le problème",
+    "fullTitle": "Le disque du serveur est plein",
+    "fullText": "L'outil ne peut plus enregistrer : ce que vous tapez maintenant peut être perdu. Libérez de la place sur le serveur.",
+    "how": "Comment libérer de la place"
   }
 }

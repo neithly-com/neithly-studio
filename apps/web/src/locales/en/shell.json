@@ -230,5 +230,16 @@
   "desktop": {
     "download": "Download the desktop app",
     "short": "Desktop app"
+  },
+  "disk": {
+    "server": "Server",
+    "lowRow": "The disk of the server is almost full: {{free}} GB left of {{total}} GB.",
+    "open": "Errors and warnings: the disk of the server is almost full",
+    "title": "Errors and warnings",
+    "close": "Close",
+    "scope": "Click to see how to fix the problem",
+    "fullTitle": "The disk of the server is full",
+    "fullText": "The tool can no longer save: what you type now may be lost. Free some space on the server.",
+    "how": "How to free space"
   }
 }
