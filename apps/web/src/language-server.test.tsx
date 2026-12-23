@@ -1391,6 +1391,63 @@ describe("the pieces of the language server", () => {
     await expect.poll(() => counted.at(-1)).toEqual(["src/a.ts", 0]);
   });
 
+  it("does not ask the files of a branch left of the server of the next one", async () => {
+    const asked: string[] = [];
+    const server = () =>
+      ({
+        status: "ready",
+        files: { setDrafts: () => {} },
+        request: (_method: string, { textDocument }: { textDocument: { uri: string } }) => {
+          asked.push(textDocument.uri);
+          return Promise.resolve({
+            kind: "full",
+            items: [
+              {
+                range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+                severity: 1,
+                message: "Cannot find name 'x'.",
+              },
+            ],
+          });
+        },
+      }) as unknown as LanguageServerClient;
+    const draft = {
+      path: "src/a.ts",
+      kind: "modified" as const,
+      encoding: "utf-8" as const,
+      base: HEAD,
+      baseSha: null,
+      updatedAt: "2026-12-13T10:00:00.000Z",
+      savedBy: null,
+      stale: false,
+      conflicted: false,
+    };
+    const hook = await renderHook(
+      (props?: { branch: string; client: LanguageServerClient; drafts: boolean }) =>
+        useDraftsInServer(
+          props!.client,
+          project.id,
+          props!.branch,
+          { branch: props!.branch, head: HEAD, drafts: props!.drafts ? [draft] : [] },
+          { shown: undefined, status: "ready", onErrors: () => {} },
+        ),
+      {
+        initialProps: { branch: "main", client: server(), drafts: true },
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    // The commit, then another branch with its own server: the first branch's file is not asked.
+    await hook.rerender({ branch: "main", client: server(), drafts: false });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const count = asked.length;
+    await hook.rerender({ branch: "other", client: server(), drafts: false });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(asked).toHaveLength(count);
+  });
+
   it("tells the closes of the executor apart", () => {
     expect(statusOfClose(4409)).toBe("not-installed");
     expect(statusOfClose(4429)).toBe("busy");
