@@ -68,7 +68,6 @@ import { refuse } from "#src/refusals";
  */
 const BUNDLED_BASE = join(import.meta.dirname, "generator-base");
 
-/** The branch Production follows as the project is made, before its repository says its own. */
 /**
  * The branches the other environments follow, made with the repository so that the editor has a
  * branch to work on at once: protected `main` is read only there (J7, L7). `dev` is also made by
@@ -78,6 +77,7 @@ const WORKING_BRANCHES = [
   ...new Set(FIXED_ENVIRONMENTS.filter(({ slug }) => slug !== "production").map((e) => e.branch)),
 ];
 
+/** The branch Production follows as the project is made, before its repository says its own. */
 const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
   (environment) => environment.slug === "production",
 )!.branch;
