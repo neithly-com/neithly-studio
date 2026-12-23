@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 import { Controller, Get, type INestApplication, Module, Param } from "@nestjs/common";
-import type { Db } from "@repo/db";
+import { authUsersTable, type Db } from "@repo/db";
 import {
   defineEvent,
   defineWorkflow,
@@ -13,7 +13,7 @@ import {
   waitFor,
   WorkflowError,
 } from "@repo/workflow";
-import { sql } from "drizzle-orm";
+import { like, sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -50,6 +50,7 @@ import {
   adminWorkflowEnabledSchema,
   adminWorkflowsSchema,
 } from "#src/admin/contract";
+import { Caller, type CurrentUser, ForUser } from "#src/apps/user.guard";
 import { DB } from "#src/database";
 import { IDENTITY } from "#src/identity";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
@@ -87,6 +88,12 @@ class ProbeWorkflow implements WorkflowRun<{ order: number }> {
 /** A route of the app, which its measures count by its declared path. */
 @Controller("contract-probe")
 class ProbeController {
+  @Get("me")
+  @ForUser()
+  contractProbeMe(@Caller() currentUser: CurrentUser) {
+    return currentUser;
+  }
+
   @Get(":id")
   contractProbeRead(@Param("id") id: string) {
     return { id };
@@ -301,6 +308,32 @@ describe("the admin API, as the platform reads it", () => {
         .body,
     );
     expect(answer.status).toBe(200);
+  });
+
+  it("calls a route as someone who signed in, without their token (revision 27)", async () => {
+    const id = `contract-${process.pid}`;
+    const db = app.get<Db>(DB);
+    await db.insert(authUsersTable).values([
+      { id: `${id}-lea`, provider: "probe", name: "Lea" },
+      { id: `${id}-marc`, provider: "probe", name: "Marc", blocked: true },
+    ]);
+    const send = (more: object, status = 200) =>
+      asAdmin(app, "post", "/admin/v1/test/request")
+        .send({ method: "GET", path: "/contract-probe/me", ...more })
+        .expect(status);
+    try {
+      const answer = adminTestAnswerSchema.parse((await send({ as: `${id}-lea` })).body);
+      expect(answer.status).toBe(200);
+      expect(JSON.parse(answer.body)).toEqual({ id: `${id}-lea`, name: "Lea", role: null });
+      // The header is not the caller's to give, whatever its case.
+      const typed = await send({ as: `${id}-lea`, headers: { "X-Test-Caller": "typed" } });
+      expect(typed.body.status).toBe(200);
+      expect((await send({ as: `${id}-marc` })).body.status).toBe(403);
+      expect((await send({})).body.status).toBe(401);
+      await send({ as: `${id}-nobody` }, 404);
+    } finally {
+      await db.delete(authUsersTable).where(like(authUsersTable.id, `${id}-%`));
+    }
   });
 
   it("measures the app and gives the end of its log in the shape the console reads (revision 9)", async () => {

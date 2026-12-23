@@ -89,13 +89,17 @@ the tool, which has no other copy of the people of a project. An API key of the 
 The test mode calls a route as a person who already signed in to the environment, chosen by name,
 without their password. The request goes through the test mode of the admin API (`as`, revision 27),
 so it needs its key, and exists only where the test mode is open: never in Staging or Production.
-The application gives that one request a word it alone knows, kept in its memory, which serves once.
+The application gives that one request a word it alone knows, kept in its memory, which no other
+request can use.
 Sending the header by hand, even with the id of a person, signs no one in. The role and the block are
 those of the table, as for any call. The routes of the extensions do not follow it: they still ask
 for the token.
 
 A project older than that revision would leave the person out and answer 401: the tool says to
 update its code instead.
+The test mode finds who lends it a person by a symbol, not by an import of the
+guard: its file is the same in every project, so adding the signed-in users to an older one never
+merges into it.
 
 ### Who does what
 

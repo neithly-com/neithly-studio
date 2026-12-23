@@ -60,11 +60,16 @@ const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 /** Says on whose behalf the test mode calls a route: by a word of `People.lend`, never by an id. */
 export const TEST_CALLER_HEADER = "x-test-caller";
 
+/** Where the test mode finds who lends it a person: `test.controller.ts` asks for the same symbol. */
+const TEST_CALLERS = Symbol.for("nocode.test-callers");
+
 /** What the project knows of the people who sign in: their role, and whether they are blocked. */
 @Injectable()
 export class People implements OnModuleInit {
   /** The people the test mode calls a route as, by the word each request carries. */
   private readonly lent = new Map<string, string>();
+  /** The person each request was lent: `@ForUser()` on a controller and on its route asks twice. */
+  private readonly lentTo = new WeakMap<IncomingMessage, string>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -79,7 +84,7 @@ export class People implements OnModuleInit {
   /**
    * The headers of one request made as a person, without their token, and what ends them. Only the
    * test mode asks for them, behind its key. The word cannot be guessed, stays in this process and
-   * serves once: a client that sends the header is no one.
+   * serves one request: a client that sends the header is no one.
    */
   async lend(id: string) {
     if (!(await this.find(id))) return null;
@@ -90,10 +95,8 @@ export class People implements OnModuleInit {
 
   /** Who a request comes from, or why it is refused. */
   async callerOf(request: IncomingMessage): Promise<CurrentUser | Refused> {
-    const word = String(request.headers[TEST_CALLER_HEADER]);
-    const lent = this.lent.get(word);
+    const lent = this.lentTo.get(request) ?? this.takeLent(request);
     if (lent !== undefined) {
-      this.lent.delete(word);
       const person = await this.find(lent);
       return person ? accessOf(person) : refuse(401, "This route needs a signed-in user");
     }
@@ -113,6 +116,16 @@ export class People implements OnModuleInit {
       await this.db.update(authUsersTable).set({ name }).where(eq(authUsersTable.id, user.id));
     }
     return accessOf({ ...person, name: name ?? person.name });
+  }
+
+  /** The person whose word a request carries, which no other request can use from then on. */
+  private takeLent(request: IncomingMessage) {
+    const word = String(request.headers[TEST_CALLER_HEADER]);
+    const lent = this.lent.get(word);
+    if (lent === undefined) return undefined;
+    this.lent.delete(word);
+    this.lentTo.set(request, lent);
+    return lent;
   }
 
   private async find(id: string) {
@@ -188,5 +201,8 @@ export const Caller = createParamDecorator((_data: undefined, context: Execution
 
 /** Global: the guard is used by the controllers of every module. */
 @Global()
-@Module({ providers: [People], exports: [People] })
+@Module({
+  providers: [People, { provide: TEST_CALLERS, useExisting: People }],
+  exports: [People, TEST_CALLERS],
+})
 export class UserAccessModule {}

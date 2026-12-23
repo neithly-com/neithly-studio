@@ -271,6 +271,12 @@ describe("the test mode of the admin API, in development", () => {
       .expect(400);
   });
 
+  it("refuses to call as someone who never signed in", async () => {
+    await call("post", "/admin/v1/test/request")
+      .send({ method: "GET", path: "/health", as: "nobody-of-the-tests" })
+      .expect(404);
+  });
+
   it("refuses a header fetch cannot send, and leaves out those of the transport", async () => {
     await call("post", "/admin/v1/test/request")
       .send({ method: "GET", path: "/health", headers: { "x-note": "€" } })

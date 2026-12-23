@@ -1,14 +1,20 @@
 import type { IncomingMessage } from "node:http";
 
-import { Controller, Get, Global, type INestApplication, Module, Req } from "@nestjs/common";
+import { Controller, Get, Global, type INestApplication, Module } from "@nestjs/common";
 import { authUsersTable, type Db } from "@repo/db";
 import { eq, like } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Caller, type CurrentUser, ForUser, TEST_CALLER_HEADER } from "#src/apps/user.guard";
+import {
+  Caller,
+  type CurrentUser,
+  ForUser,
+  People,
+  TEST_CALLER_HEADER,
+} from "#src/apps/user.guard";
 import { DB } from "#src/database";
-import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
+import { startApp } from "#src/testing";
 
 /** Roles of the tests: those of the project are its own, and there may be none. */
 const { MANAGER, SELLER } = vi.hoisted(() => ({
@@ -85,32 +91,12 @@ class ManagersController {
   }
 }
 
-/** The words the test mode calls a route with, as the route gets them. */
-const words: (string | string[] | undefined)[] = [];
-
-@Controller("probe-words")
-class WordsController {
-  @Get("me")
-  @ForUser()
-  probeMe(@Caller() currentUser: CurrentUser, @Req() incoming: IncomingMessage) {
-    words.push(incoming.headers[TEST_CALLER_HEADER]);
-    return currentUser;
-  }
-
-  @Get("public")
-  probePublic(@Req() incoming: IncomingMessage) {
-    words.push(incoming.headers[TEST_CALLER_HEADER]);
-    return {};
-  }
-}
-
 let app: INestApplication;
 let db: Db;
 
 beforeAll(async () => {
   app = await startApp({
-    env: { ADMIN_API_KEY: ADMIN_TEST_KEY },
-    controllers: [ProbeController, ManagersController, WordsController],
+    controllers: [ProbeController, ManagersController],
     imports: [SignInModule],
   });
   db = app.get<Db>(DB);
@@ -272,54 +258,51 @@ describe("the routes of the extensions", () => {
   });
 });
 
-// piece:engine
-describe("a route called as a person by the test mode (revision 27)", () => {
-  const send = (path: string, more: object) =>
-    asAdmin(app, "post", "/admin/v1/test/request").send({
-      method: "GET",
-      path: `/probe-words/${path}`,
-      ...more,
-    });
+describe("a person lent to a request of the test mode", () => {
+  const send = (path: string, headers: Record<string, string>) =>
+    request(app.getHttpServer()).get(path).set(headers);
+  const lend = async (name: string) => {
+    const lent = await app.get(People).lend(id(name));
+    if (!lent) throw new Error(`${name} never signed in`);
+    return lent;
+  };
 
   beforeEach(() =>
     db.insert(authUsersTable).values([
-      { id: id("lea"), provider: "probe", name: "Lea" },
+      { id: id("lea"), provider: "probe", name: "Lea", role: MANAGER },
       { id: id("marc"), provider: "probe", name: "Marc", blocked: true },
     ]),
   );
 
-  it("gives the route that person, without their token", async () => {
-    const { body } = await send("me", { as: id("lea") }).expect(200);
-
-    expect(body.status).toBe(200);
-    expect(JSON.parse(body.body)).toEqual({ id: id("lea"), name: "Lea", role: null });
+  it("is the caller of the route, without their token, and refused as anyone is", async () => {
+    await send("/probe/anyone", (await lend("lea")).headers).expect(200, {
+      id: id("lea"),
+      name: "Lea",
+      role: MANAGER,
+    });
+    await send("/probe/anyone", (await lend("marc")).headers).expect(403);
+    expect(await app.get(People).lend(id("nobody"))).toBeNull();
   });
 
-  it("is refused by the route as anyone is: 403 when blocked, 401 without a person", async () => {
-    expect((await send("me", { as: id("marc") })).body.status).toBe(403);
-    expect((await send("me", {})).body.status).toBe(401);
+  it("passes a controller and a route that both ask for a signed-in user", async () => {
+    await send("/probe-managers/restated", (await lend("lea")).headers).expect(200);
+    await set("lea", { role: SELLER });
+    await send("/probe-managers/restated", (await lend("lea")).headers).expect(403);
   });
 
-  it("answers 404 for someone who never signed in, and calls nothing", async () => {
-    const before = words.length;
-    await send("public", { as: id("nobody") }).expect(404);
+  it("lets no one in by the header alone: an id, or a word that served or was ended", async () => {
+    const served = await lend("lea");
+    await send("/probe/anyone", served.headers).expect(200);
+    const ended = await lend("lea");
+    ended.end();
 
-    expect(words).toHaveLength(before);
-  });
-
-  it("lets no one in by the header alone: an id, or a word that served or was left", async () => {
-    await send("me", { as: id("lea") }).expect(200);
-    const served = words.at(-1);
-    await send("public", { as: id("lea") }).expect(200);
-    const left = words.at(-1);
-    expect(left).not.toBe(served);
-
-    for (const word of [served, left, id("lea"), "undefined"]) {
-      await request(app.getHttpServer())
-        .get("/probe-words/me")
-        .set(TEST_CALLER_HEADER, String(word))
-        .expect(401);
+    for (const headers of [
+      served.headers,
+      ended.headers,
+      { [TEST_CALLER_HEADER]: id("lea") },
+      { [TEST_CALLER_HEADER]: "undefined" },
+    ]) {
+      await send("/probe/anyone", headers).expect(401);
     }
   });
 });
-// end piece:engine
