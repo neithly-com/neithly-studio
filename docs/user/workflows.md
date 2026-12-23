@@ -116,8 +116,6 @@ In the **Settings** tab of an HTTP workflow, changing the **Method** or the **Pa
 
 An insert, an update and a delete offer **Fields returned**: the columns of the row that the step gives back to the next ones. With none picked, the step returns nothing.
 
-Deleting a step asks nothing: a message with **Undo** stays for 8 seconds and puts it back.
-
 ## What a route refuses
 
 A route answers 400 to an input that is not valid, and to a body with a field it does not take: a

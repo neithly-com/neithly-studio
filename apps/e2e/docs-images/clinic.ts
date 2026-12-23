@@ -1,8 +1,8 @@
 /**
  * Takes the screenshots that need a filled application, in each language:
  * `node docs-images/clinic.ts`. It reads a project of the account of `config.ts` (a veterinary
- * clinic: its owners, animals and appointments, deployed to Dev), named by `DOCS_PROJECT`. Needs
- * `ffmpeg`.
+ * clinic: its owners, animals and appointments, deployed to Dev), named by `DOCS_PROJECT`, with the `POST /hello` workflow of the first guide.
+ * Needs `ffmpeg`.
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { LANGUAGES, WEB, type Language } from "#docs-images/config";
 
 const PROJECT = `${WEB}/projects/${process.env.DOCS_PROJECT ?? "les-trois-pattes"}`;
 const source = (path: string) => `${PROJECT}/editor?path=${encodeURIComponent(path)}`;
-const CREATE_OWNER = "apps/api/src/clients/create-owner.workflow.ts";
+const HELLO = "apps/api/src/hello.workflow.ts";
 const REMINDER = "apps/api/src/agenda/vaccine-reminder.workflow.ts";
 const CONSULTATION = "apps/api/src/agenda/record-consultation.workflow.ts";
 
@@ -146,12 +146,10 @@ async function scenes(page: Page, language: Language): Promise<void> {
   await page.getByRole("option", { name: words.readOnly }).click();
   await element(page, keys, file("connect-an-ai-assistant-key"));
 
-  await visit(page, source(CREATE_OWNER));
+  // The workflow of the first guide, which the project has for this picture.
+  await visit(page, source(HELLO));
   await page.getByText(words.testMode, { exact: true }).click();
   await page.waitForTimeout(3000);
-  // An email is taken once: each run gives another, or the answer pictured would be a refusal.
-  const owner = { name: "Nadia Perrin", email: `nadia.${Date.now() % 10_000}@example.com` };
-  await page.getByRole("textbox", { name: /JSON/ }).fill(JSON.stringify(owner, null, 2));
   await page.getByRole("button", { name: words.send }).click();
   await page.waitForTimeout(3000);
   // Down to the status of the answer: its body is longer than the window.
@@ -160,7 +158,7 @@ async function scenes(page: Page, language: Language): Promise<void> {
     x: 896,
     y: 46,
     width: 384,
-    height: status.y + status.height + 12 - 46,
+    height: status.y + status.height + 5 - 46,
   });
 }
 

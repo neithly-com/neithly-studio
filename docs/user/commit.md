@@ -13,7 +13,7 @@ If the branch changed under a draft, merge it in the editor first.
 
 ## Warnings before a commit
 
-The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm.
+The window warns about a needed file you did not tick, TypeScript errors (in every ticked file, opened or not), a [new version](workflows.md#versions) of a workflow, and data of Dev that would be lost, changed or refused: the last one needs a box checked to confirm. While the packages are not installed (a draft changes a `package.json`, or the branch is still installing, or failed to), no TypeScript error is listed: the checks of the commit install them first, then check the code.
 
 It also warns of a possible secret: an environment file that gives a value to a key or a password, a private key, or a key of a known service (AWS, GitHub, Stripe, Slack, Google, Anthropic, OpenAI). The warning gives the file and the line, never the value; untick the file, or check the box to commit anyway. A file that the project's `.gitignore` leaves out, and that is not in the repository yet, is never committed: discard its draft.
 
