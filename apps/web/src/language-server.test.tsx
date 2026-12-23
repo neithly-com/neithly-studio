@@ -1,7 +1,9 @@
-import "./styles.css";
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
+
+import "./styles.css";
 import { EditorState, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { readFile } from "@repo/element-index";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http, ws } from "msw";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
@@ -152,6 +154,18 @@ const server = lsp.addEventListener("connection", ({ client }) => {
                     range: { start: { line: 0, character: 6 }, end: { line: 0, character: 11 } },
                     severity: 1,
                     message: "Type 'string' is not assignable to type 'number'.",
+                  },
+                ]
+              : []),
+            // A workflow the commit does not touch, which a changed column breaks.
+            ...((message.params as { textDocument: { uri: string } }).textDocument.uri.includes(
+              "outside.workflow.ts",
+            )
+              ? [
+                  {
+                    range: { start: { line: 2, character: 4 }, end: { line: 2, character: 9 } },
+                    severity: 1,
+                    message: "Operator '<' cannot be applied to types 'number' and 'string'.",
                   },
                 ]
               : []),
@@ -773,6 +787,41 @@ describe("the language server in the editor", () => {
       await expect
         .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
         .not.toBeInTheDocument();
+    });
+
+    // The window said « No TypeScript error » of a column that changes type, while the workflows
+    // reading it no longer compiled (scenario 01, passe 2).
+    it("names the errors a commit causes in files it does not list", async () => {
+      const OUTSIDE = "apps/api/src/outside.workflow.ts";
+      commitOf("packages/db/src/tables/ateliers.table.ts", "export const ateliersTable = 1;\n");
+      worker.use(
+        http.get("*/projects/:projectId/repository/index", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            truncated: false,
+            problems: [],
+            elements: readFile(
+              OUTSIDE,
+              `@Workflow({ slug: "outside", name: "Outside", trigger: { type: "http" }, route: { method: "POST", path: "/outside" }, input })
+export class OutsideWorkflow {
+  async run() {}
+}
+`,
+            ).elements,
+          }),
+        ),
+      );
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText(/1 erreur TypeScript dans 1 fichier hors du commit/))
+        .toBeVisible();
+      await expect
+        .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
+        .toMatchTextContent(/outside\.workflow\.ts:3 /);
+      await expect
+        .element(dialog.getByRole("button", { name: "Valider 1 fichier quand même" }))
+        .toBeVisible();
     });
 
     it("never waits for a draft that cannot be read", async () => {

@@ -461,6 +461,11 @@ describe("the organigramme of a workflow", () => {
     const step = organigram.getByRole("button", { name: /^reserve Étape de code/ });
     await expect.element(step.getByText(/^en cas d'échec, continuer avec null$/)).toBeVisible();
     expect(pills(step.element())).toEqual(["null"]);
+
+    // A click on the header of the loop opens its drawer, as for a Group or an Essayer: it was no
+    // button, and the list to go over could not be chosen (scenario 01, passe 2).
+    await loop.click();
+    await expect.element(screen.getByText("Liste à parcourir")).toBeVisible();
   });
 
   it("draws a loop that repeats while a condition holds as a frame, its steps in it (J36)", async () => {
