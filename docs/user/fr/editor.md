@@ -38,3 +38,7 @@ Les brouillons d'une branche sont partagés par toutes les personnes qui modifie
 La documentation de votre projet, c'est son `README.md` et les fichiers Markdown de `docs/`.
 
 **Nouvelle page**, à l'accueil de l'éditeur, en crée une dans `docs/`. Dans l'aperçu, un lien vers une autre page (`[Installer](setup.md)`) l'ouvre dans l'éditeur.
+
+## Abandonner un brouillon
+
+**Abandonner le brouillon** (dans le panneau, ou **Abandonner ce changement** dans Changements) remet un fichier comme la branche l'a. Pour un fichier que seuls vos brouillons ajoutent, comme un workflow que vous venez de créer, cela retire aussi des autres fichiers ce que sa création y a écrit : son import, sa route, sa place dans un module. Ce que vous y avez écrit vous-même reste.

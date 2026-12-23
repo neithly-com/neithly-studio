@@ -405,6 +405,51 @@ describe("merging the branch worked on from its menu", () => {
     expect(dialog.getByText("Fusionner quand même").elements()).toHaveLength(0);
   });
 
+  // The merge window said nothing of a migration that drops the engine's schema, while the MCP
+  // and the checks badge did: Dev degraded without a word (test of 2026-12-23, H8).
+  it("warns of the data the migrations lose, and what they may break, from the comparison", async () => {
+    reset("fast_forward");
+    compared = {
+      ...comparison("fast_forward"),
+      migrations: [
+        {
+          path: "packages/db/migrations/20261223100000_drop_engine/migration.sql",
+          warnings: [
+            {
+              kind: "drop_schema",
+              path: "packages/db/migrations/20261223100000_drop_engine/migration.sql",
+              table: "wf",
+            },
+            {
+              kind: "set_not_null",
+              path: "packages/db/migrations/20261223100000_drop_engine/migration.sql",
+              table: "clients",
+              column: "phone",
+            },
+          ],
+        },
+      ],
+    };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect
+      .element(
+        dialog.getByText("La fusion apporte des migrations qui suppriment des données de main"),
+      )
+      .toBeVisible();
+    const list = dialog.getByRole("list", {
+      name: "Changements que les migrations font aux lignes",
+    });
+    await expect.element(list.getByText(/tables du moteur de workflows/)).toBeVisible();
+    await expect.element(list.getByText(/rendue obligatoire/)).toBeVisible();
+    const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
+    await expect.element(merge).toBeVisible();
+    await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
+    await merge.click();
+    await expect.poll(() => sent.length).toBe(1);
+  });
+
   it("lists the files in conflict and merges nothing", async () => {
     reset("conflicts", ["src/orders.ts"]);
     const screen = await renderApp("/projects/boutique/editor");

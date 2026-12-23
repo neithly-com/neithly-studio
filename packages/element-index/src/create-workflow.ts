@@ -383,6 +383,40 @@ export const ENGINE_REGISTRY_PATH = "packages/workflow/src/registry.ts";
 export const servesSchedules = (registryText: string) =>
   /\bschedule\?:\s*string/.test(registryText);
 
+/** What a project's engine exports, as its entry file says it. */
+export const ENGINE_INDEX_PATH = "packages/workflow/src/index.ts";
+
+/** The names a text imports from the engine (`@repo/workflow`), `type` marks and aliases apart. */
+const engineNamesOf = (text: string) =>
+  new Set(
+    [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@repo\/workflow["']/g)].flatMap(
+      ([, names]) =>
+        (names ?? "")
+          .split(",")
+          .map((name) =>
+            name
+              .trim()
+              .replace(/^type\s+/, "")
+              .split(/\s+as\s+/)[0]!
+              .trim(),
+          )
+          .filter(Boolean),
+    ),
+  );
+
+/**
+ * The names an edit starts importing from the engine, which the engine of the project may not have:
+ * one made before `lock` or `transaction` would write an import that fails the type check, and a
+ * one-click fix must never write code that does not compile. Only the names `engineText` (its
+ * entry file) does not mention are given.
+ */
+export function namesMissingFromEngine(before: string, after: string, engineText: string) {
+  const had = engineNamesOf(before);
+  return [...engineNamesOf(after)].filter(
+    (name) => !had.has(name) && !new RegExp(`\\b${name}\\b`).test(engineText),
+  );
+}
+
 /** The path of the guard of the key of an API, beside the folder of its app. */
 export const guardPathOf = (folder: string) =>
   `${/^apps\/[^/]+\/src/.exec(folder)?.[0] ?? "apps/api/src"}/apps/api-key.guard.ts`;

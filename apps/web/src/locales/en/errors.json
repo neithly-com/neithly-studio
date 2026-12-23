@@ -65,6 +65,7 @@
   "causedBy": "Caused by",
   "allFields": "All the fields of the error",
   "refusal": {
+    "database_unavailable": "The database of the tool is not answering. Try again in a moment.",
     "environment_keys_unreadable": "The saved keys of the environments cannot be opened: the secrets of the tool (secrets.json) are missing or are not those they were saved with. Put back the secrets file from the backup.",
     "account_disabled": "This account is disabled. Ask an admin.",
     "account_exists": "The tool has an account already: sign in.",

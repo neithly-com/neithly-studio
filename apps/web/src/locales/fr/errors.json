@@ -72,6 +72,7 @@
   "causedBy": "Causée par",
   "allFields": "Tous les champs de l'erreur",
   "refusal": {
+    "database_unavailable": "La base de données de l'outil ne répond pas. Réessayez dans un instant.",
     "environment_keys_unreadable": "Les clés enregistrées des environnements ne s'ouvrent pas : les secrets de l'outil (secrets.json) manquent ou ne sont pas ceux avec lesquels elles ont été enregistrées. Remettez le fichier de secrets de la sauvegarde.",
     "account_disabled": "Ce compte est désactivé. Demandez à un administrateur.",
     "account_exists": "L'outil a déjà un compte : connectez-vous.",

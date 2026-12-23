@@ -79,6 +79,10 @@ A commit and a merge also stop on the errors of the editor (an effect outside a 
 the files they bring, and only those: the errors of a file nobody touched never block. The warnings
 come back in the answer without stopping anything, and `skipChecks` goes on anyway.
 
+`read_index` gives the access of each HTTP route (key, user or public), and a commit warns when a
+controller it brings leaves a route public that was guarded, for instance when `@ForKey()` is taken off by
+hand: public stays a choice, but the assistant is told.
+
 ## Creating elements
 
 The same generators as the **new workflow / event / function / table** windows of the editor: all

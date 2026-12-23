@@ -16,6 +16,8 @@ import {
   toolAccepts,
   toolEngine,
 } from "@repo/extensions/extension";
+import { permissionProblems } from "@repo/extensions/permissions";
+import { planSchema } from "@repo/extensions/plan";
 import {
   type ExtensionSource,
   ExtensionStore,
@@ -34,6 +36,7 @@ import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
+import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { refuse } from "#src/refusals";
@@ -110,6 +113,7 @@ export class ExtensionsService {
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
+    @Inject(ProjectExtensionsService) private readonly modules: ProjectExtensionsService,
   ) {}
 
   /**
@@ -170,6 +174,27 @@ export class ExtensionsService {
       }
     }
     return { byKind, unread };
+  }
+
+  /** The projects whose branches have the module `key`, with those branches (E6). */
+  protected async addedTo(key: string) {
+    const projects = await this.db
+      .select({ id: projectsTable.id, name: projectsTable.name })
+      .from(projectsTable)
+      .innerJoin(repositoriesTable, eq(repositoriesTable.projectId, projectsTable.id))
+      .orderBy(asc(projectsTable.name));
+    const found: { projectId: string; projectName: string; branches: string[] }[] = [];
+    for (const project of projects) {
+      try {
+        const branches = await this.modules.branchesWith(project.id, key);
+        if (branches.length > 0) {
+          found.push({ projectId: project.id, projectName: project.name, branches });
+        }
+      } catch (error) {
+        this.logger.warn(`The modules of ${project.id} not read: ${(error as Error).message}`);
+      }
+    }
+    return found;
   }
 
   private itemOf(installed: InstalledExtension, uses: ExtensionItem["uses"]): ExtensionItem {
@@ -290,6 +315,27 @@ export class ExtensionsService {
     return { ok: true, extension, installed: known };
   }
 
+  /** What the plans of a module do beyond its permissions (E7), read where they are imported. */
+  private async permissionsOf(folder: string, extension: Extension) {
+    if (extension.kind !== "module") return [];
+    const names = await readdir(join(folder, "plans")).catch(() => [] as string[]);
+    const problems: string[] = [];
+    for (const name of names.filter((each) => each.endsWith(".json")).toSorted()) {
+      const read = planSchema.safeParse(
+        await readFile(join(folder, "plans", name), "utf8").then(
+          (text) => JSON.parse(text) as unknown,
+          () => undefined,
+        ),
+      );
+      if (!read.success) {
+        problems.push(`plans/${name} is not a plan`);
+        continue;
+      }
+      problems.push(...permissionProblems(read.data, extension, `plans/${name}`));
+    }
+    return problems;
+  }
+
   /** What `repository` offers at `ref` (its latest tag, else its default branch). */
   async sources(repository: string, ref?: string) {
     const { defaultBranch, tags } = await this.github.describe(repository);
@@ -389,6 +435,10 @@ export class ExtensionsService {
       if (link) {
         throw new ExtensionRefused("links", `The extension holds a link: ${relative(from, link)}`);
       }
+      const unannounced = await this.permissionsOf(from, refusal.extension);
+      if (unannounced.length > 0) {
+        throw new ExtensionRefused("invalid_extension", unannounced.join("; "));
+      }
       const id = refusal.extension.key;
       const source: ExtensionSource = {
         repository,
@@ -426,6 +476,18 @@ export class ExtensionsService {
       throw refuse.notFound("no_such_extension", `No extension ${id}`, { slug: id });
     }
     const uses = this.usesOf(installed, (await this.uses()).byKind);
+    // A module is in the lock file of the branches that have it, not in the kinds of applications.
+    const added = installed.kind ? [] : await this.addedTo(id);
+    if (added.length > 0) {
+      const named = added
+        .filter((each) => reach === undefined || reach.has(each.projectId))
+        .map((each) => `${each.projectName} (${each.branches.join(", ")})`);
+      if (named.length < added.length) named.push("others in projects you are not assigned to");
+      throw new ExtensionRefused(
+        "in_use",
+        `${installed.extension.name} is added to ${named.join(", ")}: remove it there first`,
+      );
+    }
     if (uses.length > 0) {
       const named = uses
         .filter((use) => reach === undefined || reach.has(use.projectId))

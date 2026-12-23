@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, readlink } from "node:fs/promises";
+import { sep } from "node:path";
 
 import type { Account } from "#src/command";
 
@@ -76,6 +77,31 @@ export async function killOrphansOf(uid: number, keeper = process.pid) {
       killed += 1;
     } catch {
       // Gone in between.
+    }
+  }
+  return killed;
+}
+
+/**
+ * Kills every process that runs inside `dir` (its working directory is there, or below), but this
+ * one: what an executor killed without warning left of a project's Dev when the projects share
+ * one system user (no isolation: a machine of a developer, or a cloud session), where the user
+ * cannot tell them. The orphan would hold the port of the application and the new one would start
+ * again for ever on EADDRINUSE (scenario 17, R1). Linux only, where /proc says it.
+ */
+export async function killProcessesIn(dir: string, keeper = process.pid) {
+  if (process.platform !== "linux") return 0;
+  const inside = dir.endsWith(sep) ? dir : dir + sep;
+  let killed = 0;
+  for (const entry of await readdir("/proc")) {
+    if (!/^\d+$/.test(entry) || Number(entry) === keeper) continue;
+    try {
+      const cwd = await readlink(`/proc/${entry}/cwd`);
+      if (cwd !== dir && !cwd.startsWith(inside)) continue;
+      process.kill(Number(entry), "SIGKILL");
+      killed += 1;
+    } catch {
+      // Gone in between, or not ours to read.
     }
   }
   return killed;

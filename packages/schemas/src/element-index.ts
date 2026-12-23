@@ -125,6 +125,8 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     name: z.string().optional(),
     version: z.int(),
     trigger: triggerSchema,
+    /** Who may call its route: `key`, `user`, or `public` (no guard on it). */
+    access: z.enum(["key", "user", "public"]).optional(),
     description: z.string().optional(),
     /** What its code emits and waits for. */
     emits: z.array(z.string()),

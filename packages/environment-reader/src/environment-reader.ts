@@ -314,6 +314,10 @@ export class EnvironmentReader {
     }
     try {
       const target = await item.target();
+      // Asked together with the meta, not after it: a read that takes longer lets the pages that
+      // ask at the same time miss what it shares with them (the engine, the workflows).
+      // It never rejects (a failure there is no news), so no unhandled rejection if meta fails.
+      const dependencies = this.admin.dependenciesDown(target);
       const meta = await this.admin.meta(target);
       const self = meta.app?.id ?? null;
       const answered = {
@@ -328,6 +332,22 @@ export class EnvironmentReader {
         return {
           item,
           reading: { ...answered, state: "mismatch", message: error.message, claims: null },
+        };
+      }
+      // An app whose database or queue is down still answers its admin API from what it holds:
+      // its /health says it is sick (H15, test of 2026-12-23: « Responding » over a 503).
+      const down = await dependencies;
+      if (down.length > 0) {
+        return {
+          item,
+          target,
+          revision: meta.revision,
+          reading: {
+            ...answered,
+            state: "failed",
+            message: `${down.join(" and ")} ${down.length === 1 ? "is" : "are"} down: the application answers 503 on /health`,
+            claims: await keptClaims(item),
+          },
         };
       }
       // Revision 12: how many processes of this app run, as wf.instances says.

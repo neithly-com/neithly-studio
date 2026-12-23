@@ -260,6 +260,15 @@ const fallbacks = [
   http.get("*/projects/:projectId/repository/connection", () =>
     HttpResponse.json({ state: "connected", checkedAt: new Date().toISOString() }),
   ),
+  // Nothing ahead on the remote, whatever page asks (the header of every page reads it).
+  http.get("*/projects/:projectId/repository/remote-state", () =>
+    HttpResponse.json({
+      state: "connected",
+      checkedAt: new Date().toISOString(),
+      branches: [],
+      kept: [],
+    }),
+  ),
   // No date known of the commits an environment runs, unless a test says one.
   http.get("*/projects/:projectId/repository/commit-dates", () => HttpResponse.json({ dates: {} })),
   http.put("*/projects/:projectId/repository", () =>
