@@ -11523,6 +11523,38 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(head(id, "main")).toBe(head(id, "dev"));
   });
 
+  it("never lets an API key move the branch of a protected environment", async () => {
+    const id = await project();
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const before = head(id, "main");
+    const asKey = vi
+      .spyOn(app.get(SessionReader), "read")
+      .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true } as never);
+    try {
+      const refused = answered(await merge(id, "dev", "main"), 409);
+      expect(refused.problem).toBe("branch_protected");
+      expect(head(id, "main")).toBe(before);
+      // The first promotion makes the branch of a protected environment: no more than a merge.
+      const made = await api()
+        .post(`/projects/${id}/repository/branches`)
+        .send({ name: "staging", from: "dev" });
+      expect(made.status, JSON.stringify(made.body)).toBe(409);
+      expect(head(id, "staging")).toBeNull();
+      // Any other branch is still the key's to merge into.
+      await api()
+        .post(`/projects/${id}/repository/branches`)
+        .send({ name: "mcp/orders", from: "dev" })
+        .expect(201);
+      await change(id, "mcp/orders", { "orders.md": "orders\n" }, "Add orders");
+      answered(await merge(id, "mcp/orders", "dev"), 200);
+    } finally {
+      asKey.mockRestore();
+    }
+    // The person who may promote keeps the way the console takes.
+    answered(await merge(id, "dev", "main"), 200);
+    expect(head(id, "main")).toBe(head(id, "dev"));
+  });
+
   it("refuses a merge made on heads that moved", async () => {
     const id = await project();
     await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");

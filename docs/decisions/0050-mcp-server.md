@@ -40,7 +40,7 @@ the way assistants call tools.
   fixes them by writing again. Other tools: `list_branches`, `list_files`, `list_directory`,
   `read_file` (the draft first), `list_drafts`, `read_index`, `compare_branches`, `move_file`,
   `delete_file`, `create_branch`, `merge_branches`. A protected branch is refused by the API (409),
-  as in the editor. There is no « switch »: every tool takes the branch it works on.
+  as in the editor; the API holds it for every call made with a key, `merge_branches` and making the branch of a protected environment included. Promoting stays a person's act in the console. There is no « switch »: every tool takes the branch it works on.
 - **Elements are made by the generators of the editor**: `create_table`, `create_event`,
   `create_function` and `create_workflow` call `@repo/element-index` (the same functions the « new
   element » windows call), after finding the nearest module of the folder, the schema, the

@@ -294,8 +294,9 @@ export class RepositoryController {
   createRepositoryBranch(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: newBranchSchema }) body: z.output<typeof newBranchSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.branches.create(projectId, body);
+    return this.branches.create(projectId, body, request.viaKey === true);
   }
 
   /** What deleting a branch would lose: its own commits, its drafts, the requests it is in. */
