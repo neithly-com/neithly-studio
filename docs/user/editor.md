@@ -16,7 +16,7 @@ The explorer shows the project by its **elements** or by its files. The end of a
 - **Right-click** a folder to create or delete, a file to rename, move or delete.
 - A window that creates a workflow, a function or an event says the folder it goes in: change it there. The name of a function is turned into lowercase words with hyphens as you type it.
 - **+** creates a workflow, a function, an event or a table.
-- **Elements**, under the files, lists those of the branch, drafts included. A click opens the file. Drag its lower edge to resize it.
+- **Elements**, under the files, lists those of the branch, drafts included. A click opens the file. A workflow kept in several versions is one row, the latest, marked `v3 · current`: the arrow beside it unfolds the older ones. Drag its lower edge to resize it.
 - **Collapse all** folds every folder.
 - **Search** looks through the whole branch.
 - System files (tool configuration, engine packages) are greyed: the **Secondary files** setting hides or shows them.

@@ -16,7 +16,7 @@ L'explorateur montre le projet par ses **éléments** ou par ses fichiers. La fi
 - **Clic droit** sur un dossier pour créer ou supprimer, sur un fichier pour renommer, déplacer ou supprimer.
 - La fenêtre qui crée un workflow, une fonction ou un événement dit le dossier où il va : changez-le là. Le nom d’une fonction devient des mots en minuscules avec des tirets à mesure que vous l’écrivez.
 - **+** crée un workflow, une fonction, un événement ou une table.
-- **Éléments**, sous les fichiers, liste ceux de la branche, brouillons compris. Un clic ouvre le fichier. Tirez son bord bas pour changer sa hauteur.
+- **Éléments**, sous les fichiers, liste ceux de la branche, brouillons compris. Un clic ouvre le fichier. Un workflow gardé en plusieurs versions est une seule ligne, la dernière, marquée `v3 · actuelle` : la flèche à côté déplie les anciennes. Tirez son bord bas pour changer sa hauteur.
 - **Tout replier** referme tous les dossiers.
 - **La recherche** parcourt toute la branche.
 - Les fichiers système (configuration des outils, paquets du moteur) sont grisés : le réglage **Fichiers secondaires** les cache ou les montre.
