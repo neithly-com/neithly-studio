@@ -69,14 +69,31 @@ export function useCommitChecks({
     (file) => typeof file.text === "string" && LANGUAGE_IDS[languageOf(file.path)] !== undefined,
   );
   const ready = open && client != null && status === "ready" && told.state === "read";
+  // The code of the other elements of the branch (workflows, functions, tables), which the commit
+  // may break without touching: a column that changes type breaks the workflows that read it, and
+  // the window said « no error » (scenario 01, passe 2). The server reads them from the branch, with
+  // the drafts of the commit told to it. Capped: the elements of a project, not every file.
+  const inCommit = new Set([
+    ...files.map((file) => file.path),
+    ...removed.map((file) => file.path),
+  ]);
+  const outside = [
+    ...new Set(
+      (index.data?.elements ?? []).flatMap((element) =>
+        !inCommit.has(element.path) && LANGUAGE_IDS[languageOf(element.path)] !== undefined
+          ? [element.path]
+          : [],
+      ),
+    ),
+  ].slice(0, OUTSIDE_LIMIT);
   const asked = useQueries({
-    queries: code.map((file) => ({
-      queryKey: ["type-errors", projectId, branch, file.path, told.stamp],
+    queries: [...code.map((file) => file.path), ...outside].map((path) => ({
+      queryKey: ["type-errors", projectId, branch, path, told.stamp],
       queryFn: async () => {
         // The drafts just read are told to the server by an effect of the editor, which runs
         // after this one in the same commit of React.
         await new Promise((resolve) => setTimeout(resolve));
-        return (await errorsOf(client!, file.path)) ?? null;
+        return (await errorsOf(client!, path)) ?? null;
       },
       enabled: ready,
       staleTime: Number.POSITIVE_INFINITY,
@@ -84,14 +101,15 @@ export function useCommitChecks({
     })),
   });
   const errors = new Map<string, FileError[]>(
-    code.flatMap((file, position) => {
+    [...code.map((file) => file.path), ...outside].flatMap((path, position) => {
       const found = asked[position]?.data;
       // While an install is due, what TypeScript says of the files hangs on packages it has not
       // seen (H1): the commit window found 285 errors on a new project whose checks pass, the
       // unresolved `#src` imports and the missing types of Node among them, not only the packages.
-      return found?.length && !moduleDue ? [[file.path, found]] : [];
+      return found?.length && !moduleDue ? [[path, found]] : [];
     }),
   );
+  const outsideErrors = new Set(outside.filter((path) => errors.has(path)));
   const warnings = new Map<string, Problem[]>(
     files.flatMap((file) => {
       if (typeof file.text !== "string" || kindOfPath(file.path) === undefined) return [];
@@ -129,6 +147,8 @@ export function useCommitChecks({
   );
   return {
     errors,
+    /** The files with errors that are not in the commit: what it breaks without touching. */
+    outsideErrors,
     warnings,
     references,
     state: stateOf(),
@@ -145,10 +165,15 @@ export function useCommitChecks({
     }
     if (!ready) return "unchecked";
     if (asked.some((query) => query.isPending)) return "checking";
-    if (asked.some((query) => query.data === null)) return "unchecked";
+    // A file outside the commit that TypeScript could not answer for is left out: the commit's own
+    // files are what « checked » claims.
+    if (asked.slice(0, code.length).some((query) => query.data === null)) return "unchecked";
     return moduleDue ? "installDue" : "checked";
   }
 }
+
+/** Past this many other elements, the rest is not asked: the window would wait on a large project. */
+const OUTSIDE_LIMIT = 60;
 
 export type CommitChecks = ReturnType<typeof useCommitChecks>;
 
@@ -164,8 +189,13 @@ export function CommitChecksPanel({
   onOpenFile: (path: string, at?: { line: number; character: number }) => void;
 }) {
   const { t } = useTranslation("editor");
-  const { errors, warnings, references, state } = checks;
-  const typeCount = [...errors.values()].reduce((sum, found) => sum + found.length, 0);
+  const { errors, outsideErrors, warnings, references, state } = checks;
+  const countIn = (paths: readonly string[]) =>
+    paths.reduce((sum, path) => sum + (errors.get(path)?.length ?? 0), 0);
+  const insidePaths = [...errors.keys()].filter((path) => !outsideErrors.has(path));
+  const insideCount = countIn(insidePaths);
+  const outsideCount = countIn([...outsideErrors]);
+  const typeCount = insideCount + outsideCount;
   const errorCount = typeCount + references.length;
   const warningCount = [...warnings.values()].reduce((sum, found) => sum + found.length, 0);
   const said = errorCount + warningCount > 0;
@@ -187,12 +217,18 @@ export function CommitChecksPanel({
     >
       {errorCount > 0 && (
         <div className="flex flex-col gap-1">
-          {typeCount > 0 && (
+          {insideCount > 0 && (
             <p className="flex items-center gap-2 font-medium text-status-failed">
               <CircleX aria-hidden className="size-4 shrink-0" />
               {total === 1
-                ? t("commit.errorsInOne", { count: errorCount })
-                : t("commit.errorsIn", { count: errorCount, files: errors.size, total })}
+                ? t("commit.errorsInOne", { count: insideCount })
+                : t("commit.errorsIn", { count: insideCount, files: insidePaths.length, total })}
+            </p>
+          )}
+          {outsideCount > 0 && (
+            <p className="flex items-center gap-2 font-medium text-status-failed">
+              <CircleX aria-hidden className="size-4 shrink-0" />
+              {t("commit.errorsOutside", { count: outsideCount, files: outsideErrors.size })}
             </p>
           )}
           {references.length > 0 && (
