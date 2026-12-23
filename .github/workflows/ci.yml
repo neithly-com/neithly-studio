@@ -263,7 +263,8 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # The layers that image.yml kept from the last images of dev, staging and main. Read only:
+      # The layers that image.yml kept from the last images of main (dev builds none since PR 1496,
+      # and a pull request cannot read the cache of staging): cold when that cache is gone. Read only:
       # written from here, they would push the caches of turbo out.
       - name: Build the image
         uses: docker/build-push-action@v7

@@ -174,6 +174,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - One pull request closes one issue: a task, a bug, or a small feature, one that fits in a single
   pull request (see GitHub below). A larger feature is split into tasks, attached as sub-issues,
   before any code. An epic is never worked on directly.
+- Small neighbouring fixes (a wording, a layout, a few lines in the same area) leave in one pull
+  request, with one `Closes #n` line each; a big or risky change (data, API contract, migration,
+  dependency) stays alone. Each pull request costs a full CI run, and the runners are shared.
 - While the owner freezes the creation of issues, write the split and what is left for later in
   the open parent issue instead.
 - Before you stop, in a cloud session too, write what was done in the journal and the roadmap of
