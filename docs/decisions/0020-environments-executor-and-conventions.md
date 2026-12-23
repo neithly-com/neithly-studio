@@ -360,8 +360,8 @@ run again, and which is the file people copy to their host. Rejected too: `produ
 
 ## Revision of 23 December 2026: a git user apart from the one that runs the code
 
-The user of a project both ran its code and owned its repository: what the code of a project did, it
-could do to its history, its branches and what speaks to its remote, past what the API checks.
+Writing a project's repository and speaking to its remote are the executor's work, apart from
+running the project's code: each gets a user of its own.
 
 ```mermaid
 flowchart TB
@@ -375,9 +375,9 @@ flowchart TB
   runs every git command that writes it or speaks to the remote. They share the group of `p_…`.
 - The repository moves out of the folder of the project, which its code owns and could rename it in.
 - A checkout runs as `p_…`, which only reads the repository.
-- At its first start, the executor moves the repositories of the projects made before, keeps of their
-  configuration only the address of the remote, and gives them to their git user. A previous version
-  put back afterwards does not find them: the backup of the volume holds them where they were.
+- At its first start, the executor makes anew the repositories of the projects made before, from their
+  history, their branches and the address of their remote, and gives them to their git user. A previous
+  version put back afterwards does not find them: the backup of the volume holds them where they were.
 
 Rejected: a single git user for all projects, which would let a flaw of git reached through one
 remote read every repository.

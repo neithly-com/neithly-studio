@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { CommandError, type CommandOptions, runCommand } from "#src/command";
 import { orphansOf } from "#src/dev/dev-process";
@@ -745,6 +745,33 @@ describe("Isolation", () => {
   });
 
   // As root, a link its code put on the way would have root remove what it leads to.
+  it.skipIf(process.platform !== "linux")(
+    "lets the group read what a command wrote, without touching what a link leads to",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "executor-readable-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      const inside = join(root, "inside");
+      await mkdir(join(inside, "node_modules"), { recursive: true });
+      const files = ["outside", "inside/lock", "inside/node_modules/dependency"];
+      for (const file of files) await writeFile(join(root, file), "", { mode: 0o600 });
+      await symlink(join(root, "outside"), join(inside, "link"));
+      const accounts: unknown[] = [];
+      const isolation = new Isolation(true, (bin, args, { account, ...options }) => {
+        accounts.push(account);
+        return runCommand(bin, args, options);
+      });
+      const account = { uid: 1001, gid: 1002 };
+
+      await isolation.readable(inside, root, account);
+
+      const mode = async (file: string) => (await lstat(join(root, file))).mode & 0o040;
+      expect(await mode("inside/lock")).toBe(0o040);
+      expect(await mode("outside")).toBe(0);
+      expect(await mode("inside/node_modules/dependency")).toBe(0);
+      expect(accounts).toEqual([account]);
+    },
+  );
+
   it("removes the folders of a project as its user, and kills what its jobs left", async () => {
     const calls: { line: string; options: CommandOptions }[] = [];
     const killed: number[] = [];

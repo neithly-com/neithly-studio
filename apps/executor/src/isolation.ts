@@ -333,11 +333,12 @@ export class Isolation {
   }
 
   /** The uid of a project's user, if it has one: never made here. */
-  private async uidOf(projectId: string) {
-    const known = this.accounts.get(projectId);
+  private async uidOf(projectId: string, git = false) {
+    const known = (git ? this.gitAccounts : this.accounts).get(projectId);
     if (known) return known.uid;
     try {
-      const { stdout } = await this.run("id", ["-u", projectUser(projectId)], {
+      const user = git ? gitUser(projectId) : projectUser(projectId);
+      const { stdout } = await this.run("id", ["-u", user], {
         cwd: "/",
         timeoutMs: 30_000,
       });
@@ -353,7 +354,10 @@ export class Isolation {
    */
   async kill(projectId: string) {
     if (!this.enabled) return;
-    const uid = await this.uidOf(projectId);
+    await this.killEvery(await this.uidOf(projectId));
+  }
+
+  private async killEvery(uid: number | undefined) {
     if (uid === undefined || !Number.isInteger(uid) || uid === 0) return;
     for (let round = 0; round < 20; round += 1) {
       if ((await this.killAll(uid)) === 0) return;
@@ -368,13 +372,14 @@ export class Isolation {
   async forget(projectId: string) {
     if (!this.enabled) return;
     // The git user first: it has the group of the project's user.
-    await this.removeUser(gitUser(projectId), projectId);
-    await this.removeUser(projectUser(projectId), projectId);
+    await this.removeUser(projectId, true);
+    await this.removeUser(projectId, false);
     this.gitAccounts.delete(projectId);
     this.accounts.delete(projectId);
   }
 
-  private async removeUser(user: string, projectId: string) {
+  private async removeUser(projectId: string, git: boolean) {
+    const user = git ? gitUser(projectId) : projectUser(projectId);
     for (let attempt = 1; ; attempt += 1) {
       try {
         await this.run("userdel", [user], { cwd: "/", timeoutMs: 30_000 });
@@ -384,7 +389,7 @@ export class Isolation {
         if (!(error instanceof CommandError && error.exitCode === USER_BUSY) || attempt >= 5) {
           throw error;
         }
-        await this.kill(projectId);
+        await this.killEvery(await this.uidOf(projectId, git));
         await this.pause(200);
       }
     }

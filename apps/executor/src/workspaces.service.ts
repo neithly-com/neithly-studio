@@ -88,7 +88,12 @@ import {
   type ToolCodeUpdate,
   type ToolMarks,
 } from "#src/repository";
-import { moveRepository, repositoriesFolder, repositoryDir } from "#src/repository-home";
+import {
+  holdsRepository,
+  moveRepository,
+  repositoriesFolder,
+  repositoryDir,
+} from "#src/repository-home";
 import { patternOf, type SearchQuery } from "#src/search";
 import { runSearch } from "#src/searcher";
 import { extensionStore } from "#src/toolchains/extensions";
@@ -655,6 +660,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         throw new Conflict("This project already has a workspace", "workspace_exists");
       } catch (error) {
         if (error instanceof Conflict) throw error;
+      }
+      // Its move failed at the start: a creation that fails removes the folder that holds it.
+      if (await holdsRepository(this.root, projectId)) {
+        throw new Conflict(
+          "The repository of this project was not moved: see the executor's log, then restart the tool",
+          "workspace_exists",
+        );
       }
       await mkdir(home, { recursive: true });
       await repositoriesFolder(this.root);
