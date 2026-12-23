@@ -43,6 +43,10 @@ remote, and never changes a rule there. A branch the tool protects and the host 
 flagged, since the host is where a push is refused. A token that cannot read protections shows
 "Host: not read", with the reason; other hosts show nothing.
 
+## Commits pushed elsewhere
+
+When a remote is linked, the tool checks it (at most once a minute) and shows a badge, "N on remote", to the right of the branch selector when the remote has commits that the branch lacks, for example after a push from your computer. Press it to fetch them. The badge appears only to people who can write, and nothing moves until you press it. When the remote cannot be reached, no badge is shown.
+
 ## Merging branches
 
 A branch is merged into another from the editor: see [Merge branches](commit.md#merge-branches). The tool has no merge requests; for a review, open a pull request at your host (GitHub, GitLab…).
