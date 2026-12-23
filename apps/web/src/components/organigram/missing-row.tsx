@@ -2,6 +2,7 @@ import type { MissingRow } from "@repo/element-index";
 import { TriangleAlert } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { tableInMessage } from "#src/components/organigram/outline-words";
 import type { MakeEdit } from "#src/components/organigram/part-settings";
 import { Button } from "#src/components/ui/button";
 
@@ -41,7 +42,10 @@ export function MissingRowNotice({
           void onEdit({
             kind: "no-row",
             at: read,
-            fail: { status: 404, message: t("noRow.readMessage", { table }) },
+            fail: {
+              status: 404,
+              message: t("noRow.readMessage", { table: tableInMessage(table) }),
+            },
           })
         }
       >

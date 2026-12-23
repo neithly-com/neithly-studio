@@ -251,6 +251,15 @@ describe("the dashboard of an environment", () => {
       .toBeVisible();
   });
 
+  it("is also reached by the address its sidebar name suggests, /dashboard", async () => {
+    const screen = await renderApp(`${page}/dashboard`);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
+      .toBeVisible();
+    expect(screen.router.state.location.pathname).toBe(page);
+  });
+
   it("says how the environment does: its applications, its failures and the workflows that failed, what is late", async () => {
     const screen = await renderApp(page);
     const band = screen.getByRole("region", { name: "Santé" });

@@ -68,7 +68,12 @@ import {
   routeOfCall,
 } from "#src/components/organigram/http-routes";
 import { MissingRowNotice } from "#src/components/organigram/missing-row";
-import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
+import {
+  DB_CONNECTIVES,
+  DB_SYMBOLS,
+  tableInMessage,
+  tableOfStep,
+} from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
   InCode,
@@ -3401,20 +3406,20 @@ function NoRowSettings({
           // Sought by its id alone, no row changed means the row is not there. With another
           // condition (a stock high enough, a state), it may be there and refuse the change.
           status: soughtById(database) ? 404 : 409,
-          message: t("noRow.updateMessage", { table }),
+          message: t("noRow.updateMessage", { table: tableInMessage(table) }),
         }
       : operation === "delete"
         ? {
             label: t("noRow.delete"),
             go: t("noRow.goOn"),
             status: 404,
-            message: t("noRow.deleteMessage", { table }),
+            message: t("noRow.deleteMessage", { table: tableInMessage(table) }),
           }
         : {
             label: t("noRow.read"),
             go: operation === "list" ? t("noRow.goOnEmpty") : t("noRow.goOnWithout"),
             status: 404,
-            message: t("noRow.readMessage", { table }),
+            message: t("noRow.readMessage", { table: tableInMessage(table) }),
           };
   return (
     <ParameterGroup group="noRow" title={t("groups.noRow")}>

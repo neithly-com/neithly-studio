@@ -1389,6 +1389,11 @@ export function MigrationsStatus({
     deployedSince?.job?.status === "passed" &&
     deployedSince.branch === branch &&
     Date.parse(deployedSince.deployedAt ?? "") > Date.parse(latest.endedAt ?? "");
+  // A migration that failed, then a Dev deployed on the branch that applied the repaired one: the
+  // failure is past, and its badge would stay red until a reload (scenario 01, point 13).
+  if (applied && latest.status !== "passed" && !running(latest) && !refused && !conflict) {
+    return null;
+  }
   const badge: { tone: Tone; icon: ReactNode; word?: string; message: string } = running(latest)
     ? {
         tone: "neutral",

@@ -205,6 +205,12 @@ export const conditionSaid = (condition: string) =>
 /** The table a database step names: its name in the database, or its variable. */
 export const tableOfStep = (database: DbOperation) => database.tableName ?? database.table.local;
 
+/**
+ * The table as a client of the route reads it in an error: `orders` for the export `ordersTable`,
+ * which is a name of the code and says nothing to whoever called.
+ */
+export const tableInMessage = (table: string) => table.replace(/Table$/, "") || table;
+
 const conditionWords = ({ column, operator, value }: DbCondition) =>
   [column, DB_SYMBOLS[operator], value?.code].filter(Boolean).join(" ");
 
