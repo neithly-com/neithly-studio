@@ -69,7 +69,9 @@ export class BranchMergesService {
       one.warnings.some((warning) => warning.kind === "migration_rewritten"),
     );
     if (rewritten.length === 0) return comparison;
-    const blocking = await this.drafts.blockingMigrations(projectId, target);
+    // What Dev says is a help: when it cannot be read, the warning stays, as before.
+    const blocking = await this.drafts.blockingMigrations(projectId, target).catch(() => undefined);
+    if (blocking === undefined) return comparison;
     if (blocking.heldBy !== null || blocking.migrations.length === 0) return comparison;
     const never = new Set(
       blocking.migrations.map((name) => `packages/db/migrations/${name}/migration.sql`),
