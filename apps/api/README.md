@@ -113,7 +113,8 @@ or for a remote repository: Cloudflare puts its own page in their place, and the
     on the internet (`-e ENVIRONMENT_ADDRESSES=public`, `docs/user/installation.md`). Keep `any` when environments
     run on the machine or the local network.
 
-The tool has no accounts: never publish it without access control in front of it.
+People sign in to the tool (`docs/user/accounts.md`). Do not serve it over plain HTTP outside your own
+machine, and keep it behind a VPN or an access proxy if you can.
 
 ## The repository of each project
 
