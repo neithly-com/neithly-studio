@@ -44,7 +44,7 @@ Autres choses qu'un administrateur fait à quelqu'un d'autre, depuis le **…** 
   personne partout, tout de suite, pour un compte qui pourrait être en d'autres mains. Aucun e-mail
   n'est envoyé : donnez le lien comme vous voulez, il n'est montré qu'une fois.
 - **Désactiver le compte** : la personne est déconnectée tout de suite et ne peut plus se connecter, ni par mot de
-  passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous le **Réactiviez**. Rien de ce qu'elle a
+  passe, clé d'accès, clé d'API ou GitHub (là où l'outil le propose), jusqu'à ce que vous le **Réactiviez**. Rien de ce qu'elle a
   fait n'est perdu.
 - **Transmettre le rôle d'administrateur** : elle devient administrateur et vous devenez développeur, en un seul geste.
   Vous gardez tous les projets.
@@ -52,7 +52,7 @@ Autres choses qu'un administrateur fait à quelqu'un d'autre, depuis le **…** 
   qu'elle a fait dans les projets reste.
 
 **Activité**, en bas de la page, liste les connexions et changements sensibles de tous les comptes (mot de passe, adresse,
-rôle, projets, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
+rôle, projets, clés d'accès, GitHub là où il est proposé, appareils déconnectés), gardés 180 jours.
 
 Un nouveau mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie
 (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.

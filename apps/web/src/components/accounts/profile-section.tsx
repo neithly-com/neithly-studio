@@ -14,6 +14,7 @@ import {
 } from "#src/api/generated/api";
 import { Avatar } from "#src/components/accounts/avatar";
 import { EditableRow, RowActions } from "#src/components/accounts/editable-row";
+import { useGithubEnabled } from "#src/components/accounts/github";
 import { PasswordForm } from "#src/components/accounts/password-form";
 import { useAppForm } from "#src/components/app-form";
 import { errorMessage } from "#src/components/form";
@@ -54,6 +55,7 @@ export function ProfileSection() {
 }
 
 function AvatarRow() {
+  const github = useGithubEnabled();
   const { t } = useTranslation("accounts");
   const queryClient = useQueryClient();
   const account = useReadSession().data?.account;
@@ -97,7 +99,9 @@ function AvatarRow() {
       <Avatar name={account.name} url={account.avatarUrl} size="lg" />
       <div className="min-w-0 grow basis-56">
         <div className="text-sm font-medium">{t("profile.avatar.label")}</div>
-        <p className="text-xs text-muted-foreground">{t("profile.avatar.hint")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(github ? "profile.avatar.hintGithub" : "profile.avatar.hint")}
+        </p>
         {problem && (
           <p role="alert" className="mt-1 text-sm text-destructive">
             {problem}

@@ -18,6 +18,7 @@ import {
 } from "#src/api/generated/api";
 import type { Person } from "#src/api/generated/api.schemas";
 import { Avatar } from "#src/components/accounts/avatar";
+import { useGithubEnabled } from "#src/components/accounts/github";
 import { SecurityLog } from "#src/components/accounts/security-log";
 import {
   ConfirmActions,
@@ -384,6 +385,7 @@ function ConfirmDialog({
   onFailure: (message: string) => void;
 }) {
   const { t } = useTranslation(["accounts", "common", "shell"]);
+  const github = useGithubEnabled();
   const disable = useDisablePerson();
   const handOver = useHandOverAdmin();
   const action = keys === "manage.disable" ? disable : handOver;
@@ -410,7 +412,9 @@ function ConfirmDialog({
             <Consequence tone="warning" title={t("shell:confirmation.warning")}>
               {[
                 t("accounts:manage.disable.signedOut", { name: shown?.name }),
-                t("accounts:manage.disable.cannotSignIn", { name: shown?.name }),
+                t(`accounts:manage.disable.cannotSignIn${github ? "Github" : ""}`, {
+                  name: shown?.name,
+                }),
               ]}
             </Consequence>
             <Consequence tone="kept" title={t("shell:confirmation.kept")}>

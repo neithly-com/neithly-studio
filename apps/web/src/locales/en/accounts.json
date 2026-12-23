@@ -91,7 +91,8 @@
     "hint": "Who you are to the others in the tool.",
     "avatar": {
       "label": "Image",
-      "hint": "Your image, shrunk to a square. Without one, the image of your GitHub account shows if it is linked, else your initials.",
+      "hint": "Your image, shrunk to a square. Without one, your initials show.",
+      "hintGithub": "Your image, shrunk to a square. Without one, the image of your GitHub account shows if it is linked, else your initials.",
       "choose": "Choose an image",
       "remove": "Remove the image",
       "saved": "Image saved.",
@@ -119,7 +120,8 @@
   "password": {
     "title": "Password",
     "hint": "Changing it signs the other devices out.",
-    "hintNone": "This account has no password: it signs in with GitHub or a passkey. Set one to sign in with it too.",
+    "hintNone": "This account has no password. Set one to sign in with it.",
+    "hintNoneGithub": "This account has no password: it signs in with GitHub or a passkey. Set one to sign in with it too.",
     "current": "Current password",
     "new": "New password",
     "newHint": "{{min}} characters at least, not a password everybody tries, and not made of your name or address.",
@@ -230,7 +232,8 @@
       "confirm": "Disable",
       "failed": "{{name}} could not be disabled: {{reason}}",
       "signedOut": "{{name}} is signed out at once.",
-      "cannotSignIn": "{{name}} can no longer sign in, by password, passkey, GitHub or API key, until you enable the account again.",
+      "cannotSignIn": "{{name}} can no longer sign in, by password, passkey or API key, until you enable the account again.",
+      "cannotSignInGithub": "{{name}} can no longer sign in, by password, passkey, GitHub or API key, until you enable the account again.",
       "kept": "Nothing that was done is lost."
     },
     "enable": {
