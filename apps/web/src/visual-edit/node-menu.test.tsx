@@ -22,7 +22,14 @@ describe("the menu of a right click on a part", () => {
     await row.click({ button: "right" });
 
     await expect.element(page.getByRole("menu", { name: "Actions sur cool_down" })).toBeVisible();
-    expect(menuItems()).toEqual(["Ouvrir", "Renommer", "Voir dans le code", "Supprimer"]);
+    expect(menuItems()).toEqual([
+      "Ouvrir",
+      "Renommer",
+      "Voir dans le code",
+      "Mettre dans un bloc",
+      "Sortir du bloc",
+      "Supprimer",
+    ]);
     // The menu does not choose the part: its drawer opens only from an item.
     expect(screen.getByRole("complementary").query()).toBeNull();
 
@@ -94,7 +101,14 @@ describe("the menu of a right click on a part", () => {
 
     await screen.getByRole("button", { name: /cool_down Dormir/ }).click({ button: "right" });
     await expect.element(page.getByRole("menu", { name: "Actions sur cool_down" })).toBeVisible();
-    expect(menuItems()).toEqual(["Ouvrir", "Renommer", "Voir dans le code", "Supprimer"]);
+    expect(menuItems()).toEqual([
+      "Ouvrir",
+      "Renommer",
+      "Voir dans le code",
+      "Mettre dans un bloc",
+      "Sortir du bloc",
+      "Supprimer",
+    ]);
     await page.getByRole("menuitem", { name: "Ouvrir" }).click();
     await expect
       .element(screen.getByRole("complementary", { name: "cool_down · Dormir" }))

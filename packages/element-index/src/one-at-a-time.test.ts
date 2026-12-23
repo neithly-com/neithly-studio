@@ -390,3 +390,84 @@ describe("a workflow whose runs go one at a time", () => {
     expect(turnFields(undefined)).toEqual([]);
   });
 });
+
+describe("a workflow that locks a row before it decides", () => {
+  /** A booking that locks its item, then counts what is booked, in the step that adds it. */
+  const step = (body: string, settings = "{ transactional: true }") => `
+  @Step(${settings})
+  async bookLocked(id: string, quantity: number) {
+${body}
+  }
+`;
+  const LOCK = `    const [item] = await this.db.select().from(equipmentTable).where(eq(equipmentTable.id, id)).for("update");`;
+  const COUNT = `    const rows = await this.db.select().from(bookingsTable).where(eq(bookingsTable.equipment_id, id));`;
+  const DECIDE = `    if (rows.length >= 3) { throw new WorkflowError(409, "Complet"); }`;
+  const ADD = `    await this.db.insert(bookingsTable).values({ equipment_id: id, quantity });`;
+
+  const codesWith = (
+    body: string,
+    settings?: string,
+    run = "await this.bookLocked(input.id, 1);",
+  ) => {
+    const text = workflow(run).replace(
+      "export class BookWorkflow {",
+      () => `export class BookWorkflow {${step(body, settings)}`,
+    );
+    return indexProject([
+      { path: PATH, text },
+      { path: "packages/db/src/schema.table.ts", text: TABLES },
+    ])
+      .problems.map(({ code }) => code)
+      .filter((code) => code === "read-then-write");
+  };
+  const lines = (...each: string[]) => each.join("\n");
+
+  it("is not told when the lock, the decision and the write are one transaction", () => {
+    expect(codesWith(lines(LOCK, COUNT, DECIDE, ADD))).toEqual([]);
+    expect(
+      codesWith(lines(LOCK.replace('"update"', '"no key update"'), COUNT, DECIDE, ADD)),
+    ).toEqual([]);
+    // In a block of `run`, its steps are one transaction.
+    expect(
+      codesWith(
+        lines(LOCK, COUNT, DECIDE, ADD),
+        "",
+        'await transaction("save", async () => { await this.bookLocked(input.id, 1); });',
+      ),
+    ).toEqual([]);
+  });
+
+  it("is still told when the lock keeps no second run waiting", () => {
+    const told = ["read-then-write"];
+    expect(codesWith(lines(COUNT, DECIDE, ADD))).toEqual(told);
+    // Without a transaction, the lock is let go with its query.
+    expect(codesWith(lines(LOCK, COUNT, DECIDE, ADD), "")).toEqual(told);
+    // A shared lock lets the second read too.
+    expect(codesWith(lines(LOCK.replace('"update"', '"share"'), COUNT, DECIDE, ADD))).toEqual(told);
+    // Taken after the decision, or before nothing is decided again.
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, ADD))).toEqual(told);
+    // The rows of the table added to: the one that is not there yet cannot be locked.
+    const sameTable = LOCK.replaceAll("equipmentTable.id", "bookingsTable.equipment_id").replace(
+      "from(equipmentTable)",
+      "from(bookingsTable)",
+    );
+    expect(codesWith(lines(sameTable, COUNT, DECIDE, ADD))).toEqual(told);
+  });
+
+  it("is still told when what is decided was read before the lock, or a held row is skipped", () => {
+    const told = ["read-then-write"];
+    const unrelated = `    if (!item) { throw new WorkflowError(404, "Matériel inconnu"); }`;
+    expect(codesWith(lines(COUNT, LOCK, DECIDE, ADD))).toEqual(told);
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, unrelated, ADD))).toEqual(told);
+    // A second read under the lock does not take back what was decided on the first.
+    const again = `    const same = await this.db.select().from(bookingsTable).where(eq(bookingsTable.id, id));`;
+    const twice = `    if (same.length > 0) { throw new WorkflowError(409, "Déjà réservé"); }`;
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, again, twice, ADD))).toEqual(told);
+    const skipping = LOCK.replace('.for("update")', '.for("update", { skipLocked: true })');
+    expect(codesWith(lines(skipping, COUNT, DECIDE, ADD))).toEqual(told);
+    // A value worked out of what is read under the lock is decided on just the same.
+    const total = "    const booked = rows.length;";
+    const full = `    if (booked >= 3) { throw new WorkflowError(409, "Complet"); }`;
+    expect(codesWith(lines(LOCK, COUNT, total, full, ADD))).toEqual([]);
+  });
+});

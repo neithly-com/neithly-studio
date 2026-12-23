@@ -94,6 +94,8 @@ describe("projectFiles", () => {
     const users = await projectFiles("Boutique", { pieces: ["users"], apps: api });
     const added = pathsOf(users).filter((path) => !pathsOf(without).includes(path));
     expect(added.toSorted()).toEqual([
+      "apps/api/src/admin/data/people.controller.ts",
+      "apps/api/src/admin/data/people.test.ts",
       "apps/api/src/apps/user.guard.test.ts",
       "apps/api/src/apps/user.guard.ts",
       "packages/db/src/roles.ts",
@@ -106,6 +108,30 @@ describe("projectFiles", () => {
     expect(contentOf(without, "apps/api/src/app.module.ts")).not.toContain("UserAccessModule");
     const starter = await starterFiles("Boutique", "api");
     expect(pathsOf(starter).filter((path) => /user\.guard|auth-users/.test(path))).toEqual([]);
+  });
+
+  // The piece goes to projects made before revision 26 too, whose `createAdmin` is not rewritten.
+  it("hands the admin API no option an older one refuses, with the people who sign in", async () => {
+    for (const pieces of [["users"], ["users", "engine"]] as const) {
+      const files = await projectFiles("Boutique", { pieces: [...pieces], apps: api });
+      const module = contentOf(files, "apps/api/src/admin/admin.module.ts");
+      const [, options] = /create(?:Lean)?Admin\(([^]*?)\n    \},/.exec(module!) ?? [];
+      expect(options).toContain("...PEOPLE,");
+      expect(options).not.toContain("people:");
+      // Nor does it bring a test that such a project fails.
+      const features = files.filter(
+        ({ path, content }) => path.endsWith(".test.ts") && /toContain\("people"\)/.test(content),
+      );
+      expect(features).toEqual([]);
+      const without = await projectFiles("Boutique", {
+        pieces: pieces.length > 1 ? ["database", "engine"] : ["database"],
+        apps: api,
+      });
+      const test = "apps/api/src/admin/admin.test.ts";
+      if (pathsOf(files).includes(test)) {
+        expect(contentOf(files, test)).toBe(contentOf(without, test));
+      }
+    }
   });
 
   it("refuses an API with no application, and a title that names nothing", async () => {

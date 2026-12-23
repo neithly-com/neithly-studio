@@ -62,6 +62,8 @@ export async function renderApp(
   } else {
     resetTestPreferences();
   }
+  // A page opened anew, not reloaded: nothing kept in the tab by the test before.
+  if (!keepPreferences) sessionStorage.clear();
   applyPreferences(getPreferences());
   await showLanguage(getPreferences().language);
   // Everything at once: what a test reads is there, not on its way (styles.css, « Motion »). A
@@ -150,7 +152,7 @@ const modules = http.all(/\/(?:src|node_modules|@fs|@id|@vite)\//, () => passthr
 const fallbacks = [
   // Signed in, as every page but the screens of the accounts is shown (ADR 0039).
   http.get("*/session", () => HttpResponse.json(signedIn)),
-  // Each page of a project says it is open (ADR 0078).
+  // Each page of a project says it is open (ADR 0079).
   http.post("*/projects/:projectId/opened", () => new HttpResponse(null, { status: 204 })),
   // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),

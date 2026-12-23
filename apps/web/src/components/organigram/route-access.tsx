@@ -2,8 +2,10 @@ import {
   controllerOf,
   NEW_ROUTE_ACCESSES,
   routeAccessOf,
+  routeRolesOf,
   type NewRouteAccess,
   withRouteAccess,
+  withRouteRoles,
 } from "@repo/element-index";
 import type { IndexedWorkflow } from "@repo/element-index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,11 +21,16 @@ import {
   useNearestModule,
   useServesKey,
 } from "#src/components/new-element";
+import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import type { MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import {
+  ACCESS_AND_ROLES,
   addSignedInUsers,
+  missingRoles,
   NoSignInNotice,
+  refreshRoles,
+  RolesField,
   useRouteAccesses,
 } from "#src/components/signed-in-users";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
@@ -108,22 +115,26 @@ export function RouteAccess({
     controllerPath && controller.data && className
       ? routeAccessOf({ path: controllerPath, text: controller.data.text }, className)
       : undefined;
+  const roles =
+    access === "user" && controllerPath && controller.data && className
+      ? routeRolesOf({ path: controllerPath, text: controller.data.text }, className)
+      : undefined;
   if (!keyed || access === undefined || controllerPath === undefined || className === undefined) {
     return null;
   }
 
-  const change = async (wanted: NewRouteAccess) => {
+  /**
+   * Changes the controller as it is now with `write`, then what `before` changes of the other files
+   * of the project, saved with it; the reason when one of them refuses, and nothing is saved.
+   */
+  const change = async (
+    write: (file: { path: string; text: string }) => { text: string } | { refused: string },
+    before: () => Promise<string | undefined>,
+    accepted: readonly string[] = [],
+  ) => {
     setFailure(undefined);
     setSending(true);
     try {
-      const failed =
-        wanted === "user"
-          ? await addSignedInUsers({ projectId, branch, folder }, queryClient)
-          : undefined;
-      if (failed !== undefined) {
-        setFailure(failed);
-        return;
-      }
       // As it is now, once what its pane saves is saved: a save landing after would be written over.
       const settled = await settledFile(projectId, branch, controllerPath);
       if ("failure" in settled) {
@@ -134,32 +145,33 @@ export function RouteAccess({
         setFailure(t("gone", { path: controllerPath }));
         return;
       }
-      const changed = withRouteAccess(
-        { path: controllerPath, text: settled.shown.text },
-        className,
-        wanted,
-      );
+      const changed = write({ path: controllerPath, text: settled.shown.text });
       if ("refused" in changed) {
         setFailure(changed.refused);
         return;
       }
-      // The workflow first: it refuses to lose a caller its code reads.
-      if (wanted === "user" || access === "user") {
-        const refused = await onEdit({ kind: "workflow-caller", takes: wanted === "user" });
-        if (refused !== undefined) {
-          setFailure(refused);
-          return;
-        }
+      const made = await missingRoles({ projectId, branch }, accepted);
+      if ("failure" in made) {
+        setFailure(made.failure);
+        return;
+      }
+      const refused = await before();
+      if (refused !== undefined) {
+        setFailure(refused);
+        return;
       }
       await saveCreation({
         projectId,
         branch,
         drafts,
-        files: [{ path: controllerPath, text: changed.text, added: false }],
-        read: new Map([[controllerPath, settled.shown]]),
+        files: [{ path: controllerPath, text: changed.text, added: false }, ...made.files],
+        read: new Map([[controllerPath, settled.shown], ...made.read]),
         queryClient,
       });
-      await queryClient.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: key }),
+        refreshRoles(queryClient, projectId, branch),
+      ]);
     } catch (error) {
       setFailure(t("failed", { reason: repositoryRefusal(error) }));
     } finally {
@@ -167,15 +179,40 @@ export function RouteAccess({
     }
   };
 
-  return (
+  const changeAccess = (wanted: NewRouteAccess) =>
+    change(
+      (file) => withRouteAccess(file, className, wanted),
+      async () => {
+        const failed =
+          wanted === "user"
+            ? await addSignedInUsers({ projectId, branch, folder }, queryClient)
+            : undefined;
+        if (failed !== undefined) return failed;
+        // The workflow before its controller: it refuses to lose a caller its code reads.
+        return wanted === "user" || access === "user"
+          ? onEdit({ kind: "workflow-caller", takes: wanted === "user" })
+          : undefined;
+      },
+    );
+  const changeRoles = (wanted: string[]) =>
+    change(
+      (file) => withRouteRoles(file, className, wanted),
+      async () => undefined,
+      wanted,
+    );
+
+  const field = (
     <Field>
-      <FieldLabel htmlFor={id}>{t("workflow.access")}</FieldLabel>
+      <div className="flex items-center gap-1">
+        <FieldLabel htmlFor={id}>{t("workflow.access")}</FieldLabel>
+        {access === "key" && <RouteKeyHelp />}
+      </div>
       <Select
         id={id}
         value={access}
         disabled={locked || sending}
         aria-describedby={access === "user" ? undefined : `${id}-hint`}
-        onChange={(changed) => void change(changed.target.value as NewRouteAccess)}
+        onChange={(changed) => void changeAccess(changed.target.value as NewRouteAccess)}
       >
         {NEW_ROUTE_ACCESSES.filter((one) => one === access || accesses.includes(one)).map((one) => (
           <option key={one} value={one}>
@@ -183,12 +220,29 @@ export function RouteAccess({
           </option>
         ))}
       </Select>
-      {access === "user" ? (
-        <NoSignInNotice project={project} branch={branch} folder={folder} />
-      ) : (
+      {access !== "user" && (
         <FieldDescription id={`${id}-hint`}>{t(`workflow.accessHints.${access}`)}</FieldDescription>
       )}
-      {failure && <FormError message={failure} />}
     </Field>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {roles === undefined ? (
+        field
+      ) : (
+        <div className={ACCESS_AND_ROLES}>
+          {field}
+          <RolesField
+            projectId={projectId}
+            branch={branch}
+            value={roles}
+            disabled={locked || sending}
+            onChange={(next) => void changeRoles(next)}
+          />
+        </div>
+      )}
+      {access === "user" && <NoSignInNotice project={project} branch={branch} folder={folder} />}
+      {failure && <FormError message={failure} />}
+    </div>
   );
 }

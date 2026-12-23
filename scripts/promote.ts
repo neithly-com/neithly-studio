@@ -57,9 +57,45 @@ export function gatePassed(jobs: readonly Job[]) {
 const ADDITIVE = [
   /^create (?:table|schema|type|sequence|index)\b/i,
   /^alter table \S+ alter column \S+ (?:drop not null|(?:set|drop) default)\b/i,
-  // A foreign key comes with each new table; the ones on older columns pass as well.
-  /^alter table \S+ add constraint \S+ foreign key\b/i,
 ];
+
+/** Whether an `alter table` does more than one thing: a comma outside parentheses and quotes. */
+function hasSeveralActions(statement: string) {
+  if (!/^alter table\b/i.test(statement)) return false;
+  let bare = statement.replaceAll(/'(?:[^']|'')*'|"[^"]*"/g, "");
+  // From the innermost pair out: `numeric(10, 2)` in a `check (…)`.
+  for (let before = ""; before !== bare;) {
+    before = bare;
+    bare = bare.replaceAll(/\([^()]*\)/g, "");
+  }
+  return bare.includes(",");
+}
+
+/** The foreign keys that rows already there cannot refuse: of a new table, or on new columns. */
+function newForeignKeys(statements: readonly string[]) {
+  const created = new Set<string>();
+  const added = new Set<string>();
+  for (const statement of statements) {
+    const table = /^create table (?:if not exists )?(\S+)/i.exec(statement)?.[1];
+    if (table) created.add(table);
+    const column = /^alter table (\S+) add column (?:if not exists )?("[^"]+"|\S+)/i.exec(
+      statement,
+    );
+    // With a default, the rows there get a value, which the key can refuse.
+    if (column && !/\bdefault\b/i.test(statement)) added.add(`${column[1]} ${column[2]}`);
+  }
+  return new Set(
+    statements.filter((statement) => {
+      const key = /^alter table (\S+) add constraint \S+ foreign key ?\(([^)]*)\)/i.exec(statement);
+      if (!key) return false;
+      const [, table = "", columns = ""] = key;
+      return (
+        created.has(table) ||
+        columns.split(",").every((column) => added.has(`${table} ${column.trim()}`))
+      );
+    }),
+  );
+}
 
 /**
  * The statements of a migration to read before promoting: all but those known to only add. A
@@ -67,16 +103,19 @@ const ADDITIVE = [
  * `packages/db`), which names the ones that need a reason in their pull request.
  */
 export function statementsToRead(sql: string) {
-  return sql
+  const statements = sql
     .replaceAll(/--.*$/gm, "")
     .split(";")
     .map((statement) => statement.replaceAll(/\s+/g, " ").trim())
-    .filter((statement) => {
-      if (!statement || ADDITIVE.some((pattern) => pattern.test(statement))) return false;
-      const addsColumn = /^alter table \S+ add column\b/i.test(statement);
-      const needsValue = /\bnot null\b/i.test(statement) && !/\bdefault\b/i.test(statement);
-      return !addsColumn || needsValue || /\b(?:unique|check)\b/i.test(statement);
-    });
+    .filter(Boolean);
+  const keys = newForeignKeys(statements);
+  return statements.filter((statement) => {
+    if (hasSeveralActions(statement)) return true;
+    if (keys.has(statement) || ADDITIVE.some((pattern) => pattern.test(statement))) return false;
+    const addsColumn = /^alter table \S+ add column\b/i.test(statement);
+    const needsValue = /\bnot null\b/i.test(statement) && !/\bdefault\b/i.test(statement);
+    return !addsColumn || needsValue || /\b(?:unique|check)\b/i.test(statement);
+  });
 }
 
 /** The title of a pull request from its merge commit (subject, then body), as the queue writes it. */
@@ -296,6 +335,20 @@ function startStagingWorkflows() {
   }
 }
 
+/** Pushes, and takes the checklist back if that fails: the error of the push is the one thrown. */
+export function pushOrTakeBack(push: () => void, takeBack: () => void, link: string) {
+  try {
+    push();
+  } catch (error) {
+    try {
+      takeBack();
+    } catch {
+      console.error(`The checklist could not be taken back, delete it by hand: ${link}`);
+    }
+    throw error;
+  }
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -340,13 +393,12 @@ async function main() {
     id: number;
     html_url: string;
   };
-  try {
+  pushOrTakeBack(
     // Without force: refused if staging is no longer behind this commit.
-    git("push", "origin", `${to}:refs/heads/staging`);
-  } catch (error) {
-    execFileSync("gh", ["api", "-X", "DELETE", `repos/${REPOSITORY}/comments/${comment.id}`]);
-    throw error;
-  }
+    () => git("push", "origin", `${to}:refs/heads/staging`),
+    () => execFileSync("gh", ["api", "-X", "DELETE", `repos/${REPOSITORY}/comments/${comment.id}`]),
+    comment.html_url,
+  );
   if (values.run) startStagingWorkflows();
   console.log(`\nstaging is at ${to.slice(0, 8)}. Checklist: ${comment.html_url}`);
 }

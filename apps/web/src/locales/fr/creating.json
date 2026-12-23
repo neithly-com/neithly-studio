@@ -21,11 +21,17 @@
     "path": "Chemin",
     "response": "Réponse",
     "access": "Accès",
+    "keyHelpName": "Où est la clé",
+    "keyHelp": "La clé est la variable API_KEY de l'API. Dev : le mode test l'ajoute. Local : le .env de l'application. Staging et Production : celle donnée à votre hébergeur.",
     "accesses": {
       "key": "Protégée par la clé",
       "user": "Utilisateur connecté",
       "public": "Publique"
     },
+    "roles": "Rôles",
+    "rolesFailed": "Les rôles du projet n'ont pas pu être lus.",
+    "allRoles": "Tous",
+    "createRole": "Créer le rôle « {{role}} »",
     "noSignIn": "Aucune méthode de connexion",
     "addSignIn": "Ajouter",
     "noEvents": "Cette application n'a aucun événement.",

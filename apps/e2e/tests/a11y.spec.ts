@@ -35,7 +35,6 @@ const CHECKED: PageName[] = [
   "project with long names",
   "monitoring",
   "project settings",
-  "project editor settings",
   "project repository settings",
   "project update settings",
   "environment settings",
@@ -161,7 +160,6 @@ const OPENED: Opened[] = [
     open: async (page) => {
       await press(page, `Ouvrir la ligne ${FIRST_ORDER}`);
       await press(page, "JSON");
-      await press(page, "Modifier le JSON");
       await expect(page.getByRole("textbox", { name: "La ligne en JSON" })).toBeVisible();
     },
   },

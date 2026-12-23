@@ -8,7 +8,7 @@ interface NestRspackOptions {
   /** Directory of the app, whose dependencies provide the external packages. */
   appDir: string;
   entry: Record<string, string>;
-  /** Files to ship next to the bundle. */
+  /** Files to ship next to the bundle: one not there yet is left out. */
   copy?: { from: string; to: string }[];
 }
 
@@ -66,7 +66,14 @@ export function defineNestRspackConfig({ appDir, entry, copy = [] }: NestRspackO
     },
     plugins: [
       ...(defaults.plugins ?? []),
-      ...(copy.length > 0 ? [new rspack.CopyRspackPlugin({ patterns: copy })] : []),
+      ...(copy.length > 0
+        ? [
+            new rspack.CopyRspackPlugin({
+              // Such as the migrations of a project that has no table yet.
+              patterns: copy.map((pattern) => ({ ...pattern, noErrorOnMissing: true })),
+            }),
+          ]
+        : []),
     ],
   });
 }

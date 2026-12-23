@@ -2,7 +2,7 @@ import { INVITATION_DAYS } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link as LinkIcon, Link2Off } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getListInvitationsQueryKey,
@@ -14,6 +14,8 @@ import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { InvitationLink } from "#src/components/people/invitation-link";
 import { ProjectChips } from "#src/components/people/project-chips";
+import { Section } from "#src/components/settings-rows";
+import { Time } from "#src/components/time";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
 import { usePreference } from "#src/lib/preferences";
@@ -39,23 +41,25 @@ export function PendingInvitations() {
     );
   };
   return (
-    <section aria-labelledby="pending-title" className="flex flex-col gap-3">
-      <div className="flex items-baseline gap-2">
-        <h2 id="pending-title" className="text-base font-semibold">
-          {t("pending.title")}
-        </h2>
-        {count > 0 && <span className="text-sm text-muted-foreground">{formatCount(count)}</span>}
-      </div>
-      <p className="text-sm text-muted-foreground">
+    <Section
+      title={
+        count > 0 ? t("pending.titleCount", { number: formatCount(count) }) : t("pending.title")
+      }
+    >
+      <p className="px-4 py-3 text-sm text-muted-foreground">
         {t("pending.hint", { days: INVITATION_DAYS })}
       </p>
-      <FormError message={failure} />
+      {failure && (
+        <div className="px-4 py-3">
+          <FormError message={failure} />
+        </div>
+      )}
       <QueryState query={invitations} loading={t("pending.loading")} error={t("pending.unread")}>
         {({ invitations: list }) =>
           list.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("pending.none")}</p>
+            <p className="px-4 py-3 text-sm text-muted-foreground">{t("pending.none")}</p>
           ) : (
-            <ul className="flex flex-col divide-y rounded-lg border">
+            <ul className="flex flex-col divide-y">
               {list.map((invitation) => (
                 <PendingInvitation
                   key={invitation.id}
@@ -68,7 +72,7 @@ export function PendingInvitations() {
           )
         }
       </QueryState>
-    </section>
+    </Section>
   );
 }
 
@@ -83,11 +87,12 @@ function PendingInvitation({
 }) {
   const { t } = useTranslation("accounts");
   const timeZone = usePreference((preferences) => preferences.timeZone);
+  const dates = usePreference((preferences) => preferences.dates);
   const role = t(`roles.${invitation.role}`);
   const made = absolute(invitation.createdAt, timeZone);
   const Icon = invitation.token === null ? Link2Off : LinkIcon;
   return (
-    <li className="flex min-w-0 flex-col gap-2.5 p-3">
+    <li className="flex min-w-0 flex-col gap-2.5 px-4 py-3">
       <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden
@@ -101,11 +106,13 @@ function PendingInvitation({
             <ProjectChips role={invitation.role} projectIds={invitation.projectIds} />
           </div>
           <span className="text-xs text-muted-foreground">
-            {t("pending.made", {
-              name: invitation.createdBy,
-              date: made,
-              when: fromNow(invitation.expiresAt),
-            })}
+            <Trans
+              t={t}
+              i18nKey="pending.made"
+              context={dates}
+              values={{ name: invitation.createdBy, when: fromNow(invitation.expiresAt) }}
+              components={{ date: <Time value={invitation.createdAt} /> }}
+            />
           </span>
         </div>
         <RemoveButton

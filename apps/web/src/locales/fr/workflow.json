@@ -21,7 +21,7 @@
     "unfinished": "Pas finis",
     "lastRun": "Dernier run",
     "lastFailure": "Dernier échec",
-    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'admin. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
     "callsLoading": "Lecture de ses appels…",
     "calledIn": "Appels en {{hours}} h",
     "callsByHour": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}.",
@@ -53,7 +53,7 @@
   },
   "module": "module {{module}}",
   "parts": "Parties de {{workflow}}",
-  "unknown": "Aucune API de {{environment}} ne décrit ce workflow, et la base ne le connaît pas.",
+  "unknown": "Aucune API de {{environment}} ne décrit le workflow « {{workflow}} ».",
   "documentation": {
     "undocumented": "L'API ne documente pas la route <code>{{route}}</code> : le mode d'emploi se lit dans son OpenAPI (<code>/docs-json</code>), que les projets générés servent.",
     "title": "Documentation",
@@ -113,6 +113,7 @@
   "options": {
     "title": "Options"
   },
+  "seeAll": "Voir les workflows",
   "calls": {
     "title": "Derniers appels refusés ou échoués",
     "counted": "{{calls}}, {{failures}} en {{hours}} h",

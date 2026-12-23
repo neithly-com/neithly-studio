@@ -138,6 +138,53 @@ describe("a new project", () => {
     );
   });
 
+  it("says a name another project has, under its field, and cannot be sent with it", async () => {
+    const sent = serveCreation();
+    const screen = await renderApp("/projects/new");
+    const name = screen.getByRole("textbox", { name: "Nom du projet" });
+    const create = screen.getByRole("button", { name: "Créer le projet" });
+
+    await name.fill(" boutique ");
+
+    await expect
+      .element(screen.getByText("Un projet s'appelle déjà « Boutique » (identifiant boutique)."))
+      .toBeVisible();
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    await expect.element(create).toBeDisabled();
+    await name.fill("Support");
+    await expect.element(create).toBeEnabled();
+    await expect.element(name).toHaveAttribute("aria-invalid", "false");
+    expect(sent.order).toEqual([]);
+  });
+
+  // A project the viewer does not see (ADR 0066) is not in their list: the API says it.
+  it("says under the name the refusal of a name the list does not show", async () => {
+    worker.use(
+      http.post("*/projects", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "project_name_taken",
+            message: "A project is already called Support",
+            values: { name: "Support", slug: "support" },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp("/projects/new");
+    const name = screen.getByRole("textbox", { name: "Nom du projet" });
+
+    await name.fill("Support");
+    await screen.getByRole("button", { name: "Créer le projet" }).click();
+
+    await expect
+      .element(screen.getByText("Un projet s'appelle déjà « Support » (identifiant support)."))
+      .toBeVisible();
+    await expect.element(name).toHaveFocus();
+    await expect.element(screen.getByRole("button", { name: "Créer le projet" })).toBeDisabled();
+  });
+
   it("refuses dev as the main branch, says why, and sends nothing (L7)", async () => {
     const sent = serveCreation();
     const screen = await renderApp("/projects/new");
@@ -664,6 +711,9 @@ describe("the first start of a new monorepo, once its repository is made", () =>
 
     await start.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);
+    // The editor reads the index as it opens. Left pending, that read reaches the next test's
+    // handlers, which the page of this one outlives, and is counted there.
+    await expect.poll(() => asked.index).toEqual(["main"]);
   });
 
   it("says it cannot follow it when the jobs cannot be read, and opens the editor when asked", async () => {

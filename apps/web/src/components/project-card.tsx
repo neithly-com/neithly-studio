@@ -1,24 +1,18 @@
-import type { EnvironmentProblem } from "@repo/schemas";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import {
-  ArrowLeftRight,
   CircleAlert,
   CircleCheck,
-  CircleDashed,
   CircleHelp,
   CodeXml,
-  KeyRound,
   List,
   LoaderCircle,
-  Lock,
-  type LucideIcon,
   Settings2,
-  Unplug,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
+import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { type EnvironmentSummary, summaryOf } from "#src/components/environment-state";
 import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
@@ -26,7 +20,7 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
-import { defaultEnvironmentOf } from "#src/lib/environment";
+import { defaultEnvironmentOf, outageOf } from "#src/lib/environment";
 import { formatCount } from "#src/lib/format";
 import {
   overviewLink,
@@ -196,14 +190,6 @@ export function QuickLink({
   );
 }
 
-/** The icon of what does not answer: the plug of an address with no answer, the key refused… */
-export const PROBLEM_ICON: Partial<Record<EnvironmentProblem, LucideIcon>> = {
-  unreachable: Unplug,
-  refused: KeyRound,
-  closed: Lock,
-  mismatch: ArrowLeftRight,
-};
-
 /** The environments a card shows, at most: Dev, Staging and Production as the project comes. */
 const SHOWN_ENVIRONMENTS = 3;
 
@@ -250,7 +236,12 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
   const { t } = useTranslation(["projects", "common"]);
   const ids = placeOf(project, environment);
   const health = useEnvironmentHealth(ids);
-  const summary = summaryOf(health.data, health.isError);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.isError && outageOf(health.data, false) !== undefined,
+  );
+  const summary = summaryOf(health.data, health.isError, deploying);
   const label = t("common:labelled", { label: environment.name, text: summary.text });
   return (
     // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
@@ -290,8 +281,6 @@ function SummaryMark({ summary }: { summary: EnvironmentSummary }) {
       ) : (
         <CircleCheck aria-hidden className="size-3.5 shrink-0 text-status-completed" />
       );
-    case "none":
-      return <CircleDashed aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />;
     case "checking":
       // Still asked: it turns, then gives way to the state found (feedback p. 3).
       return (
@@ -301,12 +290,13 @@ function SummaryMark({ summary }: { summary: EnvironmentSummary }) {
         />
       );
     case "unverified":
-    case "problem": {
-      const Icon =
-        summary.kind === "unverified"
-          ? CircleHelp
-          : ((summary.problem && PROBLEM_ICON[summary.problem]) ?? CircleAlert);
-      return <Icon aria-hidden className="size-3.5 shrink-0 text-status-failed" />;
-    }
+      return <CircleHelp aria-hidden className="size-3.5 shrink-0 text-status-failed" />;
+    case "none":
+    case "problem":
+      return summary.outage ? (
+        <OutageIcon kind={summary.outage} className="size-3.5 shrink-0" />
+      ) : (
+        <CircleAlert aria-hidden className="size-3.5 shrink-0 text-status-failed" />
+      );
   }
 }

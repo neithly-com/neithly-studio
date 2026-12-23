@@ -1791,7 +1791,7 @@ describe("generateMonorepo", () => {
     return JSON.parse(jsonc.replaceAll(/^\s*\/\/.*$/gm, "").replaceAll(/,(\s*[\]}])/g, "$1")).tasks
       .test.dependsOn;
   }
-  const migrated = ["transit", "@repo/db#db:migrate:test"];
+  const migrated = ["transit", "@repo/db#test", "@repo/db#db:migrate:test"];
   const checked = () => generateMonorepo(withShipping(), undefined, { engineTests: true }).files;
 
   it("runs the tests of the apps one after the other: they share the database of the tests", () => {
@@ -1810,6 +1810,12 @@ describe("generateMonorepo", () => {
       "@repo/workflow#test",
       "api#test",
     ]);
+  });
+
+  it("runs the tests of the engine after those of the database: both empty its tables", () => {
+    const turbo = JSON.parse(contentOf(checked(), "packages/workflow/turbo.json"));
+
+    expect(turbo.tasks.test.dependsOn).toEqual(migrated);
   });
 
   it("keeps through the formatter the comments that say why the tests wait", async () => {

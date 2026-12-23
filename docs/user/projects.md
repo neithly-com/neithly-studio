@@ -64,6 +64,9 @@ In the settings of a project, **General** holds what its card shows: a descripti
 
 The settings of a project, an environment or an application are cards, one per subject. Anything that deletes or discards asks first, and says what is lost (red), what to check (amber) and what stays (green).
 
+Two projects never take one name, whatever its case: the field says so, and nothing is saved until
+another is typed.
+
 ## Banner and icon
 
 A project page can carry a banner: a band at the top, which is an image or a colour of the palette.

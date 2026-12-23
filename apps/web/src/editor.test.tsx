@@ -656,6 +656,36 @@ describe("the editor of a project", () => {
       .toBeVisible();
   });
 
+  it("warns of a clock read in a file the workflow imports (#1218)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const path = "apps/orders/src/book.workflow.ts";
+    const time: Record<string, string> = {
+      [path]:
+        'import { clinicDay } from "#src/clinic-time";\n\nexport class BookWorkflow {\n  async run() {\n    clinicDay();\n  }\n}\n',
+      "apps/orders/src/clinic-time.ts": "export const clinicDay = () => new Date();\n",
+    };
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) => {
+        const asked = new URL(request.url).searchParams.get("path")!;
+        const content = time[asked]!;
+        return HttpResponse.json({
+          branch: "main",
+          path: asked,
+          sha: "a".repeat(40),
+          commit: HEAD,
+          size: content.length,
+          encoding: "utf-8",
+          content,
+        });
+      }),
+    );
+    const screen = await renderApp(`${editor}?path=${encodeURIComponent(path)}`);
+
+    await expect.element(screen.getByText(/clinicDay\(\)/).last()).toBeVisible();
+    await expect.element(screen.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
+  });
+
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
     resetDrafts();
     onTestFinished(resetDrafts);
@@ -2836,6 +2866,37 @@ describe("the tests of the branch", () => {
     await expect
       .element(screen.getByText(/1 test en échec : refuse un corps invalide/))
       .toBeVisible();
+  });
+
+  it("opens its details on the step that failed, its errors first, the steps that passed folded", async () => {
+    resetDrafts();
+    const noise = Array.from({ length: 80 }, (_, line) => `progress line ${line}`).join("\n");
+    const job = testJob("failed");
+    job.steps = [
+      { ...job.steps[0]!, output: "" },
+      { ...job.steps[1]!, output: "Packages: +412 from the install" },
+      {
+        ...job.steps[2]!,
+        output: `${noise}\nsrc/app.module.ts(4,10): error TS2307: Cannot find module 'x'.\nDone in 3s`,
+      },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [job] })),
+    );
+    const screen = await renderApp(editor);
+    const popup = await openBadge(screen, /^Tests en échec/, "Tests de la branche main");
+    await popup.getByRole("button", { name: "Voir le détail" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Tests de main" });
+    await expect.element(dialog.getByText("échec : Tests")).toBeVisible();
+    // The error is shown at the top, with no scrolling through the log.
+    const errors = dialog.getByRole("group", { name: /^Erreurs de l’étape/ });
+    await expect.element(errors).toBeVisible();
+    expect(errors.element().textContent).toContain("error TS2307: Cannot find module 'x'.");
+    expect(errors.element().textContent).not.toContain("progress line 5");
+    // The step that passed is a line, its log one click away.
+    await expect.element(dialog.getByText("Packages: +412 from the install")).not.toBeVisible();
+    await dialog.getByText(/Installation/).click();
+    await expect.element(dialog.getByText("Packages: +412 from the install")).toBeVisible();
   });
 
   // « Tests en échec » on a project whose code was fine (demo apps): the tool gives no database.

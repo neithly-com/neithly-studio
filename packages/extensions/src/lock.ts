@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+/**
+ * `nocode.extensions.json`, at the root of a project (ADR 0051): the extensions it has and what each
+ * brought. Whatever links the project to them is written from it.
+ */
+
+export const LOCK_FILE = "nocode.extensions.json";
+
+const routeOverride = z.object({
+  path: z.string().startsWith("/").optional(),
+  access: z
+    .union([z.enum(["public", "key", "user"]), z.object({ role: z.string().min(1) })])
+    .optional(),
+  rateLimit: z
+    .object({ requests: z.int().positive(), seconds: z.int().positive() })
+    .nullable()
+    .optional(),
+});
+export type LockedOverride = z.infer<typeof routeOverride>;
+
+const lockedExtension = z.object({
+  id: z.string(),
+  version: z.string(),
+  settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
+  /** The key of the plan applied. */
+  plan: z.string(),
+  apps: z.array(z.string()),
+  source: z.object({ repository: z.string(), folder: z.string(), commit: z.string() }),
+  /** The files of its package, as the plan copied them: what a removal takes away. */
+  files: z.array(z.string()),
+  tables: z.array(z.object({ name: z.string(), file: z.string() })),
+  /**
+   * `generate`: the random bytes of a secret the project generates where the tool runs it.
+   * `default`: that of a variable which is no secret, null when it has none; a lock written before
+   * it was recorded says nothing.
+   */
+  env: z.array(
+    z.object({
+      name: z.string(),
+      secret: z.boolean(),
+      generate: z.int().optional(),
+      default: z.string().nullable().optional(),
+    }),
+  ),
+  routes: z.array(z.object({ method: z.string(), path: z.string(), file: z.string() })),
+  providers: z.array(z.object({ kind: z.string(), name: z.string(), file: z.string() })),
+  nodes: z.array(z.object({ file: z.string(), category: z.string() })),
+  /** What the person changed on its routes, by `METHOD /path`: kept through its updates. */
+  overrides: z.record(z.string(), routeOverride),
+});
+export type LockedExtension = z.infer<typeof lockedExtension>;
+
+export const lockSchema = z.object({
+  version: z.literal(1),
+  extensions: z.record(z.string(), lockedExtension),
+  /**
+   * The tables of modules removed without their data (ADR 0051), by slug: their declarations live
+   * on in `packages/db/src/kept/<slug>/`, so the next migration drops nothing. Added again, the
+   * module takes them back.
+   */
+  kept: z
+    .record(
+      z.string(),
+      z.object({ tables: z.array(z.object({ name: z.string(), file: z.string() })) }),
+    )
+    .optional(),
+});
+export type Lock = z.infer<typeof lockSchema>;
+
+export const emptyLock = (): Lock => ({ version: 1, extensions: {} });
+
+/** The lock file of a project, empty when it has none. */
+export function readLock(text: string | undefined): Lock {
+  return text === undefined ? emptyLock() : lockSchema.parse(JSON.parse(text));
+}
+
+/** An import of a file of a package, as the project writes it: without its extension. */
+export const moduleOf = (slug: string, file: string) =>
+  `@repo/${slug}/${file.replace(/\.ts$/, "")}`;

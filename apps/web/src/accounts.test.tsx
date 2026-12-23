@@ -163,7 +163,8 @@ describe("signing out", () => {
     const sent = sessions(signedIn);
     const screen = await renderApp("/settings");
 
-    await screen.getByRole("button", { name: /^Se déconnecter/ }).click();
+    await screen.getByRole("button", { name: /Ada Lovelace/ }).click();
+    await screen.getByRole("menuitem", { name: "Se déconnecter" }).click();
     await expect
       .element(screen.getByRole("heading", { name: "Se connecter", level: 1 }))
       .toBeVisible();

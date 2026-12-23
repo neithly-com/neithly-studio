@@ -64,6 +64,9 @@ Dans les réglages d'un projet, **Général** contient ce que montre sa carte : 
 
 Les réglages d'un projet, d'un environnement ou d'une application sont des cartes, une par sujet. Ce qui supprime ou abandonne demande d'abord, et dit ce qui est perdu (rouge), à vérifier (orange) et conservé (vert).
 
+Deux projets ne prennent jamais le même nom, majuscules ou non : le champ le dit, et rien n'est
+enregistré tant qu'un autre nom n'est pas saisi.
+
 ## Bannière et icône
 
 La page d'un projet peut porter une bannière : une bande en haut, qui est une image ou une couleur de

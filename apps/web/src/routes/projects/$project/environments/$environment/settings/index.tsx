@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { EnvironmentForm } from "#src/components/environment-form";
 import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment } from "#src/components/load-state";
+import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader, ProductionMark } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -30,7 +30,7 @@ function EnvironmentSettingsPage() {
   );
 
   if (!project || !environment) {
-    const title = missing ? t("common:missing.environment") : t("common:words.environment");
+    const title = missing ? missingPlace(project) : t("common:words.environment");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -50,9 +50,13 @@ function EnvironmentSettingsPage() {
             <PageHeading>{t("form.title", { name: environment.name })}</PageHeading>
             <ProductionMark name={environment.name} />
           </div>
-          <WritersOnly>
-            <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
-          </WritersOnly>
+          {/* Only where the tool connects to addresses: not Dev, which it deploys, nor Local,
+              which the browser reads. */}
+          {!environment.deployedByTool && !environment.readByBrowser && (
+            <WritersOnly>
+              <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+            </WritersOnly>
+          )}
         </div>
         {/* Another environment, another form: what is typed belongs to the one it was typed for. */}
         <EnvironmentForm key={environment.id} project={project} environment={environment} />

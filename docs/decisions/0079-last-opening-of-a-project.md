@@ -1,4 +1,4 @@
-# 0078. The last opening of a project
+# 0079. The last opening of a project
 
 Date: 22 December 2026. Status: accepted, approved by the owner with its diagram and the mockup of
 the cards (#483).

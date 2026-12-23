@@ -14,7 +14,10 @@ const EMPTY_HANDED =
 const TASK = /^\S+:[\w:-]+: /;
 
 /** What a bundler writes before its message. */
-const MARK = /^(ERROR in )?[×✘✗]\s*/;
+const MARK = /^(ERROR in )?(╰─▶\s*)?[×✘✗]\s*/;
+
+/** The line of Rspack that only names the file: the reason is on the lines after it. */
+const WHERE = /^ERROR in (\.{0,2}\/\S+)(?: [\d:-]+)?$/;
 
 /** The folder a Dev is built in, on the machine of the tool: it says nothing to the reader. */
 const WORKSPACE = /(?<=['"\s(]|^)\/[^\s'"]*?\/dev\/[ab]\//g;
@@ -24,13 +27,23 @@ const WORKSPACE = /(?<=['"\s(]|^)\/[^\s'"]*?\/dev\/[ab]\//g;
  * that does: those after it mostly repeat that it failed. Null when none reads as an error.
  */
 export function failureCause(output: string) {
-  for (const raw of withoutAnsi(output).split("\n")) {
-    const line = raw.trim().replace(TASK, "").trim();
+  const lines = withoutAnsi(output)
+    .split("\n")
+    .map((line) => line.trim().replace(TASK, "").trim());
+  for (const [at, line] of lines.entries()) {
     if (!(ERROR.test(line) || CODE.test(line)) || EMPTY_HANDED.test(line)) continue;
-    return line
-      .replace(/^ERROR in\s+/, "")
-      .replace(MARK, "")
-      .replace(WORKSPACE, "…/");
+    const file = WHERE.exec(line)?.[1];
+    const reason = file === undefined ? line : `${file}: ${under(lines, at)}`;
+    return said(reason).replace(WORKSPACE, "…/");
   }
   return null;
 }
+
+/** What Rspack says of a file: past the loader that only announces what it found. */
+function under(lines: string[], at: number) {
+  const next = said(lines[at + 1] ?? "");
+  return next.endsWith(":") ? said(lines[at + 2] ?? "") : next;
+}
+
+/** A line without what a bundler writes before its message. */
+const said = (line: string) => line.replace(/^ERROR in\s+/, "").replace(MARK, "");

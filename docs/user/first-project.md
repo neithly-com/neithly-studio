@@ -8,7 +8,7 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
 Only an admin creates a project; the others see those an admin gives them.
 
 1. On the home page, choose **New project**, right of the search (or the last card, **Create a
-   project**), and give it a name.
+   project**), and give it a name that no other project has.
 2. Keep **Start from scratch**. The tool writes a starter repository on its own server. You can link
    it to GitHub or another host now, or later in the project settings.
 3. Choose **Create the project**.
@@ -26,7 +26,7 @@ Local, on your machine, and Dev, which the tool runs.
 1. In the explorer, go to `apps/api/src`, right-click the folder and choose **New workflow**.
 2. Name it, choose **HTTP request** as its trigger, with the method `POST` and a path such as
    `/hello`. In a project that has the key of the API, **Access** says who may call it: the
-   key (the default) or anyone; the **Settings** tab of the workflow changes it later.
+   key (the default), a [signed-in user](access.md) or anyone; the **Settings** tab of the workflow changes it later.
 3. Choose **Create**. The workflow opens as a flowchart.
 4. Use a **+** on the flowchart to add a node: a code step, a condition, a sleep, an HTTP call…
    Select a node to change it in the drawer.

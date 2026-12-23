@@ -86,6 +86,21 @@ describe("the runs on a phone", () => {
     await expect.poll(() => screen.router.state.location.pathname).toBe(`${page}/${RUN}`);
   });
 
+  it("opens the menu of a card on a right-click after its button was held down", async () => {
+    await screenOf(390, 844);
+    const screen = await renderApp(page);
+    const list = screen.getByRole("list", { name: "Runs" });
+    // Held as a finger on a mouse holds it: the menu opens under the pointer before the release.
+    await screen.getByRole("button", { name: `Actions sur le run ${RUN}` }).click({ delay: 150 });
+    const item = browser.getByRole("menuitem", { name: "Seulement fulfill-order" });
+    await expect.element(item).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(item).not.toBeInTheDocument();
+
+    await list.getByRole("link", { name: /Préparer la commande/ }).click({ button: "right" });
+    await expect.element(item).toBeVisible();
+  });
+
   it("marks the chosen run on its card, moves it with j, and opens no pane", async () => {
     await screenOf(390, 844);
     const screen = await renderApp(`${page}?run=${OTHER_RUN}`);

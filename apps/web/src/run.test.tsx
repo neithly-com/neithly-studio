@@ -1180,7 +1180,7 @@ describe("the page of a run", () => {
       ),
     );
     const screen = await renderApp(page);
-    const back = screen.getByRole("link", { name: "Revenir aux runs" });
+    const back = screen.getByRole("link", { name: "Voir les runs" });
 
     await expect.element(back, { timeout: 1500 }).toBeVisible();
     expect(back.element().getAttribute("href")).toBe(`/projects/boutique/environments/local/runs`);

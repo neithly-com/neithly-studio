@@ -284,6 +284,20 @@ ${before}`,
   }
 }
 
+/**
+ * A column the user marks private by hand, as the definition has no word for it: the contract
+ * test reads it marked in the answer of the route.
+ */
+function markPrivate() {
+  const file = join(PROJECT, "packages/db/src/tables/gadgets.table.ts");
+  const content = readFileSync(file, "utf8");
+  const marked = content.replace(/^( +weight: )(.+),$/m, "$1privateColumn($2),");
+  if (marked === content) {
+    throw new Error("gadgets.table.ts no longer has the column weight, marked private here");
+  }
+  writeFileSync(file, `import { privateColumn } from "../private-column";\n${marked}`);
+}
+
 /** The edits by hand are still there, next to what the generation changed. */
 function checkEditsKept() {
   for (const { path, note, generated } of HAND_EDITS) {
@@ -337,9 +351,13 @@ async function main() {
   try {
     refuseOthersContainers(name);
     refuseOthersContainers(projectName(SMALL_TITLE), SMALL);
+    // What a failed check, or --keep, left: its containers hold the ports the small ones take.
+    removeProject();
     await checkSmall([]);
     await checkSmall(["database"]);
     await checkSmall([], true);
+    // An API on a database that has no table yet: nothing to migrate, and it still builds.
+    await checkSmall(["database"], true, false);
     await check(keep);
   } finally {
     release();
@@ -356,7 +374,7 @@ export const notesTable = snakeCase.table("notes", {
 `;
 
 /** A project with no application, as its user would run it: its own check passes. */
-async function checkSmall(pieces: Piece[], api = false) {
+async function checkSmall(pieces: Piece[], api = false, table = true) {
   console.log(
     `\nA project with ${[...pieces, ...(api ? ["an API alone"] : [])].join(", ") || "no piece"}.`,
   );
@@ -367,13 +385,15 @@ async function checkSmall(pieces: Piece[], api = false) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
   }
-  if (pieces.includes("database")) {
+  if (pieces.includes("database") && table) {
     mkdirSync(join(SMALL, "packages/db/src/tables"), { recursive: true });
     writeFileSync(join(SMALL, "packages/db/src/tables/notes.table.ts"), FIRST_TABLE);
     writeFileSync(
       join(SMALL, "packages/db/src/schema.ts"),
       'export * from "./tables/notes.table";\n',
     );
+  }
+  if (pieces.includes("database")) {
     moveToOwnPorts(SMALL);
   }
   run("pnpm install", SMALL);
@@ -434,6 +454,9 @@ async function check(keep: boolean) {
 
   // As the README of the project says.
   run("pnpm install");
+  // By hand too, once the formatter is there to put the import in its place.
+  markPrivate();
+  run("pnpm exec oxfmt packages/db/src/tables/gadgets.table.ts");
   await checkBlock(readFixtures("after"));
   run("pnpm bootstrap");
   run("pnpm format:check");

@@ -194,6 +194,12 @@ export const SECURITY_EVENTS = [
   "account_enabled",
   "admin_handed_over",
   "account_deleted",
+  // What an admin did to someone who signs in to an application of a project (ADR 0069): said on
+  // the admin, as that person has no account here.
+  "app_role_given",
+  "app_role_removed",
+  "app_person_blocked",
+  "app_person_unblocked",
 ] as const;
 
 export const securityEventSchema = z.object({

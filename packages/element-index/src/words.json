@@ -189,6 +189,8 @@
     "taken": "The controller already serves {{method}} {{path}}."
   },
   "access": {
+    "rolesInCode": "The roles of the project are not written as a list of names in packages/db/src/roles.ts: change them in the Code view.",
+    "routeRolesInCode": "The roles of this route are written in code: change them in the Code view.",
     "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view.",
     "callerRead": "{{name}} is read in the code: remove what reads the signed-in user before the route stops asking for one.",
     "noContract": "The class {{workflow}} does not say that it implements WorkflowRun: give it the signed-in user in the Code view."
@@ -309,7 +311,8 @@
     "virtualTaken": "A column of this read is already named {{name}}.",
     "virtualExpression": "A computed column is written over the columns (first || ' ' || last), with text, numbers, + - * / %, || and lower, upper, concat, coalesce, length, abs, round: « {{text}} » is not read.",
     "keepsOne": "A read keeps at least one field.",
-    "returnsOne": "A write returns at least one field.",
+    "ownReturn": "This step returns something of its own: change it in the code.",
+    "returnedRead": "What this step returns is read elsewhere: take that off first.",
     "tableOf": "A table is that of a database step.",
     "tableLacks": "The table {{table}} does not have the column {{column}}: first remove it from the step.",
     "gone": "This step is no longer a database operation: its code has changed since.",
@@ -524,6 +527,7 @@
     "twoEvents": "Two events are called {{name}}: {{files}}.",
     "twoTables": "Two tables are called {{name}}: {{files}}.",
     "inNoModule": "{{class}} is in the providers of no module: its application does not start it.",
+    "routeNotServed": "No method of a controller serves the route {{route}} of this workflow: it answers 404.",
     "routeTwice": "The route {{route}} never receives a request: {{other}}, declared before it in this controller, is the same route, as the name of a parameter does not count. Give it another path.",
     "routeCaptured": "The route {{route}} never receives a request: {{other}}, declared before it in this controller, takes them all. Declare {{route}} before it.",
     "routeMaybeCaptured": "The route {{route}} may never receive a request: {{other}}, in {{file}}, takes them all if its module is declared before. Give them paths that do not overlap.",

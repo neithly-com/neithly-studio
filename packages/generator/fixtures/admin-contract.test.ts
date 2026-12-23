@@ -366,7 +366,9 @@ describe("the admin API, as the platform reads it", () => {
     const engine = adminEngineSchema.parse((await get("/admin/v1/engine")).body);
     const run = adminRunSchema.parse((await get(`/admin/v1/runs/${runId}`)).body);
 
-    expect(meta.revision).toBe(25);
+    expect(meta.revision).toBe(26);
+    // `people` too: someone signs in to the APIs of this project. It is said here, and not by a
+    // test of the project: one made before revision 26 takes the people, and does not list them.
     expect(meta.features).toEqual([...ADMIN_FEATURES]);
     expect(meta.app).toEqual({ id: IDENTITY.id });
     // The project of check-project runs on a branch, or a commit checked out: never a production.
@@ -410,6 +412,9 @@ describe("the admin API, as the platform reads it", () => {
     const status = orders?.columns.find((column) => column.name === "status");
     expect(status?.values).toEqual(["pending", "confirmed", "rejected"]);
     expect(gadgets?.columns.find((column) => column.name === "title")).not.toHaveProperty("values");
+    // A column the code marks private is said so by the route (#1035); the others say nothing.
+    expect(gadgets?.columns.find((column) => column.name === "weight")?.private).toBe(true);
+    expect(gadgets?.columns.find((column) => column.name === "title")?.private).toBeFalsy();
 
     const title = `contract-probe-${randomUUID()}`;
     const added = adminRowSchema.parse(

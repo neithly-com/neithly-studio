@@ -28,7 +28,7 @@ export const projectsTable = snakeCase.table(
     /** The group of the home page it is filed in (« Clients », « Interne »); none: on its own. */
     group: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    /** When someone last opened it in the console, and who (ADR 0078); no history is kept. */
+    /** When someone last opened it in the console, and who (ADR 0079); no history is kept. */
     openedAt: timestamp({ withTimezone: true }),
     /** A removed account leaves the date, with no name. */
     openedBy: uuid().references(() => accountsTable.id, { onDelete: "set null" }),

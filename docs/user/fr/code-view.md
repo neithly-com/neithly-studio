@@ -10,7 +10,7 @@ Le linter du projet (oxlint) marque ses remarques environ une seconde après la 
 
 ## Les réglages de l'éditeur
 
-**Réglages du projet** › **Éditeur** vaut dans ce navigateur, pour tous les projets :
+**Préférences** › **Éditeur** vaut dans ce navigateur, pour tous les projets :
 
 - **Formater en enregistrant** (Ctrl S) ;
 - **Afficher les erreurs du linter** ;

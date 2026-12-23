@@ -44,7 +44,13 @@ const lockVariablesSchema = z.object({
     z.string(),
     z.object({
       apps: z.array(z.string()),
-      env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
+      env: z.array(
+        z.object({
+          name: z.string(),
+          secret: z.boolean(),
+          default: z.string().nullable().optional(),
+        }),
+      ),
       routes: z
         .array(z.object({ method: z.string(), path: z.string(), file: z.string() }))
         .default([]),
@@ -94,8 +100,9 @@ export function moduleKeyRoutes(lock: string | null, slug: string) {
  * - the secrets of its modules, and their variables with no default, whose lines are empty;
  * - `API_KEY` when a route asks the key (`asksKey`).
  *
- * A variable of a module written with a value has that value as its default in the module: the
- * environment may leave it out.
+ * A variable of a module whose line still holds the default the lock records has that default in
+ * the module: the environment may leave it out. One typed over it, or for a variable with no
+ * default, is expected. A lock that records none takes any value written for the default.
  */
 export function expectedVariables({
   example,
@@ -110,11 +117,16 @@ export function expectedVariables({
   asksKey: boolean;
 }): string[] {
   const names = new Set(declaredVariables(example));
-  const emptyLine = (name: string) => new RegExp(`^${name}=[ \\t]*\r?$`, "m").test(example);
-  for (const { name, secret } of modulesOf(lock, slug).flatMap(([, module]) => module.env)) {
+  const written = (name: string) => new RegExp(`^${name}=(.*)$`, "m").exec(example)?.[1]?.trim();
+  for (const variable of modulesOf(lock, slug).flatMap(([, module]) => module.env)) {
+    const { name, secret } = variable;
     if (!variableNameSchema.safeParse(name).success) continue;
-    if (secret || emptyLine(name)) names.add(name);
-    else names.delete(name);
+    const value = written(name);
+    // Over a default typed otherwise, the line stands as the example reads it: expected.
+    if (secret || value === "" || variable.default === null) names.add(name);
+    else if (variable.default === undefined || value === variable.default.trim()) {
+      names.delete(name);
+    }
   }
   if (asksKey) names.add("API_KEY");
   return [...names];

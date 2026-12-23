@@ -373,20 +373,20 @@ export class AppController {
     const screen = await renderApp(editor);
     // Closed: the menu reads it.
     let menu = await menuOf(screen, ["api", "src"], "orders");
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier…" })).toBeVisible();
     await expect.element(menu.getByRole("menuitem", { name: ITEM }), SOON).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();
 
     // Open, its module in sight.
     menu = await menuOf(screen, ["orders"], "orders");
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier…" })).toBeVisible();
     await expect.element(menu.getByRole("menuitem", { name: ITEM })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();
     // The source of an application has its module too: not offered either.
     menu = await menuOf(screen, [], "src");
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier…" })).toBeVisible();
     await expect.element(menu.getByRole("menuitem", { name: ITEM })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();

@@ -499,14 +499,18 @@ describe("the new project", () => {
       await expect
         .element(screen.getByRole("heading", { name: "Aucun projet pour l'instant" }))
         .toBeVisible();
-      await expect.element(screen.getByText(/^Un admin doit vous donner accès/)).toBeVisible();
+      await expect
+        .element(screen.getByText(/^Un administrateur doit vous donner accès/))
+        .toBeVisible();
       await expect.element(screen.getByText("Créer un projet")).not.toBeInTheDocument();
     });
 
     it("has no form at its address", async () => {
       worker.use(http.get("*/session", () => HttpResponse.json(member)));
       const screen = await renderApp("/projects/new");
-      await expect.element(screen.getByText("Seul un admin peut créer un projet.")).toBeVisible();
+      await expect
+        .element(screen.getByText("Seul un administrateur peut créer un projet."))
+        .toBeVisible();
       await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
     });
   });

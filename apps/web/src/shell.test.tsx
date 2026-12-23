@@ -17,7 +17,6 @@ import {
   getReadEnvironmentStepMockHandler,
 } from "#src/api/generated/api.msw";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import {
   engine,
   health,
@@ -195,10 +194,8 @@ describe("the navigation on a phone", () => {
 
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await expect.element(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    // The settings of the tool, at the bottom: those of the environment are named after it.
-    await expect
-      .element(drawer.getByRole("link", { name: "Préférences", exact: true }))
-      .toBeVisible();
+    // The pages of the person, at the bottom, in the menu of their name.
+    await expect.element(drawer.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
     await expect
       .element(drawer.getByRole("button", { name: "Fermer la navigation" }))
       .toBeVisible();
@@ -387,7 +384,16 @@ describe("the header", () => {
 describe("the sidebar on a touch screen", () => {
   // A finger has no tooltip: why an application does not answer is a word or two under its name,
   // which must hold whole on its line, at 1 024 px beside the page and in the drawer of a phone.
-  const shorts = Object.entries(PROBLEM_SHORT) as [EnvironmentProblem, string][];
+  const shorts: [EnvironmentProblem, string][] = [
+    ["unreachable", "Hors ligne"],
+    ["blocked", "Hors ligne"],
+    ["refused", "Illisible"],
+    ["closed", "Illisible"],
+    ["incompatible", "Illisible"],
+    ["failed", "Illisible"],
+    ["outdated", "Illisible"],
+    ["mismatch", "Illisible"],
+  ];
   const applications = shorts.map(([state], index) => ({
     id: `0198f0b2-0000-7000-8000-0000000001${String(index).padStart(2, "0")}`,
     slug: `app-${index + 1}`,
@@ -463,7 +469,7 @@ describe("the sidebar on a touch screen", () => {
         await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
         sidebar = screen.getByRole("dialog", { name: "Navigation" });
       }
-      await expect.element(sidebar.getByText("Clé refusée", { exact: true })).toBeVisible();
+      await expect.element(sidebar.getByText("Illisible", { exact: true }).first()).toBeVisible();
 
       const reasons = reasonsIn(sidebar.element());
       expect(reasons.map(({ text }) => text)).toEqual(shorts.map(([, short]) => short));
@@ -530,10 +536,10 @@ describe("an environment that refuses its key", () => {
     await expect.element(alert).toBeVisible();
 
     const text = alert.element().textContent;
-    expect(text).toMatch(/^Clé refusée : vérifiez la clé ADMIN_API_KEY/);
-    expect(text).toContain("Détail technique : The admin API refuses this key");
-    await expect.element(alert.getByRole("button", { name: "Réessayer" })).toBeVisible();
-    await alert.getByRole("link", { name: "Ouvrir les réglages" }).click();
+    expect(text).toContain("Production répond, mais l'outil ne peut pas lire l'application");
+    expect(text).toContain("La clé d'administration est refusée.");
+    expect(text).toContain("ADMIN_API_KEY · HTTP 401");
+    await alert.getByRole("link", { name: "Réglages de l'environnement" }).click();
     await expect
       .element(
         screen.getByRole("heading", { name: "Réglages de l'environnement Production", level: 1 }),
@@ -726,7 +732,7 @@ describe("a page with nothing to show but why", () => {
         expect(icon.bottom, where).toBeLessThanOrEqual(title.top);
         expect(icon.height, where).toBeGreaterThanOrEqual(24);
         // The way back, a button of its own under the words.
-        const back = screen.getByRole("main").getByRole("link", { name: /^Revenir/ });
+        const back = screen.getByRole("main").getByRole("link", { name: /^(Revenir|Voir les)/ });
         expect(back.element().getBoundingClientRect().top, where).toBeGreaterThan(title.bottom);
         await screen.unmount();
       }

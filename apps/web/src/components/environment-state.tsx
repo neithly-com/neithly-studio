@@ -1,4 +1,4 @@
-import type { EnvironmentProblem, EnvironmentState, RunStatus } from "@repo/schemas";
+import type { EnvironmentState, RunStatus } from "@repo/schemas";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -6,7 +6,15 @@ import { useListProjects } from "#src/api/generated/api";
 import type { EnvironmentHealth } from "#src/api/generated/api.schemas";
 import { useRecordOpened } from "#src/components/last-opened";
 import { i18n } from "#src/i18n/i18n";
-import { defaultEnvironmentOf, type Health, healthOf } from "#src/lib/environment";
+import {
+  defaultEnvironmentOf,
+  type Health,
+  healthOf,
+  type OutageKind,
+  outageKindOf,
+  outageOf,
+  outageWord,
+} from "#src/lib/environment";
 import { placeOf } from "#src/lib/links";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
 import { failuresOf } from "#src/lib/runs/calls";
@@ -50,8 +58,8 @@ function stateOf(health: EnvironmentHealth | undefined): EnvironmentState | "non
 export interface EnvironmentSummary {
   /** `none`: no API deployed, no runs to tell; the others as `healthOf` says them. */
   kind: "none" | Health["kind"];
-  /** What does not answer, when that is it: it picks the icon. */
-  problem: EnvironmentProblem | undefined;
+  /** The word of its state, when it gives nothing to read: it picks the icon. */
+  outage: OutageKind | undefined;
   /** All of it in a sentence: « 3 échoués en 24 h, 2 en cours ». */
   text: string;
   /** In a word, for a column: « Disponible », « Injoignable ». */
@@ -69,14 +77,39 @@ export interface EnvironmentSummary {
 export function summaryOf(
   health: EnvironmentHealth | undefined,
   isError: boolean,
+  deploying = false,
 ): EnvironmentSummary {
+  const outage = isError ? undefined : outageOf(health, deploying);
+  if (outage?.kind === "deploying") {
+    const word = outageWord(outage.kind);
+    return {
+      kind: "problem",
+      outage: outage.kind,
+      text: word,
+      short: word,
+      failed: 0,
+      hours: undefined,
+    };
+  }
   const found = stateOf(health);
+  // With no API, the web apps say how the environment does: they answer, or they are its outage.
+  if (found === "none" && !isError && health && health.applications.length > 0) {
+    const short = outage && outage.kind !== "none" ? outageWord(outage.kind) : undefined;
+    return {
+      kind: short === undefined ? "up" : "problem",
+      outage: short === undefined ? undefined : outage!.kind,
+      text: short ?? i18n.t("environments:health.up"),
+      short: short ?? i18n.t("environments:health.up"),
+      failed: 0,
+      hours: undefined,
+    };
+  }
   if (found === "none" && !isError) {
     return {
       kind: "none",
-      problem: undefined,
-      text: i18n.t("environments:summary.noApi"),
-      short: i18n.t("environments:summary.noApi"),
+      outage: "none",
+      text: outageWord("none"),
+      short: outageWord("none"),
       failed: 0,
       hours: undefined,
     };
@@ -86,7 +119,10 @@ export function summaryOf(
   if (look.kind !== "up" || state?.state !== "up") {
     return {
       kind: look.kind,
-      problem: look.kind === "problem" && state && state.state !== "up" ? state.state : undefined,
+      outage:
+        look.kind === "problem" && state && state.state !== "up"
+          ? outageKindOf(state.state)
+          : undefined,
       text: look.text,
       short: look.short,
       failed: 0,
@@ -109,7 +145,7 @@ export function summaryOf(
   ];
   return {
     kind: "up",
-    problem: undefined,
+    outage: undefined,
     text: parts.length > 0 ? parts.join(", ") : i18n.t("environments:summary.quiet"),
     short: look.short,
     failed,

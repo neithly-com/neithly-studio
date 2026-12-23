@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
 import { EventDrawer } from "#src/components/event-drawer";
 import { ChainDrawer } from "#src/components/flux/chain-drawer";
@@ -13,12 +14,16 @@ import { FluxChainsView } from "#src/components/flux/chains-view";
 import { choiceOf, eventKey, fluxGraph } from "#src/components/flux/graph";
 import { FluxGraphView } from "#src/components/flux/graph-view";
 import { ListHead } from "#src/components/list-head";
-import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import {
+  LoadError,
+  Loading,
+  MissingEnvironment,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
-import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
-import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Segmented } from "#src/components/ui/segmented";
 import { unverified, upOf } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
@@ -60,7 +65,7 @@ function FluxPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.flow");
+    const title = missing ? missingPlace(project) : t("common:nav.flow");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -95,7 +100,7 @@ function FluxBody({
   const { t } = useTranslation(["flow", "common", "events"]);
   const query = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const health = useEnvironmentHealth(place);
+  const { health, outage } = useOutage(place, environment);
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
   });
@@ -162,6 +167,7 @@ function FluxBody({
   );
   const summary = `${t("chains", { count: model.chains.length })} · ${t("common:counts.workflow", { count: graph.rows.size })} · ${t("common:counts.event", { count: graph.events.length })}`;
   const ready =
+    !outage &&
     health.data !== undefined &&
     !plan.isPending &&
     graph.boxes.length > 0 &&
@@ -176,7 +182,15 @@ function FluxBody({
         <StaleNotice query={health} why={unverified()}>
           {t("stale")}
         </StaleNotice>
-        {health.data === undefined ? (
+        {outage ? (
+          <OutageCard
+            outage={outage}
+            project={project}
+            environment={environment}
+            place={place}
+            onRetry={health.refetch}
+          />
+        ) : health.data === undefined ? (
           health.isError ? (
             <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
           ) : (
@@ -185,12 +199,12 @@ function FluxBody({
         ) : plan.isPending ? (
           <Loading>{t("events:loading")}</Loading>
         ) : graph.boxes.length === 0 ? (
-          <NoApiState
-            tab="flow"
-            environment={environment.name}
+          <OutageCard
+            outage={{ kind: "none" }}
+            project={project}
+            environment={environment}
             place={place}
-            deployedByTool={environment.deployedByTool}
-            applications={project.applications.length}
+            onRetry={health.refetch}
           />
         ) : model.groups.length === 0 ? (
           // An API is deployed and describes no workflow: nothing to connect, so no state to set up.
