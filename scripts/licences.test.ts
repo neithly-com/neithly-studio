@@ -26,3 +26,12 @@ describe("the licences distributed with the image", () => {
     expect(await read("apps/web/public/notices.txt")).toBe(notice);
   });
 });
+
+describe("the licences distributed with the desktop application", () => {
+  it("installs the licence of the tool with it", async () => {
+    const config = await read("apps/desktop/electron-builder.yml");
+
+    expect(config).toContain("from: ../../LICENSE\n    to: LICENSE.txt");
+    expect(config).toContain("from: ../../LICENSING.md");
+  });
+});

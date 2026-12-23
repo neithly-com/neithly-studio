@@ -8,6 +8,12 @@ files:
   - dist/**
   - package.json
 npmRebuild: false
+# The licence of the tool goes with what is installed, beside those of Electron and Chromium.
+extraFiles:
+  - from: ../../LICENSE
+    to: LICENSE.txt
+  - from: ../../LICENSING.md
+    to: LICENSING.md
 # Named without the version, so that releases/latest/download/<name> is a link that never changes
 # (the console links it).
 win:
