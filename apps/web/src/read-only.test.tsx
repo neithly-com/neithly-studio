@@ -215,6 +215,8 @@ interface Place {
   before?: () => void;
   holds: (screen: Screen) => Locator;
   writes: ((screen: Screen) => Locator)[];
+  /** What only an admin does there (ADR 0039): a developer is not offered it either. */
+  admins?: ((screen: Screen) => Locator)[];
 }
 
 /** A screen: what it holds, for everyone, and what changes it, for those who write. */
@@ -223,7 +225,8 @@ const screens: Place[] = [
     name: "the settings of a project",
     path: `${base}/settings`,
     holds: (screen: Screen) => screen.getByRole("form", { name: "Projet" }),
-    writes: [button("Enregistrer"), region("Zone de danger")],
+    writes: [button("Enregistrer")],
+    admins: [region("Zone de danger")],
   },
   {
     name: "the repository of a project",
@@ -350,7 +353,7 @@ const screens: Place[] = [
 describe("a reader", () => {
   it.each(screens)(
     "reads $name without what changes it",
-    async ({ path, before, holds, writes }) => {
+    async ({ path, before, holds, writes, admins = [] }) => {
       await page.viewport(1440, 900);
       before?.();
       as("reader");
@@ -358,20 +361,22 @@ describe("a reader", () => {
       await expect.element(holds(screen)).toBeVisible();
       await expect.element(screen.getByText("Lecture seule", { exact: true })).toBeVisible();
       await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
-      for (const write of writes) expect(write(screen).elements()).toEqual([]);
+      for (const write of [...writes, ...admins]) expect(write(screen).elements()).toEqual([]);
       expect(greyed(screen)).toEqual([]);
     },
   );
 
   it.each(screens)(
     "is alone in it: a developer changes $name",
-    async ({ path, before, holds, writes }) => {
+    async ({ path, before, holds, writes, admins = [] }) => {
       await page.viewport(1440, 900);
       before?.();
       as("developer");
       const screen = await renderApp(path);
       await expect.element(holds(screen)).toBeVisible();
       for (const write of writes) await expect.element(write(screen)).toBeVisible();
+      await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
+      for (const write of admins) expect(write(screen).elements()).toEqual([]);
       expect(screen.getByText("Lecture seule", { exact: true }).elements()).toEqual([]);
     },
   );

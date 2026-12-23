@@ -23,6 +23,10 @@ An admin opens **People** in the sidebar. Each person has a role:
 A developer or a reader sees only the projects an admin gives them: the others are nowhere in their
 console. Only an admin creates a project.
 
+Three things are for admins alone: deleting a project; what Production reads (its addresses, its
+admin key, which applications are connected, and removing an application it deploys); and the
+protection of an environment, taking it away or changing the branch it holds.
+
 To invite someone, choose **Invite someone**, pick a role and tick the projects, then
 **Create the link** and give it to the person as you like: no email is sent. The link works once, and
 ends after 7 days. The person opens it, gives a name, an email address and a password, and is signed

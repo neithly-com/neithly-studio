@@ -7,6 +7,7 @@ import type { Application, ApplicationsRead, Project } from "#src/api/generated/
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
 import type { WriteProject } from "#src/components/project-writes";
 import { RemoveApplication } from "#src/components/remove-application";
+import { useIsAdmin } from "#src/lib/rights";
 
 /**
  * How an application is taken out of the tool, from what the last read of `apps/*` says: its
@@ -87,6 +88,7 @@ export function ApplicationRemoval({
   onDeleted?: () => void;
 }) {
   const { t } = useTranslation("projects");
+  const isAdmin = useIsAdmin();
   const { deletable, workBranch } = removalOf(application, read);
   const environments = deployedIn(project, application.id);
   const keys = environments.filter((environment) =>
@@ -98,6 +100,9 @@ export function ApplicationRemoval({
     return workBranch === null ? null : (
       <RemoveApplication project={project} application={application} branch={workBranch} />
     );
+  }
+  if (!isAdmin && environments.some((environment) => environment.slug === "production")) {
+    return <p className="text-sm text-muted-foreground">{t("applications.removalAdmin")}</p>;
   }
   return (
     <ConfirmDeletion
