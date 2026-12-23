@@ -190,10 +190,11 @@ function kindWords(kind: FieldKind, field: SchemaField) {
  * The name a new field takes: `field`, numbered from 2 when the schema, or the object it goes in
  * (`parent`), has it (P7).
  */
-function freeName(shape: SchemaShape, parent?: string) {
+function freeName(shape: SchemaShape, parent?: string, handedOut?: ReadonlySet<string>) {
   const taken = new Set(
     shape.fields.filter((field) => field.parent === parent).map((field) => field.name),
   );
+  for (const name of handedOut ?? []) taken.add(name);
   for (let number = 1; ; number++) {
     const name = number === 1 ? "field" : `field${number}`;
     if (!taken.has(name)) return name;
@@ -692,11 +693,24 @@ export function FieldTable({
   const documentation = onEdit !== undefined || shape.fields.some(documented);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string>();
+  // The names given to additions still on their way (G18): a click lands before the render that
+  // shows the field of the one before, so the shape alone gave both the same name, and the second
+  // was refused. A name leaves the set once the shape shows it, or when its addition is refused.
+  const handedOut = useRef(new Set<string>());
+  useEffect(() => {
+    for (const name of handedOut.current) {
+      if (shape.fields.some((field) => field.parent === undefined && field.name === name)) {
+        handedOut.current.delete(name);
+      }
+    }
+  });
   const add = async () => {
     if (!onAdd) return;
-    const name = freeName(shape);
+    const name = freeName(shape, undefined, handedOut.current);
+    handedOut.current.add(name);
     setAdding(true);
     const why = await onAdd(name);
+    if (why !== undefined) handedOut.current.delete(name);
     setAdding(false);
     setAddError(why);
     if (why === undefined) setAdded({ name });

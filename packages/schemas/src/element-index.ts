@@ -102,6 +102,14 @@ const tableColumnSchema = z.object({
   /** No two rows hold the same value: what `read-then-write` is not said for. */
   unique: z.literal(true).optional(),
   primaryKey: z.literal(true).optional(),
+  /**
+   * What `.references(() => clientsTable.id)` points at: the variable of the table, its column.
+   * Kept in the answer: the console reads the tables a commit deletes from it, and the schema
+   * would strip it otherwise (scenario 13, R4 replayed).
+   */
+  references: z
+    .object({ table: z.string(), column: z.string(), onDelete: z.string().optional() })
+    .optional(),
 });
 
 const common = {

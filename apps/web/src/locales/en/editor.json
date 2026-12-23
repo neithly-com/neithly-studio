@@ -593,7 +593,10 @@
         "slack_token": "line {{line}} looks like a Slack token.",
         "google_key": "line {{line}} looks like a Google API key.",
         "anthropic_key": "line {{line}} looks like an Anthropic API key.",
-        "openai_key": "line {{line}} looks like an OpenAI API key."
+        "openai_key": "line {{line}} looks like an OpenAI API key.",
+        "url_password": "line {{line}} holds a password in an address.",
+        "plain_secret": "line {{line}} gives a password, a key or a token in plain text.",
+        "jwt": "line {{line}} looks like a signed token (JWT)."
       },
       "untick": "Untick",
       "untickNamed": "Untick {{path}}",

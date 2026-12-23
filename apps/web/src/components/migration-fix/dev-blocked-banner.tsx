@@ -59,7 +59,7 @@ export function DevBlockedBanner() {
     >
       <TriangleAlert aria-hidden className="text-warning size-4 flex-none" />
       <p className="min-w-0 flex-1">
-        {t("blocked.text", {
+        {t(refused.count === 0 ? "blocked.statementBlocked" : "blocked.text", {
           environment: environment.name,
           branch: job.branch,
           name: stopped,

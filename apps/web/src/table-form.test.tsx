@@ -669,6 +669,29 @@ describe("the form of a table", () => {
     expect(screen.getByText(/Le code change encore/).query()).toBeNull();
   });
 
+  it("adds a column from the click that leaves a name field, which writes its rename (G18)", async () => {
+    // The click blurs the field of the name, which starts its rename; the form used to go inactive
+    // for the write, so the click fell on a button that had just been disabled and nothing was
+    // added, with no message. Found in the tool launched in full: 2 columns out of 4.
+    renameTakes = 20;
+    saveTakes = 400;
+    setPreferences({ tableView: "code" });
+    const screen = await renderApp(editor, { keepPreferences: true });
+    await expect.element(screen.getByText("TypeScript prêt"), SOON).toBeVisible();
+    await screen
+      .getByRole("group", { name: "Vue de la table" })
+      .getByRole("button", { name: "Formulaire" })
+      .click();
+    const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
+    await columns.getByRole("textbox", { name: "Nom de la colonne nom" }).fill("intitule");
+    await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click();
+    await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click();
+
+    await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  intitule: text().notNull(),");
+    await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  colonne_1: text(),");
+    await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  colonne_2: text(),");
+  });
+
   it("renames what TypeScript refuses after it too, and says what is left to write by hand (L3)", async () => {
     readers = [CHANTIERS, REPORT, OPENING];
     // Its draft is what is renamed, not the file of the branch.

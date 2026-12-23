@@ -19,6 +19,7 @@ import {
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
+import { danglingReferences } from "@repo/element-index";
 import { OPENAPI } from "@repo/environment-reader/routes.fixture";
 import {
   ADMIN_FEATURES,
@@ -5021,6 +5022,48 @@ export const orderPlacedEvent = defineEvent(
     ).toEqual([
       { name: "order_id", description: "La commande passée" },
       { name: "amount", descriptionCode: "AMOUNT_DOC" },
+    ]);
+  });
+
+  // The console finds the tables a commit leaves dangling in what the API sends: the schema of
+  // the answer stripped `references`, and nothing was named (scenario 13, R4 replayed).
+  it("relays what a column points at, so a deleted table is found from the answer", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const before = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "main" })
+      .expect(200);
+    const table = (name: string, columns: string) =>
+      `import { snakeCase, uuid } from "drizzle-orm/pg-core";\n\nexport const ${name}Table = snakeCase.table("${name}", {\n  id: uuid().primaryKey(),\n${columns}});\n`;
+    await executor.commit(id, {
+      branch: "main",
+      parent: before.body.head,
+      message: "feat(db): authors and books",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [
+        { path: "packages/db/src/tables/authors.table.ts", content: table("authors", "") },
+        {
+          path: "packages/db/src/tables/books.table.ts",
+          content: table("books", "  author_id: uuid().references(() => authorsTable.id),\n"),
+        },
+      ],
+    });
+
+    const index = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "main" })
+      .expect(200);
+    const tables = index.body.elements.filter(
+      (element: { kind: string }) => element.kind === "table",
+    );
+    expect(
+      danglingReferences(
+        tables.filter((element: { name: string }) => element.name === "authors"),
+        tables,
+      ),
+    ).toEqual([
+      expect.objectContaining({ table: "books", column: "author_id", target: "authors" }),
     ]);
   });
 

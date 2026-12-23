@@ -3,6 +3,7 @@
   "back": "Back",
   "loading": "Trying the migrations on the rows of {{environment}}…",
   "loadFailed": "The migrations could not be tried: {{why}}",
+  "introStatement": "Tried on the rows of {{environment}}, in a transaction that is always undone: no column blocks it, a statement of the migration fails (below). The fix is written on {{branch}}, the branch you merge.",
   "intro_one": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse 1 column in {{tables}}. The fix is written on {{branch}}, the branch you merge.",
   "intro_other": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse {{count, number}} columns in {{tables}}. The fixes are written on {{branch}}, the branch you merge.",
   "columns": {
@@ -78,11 +79,13 @@
   "title": "Fix the migration {{names}}",
   "refused": {
     "title": "{{environment}} would refuse the migration {{name}}",
+    "statementBody": "Tried on the rows of {{environment}}, in a transaction that was undone: a statement of the migration fails, on no column. Nothing was changed on {{environment}}.",
     "body_one": "Tried on the rows of {{environment}}, in a transaction that was undone: 1 column in {{tables}} blocks it. Nothing was changed on {{environment}}.",
     "body_other": "Tried on the rows of {{environment}}, in a transaction that was undone: {{count, number}} columns in {{tables}} block it. Nothing was changed on {{environment}}.",
     "fix": "Fix the migration"
   },
   "blocked": {
+    "statementBlocked": "{{environment}} is blocked: after the push to {{branch}}, a statement of the migration {{name}} fails.",
     "text_one": "{{environment}} is blocked: after the push to {{branch}}, the migration {{name}} fails on 1 column in {{tables}}.",
     "text_other": "{{environment}} is blocked: after the push to {{branch}}, the migration {{name}} fails on {{count, number}} columns in {{tables}}.",
     "fix": "Fix the migration",
@@ -90,6 +93,7 @@
   },
   "tablesCount_one": "{{count, number}} table",
   "tablesCount_other": "{{count, number}} tables",
+  "introStatement_merged": "Tried on the rows of {{environment}}, in a transaction that is always undone: no column blocks it, a statement of the migration fails (below). The fix is written on {{branch}}, which {{environment}} runs: it deploys again by itself once saved.",
   "intro_merged_one": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse 1 column in {{tables}}. The fix is written on {{branch}}, which {{environment}} runs: it deploys again by itself once saved.",
   "intro_merged_other": "Tried on the rows of {{environment}}, in a transaction that is always undone: it would refuse {{count, number}} columns in {{tables}}. The fixes are written on {{branch}}, which {{environment}} runs: it deploys again by itself once saved.",
   "summary_merged": "Columns: {{columns, number}} · with a value: {{values, number}} · optional: {{optional, number}} · undone: {{undone, number}}. Saving writes the fixes on {{branch}}, which is already merged.",
