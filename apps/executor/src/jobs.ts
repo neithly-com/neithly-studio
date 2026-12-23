@@ -118,6 +118,25 @@ export function holdDeploy(job: Job, commit: string, at = new Date().toISOString
 }
 
 /**
+ * A deploy of Dev the executor stopped in the middle, as the job it left: failed, with the reason
+ * in its first step. The job itself is lost with the
+ * restart, so what it had done is not known: no step is told passed.
+ */
+export function interruptedDeploy(id: string, branch: string, again: boolean): Job {
+  const job = newJob(branch, "dev");
+  const at = new Date().toISOString();
+  for (const step of job.steps) step.status = "skipped";
+  const [first] = job.steps;
+  if (first) {
+    first.status = "failed";
+    first.output =
+      "The execution server stopped while this deploy ran, so it did not end. " +
+      (again ? "It makes the deploy again as a new job.\n" : "Deploy again to make it.\n");
+  }
+  return { ...job, id, status: "failed", startedAt: at, endedAt: at };
+}
+
+/**
  * The jobs of each project, in memory: a restart forgets them, and the next commit runs one, but
  * for the deploy of Dev it interrupted, made again (`DevConfig.owed`). The
  * last migration of a branch that could not be written outlives the jobs after it: Dev is held

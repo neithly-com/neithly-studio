@@ -1516,6 +1516,44 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       }
     });
 
+    // The job is lost with the restart, and its caller holds its id (scenario 17, R4).
+    it("keeps the deploy a restart interrupted as a failed job, and makes it again", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const first = await commit(id, "dev", null, withDb("v1", "first"));
+      expect((await redeploy(id)).job.status).toBe("passed");
+      try {
+        await commit(id, "dev", first, { ...withDb("v2", "second"), "state.txt": "stuck\n" });
+        const { body: stuck } = await deploy(id);
+        await running(id, stuck.job.id, 2);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs/${stuck.job.id}`).expect(
+              200,
+            );
+            expect(body).toMatchObject({ kind: "dev", status: "failed" });
+            expect(body.steps[0]).toMatchObject({ status: "failed" });
+            expect(body.steps[0].output).toContain("stopped while this deploy ran");
+            expect(
+              body.steps.filter((step: { status: string }) => step.status === "passed"),
+            ).toEqual([]);
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        // And the deploy it made again is its own job, not told passed before its steps ran.
+        const { body } = await call("get", `/v1/projects/${id}/jobs`)
+          .query({ kind: "dev" })
+          .expect(200);
+        expect(body.jobs.map((job: { id: string }) => job.id)).toContain(stuck.job.id);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
     it("holds it too when an earlier job of the branch ended meanwhile", async () => {
       const id = randomUUID();
       await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
