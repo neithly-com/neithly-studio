@@ -686,41 +686,74 @@ export function FilePane({
   // A field of that schema renamed, typed, made a list or optional, taken off, or added: to the
   // first event of the file, or to the input of its first workflow, those the pane shows.
   // Renamed, it is so in the code that reads it too, through TypeScript as a column is.
-  const renames = useRef<Promise<unknown>>(Promise.resolve());
-  const onField: EditField = async (edit) => {
+  // One rename or addition of a field at a time (G18). A rename goes through TypeScript, which changes the
+  // file under whatever else is being written: a field added right after a name was typed was
+  // refused ("The code changed during the edit"), and so was the name of the first one ("no longer
+  // in the code"). So each of them waits its turn, then reads the file as the
+  // others left it and finds its place again in it.
+  const fieldTurns = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = <T,>(run: () => Promise<T>): Promise<T> => {
+    const turn = fieldTurns.current.then(run);
+    fieldTurns.current = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn;
+  };
+  // What a gesture reads when its turn comes: the latest edit and the file as the pane shows it.
+  const fieldNow = useRef({ edit: visual.edit, shown: edited?.text });
+  useEffect(() => {
+    fieldNow.current = { edit: visual.edit, shown: edited?.text };
+  });
+  // After a rename, the pane shows the new text a render later: an edit read before that would
+  // carry its offsets from a text the editor no longer holds. It waits up to a second (40 × 25 ms):
+  // a render takes a few milliseconds, so past that something else is wrong, and the edit goes on
+  // and is refused with the usual message rather than hanging. A promise the pane exposes for its
+  // shown text would replace this loop.
+  const shownSettled = async () => {
+    for (let wait = 0; wait < 40 && fieldNow.current.shown !== handle.current?.text(); wait += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  };
+  const onField: EditField = (edit) => {
     const text = edited?.text;
     const key =
       edit.kind === "field-name" && text !== undefined ? keyBefore(text, edit.at) : undefined;
     // A name written between quotes reads otherwise: the field alone is renamed.
-    if (edit.kind !== "field-name" || text === undefined || !key || !isIdentifier(edit.name)) {
-      return visual.edit(edit);
-    }
+    const renamed =
+      edit.kind === "field-name" && text !== undefined && key && isIdentifier(edit.name)
+        ? { edit, text, key }
+        : undefined;
+    // The other gestures write at once: a type chosen while a rename is under way is asked again
+    // by the rename (see `typedMeanwhile`), which keeps the code and the form alike.
+    if (!renamed) return visual.edit(edit);
     // What the field table refuses: a name another field has, a schema in code.
-    const checked = editWorkflow(path, text, edit);
-    if ("refused" in checked) return checked.refused;
-    // TypeScript does not answer, or does not link the name (a branch with no dependencies): the
-    // name changes in this file alone and says so, rather than staying in the form only.
-    const inFileOnly = async () => {
-      const refused = await visual.edit(edit);
-      if (refused === undefined) {
-        commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
-      }
-      return refused;
-    };
-    if (languageServer?.status !== "ready") return inFileOnly();
-    // One rename at a time (G18): two at once, as when several fields just added are named one
-    // after the other, each one changes the file under the other's answer, and the second is
-    // refused. Each waits its turn and finds its key again in the text the others left.
-    const turn = renames.current.then(() => {
-      const now = handle.current?.text();
-      const from =
-        now === undefined || now === text ? key.from : movedKey(text, now, key.name, key.from);
-      return from === undefined
-        ? t("code.typedMeanwhile", { name: key.name })
-        : commands.renameAt(from, key.name, edit.name, inFileOnly);
+    const checked = editWorkflow(path, renamed.text, edit);
+    if ("refused" in checked) return Promise.resolve(checked.refused);
+    return inTurn(async () => {
+      await shownSettled();
+      const now = fieldNow.current.shown;
+      const changed = now !== undefined && now !== renamed.text;
+      // Its key again, by its rank among those of its name, in the file the others left.
+      const from = changed
+        ? movedKey(renamed.text, now, renamed.key.name, renamed.key.from)
+        : renamed.key.from;
+      if (from === undefined) return t("code.typedMeanwhile", { name: renamed.key.name });
+      const moved = { ...renamed.edit, at: from + (renamed.edit.at - renamed.key.from) };
+      // TypeScript does not answer, or does not link the name (a branch with no dependencies):
+      // the name changes in this file alone and says so, rather than staying in the form only.
+      const inFileOnly = async () => {
+        const refused = await fieldNow.current.edit(moved);
+        if (refused === undefined) {
+          commands.say(
+            t("code.fieldNotFollowed", { name: renamed.key.name, next: renamed.edit.name }),
+          );
+        }
+        return refused;
+      };
+      if (languageServer?.status !== "ready") return inFileOnly();
+      return commands.renameAt(from, renamed.key.name, renamed.edit.name, inFileOnly);
     });
-    renames.current = turn.catch(() => undefined);
-    return turn;
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
@@ -759,7 +792,14 @@ export function FilePane({
     },
   };
   const onAddField: AddField = (name) =>
-    visual.edit({ kind: "field-add", to: workflow ? { workflow: 0 } : { event: 0 }, name });
+    inTurn(async () => {
+      await shownSettled();
+      return fieldNow.current.edit({
+        kind: "field-add",
+        to: workflow ? { workflow: 0 } : { event: 0 },
+        name,
+      });
+    });
   // A rule in code of that schema changed or taken off, a field's or one on all its fields, or one
   // added on all of them: a field's own is added from its popover, by where its zod is.
   const onRule: EditRule = (edit) => visual.edit(edit);
