@@ -18,7 +18,11 @@ const endless = (type: "cron" | "http", { inBlock = false, undone = [] as number
     run: async (ctx) => {
       await ctx.step("first", () => Promise.resolve(1), {
         undo: async (undo) => {
-          await undo.step("undone", async () => void undone.push(1));
+          // Takes a while: the run must not be recorded as failed before it is over.
+          await undo.step("undone", async () => {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            undone.push(1);
+          });
         },
       });
       const loop = async () => {

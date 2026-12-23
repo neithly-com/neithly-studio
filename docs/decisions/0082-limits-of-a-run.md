@@ -24,7 +24,8 @@ The owner approved both limits, and that a workflow can set its own (`maxSteps`,
 `@Workflow`).
 
 - The step limit stops the replay as a pause does, so that no `catch` of the workflow can loop on
-  it, then fails the run. In a transaction block it is thrown, so that the block rolls back.
+  it, then fails the run. In a transaction block, the
+  block is rejected from outside its code, so that it rolls back.
 - The length of a chain is read from the runs and emissions already recorded: no migration.
 
 ## Consequences

@@ -1477,7 +1477,7 @@ export async function executeRun(
     return "not-claimed";
   }
 
-  const stopped = Promise.withResolvers<"stopped">();
+  let stopped = Promise.withResolvers<"stopped">();
   const execution: Execution = {
     deps,
     run,
@@ -1543,6 +1543,8 @@ export async function executeRun(
       // Not a pause: the run fails on it, and undoes what it did as any failure.
       const limit = execution.halt;
       delete execution.halt;
+      // It was stopped to get here: the undos wait for a stop of their own, or they are not waited.
+      stopped = Promise.withResolvers();
       throw limit;
     }
     if (ended === "stopped" || execution.halt) {
