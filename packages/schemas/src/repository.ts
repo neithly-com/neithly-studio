@@ -393,6 +393,7 @@ export const REPOSITORY_PROBLEMS = [
   "migrations_unreadable",
   /** The migrations that block Dev are not those asked to go, or a deploy may be applying them. */
   "migrations_changed",
+  "fix_refused",
   /** An environment the tool does not deploy may have applied a migration asked to go. */
   "migrations_elsewhere",
   /** The title of a commit does not follow the convention of the project. */
@@ -1096,6 +1097,76 @@ export const startChecksSchema = z.object({
 });
 
 /**
+ * What a person decides for a column Dev would refuse (ADR 0086). `value` fills the rows there
+ * (a column required); `optional` makes it optional, and empties the rows of a foreign key that
+ * name nothing; `undo` puts it back as the last version Dev ran had it.
+ */
+export const migrationFixSchema = z.discriminatedUnion("action", [
+  z.object({
+    table: z.string().min(1).max(63),
+    column: z.string().min(1).max(63),
+    action: z.literal("value"),
+    value: z.string().max(10_000),
+  }),
+  z.object({
+    table: z.string().min(1).max(63),
+    column: z.string().min(1).max(63),
+    action: z.literal("optional"),
+  }),
+  z.object({
+    table: z.string().min(1).max(63),
+    column: z.string().min(1).max(63),
+    action: z.literal("undo"),
+  }),
+]);
+
+/** Why Dev would refuse a column, and for how many rows. */
+export const migrationBlockerSchema = z.discriminatedUnion("kind", [
+  z.object({
+    /** `required`: no value on rows that are there; `reference`: a foreign key they break; `type`: values the new type cannot read. */
+    kind: z.enum(["required", "reference", "type"]),
+    /** The folder-file of the migration that asks for it. */
+    migration: z.string(),
+    table: z.string(),
+    column: z.string(),
+    /** Its type in Postgres: `text`, `integer`, `timestamp with time zone`… */
+    type: z.string(),
+    /** The values of the column when it is a list of values. */
+    choices: z.array(z.string()).optional(),
+    tableRows: z.number().int(),
+    rows: z.number().int(),
+  }),
+  /** Refused for a reason none of the fixes settles: only undoing the migration does. */
+  z.object({
+    kind: z.literal("other"),
+    migration: z.string(),
+    table: z.string().nullable(),
+    message: z.string(),
+  }),
+]);
+
+/**
+ * What Dev would refuse of the migrations it has not applied, tried on its rows in a transaction
+ * that is rolled back (ADR 0086). `untried`: it could not tell, and ran nothing.
+ */
+export const migrationTrialSchema = z.object({
+  /** The migrations Dev has not applied, by their folders. */
+  pending: z.array(z.string()),
+  /** The environment that may have applied one of them: they are not fixed then. */
+  heldBy: z.string().nullable(),
+  trial: z.discriminatedUnion("state", [
+    z.object({ state: z.literal("none") }),
+    z.object({ state: z.literal("passed") }),
+    z.object({ state: z.literal("blocked"), blockers: z.array(migrationBlockerSchema) }),
+    z.object({
+      state: z.literal("untried"),
+      reason: z.enum(["hand_written", "outside_transaction", "busy", "too_long"]),
+      migration: z.string(),
+    }),
+  ]),
+});
+
+/**
  * The migration of a branch written again: with the answers to the questions drizzle-kit left,
  * those of the migration before them included; none, to run it again as it was.
  */
@@ -1112,6 +1183,13 @@ export const startMigrationsSchema = z.object({
    * Dev (`blockingMigrationsSchema`), as the person saw them.
    */
   remove: z.array(z.string().min(1).max(255)).min(1).max(1000).optional(),
+  /**
+   * Corrects the columns Dev would refuse (`migrationTrialSchema`), then writes the migration
+   * again: one fix for each column the trial found, as the person chose, or `undoAll`.
+   */
+  fix: z
+    .object({ fixes: z.array(migrationFixSchema).max(500), undoAll: z.boolean().default(false) })
+    .optional(),
 });
 
 /**
@@ -1144,6 +1222,9 @@ export type Job = z.infer<typeof jobSchema>;
 export type MigrationHint = z.infer<typeof migrationHintSchema>;
 export type ColumnRename = z.infer<typeof columnRenameSchema>;
 export type BlockingMigrations = z.infer<typeof blockingMigrationsSchema>;
+export type MigrationFix = z.infer<typeof migrationFixSchema>;
+export type MigrationBlocker = z.infer<typeof migrationBlockerSchema>;
+export type MigrationTrial = z.infer<typeof migrationTrialSchema>;
 export type DevState = z.infer<typeof devStateSchema>;
 
 /** A commit as the executor names it. */

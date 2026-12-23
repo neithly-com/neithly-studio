@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import {
   type BlockingMigrations,
+  type MigrationFix,
+  type MigrationTrial,
   type BranchComparison,
   type BranchDeletion,
   type ElementIndex,
@@ -95,6 +97,7 @@ const CODES = new Set<RepositoryProblem>([
   "branch_not_merged",
   "migrations_unreadable",
   "migrations_changed",
+  "fix_refused",
 ]);
 
 /** The problem the API reports for an answer of the executor other than 2xx. */
@@ -593,9 +596,18 @@ export class ExecutorClient {
       repair?: { message: string };
       /** Removes the migrations that block Dev first, in a commit of its own. */
       remove?: { message: string; migrations: string[] };
+      /** Corrects the columns Dev would refuse first, in a commit of its own (ADR 0086). */
+      fix?: { message: string; fixes: MigrationFix[]; undoAll?: boolean };
     },
   ) {
     return this.call<Job>("POST", projectId, "jobs", { body: { kind: "migrations", ...input } });
+  }
+
+  /** What Dev would refuse of the migrations of a branch it has not applied, tried on its rows. */
+  tryMigrations(projectId: string, branch: string) {
+    return this.call<Omit<MigrationTrial, "heldBy">>("GET", projectId, "migrations/trial", {
+      query: { branch },
+    });
   }
 
   /** The migration that does not apply in Dev, and those to remove for the next ones to go. */

@@ -30,6 +30,7 @@ import {
 } from "@nestjs/swagger";
 import {
   blockingMigrationsSchema,
+  migrationTrialSchema,
   branchNameSchema,
   commitDraftsSchema,
   committedSchema,
@@ -350,7 +351,7 @@ export class DraftsController {
   @ApiAcceptedResponse({ standardSchema: jobSchema })
   @ApiConflictResponse({
     description:
-      "The branch is protected; the history cannot be read (migrations_unreadable), or the migrations to remove are not those that block Dev (migrations_changed), or another environment may have applied one (migrations_elsewhere): nothing is committed",
+      "The branch is protected; the history cannot be read (migrations_unreadable), or the migrations to remove, or the columns to fix, are not those that block Dev (migrations_changed), or a fix cannot be made as asked (fix_refused), or another environment may have applied one (migrations_elsewhere): nothing is committed",
     standardSchema: error,
   })
   startMigrations(
@@ -375,6 +376,22 @@ export class DraftsController {
     @Query({ schema: branchQuery }) query: z.output<typeof branchQuery>,
   ) {
     return this.drafts.blockingMigrations(projectId, query.branch);
+  }
+
+  /**
+   * What Dev would refuse of the migrations of a branch that it has not applied (ADR 0086): each
+   * column, with the rows it refuses, found by trying them on its data and undoing it all. Asked
+   * with `fix` of the migrations.
+   */
+  @Get("migrations/trial")
+  @OnTheDrafts()
+  @SerializeOptions({ schema: migrationTrialSchema })
+  @ApiOkResponse({ standardSchema: migrationTrialSchema.meta({ id: "MigrationTrial" }) })
+  tryMigrations(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: branchQuery }) query: z.output<typeof branchQuery>,
+  ) {
+    return this.drafts.tryMigrations(projectId, query.branch);
   }
 
   /**

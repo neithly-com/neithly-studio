@@ -5,6 +5,8 @@ import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
 import {
   type BlockingMigrations,
+  type MigrationFix,
+  type MigrationTrial,
   type commitDraftsSchema,
   commitTitleProblem,
   type Draft,
@@ -1169,12 +1171,33 @@ export class DraftsService {
         );
       }
     }
+    if (body.fix) {
+      // Fixed only what no other environment may have applied: it would not run there again.
+      const { pending } = await this.executor.tryMigrations(projectId, body.branch);
+      const heldBy = await this.migrationsElsewhere(projectId, body.branch, pending);
+      if (heldBy !== null) {
+        throw new ExecutorError(
+          409,
+          "migrations_elsewhere",
+          `${heldBy} may have applied one of these migrations`,
+        );
+      }
+    }
     const job = await this.repositories.startMigrations(
       projectId,
       body.branch,
       migrationMessage(body.hints),
       {
         hints: body.hints,
+        ...(body.fix
+          ? {
+              fix: {
+                message: fixMessage(body.fix.fixes, body.fix.undoAll),
+                fixes: body.fix.fixes,
+                undoAll: body.fix.undoAll,
+              },
+            }
+          : {}),
         ...(body.repair ? { repair: { message: "chore: put the migrations in a row" } } : {}),
         ...(body.remove
           ? { remove: { message: removalMessage(body.remove), migrations: body.remove } }
@@ -1183,6 +1206,24 @@ export class DraftsService {
     );
     this.checkAndDeploy(projectId, body.branch);
     return job;
+  }
+
+  /**
+   * What Dev would refuse of the migrations of a branch it has not applied (ADR 0086), tried on its
+   * rows. Nothing to try for a project with no Dev, or a branch that is not there.
+   */
+  async tryMigrations(projectId: string, branch: string): Promise<MigrationTrial> {
+    await this.repositories.existing(projectId);
+    try {
+      const found = await this.executor.tryMigrations(projectId, branch);
+      return {
+        ...found,
+        heldBy: await this.migrationsElsewhere(projectId, branch, found.pending),
+      };
+    } catch (error) {
+      if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      return { pending: [], heldBy: null, trial: { state: "none" } };
+    }
   }
 
   /**
@@ -1280,6 +1321,21 @@ function migrationMessage(hints: MigrationHint[]) {
 }
 
 /** The message of the commit that removes migrations: which ones. */
+const fixMessage = (fixes: MigrationFix[], undoAll: boolean | undefined) =>
+  undoAll
+    ? "fix: undo the changes of the tables that Dev refuses"
+    : [
+        "fix: correct the columns that Dev refuses",
+        "",
+        ...fixes.map((fix) =>
+          fix.action === "value"
+            ? `- ${fix.table}.${fix.column}: rows there take a value`
+            : fix.action === "optional"
+              ? `- ${fix.table}.${fix.column}: made optional`
+              : `- ${fix.table}.${fix.column}: put back as it was`,
+        ),
+      ].join("\n");
+
 const removalMessage = (names: string[]) =>
   [
     "chore: remove the migrations that block Dev",
