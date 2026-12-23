@@ -22,7 +22,7 @@ import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
 import { resetLinkOf } from "#src/accounts/reset-link-of";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
-import { MAX_FAILURES } from "#src/accounts/sign-in-limit";
+import { MAX_FAILURES, MAX_FAILURES_OF_ALL } from "#src/accounts/sign-in-limit";
 import { DB } from "#src/database";
 import { apiClient, startApp } from "#src/testing";
 
@@ -149,6 +149,21 @@ describe("once there is an account", () => {
     expect(wrong.body.message).toBe(unknown.body.message);
     expect(wrong.headers["set-cookie"]).toBeUndefined();
   });
+
+  it(`makes every client wait after ${MAX_FAILURES_OF_ALL} failed sign-ins of an address`, async () => {
+    const email = "carol@example.com";
+    await db
+      .insert(accountsTable)
+      .values({ email, name: "Carol", passwordHash: await hashPassword("carol's password") });
+    const signIn = (client: number, password: string) =>
+      api().post("/session").set("X-Forwarded-For", `192.0.2.${client}`).send({ email, password });
+    for (let i = 0; i < MAX_FAILURES_OF_ALL; i++) {
+      await signIn(i, "wrong password").expect(401);
+    }
+
+    await signIn(200, "carol's password").expect(429);
+    // Fifty checks of a password take longer than a test's default limit.
+  }, 30_000);
 
   it(`makes an address wait after ${MAX_FAILURES} failed sign-ins, even with the right password`, async () => {
     // An account of its own: the failures stay counted for the other tests of this app.

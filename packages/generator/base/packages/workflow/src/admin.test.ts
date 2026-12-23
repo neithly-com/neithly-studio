@@ -380,6 +380,25 @@ describe("the reads of the admin API", () => {
     expect(await found("hunter2")).toEqual([]);
   });
 
+  it("finds no run by a secret of any type, nor by what an address hides", async () => {
+    const wf = await engine();
+    const given = {
+      email: "ada@example.com",
+      token: 424242,
+      callback: "https://bob:letmein@example.com/hook?key=abc123#frag",
+      secretsOfTheShop: { inner: "deep-value" },
+    };
+    const id = await wf.trigger(ship.slug, given);
+    const admin = createAdmin(t.db);
+    const found = async (input: string) =>
+      (await admin.runs({ input, limit: 10 })).runs.map((run) => run.id);
+
+    expect(await found("example.com/hook")).toEqual([id]);
+    for (const hidden of ["424242", "letmein", "abc123", "frag", "deep-value"]) {
+      expect(await found(hidden)).toEqual([]);
+    }
+  });
+
   it("reads a wait with its event and what the payload must hold", async () => {
     const wf = await engine();
     const id = await wf.trigger(awaitPayment.slug, {});

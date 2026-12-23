@@ -212,3 +212,14 @@ imports nothing; a path a controller already has keeps the controller's methods.
   new `app.setup.ts` to call (`openApiPaths?.()`): the routes stay unlisted as before, never wrong.
 - The tag is not set: the console files a route under its module by the first tag of its operation,
   which is a workflow's module. The extension's name on a route comes from its lock (`ExtensionTag`).
+
+## Revision of 23 December 2026: who a rate limit counts, behind a proxy
+
+A route's rate limit counts the address of the caller. Behind a reverse proxy, that was the proxy's:
+one limit for every visitor. A generated app now trusts `X-Forwarded-For` from a proxy of its own
+machine or private network (Express `trust proxy`: `loopback, linklocal, uniquelocal`), and from no
+public address. A client that reaches the app directly from a private network is believed about its
+own address. Behind a proxy of a public address, every visitor is still counted as one.
+
+Rejected: trusting every proxy, which lets any caller name itself; a variable to set, which a
+deployment would leave unset.

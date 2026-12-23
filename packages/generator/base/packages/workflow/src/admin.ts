@@ -223,8 +223,25 @@ const durationOf = (runs: { createdAt: unknown; finishedAt: unknown }) =>
   sql<number>`(extract(epoch from coalesce(${runs.finishedAt}, now()) - ${runs.createdAt}) * 1000)`;
 
 /** The conditions of a filter on wf.runs, but those of the dimension a facet counts by. */
-/** A key that says a secret, then its value when it is a text, in the text of a jsonb. */
-const SECRET_VALUES = `("[^"]*(?:${SECRET_KEYS})[^"]*": )"(?:[^"\\\\]|\\\\.)*"`;
+/** A string of the text of a jsonb, its quotes apart. */
+const CHARS = `(?:[^"\\\\]|\\\\.)*`;
+/** A key that says a secret, with its colon. */
+const SECRET_KEY = `"${CHARS}(?:${SECRET_KEYS})${CHARS}": `;
+
+/**
+ * The input of a run as a search reads it: nothing `masked` hides, or a search would give it away
+ * letter by letter. An object or a list under a secret key takes what follows it out of the search.
+ */
+function searchedInput(input: unknown) {
+  const replaced = (text: SQL, pattern: string, by: string) =>
+    sql`regexp_replace(${text}, ${pattern}, ${by}, 'gi')`;
+  let text = sql`${input}::text`;
+  text = replaced(text, `(${SECRET_KEY})[{\\[].*$`, `\\1"${MASK}"`);
+  text = replaced(text, `(${SECRET_KEY})("${CHARS}"|[^",{}\\[\\]]+)`, `\\1"${MASK}"`);
+  // An address without its credentials, its query and its fragment.
+  text = replaced(text, `("https?://)[^"/?#\\\\]*@`, "\\1");
+  return replaced(text, `("https?://[^"?#]*)[?#]${CHARS}"`, `\\1"`);
+}
 
 /**
  * An input or a payload as the admin API shows it: what it was given is kept whole, for a replay,
@@ -267,10 +284,7 @@ function conditionsOf(filter: RunConditions, but?: "workflow" | "status" | "vers
   }
   if (filter.input !== undefined) {
     // Among what is shown: a search that reached the secrets would give them away, letter by letter.
-    conditions.push(
-      sql`regexp_replace(${wfRuns.input}::text, ${SECRET_VALUES}, ${`\\1"${MASK}"`}, 'gi')
-        ilike ${contains(filter.input)}`,
-    );
+    conditions.push(sql`${searchedInput(wfRuns.input)} ilike ${contains(filter.input)}`);
   }
   if (filter.step !== undefined) {
     conditions.push(
