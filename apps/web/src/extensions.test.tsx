@@ -1278,6 +1278,25 @@ describe("the marketplace", () => {
       );
   });
 
+  it("knows an extension installed under the former name of the repository as the listed one", async () => {
+    worker.use(
+      getListExtensionsMockHandler({
+        ...listed,
+        extensions: listed.extensions.map((each) => ({
+          ...each,
+          source: {
+            ...each.source,
+            repository: each.source.repository.replace("neithly-studio-", "nocode-platform-"),
+          },
+        })),
+      }),
+    );
+    const screen = await renderApp("/extensions");
+    const fastapi = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(fastapi.getByText("Version retirée", { exact: true })).toBeVisible();
+    await expect.element(fastapi.getByText("Non listée")).not.toBeInTheDocument();
+  });
+
   it("keeps the import from a repository when the marketplace does not answer", async () => {
     worker.use(http.get("*/marketplace", () => new HttpResponse(null, { status: 502 })));
     const screen = await renderApp("/extensions");

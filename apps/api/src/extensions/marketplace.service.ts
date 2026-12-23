@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { toolAccepts, toolEngine } from "@repo/extensions/extension";
-import { ExtensionStore, sameRepository } from "@repo/extensions/store";
-import { type MarketplaceItem, marketplaceVersionSchema } from "@repo/schemas";
+import { ExtensionStore } from "@repo/extensions/store";
+import { sameRepository, type MarketplaceItem, marketplaceVersionSchema } from "@repo/schemas";
 import { z } from "zod";
 
 import { type ApiEnv, ENV } from "#src/env";
