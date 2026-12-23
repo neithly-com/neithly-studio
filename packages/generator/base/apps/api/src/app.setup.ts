@@ -17,6 +17,7 @@ import { localCors } from "#src/admin/process/local";
 import { recordRequests } from "#src/admin/process/metrics";
 // piece:engine
 import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
+import { BodyErrorInterceptor, deferBodyErrors } from "#src/body-errors";
 // end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
 import { addErrorResponses } from "#src/error-responses";
@@ -78,6 +79,9 @@ export function configureApp(app: INestApplication) {
   app.enableCsrfProtection({});
   // end piece:!database
   // end piece:!engine
+  // After the middleware above, where Nest would put its own parsers.
+  deferBodyErrors(app);
+  app.useGlobalInterceptors(new BodyErrorInterceptor());
   return app;
 }
 
