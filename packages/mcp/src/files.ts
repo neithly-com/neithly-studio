@@ -134,6 +134,8 @@ export async function hiddenEffectsOf(
 
 /** How long a call that checks may take: under the 60 s a client gives it. */
 export const CHECK_WAIT_MS = 45_000;
+/** The wait of a commit or a merge for its checks: less than a call that only checks. */
+const GATE_WAIT_MS = 40_000;
 
 interface Job {
   id: string;
@@ -185,7 +187,10 @@ export async function gateOnChecks(
   branch: string,
   { drafts, doing }: { drafts: boolean; doing: string },
 ) {
-  const result = await checkDrafts(api, project, branch, { drafts, deadline: Date.now() + 40_000 });
+  const result = await checkDrafts(api, project, branch, {
+    drafts,
+    deadline: Date.now() + GATE_WAIT_MS,
+  });
   if (result.status === "failed" && result.step === "checks") {
     throw new ApiError(
       `Not ${doing}: the checks of ${branch} failed. Fix these errors, then call again (skipChecks: true goes on anyway). ${result.output ?? ""}`,

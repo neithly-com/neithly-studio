@@ -442,6 +442,12 @@ export class AppModule {}
       drafts: false,
     });
     expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(false);
+    const forced = await client.callTool({
+      name: "merge_branches",
+      arguments: { projectId: P, source: "feature/x", target: "main", skipChecks: true },
+    });
+    expect(forced.isError).not.toBe(true);
+    expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(true);
   });
 
   it("sees the clock behind a helper of another file, and runs the checks when asked", async () => {
