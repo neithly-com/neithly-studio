@@ -82,3 +82,15 @@ export const toolUpdateSchema = z.object({
 });
 
 export type ToolUpdate = z.output<typeof toolUpdateSchema>;
+
+export const TOOL_DISK_LEVELS = ["ok", "low", "full"] as const;
+
+export const toolDiskSchema = z.object({
+  /** `low` under 2 GB free, `full` under 500 MB; `ok` also when the disk could not be read. */
+  level: z.enum(TOOL_DISK_LEVELS),
+  /** Bytes the tool can still write on the disk of its data; null when it could not be read. */
+  free: z.number().int().nonnegative().nullable(),
+  total: z.number().int().nonnegative().nullable(),
+});
+
+export type ToolDisk = z.output<typeof toolDiskSchema>;

@@ -6,6 +6,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DesktopDownloadButton } from "#src/components/desktop-download";
+import { DiskCounter } from "#src/components/disk/disk-alert";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
 import { PageProjectStatus } from "#src/components/project-status";
@@ -131,7 +132,7 @@ export function PageHeader({
     // The accent of the environment, a line at its top: which one this is, at a glance.
     <header
       className={cn(
-        "sticky top-0 z-10 h-(--header-h) border-b bg-background pt-(--safe-top) [&_*]:scroll-mt-[calc(var(--header-h)*-1)]",
+        "sticky top-(--banner-h,0px) z-10 h-(--bar-h) border-b bg-background pt-(--safe-top) [&_*]:scroll-mt-[calc(var(--header-h)*-1)]",
         environment && accentOf(environment)?.stripe,
       )}
     >
@@ -241,6 +242,7 @@ export function PageHeader({
         )}
         <PageProjectStatus local={local} />
         <ReadOnlyMark />
+        <DiskCounter />
         {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
         {actions && (
           <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>

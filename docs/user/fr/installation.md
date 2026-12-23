@@ -143,6 +143,23 @@ tourner d'abord (étapes 1 à 3, puis [votre compte](accounts.md)).
 Local, le projet sur votre ordinateur, ne tourne que dans l'application (voir [Environnements](environments.md#local)). L'adresse est gardée sur votre machine. Un lien vers un autre site s'ouvre dans votre navigateur.
 L'application ne se met pas encore à jour seule : téléchargez le nouvel installeur après une version.
 
+## Quand le disque se remplit
+
+La console prévient quand le disque du serveur a moins de 2 Go libres : un repère dans la barre du
+haut. Sous 500 Mo, un bandeau le dit sur chaque page : l'outil risque de ne plus enregistrer, libérez
+de la place avant de continuer.
+
+Sur le serveur, `df -h` et `docker system df` montrent ce qui prend la place. Ce qui se supprime sans
+risque :
+
+- les images et les caches de construction que rien n'utilise : `docker image prune -a` et
+  `docker builder prune` ;
+- les anciennes copies du dossier `backups` de l'updater, en gardant la plus récente.
+
+Ne supprimez pas le volume `neithly-studio-data` : il contient tout ce que l'outil a. Ne lancez pas
+`docker system prune` pendant une mise à jour : il supprime la version précédente, gardée tant que la
+nouvelle n'est pas vérifiée. Puis `docker restart neithly-studio` si l'outil ne répond pas.
+
 ## Ce qui tourne dans le conteneur
 
 | Processus           | Utilisateur      | Rôle                                                              |

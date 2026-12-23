@@ -126,6 +126,10 @@ forms; this guide says how they look and respond.
 - The errors and warnings of the editor are never banners above a file: the header counts those of
   the branch (`ProblemsMenu`, `components/problems/`), and its dialog lists them by file, the open
   one first, each file folding, each line a way to the place, with its fix as a button.
+- A problem of the server (the disk almost full) is counted there in the editor, and elsewhere is a
+  mark in the top bar with the same dialog (`components/disk/`). Only a full disk, which loses what
+  is typed, is a banner on every page: it stays at the top, and `--header-h` counts its height, so
+  that nothing that fills the screen scrolls because of it.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
