@@ -140,6 +140,35 @@ describe("changeStart", () => {
     ).toHaveProperty("refused");
   });
 
+  it("takes the signed-in user off a workflow whose route goes", () => {
+    const made = createWorkflow(
+      {
+        folder: "apps/api/src/orders",
+        slug: "finish",
+        name: "Finish",
+        trigger: { type: "http", method: "POST", path: "/finish", access: "user" },
+      },
+      MODULE,
+      { ...CONTROLLER, text: undefined },
+      { keyed: true, users: true },
+    );
+    if (!("files" in made)) throw new Error(made.refused);
+    const find = (end: string) => made.files.find((file) => file.path.endsWith(end))!;
+    const result = change(
+      {
+        workflow: find(".workflow.ts"),
+        module: find(".module.ts"),
+        controller: find(".controller.ts").text,
+      },
+      CRON,
+    );
+    if (!("files" in result)) throw new Error(result.refused);
+    const [workflow, controller] = result.files.map((file) => file.text);
+    expect(workflow).toContain("implements WorkflowRun<Input> {");
+    expect(workflow).not.toContain("CurrentUser");
+    expect(controller).not.toContain("user.guard");
+  });
+
   it("refuses a schedule the engine of the project does not serve", () => {
     expect(change(created(HTTP), CRON, false)).toHaveProperty("refused");
   });

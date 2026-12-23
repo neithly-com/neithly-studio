@@ -63,4 +63,8 @@ Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son 
 
 ## Ce qui lance un workflow
 
-L'onglet **Réglages** le montre. Changez d'événement en en choisissant un autre. Pour tout autre départ (http, cron, table, discord), utilisez **Type de départ**.
+L'onglet **Réglages** le montre, sous **Lancé par** : **Requête HTTP**, **Événement** ou
+**Planifié**. Changez d'événement en en choisissant un autre, et d'horaire avec ses champs. Changer de
+sorte de départ réécrit l'entrée du workflow et ajoute sa route (`POST /<nom>`) ou la retire : on vous
+le demande d'abord quand une route ou une entrée se perd. Un départ écrit autrement se change dans la
+vue **Code**.

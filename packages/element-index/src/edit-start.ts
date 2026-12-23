@@ -17,6 +17,7 @@ import { declaredRoute } from "./edit-route-setting";
 import { linesOf, quoted, Refusal, refuse, removeLines, Writer } from "./edit-writer";
 import { settingOf, startingEvent } from "./read-file";
 import { methodOf } from "./route-access";
+import { takeCaller } from "./route-caller";
 import { say } from "./say";
 import { children, findAll, readsName, within } from "./syntax";
 
@@ -173,6 +174,9 @@ export function rewriteStart(writer: Writer, className: string, to: NewTrigger) 
       writer.change(declared!.statement.from, declared!.statement.from, "export ");
     }
   }
+
+  // Only a route has a signed-in user to give: the workflow no longer takes one.
+  if (to.type !== "http") takeCaller(writer, className, false);
 
   // A turn by a field of the input would name a field it no longer has.
   if (settingOf(source, object, "oneAtATime")?.name === "String") {
