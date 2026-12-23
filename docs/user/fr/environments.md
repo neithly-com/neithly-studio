@@ -9,44 +9,35 @@
 
 ## Local
 
-Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#the-desktop-application) uniquement : dans un navigateur, son environnement est grisé (son infobulle dit pourquoi), aucune pastille de la barre du haut n'en parle, et ses pages le disent. Dans l'application, une pastille de la barre du haut dit quand Local n'est pas relié.
+Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#the-desktop-application) uniquement ; dans un navigateur, son environnement est grisé. Dans l'application, une pastille de la barre du haut dit quand Local n'est pas relié.
 
-Dans l'application, ouvrez l'éditeur du projet : la première fois, elle demande le dossier du clone du projet sur votre ordinateur (clonez le remote, ou téléchargez le code, et choisissez ce dossier). Puis, sur le tableau de bord de Local, **Démarrer Local** : l'application lance `pnpm install` et `pnpm bootstrap` dans un clone neuf, démarre la base si le projet en a une (Docker doit tourner), puis `pnpm dev`, et relie la console avec la clé qu'elle trouve dans `apps/api/.env`. Rien n'est collé. L'état s'y affiche (préparation, en marche, échec, avec ce que les commandes ont écrit), **Arrêter Local** l'arrête, et quitter l'application aussi. Les conteneurs de la base restent actifs.
+1. Ouvrez l'éditeur du projet dans l'application. La première fois, choisissez le dossier de votre clone (clonez le remote, ou téléchargez le code).
+2. Sur le tableau de bord de Local, **Démarrer Local**.
 
-La console lit Local directement : ni la clé ni les données ne passent par le serveur de l'outil.
+L'application lance alors `pnpm install` et `pnpm bootstrap` dans un clone neuf, démarre la base si le projet en a une (Docker doit tourner), lance `pnpm dev` et relie la console avec la clé de `apps/api/.env`. Rien n'est collé.
 
-Local est votre propre machine. Chaque personne d'un projet relie son propre Local, avec sa propre
-clé gardée dans son navigateur : ce que l'une y fait ne touche pas les autres, et relier le vôtre ne
-change pas le leur. Modifiez le code dans l'outil, ou dans VS Code ou tout autre IDE sur votre
-clone : les deux travaillent sur les mêmes fichiers. Enregistrez et validez comme avec git, puis
-poussez votre branche ; l'outil montre ce que vous avez poussé sur le dépôt, comme tout autre
-changement.
+| À savoir            | Règle                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| État                | Préparation, en marche ou échec, avec ce que les commandes ont écrit                                     |
+| Arrêt               | **Arrêter Local**, ou quittez l'application. Les conteneurs de la base restent actifs                    |
+| Vie privée          | La console lit Local directement : ni la clé ni les données ne passent par le serveur de l'outil         |
+| Plusieurs personnes | Chacune lance son propre Local, avec sa propre clé                                                       |
+| Modifier le code    | Dans l'outil, VS Code ou tout IDE : les mêmes fichiers. Commitez avec git et poussez ; l'outil le montre |
 
 ## Dev
 
-L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. Sa
-page donne le commit déployé, l'état de chaque application et ses journaux. Quand un build échoue, le
-code précédent continue de tourner.
+L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. La page de Dev donne le commit déployé, l'état de chaque application et ses journaux.
 
-Quand un déploiement de Dev échoue, sa carte montre sous le message la ligne d'erreur de l'étape en
-échec, quand le journal en a une. **Voir le détail** ouvre le journal entier. Elle fait de même quand
-le commit que Dev fait tourner a échoué à ses vérifications.
+| À savoir              | Règle                                                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build en échec        | Le code précédent continue de tourner. La carte montre la ligne d'erreur ; **Voir le détail** ouvre le journal, aussi quand le commit qui tourne a échoué à ses vérifications |
+| Mémoire               | 1 Go par API au plus. Au-delà, l'API est relancée. Une étape qui remplit la mémoire trois fois de suite échoue                                                                |
+| Adresse               | Aucune : appelez-la avec le mode test de l'éditeur. **Documentation**, sur la page de l'API, montre ses routes                                                                |
+| Appels de l'extérieur | Déployez-la en [Staging](environments.md#staging-and-production)                                                                                                              |
+| Données               | Des données de test, que vous pouvez remettre à zéro                                                                                                                          |
+| Plusieurs personnes   | Un seul Dev par projet, partagé : ce que l'une déploie, les autres le voient. Pour essayer seul·e, utilisez votre Local                                                       |
 
 Dev continue de répondre avec le code d'avant un déploiement en échec. La vue d'ensemble du projet le dit en orange, **Déploiement en échec**, avec le commit qu'il fait tourner et celui qui a échoué, au lieu de « Répond ».
-
-Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
-la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
-
-Une API de Dev n’a pas d’adresse à elle : elle s’appelle depuis l’outil seulement, avec le mode test de
-l’éditeur. **Documentation**, sur la page de l’API, ouvre ses routes dans une page de l’outil, pour les
-personnes connectées. Pour qu’un autre programme ou un site appelle votre API, déployez-la en
-[Staging](environments.md#staging-and-production).
-
-Dev contient des données de test : le mode test peut les remettre à zéro.
-
-Un projet n'a qu'un seul Dev, partagé par toutes les personnes qui le modifient : le serveur fait
-tourner une copie du projet, pas une par personne. Ce que l'une déploie sur Dev, les autres le voient
-là. Pour essayer quelque chose seul·e, utilisez votre Local.
 
 ### Variables de Dev
 
@@ -83,35 +74,21 @@ tourner le nouveau code malgré tout.
 
 L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 
-1. Déployez la branche chez l'hébergeur de votre choix. Chaque API a besoin de son propre PostgreSQL
-   et de son Valkey, ou partage ceux du projet, et des variables de son `.env.example`. Sans le
-   Dockerfile du projet, réglez aussi `NODE_ENV=production` : cela ferme ce qui sert au développement.
-2. Donnez à toutes les API de l'environnement la même `ADMIN_API_KEY` : une valeur aléatoire de 32
-   caractères ou plus. `openssl rand -hex 32` en crée une. Gardez-la comme le mot de passe de la
-   base de données : qui l'a lit les données, et peut donner n'importe quel [rôle](access.md#roles).
-3. Dans l'outil, créez l'environnement, avec l'adresse de chaque application et cette clé. Les
-   connexions sont testées avant l'enregistrement.
+1. Déployez la branche chez l'hébergeur de votre choix. Chaque API a besoin de son propre PostgreSQL et de son Valkey (ou partage ceux du projet) et des variables de son `.env.example`. Sans le Dockerfile du projet, réglez aussi `NODE_ENV=production`, qui ferme ce qui sert au développement.
+2. Donnez à toutes les API de l'environnement la même `ADMIN_API_KEY` : une valeur aléatoire de 32 caractères ou plus (`openssl rand -hex 32`).
+3. Dans l'outil, créez l'environnement, avec l'adresse de chaque application et cette clé. Les connexions sont testées avant l'enregistrement.
 
-En production, la documentation d'une API (`/docs`, `/docs-json`, `/docs-yaml`) ne répond qu'à la clé
-admin ; tout autre appel apprend que la page n'existe pas. L'outil lit les routes de l'environnement
-avec cette clé. Pour l'ouvrir à tous, pour une API publique, posez `API_DOCS=on`. Une API générée avant
-cela répond encore à tout le monde, et l'outil la lit toujours.
+> Gardez la clé d'admin comme le mot de passe de la base de données : qui l'a lit les données, et peut donner n'importe quel [rôle](access.md#roles).
 
-Rien ne le déploie à votre place : quand sa branche avance, la page de surveillance de l'environnement
-dit que le commit qu'il fait tourner n'est pas encore la tête de la branche, et vous déployez de
-nouveau avec votre hébergeur. Dev est le seul à suivre sa branche tout seul.
+En production, la documentation d'une API (`/docs`, `/docs-json`, `/docs-yaml`) ne répond qu'à la clé admin ; tout autre appel apprend que la page n'existe pas. L'outil lit les routes de l'environnement avec cette clé. Pour l'ouvrir à tous, pour une API publique, posez `API_DOCS=on`. Une API générée avant cela répond encore à tout le monde, et l'outil la lit toujours.
 
-Marquez-le comme **protégé**. Sa branche passe en lecture seule dans l'éditeur, et chaque action sur
-ses runs vous demande de taper son nom, comme le retrait d'une application. Seul un administrateur
-retire la protection ou change la branche d'un environnement protégé. Lui seul change les adresses,
-la clé et les applications connectées de Production, ou retire du projet une application qu'elle
-déploie.
-
-Quand l'adresse d'une application est déjà celle d'un autre environnement, les réglages le disent :
-les deux liraient les mêmes données.
-
-Une clé ne part que vers l'adresse pour laquelle elle a été donnée : changez l'adresse, et l'outil
-redemande la clé.
+| À savoir                    | Règle                                                                                                                                                 |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Déploiement                 | Rien ne le fait à votre place. Quand la branche avance, la page de surveillance dit que le commit qui tourne n'est pas sa tête. Seul Dev la suit seul |
+| **Protégé**                 | Sa branche est en lecture seule dans l'éditeur. Agir sur ses runs, ou en retirer une application, demande de taper son nom                            |
+| Réservé aux administrateurs | Retirer la protection, changer la branche d'un environnement protégé, et tout ce que lit la Production (adresses, clé, applications)                  |
+| Deux fois la même adresse   | Les réglages le disent : les deux environnements liraient les mêmes données                                                                           |
+| Changer une adresse         | L'outil redemande la clé : une clé ne part que vers l'adresse pour laquelle elle a été donnée                                                         |
 
 ### Une application que l'outil n'atteint pas
 

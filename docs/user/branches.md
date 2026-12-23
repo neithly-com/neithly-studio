@@ -4,35 +4,25 @@ A project is one git repository. The tool keeps its own copy, with or without a 
 
 ## With or without a remote
 
-Without a remote, the code lives only in the tool: [back up its volume](updates.md#back-up),
-or download the code from **Project settings › Repository** (the branch of Dev, as a zip).
+Without a remote, the code lives only in the tool: [back up its volume](updates.md#back-up), or download the code from **Project settings › Repository** (the branch of Dev, as a zip).
 
-To link a remote, create an empty repository at your host, and a token that can read and push. Give
-both in the settings: the address in its field, the token once, in the dialog of **Give the token**.
-The address is `https`, without credentials: the token is encrypted and never shown again; the form
-says only that it is given. **Replace the token** opens the same dialog.
+To link a remote, create an empty repository at your host and a token that can read and push. Give both in the settings. The address is `https`, without credentials. The token is encrypted and never shown again; **Replace the token** gives another.
 
-On GitHub, a fine-grained token needs **Contents** in read and write. A project with a GitHub
-Actions file needs **Workflows** too: GitHub refuses a push of that file without it.
+| What you use          | The token needs                                                  |
+| --------------------- | ---------------------------------------------------------------- |
+| GitHub, fine-grained  | **Contents** in read and write                                   |
+| A GitHub Actions file | **Workflows** too: GitHub refuses a push of that file without it |
 
-A new project has no CI. With a GitHub or GitLab address, the box **Add a CI** adds the file that
-host runs at each push to main and each pull or merge request. The GitHub one asks the token for
-**Workflows** too; the GitLab one needs a runner that can start Docker.
+A new project has no CI. With a GitHub or GitLab address, **Add a CI** adds the file the host runs at each push to main and each pull or merge request. The GitLab one needs a runner that can start Docker. The GitLab file has not been tried on a real GitLab yet.
 
-**Unlink the repository** forgets the address and the token. The tool keeps the code and every
-branch, and changes nothing at the host; you can link an empty repository again later.
+| In the settings           | What it does                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Connection**            | Says whether the repository answers with the token. It checks reading only: the first push tells about push  |
+| **Unlink the repository** | Forgets the address and the token. The tool keeps the code and every branch, and changes nothing at the host |
 
-Once linked, **Connection** says whether the repository answers with the token: connected, the token
-refused (replace it), or the repository not answering. It is asked each time the tab opens, and again
-with the button beside it. It checks that the token reads the repository; a token that may read but
-not push passes it, and the first push says so.
+You can also start a project from an existing repository, made by the tool or written by hand with its [conventions](your-code.md#conventions).
 
-You can also start a project from an existing repository, made by the tool or written by hand with
-its [conventions](your-code.md#conventions).
-
-At the top of each page of a project, a badge says whether the execution server answers, and another
-whether a remote is linked. A click on the server's badge shows the default branch, the number of
-branches, the remote and when it was last read, with a link to the repository settings.
+At the top of each page of a project, badges say whether the execution server answers and whether a remote is linked.
 
 ## Branches
 

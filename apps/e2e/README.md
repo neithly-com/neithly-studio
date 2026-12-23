@@ -113,3 +113,17 @@ trace and a screenshot (`test-results/`), and the HTML report is in `playwright-
 - WebKit says `Viewport argument key "interactive-widget" not recognized` in its console: it ignores that setting of `index.html`.
 - Firefox sometimes fails to close a window its session manager has not recorded yet, under the load of the whole run: the test fails as
   it closes, after it passed.
+
+## The images of the documentation
+
+`docs-images/` takes the screenshots of `docs/user`, in each language, into
+`docs/user/images/`. With the tool running (API on 3000, console on 5173, an executor, `ffmpeg`)
+and `pnpm --filter @repo/mcp build` done, from this folder:
+
+```bash
+node docs-images/seed.ts      # once, on a tool with no account: the example account and project
+pnpm docs:images              # again each time the interface changes
+```
+
+`DOCS_WEB_URL` and `DOCS_API_URL` point at another tool, `DOCS_THEME=light` takes the light theme,
+`DOCS_IMAGES_DIR` writes somewhere else.

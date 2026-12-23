@@ -19,19 +19,16 @@ Le cookie de session est le seul, et l'outil en a besoin pour fonctionner.
 
 ## Ce que gardent les applications
 
-- **Vos tables** : ce que votre application écrit reste jusqu'à ce qu'elle, ou vous, le supprimiez.
-- **Runs et événements** : ce qu'un workflow a reçu et renvoyé est supprimé 90 jours après la fin du
-  run. `RUN_RETENTION_DAYS`, une variable de chaque API, change la durée ; `0` garde tout. Un run qui
-  n'est pas fini n'est jamais supprimé, ni un événement émis depuis le début du plus ancien d'entre
-  eux, ou depuis un run en échec encore gardé, qui peut être relancé. Les applications qui partagent une base doivent dire la même durée : la plus courte
-  l'emporte. Les statistiques de la console ne remontent pas plus loin.
-- **Problèmes des appels de routes** : la même durée. Ils gardent le statut et le message de l'erreur, qui peut citer ce
-  que l'appelant a envoyé.
-- **Clés d'idempotence** : la réponse d'un appel qui en envoie une est gardée 24 heures, pour la
-  rendre à nouveau. Une clé dont le run a été supprimé peut en lancer un nouveau.
-- **Comptes des extensions de connexion** : leurs lignes sont dans vos tables. Supprimez-en un depuis
-  la [page de la base de données](tables.md).
-- **Journaux** : ce que votre application y écrit, gardé selon les réglages de son hébergement.
+| Donnée                              | Durée                                               | À savoir                                                                                                      |
+| ----------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Vos tables                          | Jusqu'à ce que votre application, ou vous, l'efface |                                                                                                               |
+| Runs et événements                  | 90 jours après la fin du run                        | `RUN_RETENTION_DAYS`, une variable de chaque API, change la durée ; `0` garde tout                            |
+| Problèmes des appels de routes      | La même durée                                       | Ils gardent le statut et le message de l'erreur, qui peut citer ce que l'appelant a envoyé                    |
+| Clés d'idempotence                  | 24 heures                                           | La réponse de l'appel, pour la rendre à nouveau. Une clé dont le run a été supprimé peut en lancer un nouveau |
+| Comptes des extensions de connexion | Tant que leurs lignes existent                      | Supprimez-en un depuis la [page de la base de données](tables.md)                                             |
+| Journaux                            | Selon les réglages de l'hébergement                 |                                                                                                               |
+
+Un run qui n'est pas fini n'est jamais supprimé, ni un événement émis depuis le début du plus ancien d'entre eux, ou depuis un run en échec encore gardé (qui peut être relancé). Les applications qui partagent une base doivent régler la même durée : la plus courte l'emporte. Les statistiques de la console ne remontent pas plus loin.
 
 ## Où vont les données
 

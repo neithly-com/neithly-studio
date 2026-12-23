@@ -6,12 +6,14 @@ Une table peut être créée avant toute API ; la fenêtre dit alors que rien ne
 
 ## Les colonnes
 
-- **Ajouter une colonne** écrit un texte facultatif nommé `colonne_1` : renommez, retypez et contraignez-le dans sa ligne.
-- **Décrire une nouvelle colonne** ouvre un formulaire pour tout choisir d'abord.
-- Cochez **Une liste de valeurs** pour une liste de son type (sans valeur par défaut, et pas pour une relation).
-- Le crayon à côté d'une valeur par défaut la modifie : Entrée pour la garder.
-- Un champ texte a un **Format** (email, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux.
-- Le bouton livre donne à une table ou une colonne un nom affiché et une documentation, gardés en commentaires dans le code.
+| Vous voulez…                        | Faites ceci                                                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Ajouter une colonne vite            | **Ajouter une colonne** : un texte facultatif nommé `colonne_1`, à renommer et retyper dans sa ligne |
+| Tout choisir d'abord                | **Décrire une nouvelle colonne**                                                                     |
+| Limiter à une liste de valeurs      | Cochez **Une liste de valeurs** (sans valeur par défaut, pas pour une relation)                      |
+| Changer une valeur par défaut       | Le crayon à côté, puis Entrée                                                                        |
+| Vérifier un texte                   | Un **Format** (e-mail, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux              |
+| Documenter une table ou une colonne | Le bouton livre : un nom d'affichage et une documentation, gardés en commentaires dans le code       |
 
 ## Renommer ou changer une colonne
 

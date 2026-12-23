@@ -13,6 +13,7 @@ export const MIGRATION_WARNING_KINDS = [
   "type_change",
   "drop_column",
   "drop_table",
+  "drop_schema",
   "add_check",
   "add_unique",
 ] as const;
@@ -24,7 +25,7 @@ export interface MigrationWarning {
   /** The file of the migration, from the root of the repository. */
   path: string;
   table: string;
-  /** None for a table dropped, or a check added. */
+  /** None for a table or a schema dropped, or a check added. */
   column?: string;
   /** The name of the check or the unique constraint added. */
   constraint?: string;
@@ -41,6 +42,12 @@ const ALTER_COLUMN = new RegExp(
   "i",
 );
 const DROP_COLUMN = new RegExp(String.raw`^ALTER TABLE ${TABLE} DROP COLUMN ${NAME}`, "i");
+/**
+ * A whole schema: its tables go with it when CASCADE says so, and a push from Git can bring it
+ * (a `schema.ts` that stops exporting the workflow tables writes `DROP SCHEMA "wf"`). The name
+ * of the schema stands in the `table` of the warning.
+ */
+const DROP_SCHEMA = new RegExp(String.raw`^DROP SCHEMA (?:IF EXISTS )?${NAME}`, "i");
 const DROP_TABLE = new RegExp(String.raw`^DROP TABLE ${TABLE}`, "i");
 /** A check or a unique constraint added to a table already there: its rows may break it (J23). */
 const ADD_CHECK = new RegExp(String.raw`^ALTER TABLE ${TABLE} ADD CONSTRAINT ${NAME} CHECK\b`, "i");
@@ -98,6 +105,8 @@ function warningOf(
   if (dropped) return { kind: "drop_column", path, table: dropped[1]!, column: dropped[2]! };
   const gone = DROP_TABLE.exec(statement);
   if (gone) return { kind: "drop_table", path, table: gone[1]! };
+  const schema = DROP_SCHEMA.exec(statement);
+  if (schema) return { kind: "drop_schema", path, table: schema[1]! };
   const check = ADD_CHECK.exec(statement);
   if (check) return { kind: "add_check", path, table: check[1]!, constraint: check[2]! };
   const unique = ADD_UNIQUE.exec(statement);
@@ -147,6 +156,10 @@ const SAID: Record<MigrationWarningKind, (table: string, constraint?: string) =>
     "type changed, which fails when a value does not convert, and may round or cut the others",
   drop_column: () => "dropped, with its values",
   drop_table: () => "dropped, with its rows",
+  drop_schema: (schema) =>
+    schema === "wf"
+      ? "schema dropped, with all the tables of the workflow engine and their runs: the application no longer starts without them"
+      : "schema dropped, with all its tables and their rows",
   add_check: (table, constraint) =>
     `check "${constraint}" added, which fails when a row of "${table}" breaks it`,
   add_unique: (table) => `made unique, which fails when two rows of "${table}" share a value`,

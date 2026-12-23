@@ -200,6 +200,8 @@ export async function gateOnChecks(
   return {
     status: "not_verified",
     jobId: result.jobId,
+    /** Whether the job is still going: one that ended failed on a step before the checks is not. */
+    running: result.status !== "failed",
     reason:
       result.status === "failed"
         ? `The ${result.step ?? "job"} step failed before the checks could read the code: get_job ${result.jobId}`

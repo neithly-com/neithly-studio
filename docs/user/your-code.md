@@ -20,7 +20,7 @@ Docker and applies the migrations. Run it again at any time: it keeps what exist
 PostgreSQL uses port 5432 and Valkey 6379: run `pnpm infra:down` in one project before starting
 another.
 
-Each API serves its OpenAPI documentation at `/docs`.
+Each API serves its OpenAPI documentation at `/docs`; in production, only the admin key opens it ([environments](environments.md)).
 
 ## Where things are
 

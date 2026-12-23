@@ -18,13 +18,9 @@ application was stopped give one run, not one each.
 
 For long work started by a request, let the request emit an event, and respond at once.
 
-A workflow that runs in the request leaves no run, so the Workflows page counts its calls instead:
-its bars show them by the hour, with the failures, from an API of revision 22. The page of such a
-workflow draws them too, larger, with its calls and its failures of the last 24 hours. Its **Runs**
-tab lists its last calls refused or failed, with their cause ([Route calls](runs.md#route-calls)).
+A workflow that runs in the request leaves no run: the Workflows page counts its calls by the hour, with the failures, and its page lists the last calls refused or failed ([Route calls](runs.md#route-calls)).
 
-The page of a workflow shows its steps as the branch of the environment has them, read only: as a
-flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the editor** changes it.
+The page of a workflow shows its steps as the branch of the environment has them, read only: flowchart, stack or **Code**. **Open in the editor** changes it.
 
 ## Parts
 
@@ -60,17 +56,19 @@ changes, and an HTTP call with no address. A run that still goes round is cut at
 
 ### Calling a service
 
-The drawer of an **HTTP call** has two modes. **Project application** chooses the **Application** it
-reaches, then a **Route** among those the workflows of that application answer: the route gives the
-method, and a route with a parameter (`/invoices/:id`) asks its value. An application whose routes
-are not read, or **Write another path…**, asks the method and the **Path**. The address is read from the
-variable `APP_URL_<SLUG>`, which the tool gives to Dev and which you set where you host Staging and
-Production. A route deleted or changed since the call was written shows as written, without a warning:
-the call fails with a 404 when it runs. **External address** takes any address and a method, and
-checks nothing. A route
-of the other application that only applications may call also needs their secret, added in the code
-(`appsHeaders()`). **New attempt** says how many times the call is tried: only when the server is down
-or does not answer, never on a 404 or a 422.
+The drawer of an **HTTP call** has two modes.
+
+| Mode                    | You give                                                                                                                                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Project application** | The **Application**, then a **Route** among those its workflows answer: it gives the method, and asks the value of a parameter (`/invoices/:id`). Without the list, or with **Write another path…**, you give the method and the **Path** |
+| **External address**    | Any address and a method. Nothing is checked                                                                                                                                                                                              |
+
+| What to know                   | Rule                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Address of an application      | The variable `APP_URL_<SLUG>`: the tool gives it to Dev, you set it where you host Staging and Production |
+| Route deleted or changed since | The call shows as written, without a warning, and fails with a 404 when it runs                           |
+| Route for applications only    | Add their secret in the code (`appsHeaders()`)                                                            |
+| **New attempt**                | Only when the server is down or does not answer, never on a 404 or a 422                                  |
 
 ### Launching another workflow
 
@@ -86,19 +84,15 @@ workflow says when nothing is sent back to the caller, and returns the last resu
 
 ### Writing all or nothing
 
-**Transaction** is a block, as **Try** is: add it, then add steps in it. If one of them fails, nothing
-the block wrote or emitted is kept, and the failure goes up to the workflow, or to the **Try** around
-the block. To validate an invoice and close its site together, put both steps in one.
+**Transaction** is a block, as **Try** is. If one of its steps fails, nothing the block wrote or emitted is kept, and the failure goes up to the workflow, or to the **Try** around it. To validate an invoice and close its site together, put both steps in one.
 
-- The database waits while the block runs. So it holds no **Sleep**, no **Wait**, no **Launch a
-  workflow** and no other transaction: the menu does not offer them there, and the editor reports one
-  written in the code. To start something once the writes are kept, **Emit** an event in the block.
-- An HTTP call in it gets a warning, also one made by a step of a function or by a node of an extension:
-  undoing the block does not undo the call. Make it before or after.
-- It holds no **Undo** either: a step that fails already undoes the whole block.
-- A step in it is tried once, whatever its number of attempts.
-- In the code, do not change in it a variable declared outside: a run that resumes after the block
-  failed would not have the value. The editor warns about it; return the value from the block instead.
+| In a Transaction                                                | Rule                                                                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Sleep**, **Wait**, **Launch a workflow**, another Transaction | Not allowed: the database waits while the block runs. To start something once the writes are kept, **Emit** an event |
+| HTTP call                                                       | Warned: undoing the block does not undo the call. Make it before or after                                            |
+| **Undo**                                                        | Not allowed: a failing step already undoes the block                                                                 |
+| Attempts                                                        | A step is tried once, whatever its number of attempts                                                                |
+| Variables declared outside (in code)                            | Do not change them: a resumed run would not have the value. Return it from the block                                 |
 
 A step written with `transactional: true` works as before.
 
@@ -112,21 +106,17 @@ A step written with `transactional: true` works as before.
    make the step transactional when it only writes to your database.
 3. **Choose what to do on failure.** A step has a number of attempts and a delay that doubles each
    time. After the last one, the failure goes up to the workflow, unless the step says to continue.
-4. **Two requests at once.** A double click, a client that retries, or two people can start the
-   same workflow together. A client that sends the same `Idempotency-Key` header with a request gets
-   the answer of the first one and starts nothing again. If the server stops in the middle of the
-   first one, the next request with its key runs the workflow again: what a **Transaction** block
-   wrote is never written twice (the request is refused with 409 if the block had already kept its
-   writes; the same when it fails after the block kept them), but **outside of a Transaction, what was already done can be done twice**. For two people who change the same row, make
-   the write conditional (update the row only if it is still as the workflow read it). To add a row that depends on a
-   total, or that must not overlap another, such as a booking of an item for dates, put the steps in a
-   **Transaction** and start it with **Wait for its turn** on what the requests have in common (the
-   item). Requests for the same item go one after the other and the others do not wait; after 10
-   seconds a request is answered 409, which means « try again ». The Problems panel offers it in one
-   click (« Make the second one wait »). A row that must exist only once, such as one account per email,
-   takes a unique column. The Problems panel warns you when it recognises the case, and stops once
-   the step locks the row it depends on (`select … for update`), checks it again and then writes, all
-   in one transaction.
+4. **Two requests at once.** A double click, a retry or two people can start the same workflow together.
+
+| Case                                               | What to do                                                                                                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The same request sent twice                        | The client sends the same `Idempotency-Key` header: it gets the first answer, and nothing starts again                                                                                                     |
+| The server stops during the first one              | The next request with its key runs the workflow again. What a **Transaction** wrote is never written twice (409 if the block had already kept its writes); what was done **outside** one can be done twice |
+| Two people change the same row                     | Update the row only if it is still as the workflow read it                                                                                                                                                 |
+| A row that depends on a total, or must not overlap | A **Transaction** that starts with **Wait for its turn** on what the requests share (the item). Others do not wait; after 10 seconds, 409 means « try again »                                              |
+| A row that must exist once (an account per email)  | A unique column                                                                                                                                                                                            |
+
+The Problems panel warns you when it recognises such a case, and offers the fix (« Make the second one wait »). It stops once the step locks the row (`select … for update`), checks again and writes, all in one transaction.
 
 ## Change a route
 

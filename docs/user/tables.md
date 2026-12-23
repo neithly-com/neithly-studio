@@ -6,12 +6,14 @@ A table can be made before any API; the window then says that nothing reads it y
 
 ## Columns
 
-- **Add a column** writes an optional text named `column_1`: rename, retype and constrain it in its row.
-- **Describe a new column** opens a form to choose everything first.
-- Tick **A list of values** for a list of its type (no default value, and not for a relation).
-- The pencil beside a default edits it: press Enter to keep it.
-- A text field has a **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both.
-- The book button gives a table or a column a display name and documentation, kept as comments in the code.
+| You want to…                 | Do this                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| Add a column quickly         | **Add a column**: an optional text named `column_1`, to rename and retype in its row |
+| Choose everything first      | **Describe a new column**                                                            |
+| Limit to a list of values    | Tick **A list of values** (no default value, not for a relation)                     |
+| Change a default             | The pencil beside it, then Enter                                                     |
+| Check a text                 | A **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both         |
+| Document a table or a column | The book button: a display name and documentation, kept as comments in the code      |
 
 ## Rename or change a column
 

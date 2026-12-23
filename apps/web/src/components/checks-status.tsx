@@ -1122,6 +1122,9 @@ export const WARNING_TEXT: Record<
   type_change: () => i18n.t("checks:warnings.typeChange"),
   drop_column: () => i18n.t("checks:warnings.dropColumn"),
   drop_table: () => i18n.t("checks:warnings.dropTable"),
+  // The table of the warning is the schema's name, shown before this text.
+  drop_schema: (schema) =>
+    i18n.t(schema === "wf" ? "checks:warnings.dropWorkflowSchema" : "checks:warnings.dropSchema"),
   // A constraint of a column, written from its popover (J23).
   add_check: (table, constraint) => i18n.t("checks:warnings.addCheck", { table, constraint }),
   add_unique: (table) => i18n.t("checks:warnings.addUnique", { table }),

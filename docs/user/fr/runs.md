@@ -35,21 +35,16 @@ appels des dernières 24 heures par workflow : réussis, refusés, échoués, et
 | **Refusé** | Le workflow a dit non, avec un 4xx : un créneau déjà pris, un mauvais mot de passe. Rien n'est en panne |
 | **Échoué** | Quelque chose a cassé, avec un 5xx : une variable absente, une base qui ne répond pas                   |
 
-Un refus n'est jamais compté comme un échec : il a son propre compte, en ambre, sur le tableau de
-bord, dans les graphes et dans **Monitoring**, et il est laissé hors du taux d'échec. Les échecs que
-vous lisez partout sont ceux des runs et des appels ensemble : « 0 run · 2 appels » sous le compte dit
-lesquels.
+Un refus n'est jamais compté comme un échec : il a son propre compte, en ambre, sur le tableau de bord, dans les graphes et dans **Monitoring**, hors du taux d'échec. Les échecs affichés sont ceux des runs et des appels ensemble (« 0 run · 2 appels »).
 
-Choisissez un workflow pour lire, dans son onglet **Runs**, ses 20 derniers appels refusés ou échoués,
-avec leur cause. **Voir les logs** ouvre le journal de l'API sur les lignes de cette requête. Ce que
-l'appel a envoyé n'est pas gardé, car il peut contenir des données personnelles. Les refus ne chassent jamais un échec de cette liste. Une requête arrêtée
-avant que le workflow commence (une clé absente, un corps que son schéma refuse, pas de tour) compte
-aussi, pour le workflow de sa route. Les routes des modules, comme une connexion, ne sont pas des
-workflows : lisez-les dans **Monitoring** et les logs.
+| À savoir                                                                     | Règle                                                                                                                                             |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L'onglet **Runs** d'un workflow                                              | Ses 20 derniers appels refusés ou échoués, avec leur cause ; un refus ne chasse jamais un échec. **Voir les logs** ouvre les lignes de la requête |
+| Ce que l'appel a envoyé                                                      | Pas gardé : il peut contenir des données personnelles                                                                                             |
+| Requête arrêtée avant le workflow (clé absente, corps invalide, pas de tour) | Comptée, pour le workflow de sa route                                                                                                             |
+| Routes des modules (une connexion)                                           | Ce ne sont pas des workflows : lisez-les dans **Monitoring** et les logs                                                                          |
 
-Ces comptes demandent une API de révision 25 :
-[mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool). Avant elle, les refus
-sont comptés avec les échecs, dans les graphes seulement.
+Ces comptes demandent que le [code de l'outil soit à jour](branches.md#updating-the-code-of-the-tool) dans le projet. Avant cela, les refus sont comptés avec les échecs, dans les graphes seulement.
 
 ## Lire un run
 
@@ -102,8 +97,23 @@ journaux ; **Afficher les appels de la console** les montre à nouveau.
 
 ## La base de données
 
-**Base de données** s'ouvre sur une carte par table sous une recherche, qui montre sa ligne comme un objet : chaque colonne avec son type, `?` quand elle peut être vide, sa clé et la table vers laquelle elle pointe ; une carte ouvre les lignes de la table, et « Toutes les tables » ramène au choix d'une autre : la table ne se choisit pas dans une liste au-dessus de ses lignes. Une table qu'une extension a apportée porte une étiquette au nom de cette extension, sur sa carte, au-dessus de ses lignes et dans l'onglet MCD ; les autres sont celles du projet. Une colonne que le code marque privée (`privateColumn(…)`, voir Votre code) démarre masquée ; le panneau Colonnes la montre. Une date avec un fuseau horaire est affichée à l'heure des autres pages, et en UTC au survol. Les valeurs d'une énumération sont des puces. Choisir une valeur liée (une clé qui pointe vers une ligne) ouvre cette ligne dans un tiroir, en lecture seule, où ses propres valeurs liées ouvrent la suivante ; la flèche revient d'une ligne, et « Ouvrir la table » mène aux lignes de sa table. **Filtrer** fonctionne comme la condition d'un Si : les filtres (une colonne, une comparaison, une valeur) sont des blocs qu'on ajoute, glisse et retire, reliés par « et » ou « ou », dans des groupes qui s'imbriquent ; un filtre sans valeur ne demande rien aux lignes. Un projet plus ancien que la révision 24 doit être régénéré pour les groupes. Un tri et des filtres peuvent être gardés en **vue** de la table, sous un nom, et réappliqués d'un clic (gardée dans ce navigateur). Son onglet **Schéma** les dessine sur un canevas, qu'on peut agrandir et déplacer, et qui allume les relations de la table ou de la colonne sous le pointeur. Les lignes peuvent être ajoutées, changées et
-supprimées, une par une, ou importées ensemble depuis un fichier (CSV, TXT, JSON ou les `INSERT` d'un fichier SQL) ou depuis des cellules collées. La première ligne peut nommer les colonnes comme un tableur les écrit (`Catégorie` pour `categorie`) ; une valeur d'une liste de choix peut différer par la casse ou les accents ; un guillemet jamais fermé, une ligne avec un autre séparateur, une valeur manquante pour une colonne obligatoire et une valeur hors liste sont refusés dans l'aperçu, avec la ligne. Une valeur qui n'est pas un nombre dans une colonne de nombres est marquée dans l'aperçu, et rien n'est importé tant qu'elle n'est pas corrigée. Un zéro devant un nombre ne reste pas : `0612…` est ajouté comme `612…`, et l'aperçu le dit. Une ligne s'ouvre dans un panneau, en formulaire ou en JSON. Il n'y a pas d'annulation.
+**Base de données** s'ouvre sur une carte par table, avec une recherche. Une carte montre une ligne comme un objet : chaque colonne, son type, `?` quand elle peut être vide, sa clé et la table vers laquelle elle pointe. Son onglet **Schéma** dessine les tables sur un canevas et allume les relations sous le pointeur.
 
-Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#give-a-role-or-block-someone). Ailleurs, une API qui tourne en production
-n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on` dans son environnement.
+| Dans les lignes d'une table | Ce que cela fait                                                                                                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Étiquette d'extension       | Marque une table qu'une extension a apportée                                                                                     |
+| Colonne privée              | Démarre masquée (`privateColumn(…)`, voir les [colonnes privées](your-code.md#a-private-column)) ; le panneau Colonnes la montre |
+| Valeur liée                 | Ouvre cette ligne dans un tiroir, en lecture seule ; ses propres valeurs liées ouvrent la suivante                               |
+| **Filtrer**                 | Des filtres reliés par « et » ou « ou », en groupes qui s'imbriquent, comme la condition d'un Si                                 |
+| Vues                        | Un tri et des filtres gardés sous un nom, dans ce navigateur                                                                     |
+| Ajouter, changer, supprimer | Une ligne à la fois, en formulaire ou en JSON. **Il n'y a pas d'annulation**                                                     |
+| Importer                    | Un fichier (CSV, TXT, JSON, ou les `INSERT` d'un fichier SQL) ou des cellules collées                                            |
+
+Sur l'import :
+
+- La première ligne peut nommer les colonnes comme un tableur les écrit (`Catégorie` pour `categorie`) ; une valeur d'une liste peut différer par la casse ou les accents.
+- Un guillemet jamais fermé, une ligne avec un autre séparateur, une valeur obligatoire manquante ou hors liste sont refusés dans l'aperçu, avec la ligne.
+- Un texte dans une colonne de nombres est marqué dans l'aperçu, et rien n'est importé tant qu'il n'est pas corrigé.
+- Un zéro devant un nombre ne reste pas : `0612…` est ajouté comme `612…`.
+
+> Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#give-a-role-or-block-someone). Ailleurs, une API qui tourne en production n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on`.
