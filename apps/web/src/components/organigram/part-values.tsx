@@ -80,10 +80,10 @@ import {
 import {
   fitsType,
   holdsMoment,
-  valueFits,
   parameterValueType,
   type ValueType,
   hasOwnFields,
+  valueFits,
 } from "#src/components/organigram/value-types";
 import {
   type BuilderMode,

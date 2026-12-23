@@ -1232,7 +1232,8 @@ export function FilePane({
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
               : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
-                // the same schema, whichever name says it (H2).
+                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
+                // « New workflow » declares it, and no step or row is typed so.
                 name.whole || name.type === "Input"
                 ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
