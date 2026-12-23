@@ -63,6 +63,15 @@ export function columnValueType(column: TableColumn): ValueType | undefined {
   }
 }
 
+/**
+ * Whether a field of the input holds a day or a moment, which `new Date(…)` makes a Date: a `date`
+ * or a `datetime` text, or a Date itself (H2).
+ */
+export const holdsMoment = (value: ValueType) =>
+  !value.array &&
+  (value.type === "date" ||
+    (value.type === "text" && (value.format === "date" || value.format === "datetime")));
+
 /** A text of TypeScript written without an escape: `"paid"`, `'paid'`. */
 const LITERAL = /^\s*(?:"([^"\\n]*)"|'([^'\\n]*)')\s*$/;
 
@@ -103,6 +112,9 @@ function memberFits(member: string, wanted: string, array: boolean): boolean {
     return item !== undefined && memberFits(item.replace(/^\((.*)\)$/, "$1"), wanted, false);
   }
   if (member === wanted) return true;
+  // A Date is only a Date: the text of a `datetime` field is refused by Drizzle for a column in
+  // its mode "date", and the commit fails far from the field (H2).
+  if (wanted === "Date") return false;
   if (wanted === "string") return /^(?:"[^"]*"|'[^']*'|`[^`]*`)$/.test(member);
   if (wanted === "number") return /^-?\d+(?:\.\d+)?$/.test(member);
   return wanted === "boolean" && (member === "true" || member === "false");
@@ -110,7 +122,7 @@ function memberFits(member: string, wanted: string, array: boolean): boolean {
 
 /**
  * Whether a name of the type TypeScript gives it can be the value of a field expecting a text, a
- * number or a yes or no (#516, feedback p. 21): its type, a literal of it, or a union holding one
+ * number, a yes or no or a Date (#516, H2, feedback p. 21): its type, a literal of it, or a union holding one
  * (`string | null`). Any other type is another (`Order`, `Input`, a step's row): the reference
  * shows it greyed, after the others, and takes it all the same. A name whose type is not known
  * (`any`, none given), or a field with no such type, is never held back.
@@ -123,7 +135,9 @@ export function fitsType(hint: string | undefined, expected: ValueType | undefin
       ? "string"
       : expected.type === "number" || expected.type === "boolean"
         ? expected.type
-        : undefined;
+        : expected.type === "date"
+          ? "Date"
+          : undefined;
   if (!wanted || written === "any" || written === "unknown") return true;
   // The members of a union at its top: a `|` inside brackets or quotes belongs to a member.
   const members: string[] = [];

@@ -27,6 +27,8 @@ TypeScript needs the packages of the branch. When you open a branch that has non
 installs them by itself: the status bar says "Installing the branch…", and TypeScript starts as soon
 as it is done, without pressing anything. If the install fails, the bar says so, with **See the log**
 and **Try again**; it is not tried again by itself. Someone who can only read never starts an install.
+Until the branch is installed, or while a file you have not committed adds a package, an import of a
+package TypeScript cannot find is not counted as an error: the checks decide once the packages are there.
 The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened.
 
 ## Folders

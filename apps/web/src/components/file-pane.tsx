@@ -175,6 +175,7 @@ import {
   readOnlyReason,
 } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import { countable } from "#src/lib/editor/install-due";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
@@ -286,6 +287,7 @@ export function FilePane({
   onArrived,
   onOpen,
   onErrors,
+  installDue = false,
   onProblems,
 }: {
   project: Project;
@@ -307,6 +309,8 @@ export function FilePane({
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
+  /** An install is due: a module not found is not counted in the status bar (H1). */
+  installDue?: boolean | undefined;
   /** The problems of this file, for the list of the top bar; none once the pane is gone. */
   onProblems?: ((path: string, open: OpenProblems | undefined) => void) | undefined;
 }) {
@@ -1161,6 +1165,18 @@ export function FilePane({
           : [];
       }),
     );
+    const fieldValueTypes = Object.fromEntries(
+      input.map((field) => [
+        field.name,
+        {
+          type: field.type,
+          array: field.array,
+          values: field.values,
+          format: field.format,
+          optional: field.optional,
+        },
+      ]),
+    );
     // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
     const text = wordsOf("text");
     const userFields = { id: text, name: text, role: "Role" };
@@ -1208,7 +1224,7 @@ export function FilePane({
             name.origin === "user"
               ? { ...name, fieldTypes: userFields }
               : name.whole
-                ? { ...name, fieldTypes }
+                ? { ...name, fieldTypes, fieldValueTypes }
                 : withColumns(name),
           ),
       inputFields: started ? started.fields : input.map((field) => field.name),
@@ -2290,7 +2306,7 @@ export function FilePane({
                     onChange={onChange}
                     onCursor={setCursor}
                     onErrors={(found) => {
-                      setErrors(found.length);
+                      setErrors(countable(found, installDue).length);
                       onErrors?.(path, found);
                     }}
                     onReady={(ready) => {
