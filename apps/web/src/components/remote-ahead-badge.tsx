@@ -33,7 +33,7 @@ export function RemoteAheadBadge({ projectId, branch }: { projectId: string; bra
     query: { staleTime: REMOTE_STATE_MS, refetchInterval: REMOTE_STATE_MS, retry: false },
   });
   const ahead = state.data?.branches.find((item) => item.name === branch)?.ahead;
-  if (ahead === undefined) return null;
+  if (ahead === undefined || ahead === 0) return null;
   return (
     <WritersOnly>
       <Tooltip content={t("branch.onRemoteTip", { branch })}>

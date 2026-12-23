@@ -15,7 +15,12 @@ let fetched = 0;
 
 const checkedAt = "2026-12-23T12:00:00.000Z";
 const connected = (branches: RepositoryRemoteState["branches"]) => () =>
-  HttpResponse.json({ state: "connected", checkedAt, branches } satisfies RepositoryRemoteState);
+  HttpResponse.json({
+    state: "connected",
+    checkedAt,
+    branches,
+    kept: [],
+  } satisfies RepositoryRemoteState);
 
 const repository = {
   ...linkedRepository,
@@ -57,7 +62,7 @@ describe("the commits the remote has that the branch does not", () => {
   });
 
   it("shows their count to the right of the select of branch, and fetches them when pressed", async () => {
-    remoteState = connected([{ name: "main", ahead: 2 }]);
+    remoteState = connected([{ name: "main", ahead: 2, lost: 0 }]);
     const screen = await renderApp("/projects/boutique/editor");
 
     const badge = screen.getByRole("button", { name: "2 sur le distant" });
@@ -71,13 +76,14 @@ describe("the commits the remote has that the branch does not", () => {
   });
 
   it("says nothing of another branch, and nothing when the remote does not answer or is none", async () => {
-    remoteState = connected([{ name: "dev", ahead: 3 }]);
+    remoteState = connected([{ name: "dev", ahead: 3, lost: 0 }]);
     let screen = await renderApp("/projects/boutique/editor");
     await expect.element(screen.getByRole("button", { name: "Branche : main" })).toBeVisible();
     expect(screen.getByRole("button", { name: /sur le distant/ }).elements()).toEqual([]);
     await screen.unmount();
 
-    remoteState = () => HttpResponse.json({ state: "unreachable", checkedAt, branches: [] });
+    remoteState = () =>
+      HttpResponse.json({ state: "unreachable", checkedAt, branches: [], kept: [] });
     screen = await renderApp("/projects/boutique/editor");
     await expect.element(screen.getByRole("button", { name: "Branche : main" })).toBeVisible();
     expect(screen.getByRole("button", { name: /sur le distant/ }).elements()).toEqual([]);

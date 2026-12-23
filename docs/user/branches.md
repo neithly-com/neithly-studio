@@ -40,6 +40,8 @@ With a remote on GitHub or GitLab, **Project settings › Repository** also says
 
 When a remote is linked, the tool checks it (at most once a minute) and shows a badge, "N on remote", to the right of the branch selector when the remote has commits that the branch lacks, for example after a push from your computer. Press it to fetch them. The badge appears only to people who can write, and nothing moves until you press it. When the remote cannot be reached, no badge is shown.
 
+If someone rewrites the history of a branch at the host (a reset followed by a force-push), a fetch makes the tool's branch the same as the remote's. The commits the tool had on that branch and the remote no longer has are not deleted: the tool keeps them, out of the list of branches, so that they can be found again.
+
 ## Merging branches
 
 A branch is merged into another from the editor: see [Merge branches](commit.md#merge-branches). The tool has no merge requests; for a review, open a pull request at your host (GitHub, GitLab…).

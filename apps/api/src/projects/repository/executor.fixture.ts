@@ -1431,7 +1431,8 @@ export class FakeExecutor implements Public<ExecutorClient> {
         .filter(
           ([name, head]) => workspace.branches.has(name) && workspace.branches.get(name) !== head,
         )
-        .map(([name]) => ({ name, ahead: 1 })),
+        .map(([name]) => ({ name, ahead: 1, lost: 0 })),
+      kept: [],
     };
   }
 

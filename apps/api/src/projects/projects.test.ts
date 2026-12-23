@@ -4524,7 +4524,8 @@ describe("the repository of a project", () => {
       .expect(201);
     executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
     const { body } = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
-    expect(body.branches).toEqual([{ name: "main", ahead: 1 }]);
+    expect(body.branches).toEqual([{ name: "main", ahead: 1, lost: 0 }]);
+    expect(body.kept).toEqual([]);
     expect(executor.calls.findLast((call) => call.action === "remoteAhead")).toMatchObject({
       token: TOKEN,
     });

@@ -274,7 +274,27 @@ export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
 export const repositoryRemoteStateSchema = z.object({
   state: z.enum(["none", "connected", "unreachable"]),
   checkedAt: datetime,
-  branches: z.array(z.object({ name: z.string(), ahead: z.number().int().positive() })),
+  /**
+   * `ahead`: the commits of the remote the branch lacks. `lost`: the commits of the branch the
+   * remote lacks, which a fetch would drop (its history was rewritten): the tool keeps them (`kept`)
+   * but says so before.
+   */
+  branches: z.array(
+    z.object({
+      name: z.string(),
+      ahead: z.number().int().nonnegative(),
+      lost: z.number().int().nonnegative(),
+    }),
+  ),
+  /** The histories a fetch replaced and kept, newest first: commits no branch has any more. */
+  kept: z.array(
+    z.object({
+      branch: z.string(),
+      head: z.string(),
+      commits: z.number().int().nonnegative(),
+      keptAt: datetime,
+    }),
+  ),
 });
 
 export type RepositoryRemoteState = z.infer<typeof repositoryRemoteStateSchema>;

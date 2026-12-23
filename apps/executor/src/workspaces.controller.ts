@@ -66,7 +66,10 @@ export class WorkspaceErrors implements ExceptionFilter {
       return problem(503, error.message, { code: "dev_unavailable" });
     }
     if (error instanceof RemoteFailure)
-      return problem(502, error.message, { reason: error.reason });
+      return problem(502, error.message, {
+        reason: error.reason,
+        ...(error.said ? { said: error.said } : {}),
+      });
     if (error instanceof CommandError && error.reason === "timeout")
       return problem(504, error.message);
     this.logger.error(error);

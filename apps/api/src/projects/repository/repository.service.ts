@@ -849,16 +849,16 @@ export class RepositoryService {
   async remoteState(projectId: string): Promise<RepositoryRemoteState> {
     const row = await this.existing(projectId);
     const checkedAt = new Date().toISOString();
-    if (row.remoteUrl === null) return { state: "none", checkedAt, branches: [] };
+    if (row.remoteUrl === null) return { state: "none", checkedAt, branches: [], kept: [] };
     const kept = this.remoteStates.get(projectId);
     if (kept && Date.now() - kept.at < REMOTE_STATE_MS) return kept.state;
     let state: RepositoryRemoteState;
     try {
-      const { branches } = await this.executor.remoteAhead(projectId, this.token(row));
-      state = { state: "connected", checkedAt, branches };
+      const { branches, kept } = await this.executor.remoteAhead(projectId, this.token(row));
+      state = { state: "connected", checkedAt, branches, kept };
     } catch (error) {
       if (!(error instanceof ExecutorError)) throw error;
-      state = { state: "unreachable", checkedAt, branches: [] };
+      state = { state: "unreachable", checkedAt, branches: [], kept: [] };
     }
     this.remoteStates.set(projectId, { at: Date.now(), state });
     return state;

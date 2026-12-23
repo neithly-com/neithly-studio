@@ -3186,7 +3186,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if ((await repository.remoteUrl()) === null) {
       throw new Conflict("This project has no remote repository", "no_remote");
     }
-    return { branches: await repository.remoteAhead(this.auth(token)) };
+    const branches = await repository.remoteAhead(this.auth(token));
+    return { branches, kept: await repository.rewritten() };
   }
 
   /**
