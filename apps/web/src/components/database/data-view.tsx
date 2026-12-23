@@ -79,6 +79,7 @@ import {
 import { type EnvironmentPlace, projectEditorLink } from "#src/lib/links";
 import { useCanWrite } from "#src/lib/rights";
 import { failureOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** The rows of a page: as many as the admin API gives unasked. */
@@ -98,8 +99,10 @@ export interface DataSearch {
 const TIME = /^(timestamp|date|time)/;
 
 /** The width a column starts at, by what its type writes. */
-function typeWidth(type: string) {
-  if (type === "uuid") return 300;
+function typeWidth(type: string, phone: boolean) {
+  // A uuid of 36 characters took a whole phone and pushed the name and the e-mail out of the
+  // frame (S2, campaign 3): short there, its full value in the title of the cell.
+  if (type === "uuid") return phone ? 120 : 300;
   if (TIME.test(type)) return 220;
   if (/^(integer|smallint|bigint|real|double|numeric|boolean)/.test(type)) return 110;
   if (/^jsonb?$/.test(type)) return 260;
@@ -112,10 +115,10 @@ function typeWidth(type: string) {
  * character of the monospace font of 12 px is 7.2 px wide; the padding, the gap and the button
  * take 64.
  */
-function widthOf(column: AdminTablesTablesItemColumnsItem) {
+function widthOf(column: AdminTablesTablesItemColumnsItem, phone: boolean) {
   return Math.min(
     MAX_WIDTH,
-    Math.max(typeWidth(column.type), Math.ceil(column.name.length * 7.3) + 64),
+    Math.max(typeWidth(column.type, phone), Math.ceil(column.name.length * 7.3) + 64),
   );
 }
 
@@ -328,12 +331,13 @@ function TableRows({
   );
   const closeRelated = useCallback(() => setRelated([]), []);
 
+  const phone = usePhone();
   const columns = useMemo(
     () =>
       table.columns.map((column) =>
         helper.accessor((row) => row[column.name], {
           id: column.name,
-          size: widthOf(column),
+          size: widthOf(column, phone),
           meta: { label: column.name },
           cell: (info) => {
             const text = cellText(info.getValue());
@@ -376,7 +380,7 @@ function TableRows({
           },
         }),
       ),
-    [table, relations, pointed, showRelated],
+    [table, relations, pointed, showRelated, phone],
   );
   // The columns its code marks private (revision 23) start hidden; the panel of the columns shows
   // them, and a layout once saved keeps the choice.

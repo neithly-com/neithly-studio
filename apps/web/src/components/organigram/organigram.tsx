@@ -153,7 +153,7 @@ function EmptyAdd({
         onClick={(click) => place.open(click.currentTarget)}
         className="inline-flex h-[34px] w-max items-center gap-1.5 rounded-[10px] border border-dashed border-primary/60 px-3 text-xs whitespace-nowrap text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       >
-        <Plus aria-hidden className="size-3.5" /> {text}
+        <Plus aria-hidden className="size-3.5 flex-none" /> {text}
       </button>
     </Tooltip>
   );
@@ -422,11 +422,11 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
               )}
             >
               {unfolded ? (
-                <ChevronDown aria-hidden className="size-3" />
+                <ChevronDown aria-hidden className="size-3 flex-none" />
               ) : (
-                <ChevronRight aria-hidden className="size-3" />
+                <ChevronRight aria-hidden className="size-3 flex-none" />
               )}
-              <Undo2 aria-hidden className="size-3" />
+              <Undo2 aria-hidden className="size-3 flex-none" />
               <Trans
                 t={t}
                 i18nKey="undo.of"
@@ -679,7 +679,7 @@ function Part({
           tone === "danger" ? "text-destructive" : "text-muted-foreground",
         )}
       >
-        <Icon aria-hidden className="size-[13px]" />
+        <Icon aria-hidden className="size-[13px] flex-none" />
         {label}
       </span>
       {children}
@@ -1280,7 +1280,7 @@ export function Organigram({
             title={end.title}
             className={cn(PILL, "border-node-border bg-card text-muted-foreground")}
           >
-            <Flag aria-hidden className="size-3.5" />
+            <Flag aria-hidden className="size-3.5 flex-none" />
             {end.text}
           </CutText>
           {workflow.emptyAnswer?.give !== undefined && onGiveBack && (

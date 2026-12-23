@@ -770,6 +770,51 @@ describe("the API keys", () => {
       readOnly: boolean;
     };
 
+  // D4 (campaign 3): a link that opens an account and a key that works with no password left no
+  // line in the activity.
+  it("leaves a line for each link, account and key made or ended, never a secret", async () => {
+    const link = (
+      await api().post("/invitations").set("Cookie", admin).send({ role: "admin" }).expect(201)
+    ).body as { id: string; token: string };
+    await api()
+      .post("/session/invitations")
+      .send({
+        token: link.token,
+        name: "Grace",
+        email: "grace@example.com",
+        password: "a new password",
+      })
+      .expect(201);
+    const other = (
+      await api().post("/invitations").set("Cookie", admin).send({ role: "reader" }).expect(201)
+    ).body as { id: string };
+    await api().delete(`/invitations/${other.id}`).set("Cookie", admin).expect(204);
+    const made = await makeKey(admin, { name: "Assistant" });
+    await api().delete(`/account/api-keys/${made.id}`).set("Cookie", admin).expect(204);
+
+    const { body } = await api().get("/people-security-log").set("Cookie", admin).expect(200);
+    const lines = (
+      body.events as { kind: string; detail: string | null; actorName: string | null }[]
+    )
+      .filter(({ kind }) => /^(invitation|account_created|api_key)/.test(kind))
+      .map(({ kind, detail }) => [kind, detail]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        ["invitation_created", "admin"],
+        ["invitation_created", "reader"],
+        ["account_created", "admin"],
+        ["invitation_revoked", "reader"],
+        ["api_key_created", "Assistant"],
+        ["api_key_deleted", "Assistant"],
+      ]),
+    );
+    expect(
+      body.events.find((event: { kind: string }) => event.kind === "account_created"),
+    ).toMatchObject({ actorName: "admin" });
+    expect(JSON.stringify(body)).not.toContain(made.key);
+    expect(JSON.stringify(body)).not.toContain(link.token);
+  });
+
   it("makes a key, shows its text once, and lists it without it", async () => {
     const made = await makeKey(admin);
     expect(made.key).toMatch(/^nsk_[A-Za-z0-9_-]{43}$/);

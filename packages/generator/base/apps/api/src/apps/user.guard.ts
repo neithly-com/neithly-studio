@@ -177,7 +177,14 @@ export class UserGuard implements CanActivate {
       context.getClass(),
     ]);
     if (roles && (caller.role === null || !roles.includes(caller.role))) {
-      throw new ForbiddenException("This account does not have the role this route needs");
+      // Said so that the person knows what to ask for, and of whom (D6, campaign 3): a role is
+      // given by an administrator of the application, and is none until then.
+      const needs = `needs the role ${roles.join(" or ")}`;
+      throw new ForbiddenException(
+        caller.role === null
+          ? `This account has no role yet and this route ${needs}: ask an administrator of the application to give it one`
+          : `This account has the role ${String(caller.role)}, and this route ${needs}`,
+      );
     }
     request.currentUser = caller;
     return true;

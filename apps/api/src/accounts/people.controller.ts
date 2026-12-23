@@ -215,8 +215,9 @@ export class PeopleController {
   @ApiNotFoundResponse({ description: "No such invitation" })
   async revokeInvitation(
     @Param({ schema: invitationParams }) { invitationId }: z.output<typeof invitationParams>,
+    @Req() request: SignedInRequest,
   ) {
-    await this.people.revoke(invitationId);
+    await this.people.revoke(invitationId, request.account!);
   }
 
   /** What the page of an invitation shows: open, as its owner has no account yet. */
