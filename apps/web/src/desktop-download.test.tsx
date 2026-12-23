@@ -31,7 +31,7 @@ describe("the system of a browser", () => {
 
   it("links an installer that never changes name, whatever the version", () => {
     expect(installerUrl("windows")).toBe(
-      "https://github.com/neithly-com/nocode-platform/releases/latest/download/neithly-studio-windows.exe",
+      "https://github.com/neithly-com/neithly-studio/releases/latest/download/neithly-studio-windows.exe",
     );
   });
 });
@@ -39,20 +39,20 @@ describe("the system of a browser", () => {
 describe("the release of a channel", () => {
   it("is the last release for main, and for a branch with no installers", () => {
     expect(releaseUrl("main")).toBe(
-      "https://github.com/neithly-com/nocode-platform/releases/latest",
+      "https://github.com/neithly-com/neithly-studio/releases/latest",
     );
     expect(releaseUrl("feature/x")).toBe(releaseUrl("main"));
     expect(releaseApiUrl("main")).toBe(
-      "https://api.github.com/repos/neithly-com/nocode-platform/releases/latest",
+      "https://api.github.com/repos/neithly-com/neithly-studio/releases/latest",
     );
   });
 
   it("is the rolling pre-release of its own branch for dev and staging", () => {
     expect(installerUrl("windows", "staging")).toBe(
-      "https://github.com/neithly-com/nocode-platform/releases/download/desktop-staging/neithly-studio-windows.exe",
+      "https://github.com/neithly-com/neithly-studio/releases/download/desktop-staging/neithly-studio-windows.exe",
     );
     expect(releaseUrl("dev")).toBe(
-      "https://github.com/neithly-com/nocode-platform/releases/tag/desktop-dev",
+      "https://github.com/neithly-com/neithly-studio/releases/tag/desktop-dev",
     );
     expect(releaseApiUrl("staging")).toContain("/releases/tags/desktop-staging");
   });
@@ -84,7 +84,7 @@ describe("the desktop application, in the settings", () => {
     delete (window as { desktop?: unknown }).desktop;
     const OLD_file = "nocode-windows.exe";
     worker.use(
-      http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+      http.get("https://api.github.com/repos/neithly-com/neithly-studio/releases/*", () =>
         HttpResponse.json({ assets: [{ name: OLD_file }] }),
       ),
     );
@@ -97,7 +97,7 @@ describe("the desktop application, in the settings", () => {
   it("says so, instead of a link that fails, when nothing is published", async () => {
     delete (window as { desktop?: unknown }).desktop;
     worker.use(
-      http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+      http.get("https://api.github.com/repos/neithly-com/neithly-studio/releases/*", () =>
         HttpResponse.json({ message: "Not Found" }, { status: 404 }),
       ),
     );
@@ -164,7 +164,7 @@ describe("the desktop application, in the header of a browser (R10)", () => {
     delete (window as { desktop?: unknown }).desktop;
     let asked = 0;
     worker.use(
-      http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () => {
+      http.get("https://api.github.com/repos/neithly-com/neithly-studio/releases/*", () => {
         asked += 1;
         return HttpResponse.json({ message: "rate limit" }, { status: 403 });
       }),

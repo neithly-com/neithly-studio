@@ -37,7 +37,7 @@ jobs:
     # A repository made from the template moves nothing. The merge queue makes a branch for each
     # group it tests: none is for an issue, and their runs would hold back the others.
     if: >-
-      contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository) &&
+      github.repository == 'neithly-com/neithly-studio' &&
       !(github.event_name == 'create' && startsWith(github.event.ref, 'gh-readonly-queue/'))
     runs-on: ubuntu-latest
     timeout-minutes: 10

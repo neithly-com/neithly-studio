@@ -58,8 +58,8 @@ Which event starts which workflow, drawn by the tool from the ones that run.
 You need Docker. The image holds everything, its database included:
 
 ```bash
-git clone https://github.com/neithly-com/nocode-platform.git
-cd nocode-platform
+git clone https://github.com/neithly-com/neithly-studio.git
+cd neithly-studio
 docker build -t neithly-studio .
 docker run -d --name neithly-studio --restart unless-stopped \
   -p 127.0.0.1:8080:80 -v neithly-studio-data:/data neithly-studio
@@ -82,7 +82,7 @@ backups, follow the [installation guide](docs/user/installation.md).
 ## Community
 
 Questions, ideas and bug reports are welcome on the [Discord server](https://discord.gg/fVkY9T5tPs).
-You can also open an [issue](https://github.com/neithly-com/nocode-platform/issues). Never post a
+You can also open an [issue](https://github.com/neithly-com/neithly-studio/issues). Never post a
 password, a token or an API key there.
 
 ## Status

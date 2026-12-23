@@ -103,7 +103,7 @@ function install(project: Record<string, string>, more: Partial<InstallInput> = 
     settings: { registration: true },
     apps: [{ folder: "api", kind: "nestjs" }],
     source: {
-      repository: "neithly-com/nocode-platform-extensions",
+      repository: "neithly-com/neithly-studio-extensions",
       folder: "modules/basic-auth",
       commit: "c".repeat(40),
     },

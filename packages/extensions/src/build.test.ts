@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type BuildDefinition, buildPlans, planCombinations } from "./build";
 import { planSchema } from "./plan";
 
-/** The sources of Basic Auth, as far as the plans read them (neithly-com/nocode-platform-extensions). */
+/** The sources of Basic Auth, as far as the plans read them (neithly-com/neithly-studio-extensions). */
 const BASIC_AUTH: Record<string, string> = {
   "extension.ts": "export default defineExtension({});\n",
   "extension.json": "{}\n",

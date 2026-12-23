@@ -19,7 +19,7 @@ concurrency:
 jobs:
   release:
     # A repository made from the template makes its own releases.
-    if: contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository) && github.event.pull_request.merged
+    if: github.repository == 'neithly-com/neithly-studio' && github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

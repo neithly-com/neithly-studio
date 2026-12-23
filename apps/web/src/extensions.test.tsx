@@ -35,7 +35,7 @@ const fastapi: ExtensionItem = {
   type: "app-kind",
   tier: "official",
   source: {
-    repository: "neithly-com/nocode-platform-extensions",
+    repository: "neithly-com/neithly-studio-extensions",
     folder: "fastapi",
     ref: "v1.1.0",
     commit: "b".repeat(40),
@@ -183,7 +183,7 @@ const market: Marketplace = {
       categories: ["auth"],
       license: "MIT",
       homepage: null,
-      repository: "neithly-com/nocode-platform-extensions",
+      repository: "neithly-com/neithly-studio-extensions",
       path: "modules/basic-auth",
       icon: null,
       badges: ["official", "verified"],
@@ -203,7 +203,7 @@ const market: Marketplace = {
       categories: [],
       license: "MIT",
       homepage: null,
-      repository: "neithly-com/nocode-platform-extensions",
+      repository: "neithly-com/neithly-studio-extensions",
       path: "fastapi",
       icon: null,
       badges: ["official"],
@@ -242,7 +242,7 @@ describe("the extensions page", () => {
     await expect.element(card.getByText("Officielle", { exact: true })).toBeVisible();
     await expect.element(card.getByText("1 application", { exact: true })).toBeVisible();
     await expect.element(card.getByText("1.1.0", { exact: true })).toBeVisible();
-    await expect.element(card.getByText("neithly-com/nocode-platform-extensions")).toBeVisible();
+    await expect.element(card.getByText("neithly-com/neithly-studio-extensions")).toBeVisible();
     const other = screen.getByRole("listitem").filter({ hasText: "Django" });
     await expect.element(other.getByText("someone/extensions")).toBeVisible();
   });
@@ -252,7 +252,7 @@ describe("the extensions page", () => {
     worker.use(getListExtensionsMockHandler({ extensions: [], unread: 0 }));
     const screen = await renderApp("/extensions");
 
-    await expect.element(screen.getByText(/neithly-com\/nocode-platform-extensions/)).toBeVisible();
+    await expect.element(screen.getByText(/neithly-com\/neithly-studio-extensions/)).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
     await expect
       .element(screen.getByRole("heading", { name: "Aucune extension installée" }))
@@ -1242,7 +1242,7 @@ describe("the marketplace", () => {
     await expect.poll(() => installed.length).toBe(1);
     expect(installed).toEqual([
       {
-        repository: "neithly-com/nocode-platform-extensions",
+        repository: "neithly-com/neithly-studio-extensions",
         folder: "modules/basic-auth",
         ref: "v1.3.0",
       },

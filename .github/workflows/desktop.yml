@@ -37,7 +37,7 @@ concurrency:
 jobs:
   installers:
     # A repository made from the template does not publish this one.
-    if: contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository)
+    if: github.repository == 'neithly-com/neithly-studio'
     strategy:
       fail-fast: false
       matrix:
@@ -124,7 +124,7 @@ jobs:
   # a system failed to build: the previous installers stay.
   branch:
     needs: installers
-    if: (github.event_name == 'push' || github.ref == 'refs/heads/staging') && contains(fromJSON('["neithly-com/nocode-platform", "neithly-com/neithly-studio"]'), github.repository)
+    if: (github.event_name == 'push' || github.ref == 'refs/heads/staging') && github.repository == 'neithly-com/neithly-studio'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

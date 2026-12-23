@@ -6,8 +6,8 @@ import { byVersion, type Fetch } from "#src/extensions/github";
 import { unfolded } from "#src/tool/release-notes";
 
 /** The repository the tool is released from, and the image it publishes (ADR 0040). */
-export const TOOL_REPOSITORY = "neithly-com/nocode-platform";
-export const TOOL_IMAGE = "ghcr.io/neithly-com/nocode-platform";
+export const TOOL_REPOSITORY = "neithly-com/neithly-studio";
+export const TOOL_IMAGE = "ghcr.io/neithly-com/neithly-studio";
 
 /** What reaches GitHub, and the clock: the tests give their own. */
 export const TOOL_FETCH = Symbol("TOOL_FETCH");

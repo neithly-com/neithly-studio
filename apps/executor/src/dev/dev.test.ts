@@ -758,7 +758,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     await writeFile(
       join(folder, ".source.json"),
       JSON.stringify({
-        repository: "neithly-com/nocode-platform-extensions",
+        repository: "neithly-com/neithly-studio-extensions",
         folder: "modules/basic-auth",
         ref: "main",
         commit: "a".repeat(40),
