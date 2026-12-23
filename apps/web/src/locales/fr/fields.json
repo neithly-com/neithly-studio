@@ -272,6 +272,6 @@
     "notWithList": "pas avec une liste",
     "notWithUnique": "pas avec Unique",
     "label": "Options",
-    "privateHint": "La console la masque par défaut ; le panneau Colonnes la montre. L'API n'en retient rien."
+    "privateHint": "La console la masque par défaut ; le panneau Colonnes la montre. Un lecteur de l'outil n'en reçoit rien."
   }
 }

@@ -48,7 +48,7 @@ password_hash: privateColumn(text().notNull()),
 ```
 
 La page Base de données la masque par défaut ; le panneau Colonnes la montre, et le choix est gardé
-dans le navigateur. C'est un réglage d'affichage, pas une protection : la colonne reste lue, écrite
+dans le navigateur. Un lecteur de l'outil n'en reçoit jamais le contenu. Pour les autres, et pour vos propres routes, c'est un réglage d'affichage, pas une protection : la colonne reste lue, écrite
 et exportée comme les autres (une route de l'API décide qui la voit). Dans la vue formulaire d'une
 table, chaque colonne propose l'étiquette **Privée** parmi ses **Options** (le « + »), qui écrit ou
 retire le `privateColumn(…)` à votre place.
