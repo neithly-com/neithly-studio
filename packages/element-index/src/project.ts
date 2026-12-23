@@ -172,6 +172,18 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   const workflows = elements.filter(
     (element): element is IndexedWorkflow => element.kind === "workflow",
   );
+  // Who may call the route of each HTTP workflow: the controller that runs its class says it.
+  const accessOfClass = new Map(
+    read.flatMap((file) =>
+      (file.routes ?? []).flatMap((route) =>
+        route.runs === undefined ? [] : [[route.runs, route.access] as const],
+      ),
+    ),
+  );
+  for (const workflow of workflows) {
+    const access = workflow.declaredAs ? accessOfClass.get(workflow.declaredAs) : undefined;
+    if (workflow.trigger.type === "http" && access !== undefined) workflow.access = access;
+  }
   const events = elements.filter((element): element is IndexedEvent => element.kind === "event");
 
   // Triggers: `orderCreatedEvent.name` becomes the name of that event.
