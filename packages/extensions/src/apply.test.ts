@@ -212,6 +212,14 @@ describe("installing a module", () => {
     ]);
   });
 
+  it("records in the lock the secret columns its manifest names, for the tool to withhold", () => {
+    const secretColumns = { "src/users.table.ts": ["passwordHash"] };
+    const extension = extensionSchema.parse({ ...basicAuth, secretColumns });
+    const locked = readLock(applied(PROJECT, install(PROJECT, { extension }).changes)[LOCK_FILE])
+      .extensions["neithly-com--basic-auth"]!;
+    expect(locked.secretColumns).toEqual(secretColumns);
+  });
+
   it("moves a variable left at its default to the default of the new version, not one typed over", () => {
     const first = applied(PROJECT, install(PROJECT).changes);
     const newer = plan(true);

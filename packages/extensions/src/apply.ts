@@ -594,6 +594,7 @@ export function planInstall(input: InstallInput): InstallResult {
         ...(generate === undefined ? {} : { generate }),
       };
     }),
+    ...(extension.secretColumns ? { secretColumns: extension.secretColumns } : {}),
     routes,
     providers: plan.operations.flatMap((each) =>
       each.op === "provider" ? [{ kind: each.kind, name: each.name, file: each.file }] : [],

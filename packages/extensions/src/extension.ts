@@ -210,6 +210,14 @@ const common = {
   /** The kinds of application it can be added to; the others are greyed out. */
   targets: z.array(z.string().regex(ID)).optional(),
   settings: z.record(z.string().regex(/^[a-z][A-Za-z0-9]*$/), settingSchema).optional(),
+  /**
+   * The columns of its tables that hold a secret (a password hash), by the file of the table in
+   * its package and the key of each column in the code. The tool gives them to nobody, whatever
+   * the role, and writes them in the lock so that a later update of the tool still knows them.
+   */
+  secretColumns: z
+    .record(inside, z.array(z.string().regex(/^[a-z][A-Za-z0-9]*$/)).min(1))
+    .optional(),
   /** What it touches, shown before it is installed. */
   permissions: z
     .object({
