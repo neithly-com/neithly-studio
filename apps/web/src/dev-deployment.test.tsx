@@ -281,7 +281,7 @@ describe("the code Dev runs", () => {
     const card = screen.getByRole("region", { name: "Code déployé" });
 
     await expect
-      .element(card.getByText(/^Déploiement retenu .* : la migration de la base n'a pas pu/))
+      .element(card.getByText(/^Déploiement retenu .* : la migration de la base n'est pas écrite/))
       .toMatchTextContent(/Dev fait tourner le code d'avant ;/);
     await expect
       .element(card.getByRole("link", { name: "Voir la migration dans l'éditeur" }))
