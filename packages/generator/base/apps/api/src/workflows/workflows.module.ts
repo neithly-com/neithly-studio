@@ -6,6 +6,7 @@ import {
   Global,
   HttpException,
   Inject,
+  InternalServerErrorException,
   Injectable,
   Logger,
   Module,
@@ -28,6 +29,7 @@ import {
   type Engine,
   type EventDefinition,
   stepAwareDb,
+  StepLimitReached,
   TestTools,
   WorkflowError,
   type WorkflowDefinition,
@@ -203,6 +205,30 @@ class WorkflowErrorFilter extends BaseExceptionFilter {
   }
 }
 
+/**
+ * A request whose workflow went past its step limit: a loop that may never end. The caller is told
+ * why in a sentence instead of a bare "Internal server error" (test of 2026-12-23, H18); the
+ * limit and the `maxSteps` hint stay in the log and in development, as they say how the workflow
+ * is built.
+ */
+@Catch(StepLimitReached)
+class StepLimitFilter extends BaseExceptionFilter {
+  private readonly logger = new Logger("Workflows");
+
+  constructor(@Inject(ENV) private readonly env: ApiEnv) {
+    super();
+  }
+
+  override catch(error: StepLimitReached, host: ArgumentsHost) {
+    this.logger.error(error.message);
+    const message =
+      this.env.NODE_ENV === "production"
+        ? "The request was stopped: its workflow took too many steps."
+        : error.message;
+    super.catch(new InternalServerErrorException(message), host);
+  }
+}
+
 /** Holds the events a module declares: the engine finds them by their metadata. */
 @Module({})
 class WorkflowEventsModule {}
@@ -247,6 +273,7 @@ class WorkflowEventsModule {}
     Workflows,
     { provide: WORKFLOW_DB, inject: [DB], useFactory: (db: Db) => stepAwareDb(db) },
     { provide: APP_FILTER, useClass: WorkflowErrorFilter },
+    { provide: APP_FILTER, useClass: StepLimitFilter },
     // The key of a request that may be repeated, for the workflows it runs.
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     // Which requests reached their workflow: the others are counted by `countStoppedCalls`.

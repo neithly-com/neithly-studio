@@ -367,6 +367,16 @@ const bareRefusal = defineWorkflow({
   },
 });
 
+const endless = defineWorkflow({
+  slug: "endless",
+  trigger: { type: "http" },
+  input: z.unknown(),
+  maxSteps: 3,
+  run: async (ctx) => {
+    for (let turn = 0; ; turn += 1) await ctx.step(`turn[${turn}]`, async () => turn);
+  },
+});
+
 @Controller("probe")
 class ProbeController {
   constructor(@Inject(ENGINE) private readonly engine: Engine) {}
@@ -379,6 +389,11 @@ class ProbeController {
   @Get("refusal")
   probeRefusal() {
     return this.engine.runSync(refusal, {});
+  }
+
+  @Get("endless")
+  probeEndless() {
+    return this.engine.runSync(endless, {});
   }
 
   @Get("bare-refusal")
@@ -423,5 +438,13 @@ describe("the workflow engine of the API", () => {
       statusCode: 404,
       message: "The workflow refused the request (status 404).",
     });
+  });
+
+  it("tells the caller why a loop that never ends was stopped, not a bare 500 (H18)", async () => {
+    const client = await apiClient(app);
+
+    const { body } = await client.get("/probe/endless").expect(500);
+
+    expect(body).toMatchObject({ statusCode: 500, message: expect.stringContaining("Step limit") });
   });
 });

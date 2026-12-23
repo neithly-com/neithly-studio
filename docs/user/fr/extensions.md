@@ -25,7 +25,7 @@ un module installé à ses projets.
 1. Choisissez **Importer une extension** et donnez un dépôt GitHub public, à sa dernière version ou à une version choisie.
 2. Choisissez une extension dans la liste (chacune est nommée par son dossier, comme `app-kinds/fastapi`), puis installez-la.
 
-> Une extension importée est marquée **Non répertoriée** : personne ne l'a vérifiée.
+> Une extension importée est marquée **Non listée** : personne ne l'a vérifiée.
 
 Une extension est connue par son propriétaire et son nom (`neithly-com/basic-auth`). Celle qui demande un outil plus récent, ou apporte un type d'application dont le nom est déjà pris, ne peut pas être installée : la liste dit pourquoi, et propose une version antérieure quand elle convient.
 
@@ -76,8 +76,8 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 
 ```bash
 pnpm neithly-studio extension init <folder> --id <owner>/<name>
-pnpm neithly-studio extension build
-pnpm neithly-studio extension check
+pnpm neithly-studio extension build <folder>
+pnpm neithly-studio extension check <folder>
 ```
 
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa

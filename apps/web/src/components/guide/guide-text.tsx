@@ -83,7 +83,7 @@ export function GuideText({ page, language }: { page: GuidePage; language: strin
             <Markdown
               source={body}
               level={1}
-              links={guideLinksFrom(page)}
+              links={guideLinksFrom(page, language)}
               ids={ids}
               images={(src, alt) => {
                 const url = imageOf(page, language, src);

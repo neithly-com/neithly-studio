@@ -4,7 +4,7 @@ Ici : un rapport chaque matin.
 
 ## 1. Choisir l'horaire
 
-Créez un workflow, ou ouvrez son onglet **Réglages**, et sous **Lancé par** choisissez **Planifié**. Donnez l'heure avec ses champs, et le fuseau horaire (le vôtre par défaut).
+Créez un workflow, ou ouvrez son onglet **Réglages**, et sous **Lancé par** choisissez **Planifié**. Choisissez la fréquence, avec ses champs (**Personnalisée (cron)** prend une expression cron de cinq champs), et le fuseau horaire (celui de votre navigateur par défaut).
 
 ![Un nouveau workflow déclenché par un horaire, avec ses prochains démarrages](../../images/fr/start-on-a-schedule-new-workflow.webp)
 

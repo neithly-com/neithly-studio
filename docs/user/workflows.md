@@ -137,6 +137,9 @@ launches itself, is stopped there, and its run says it. What was already written
 is reached in. A workflow that needs more says `maxSteps` or `maxEventChain` in its code, in
 `@Workflow`.
 
+A route that goes past the limit answers `500` with a sentence that says why: the limit and the way to raise it
+in development, a plain sentence in production, where the details of the code stay in the logs.
+
 ## Undo
 
 A step can have another that undoes it: refund for charge, cancel for book. When a later step fails,

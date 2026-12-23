@@ -6,7 +6,7 @@ Créer un projet, ajouter un workflow et le lancer. L'outil doit être [install�
 
 Seul un administrateur crée un projet ; les autres voient ceux qu'un administrateur leur donne.
 
-1. À l'accueil, choisissez **Nouveau projet** et donnez-lui un nom qu'aucun autre projet n'a.
+1. À l'accueil, choisissez **Nouveau projet** (**Créer un projet** tant qu'il n'y en a aucun) et donnez-lui un nom qu'aucun autre projet n'a.
 2. Gardez **Partir de zéro** : l'outil écrit un dépôt de départ sur son serveur. Vous pourrez le relier à GitHub ou à un autre hébergeur maintenant ou plus tard.
 
 Le projet démarre vide : aucune application, aucune base. **Nouvelle application** apporte ce qu'il faut à une API ; la base et les workflows viennent avec la première table ou le premier workflow. Ces fichiers sont des brouillons, commités avec les vôtres.
@@ -21,9 +21,9 @@ Le projet démarre vide : aucune application, aucune base. **Nouvelle applicatio
 
 Un workflow tourne dans une API. Dans un projet qui n'en a pas encore, **Nouveau workflow** depuis la racine demande aussi le nom et le dossier de l'API, et crée les deux.
 
-1. Dans l'explorateur, clic droit sur `apps/api/src` puis **Nouveau workflow**.
+1. Choisissez **Nouveau workflow** à l'accueil de l'éditeur (dans une API qui existe, clic droit sur `apps/api/src`).
 2. Nommez-le, choisissez **Requête HTTP**, la méthode `POST` et un chemin comme `/hello`. **Accès** dit qui peut l'appeler : la clé de l'API (par défaut), un [utilisateur connecté](access.md) ou tout le monde.
-3. Choisissez **Créer** : le workflow s'ouvre en organigramme. Ajoutez des nœuds avec un **+**.
+3. Choisissez **Créer** : le workflow s'ouvre en organigramme (la dernière vue choisie est gardée). Ajoutez des nœuds avec un **+**.
 
 **Pile** et **Code** montrent le même fichier.
 
@@ -41,4 +41,4 @@ Un workflow qui répond dans la requête ne laisse pas de run. Pour en voir un, 
 
 - [L'éditeur](editor.md)
 - [Workflows](workflows.md)
-- [Le mettre en production](environments.md#staging-and-production)
+- [Le mettre en production](environments.md#staging-et-production)

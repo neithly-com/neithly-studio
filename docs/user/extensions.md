@@ -76,8 +76,8 @@ The nodes a module brings are called from the code of a workflow as typed functi
 
 ```bash
 pnpm neithly-studio extension init <folder> --id <owner>/<name>
-pnpm neithly-studio extension build
-pnpm neithly-studio extension check
+pnpm neithly-studio extension build <folder>
+pnpm neithly-studio extension check <folder>
 ```
 
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its

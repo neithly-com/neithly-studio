@@ -530,6 +530,7 @@
     "pointsToDeleted": "The column {{table}}.{{column}} still points at the table {{target}}, which this commit deletes: no migration can be written. Remove the column, or keep {{target}}.",
     "typeErrors": "TypeScript errors",
     "checking": "Checking TypeScript…",
+    "installDue": "The packages of the commit are not installed yet: its checks install them, then check the code.",
     "stranded": "Runs without their code",
     "maybeStranded": "Runs the tool cannot read",
     "missing": "Missing files",
