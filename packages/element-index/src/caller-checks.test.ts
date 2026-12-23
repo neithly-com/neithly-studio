@@ -67,6 +67,15 @@ describe("code that writes the signed-in users", () => {
       ).toEqual([["error", "users-written", path]]);
   });
 
+  it("leaves the controller the tool writes with the signed-in users (D1)", () => {
+    const path = "apps/shop/src/admin/data/people.controller.ts";
+    expect(
+      found({
+        [path]: `${imports}class A { async a() { await this.db.update(authUsersTable); } }`,
+      }),
+    ).toEqual([]);
+  });
+
   it("is seen under another name, and in a transaction", () => {
     const text = `import { authUsersTable as people } from "@repo/db/schema";
 class A { async a() { await this.db.transaction(async (tx) => { await tx.update(people).set({ role: "admin" }); }); } }`;

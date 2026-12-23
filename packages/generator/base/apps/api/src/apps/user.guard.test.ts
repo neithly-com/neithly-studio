@@ -180,9 +180,12 @@ describe("a route for some roles", () => {
 
   it("lets in any of the roles it names, and answers 403 to the others", async () => {
     const ada = `basic ${id("ada")}`;
-    await call("manager", ada).expect(403);
+    // D6: it says what to ask for, and of whom, to someone who has no role yet.
+    const none = await call("manager", ada).expect(403);
+    expect(none.body.message).toMatch(/no role yet.*needs the role .*ask an administrator/);
     await set("ada", { role: SELLER });
-    await call("manager", ada).expect(403);
+    const other = await call("manager", ada).expect(403);
+    expect(other.body.message).toContain(`has the role ${SELLER}`);
     await call("either", ada).expect(200);
     await set("ada", { role: MANAGER });
     const { body } = await call("manager", ada).expect(200);
