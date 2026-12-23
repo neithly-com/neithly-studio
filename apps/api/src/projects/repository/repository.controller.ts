@@ -1,4 +1,5 @@
 import {
+  Delete,
   applyDecorators,
   Body,
   Controller,
@@ -190,6 +191,15 @@ export class RepositoryController {
     @Body({ schema: remoteSchema }) body: z.output<typeof remoteSchema>,
   ) {
     return this.repositories.linkRemote(projectId, body);
+  }
+
+  @Delete("remote")
+  @OnTheRepository()
+  @SerializeOptions({ schema: repositorySchema })
+  @ApiOkResponse({ standardSchema: repositorySchema })
+  @ApiConflictResponse({ description: "The project has no remote", standardSchema: error })
+  unlinkRemote(@Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>) {
+    return this.repositories.unlinkRemote(projectId);
   }
 
   /** A new token, kept once a fetch with it went through. */

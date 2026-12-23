@@ -2,11 +2,11 @@
  * What a project holds besides its core (ADR 0025): a piece comes with the first part that needs
  * it. `api`: an application, its admin module, `pnpm bootstrap`. `database`: `packages/db` and
  * Postgres. `engine`: the durable workflows and Valkey. `users`: the people who sign in to the APIs,
- * and their roles (ADR 0069).
+ * and their roles (ADR 0069). `github`, `gitlab`: the CI of that host, only when asked for.
  */
-export type Piece = "api" | "database" | "engine" | "users";
+export type Piece = "api" | "database" | "engine" | "users" | "github" | "gitlab";
 
-/** What a project gets when nothing is said: every piece but `users`, which a route asks for. */
+/** What a project gets when nothing is said: not `users`, which a route asks for, nor a CI. */
 export const ALL_PIECES: ReadonlySet<Piece> = new Set<Piece>(["api", "database", "engine"]);
 
 /** What each piece cannot do without: the engine writes its runs, and an API runs them. */
@@ -17,6 +17,8 @@ const NEEDS: Record<Piece, readonly Piece[]> = {
   database: [],
   engine: ["api", "database"],
   users: ["api", "database"],
+  github: [],
+  gitlab: [],
 };
 
 /** The pieces asked for, and those they bring. */
@@ -67,6 +69,8 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/admin.test.ts", ["engine"]],
   ["apps/api/src/admin/app-description.test.ts", ["engine"]],
   [".dockerignore", ["api"]],
+  [".github", ["github"]],
+  [".gitlab-ci.yml", ["gitlab"]],
   ["apps", ["api"]],
   ["docker", ["database"]],
   ["packages/db/src/roles.ts", ["users"]],

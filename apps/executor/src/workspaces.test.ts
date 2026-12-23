@@ -1260,6 +1260,70 @@ describe("linking a remote", () => {
     expect(workspace.body.remote).toBeNull();
   });
 
+  it("says why the server turns down the first push of a link", async () => {
+    const { origin } = await remote("link-refused");
+    const hook = "#!/bin/sh\necho 'workflow files need their own right'\nexit 1\n";
+    await writeFile(join(origin, "hooks", "pre-receive"), hook, { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
+    expect(refused.body).toMatchObject({ reason: "refused" });
+    expect(refused.body.title).toContain("workflow files need their own right");
+  });
+
+  it("adds the commit asked with a link, and drops it if the push is refused", async () => {
+    const { origin } = await remote("link-commit");
+    const hook = join(origin, "hooks", "pre-receive");
+    await writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const body = {
+      url: origin,
+      commit: {
+        message: "ci: check the code of the project",
+        author: { name: "Tool", email: "tool@localhost" },
+        changes: [{ path: "ci.yml", content: "on: push" }],
+      },
+    };
+    const head = async () =>
+      (await api("get", `/v1/projects/${id}/workspace`).expect(200)).body.branches[0].head;
+    const before = await head();
+    await api("put", `/v1/projects/${id}/remote`).send(body).expect(502);
+    expect(await head()).toBe(before);
+    await rm(hook);
+    await api("put", `/v1/projects/${id}/remote`).send(body).expect(200);
+    const pushed = await git(root, `--git-dir=${origin}`, "show", "main:ci.yml");
+    expect(pushed).toContain("on: push");
+  });
+
+  it("pushes no branch of a link when the remote refuses one of them", async () => {
+    const { origin } = await remote("link-one-refused");
+    const hook =
+      '#!/bin/sh\ntest "$1" != refs/heads/main || { echo "main is closed" >&2; exit 1; }\n';
+    await writeFile(join(origin, "hooks", "update"), hook, { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    await api("post", `/v1/projects/${id}/branches`)
+      .send({ name: "dev", from: "main" })
+      .expect(201);
+    const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
+    expect(refused.body.title).toContain("hook declined");
+    expect(refused.body.title).toContain("main is closed");
+    expect(await git(root, `--git-dir=${origin}`, "for-each-ref")).toBe("");
+  });
+
+  it("unlinks the remote: the branches stay, and nothing changes there", async () => {
+    const { origin } = await remote("unlink", { "a.ts": "1" });
+    const id = await newWorkspace(origin);
+    const before = await git(root, `--git-dir=${origin}`, "show-ref");
+    const unlinked = await api("delete", `/v1/projects/${id}/remote`).expect(200);
+    expect(unlinked.body.branches.map((branch: { name: string }) => branch.name)).toEqual(["main"]);
+    await api("post", `/v1/projects/${id}/fetch`).send({}).expect(409);
+    expect(await git(root, `--git-dir=${origin}`, "show-ref")).toEqual(before);
+    // Asked again after an answer that was lost.
+    await api("delete", `/v1/projects/${id}/remote`).expect(200);
+  });
+
   it("says when the commits it has were made, and leaves out the others", async () => {
     const id = await newWorkspace();
     const made = await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);

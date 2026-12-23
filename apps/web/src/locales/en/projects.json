@@ -331,7 +331,7 @@
     "writeAndPush": "Write the starter monorepo and push it to {{host}}",
     "write": "Write the starter monorepo",
     "url": "Repository address",
-    "emptyUrlHint": "An empty repository, with any host.",
+    "emptyUrlHint": "Over https, with any host. The repository must be empty.",
     "start": "Starting point of the project",
     "scratch": "Start from scratch",
     "link": "Link an existing repository",
@@ -342,6 +342,7 @@
     "mainBranch": "Main branch",
     "linkAction": "Link this repository",
     "createRepository": "Create the repository",
-    "create": "Create the project"
+    "create": "Create the project",
+    "linkUrlHint": "Over https, with any host."
   }
 }

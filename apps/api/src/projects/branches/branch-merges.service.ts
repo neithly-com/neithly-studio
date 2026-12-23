@@ -14,7 +14,7 @@ import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
-const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused"]);
+const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused", "remote_workflows"]);
 
 /**
  * Merging one branch into another from the editor (ADR 0048), through git, with or without a

@@ -40,6 +40,7 @@ import {
 import { BASE_OPERATIONS } from "./layout";
 import { baseFiles, testsAfter } from "./monorepo";
 import { compareText } from "./names";
+import { ALL_PIECES, type Piece } from "./pieces";
 
 // What the generated code does is tested by running it in a project apart: check-project.ts.
 // Here, what surrounds it: the files, the versions and the documents.
@@ -1538,7 +1539,6 @@ describe("generateMonorepo", () => {
         "turbo.json",
         "scripts/bootstrap.ts",
         "oxlint.config.ts",
-        ".github/workflows/ci.yml",
         "apps/api/src/main.ts",
         "packages/workflow/src/engine.ts",
         "tooling/tsconfig/base.json",
@@ -1660,15 +1660,22 @@ describe("generateMonorepo", () => {
     expect(readme.split("\n")[0]).toBe("# Prix $& $$ $' $`");
   });
 
-  // A project made by the tool has no remote: « La CI de GitHub fait la même chose à chaque push »
-  // promised a CI it does not have (test of 2026-12-13).
-  it("says in the README that the CI runs once the repository is on GitHub", () => {
+  // A project made by the tool has no CI unless one is asked for: its README promises none.
+  it("says in the README what a CI does, without promising one", () => {
     const readme = contentOf(generateMonorepo(boutique()).files, "README.md");
 
-    expect(readme).toContain(
-      "Once on GitHub, the repository does the same at each push (`.github/workflows/ci.yml`).",
-    );
-    expect(readme).not.toContain("GitHub CI does the same");
+    expect(readme).toContain("A CI, when the repository has one, does the same at each push.");
+    expect(readme).not.toContain("GitHub");
+  });
+
+  it("adds the CI of a host only when its piece is asked for", () => {
+    const paths = (pieces?: Set<Piece>) =>
+      generateMonorepo(boutique(), undefined, pieces && { pieces }).files.map(({ path }) => path);
+
+    expect(paths()).not.toContain(".github/workflows/ci.yml");
+    expect(paths()).not.toContain(".gitlab-ci.yml");
+    expect(paths(new Set([...ALL_PIECES, "github"]))).toContain(".github/workflows/ci.yml");
+    expect(paths(new Set([...ALL_PIECES, "gitlab"]))).toContain(".gitlab-ci.yml");
   });
 
   // The editor writes the binding of a read step before the step that uses it: committed in

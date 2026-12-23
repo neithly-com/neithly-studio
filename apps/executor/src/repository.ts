@@ -51,11 +51,12 @@ export class Conflict extends Error {
 export class TooLarge extends Error {}
 /**
  * The remote repository refused or failed: a 502, with the reason. `refused` is the server
- * turning down a push it received (a protected branch, a hook), its words in the message.
+ * turning down a push it received (a protected branch, a hook), its words in the message;
+ * `workflows`, a token that may not write the workflow files of GitHub Actions.
  */
 export class RemoteFailure extends Error {
   constructor(
-    readonly reason: "auth" | "unreachable" | "refused" | "other",
+    readonly reason: "auth" | "unreachable" | "refused" | "workflows" | "other",
     message: string,
   ) {
     super(message);
@@ -237,6 +238,14 @@ export type RemoteAuth = { askpass: string; token: string | undefined };
 
 function authEnv(auth: RemoteAuth): Record<string, string> {
   return auth.token ? { GIT_ASKPASS: auth.askpass, NOCODE_GIT_TOKEN: auth.token } : {};
+}
+
+/**
+ * GitHub, to a token without the right on workflows: `refusing to allow a Personal Access Token to
+ * create or update workflow …`.
+ */
+export function refusesWorkflows(reason: string) {
+  return /to create or update workflow/.test(reason);
 }
 
 function remoteFailure(error: unknown): never {
@@ -859,6 +868,19 @@ export class Repository {
     return { branch, commit, parent };
   }
 
+  /** Undoes a commit nothing has seen: the branch goes back to its parent, if still on it. */
+  async takeBack({
+    branch,
+    commit,
+    parent,
+  }: {
+    branch: string;
+    commit: string;
+    parent: string | null;
+  }) {
+    await this.move(branch, parent!, commit);
+  }
+
   /**
    * A commit with changes over it, as a tree to check out: the drafts of a branch over its head,
    * which its checks read. Nothing points to it, nor moves: git forgets it in time.
@@ -1017,6 +1039,11 @@ export class Repository {
       if (error instanceof CommandError && error.reason === "exit") return null;
       throw error;
     }
+  }
+
+  /** Forgets the remote and the branches read from it; nothing changes at the remote. */
+  async removeRemote() {
+    await this.git(["remote", "remove", "origin"]);
   }
 
   async setRemote(url: string) {
@@ -1285,7 +1312,13 @@ export class Repository {
       if (error instanceof CommandError) {
         // `! [remote rejected] main -> main (pre-receive hook declined)`: read before `rejected`,
         // which a branch that moved is (`! [rejected] main -> main (fetch first)`).
-        const refused = /\[remote rejected\][^\n]*\(([^)\n]*)\)/.exec(error.stderr);
+        // Of an atomic push, the branches refused only with the others say so: not the reason.
+        const rejections = [...error.stderr.matchAll(/\[remote rejected\][^\n]*\(([^)\n]*)\)/g)];
+        const refused =
+          rejections.find((rejection) => !rejection[1]!.startsWith("atomic ")) ?? rejections[0];
+        if (refused && refusesWorkflows(refused[1]!)) {
+          throw new RemoteFailure("workflows", "The token may not write the workflow files");
+        }
         if (refused) {
           const said = error.stderr
             .split("\n")
@@ -1322,13 +1355,9 @@ export class Repository {
 
   /** Pushes every branch to the empty repository at an address, when a project links it. */
   async pushAll(url: string, auth: RemoteAuth) {
-    try {
-      await this.git(["push", url, "refs/heads/*:refs/heads/*"], {
-        env: authEnv(auth),
-      });
-    } catch (error) {
-      remoteFailure(error);
-    }
+    // All or none: a branch taken while another is refused would leave the remote not empty, and
+    // the next try of the link would be refused for it.
+    await this.pushed(["--atomic", url, "refs/heads/*:refs/heads/*"], auth);
   }
 
   /**

@@ -343,7 +343,7 @@
     "writeAndPush": "Écrire le monorepo de départ et le pousser vers {{host}}",
     "write": "Écrire le monorepo de départ",
     "url": "Adresse du dépôt",
-    "emptyUrlHint": "Un dépôt vide, chez n'importe quel hébergeur.",
+    "emptyUrlHint": "En https, chez n'importe quel hébergeur. Le dépôt doit être vide.",
     "start": "Point de départ du projet",
     "scratch": "Partir de zéro",
     "link": "Relier un dépôt existant",
@@ -354,6 +354,7 @@
     "mainBranch": "Branche principale",
     "linkAction": "Relier ce dépôt",
     "createRepository": "Créer le dépôt",
-    "create": "Créer le projet"
+    "create": "Créer le projet",
+    "linkUrlHint": "En https, chez n'importe quel hébergeur."
   }
 }

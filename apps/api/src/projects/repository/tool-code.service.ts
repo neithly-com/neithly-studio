@@ -34,7 +34,7 @@ const NAME_ATTEMPTS = 5;
 const DEFAULT_PORT = 3000;
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
-const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused"]);
+const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused", "remote_workflows"]);
 
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";

@@ -12,6 +12,16 @@ both in the settings: the address in its field, the token once, in the dialog of
 The address is `https`, without credentials: the token is encrypted and never shown again; the form
 says only that it is given. **Replace the token** opens the same dialog.
 
+On GitHub, a fine-grained token needs **Contents** in read and write. A project with a GitHub
+Actions file needs **Workflows** too: GitHub refuses a push of that file without it.
+
+A new project has no CI. With a GitHub or GitLab address, the box **Add a CI** adds the file that
+host runs at each push to main and each pull or merge request. The GitHub one asks the token for
+**Workflows** too; the GitLab one needs a runner that can start Docker.
+
+**Unlink the repository** forgets the address and the token. The tool keeps the code and every
+branch, and changes nothing at the host; you can link an empty repository again later.
+
 Once linked, **Connection** says whether the repository answers with the token: connected, the token
 refused (replace it), or the repository not answering. It is asked each time the tab opens, and again
 with the button beside it. It checks that the token reads the repository; a token that may read but

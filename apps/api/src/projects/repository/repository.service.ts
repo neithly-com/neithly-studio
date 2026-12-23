@@ -14,6 +14,8 @@ import {
   applicationFiles,
   DefinitionError,
   guestApplicationFiles,
+  CI_FILES,
+  ciFile,
   type Piece,
   pieceFiles,
   formatOptionsOf,
@@ -74,6 +76,7 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
 export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
+const CI_MESSAGE = "ci: check the code of the project";
 /** The commit of what the tool writes: the next update is known by it in the history. */
 export const TOOL_MESSAGE = "chore: code of the tool";
 
@@ -105,6 +108,8 @@ export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["database", "packages/db/package.json"],
   ["engine", "packages/workflow/package.json"],
   ["users", "packages/db/src/roles.ts"],
+  ["github", CI_FILES.github],
+  ["gitlab", CI_FILES.gitlab],
 ];
 
 /** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */
@@ -489,10 +494,11 @@ export class RepositoryService {
           // application brings the API piece with it.
           const app = await this.starterApp(projectId);
           coreOnly = app === undefined;
+          const ci = body.remote?.ci ? [body.remote.ci] : [];
           files =
             app === undefined
-              ? await projectFiles(title, { pieces: [] }, { base: this.base })
-              : await starterFiles(title, app, { base: this.base });
+              ? await projectFiles(title, { pieces: ci }, { base: this.base })
+              : await starterFiles(title, app, { base: this.base }, ci);
         } catch (error) {
           if (error instanceof DefinitionError) {
             throw new ExecutorError(400, "invalid", error.message);
@@ -594,7 +600,11 @@ export class RepositoryService {
     if (row.remoteUrl !== null) {
       throw new ExecutorError(409, "has_remote", "The project has a remote repository already");
     }
-    const workspace = await this.executor.linkRemote(projectId, remote);
+    const { ci, ...address } = remote;
+    const workspace = await this.executor.linkRemote(projectId, {
+      ...address,
+      ...(ci && (await this.ciCommit(projectId, ci))),
+    });
     const [updated] = await this.db
       .update(repositoriesTable)
       .set({
@@ -605,6 +615,38 @@ export class RepositoryService {
       .where(eq(repositoriesTable.projectId, projectId))
       .returning();
     return this.view(await this.recognizeQuietly(updated!), workspace);
+  }
+
+  /**
+   * The commit that gives the main branch the CI asked for, none if it has one. The executor makes
+   * it with the push of the link, and drops it if the remote turns that push down.
+   */
+  private async ciCommit(projectId: string, ci: keyof typeof CI_FILES) {
+    const { defaultBranch } = await this.executor.describeWorkspace(projectId);
+    const pieces = await this.piecesOn(projectId, defaultBranch);
+    if (pieces.includes(ci)) return undefined;
+    const { path, content } = ciFile(ci, pieces, { base: this.base });
+    return {
+      commit: { message: CI_MESSAGE, author: PLATFORM_AUTHOR, changes: [{ path, content }] },
+    };
+  }
+
+  /** Forgets the remote of a project: its address, its token and its host. The code stays. */
+  async unlinkRemote(projectId: string) {
+    this.withRemote(await this.existing(projectId));
+    const workspace = await this.executor.unlinkRemote(projectId);
+    const [updated] = await this.db
+      .update(repositoriesTable)
+      .set({
+        remoteUrl: null,
+        ...this.sealed(projectId, "", undefined),
+        fetchedAt: null,
+        host: null,
+        hostChosen: false,
+      })
+      .where(eq(repositoriesTable.projectId, projectId))
+      .returning();
+    return this.view(updated!, workspace);
   }
 
   /**

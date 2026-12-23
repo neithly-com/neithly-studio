@@ -1395,7 +1395,24 @@ export class FakeExecutor implements Public<ExecutorClient> {
     this.remote(workspace.remote, token);
   }
 
-  async linkRemote(projectId: string, input: { url: string; token?: string | undefined }) {
+  async unlinkRemote(projectId: string) {
+    this.record("unlinkRemote", projectId, undefined);
+    const workspace = this.workspace(projectId);
+    workspace.remote = null;
+    return this.describe(workspace);
+  }
+
+  readonly linked: { commit?: { changes: { path: string }[] } }[] = [];
+
+  async linkRemote(
+    projectId: string,
+    input: {
+      url: string;
+      token?: string | undefined;
+      commit?: { changes: { path: string }[] };
+    },
+  ) {
+    this.linked.push(input);
     this.record("linkRemote", projectId, input.token);
     const workspace = this.workspace(projectId);
     if (workspace.remote !== null) {
