@@ -47,15 +47,18 @@ export async function moveRepository(root: string, projectId: string, run: Run) 
         .toString()
         .trim()
     : "";
-  await rm(config, { recursive: true, force: true });
-  await rm(join(from, "hooks"), { recursive: true, force: true });
-  await writeFile(config, "[core]\n\trepositoryformatversion = 0\n\tbare = true\n", { flag: "wx" });
+  // Written aside, then put in place at once: a start cut short keeps the address.
+  const next = join(from, "config.next");
+  await rm(next, { recursive: true, force: true });
+  await writeFile(next, "[core]\n\trepositoryformatversion = 0\n\tbare = true\n", { flag: "wx" });
   if (url !== "") {
     const set = (key: string, value: string) =>
-      run("git", ["config", "--file", config, key, value], options);
+      run("git", ["config", "--file", next, key, value], options);
     await set("remote.origin.url", url);
     await set("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
   }
+  await rm(join(from, "hooks"), { recursive: true, force: true });
+  await rename(next, config);
   await rename(from, to);
   return true;
 }

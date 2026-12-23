@@ -617,7 +617,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           cwd: home,
           timeoutMs: this.env.COMMAND_TIMEOUT_MS,
           account: as,
-          ...(options.env ? { env: options.env } : {}),
+          // Not the project's folder: what git and curl read in a home is the repository user's.
+          env: { HOME: dir, ...options.env },
           ...(options.input !== undefined ? { input: options.input } : {}),
           ...(options.maxOutput !== undefined ? { maxOutput: options.maxOutput } : {}),
           ...(options.accept ? { accept: options.accept } : {}),
