@@ -18,7 +18,7 @@ la base :
 tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
 db=$(docker exec -u postgres "$tool" psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn")
 docker exec -u postgres "$tool" pg_dump -Fc "$db" > before.dump &&
-docker pull ghcr.io/neithly-com/nocode-platform:latest &&
+docker pull ghcr.io/neithly-com/neithly-studio:latest &&
 docker rm -f "$tool"
 ```
 
@@ -45,7 +45,7 @@ docker network connect neithly-studio-net neithly-studio
 docker run -d --name neithly-studio-updater --restart unless-stopped --network neithly-studio-net \
   -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
   -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
-  --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
+  --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
 ```
 
 Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites son conteneur avec eux
@@ -110,7 +110,7 @@ L'ancien volume reste tel quel, pour revenir en arrière :
 docker stop nocode
 docker volume create neithly-studio-data
 docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
-  ghcr.io/neithly-com/nocode-platform:latest -c "cp -a /from/. /to/"
+  ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
 docker rm nocode
 ```
 

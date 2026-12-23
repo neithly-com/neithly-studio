@@ -12,7 +12,7 @@ warranty. In short, and the licence prevails:
 - you may not distribute it, modified or not, sold or given away;
 - you may not offer it to others as a service.
 
-For anything else, ask first: open an [issue](https://github.com/neithly-com/nocode-platform/issues),
+For anything else, ask first: open an [issue](https://github.com/neithly-com/neithly-studio/issues),
 and wait for a written agreement.
 
 ### Two more permissions

@@ -22,7 +22,7 @@ import {
   type InstalledExtension,
   SOURCE_FILE,
 } from "@repo/extensions/store";
-import type { ExtensionItem, InstallExtension } from "@repo/schemas";
+import { sameRepository, type ExtensionItem, type InstallExtension } from "@repo/schemas";
 import { asc, eq, inArray } from "drizzle-orm";
 
 import type { Reach } from "#src/accounts/project-access";
@@ -275,7 +275,7 @@ export class ExtensionsService {
       }
     }
     const known = this.store.find(extension.key);
-    if (known && known.source.repository !== repository) {
+    if (known && !sameRepository(known.source.repository, repository)) {
       return {
         ok: false,
         problem: "id_taken",

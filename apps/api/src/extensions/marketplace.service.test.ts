@@ -154,6 +154,20 @@ describe("the marketplace", () => {
     expect((await marketplace(get, elsewhere).list()).extensions[0]!.installed).toBeNull();
   });
 
+  it("says installed what was installed under the former name of the official repository", async () => {
+    const { get, state } = registry();
+    state.index = {
+      index: 1,
+      extensions: [{ ...basicAuth, repository: "neithly-com/neithly-studio-extensions" }],
+    };
+    const here = store({
+      repository: "neithly-com/nocode-platform-extensions",
+      folder: "modules/basic-auth",
+      version: "1.1.0",
+    });
+    expect((await marketplace(get, here).list()).extensions[0]!.installed).toBe("1.1.0");
+  });
+
   it("reads the registry again only once the list is old", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-20T20:00:00Z"), toFake: ["Date"] });
     const { get, asked } = registry();

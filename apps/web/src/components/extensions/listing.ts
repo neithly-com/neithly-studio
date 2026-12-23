@@ -1,3 +1,5 @@
+import { sameRepository } from "@repo/schemas";
+
 import type { ExtensionItem, Marketplace } from "#src/api/generated/api.schemas";
 
 /** An extension as the marketplace lists it. */
@@ -12,7 +14,7 @@ export function listingOf(extension: ExtensionItem, marketplace: Marketplace | u
   const listed = marketplace.extensions.find(
     (item) =>
       item.key === extension.id &&
-      item.repository.toLowerCase() === extension.source.repository.toLowerCase() &&
+      sameRepository(item.repository, extension.source.repository) &&
       item.path === extension.source.folder,
   );
   if (!listed) return { listed: false, revoked: false } as const;

@@ -17,7 +17,7 @@
   "noMatch": "No extension matches these filters. <button>Clear the filters</button>",
   "none": {
     "title": "No extension installed",
-    "text": "The official extensions, such as FastAPI, are in the repository neithly-com/nocode-platform-extensions."
+    "text": "The official extensions, such as FastAPI, are in the repository neithly-com/neithly-studio-extensions."
   },
   "loading": "Loading extensions…",
   "failed": "The extensions could not be loaded.",

@@ -16,7 +16,7 @@ The new version migrates the database as it starts, and cannot go back. Copy the
 tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
 db=$(docker exec -u postgres "$tool" psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn")
 docker exec -u postgres "$tool" pg_dump -Fc "$db" > before.dump &&
-docker pull ghcr.io/neithly-com/nocode-platform:latest &&
+docker pull ghcr.io/neithly-com/neithly-studio:latest &&
 docker rm -f "$tool"
 ```
 
@@ -41,7 +41,7 @@ docker network connect neithly-studio-net neithly-studio
 docker run -d --name neithly-studio-updater --restart unless-stopped --network neithly-studio-net \
   -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
   -e UPDATER_SECRET=<a secret of 16 characters or more> \
-  --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
+  --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
 ```
 
 Then give the tool the same secret and the address of the updater, and make its container again with
@@ -105,7 +105,7 @@ volume stays as it was, to go back to:
 docker stop nocode
 docker volume create neithly-studio-data
 docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
-  ghcr.io/neithly-com/nocode-platform:latest -c "cp -a /from/. /to/"
+  ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
 docker rm nocode
 ```
 

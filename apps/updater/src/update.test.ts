@@ -32,7 +32,7 @@ function info(): ContainerInfo {
     Id: "old",
     Image: "sha256:old",
     Config: {
-      Image: "ghcr.io/neithly-com/nocode-platform:latest",
+      Image: "ghcr.io/neithly-com/neithly-studio:latest",
       Env: ["PATH=/bin", "TOOL_VERSION=v1", "SITE_ADDRESS=tool.example.com"],
       Labels: { "org.opencontainers.image.version": "v1", team: "ops" },
       Cmd: ["node", "/app/supervisor/src/main.ts"],
@@ -140,7 +140,7 @@ describe("the configuration of the new container", () => {
   it("keeps what the user gave and leaves what the old image gave, which the new image gives again", () => {
     const body = recreation(info(), OLD_IMAGE, NEW_IMAGE) as Record<string, unknown>;
 
-    expect(body.Image).toBe("ghcr.io/neithly-com/nocode-platform:latest");
+    expect(body.Image).toBe("ghcr.io/neithly-com/neithly-studio:latest");
     expect(body.Env).toEqual(["SITE_ADDRESS=tool.example.com"]);
     expect(body.Labels).toEqual({ team: "ops" });
     expect(body).not.toHaveProperty("Cmd");
@@ -204,7 +204,7 @@ describe("the update of the tool", () => {
     expect(
       calls.filter((call) => !call.startsWith("inspect") && !call.startsWith("image")),
     ).toEqual([
-      "pull ghcr.io/neithly-com/nocode-platform:latest",
+      "pull ghcr.io/neithly-com/neithly-studio:latest",
       "stop neithly-studio",
       "archive neithly-studio /data",
       "remove neithly-studio-previous",
@@ -298,7 +298,7 @@ describe("the update of the tool", () => {
   });
 
   it("changes nothing when the pull fails", async () => {
-    const { docker, calls } = fake({ failOn: "pull ghcr.io/neithly-com/nocode-platform:latest" });
+    const { docker, calls } = fake({ failOn: "pull ghcr.io/neithly-com/neithly-studio:latest" });
 
     const { result } = await run(parts(docker));
 

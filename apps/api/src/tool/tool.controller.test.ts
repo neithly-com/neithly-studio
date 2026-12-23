@@ -15,7 +15,7 @@ describe("GET /tool/version", () => {
           asked.push(url);
           return Response.json({
             tag_name: "v2026.12.21",
-            html_url: "https://github.com/neithly-com/nocode-platform/releases/tag/v2026.12.21",
+            html_url: "https://github.com/neithly-com/neithly-studio/releases/tag/v2026.12.21",
             published_at: "2026-12-21T08:00:00Z",
             body: "Notes",
           });
@@ -30,7 +30,7 @@ describe("GET /tool/version", () => {
       latest: { version: "v2026.12.21", notes: "Notes" },
     });
     expect(asked).toEqual([
-      "https://api.github.com/repos/neithly-com/nocode-platform/releases/latest",
+      "https://api.github.com/repos/neithly-com/neithly-studio/releases/latest",
     ]);
   });
 

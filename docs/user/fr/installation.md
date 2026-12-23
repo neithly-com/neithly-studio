@@ -21,7 +21,7 @@ peine :
 
 ## 2. Lancer l'outil
 
-L'image est publiée sous `ghcr.io/neithly-com/nocode-platform`. `latest` est la dernière version. Elle
+L'image est publiée sous `ghcr.io/neithly-com/neithly-studio`. `latest` est la dernière version. Elle
 tourne sur des serveurs x86-64 et ARM (`arm64`). La
 façon que nous recommandons est Docker Compose, avec l'outil et son updater (le conteneur qui fait
 marcher le bouton **Mettre à jour l'outil** de la console). Mettez ceci dans `compose.yaml`, et un
@@ -31,7 +31,7 @@ secret de 16 caractères ou plus dans `.env` à côté (`UPDATER_SECRET=…`), p
 ```yaml
 services:
   neithly-studio:
-    image: ghcr.io/neithly-com/nocode-platform:latest
+    image: ghcr.io/neithly-com/neithly-studio:latest
     container_name: neithly-studio
     restart: unless-stopped
     ports: ["80:80", "443:443"]
@@ -43,7 +43,7 @@ services:
   # Remplace l'outil par son image plus récente quand un administrateur le demande (voir « Mettre à jour »).
   # Il tient le socket Docker, pas l'outil : ne publiez jamais son port.
   updater:
-    image: ghcr.io/neithly-com/nocode-platform:latest
+    image: ghcr.io/neithly-com/neithly-studio:latest
     container_name: neithly-studio-updater
     restart: unless-stopped
     entrypoint: ["node", "/app/updater/src/main.ts"]
@@ -61,7 +61,7 @@ Sans Compose, ou sans l'updater, l'outil seul tient en une commande :
 docker run -d --name neithly-studio --restart unless-stopped \
   -p 80:80 -p 443:443 -v neithly-studio-data:/data \
   -e SITE_ADDRESS=tool.example.com \
-  ghcr.io/neithly-com/nocode-platform:latest
+  ghcr.io/neithly-com/neithly-studio:latest
 ```
 
 Sur votre propre machine, sans domaine, remplacez le `docker run` par celui-ci, puis ouvrez
@@ -69,7 +69,7 @@ Sur votre propre machine, sans domaine, remplacez le `docker run` par celui-ci, 
 
 ```bash
 docker run -d --name neithly-studio --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/nocode-platform:latest
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/neithly-studio:latest
 ```
 
 ### Une autre version
@@ -85,8 +85,8 @@ L'outil suit la branche dont son image est faite, et signale les nouvelles versi
 branche. Pour construire l'image vous-même depuis le dépôt, ce qui prend quelques minutes :
 
 ```bash
-git clone https://github.com/neithly-com/nocode-platform.git
-cd nocode-platform
+git clone https://github.com/neithly-com/neithly-studio.git
+cd neithly-studio
 docker build -t neithly-studio .
 ```
 
@@ -130,7 +130,7 @@ tourner d'abord (étapes 1 à 3, puis [votre compte](accounts.md)).
 
 1. Téléchargez l'installeur de votre système : le bouton discret **Application bureau** à droite de
    la barre du haut (il disparaît une fois pressé : un navigateur ne sait pas que l'application est
-   installée), dans l'outil, **Préférences**, **Application de bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
+   installée), dans l'outil, **Préférences**, **Application de bureau**, ou la [dernière version](https://github.com/neithly-com/neithly-studio/releases/latest) : `.exe` pour
    Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le). Un outil qui
    suit `staging` ou `dev` propose les installeurs de cette branche, refaits à chaque push.
 2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois :

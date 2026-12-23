@@ -18,7 +18,7 @@ import {
   statusOfOpen,
 } from "#scripts/project-status";
 
-const repository = "neithly-com/nocode-platform";
+const repository = "neithly-com/neithly-studio";
 
 function pullRequest(
   base: string,
@@ -62,7 +62,7 @@ describe("issuesClosedBy", () => {
   });
 
   it("takes this repository named in full, and not another one", () => {
-    const text = "Fixes neithly-com/nocode-platform#8, fixes other/repo#9";
+    const text = "Fixes neithly-com/neithly-studio#8, fixes other/repo#9";
     expect([...issuesClosedBy(text, repository)]).toEqual([8]);
   });
 
@@ -186,7 +186,7 @@ describe("fieldsOfLabels", () => {
 
 describe("issuesPartOf", () => {
   it("reads the issues a text takes part in, and not those it closes", () => {
-    const text = "Closes #1\nPart of #2, towards other/repo#3, refs neithly-com/nocode-platform#4";
+    const text = "Closes #1\nPart of #2, towards other/repo#3, refs neithly-com/neithly-studio#4";
     expect([...issuesPartOf(text, repository)]).toEqual([2, 4]);
   });
 });
