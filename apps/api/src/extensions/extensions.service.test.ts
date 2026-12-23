@@ -332,7 +332,7 @@ describe("the extensions of the instance", () => {
       name: "Basic Auth",
       version: "1.0.0",
       targets: ["nestjs"],
-      engines: { nocode: ">=2026.12.20" },
+      engines: { "neithly-studio": ">=2026.12.20" },
     });
     const install = (toolVersion?: string) =>
       service(
@@ -360,7 +360,7 @@ describe("the extensions of the instance", () => {
         name: "Basic Auth",
         version,
         targets: ["nestjs"],
-        ...(nocode === undefined ? {} : { engines: { nocode } }),
+        ...(nocode === undefined ? {} : { engines: { "neithly-studio": nocode } }),
       });
     const read = (toolVersion: string, earlier: Record<string, Record<string, string>>) => {
       const { asked, gitHub } = github(

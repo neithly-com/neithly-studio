@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /**
- * `nocode.extensions.json`, at the root of a project (ADR 0051): the extensions it has and what each
+ * `neithly-studio.extensions.json`, at the root of a project (ADR 0051): the extensions it has and what each
  * brought. Whatever links the project to them is written from it.
  */
 
-export const LOCK_FILE = "nocode.extensions.json";
+export const LOCK_FILE = "neithly-studio.extensions.json";
 
 const routeOverride = z.object({
   path: z.string().startsWith("/").optional(),

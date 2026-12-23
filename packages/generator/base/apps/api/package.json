@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "nest build",
-    "dev": "nest start --watch --env-file .env",
+    "dev": "nest start --watch --env-file development.env --env-file .env",
     "lint": "oxlint",
     "openapi": "node dist/openapi.js",
     "test": "vitest run",

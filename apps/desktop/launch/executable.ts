@@ -16,7 +16,7 @@ export function packagedExecutable(): string {
   const release = join(import.meta.dirname, "..", "release");
   let found: string | undefined;
   if (process.platform === "linux") {
-    found = join(release, "linux-unpacked", "nocode");
+    found = join(release, "linux-unpacked", "neithly-studio");
   } else if (process.platform === "win32") {
     const folder = join(release, "win-unpacked");
     found = existsSync(folder)

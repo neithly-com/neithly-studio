@@ -1,7 +1,7 @@
 # @repo/web
 
 A React 19 SPA: Vite 8, TanStack Router with file routes, TanStack Query and Form, Tailwind v4,
-shadcn/ui on Base UI. It is the console of the no-code tool, in English or French, dark by default:
+shadcn/ui on Base UI. It is the console of Neithly Studio, in English or French, dark by default:
 
 - a sidebar with the projects and their environments (reachable or not, the failures of the last
   24 hours, their runs), a palette (`Ctrl K`) and the shortcuts (`?`, a single map in

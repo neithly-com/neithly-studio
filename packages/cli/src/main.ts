@@ -4,7 +4,7 @@ import type { Transport } from "@repo/environment-reader";
 
 import { checkEnvironment } from "#src/check";
 import { readCode } from "#src/code";
-import { CONFIG_FILE, ConfigError, keyVariable, readConfig } from "#src/config";
+import { CONFIG_FILE, ConfigError, keyOf, keyVariable, readConfig } from "#src/config";
 import {
   buildExtension,
   checkExtensionFolder,
@@ -15,8 +15,8 @@ import { report, reportProject } from "#src/report";
 import { checkProject } from "#src/static";
 import { fetchTransport } from "#src/transport";
 
-const USAGE = `Usage: nocode check [--root <folder>] [--json]
-       nocode check --env <environment> [--root <folder>] [--json]
+const USAGE = `Usage: neithly-studio check [--root <folder>] [--json]
+       neithly-studio check --env <environment> [--root <folder>] [--json]
 
 Without --env, reads the code in the working tree as the editor does and reports its problems: the
 duplicated slugs, the workflows that cannot be replayed, the declarations that do not match the
@@ -28,14 +28,14 @@ With --env, compares the code in the working tree with a running environment: th
 application expects and has no value for, and the unfinished runs of versions the code no longer has.
 
   The environments and the address of each application are in ${CONFIG_FILE} at the root.
-  The admin key of an environment is read from NOCODE_KEY_<ENVIRONMENT> (NOCODE_KEY_STAGING).
+  The admin key of an environment is read from NEITHLY_STUDIO_KEY_<ENVIRONMENT> (NEITHLY_STUDIO_KEY_STAGING).
 
 Exit code: 0 nothing breaks, 1 a deployment would break something, 2 something could not be checked
 or the command was misused.
 
-       nocode extension init <folder> --id <owner/name>
-       nocode extension build [<folder>]
-       nocode extension check [<folder>]
+       neithly-studio extension init <folder> --id <owner/name>
+       neithly-studio extension build [<folder>]
+       neithly-studio extension check [<folder>]
 
 For the author of an extension (ADR 0051). init starts a module in an empty folder. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
@@ -111,7 +111,7 @@ export async function run(
       return 2;
     }
     const variable = keyVariable(values.env);
-    const key = env[variable] ?? "";
+    const key = keyOf(env, values.env) ?? "";
     if (key === "") {
       io.err(`The admin key of ${values.env} is read from ${variable}, which is not set.\n`);
       return 2;
@@ -134,7 +134,7 @@ export async function run(
   }
 }
 
-/** `nocode extension <command> [<folder>]`. */
+/** `neithly-studio extension <command> [<folder>]`. */
 async function runExtension(args: readonly string[], id: string | undefined, io: Io) {
   const [command, folder = process.cwd(), ...more] = args;
   if (more.length > 0 || !["init", "build", "check"].includes(command ?? "")) {
@@ -152,7 +152,7 @@ async function runExtension(args: readonly string[], id: string | undefined, io:
       return 1;
     }
     if (command === "init" && id === undefined) {
-      io.err(`nocode extension init needs --id <owner/name>\n\n${USAGE}`);
+      io.err(`neithly-studio extension init needs --id <owner/name>\n\n${USAGE}`);
       return 2;
     }
     const built =

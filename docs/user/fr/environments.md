@@ -65,7 +65,8 @@ tourner le nouveau code malgré tout.
 L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 
 1. Déployez la branche chez l'hébergeur de votre choix. Chaque API a besoin de son propre PostgreSQL
-   et de son Valkey, ou partage ceux du projet, et des variables de son `.env.example`.
+   et de son Valkey, ou partage ceux du projet, et des variables de son `.env.example`. Sans le
+   Dockerfile du projet, réglez aussi `NODE_ENV=production` : cela ferme ce qui sert au développement.
 2. Donnez à toutes les API de l'environnement la même `ADMIN_API_KEY` : une valeur aléatoire de 32
    caractères ou plus. `openssl rand -hex 32` en crée une. Gardez-la comme le mot de passe de la
    base de données : qui l'a lit les données, et peut donner n'importe quel [rôle](access.md#roles).

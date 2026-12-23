@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { readSettings, writeSettings } from "#src/settings";
+import { adoptSettings, readSettings, writeSettings } from "#src/settings";
 
 const folder = () => mkdtempSync(join(tmpdir(), "desktop-settings-"));
 
@@ -51,5 +51,19 @@ describe("settings", () => {
     writeSettings(file, { address: "https://tool.example.com" });
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ address: "https://tool.example.com" });
     expect(() => readFileSync(`${file}.tmp`)).toThrow(/ENOENT/);
+  });
+});
+
+describe("the settings of the app before the rename to Neithly Studio", () => {
+  it("are taken over once, and never over those of this app", () => {
+    const appData = folder();
+    const file = join(appData, "Neithly Studio", "settings.json");
+    const OLD_file = join(appData, "No-code platform", "settings.json");
+    writeSettings(OLD_file, { address: "https://old.example.com" });
+    adoptSettings(file, appData);
+    expect(readSettings(file)).toEqual({ address: "https://old.example.com" });
+    writeSettings(file, { address: "https://new.example.com" });
+    adoptSettings(file, appData);
+    expect(readSettings(file)).toEqual({ address: "https://new.example.com" });
   });
 });

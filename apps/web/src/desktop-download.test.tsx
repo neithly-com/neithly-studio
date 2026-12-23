@@ -31,7 +31,7 @@ describe("the system of a browser", () => {
 
   it("links an installer that never changes name, whatever the version", () => {
     expect(installerUrl("windows")).toBe(
-      "https://github.com/neithly-com/nocode-platform/releases/latest/download/nocode-windows.exe",
+      "https://github.com/neithly-com/nocode-platform/releases/latest/download/neithly-studio-windows.exe",
     );
   });
 });
@@ -49,7 +49,7 @@ describe("the release of a channel", () => {
 
   it("is the rolling pre-release of its own branch for dev and staging", () => {
     expect(installerUrl("windows", "staging")).toBe(
-      "https://github.com/neithly-com/nocode-platform/releases/download/desktop-staging/nocode-windows.exe",
+      "https://github.com/neithly-com/nocode-platform/releases/download/desktop-staging/neithly-studio-windows.exe",
     );
     expect(releaseUrl("dev")).toBe(
       "https://github.com/neithly-com/nocode-platform/releases/tag/desktop-dev",
@@ -80,6 +80,20 @@ describe("the desktop application, in the settings", () => {
       .toHaveAttribute("href", expect.stringContaining("/releases/download/desktop-staging/"));
   });
 
+  it("links the installer of a release made before the rename under its old name", async () => {
+    delete (window as { desktop?: unknown }).desktop;
+    const OLD_file = "nocode-windows.exe";
+    worker.use(
+      http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+        HttpResponse.json({ assets: [{ name: OLD_file }] }),
+      ),
+    );
+    const screen = await renderApp("/settings");
+    await expect
+      .element(screen.getByRole("link", { name: "Windows" }))
+      .toHaveAttribute("href", expect.stringContaining(`/releases/latest/download/${OLD_file}`));
+  });
+
   it("says so, instead of a link that fails, when nothing is published", async () => {
     delete (window as { desktop?: unknown }).desktop;
     worker.use(
@@ -100,9 +114,9 @@ describe("the desktop application, in the settings", () => {
       .element(screen.getByRole("heading", { name: "Application de bureau" }))
       .toBeVisible();
     for (const [name, file] of [
-      ["Windows", "nocode-windows.exe"],
-      ["macOS", "nocode-macos.dmg"],
-      ["Linux", "nocode-linux.AppImage"],
+      ["Windows", "neithly-studio-windows.exe"],
+      ["macOS", "neithly-studio-macos.dmg"],
+      ["Linux", "neithly-studio-linux.AppImage"],
     ] as const) {
       await expect
         .element(section.getByRole("link", { name }))
@@ -121,7 +135,7 @@ describe("the desktop application, in the header of a browser (R10)", () => {
   const header = (screen: Awaited<ReturnType<typeof renderApp>>) =>
     screen.getByRole("link", { name: "Télécharger l'application bureau" });
 
-  beforeEach(() => localStorage.removeItem("nocode.desktop-downloaded"));
+  beforeEach(() => localStorage.removeItem("neithly-studio.desktop-downloaded"));
 
   it("offers the installer of this system on every page, and leaves it once pressed", async () => {
     delete (window as { desktop?: unknown }).desktop;
@@ -129,7 +143,10 @@ describe("the desktop application, in the header of a browser (R10)", () => {
     const button = header(screen);
     await expect
       .element(button)
-      .toHaveAttribute("href", expect.stringContaining("/releases/latest/download/nocode-"));
+      .toHaveAttribute(
+        "href",
+        expect.stringContaining("/releases/latest/download/neithly-studio-"),
+      );
     // Discreet: no button of its own colour, and it ends the bar.
     const bar = button.element().closest("header")!.getBoundingClientRect();
     expect(button.element().getBoundingClientRect().right).toBeGreaterThan(bar.right - 200);
@@ -140,7 +157,7 @@ describe("the desktop application, in the header of a browser (R10)", () => {
     // Still there as the click ends, so that the browser can follow the link; gone a moment later.
     expect(header(screen).query()).not.toBeNull();
     await expect.poll(() => header(screen).query(), { timeout: 4000 }).toBeNull();
-    expect(localStorage.getItem("nocode.desktop-downloaded")).toBe("1");
+    expect(localStorage.getItem("neithly-studio.desktop-downloaded")).toBe("1");
   });
 
   it("does not ask GitHub again when the page is reloaded, refused or not", async () => {

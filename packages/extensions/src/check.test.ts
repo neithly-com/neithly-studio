@@ -97,8 +97,8 @@ describe("the first level of checking an extension", () => {
         images,
       }),
     ).toEqual([
-      "plans/shout=false.json is missing: run nocode extension build",
-      "plans/shout=true.json is not what extension.ts builds: run nocode extension build",
+      "plans/shout=false.json is missing: run neithly-studio extension build",
+      "plans/shout=true.json is not what extension.ts builds: run neithly-studio extension build",
       "extension.json: permissions.tables does not name hello_visits, which plans/shout=true.json has",
       "extension.json: permissions.env does not name HELLO_TITLE, which plans/shout=true.json has",
       "extension.json: permissions.routes does not name POST /hello/shout, which plans/shout=true.json has",
@@ -124,15 +124,17 @@ describe("the first level of checking an extension", () => {
     const problems = (more: object) =>
       checkExtension({ manifest: { ...manifest, ...more }, definition, files, images });
     const permissions = { ...manifest.permissions, hooks: ["nestjs.imports@1"] };
-    expect(problems({ permissions, engines: { nocode: ">=2026.12.23" } })).toEqual([]);
-    expect(problems({ engines: { nocode: ">=2027.01.04" } })).toEqual([
+    expect(problems({ permissions, engines: { nocode: ">=2026.12.23" } })).toEqual([]); // OLD_ key
+    expect(problems({ engines: { "neithly-studio": ">=2027.01.04" } })).toEqual([
       "extension.json: permissions.hooks does not name nestjs.imports@1, which plans/shout=false.json has",
       "extension.json: permissions.hooks does not name nestjs.imports@1, which plans/shout=true.json has",
     ]);
     const tooOld =
-      "extension.json: engines.nocode has to be >=2026.12.23 or later, the first version with nestjs.imports@1";
+      'extension.json: engines["neithly-studio"] has to be >=2026.12.23 or later, the first version with nestjs.imports@1';
     expect(problems({ permissions })).toEqual([tooOld]);
-    expect(problems({ permissions, engines: { nocode: ">=2026.12.20" } })).toEqual([tooOld]);
+    expect(problems({ permissions, engines: { "neithly-studio": ">=2026.12.20" } })).toEqual([
+      tooOld,
+    ]);
   });
 
   it("refuses a manifest that is not one, and a module without extension.ts", () => {

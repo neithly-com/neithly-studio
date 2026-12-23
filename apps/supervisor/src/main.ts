@@ -61,7 +61,7 @@ async function main() {
   const users = {
     postgres: user("postgres"),
     valkey: user("valkey"),
-    nocode: user("nocode"),
+    tool: user("neithly-studio"),
     caddy: user("caddy"),
   };
 
@@ -75,7 +75,7 @@ async function main() {
   // The tools of the extensions, which the executor installs: run by the users of every project.
   await folder(PATHS.toolchains, undefined, 0o755);
   // The extensions, which the API imports and the executor reads.
-  await folder(PATHS.extensions, users.nocode, 0o755);
+  await folder(PATHS.extensions, users.tool, 0o755);
 
   // Made the first time, or added to the file of an older image: either way, the copy kept apart
   // lacks them.

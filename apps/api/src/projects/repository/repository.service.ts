@@ -74,7 +74,7 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 )!.branch;
 
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
-export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
+export const PLATFORM_AUTHOR = { name: "Neithly Studio", email: "neithly-studio@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
 const CI_MESSAGE = "ci: check the code of the project";
 /** The commit of what the tool writes: the next update is known by it in the history. */

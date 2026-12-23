@@ -1,6 +1,6 @@
 {
-  "name": "No-code platform",
-  "short_name": "No-code",
+  "name": "Neithly Studio",
+  "short_name": "Neithly",
   "icons": [{ "src": "/app-icon.png", "sizes": "512x512", "type": "image/png" }],
   "background_color": "#0d0e11",
   "theme_color": "#0d0e11",

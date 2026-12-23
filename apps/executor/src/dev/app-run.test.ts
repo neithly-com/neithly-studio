@@ -44,12 +44,18 @@ describe("runOf", () => {
   });
 
   it("runs a guest kind its package.json names, as its extension says (ADR 0032)", async () => {
-    await writeFile(join(folder, "package.json"), JSON.stringify({ nocode: { kind: "fastapi" } }));
+    await writeFile(
+      join(folder, "package.json"),
+      JSON.stringify({ "neithly-studio": { kind: "fastapi" } }),
+    );
     expect(await runOf(folder, KINDS)).toEqual(GUEST.run);
   });
 
   it("does not run a guest whose extension is not installed", async () => {
-    await writeFile(join(folder, "package.json"), JSON.stringify({ nocode: { kind: "fastapi" } }));
+    await writeFile(
+      join(folder, "package.json"),
+      JSON.stringify({ "neithly-studio": { kind: "fastapi" } }),
+    );
     expect(await runOf(folder, APP_KINDS)).toBeUndefined();
   });
 

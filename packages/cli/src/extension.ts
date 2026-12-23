@@ -8,7 +8,7 @@ import { type BuildDefinition, buildPlans } from "@repo/extensions/build";
 import { checkExtension, type ImageSize, pngSize } from "@repo/extensions/check";
 
 /**
- * `nocode extension init | build | check` (ADR 0051): what an author of an extension runs in its
+ * `neithly-studio extension init | build | check` (ADR 0051): what an author of an extension runs in its
  * folder. `build` writes the plans of a module from its `extension.ts` and the suffixes of its
  * files; `check` is the first level, the files alone.
  */
@@ -169,7 +169,7 @@ export default defineRoute({
   );
   await write(
     "README.md",
-    `# ${title}\n\nWhat it brings, its settings, and how it is made.\n\nAdd a 256 × 256 PNG at assets/icon.png, then run \`nocode extension build\` and \`nocode extension check\`.\n`,
+    `# ${title}\n\nWhat it brings, its settings, and how it is made.\n\nAdd a 256 × 256 PNG at assets/icon.png, then run \`neithly-studio extension build\` and \`neithly-studio extension check\`.\n`,
   );
   return buildExtension(folder);
 }

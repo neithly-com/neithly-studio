@@ -83,8 +83,8 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
     if (response.status === 401) {
       throw new ApiError(
         credentials.key
-          ? "The tool refused NOCODE_API_KEY: it is wrong or revoked. Make a key in Preferences > API keys"
-          : "The tool asks for an API key: make one in Preferences > API keys and set NOCODE_API_KEY",
+          ? "The tool refused NEITHLY_STUDIO_API_KEY: it is wrong or revoked. Make a key in Preferences > API keys"
+          : "The tool asks for an API key: make one in Preferences > API keys and set NEITHLY_STUDIO_API_KEY",
       );
     }
     if (!response.ok) {

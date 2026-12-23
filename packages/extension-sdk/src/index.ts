@@ -6,7 +6,7 @@ import type { z } from "zod";
  * its suffix (`*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.table.ts`, `*.hook.ts`), exporting by default what
  * one of the `define…()` below returns. Every other file is free code. The functions only give
  * their argument a type and a mark: the tool never runs them to install, it reads the plan that
- * `nocode extension build` writes from them; the application runs them once installed.
+ * `neithly-studio extension build` writes from them; the application runs them once installed.
  */
 
 /** The value of a setting that changes the plan, or of a variable. */

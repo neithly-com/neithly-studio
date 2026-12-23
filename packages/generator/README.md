@@ -285,7 +285,7 @@ pnpm --filter @repo/generator check-project [--keep]
 ```
 
 Generates the whole monorepo of the boutique and the definitions of `fixtures/operations` (one document per
-element) in `../nocode-check-project`, with a second API (`fixtures/shipping.json`) that serves
+element) in `../neithly-studio-check-project`, with a second API (`fixtures/shipping.json`) that serves
 `orders/shipping`, then starts it as its user would: `pnpm install`, `pnpm bootstrap`, and the full check
 with the tests of the engine, `fixtures/boutique.test.ts` and `fixtures/shipping.test.ts`. It generates
 three times, as a user who regenerates: first with the old version of `job-versioned`
@@ -294,7 +294,7 @@ merge must keep them without a conflict; last from the same definition, which mu
 adds what users write by hand: the block `fixtures/send-invoice.ts` in `packages/billing`, which `blocks`
 must find with its module and describe as the definition does, and the tests.
 
-Before that, it checks the small projects in `../nocode-check-small`: the core alone, then the core with the
+Before that, it checks the small projects in `../neithly-studio-check-small`: the core alone, then the core with the
 database and one table, then an API alone. To this one it adds an extension that hooks into it
 (`fixtures/witness`, ADR 0076) as the tool would, checks the project again, and removes it.
 
@@ -305,7 +305,7 @@ the end, except with `--keep` or after a failure; the next command started from 
 anyway.
 
 Only one check runs at a time on the machine, whatever the checkout: a lock in the temporary folder
-(`nocode-check-project-boutique.lock`), taken over if its process is dead. It refuses, without touching
+(`neithly-studio-check-project-boutique.lock`), taken over if its process is dead. It refuses, without touching
 anything, if Docker does not respond or if the containers of the Docker project `boutique` belong to another
 checkout: run it there, or `docker compose -p boutique down -v`.
 

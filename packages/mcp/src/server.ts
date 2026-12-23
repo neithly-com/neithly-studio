@@ -32,11 +32,11 @@ const environmentPath = (project: string, environment: string) =>
 /**
  * The tools of the server (ADR 0050): each one reads one route of the API and gives its answer
  * as JSON. The read tools say so to the client (`readOnlyHint`); the account of its API key
- * sets what they may read. The write tools exist only with `writes` (NOCODE_ALLOW_WRITES), and
+ * sets what they may read. The write tools exist only with `writes` (NEITHLY_STUDIO_ALLOW_WRITES), and
  * the API still refuses them to a reader.
  */
 export function createServer(api: Api, { writes = false }: { writes?: boolean } = {}) {
-  const server = new McpServer({ name: "nocode", version: "0.1.0" });
+  const server = new McpServer({ name: "neithly-studio", version: "0.1.0" });
 
   function read(
     name: string,
@@ -252,9 +252,9 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   const guide = buildGuide();
   server.registerResource(
     "build-an-app-guide",
-    "nocode://guide/build-an-app",
+    "neithly-studio://guide/build-an-app",
     {
-      title: "Building an app with nocode",
+      title: "Building an app with Neithly Studio",
       description:
         "How a project is laid out, the loop to follow, the conventions of workflows and tables, and what the editor's checks reject. Read it before writing code.",
       mimeType: "text/markdown",
@@ -266,7 +266,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
     "get_guide",
     {
       description:
-        "Returns the guide to build an app with this tool (also the resource nocode://guide/build-an-app): the project layout, the loop to follow, the conventions of workflows and tables with examples, and what the editor's checks reject. Read it first, before writing any code.",
+        "Returns the guide to build an app with this tool (also the resource neithly-studio://guide/build-an-app): the project layout, the loop to follow, the conventions of workflows and tables with examples, and what the editor's checks reject. Read it first, before writing any code.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => ({ content: [{ type: "text" as const, text: guide }] }),

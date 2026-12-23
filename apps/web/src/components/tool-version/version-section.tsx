@@ -16,9 +16,11 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 function commands(image: string) {
   return [
     "```bash",
-    "docker exec -u postgres nocode pg_dump -Fc nocode > before.dump",
+    // An install made before the rename keeps its container, under the old name.
+    "tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)",
+    'docker exec -u postgres "$tool" pg_dump -Fc neithly_studio > before.dump',
     `docker pull ${image}`,
-    "docker rm -f nocode",
+    'docker rm -f "$tool"',
     "```",
   ].join("\n");
 }

@@ -159,8 +159,8 @@ function listed(signal: AbortSignal | null | undefined) {
   });
 }
 
-const PLAN_PREFIX = "nocode.local-plan";
-const HEALTH_PREFIX = "nocode.local-health";
+const PLAN_PREFIX = "neithly-studio.local-plan";
+const HEALTH_PREFIX = "neithly-studio.local-health";
 
 /**
  * The last health of Local in which its runs were read, kept in this browser: what the dashboard
