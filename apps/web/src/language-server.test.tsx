@@ -578,6 +578,8 @@ describe("the language server in the editor", () => {
       const held = new Promise<void>((resolve) => {
         release = resolve;
       });
+      // Answered even when an assertion fails first: a request left held keeps the worker up.
+      onTestFinished(() => release());
       const main = "apps/api/src/main.ts";
       worker.use(
         http.get("*/projects/:projectId/repository/drafts", () =>
@@ -622,6 +624,19 @@ describe("the language server in the editor", () => {
       await expect
         .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
         .toMatchTextContent(/^main\.ts:1 /);
+    });
+
+    it("never waits for a draft that cannot be read", async () => {
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts/file", () =>
+          HttpResponse.json({ statusCode: 404 }, { status: 404 }),
+        ),
+      );
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
+        .toBeVisible();
     });
 
     it("recalls the warnings of the editor, by file", async () => {
