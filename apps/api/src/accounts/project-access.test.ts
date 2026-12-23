@@ -279,6 +279,16 @@ describe("the projects an account reaches", () => {
       .expect(201);
   });
 
+  // Every project of the tool gets an extension, those of others included.
+  it("lets only an admin import or remove an extension", async () => {
+    for (const { cookie } of [developer, reader]) {
+      const imported = await api().post("/extensions").set("Cookie", cookie).send({}).expect(403);
+      expect(imported.body.problem).toMatch(/^(admin_only|reader_read_only)$/);
+      await api().delete("/extensions/fastapi").set("Cookie", cookie).expect(403);
+    }
+    await api().post("/extensions").set("Cookie", admin.cookie).send({}).expect(400);
+  });
+
   it("asks nothing while the tool has no account", async () => {
     await db.delete(accountsTable);
     expect(await seenBy({})).toEqual(["secret", "shop"]);

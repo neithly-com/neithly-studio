@@ -17,7 +17,14 @@ import type {
   ExtensionSources,
   Marketplace,
 } from "#src/api/generated/api.schemas";
-import { localRepository, MAIN_API, noRepository, PROJECT, project } from "#src/test-fixtures";
+import {
+  localRepository,
+  MAIN_API,
+  noRepository,
+  PROJECT,
+  project,
+  signedIn,
+} from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const fastapi: ExtensionItem = {
@@ -324,6 +331,20 @@ describe("the page of an extension", () => {
     await expect
       .element(screen.getByRole("button", { name: "Désinstaller FastAPI" }))
       .toBeDisabled();
+  });
+
+  it("leaves the import and the removal of an extension to the admins", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/extensions");
+
+    await expect.element(screen.getByRole("link", { name: "FastAPI", exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Importer une extension" }))
+      .not.toBeInTheDocument();
   });
 
   it("gives every application type the same colour, whatever its language", async () => {

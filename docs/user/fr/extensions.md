@@ -19,6 +19,9 @@ Une version révoquée par le registre est marquée sur sa carte, et sa page dem
 
 ## Importer depuis GitHub
 
+Seul un administrateur installe, met à jour et désinstalle des extensions. Toute personne qui écrit ajoute
+un module installé à ses projets.
+
 1. Choisissez **Importer une extension** et donnez un dépôt GitHub public, à sa dernière version ou à une version choisie.
 2. Choisissez une extension dans la liste (chacune est nommée par son dossier, comme `app-kinds/fastapi`), puis installez-la.
 

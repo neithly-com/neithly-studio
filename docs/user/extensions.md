@@ -19,6 +19,9 @@ A version the registry revokes is marked on its card, and its page asks you to u
 
 ## Import from GitHub
 
+Only an admin installs, updates and uninstalls extensions. Anyone who writes adds an installed module to
+their projects.
+
 1. Choose **Import an extension** and give a public GitHub repository, at its latest version or one you choose.
 2. Pick an extension in the list (each is named by its folder, such as `app-kinds/fastapi`), then install it.
 

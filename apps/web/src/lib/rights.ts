@@ -22,3 +22,14 @@ export function useCanWrite() {
   const { data } = useQuery(getReadSessionQueryOptions({ query: { enabled: false } }));
   return data?.account?.role !== "reader";
 }
+
+/**
+ * Whether the viewer may do what only an admin does, such as importing an extension, which every
+ * project of the tool gets. As `useCanWrite`, it only looks at the session already read; whoever
+ * opens a tool that has no account yet may, as the API accepts it.
+ */
+export function useIsAdmin() {
+  const { data } = useQuery(getReadSessionQueryOptions({ query: { enabled: false } }));
+  const account = data?.account;
+  return !account || account.role === "admin";
+}

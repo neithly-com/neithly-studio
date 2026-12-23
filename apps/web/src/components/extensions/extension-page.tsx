@@ -40,7 +40,7 @@ import { Button } from "#src/components/ui/button";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
-import { WritersOnly } from "#src/components/writers-only";
+import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { extensionsLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -246,12 +246,14 @@ function Loaded({
         <WritersOnly>
           <div className="flex flex-wrap items-start gap-3">
             {listed && (
-              <Install
-                item={listed}
-                onInstalled={() => {
-                  // Installed or updated: the page now reads it as installed, on the same address.
-                }}
-              />
+              <AdminsOnly>
+                <Install
+                  item={listed}
+                  onInstalled={() => {
+                    // Installed or updated: the page now reads it as installed, on the same address.
+                  }}
+                />
+              </AdminsOnly>
             )}
             {extension?.type === "module" &&
               (project ? (
@@ -487,9 +489,9 @@ function Versions({
         )
       )}
       {extension && listed === undefined && (
-        <WritersOnly>
+        <AdminsOnly>
           <Update extension={extension} source={extension.source} />
-        </WritersOnly>
+        </AdminsOnly>
       )}
     </div>
   );
@@ -529,9 +531,9 @@ function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved:
           </Row>
         </dl>
       </Part>
-      <WritersOnly>
+      <AdminsOnly>
         <Uninstall extension={extension} onRemoved={onRemoved} />
-      </WritersOnly>
+      </AdminsOnly>
     </div>
   );
 }

@@ -21,7 +21,8 @@ Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a
   mention **Lecture seule** en haut, sans les boutons qui écrivent.
 
 Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui donne : les autres ne sont nulle
-part dans sa console. Seul un administrateur crée un projet.
+part dans sa console. Seul un administrateur crée un projet, et seul un administrateur importe, met à jour ou
+désinstalle une extension : tous les projets de l'outil la reçoivent.
 
 Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
 **Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
