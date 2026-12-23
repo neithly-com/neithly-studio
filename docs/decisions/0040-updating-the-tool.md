@@ -24,7 +24,7 @@ image on its server, which takes minutes, CPU and memory, from a clone kept for 
 | `:<tag>`   | each release of `main` (`v2026.12.20`…) | `main`    |
 | `:latest`  | the same, last release                  | `main`    |
 | `:staging` | each push to `staging`                  | `staging` |
-| `:dev`     | each push to `dev`                      | `dev`     |
+| `:dev`     | a run by hand on `dev` (since 23 Dec.)  | `dev`     |
 
 An update is `docker pull`, then the container made again: no clone and no build on the server. The
 image is for `linux/amd64` and `linux/arm64` (changed on 23 December: it was `amd64` only, since an

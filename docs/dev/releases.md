@@ -102,8 +102,8 @@ docker run --rm -p 127.0.0.1:8080:80 -v neithly-studio-try:/data neithly-studio
 ```
 
 `.github/workflows/image.yml` publishes it at `ghcr.io/neithly-com/neithly-studio` (ADR 0040): each
-release at its tag and at `latest` (called by `release.yml`), each push to `staging` and `dev` at
-the name of the branch. The build gets `TOOL_VERSION`, `TOOL_COMMIT` and `TOOL_CHANNEL`, which the API
+release at its tag and at `latest` (called by `release.yml`), each push to `staging`, and a run by hand on `dev`, at
+the name of the branch (a merge to `dev` builds no image and no installer: nothing in the CI reads them). The build gets `TOOL_VERSION`, `TOOL_COMMIT` and `TOOL_CHANNEL`, which the API
 compares with GitHub to tell a newer version. An image built by hand has none.
 
 The first time, make the package public in its settings at GitHub.

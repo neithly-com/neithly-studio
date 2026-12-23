@@ -66,12 +66,12 @@ docker run -d --name neithly-studio --restart unless-stopped --log-driver local 
 
 ### Another version
 
-| Tag              | What it is                                      |
-| ---------------- | ----------------------------------------------- |
-| `latest`         | The last release, made from `main`              |
-| `v2026.12.20`, … | A given release, to stay on it                  |
-| `staging`        | What is being tested before the next release    |
-| `dev`            | Every change as soon as it is merged: may break |
+| Tag              | What it is                                                 |
+| ---------------- | ---------------------------------------------------------- |
+| `latest`         | The last release, made from `main`                         |
+| `v2026.12.20`, … | A given release, to stay on it                             |
+| `staging`        | What is being tested before the next release               |
+| `dev`            | A build made on request, often behind `staging`: may break |
 
 The tool follows the branch its image was made from, and tells about the newer versions of that
 branch. To build the image yourself from the repository instead, which takes a few minutes:

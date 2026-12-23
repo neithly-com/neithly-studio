@@ -74,7 +74,7 @@ The owner: the main purpose of the application is to develop on Local from it.
 No release existed yet, so `releases/latest/download/…` was a 404 for the owner who wanted to try
 the application. A release is made by a promotion to `main`, which is rare.
 
-- **A rolling pre-release per branch.** A push to `dev` or `staging` runs `desktop.yml`, which builds
+- **A rolling pre-release per branch.** A push to `staging` (since 23 December, a run by hand for `dev`: three systems built for each merge were too much for the runners) runs `desktop.yml`, which builds
   the three installers and, once all three have, deletes and makes again the pre-release
   `desktop-<branch>` at the pushed commit, with the installers under the same names. A pre-release is
   never `releases/latest`, so the stable link keeps meaning the last version.

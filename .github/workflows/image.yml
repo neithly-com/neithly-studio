@@ -3,14 +3,17 @@ name: Image
 # The image of the tool, published at ghcr.io/neithly-com/neithly-studio (ADR 0040), so that an
 # instance updates with `docker pull` instead of building on its server:
 # - each release of main (called by release.yml with its tag): `:<tag>` and `:latest`;
-# - each push to staging or dev: `:staging`, `:dev`, for whoever follows those branches. The CI of dev
-#   starts it by name on staging: its own push there starts nothing (scripts/promote.ts).
+# - each push to staging: `:staging`, for whoever follows that branch. The CI of dev starts it by
+#   name on staging: its own push there starts nothing (scripts/promote.ts).
+# - `:dev` only when run by hand on dev (Actions > Image > Run workflow): a build of two
+#   architectures for each merge of dev was most of the load of the runners, and nothing in the CI
+#   reads `:dev` (the promotion waits for the CI of dev, not for this image).
 # The image carries its version, commit and channel, which the API compares with GitHub.
 # It is built for amd64 and arm64, each on a runner of its own architecture (an emulated build
 # takes many times longer), pushed by digest, then tagged once both are there.
 on:
   push:
-    branches: [staging, dev]
+    branches: [staging]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -31,10 +34,11 @@ concurrency:
 jobs:
   meta:
     # A fork publishes nothing under this name.
-    # By name, on staging only: the tag of the image is the name of the branch.
+    # By name, on staging or dev only: the tag of the image is the name of the branch.
     if: >-
       github.repository == 'neithly-com/neithly-studio' &&
-      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging')
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging' ||
+      github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
