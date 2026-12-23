@@ -4,6 +4,7 @@ export * from "./tables/accounts";
 export * from "./tables/applications";
 export * from "./tables/deployments";
 export * from "./tables/drafts";
+export * from "./tables/environment-variables";
 export * from "./tables/environments";
 export * from "./tables/hidden-stats";
 export * from "./tables/invitations";

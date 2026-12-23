@@ -154,6 +154,10 @@ const fallbacks = [
   http.get("*/session", () => HttpResponse.json(signedIn)),
   // Each page of a project says it is open (ADR 0079).
   http.post("*/projects/:projectId/opened", () => new HttpResponse(null, { status: 204 })),
+  // The settings of Dev list its variables (ADR 0082): none, unless a test says otherwise.
+  http.get("*/projects/:projectId/environments/:environmentId/dev/variables", () =>
+    HttpResponse.json({ variables: [] }),
+  ),
   // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),

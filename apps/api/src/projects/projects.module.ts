@@ -12,6 +12,7 @@ import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
+import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevController } from "#src/projects/dev/dev.controller";
 import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
@@ -79,6 +80,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     DraftsService,
     PiecesService,
     DevService,
+    DevVariablesService,
     LanguageServerRelay,
     { provide: LOOKUP, useValue: lookup },
   ],

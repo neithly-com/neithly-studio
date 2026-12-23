@@ -368,6 +368,40 @@ export const FIXED_ENVIRONMENTS = [
 
 export type FixedEnvironment = (typeof FIXED_ENVIRONMENTS)[number]["slug"];
 
+/** The variables one may give Dev, at most. */
+export const MAX_USER_VARIABLES = 50;
+
+/** The variables the tool sets itself, which win over any given: none is given by hand. */
+const TOOL_VARIABLES = new Set([
+  "ADMIN_API_KEY",
+  "ADMIN_DATA_WRITES",
+  "ADMIN_TEST_MODE",
+  "API_KEY",
+  "APPS_SECRET",
+  "APP_COMMIT",
+  "DATABASE_URL",
+  "HOME",
+  "LANG",
+  "LOG_LEVEL",
+  "PATH",
+  "PORT",
+]);
+
+/** Whether the tool keeps this name to itself in Dev. */
+export const isToolVariable = (name: string) =>
+  TOOL_VARIABLES.has(name) || /^(APP_URL_|GIT_|LD_|NODE_|VALKEY_)/.test(name);
+
+const userVariableName = variableNameSchema.refine((name) => !isToolVariable(name), {
+  error: () => say("variables.toolName"),
+});
+
+/** A value as a process takes it: any text but the NUL character. */
+const variableValue = z
+  .string()
+  .min(1, { error: () => say("variables.value") })
+  .max(8192, { error: () => say("common.maxCharacters", { max: "8192" }) })
+  .refine((value) => !value.includes("\0"), { error: () => say("variables.value") });
+
 /**
  * An environment as its form saves it: its name, its look, its branch, and what it deploys of
  * each application. What it is stays as the project was made: Dev names no address, the executor
@@ -386,6 +420,16 @@ export const saveEnvironmentSchema = z.object({
    */
   key: adminKeySchema.optional(),
   deployments: deploymentsInput,
+  /** The variables to give Dev, or to take back (ADR 0082): only the environment the tool deploys. */
+  variables: z
+    .object({
+      set: z
+        .array(z.object({ name: userVariableName, value: variableValue }))
+        .max(MAX_USER_VARIABLES)
+        .default([]),
+      remove: z.array(variableNameSchema).max(MAX_USER_VARIABLES).default([]),
+    })
+    .optional(),
 });
 
 /** A new project, with its applications; its four environments come with it. */
@@ -869,6 +913,27 @@ export const environmentVariablesSchema = z.object({
   ),
 });
 
+/**
+ * The variables of Dev (ADR 0082): their names, whether each has a value and who reads it. Never a
+ * value, in any answer.
+ */
+export const devVariablesSchema = z.object({
+  variables: z.array(
+    z.object({
+      name: z.string(),
+      /** `tool`: the tool makes it, and nobody gives it one. */
+      source: z.enum(["user", "tool"]),
+      defined: z.boolean(),
+      readBy: z.object({
+        /** The names of the workflows whose code reads it. */
+        workflows: z.array(z.string()),
+        /** The lines of code that name it. */
+        places: z.int(),
+      }),
+    }),
+  ),
+});
+
 /** What a connection test found: never a 424, a state, with what answered. */
 export const connectionResultSchema = z.object({
   state: z.union([z.literal("up"), environmentProblemSchema]),
@@ -926,6 +991,7 @@ export type EnvironmentHealth = z.infer<typeof environmentHealthSchema>;
 export type EnvironmentPlan = z.infer<typeof environmentPlanSchema>;
 export type EnvironmentVariables = z.infer<typeof environmentVariablesSchema>;
 export type EnvironmentState = z.infer<typeof environmentStateSchema>;
+export type DevVariables = z.infer<typeof devVariablesSchema>;
 
 export type UnrecognisedFolder = z.infer<typeof unrecognisedFolderSchema>;
 export type UnrecognisedReason = z.infer<typeof unrecognisedReasonSchema>;

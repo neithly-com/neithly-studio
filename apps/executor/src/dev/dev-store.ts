@@ -16,6 +16,8 @@ export type DevApp = { id: string; adminKey: string; port: number };
 export type DevConfig = {
   branch: string;
   apps: DevApp[];
+  /** What a person gave it (ADR 0082); an older file has none. */
+  variables?: Record<string, string>;
   /** The passwords of its role in Postgres and of its user in Valkey: made once. */
   databasePassword: string;
   valkeyPassword: string;
