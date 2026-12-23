@@ -30,6 +30,11 @@ const release = (tag: string) => ({
 function gitHub(answers: Record<string, () => Response | Promise<Response>>) {
   const asked: string[] = [];
   const get: Fetch = async (url) => {
+    // The registry: the image of every release is there unless a test says it is not.
+    if (url.startsWith("https://ghcr.io/token")) return Response.json({ token: "t" });
+    if (url.startsWith("https://ghcr.io/v2/")) {
+      return answers["image"] ? answers["image"]() : new Response("{}", { status: 200 });
+    }
     asked.push(url.replace(`${API}/`, ""));
     const answer = answers[url.replace(`${API}/`, "")];
     return answer ? answer() : new Response("", { status: 404 });
@@ -67,6 +72,16 @@ describe("the version of the tool", () => {
         ahead: null,
       },
     });
+  });
+
+  it("does not announce a release before its image is published", async () => {
+    const { get } = gitHub({
+      "releases/latest": () => Response.json(release("v2026.12.21")),
+      image: () => new Response("", { status: 404 }),
+    });
+    const version = await service(image("main"), get).read();
+    expect(version.check).toBe("current");
+    expect(version.latest).toBeNull();
   });
 
   it("is current on the latest release, on an older one, and before any release", async () => {

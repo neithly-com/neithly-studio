@@ -7,6 +7,8 @@ import {
 
 import { AdminClient, httpErrorOf } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
+import { KeyUnreadable } from "#src/projects/repository/key-vault";
+import { refuse } from "#src/refusals";
 
 /**
  * The health of each environment, and the API that reads its runs (EnvironmentReader), over what
@@ -104,8 +106,16 @@ export class EnvironmentHealthService {
   }
 
   /** The health of the environment, shared by the callers of the same 5 s. */
-  health(params: EnvironmentParams) {
-    return this.reader.health(params);
+  async health(params: EnvironmentParams) {
+    try {
+      return await this.reader.health(params);
+    } catch (error) {
+      // A volume restored without its secrets: the keys of the environments do not open.
+      if (error instanceof KeyUnreadable) {
+        throw refuse.unavailable("environment_keys_unreadable", error.message);
+      }
+      throw error;
+    }
   }
 
   /** What each API of the environment says it runs: read now, else the description kept. */

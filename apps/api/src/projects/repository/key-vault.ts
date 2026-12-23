@@ -28,6 +28,13 @@ export interface Binding {
  * authenticated with it, so that someone who can write the table but lacks the secret cannot send
  * a key to an address of theirs, by changing the address or by copying the key to another row.
  */
+/**
+ * A sealed key that cannot be opened: the secret is missing or is not the one that sealed it (a
+ * volume restored without its `secrets.json`, a changed row). Its own class so that the API
+ * says so, instead of answering 500.
+ */
+export class KeyUnreadable extends Error {}
+
 @Injectable()
 export class KeyVault {
   private readonly secret: Buffer | undefined;
@@ -46,7 +53,7 @@ export class KeyVault {
 
   private key() {
     if (this.secret === undefined) {
-      throw new Error("ENVIRONMENT_KEYS_SECRET is not set: run pnpm bootstrap");
+      throw new KeyUnreadable("ENVIRONMENT_KEYS_SECRET is not set: run pnpm bootstrap");
     }
     return this.secret;
   }
@@ -77,7 +84,7 @@ export class KeyVault {
         decipher.final(),
       ]).toString("utf8");
     } catch (error) {
-      throw new Error(
+      throw new KeyUnreadable(
         `The key of deployment ${binding.deploymentId} does not open for ${binding.url}: changed or moved outside the platform, or sealed with another ENVIRONMENT_KEYS_SECRET`,
         { cause: error },
       );
