@@ -54,6 +54,9 @@
     "checksAlone": "The merge brings this code into {{target}} all the same.",
     "migration": "A migration does not apply",
     "migrationLine": "{{path}} stops with: {{message}}",
+    "rows": "The merge brings migrations that may fail on the rows of {{target}}",
+    "rowsLost": "The merge brings migrations that delete data from {{target}}",
+    "rowsList": "Changes the migrations make to the rows",
     "migrationUnknown": "The migrations could not be tried",
     "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}."
   }
