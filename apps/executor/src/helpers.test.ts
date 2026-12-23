@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CommandError, type CommandOptions, runCommand } from "#src/command";
 import { orphansOf } from "#src/dev/dev-process";
-import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
+import { gitUser, Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { Locks } from "#src/locks";
 import { branchName, InvalidRequest, objectId, projectId, repoPath } from "#src/names";
 import { alive } from "#src/test-processes";
@@ -561,7 +561,7 @@ describe("Isolation", () => {
     await isolation.own("/workspaces/x", { uid: 1001, gid: 1002 });
     expect(calls).toEqual([
       "chown -R 1001:1002 /workspaces/x",
-      "chmod -R u+rwX,go-rwx /workspaces/x",
+      "chmod -R u+rwX,g+rX,g-w,o-rwx /workspaces/x",
     ]);
   });
 
@@ -657,7 +657,8 @@ describe("Isolation", () => {
       );
       const warnings: string[] = [];
       await isolation.restore(root, (message) => warnings.push(message));
-      expect(made).toEqual([projectUser(id)]);
+      // Its own, then the git user of the repository it held before there was one.
+      expect(made).toEqual([projectUser(id), gitUser(id)]);
       // One that cannot be made is said, and stops nothing else.
       expect(warnings).toEqual([
         `The user of project ${broken} cannot be made: The command failed (4): GID '996' already exists`,
@@ -697,6 +698,30 @@ describe("Isolation", () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  it("gives a repository a git user of its own, in the group of the project's user", async () => {
+    const calls: string[] = [];
+    const isolation = new Isolation(
+      true,
+      async (bin, args) => {
+        calls.push([bin, ...args].join(" "));
+        if (bin === "id" && !calls.some((call) => call.startsWith("useradd"))) {
+          throw new CommandError("exit", 1, "no such user");
+        }
+        return { stdout: Buffer.from("997\n"), stderr: "", exitCode: 0 };
+      },
+      // In a new container, the repository still says who it was.
+      async () => ({ uid: 997, gid: 1002 }),
+    );
+    const project = { uid: 1001, gid: 1002 };
+    expect(await isolation.gitAccount(id, "/workspaces/.repos/x", project)).toEqual({
+      uid: 997,
+      gid: 1002,
+    });
+    expect(calls).toContain(
+      `useradd --system --no-create-home --home-dir /workspaces/.repos/x --shell /usr/sbin/nologin --gid 1002 --uid 997 ${gitUser(id)}`,
+    );
   });
 
   it("makes the folders of a checkout as the project's user, without chown or chmod", async () => {
@@ -897,7 +922,12 @@ describe("Isolation", () => {
       async () => {},
     );
     await isolation.forget(id);
-    expect(calls.filter((call) => call.startsWith("userdel"))).toHaveLength(2);
+    // The git user, tried again once its process is killed, then the project's.
+    expect(calls.filter((call) => call.startsWith("userdel"))).toEqual([
+      `userdel ${gitUser(id)}`,
+      `userdel ${gitUser(id)}`,
+      `userdel ${projectUser(id)}`,
+    ]);
     expect(killed).toEqual([1001]);
   });
 

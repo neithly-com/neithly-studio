@@ -288,6 +288,8 @@ export class Repository {
   constructor(
     readonly dir: string,
     private readonly git: Git,
+    /** Git for what only reads the repository and writes a folder of the project. */
+    private readonly checkoutGit: Git = git,
   ) {}
 
   async defaultBranch() {
@@ -1080,10 +1082,10 @@ export class Repository {
   async checkout(commit: string, workTree: string, index: string, leftovers: string[] = []) {
     const options = { env: { GIT_INDEX_FILE: index } };
     const tree = `--work-tree=${workTree}`;
-    await this.git([tree, "read-tree", "-u", "--reset", objectId(commit)], options);
+    await this.checkoutGit([tree, "read-tree", "-u", "--reset", objectId(commit)], options);
     if (leftovers.length === 0) return;
     // Only what the index, the commit's now, does not have; ignored or not.
-    await this.git(
+    await this.checkoutGit(
       [tree, "clean", "-f", "-x", "-q", "--", ...leftovers.map((path) => repoPath(path))],
       options,
     );
@@ -2402,6 +2404,9 @@ export function gitPrefix(dir: string) {
     "gc.autoDetach=false",
     "-c",
     "maintenance.autoDetach=false",
+    // What the project's user reads, by its group, and no one else.
+    "-c",
+    "core.sharedRepository=0640",
   ];
 }
 

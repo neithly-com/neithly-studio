@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type Account, CommandError, type CommandOptions, type CommandResult } from "#src/command";
 import { killOrphansOf, killProcessesOf } from "#src/dev/dev-process";
 import { PROJECT_ID } from "#src/names";
+import { repositoryDir } from "#src/repository-home";
 
 type Run = (bin: string, args: string[], options: CommandOptions) => Promise<CommandResult>;
 
@@ -71,11 +72,21 @@ export function projectUser(projectId: string) {
 }
 
 /**
+ * The system user that alone writes a project's repository and speaks to its remote, with the
+ * group of the project's user: it reads the project's files, and the project's user reads the
+ * repository.
+ */
+export function gitUser(projectId: string) {
+  return `g_${projectId.replaceAll("-", "").slice(0, 24)}`;
+}
+
+/**
  * Gives each project a system user of its own, so that the code of one project (its install
  * scripts, its Dev) cannot read another project's files. Needs root, as in the image of the tool.
  */
 export class Isolation {
   private readonly accounts = new Map<string, Account>();
+  private readonly gitAccounts = new Map<string, Account>();
   private readonly making = new Map<string, Promise<Account>>();
 
   constructor(
@@ -133,6 +144,60 @@ export class Isolation {
   }
 
   /**
+   * The account that runs git on a project's repository in `dir`, created the first time, with
+   * the number that owns the repository in a new container. Undefined when isolation is off.
+   */
+  async gitAccount(projectId: string, dir: string, project: Account): Promise<Account> {
+    if (!project) return undefined;
+    const known = this.gitAccounts.get(projectId);
+    if (known) return known;
+    let making = this.making.get(`git ${projectId}`);
+    if (!making) {
+      making = this.makeGit(projectId, dir, project).finally(() =>
+        this.making.delete(`git ${projectId}`),
+      );
+      this.making.set(`git ${projectId}`, making);
+    }
+    return making;
+  }
+
+  private async makeGit(projectId: string, dir: string, project: NonNullable<Account>) {
+    const user = gitUser(projectId);
+    const options = { cwd: "/", timeoutMs: 30_000 };
+    try {
+      await this.run("id", ["-u", user], options);
+    } catch {
+      const owner = await this.gitOwner(dir, project);
+      await this.run(
+        "useradd",
+        [
+          "--system",
+          "--no-create-home",
+          "--home-dir",
+          dir,
+          "--shell",
+          "/usr/sbin/nologin",
+          "--gid",
+          String(project.gid),
+          ...(owner === undefined ? [] : ["--uid", String(owner)]),
+          user,
+        ],
+        options,
+      );
+    }
+    const uid = Number((await this.run("id", ["-u", user], options)).stdout.toString().trim());
+    const account = { uid, gid: project.gid };
+    this.gitAccounts.set(projectId, account);
+    return account;
+  }
+
+  /** The number a repository was given to; none while root or the project's user holds it. */
+  private async gitOwner(dir: string, project: NonNullable<Account>) {
+    const uid = (await this.owner(dir))?.uid;
+    return uid === undefined || uid === 0 || uid === project.uid ? undefined : uid;
+  }
+
+  /**
    * The users of every project that has a folder in `root`, made again at the start of the
    * executor: in a new container, they take back their numbers before a new project is given
    * one, which would otherwise be the number of an old project, and open its files. A folder
@@ -140,25 +205,60 @@ export class Isolation {
    */
   async restore(root: string, warn: (message: string) => void) {
     if (!this.enabled) return;
+    const projects: string[] = [];
     for (const entry of await readdir(root, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !PROJECT_ID.test(entry.name)) continue;
-      const home = join(root, entry.name);
+      if (entry.isDirectory() && PROJECT_ID.test(entry.name)) projects.push(entry.name);
+    }
+    const attempt = async (id: string, make: () => Promise<unknown>) => {
       try {
-        const owner = await this.owner(home);
-        if (!owner || owner.uid === 0) continue;
-        await this.account(entry.name, home);
+        await make();
       } catch (error) {
-        warn(`The user of project ${entry.name} cannot be made: ${(error as Error).message}`);
+        warn(`The user of project ${id} cannot be made: ${(error as Error).message}`);
       }
+    };
+    // Every number that owns something is taken back before a new one is given.
+    for (const id of projects) {
+      await attempt(id, async () => {
+        const home = join(root, id);
+        const owner = await this.owner(home);
+        if (!owner || owner.uid === 0) return;
+        const account = (await this.account(id, home))!;
+        const dir = repositoryDir(root, id);
+        if ((await this.gitOwner(dir, account)) !== undefined) {
+          await this.gitAccount(id, dir, account);
+        }
+      });
+    }
+    // Then the repositories no user of their own holds yet: those of a project made before.
+    for (const id of projects) {
+      const account = this.accounts.get(id);
+      if (!account) continue;
+      await attempt(id, async () => {
+        const dir = repositoryDir(root, id);
+        const owner = await this.owner(dir);
+        if (!owner || (await this.gitOwner(dir, account)) !== undefined) return;
+        const git = await this.gitAccount(id, dir, account);
+        // The home first: the owner of the repository says that both were done.
+        await this.own(join(root, id), account);
+        await this.ownRepository(dir, git);
+      });
     }
   }
 
-  /** Makes a project's folder its user's, and closed to every other one. */
+  /**
+   * Makes a project's folder its user's, and closed to every other one; its group, which only its
+   * git user shares, reads it.
+   */
   async own(home: string, account: Account) {
     if (!account) return;
     const options = { cwd: "/", timeoutMs: 120_000 };
     await this.run("chown", ["-R", `${account.uid}:${account.gid}`, home], options);
-    await this.run("chmod", ["-R", "u+rwX,go-rwx", home], options);
+    await this.run("chmod", ["-R", "u+rwX,g+rX,g-w,o-rwx", home], options);
+  }
+
+  /** Makes a repository its git user's: the project's user, its group, reads it and no more. */
+  async ownRepository(dir: string, account: Account) {
+    await this.own(dir, account);
   }
 
   /**
@@ -187,6 +287,21 @@ export class Isolation {
     await this.run(process.execPath, ["-e", MOVE_FILE_SCRIPT, from, to], {
       cwd,
       timeoutMs: 30_000,
+      account,
+    });
+  }
+
+  /**
+   * Lets the project's group, so its git user, read what a command wrote in a folder of the
+   * project: some tools write their files for their owner alone (pnpm, its lockfile). As the
+   * project's user, so that nothing a link leads to is touched.
+   */
+  async readable(path: string, cwd: string, account: Account) {
+    if (!account) return;
+    const args = [path, "-name", "node_modules", "-prune", "-o", "!", "-type", "l"];
+    await this.run("find", [...args, "!", "-perm", "-g=r", "-exec", "chmod", "g+rX", "{}", "+"], {
+      cwd,
+      timeoutMs: 5 * 60_000,
       account,
     });
   }
@@ -252,12 +367,20 @@ export class Isolation {
    */
   async forget(projectId: string) {
     if (!this.enabled) return;
+    // The git user first: it has the group of the project's user.
+    await this.removeUser(gitUser(projectId), projectId);
+    await this.removeUser(projectUser(projectId), projectId);
+    this.gitAccounts.delete(projectId);
+    this.accounts.delete(projectId);
+  }
+
+  private async removeUser(user: string, projectId: string) {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await this.run("userdel", [projectUser(projectId)], { cwd: "/", timeoutMs: 30_000 });
-        break;
+        await this.run("userdel", [user], { cwd: "/", timeoutMs: 30_000 });
+        return;
       } catch (error) {
-        if (error instanceof CommandError && error.exitCode === NO_SUCH_USER) break;
+        if (error instanceof CommandError && error.exitCode === NO_SUCH_USER) return;
         if (!(error instanceof CommandError && error.exitCode === USER_BUSY) || attempt >= 5) {
           throw error;
         }
@@ -265,6 +388,5 @@ export class Isolation {
         await this.pause(200);
       }
     }
-    this.accounts.delete(projectId);
   }
 }

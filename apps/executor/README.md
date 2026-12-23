@@ -15,8 +15,10 @@ the projects from their own tools, and their lint would find none: the executor 
 `AppData` on Windows, where what a packaged application starts writes to a folder of its own that the same executor
 started from a terminal does not see.
 
-Each project has a folder, `WORKSPACES_DIR/<id of the project>`, with a bare git repository, `repo.git`: each branch is
-read and committed to without a checkout, and two actions on two branches do not get in each other's way.
+Each project has a folder, `WORKSPACES_DIR/<id of the project>`, and a bare git repository apart from it,
+`WORKSPACES_DIR/.repos/<id>`: each branch is read and committed to without a checkout, and two actions on two
+branches do not get in each other's way. In the image, the repository belongs to a git user of the project, which
+alone writes it and speaks to the remote; the user that runs the project's code reads it (ADR 0020).
 
 | Route (`/v1/projects/:projectId/…`) | Action                                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |

@@ -13,6 +13,7 @@ import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { runCommand } from "#src/command";
 import { appEnv, ENV } from "#src/env";
+import { repositoryDir } from "#src/repository-home";
 
 // The code of the tool in a project, brought up to date (ADR 0030, K2): what the tool wrote last,
 // what it writes now, and what the project made of it since, merged on a branch of its own.
@@ -56,7 +57,7 @@ const api = (method: "get" | "post" | "put", path: string) =>
 async function inRepository(id: string, args: string[]) {
   const { stdout } = await runCommand(
     "git",
-    [`--git-dir=${join(root, "workspaces", id, "repo.git")}`, ...args],
+    [`--git-dir=${repositoryDir(join(root, "workspaces"), id)}`, ...args],
     { cwd: root, timeoutMs: 60_000 },
   );
   return stdout.toString().trim();

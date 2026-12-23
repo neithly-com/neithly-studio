@@ -22,6 +22,7 @@ import { allocatePorts, type DevConfig, DevStore } from "#src/dev/dev-store";
 import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
+import { repositoryDir } from "#src/repository-home";
 import {
   apiKeyOf,
   appsSecretOf,
@@ -2332,7 +2333,14 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
       expect(await read("0002_one")).toBe(snapshot("one", ["init"]));
       const { stdout } = spawnSync(
         "git",
-        ["-C", join(root, "migrations", id, "repo.git"), "log", "-1", "--format=%s%n%an", "main"],
+        [
+          "-C",
+          repositoryDir(join(root, "migrations"), id),
+          "log",
+          "-1",
+          "--format=%s%n%an",
+          "main",
+        ],
         { encoding: "utf8" },
       );
       expect(stdout).toBe("chore: put the migrations in a row\nOutil\n");
