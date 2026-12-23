@@ -382,7 +382,7 @@ export function BranchMergeDialog({
           <Button
             ref={settledFocus}
             type="submit"
-            variant={refused ? "outline" : losesData ? "destructive" : "default"}
+            variant={losesData ? "destructive" : refused ? "outline" : "default"}
             disabled={!exact || !able || busy}
           >
             <GitMerge aria-hidden />{" "}
