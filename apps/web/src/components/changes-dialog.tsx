@@ -241,8 +241,15 @@ export function ChangesDialog({
     branch,
     files: drafts.drafts.flatMap((draft, position) => {
       if (!checked.includes(draft)) return [];
-      const read = draftTexts[position]?.data;
-      const text = read?.encoding === "base64" ? null : read?.content;
+      const query = draftTexts[position];
+      const read = query?.data;
+      // A draft that cannot be read has no text to wait for.
+      const text =
+        read === undefined && query?.isError
+          ? null
+          : read?.encoding === "base64"
+            ? null
+            : read?.content;
       return [{ path: draft.path, text, updatedAt: draft.updatedAt }];
     }),
     told: {

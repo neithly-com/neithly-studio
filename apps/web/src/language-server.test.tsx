@@ -573,19 +573,48 @@ describe("the language server in the editor", () => {
       return screen.getByRole("dialog", { name: "Changements sur main" });
     };
 
-    it("asks a file never opened, once its draft is told to TypeScript", async () => {
+    it("asks a file never opened, once every draft it may import is told to TypeScript", async () => {
       let release = () => {};
-      commitOf(
-        "apps/api/src/main.ts",
-        'const count: number = "trois";\n',
-        new Promise((resolve) => {
-          release = resolve;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const main = "apps/api/src/main.ts";
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, PAID_EVENT].map((path) => ({
+              ...stamped,
+              path,
+              kind: "modified",
+              stale: false,
+              conflicted: false,
+            })),
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", async ({ request }) => {
+          const path = new URL(request.url).searchParams.get("path")!;
+          // The imported one is held: the file that imports it is read already.
+          if (path === PAID_EVENT) await held;
+          return HttpResponse.json({
+            ...stamped,
+            path,
+            branch: "main",
+            content: path === main ? 'const count: number = "trois";\n' : PAID_EVENT_TEXT,
+          });
         }),
       );
-      // The server reads what it was last told: nothing of the draft while it is not read.
-      text = "";
-      const dialog = await opened();
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 2" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+      await expect.element(dialog.getByText('const count: number = "trois";')).toBeVisible();
       await expect.element(dialog.getByText("Vérification de TypeScript…")).toBeVisible();
+      await expect
+        .poll(() => received.some((message) => message.method === "initialized"))
+        .toBe(true);
+      // Long enough for a question to leave, were it not held back: nothing says it never will.
+      await new Promise((resolve) => setTimeout(resolve, 500));
       expect(received.filter((message) => message.method === "textDocument/diagnostic")).toEqual(
         [],
       );

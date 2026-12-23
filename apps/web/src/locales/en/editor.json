@@ -653,7 +653,7 @@
     "added_other": "{{count, number}} lines added",
     "removed_one": "{{count, number}} line removed",
     "removed_other": "{{count, number}} lines removed",
-    "lostNothing": "No line: your text has all of their changes.",
+    "lostNothing": "No line: what differs comes from your text, which is kept.",
     "reading": "Reading the other draft…",
     "unread": "The other draft could not be read, so it cannot be replaced.",
     "lostDeletion": "It deletes the file: your text brings it back.",

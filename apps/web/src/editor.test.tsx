@@ -1362,6 +1362,29 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
   });
 
+  it("says a draft saved from another tab of the same account is the reader's own", async () => {
+    resetDrafts();
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    serverDrafts.set(path, {
+      content: `${MODULE}// ailleurs\n`,
+      updatedAt: "2026-11-15T10:05:00.000Z",
+      savedByName: "Camille",
+      savedByMe: true,
+    });
+    await screen.queryClient.invalidateQueries({
+      queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
+    });
+    await expect
+      .element(screen.getByText(/^Vous avez enregistré ce fichier dans un autre onglet/))
+      .toBeVisible();
+  });
+
   it("replaces nothing while the other draft is not read, and reads it again when asked", async () => {
     resetDrafts();
     const path = "apps/api/app.module.ts";

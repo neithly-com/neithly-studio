@@ -109,10 +109,11 @@ export function useCommitChecks({
   };
 
   function stateOf() {
+    // Said before anything else: a draft that cannot be read would else be waited for, for ever.
+    if (told.state === "failed") return "unchecked";
     if (files.some((file) => file.text === undefined)) return "checking";
     // Nothing TypeScript reads: never said without an error.
     if (code.length === 0) return "noCode";
-    if (told.state === "failed") return "unchecked";
     if (status === "connecting" || status === "installing" || told.state === "loading") {
       return "checking";
     }

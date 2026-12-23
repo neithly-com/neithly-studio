@@ -707,7 +707,7 @@
     "removed_one": "{{count, number}} ligne supprimée",
     "removed_many": "{{count, number}} lignes supprimées",
     "removed_other": "{{count, number}} lignes supprimées",
-    "lostNothing": "Aucune ligne : votre texte a tous ses changements.",
+    "lostNothing": "Aucune ligne : ce qui diffère vient de votre texte, qui est gardé.",
     "reading": "Lecture de l'autre brouillon…",
     "unread": "L'autre brouillon n'a pas pu être lu : il ne peut pas être remplacé.",
     "lostDeletion": "Il supprime le fichier : votre texte le remet.",
