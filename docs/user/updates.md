@@ -46,7 +46,7 @@ To add one to a tool started with `docker run`:
 ```bash
 docker network create neithly-studio-net
 docker network connect neithly-studio-net neithly-studio
-docker run -d --name neithly-studio-updater --restart unless-stopped --network neithly-studio-net \
+docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net \
   -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
   -e UPDATER_SECRET=<a secret of 16 characters or more> \
   --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
