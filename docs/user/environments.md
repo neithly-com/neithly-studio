@@ -67,11 +67,11 @@ You reach it from two places. In the window that merges a branch into the branch
 
 **Fix the migration** is the page that answers a refusal of the rows. It tries the migrations Dev has not applied on its own rows, in a transaction that is always undone, so nothing of Dev changes, and lists every column Dev would refuse at once: a required column added to rows that have no value, a foreign key that some rows break, a type the values cannot become. It locks the tables of Dev for a few seconds at most, and says that Dev is busy if it cannot. For each column you choose:
 
-![The page that fixes a migration: the column Dev would refuse and what to do with it](images/en/environments-fix-the-migration.webp)
-
 - **Give a value**: the rows that are there take it, typed for the type of the column (a date, a number, a yes or no, one value of a list). It is written in the SQL of the migration, and the column keeps no default. Staging and Production run the same SQL on their own rows.
 - **Make optional**: the column accepts an empty value. On a foreign key, the rows that name nothing are emptied: the page says how many lose their value, and it is never the choice made for you.
 - **Undo this change**: the column goes back as the last version Dev ran had it, or goes if Dev never had it. The other changes of its table stay.
+
+![The page that fixes a migration: the column Dev would refuse and what to do with it](images/en/environments-fix-the-migration.webp)
 
 **Undo the migration** puts every table back as that version had it and removes the migrations Dev has not applied. Nothing is applied until you merge: the choices are written on the branch you merge, in a commit, and the tool writes the migration again. A migration written by hand, or that holds a statement a transaction cannot hold, is not tried: the page says so and runs nothing.
 
