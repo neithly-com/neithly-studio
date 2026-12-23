@@ -6,6 +6,8 @@ Un workflow peut s'arrêter jusqu'à ce que quelque chose arrive, comme un paiem
 
 Dans l'organigramme, choisissez **Ajouter un nœud**, puis **Attendre un événement** : la carte ajoutée s'appelle **Attendre**. Dans le tiroir, choisissez l'événement et réglez **Délai** : laissé vide, le workflow attend sans fin.
 
+![Le menu des nœuds sur Attendre un événement, avec le code qu'il écrit](../../images/fr/wait-for-an-event-add.webp)
+
 ## 2. Prévoir le silence
 
 Quand le délai est passé, l'attente donne `null`. Ajoutez un **Si** après elle pour décider quoi faire alors.
