@@ -43,6 +43,9 @@ import { agentOf, clearedSessionCookie, sessionTokenOf } from "#src/accounts/ses
 import { ForReaders, NoKeys, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
 
+/** A person reads their own log whole, as before: the newest hundred. */
+const OWN_LOG_PAGE = 100;
+
 function ownerOf(request: SignedInRequest) {
   if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
   return request.account;
@@ -148,7 +151,7 @@ export class AccountSettingsController {
   @SerializeOptions({ schema: securityLogSchema })
   @ApiOkResponse({ standardSchema: securityLogSchema.meta({ id: "SecurityLog" }) })
   async readOwnSecurityLog(@Req() request: SignedInRequest) {
-    return { events: await this.log.read(ownerOf(request).id) };
+    return this.log.read(ownerOf(request).id, {}, OWN_LOG_PAGE);
   }
 
   @Delete("account")

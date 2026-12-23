@@ -1630,6 +1630,49 @@ describe("the basics of an account", () => {
       ).toBe(true);
     });
 
+    it("searches, filters and sorts the whole log, and counts what matches", async () => {
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: "wrong one here" })
+        .expect(401);
+      await api()
+        .patch(`/people/${developerId}`)
+        .set("Cookie", admin)
+        .send({ role: "reader" })
+        .expect(200);
+      const adminId = (
+        await db.select().from(accountsTable).where(eq(accountsTable.email, "admin@example.com"))
+      )[0]!.id;
+      const read = (query: string) =>
+        api().get(`/people-security-log?${query}`).set("Cookie", admin).expect(200);
+      const everything = (await read("")).body;
+      expect(everything.total).toBe(everything.events.length);
+
+      const refused = (await read("kind=sign_in_refused")).body;
+      expect(refused.events.length).toBeGreaterThan(0);
+      expect(
+        refused.events.every((event: { kind: string }) => event.kind === "sign_in_refused"),
+      ).toBe(true);
+
+      // A filter on the person and one on the author; the search finds a word of the detail.
+      const byAdmin = (await read(`actor=${adminId}&account=${developerId}`)).body;
+      expect(byAdmin.events.map((event: { kind: string }) => event.kind)).toContain("role_changed");
+      const found = (await read("q=reader")).body;
+      expect(found.events.map((event: { kind: string }) => event.kind)).toContain("role_changed");
+      expect((await read("q=%25")).body.total).toBe(0);
+
+      // Sorted by event, ascending, and a page that starts further on: the total stays whole.
+      const sorted = (await read("sort=event&direction=asc")).body.events.map(
+        (event: { kind: string }) => event.kind,
+      );
+      expect(sorted).toEqual([...sorted].sort((a, b) => a.localeCompare(b)));
+      const second = (await read("offset=1")).body;
+      expect(second.total).toBe(everything.total);
+      expect(second.events[0].id).toBe(everything.events[1].id);
+
+      await api().get("/people-security-log?kind=nonsense").set("Cookie", admin).expect(400);
+    });
+
     // Written before a change is sent to an application, whose refusal means it was not made.
     it("takes back the lines it is given, and no other", async () => {
       const log = app.get(SecurityLog);
@@ -1639,7 +1682,7 @@ describe("the basics of an account", () => {
 
       await log.takeBack([refused]);
 
-      const lines = (await log.read(developerId)).filter(
+      const lines = (await log.read(developerId)).events.filter(
         (event) => event.kind === "app_person_blocked",
       );
       expect(lines.map(({ id, detail }) => ({ id, detail }))).toEqual([

@@ -8,7 +8,7 @@ import {
   Puzzle,
   Search,
   Settings,
-  Users,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
@@ -276,7 +276,7 @@ function SidebarContent({
         {admin && (
           <PlaceLink
             link={peopleLink()}
-            icon={<Users aria-hidden />}
+            icon={<ShieldCheck aria-hidden />}
             label={t("common:nav.people")}
             rail={rail}
           />

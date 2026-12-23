@@ -39,7 +39,7 @@ Une route qui demande un utilisateur connecté a un champ **En tant que** : choi
 Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dans la page [Base de données](runs.md#the-database) de l'environnement :
 
 - en Local et en Dev, changez la ligne ;
-- là où les lignes sont en lecture seule, comme dans un environnement protégé, un administrateur de l'outil choisit **Modifier l'accès**, puis tape le nom de l'environnement. L'activité de **Personnes** garde qui l'a fait.
+- là où les lignes sont en lecture seule, comme dans un environnement protégé, un administrateur de l'outil choisit **Modifier l'accès**, puis tape le nom de l'environnement. L'onglet **Activité** d'**Administration** garde qui l'a fait.
 
 Un rôle retiré, ou une personne bloquée, compte dès son prochain appel.
 
