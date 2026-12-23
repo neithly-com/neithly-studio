@@ -1305,6 +1305,8 @@ describe("the projects of the platform and their environments", () => {
       "/admin/v1/engine",
       "/admin/v1/meta",
       "/admin/v1/workflows?counts=active",
+      // The health of the application itself, once: what its dependencies say.
+      "/health",
     ]);
   });
 
