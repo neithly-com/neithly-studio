@@ -110,6 +110,20 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
 
   it("answers a refusal of the workflow again without running it again, nor counting it again", async () => {
     const db = app.get<Db>(DB);
+    const refused = async () => {
+      const { rows } = await db.execute<{ refused: number }>(sql`
+        select coalesce(sum(refused), 0)::int as refused from wf.sync_counts
+        where slug = 'idempotency-probe-invoice'`);
+      return rows[0]?.refused;
+    };
+    // The refusals of the tests before are counted after their answer, on their own: one landing
+    // after the delete below would be counted here. Wait until none comes any more.
+    for (let quiet = 0, last = await refused(); quiet < 8;) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const now = await refused();
+      quiet = now === last ? quiet + 1 : 0;
+      last = now;
+    }
     await db.execute(sql`delete from wf.sync_counts where slug = 'idempotency-probe-invoice'`);
     const client = await apiClient(app);
     const send = () =>
@@ -125,12 +139,6 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
 
     // A refusal of its own after the replay, waited for: the replay would be counted before it.
     await client.post("/idempotency-probe/invoices").send({}).expect(400);
-    const refused = async () => {
-      const { rows } = await db.execute<{ refused: number }>(sql`
-        select sum(refused)::int as refused from wf.sync_counts
-        where slug = 'idempotency-probe-invoice'`);
-      return rows[0]?.refused;
-    };
     await expect.poll(refused).toBe(2);
   });
 
