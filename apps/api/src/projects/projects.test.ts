@@ -1404,7 +1404,9 @@ describe("the projects of the platform and their environments", () => {
     // Its address and path, not what its query or fragment carry.
     expect(body.message).toContain(`${adminUrl}/elsewhere`);
     expect(JSON.stringify(health)).not.toContain("a-secret");
-    expect(received.map((item) => item.path)).toEqual(["/admin/v1/meta"]);
+    // The meta and the /health beside it (which says a dependency is down) both stop at the
+    // redirect, whatever their order; nothing is asked at its target.
+    expect(received.map((item) => item.path).toSorted()).toEqual(["/admin/v1/meta", "/health"]);
   });
 
   it.each([
