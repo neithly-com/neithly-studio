@@ -10,7 +10,7 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 
 ## Install from the marketplace
 
-**Discover** lists the public registry `neithly-com/nocode-registry`. Search by word, or by who stands behind an extension (official, verified, community).
+**Discover** lists the public registry `neithly-com/neithly-studio-registry`. Search by word, or by who stands behind an extension (official, verified, community).
 
 1. Open an extension: what it asks for (tables, routes, variables, addresses), its versions, screenshots and README.
 2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so.

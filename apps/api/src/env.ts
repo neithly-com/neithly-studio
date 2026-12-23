@@ -66,7 +66,9 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       EXECUTOR_SECRET:
         runtimeEnv.NODE_ENV === "production" ? executorSecret : executorSecret.optional(),
       // The index of the marketplace (ADR 0051), published by the registration repository.
-      MARKETPLACE_URL: z.url().default("https://neithly-com.github.io/nocode-registry/index.json"),
+      MARKETPLACE_URL: z
+        .url()
+        .default("https://neithly-com.github.io/neithly-studio-registry/index.json"),
       // What the image is (ADR 0040), given by the workflow that publishes it: an image built by
       // hand, or the tool run from a clone, has none and does not know its version.
       TOOL_VERSION: z.string().optional(),
