@@ -83,6 +83,25 @@ function given(text: string, key: string) {
   return new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(text)?.[1];
 }
 
+/**
+ * What the object given to `call` says itself: neither what is written before it, nor what its
+ * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
+ */
+function ownKeys(text: string, call: string) {
+  const tokens =
+    /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[^]/g;
+  let depth = 0;
+  let own = "";
+  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(tokens)) {
+    if (/^[)\]}]$/.test(token)) depth -= 1;
+    // Inside the parenthesis of the call, then the brace of its object.
+    if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
+    if (/^[([{]$/.test(token)) depth += 1;
+    if (depth === 0 && own !== "") break;
+  }
+  return own;
+}
+
 /** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
 const tableName = (text: string) =>
   /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
@@ -154,8 +173,7 @@ export function buildPlans(
       }
     }
     for (const file of of(".hook.ts")) {
-      // From its call on: `at:` or `order:` may be written before it for something else.
-      const text = files[file]!.slice(Math.max(0, files[file]!.indexOf("defineHook(")));
+      const text = ownKeys(files[file]!, "defineHook(");
       const at = given(text, "at");
       const order = given(text, "order");
       if (at === undefined || !HOOK_POINT.test(at)) {

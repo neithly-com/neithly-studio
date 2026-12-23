@@ -101,12 +101,14 @@ describe("building the plans of a module", () => {
       {
         "src/audit.hook.ts": `const rows = { order: "last", at: "noon" };\nexport default defineHook({\n  at: "nestjs.imports@1",\n  module: AuditModule,\n});\n`,
         "src/guard.hook.ts": `export default defineHook({ at: "nestjs.imports@1", order: "first", module: Guard });\n`,
+        "src/stop.hook.ts": `export default defineHook({\n  at: "api.request@1", // order: "first"\n  run: () => ({ status: 403, body: { order: "last" } }),\n});\n`,
         "src/odd.hook.ts": `export default defineHook({ at: POINT, module: Odd });\n`,
       },
     );
     expect(plans[0]!.plan.operations.slice(1)).toEqual([
       { op: "hook", at: "nestjs.imports@1", file: "src/audit.hook.ts" },
       { op: "hook", at: "nestjs.imports@1", file: "src/guard.hook.ts", order: "first" },
+      { op: "hook", at: "api.request@1", file: "src/stop.hook.ts" },
     ]);
     expect(problems).toEqual([
       "src/odd.hook.ts: its hook point is not written as a string, as nestjs.imports@1",
