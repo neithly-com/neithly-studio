@@ -1636,6 +1636,7 @@ export function FieldsEditor({
   const section = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  const pressing = useRef(false);
   const focusTo = useRef<FocusTo | undefined>(undefined);
   // The name typed in the menu of the field to add, then the field chosen there.
   const [adding, setAdding] = useState<string>();
@@ -1796,7 +1797,17 @@ export function FieldsEditor({
             {adding !== undefined && chosen === undefined ? (
               // First the field, chosen in a menu: an object has a value to give for each.
               <div className="flex flex-col gap-1.5 rounded-md border border-dashed p-2">
-                <div className="flex items-center gap-1">
+                <div
+                  className="flex items-center gap-1"
+                  // A press in the row (the trash can, a name of the list) takes the focus from the
+                  // field without leaving it: only the press that follows is not a way out.
+                  onPointerDown={() => {
+                    pressing.current = true;
+                    setTimeout(() => {
+                      pressing.current = false;
+                    }, 0);
+                  }}
+                >
                   <NamesField
                     inputRef={nameInput}
                     groups={suggest(free)}
@@ -1808,6 +1819,11 @@ export function FieldsEditor({
                     className="font-mono"
                     onChange={(name) => setAdding(name)}
                     onPick={choose}
+                    // Leaving the field (Tab, a click elsewhere) names the field, as Entrée does:
+                    // a name typed and left was lost, the field still to be named.
+                    onBlur={() => {
+                      if (!pressing.current && adding.trim() !== "") choose(adding);
+                    }}
                     onKeyDown={(event, state) => {
                       if (event.key === "Enter" && !state.highlighted) {
                         event.preventDefault();

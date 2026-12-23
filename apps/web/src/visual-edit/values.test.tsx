@@ -550,6 +550,15 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await giveUp.click();
     expect(document.activeElement).toBe(add.element());
 
+    // Leaving the name with Tab names the field as Entrée does, instead of dropping what was typed.
+    await add.click();
+    await name.fill("tmp");
+    await userEvent.keyboard("{Tab}");
+    const tmp = sent.getByRole("group", { name: "tmp", exact: true });
+    await expect.element(tmp).toBeVisible();
+    await tmp.getByRole("button", { name: "Ne pas ajouter ce champ" }).click();
+    await expect.element(add).toHaveFocus();
+
     // A new field: named first, then given its value in a row of its own, the name field gone;
     // the event offers no name, so no list hides the rest of the drawer.
     await add.click();
