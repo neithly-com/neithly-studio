@@ -5,6 +5,7 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
+import { useReadAfterEdit } from "#src/components/organigram/use-read-after-edit";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -857,6 +858,8 @@ function SwitchCases({
 }) {
   const { t } = useTranslation("parts");
   const [error, setError] = useState<string>();
+  // The cases are named by their place: not touched again before the code is read with the last edit.
+  const { waiting, send } = useReadAfterEdit(node.cases, onEdit);
   return (
     <ParameterGroup group="cases" title={t("groups.cases")}>
       <ul className="flex flex-col gap-3">
@@ -873,9 +876,9 @@ function SwitchCases({
                   }
                   value={label}
                   mono
-                  disabled={disabled}
+                  disabled={disabled || waiting}
                   onCommit={(text) =>
-                    onEdit({ kind: "case-label", ...part, case: index, label: at, text })
+                    send({ kind: "case-label", ...part, case: index, label: at, text })
                   }
                 />
               ))}
@@ -888,9 +891,9 @@ function SwitchCases({
             <WritersOnly>
               <IconButton
                 label={t("cases.remove", { case: index + 1 })}
-                disabled={disabled || one.body.length > 0}
+                disabled={disabled || waiting || one.body.length > 0}
                 onClick={async () => {
-                  setError(await onEdit({ kind: "case-remove", ...part, case: index }));
+                  setError(await send({ kind: "case-remove", ...part, case: index }));
                 }}
               >
                 <Trash2 aria-hidden className="text-destructive" />
@@ -908,11 +911,11 @@ function SwitchCases({
           value=""
           mono
           hint={t("cases.addHint")}
-          disabled={disabled}
+          disabled={disabled || waiting}
           onCommit={(label) =>
             label.trim() === ""
               ? Promise.resolve(undefined)
-              : onEdit({ kind: "case-add", ...part, label })
+              : send({ kind: "case-add", ...part, label })
           }
         />
       </WritersOnly>

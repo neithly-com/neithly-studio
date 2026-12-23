@@ -81,6 +81,7 @@ import {
   useSelectChoice,
   writeFailed,
 } from "#src/components/organigram/part-settings";
+import { useReadAfterEdit } from "#src/components/organigram/use-read-after-edit";
 import {
   fitsType,
   holdsMoment,
@@ -2759,7 +2760,8 @@ function WhereEditor({
     setAdded(undefined);
     setAdding(undefined);
   }
-  const busy = writing || added !== undefined;
+  const { waiting, send } = useReadAfterEdit(items, onEdit);
+  const busy = writing || added !== undefined || waiting;
   // An update's only condition, or the only one of its only group, stays: the writer refuses it.
   // So does a delete's.
   const writes = operation === "update" || operation === "delete";
@@ -2808,7 +2810,7 @@ function WhereEditor({
     return written.current.conditions;
   };
   const edit = (index: number, condition: DbConditionInput | undefined, path: number[] = []) =>
-    onEdit({
+    send({
       kind: "where",
       ...part,
       ...(path.length === 0 ? {} : { path }),
@@ -2836,7 +2838,7 @@ function WhereEditor({
     });
   const link = (next: DbConnective, path: number[]) =>
     inTurn(() =>
-      onEdit({
+      send({
         kind: "connective",
         ...part,
         ...(path.length === 0 ? {} : { path }),
@@ -2881,7 +2883,7 @@ function WhereEditor({
     setError(undefined);
     setChoosing(undefined);
     try {
-      setError(await inTurn(() => onEdit({ kind: "arrange", ...part, layout })));
+      setError(await inTurn(() => send({ kind: "arrange", ...part, layout })));
     } catch (failure) {
       console.error(failure);
       setError(writeFailed());
