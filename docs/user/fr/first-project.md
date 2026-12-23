@@ -31,7 +31,7 @@ Un workflow tourne dans une API. Dans un projet qui n'en a pas encore, **Nouveau
 
 ## 3. Commiter
 
-Jusqu'ici, tout est en brouillon. Ouvrez **Modifications**, lisez les différences, écrivez un message et commitez. L'outil vérifie les types, le lint et la construction, écrit une migration si vous avez changé une table, puis déploie Dev.
+Jusqu'ici, tout est en brouillon. Ouvrez **Changements**, lisez les différences, écrivez un message et commitez. L'outil vérifie les types, le lint et la construction, écrit une migration si vous avez changé une table, puis déploie Dev.
 
 ## 4. Le lancer
 
