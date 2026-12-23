@@ -94,6 +94,15 @@ export function ActivityView({
   );
   const total = log.data?.total;
   const shown = log.data?.events.length ?? 0;
+  useEffect(() => {
+    // Past the end: go to the last page that holds lines, or the first when nothing matches.
+    if (total !== undefined && shown === 0 && offset > 0) {
+      const last = Math.max(0, Math.ceil(total / SECURITY_LOG_PAGE) - 1) * SECURITY_LOG_PAGE;
+      onSearch({ ...search, offset: last > 0 ? last : undefined });
+    }
+    // Written once the answer is in: `search` and `onSearch` change with every address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total, shown, offset]);
   return (
     <div className="flex flex-col gap-3">
       <ListHead

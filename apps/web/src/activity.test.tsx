@@ -122,6 +122,23 @@ describe("the activity table of the administration", () => {
     await expect.poll(() => lastAsk(asked)).toMatchObject({ sort: "event", offset: "0" });
   });
 
+  it("goes back to the last page when the address points past the end", async () => {
+    const asked = log(120);
+    worker.use(
+      http.get("*/people-security-log", ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query);
+        return HttpResponse.json({
+          events:
+            Number(query.get("offset")) >= 120 ? [] : [event("e-1", "sign_in", "Grace Hopper")],
+          total: 120,
+        });
+      }),
+    );
+    await renderApp("/people?tab=activity&offset=500");
+    await expect.poll(() => lastAsk(asked)).toMatchObject({ offset: "100" });
+  });
+
   it("says nothing matches when a filter leaves nothing, and keeps the filters", async () => {
     log();
     worker.use(

@@ -30,7 +30,7 @@ const NEUTRAL = "border-border bg-muted/50 text-foreground";
  * A table of who did what and when, as compact as the runs: one line of 30 px per event, the
  * headers that can sort say so and the order is the server's, which `order` names (a sort of the
  * page read would pass for that of the whole log). It holds no data of its own, so that the
- * activity of a project can take the same table later.
+ * activity of a project can take the same table later (issue 1453).
  */
 export function ActivityTable({
   events,
