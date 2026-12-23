@@ -128,6 +128,22 @@ describe("the trial of the migrations Dev has not applied", { timeout: 60_000 },
     });
   });
 
+  it("says a required column that a later statement makes a foreign key", async () => {
+    await withRows(async (client) => {
+      const trial = await tryMigrations(client, [
+        migration(
+          "20261205_required_key",
+          'ALTER TABLE "orders" ADD COLUMN "owner_id" uuid NOT NULL;',
+          'ALTER TABLE "orders" ADD CONSTRAINT "orders_owner_id_clients_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."clients"("id");',
+        ),
+      ]);
+      expect(trial).toMatchObject({
+        state: "blocked",
+        blockers: [{ kind: "required", column: "owner_id", references: true, rows: 10 }],
+      });
+    });
+  });
+
   it("counts the rows of a column made required that are empty, not all of them", async () => {
     await withRows(async (client) => {
       await client.query("UPDATE clients SET name = NULL WHERE name IN ('c1', 'c2')");

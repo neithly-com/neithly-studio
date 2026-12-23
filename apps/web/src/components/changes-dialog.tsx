@@ -252,6 +252,12 @@ export function ChangesDialog({
             : read?.content;
       return [{ path: draft.path, text, updatedAt: draft.updatedAt }];
     }),
+    removed: drafts.drafts.flatMap((draft, position) => {
+      const before = fileTexts[position]?.data;
+      return draft.kind === "deleted" && checked.includes(draft) && before?.encoding === "utf-8"
+        ? [{ path: draft.path, before: before.content ?? "" }]
+        : [];
+    }),
     told: {
       state: imported.some((query) => query.data === undefined && query.isError)
         ? "failed"
@@ -279,7 +285,13 @@ export function ChangesDialog({
     unfolded.get(folder) ??
     groups
       .find((group) => group.folder === folder)!
-      .files.some(({ item }) => item === shown || !ready(item) || checks.errors.has(item.path));
+      .files.some(
+        ({ item }) =>
+          item === shown ||
+          !ready(item) ||
+          checks.errors.has(item.path) ||
+          checks.references.some((one) => one.path === item.path),
+      );
   const openFolders = (folders: readonly string[], open: boolean) =>
     setUnfolded((current) => {
       const next = new Map(current);
@@ -817,7 +829,7 @@ export function ChangesDialog({
             {sending
               ? t("commit.committing")
               : t(
-                  checks.errors.size + missing.length > 0 ||
+                  checks.errors.size + checks.references.length + missing.length > 0 ||
                     stranded.some(({ left }) => left.length > 0) ||
                     data.some(({ rows }) => rows !== 0)
                     ? "commit.submitAnyway"

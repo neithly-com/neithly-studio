@@ -38,4 +38,4 @@ A row that points at another is named by a column whose name tells rows apart (n
 
 ## Delete
 
-> Deleting a table or a column deletes its data as soon as the migration is applied. Changing a type may change values for good: a decimal made an integer is rounded, a text longer than the new length is cut. The commit window says so first.
+> Deleting a table or a column deletes its data as soon as the migration is applied. Changing a type may change values for good: a decimal made an integer is rounded, a text longer than the new length is cut. The commit window says so first, and names a table that still points at the one you delete: remove that relation column, or keep the table.
