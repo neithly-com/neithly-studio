@@ -40,6 +40,16 @@ describe("an image of a project over its limit", () => {
     expect(await readImageFile(file, "icon")).toEqual({ refused: "size" });
   });
 
+  it("is refused when it is an animated WebP, for the same reason", async () => {
+    const bytes = new Uint8Array(300 * 1024);
+    bytes.set(new TextEncoder().encode("RIFF"), 0);
+    bytes.set(new TextEncoder().encode("WEBPVP8X"), 8);
+    // The animation flag.
+    bytes[20] = 0x02;
+    const file = new File([bytes], "moving.webp", { type: "image/webp" });
+    expect(await readImageFile(file, "icon")).toEqual({ refused: "size" });
+  });
+
   it("is refused when it cannot be decoded", async () => {
     const file = new File([new Uint8Array(300 * 1024)], "big.png", { type: "image/png" });
     expect(await readImageFile(file, "icon")).toEqual({ refused: "size" });

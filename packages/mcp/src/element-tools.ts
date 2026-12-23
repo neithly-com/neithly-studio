@@ -635,7 +635,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
 
   define(
     "create_workflow",
-    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`user`|`public`) an event of the same application (`event`: its name, from read_index) or the clock (`cron`: a `schedule` of five fields and a `timezone`; it takes no input). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
+    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`user`|`public`), an event of the same application (`event`: its name, from read_index), or the clock (`cron`: a `schedule` of five fields and a `timezone`; it takes no input). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
     {
       projectId,
       branch,

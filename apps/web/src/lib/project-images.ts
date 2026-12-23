@@ -18,12 +18,22 @@ export type ImageRefusal = "type" | "size";
  */
 const REDUCED_SIDE: Record<ProjectImageKind, number> = { banner: 2400, icon: 256 };
 
+/** A WebP says it moves by a flag of its extended header, `VP8X`, at its start. */
+async function isAnimatedWebp(file: File) {
+  const head = new Uint8Array(await file.slice(0, 21).arrayBuffer());
+  return (
+    file.type === "image/webp" &&
+    String.fromCharCode(...head.subarray(12, 16)) === "VP8X" &&
+    (head[20]! & 0x02) !== 0
+  );
+}
+
 /**
  * A smaller copy of an image over the limit, under it; undefined when the file cannot be decoded.
- * A GIF is left as it is: a canvas keeps its first frame only, and would still its animation.
+ * An animation (a GIF, an animated WebP) is left as it is: a canvas keeps its first frame only.
  */
 async function reduced(file: File, kind: ProjectImageKind) {
-  if (file.type === "image/gif") return undefined;
+  if (file.type === "image/gif" || (await isAnimatedWebp(file))) return undefined;
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -44,6 +54,9 @@ async function reduced(file: File, kind: ProjectImageKind) {
       if (blob.size <= PROJECT_IMAGE_MAX_BYTES[kind]) return blob;
       side = Math.floor(side * 0.75);
     }
+    return undefined;
+  } catch {
+    // A canvas the browser cannot give or write (too large, no memory): refused as too large.
     return undefined;
   } finally {
     bitmap.close();

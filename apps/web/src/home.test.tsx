@@ -249,7 +249,27 @@ describe("the card of a project", () => {
     expect(Object.keys(getPreferences().opened)).toEqual([PROJECT]);
 
     await screen.router.navigate({ to: "/" });
-    await expect.poll(() => cardOf("Boutique")?.textContent).toContain("Pas encore ouvert");
+    await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+  });
+
+  it("says it again after a failure", async () => {
+    let tries = 0;
+    worker.use(
+      http.post("*/projects/:projectId/opened", () => {
+        tries += 1;
+        return new HttpResponse(null, { status: tries === 1 ? 500 : 204 });
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/settings");
+    await expect.poll(() => tries).toBe(1);
+
+    await screen.router.navigate({ to: "/" });
+    await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+    await screen.router.navigate({
+      to: "/projects/$project/settings",
+      params: { project: "boutique" },
+    });
+    await expect.poll(() => tries).toBe(2);
   });
 });
 

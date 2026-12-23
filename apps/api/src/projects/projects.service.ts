@@ -349,10 +349,6 @@ export class ProjectsService {
     return this.read(reach && [...reach]);
   }
 
-  /**
-   * A project, with its applications if the form gives them, and its four environments. Dev
-   * deploys once the project has its code: its repository is made after it.
-   */
   /** Keeps who opened a project last; `by` is undefined while the tool has no account. */
   async recordOpened(projectId: string, by: string | undefined) {
     const updated = await this.db
@@ -363,6 +359,10 @@ export class ProjectsService {
     if (updated.length === 0) throw refuse.notFound("no_such_project", "No such project");
   }
 
+  /**
+   * A project, with its applications if the form gives them, and its four environments. Dev
+   * deploys once the project has its code: its repository is made after it.
+   */
   async create(body: z.output<typeof createProjectSchema>): Promise<Project> {
     const id = await withSlug(
       PROJECT_SLUG,
