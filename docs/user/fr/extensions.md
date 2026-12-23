@@ -34,10 +34,20 @@ Une extension est connue par son propriétaire et son nom (`neithly-com/basic-au
 Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
-2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. **Se branche sur** dit ce qu'il touche d'autre dans l'application, et quels modules y passent avant ou après lui : **chaque requête de l'API**, à laquelle il peut répondre à la place de vos routes, ou un **module NestJS**, qui peut tout modifier dans l'API : n'en ajoutez un que d'un auteur de confiance. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
+2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
 3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
 
-Un module est refusé, avant toute écriture, quand il se branche sur quelque chose que l'application n'a pas, ou quand un autre module de la même application répond déjà à l'une de ses routes. La fenêtre nomme la route et le module : donnez un autre chemin à cette route depuis **Routes** du module déjà là, fusionnez cette branche, puis ajoutez l'autre.
+Avant d'écrire, la fenêtre montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
+
+| Il se branche sur           | Ce qu'il peut faire                                            |
+| --------------------------- | -------------------------------------------------------------- |
+| **Chaque requête de l'API** | Répondre à la place de vos routes                              |
+| Un **module NestJS**        | Tout modifier dans l'API : n'ajoutez qu'un auteur de confiance |
+
+| Le module est refusé quand…                               | Que faire                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Il se branche sur quelque chose que l'application n'a pas | Rien n'est écrit                                                                                           |
+| Un autre module répond déjà à l'une de ses routes         | Donnez un autre chemin à cette route depuis **Routes** du module déjà là, fusionnez, puis ajoutez le vôtre |
 
 Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
 
@@ -45,9 +55,16 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 
 ## Modifier ou retirer un module
 
-- **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
-- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un chemin qu'un autre module a déjà est refusé. Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l’appelant est celui que le proxy nomme dans `X-Forwarded-For`. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
-- **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom. Avant cela, la fenêtre liste les étapes qui l’appellent encore, avec leurs fichiers : changez-les, sinon la branche ne passe plus ses vérifications.
+| Vous voulez…                          | Comment                                                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mettre à jour ou changer les réglages | Rouvrez le module, sur la branche qui l'a. Vos changements sont gardés ; là où les deux ont changé les mêmes lignes, des marques de conflit restent à régler                                  |
+| Changer ses **Routes**                | Chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module |
+| **Retirer du** projet                 | Une branche `ext/<owner>--<name>-removal` enlève son paquet. Les tables restent avec leurs lignes, sauf si vous cochez la case et tapez le nom                                                |
+
+- Un chemin qu'un autre module a déjà est refusé.
+- Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
+- Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
+- Avant de retirer, la fenêtre liste les étapes qui appellent encore le module, avec leurs fichiers. Changez-les, sinon la branche ne passe plus ses vérifications.
 
 ## Mettre à jour ou désinstaller une extension
 

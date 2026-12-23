@@ -34,19 +34,16 @@ hours by workflow: succeeded, refused, failed, and the last problem.
 | **Refused**   | The workflow said no, with a 4xx: a slot already taken, a wrong password. Nothing is broken |
 | **Failed**    | Something broke, with a 5xx: a variable missing, a database that does not answer            |
 
-A refusal is never counted as a failure: it has its own amber count on the dashboard, in the charts
-and in **Monitoring**, and is left out of the failure rate. The failures you read everywhere are the
-runs and the calls together: "0 runs · 2 calls" under the count says which.
+A refusal is never counted as a failure: it has its own amber count on the dashboard, in the charts and in **Monitoring**, outside the failure rate. The failures shown are the runs and the calls together ("0 runs · 2 calls").
 
-Choose a workflow to read, in its **Runs** tab, its last 20 calls refused or failed, with their
-cause. **See the logs** opens the log of the API on the lines of that request. What the call was sent
-is not kept, since it may hold personal data. Refusals never push a failure out of this list. A request stopped before the workflow starts (a missing
-key, a body its schema refuses, no turn) counts too, for the workflow of its route. The routes of the
-modules, such as a sign-in, are not workflows: read them in **Monitoring** and the logs.
+| What to know                                                             | Rule                                                                                                                                    |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The **Runs** tab of a workflow                                           | Its last 20 calls refused or failed, with their cause; a refusal never pushes a failure out. **See the logs** opens the request's lines |
+| What the call sent                                                       | Not kept: it may hold personal data                                                                                                     |
+| Request stopped before the workflow (missing key, invalid body, no turn) | Counted, for the workflow of its route                                                                                                  |
+| Routes of the modules (a sign-in)                                        | Not workflows: read them in **Monitoring** and the logs                                                                                 |
 
-These counts need an API of revision 25:
-[update the code of the tool](branches.md#updating-the-code-of-the-tool). Before it, the refusals are
-counted with the failures, in the charts only.
+These counts need the [code of the tool up to date](branches.md#updating-the-code-of-the-tool) in the project. Before that, refusals are counted with the failures, in the charts only.
 
 ## Read a run
 
@@ -95,7 +92,23 @@ The console also calls each API, to read it. Its own calls are hidden from the r
 
 ## The database
 
-**Database** opens on a card per table under a search, showing its row as an object: each column with its type, `?` when it may be null, its key and the table it points to; a card opens the rows of the table, and "All tables" goes back to choose another: the table is not chosen from a list over its rows. A table an extension brought wears a tag with the name of that extension, on its card, over its rows and in the Schema tab; the others are the project's own. A column the code marks private (`privateColumn(…)`, see Your code) starts hidden; the Columns panel shows it. A date with a time zone is shown at the hour of the other pages, and in UTC on hover. The values of an enum are chips. Choosing a related value (a key that points at a row) opens that row in a drawer, read only, where its own related values open the next one; the arrow goes back one row, and "Open the table" leads to the rows of its table. **Filter** works as the condition of an If: filters (a column, a comparison, a value) are blocks that you add, drag and remove, joined by "and" or "or", in groups that nest; a filter with no value yet asks nothing of the rows. A project older than revision 24 must be regenerated for groups. A sort and filters can be kept as a **view** of the table, under a name, and applied again with a click (kept in this browser). Its **Schema** tab draws the tables as a canvas, which zooms and drags, and lights the relations of the table or the column under the pointer. Rows can be added, changed and deleted, one by one, or imported together from a file (CSV, TXT, JSON or the `INSERT` of a SQL file) or from pasted cells. The first line may name the columns as a spreadsheet writes them (`Catégorie` for `categorie`); a value of a list of choices may differ in case or accents; a quote never closed, a row with another separator, a missing value for a required column and a value outside a list are refused in the preview, with the row. A value that is no number in a number column is marked in the preview, and nothing is imported until it is corrected. A zero in front of a number does not stay: `0612…` is added as `612…`, and the preview says so. A row opens in a panel, as a form or as JSON. There is no undo.
+**Database** opens on a card per table, with a search. A card shows a row as an object: each column, its type, `?` when it may be null, its key and the table it points to. Its **Schema** tab draws the tables on a canvas and lights the relations under the pointer.
 
-A protected environment is read-only here, but for [the access of a person](access.md#give-a-role-or-block-someone). Elsewhere, an API running in production only accepts
-writes with `ADMIN_DATA_WRITES=on` in its environment.
+| In the rows of a table | What it does                                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Extension tag          | Marks a table an extension brought                                                                                   |
+| Private column         | Starts hidden (`privateColumn(…)`, see [private columns](your-code.md#a-private-column)); the Columns panel shows it |
+| Related value          | Opens that row in a drawer, read only; its own related values open the next one                                      |
+| **Filter**             | Filters joined by "and" or "or", in groups that nest, like the condition of an If                                    |
+| Views                  | A sort and filters kept under a name, in this browser                                                                |
+| Add, change, delete    | One row at a time, as a form or as JSON. **There is no undo**                                                        |
+| Import                 | A file (CSV, TXT, JSON, or the `INSERT` of a SQL file) or pasted cells                                               |
+
+About imports:
+
+- The first line may name the columns as a spreadsheet writes them (`Catégorie` for `categorie`); a value of a list may differ in case or accents.
+- A quote never closed, a row with another separator, a missing required value or a value outside a list are refused in the preview, with the row.
+- A text in a number column is marked in the preview, and nothing is imported until corrected.
+- A zero in front of a number does not stay: `0612…` is added as `612…`.
+
+> A protected environment is read-only here, except for [the access of a person](access.md#give-a-role-or-block-someone). Elsewhere, an API running in production only accepts writes with `ADMIN_DATA_WRITES=on`.

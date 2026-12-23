@@ -9,41 +9,33 @@
 
 ## Local
 
-Local is the project on your computer. It runs in the [desktop application](installation.md#the-desktop-application) only: in a browser its environment is greyed (its tooltip says why), no badge speaks of it in the top bar, and its pages say so. In the application, a badge in the top bar says when Local is not linked.
+Local is the project on your computer. It runs in the [desktop application](installation.md#the-desktop-application) only; in a browser its environment is greyed. In the application, a badge in the top bar says when Local is not linked.
 
-In the application, open the editor of the project: the first time, it asks for the folder of the clone of the project on your computer (clone the remote, or download the code, and choose that folder). Then, on the dashboard of Local, **Start Local**: the application runs `pnpm install` and `pnpm bootstrap` in a fresh clone, starts the database if the project has one (Docker must be running), then `pnpm dev`, and links the console with the key it finds in `apps/api/.env`. Nothing is pasted. The state is shown there (preparing, running, failed, with what the commands wrote), **Stop Local** ends it, and quitting the application ends it too. The database containers keep running.
+1. Open the editor of the project in the application. The first time, choose the folder of your clone (clone the remote, or download the code).
+2. On the dashboard of Local, **Start Local**.
 
-The console reads Local directly: neither the key nor the data goes through the server of the tool.
+The application then runs `pnpm install` and `pnpm bootstrap` in a fresh clone, starts the database if the project has one (Docker must be running), runs `pnpm dev` and links the console with the key in `apps/api/.env`. Nothing is pasted.
 
-Local is your own machine. Each person of a project runs their own Local, with their own key kept
-in their browser: what one person does there does not touch the others, and linking yours does not
-change theirs. Edit the code in the tool, or in VS Code or any other IDE on your clone: both work on
-the same files. Save and commit as you do with git, then push your branch; the tool shows what you
-pushed on the repository like any other change.
+| What to know   | Rule                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| State          | Preparing, running or failed, with what the commands wrote                                 |
+| Stopping       | **Stop Local**, or quit the application. The database containers keep running              |
+| Privacy        | The console reads Local directly: neither key nor data goes through the server of the tool |
+| Several people | Each runs their own Local, with their own key                                              |
+| Editing        | In the tool, VS Code or any IDE: same files. Commit with git and push; the tool shows it   |
 
 ## Dev
 
-The tool builds the `dev` branch and runs each API with a database of its own. Its page gives the
-deployed commit, the state of each application and its logs. When a build fails, the previous code
-keeps running.
+The tool builds the `dev` branch and runs each API with a database of its own. The page of Dev gives the deployed commit, the state of each application and its logs.
 
-When a deployment of Dev fails, its card shows the error line of the failed step under the message,
-when the log has one. **See the details** opens the whole log. It does the same when the commit Dev
-runs failed its checks.
-
-An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API and starts it again,
-and the page says so. A step that fills the memory three times in a row fails.
-
-An API of Dev has no address of its own: it is callable from the tool only, with the test mode of the
-editor. **Documentation**, on the page of the API, opens its routes in a page of the tool, for the
-people signed in. To let another program or a site call your API, deploy it as
-[Staging](environments.md#staging-and-production).
-
-Dev holds test data: the test mode can reset it.
-
-A project has a single Dev, shared by everyone who edits it: the server runs one copy of the
-project, not one per person. What one person deploys to Dev is what the others see there. To try
-something on your own, use your Local.
+| What to know       | Rule                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Failed build       | The previous code keeps running. The card shows the error line; **See the details** opens the log, also when the commit that runs failed its checks |
+| Memory             | 1 GB per API at most. Over it, the API is restarted. A step that fills the memory three times in a row fails                                        |
+| Address            | None: call it with the test mode of the editor. **Documentation**, on the page of the API, shows its routes                                         |
+| Calls from outside | Deploy it as [Staging](environments.md#staging-and-production)                                                                                      |
+| Data               | Test data, which you can reset                                                                                                                      |
+| Several people     | One Dev per project, shared: what one deploys, the others see. To try something alone, use your Local                                               |
 
 ### Variables of Dev
 
@@ -80,29 +72,19 @@ new code all the same.
 
 The tool does not host them: it reads them. To add one:
 
-1. Deploy the branch with the host of your choice. Each API needs its own PostgreSQL and Valkey, or
-   shares those of the project, and the variables of its `.env.example`. Without the Dockerfile of
-   the project, also set `NODE_ENV=production`: it closes what is meant for development.
-2. Give every API of the environment the same `ADMIN_API_KEY`: a random value of 32 characters or
-   more. `openssl rand -hex 32` makes one. Keep it like the password of the database: whoever has it
-   reads the data, and can give any [role](access.md#roles).
-3. In the tool, create the environment, with the address of each application and that key. The
-   connections are tested before saving.
+1. Deploy the branch with the host of your choice. Each API needs its own PostgreSQL and Valkey (or shares those of the project) and the variables of its `.env.example`. Without the Dockerfile of the project, also set `NODE_ENV=production`, which closes what is meant for development.
+2. Give every API of the environment the same `ADMIN_API_KEY`: a random value of 32 characters or more (`openssl rand -hex 32`).
+3. In the tool, create the environment, with the address of each application and that key. The connections are tested before saving.
 
-Nothing deploys it for you: when its branch moves on, the monitoring page of the environment says that
-the commit it runs is not the head of the branch yet, and you deploy again with your host. Dev is the
-only one that follows its branch by itself.
+> Keep the admin key like the password of the database: whoever has it reads the data, and can give any [role](access.md#roles).
 
-Mark it as **protected**. Its branch becomes read-only in the editor, and each action on its runs
-asks you to type its name, as does removing an application from it. Only an admin takes the protection
-away or changes the branch of a protected environment. Only an admin changes the addresses, the key
-and the connected applications of Production, or removes from the project an application it deploys.
-
-When the address of an application is already that of another environment, the settings say so: both
-would read the same data.
-
-A key only goes to the address it was given for: change the address, and the tool asks for the key
-again.
+| What to know        | Rule                                                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploying           | Nothing does it for you. When the branch moves on, the monitoring page says the commit that runs is not its head. Only Dev follows by itself |
+| **Protected**       | Its branch is read-only in the editor. Acting on its runs, or removing an application from it, asks you to type its name                     |
+| Admins only         | Taking the protection away, changing the branch of a protected environment, and everything Production reads (addresses, key, applications)   |
+| Same address twice  | The settings say so: both environments would read the same data                                                                              |
+| Changing an address | The tool asks for the key again: a key only goes to the address it was given for                                                             |
 
 ### An application the tool does not reach
 

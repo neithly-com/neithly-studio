@@ -25,12 +25,14 @@ The tool also finds the applications you add to the repository yourself, on the 
 
 ### Read the project page
 
-The project page shows each application in each environment:
+The project page shows each application in each environment.
 
-- the head of an environment: its name (a link to its dashboard), its state in a badge, the branch it follows, and a lock when it is protected;
-- for an API: the commit it runs, linked to its page at the host of the remote, and when that commit was made.
+| Part                     | What it shows                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| Head of an environment   | Its name (a link to its dashboard), its state, the branch it follows, a lock when protected |
+| An API in an environment | The commit it runs, linked to the host of the remote, and when that commit was made         |
 
-Each environment starts with its own colour and icon: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings. When the environments do not all fit across the page, an arrow at the right of the table brings the next one.
+Each environment starts with its own colour and icon: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
 
 ### Change an application
 
@@ -44,13 +46,14 @@ The gear of the application on the project page opens its **Settings** tab. Ther
 
 ## The projects page
 
-The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. Search, tags and group narrow both views.
+The home page lists the projects as **Cards** or as a **List**. The choice is kept in this browser. Search, tags and group narrow both views.
 
-A card shows its environments on one line: those the project deploys, three at most (Local is left out), then **+N**, which leads to the project page. Each mark turns while its state is asked. At its foot, when the project was last opened, and by whom: by you or by the person named (a removed account leaves the date alone).
+| View      | What it shows                                                                                                                                |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cards** | The environments the project deploys (three at most, Local left out, then **+N**), when it was last opened and by whom                       |
+| **List**  | A project per row, a column per environment (a word and an icon, a dash when nothing is deployed), and the ways to editor, runs and settings |
 
-The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was last opened and by whom, and the ways to its editor, the runs of its Dev and its settings.
-
-The **project menu** of the sidebar lists the five projects opened last, those of a group under its name, and opens each on the environment you last used. **All projects** leads to the others.
+The **project menu** of the sidebar lists the five projects opened last and opens each on the environment you last used. **All projects** leads to the others.
 
 ## Tags and groups
 

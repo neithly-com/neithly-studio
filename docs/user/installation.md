@@ -1,11 +1,10 @@
 # Installation
 
-The tool is one Docker image and one volume. The image holds the console, the API, the execution
-server, PostgreSQL and Valkey.
+The tool is one Docker image and one volume. The image holds the console, the API, the execution server, PostgreSQL and Valkey.
 
 ## Before you start
 
-The tool holds your code and its keys. Reach it through a VPN (Tailscale, WireGuard), with ports 80 and 443 closed to the outside, or put an access proxy in front of it.
+The tool holds your code and its keys. Reach it through a VPN (Tailscale, WireGuard) with ports 80 and 443 closed to the outside, or put an access proxy in front of it.
 
 > Create the first account as soon as the tool is up: until it exists, anyone who reaches the address can create it.
 
@@ -20,11 +19,9 @@ Install [Docker Engine](https://docs.docker.com/engine/install/). Then, two sett
 
 ## 2. Start the tool
 
-The image is published at `ghcr.io/neithly-com/nocode-platform`. `latest` is the last release. It
-runs on x86-64 and ARM (`arm64`) servers. The
-way we recommend is Docker Compose, with the tool and its updater (the container that makes the
-**Update the tool** button of the console work). Put this in `compose.yaml`, and a secret of 16
-characters or more in `.env` next to it (`UPDATER_SECRET=…`), then run `docker compose up -d`:
+The image is `ghcr.io/neithly-com/nocode-platform`; `latest` is the last release. It runs on x86-64 and ARM (`arm64`) servers.
+
+We recommend Docker Compose, with the tool and its updater (the container behind the **Update the tool** button). Put this in `compose.yaml`, put `UPDATER_SECRET=…` (16 characters or more) in `.env` next to it, then run `docker compose up -d`:
 
 ```yaml
 services:
@@ -122,38 +119,37 @@ The container is `healthy` once the API responds.
 
 ## The desktop application
 
-If you prefer a window of its own to a tab of your browser, install the desktop application. It is
-the same console, in a window: it holds no server, so the tool must run first (steps 1 to 3, then [your account](accounts.md)).
+The same console in a window of its own. It holds no server: the tool must run first (steps 1 to 3, then [your account](accounts.md)).
 
-1. Download the installer of your system: the discreet **Desktop app** button at the right of the
-   top bar (it goes once pressed; a browser cannot tell that the application is installed), in the
-   tool, **Preferences**, **Desktop application**, or
-   the [last release](https://github.com/neithly-com/nocode-platform/releases/latest): `.exe` for
-   Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it). A tool that
-   follows `staging` or `dev` offers the installers of that branch, rebuilt at each push.
-2. Open it. The installers are not signed yet, so the system warns the first time: on Windows,
-   **More info** then **Run anyway**; on macOS, right-click the application, **Open**.
-3. The application opens `http://localhost:8080`. If your tool is elsewhere, or does not answer, it
-   asks for its address. **File → Change the server…** (`Ctrl Shift S`, `Cmd Shift S` on macOS)
-   asks again.
+1. Download the installer: the **Desktop app** button at the right of the top bar (it goes once pressed), **Preferences** › **Desktop application**, or the [last release](https://github.com/neithly-com/nocode-platform/releases/latest).
+2. Open it. The installers are not signed yet, so the system warns the first time.
+3. It opens `http://localhost:8080`. If your tool is elsewhere, it asks for its address; **File → Change the server…** (`Ctrl Shift S`, `Cmd Shift S` on macOS) asks again.
 
-Local, the project on your computer, runs in the application only (see [Environments](environments.md#local)). The address is kept on your machine. A link to another website opens in your browser. The
-application does not update itself yet: download the new installer after a release.
+| System  | File                               | First opening                         |
+| ------- | ---------------------------------- | ------------------------------------- |
+| Windows | `.exe`                             | **More info**, then **Run anyway**    |
+| macOS   | `.dmg`                             | Right-click the application, **Open** |
+| Linux   | `.AppImage` (`chmod +x`, then run) |                                       |
+
+A tool that follows `staging` or `dev` offers the installers of that branch. The application does not update itself: download the new installer after a release.
+
+Local, the project on your computer, runs in the application only (see [Environments](environments.md#local)). The address is kept on your machine, and a link to another website opens in your browser.
 
 ## When the disk fills up
 
-The console warns when the disk of the server has less than 2 GB free: a mark in the top bar. Under
-500 MB, a banner on every page says so: the tool may no longer save, so free some space before you
-go on.
+| Free space of the server | The console shows                                                                |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| Under 2 GB               | A mark in the top bar                                                            |
+| Under 500 MB             | A banner on every page: the tool may no longer save. Free space before you go on |
 
-On the server, see what takes the room with `df -h` and `docker system df`. What is safe to remove:
+`df -h` and `docker system df` show what takes the room. Safe to remove:
 
-- images and build caches nothing uses: `docker image prune -a` and `docker builder prune`;
-- old copies in the `backups` folder of the updater, but keep the latest one.
+- unused images and build caches: `docker image prune -a` and `docker builder prune`;
+- old copies in the `backups` folder of the updater, keeping the latest.
 
-Do not remove the volume `neithly-studio-data`: it holds everything the tool has. Do not run
-`docker system prune` while an update is running: it removes the previous version, kept until the new
-one is checked. Then run `docker restart neithly-studio` if the tool does not answer.
+> Never remove the volume `neithly-studio-data`: it holds everything. Never run `docker system prune` during an update: it removes the previous version, kept until the new one is checked.
+
+Then run `docker restart neithly-studio` if the tool does not answer.
 
 ## What runs in the container
 

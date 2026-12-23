@@ -4,39 +4,25 @@ Un projet est un dépôt git. L'outil en garde sa propre copie, avec ou sans dé
 
 ## Avec ou sans remote
 
-Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#back-up),
-ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
+Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#back-up), ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
 
-Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
-Donnez les deux dans les réglages : l'adresse dans son champ, le jeton une seule fois, dans la fenêtre
-de **Indiquer le jeton**. L'adresse est en `https`, sans identifiants : le jeton est chiffré et n'est
-plus jamais montré ; le formulaire dit seulement qu'il est indiqué. **Remplacer le jeton** ouvre la
-même fenêtre.
+Pour relier un remote, créez un dépôt vide chez votre hébergeur et un jeton qui peut lire et pousser. Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants. Le jeton est chiffré et n'est plus jamais montré ; **Remplacer le jeton** en donne un autre.
 
-Sur GitHub, un jeton à granularité fine a besoin de **Contents** en lecture et écriture. Un projet
-qui a un fichier GitHub Actions a aussi besoin de **Workflows** : sans ce droit, GitHub refuse de
-recevoir ce fichier.
+| Ce que vous utilisez             | Le jeton a besoin de                                                      |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| GitHub, jeton à granularité fine | **Contents** en lecture et écriture                                       |
+| Un fichier GitHub Actions        | **Workflows** aussi : sans ce droit, GitHub refuse de recevoir ce fichier |
 
-Un nouveau projet n'a pas de CI. Avec une adresse GitHub ou GitLab, la case **Ajouter une CI**
-ajoute le fichier que l'hébergeur lance à chaque push sur main et à chaque pull ou merge request.
-Celle de GitHub demande aussi **Workflows** au jeton ; celle de GitLab a besoin d'un runner
-capable de lancer Docker.
+Un nouveau projet n'a pas de CI. Avec une adresse GitHub ou GitLab, **Ajouter une CI** ajoute le fichier que l'hébergeur lance à chaque push sur main et à chaque pull ou merge request. Celle de GitLab a besoin d'un runner capable de lancer Docker. Le fichier GitLab n'a pas encore été essayé sur un vrai GitLab.
 
-**Délier le dépôt** oublie l'adresse et le jeton. L'outil garde le code et toutes les branches, et
-ne modifie rien chez l'hébergeur ; vous pourrez relier un dépôt vide plus tard.
+| Dans les réglages   | Ce que cela fait                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Connexion**       | Dit si le dépôt répond avec le jeton. Ne vérifie que la lecture : c'est le premier push qui renseigne sur l'écriture |
+| **Délier le dépôt** | Oublie l'adresse et le jeton. L'outil garde le code et toutes les branches, et ne modifie rien chez l'hébergeur      |
 
-Une fois relié, **Connexion** dit si le dépôt répond avec le jeton : connecté, jeton refusé (à
-remplacer), ou dépôt qui ne répond pas. C'est demandé à chaque ouverture de l'onglet, et à nouveau
-avec le bouton à côté. Cela vérifie que le jeton lit le dépôt ; un jeton qui peut lire sans pouvoir
-pousser passe, et le premier push le dit.
+Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses [conventions](your-code.md#conventions).
 
-Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses
-[conventions](your-code.md#conventions).
-
-En haut de chaque page d'un projet, un badge dit si le serveur d'exécution répond, et un autre si un
-remote est relié. Un clic sur le badge du serveur montre la branche par défaut, le nombre de
-branches, le remote et quand il a été lu pour la dernière fois, avec un lien vers les réglages du
-dépôt.
+En haut de chaque page d'un projet, des badges disent si le serveur d'exécution répond et si un remote est relié.
 
 ## Branches
 

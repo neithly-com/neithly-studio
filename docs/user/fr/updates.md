@@ -4,15 +4,15 @@ Gardez l'outil à jour, et une copie de ce qu'il contient.
 
 ## Mettre à jour
 
-La console signale une version plus récente : **Préférences → Version de l'outil** montre la version
-en cours, la plus récente, ce qu'elle apporte et les commandes ci-dessous, et la barre latérale
-affiche un lien « Nouvelle version » tant que vous ne l'avez pas installée. L'outil suit la branche
-dont son image est faite (`main`, les versions, pour `latest`) ; `UPDATE_CHANNEL` en fait suivre une
-autre. Il interroge GitHub une fois par jour, et ne dit rien s'il ne peut pas l'atteindre.
-`UPDATE_CHECK=off` l'en empêche.
+**Préférences → Version de l'outil** montre la version en cours, la plus récente, ce qu'elle apporte et les commandes ci-dessous. La barre latérale affiche **Nouvelle version** tant que vous ne l'avez pas installée.
 
-La nouvelle version migre la base à son démarrage, et ne peut pas revenir en arrière. Copiez d'abord
-la base :
+| Réglage          | Effet                                                                        |
+| ---------------- | ---------------------------------------------------------------------------- |
+| (par défaut)     | Suit la branche dont l'image est faite (`main`, les versions, pour `latest`) |
+| `UPDATE_CHANNEL` | Suit une autre branche                                                       |
+| `UPDATE_CHECK`   | `off` : n'interroge jamais GitHub (par défaut, une fois par jour)            |
+
+> La nouvelle version migre la base à son démarrage, et ne peut pas revenir en arrière. Copiez d'abord la base.
 
 ```bash
 tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
@@ -22,20 +22,24 @@ docker pull ghcr.io/neithly-com/nocode-platform:latest &&
 docker rm -f "$tool"
 ```
 
-Avec Compose, lancez plutôt `docker compose pull && docker compose up -d`. Sinon lancez le même
-`docker run` qu'au début. Le volume `neithly-studio-data` garde tout. Tirez le tag dont
-vous êtes parti : `staging`, `dev` ou une version. Une image construite vous-même se met à jour avec
-`git pull`, puis `docker build -t neithly-studio .`, à la place de `docker pull`.
+| Comment vous le lancez     | Remplacez les deux dernières lignes par                  |
+| -------------------------- | -------------------------------------------------------- |
+| Compose                    | `docker compose pull && docker compose up -d`            |
+| `docker run`               | Gardez-les, puis lancez le même `docker run` qu'au début |
+| Image construite vous-même | `git pull`, puis `docker build -t neithly-studio .`      |
+
+Le volume `neithly-studio-data` garde tout. Tirez le tag dont vous êtes parti : `staging`, `dev` ou une version.
 
 ### Depuis la console
 
-Avec le fichier Compose de [l'installation](installation.md#2-start-the-tool), l'updater est déjà là. Sans lui, il n'y a pas de bouton, et la
-section le dit : vous mettez à jour à la main, comme plus haut. Un outil lancé depuis ses sources ne
-connaît pas sa version et n'a pas de bouton non plus : mettez-le à jour avec `git pull`, puis
-relancez-le. Un conteneur **updater** à côté de l'outil le
-remplace pour vous, quand un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version
-de l'outil**. L'outil ne tient jamais le socket Docker : seul l'updater le tient, gardez-le donc sur
-un réseau privé et ne publiez jamais son port.
+Un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version de l'outil** : le conteneur **updater** à côté de l'outil le remplace. Il est dans le fichier Compose de [l'installation](installation.md#2-start-the-tool).
+
+| Cas                            | Le bouton                                        |
+| ------------------------------ | ------------------------------------------------ |
+| Sans l'updater                 | Aucun : mettez à jour à la main, comme plus haut |
+| Outil lancé depuis ses sources | Aucun : `git pull`, puis relancez-le             |
+
+> L'outil ne tient jamais le socket Docker, seul l'updater le tient : gardez-le sur un réseau privé et ne publiez jamais son port.
 
 Pour en ajouter un à un outil lancé avec `docker run` :
 
@@ -53,16 +57,23 @@ Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites
 `-e UPDATER_URL=http://neithly-studio-updater:3300 -e UPDATER_SECRET=<le même secret>` et
 `--network neithly-studio-net`).
 
-Une mise à jour arrête l'outil quelques minutes : l'updater télécharge l'image, arrête l'outil, copie
-tout son volume, compressé, dans le dossier `backups`, refait le conteneur avec les mêmes réglages
-(un conteneur Compose le reste), attend qu'il soit en bonne santé, puis deux minutes de plus pour
-voir qu'il le reste. Sinon, la version précédente est relancée et la console le dit, avec le nom de
-la sauvegarde. Les trois dernières copies sont gardées, et celle faite avant une version qui a échoué
-tant qu'aucune mise à jour n'a réussi. Quand le disque n'a pas la place de la dernière copie, la mise
-à jour est refusée avant d'arrêter l'outil. Un updater coupé au milieu (un redémarrage du serveur)
-termine ou annule la mise à jour quand il redémarre. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
-modifier, et la sauvegarde est à vous de l'utiliser. Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n’est pas restaurée. L'updater n'est pas mis à jour par ce bouton :
-lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
+Une mise à jour arrête l'outil quelques minutes :
+
+1. L'updater télécharge l'image et arrête l'outil.
+2. Il copie tout le volume, compressé, dans le dossier `backups`.
+3. Il refait le conteneur avec les mêmes réglages (un conteneur Compose le reste).
+4. Il attend que l'outil soit en bonne santé, puis deux minutes de plus pour voir qu'il le reste.
+
+| Cas                               | Ce qui se passe                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| La nouvelle version ne répond pas | La précédente est relancée ; la console le dit, avec le nom de la sauvegarde              |
+| Pas assez de disque pour la copie | La mise à jour est refusée avant d'arrêter l'outil                                        |
+| Le serveur redémarre au milieu    | L'updater termine ou annule la mise à jour quand il redémarre                             |
+| Copies gardées                    | Les trois dernières, et celle faite avant une mise à jour ratée tant qu'aucune n'a réussi |
+
+> **La base n'est pas restaurée toute seule** : la nouvelle version a pu la modifier, et la sauvegarde est à vous de l'utiliser.
+
+Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n'est pas restaurée. Le bouton ne met pas à jour l'updater : lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
 ### Restaurer une sauvegarde du bouton
 
