@@ -20,6 +20,7 @@ import {
   type MigrationHint,
   type RepositoryFile,
   type RepositoryProblem,
+  type SecretFinding,
   type RepositorySearch,
   type RepositorySearchResult,
   type RepositoryFiles,
@@ -47,6 +48,8 @@ export class ExecutorError extends Error {
     readonly paths?: string[],
     /** What a host said when it refused, in its own words: the console shows them as they are. */
     readonly said?: string,
+    /** Where a commit looks like it holds a secret. */
+    readonly findings?: SecretFinding[],
   ) {
     super(message);
     this.name = "ExecutorError";
@@ -68,6 +71,7 @@ export class ExecutorErrorFilter implements ExceptionFilter {
       message: error.message,
       ...(error.paths ? { paths: error.paths } : {}),
       ...(error.said ? { said: error.said } : {}),
+      ...(error.findings ? { findings: error.findings } : {}),
     });
   }
 }

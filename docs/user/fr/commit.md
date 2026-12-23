@@ -15,6 +15,8 @@ Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
 
 La fenêtre signale un fichier nécessaire non coché, des erreurs TypeScript (dans chaque fichier coché, ouvert ou non), une [nouvelle version](workflows.md#versions) d'un workflow, et des données de Dev qui seraient perdues, changées ou refusées : cette dernière demande de cocher une case pour confirmer.
 
+Elle signale aussi un secret possible : un fichier d'environnement qui donne une valeur à une clé ou à un mot de passe, une clé privée, ou une clé d'un service connu (AWS, GitHub, Stripe, Slack, Google, Anthropic, OpenAI). L'avertissement donne le fichier et la ligne, jamais la valeur ; décochez le fichier, ou cochez la case pour valider quand même. Un fichier que le `.gitignore` du projet exclut, et qui n'est pas encore dans le dépôt, n'est jamais commité : abandonnez son brouillon.
+
 ## Lancer les tests
 
 En haut de l'éditeur, **Activité** rassemble ce qui tourne ou a réussi sur la branche : vérifications, tests, paquets, migration de la base, déploiement de Dev. Ce qui échoue ou vous attend garde un badge.

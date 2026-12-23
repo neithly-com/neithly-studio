@@ -12,9 +12,13 @@ import { RepositoryService } from "#src/projects/repository/repository.service";
 /**
  * What drizzle-kit reads to write the migrations of a project, laid out as the generator writes
  * it: its schema, the file of each table, and those of the engine, which an update of the tool's
- * code may change.
+ * code may change. Also what the extensions add (ADR 0051): the tables of a module are in its own
+ * package, found by their `.table.ts` suffix, and listed in `packages/db/src/extensions.ts`, with
+ * the tables kept after its removal in `packages/db/src/kept/`. Left out, a module added to a
+ * project that had its first migration got none: Dev never had its table (test of 2026-12-23, E1).
  */
-const SCHEMA_FILES = /^packages\/(?:db\/src\/(?:schema\.ts$|tables\/)|workflow\/src\/tables\/)/;
+const SCHEMA_FILES =
+  /^packages\/(?:db\/src\/(?:schema\.ts$|extensions\.ts$|tables\/|kept\/)|workflow\/src\/tables\/|[^/]+\/.*\.table\.ts$)/;
 
 /**
  * What pnpm resolves the packages of a project from, and what it resolved: a person who settles a

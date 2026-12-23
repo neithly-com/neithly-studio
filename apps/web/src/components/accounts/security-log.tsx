@@ -5,6 +5,20 @@ import { Avatar } from "#src/components/accounts/avatar";
 import { Time } from "#src/components/time";
 import { deviceOf } from "#src/lib/user-agent";
 
+/** What an event says, as a sentence: « Rôle changé en Développeur ». */
+export function useEventSentence() {
+  const { t } = useTranslation("accounts");
+  return (event: SecurityEvent) => {
+    const key =
+      event.kind === "sessions_closed" ? `sessions_closed_${event.detail ?? "one"}` : event.kind;
+    const detail =
+      event.kind === "role_changed" && event.detail
+        ? t(`roles.${event.detail}` as "roles.admin")
+        : event.detail;
+    return t(`activity.events.${key}` as "activity.events.sign_in", { detail });
+  };
+}
+
 /**
  * The events of the security log, newest first: who they happened to (with their image, when the
  * admins read everyone's), what, by whom if an admin did it, from which browser, and when.

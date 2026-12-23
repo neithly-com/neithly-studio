@@ -10,7 +10,7 @@ Ouvrez l'outil : il demande le premier compte, qui en est l'administrateur. Donn
 
 ## Inviter des personnes
 
-Un administrateur ouvre **Personnes** dans la barre latérale.
+Un administrateur ouvre **Administration** dans la barre latérale : son onglet **Personnes** les liste, son onglet **Activité** montre les connexions et les changements sensibles de tous les comptes.
 
 | Rôle               | Voit                                   | Peut                                                                     |
 | ------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
@@ -43,11 +43,11 @@ Le crayon d'une personne change son rôle et ses projets. Le **…** de sa ligne
 | **Transmettre le rôle d'administrateur** | Elle devient administrateur et vous devenez développeur. Vous gardez tous les projets                                                                          |
 | **Retirer de l'outil**                   | Déconnecte la personne et ferme le compte. Ce qu'elle a fait dans les projets reste                                                                            |
 
-**Activité**, en bas de la page, liste les connexions et changements sensibles de tous les comptes, gardés 180 jours.
+L'onglet **Activité** liste les connexions et changements sensibles de tous les comptes, gardés 180 jours, une ligne chacun. Cherchez par personne, adresse, événement ou navigateur ; filtrez par événement, personne, auteur et période avec les pastilles ; cliquez sur un en-tête (Quand, Personne, Événement, Fait par) pour trier. La recherche, les filtres et le tri portent sur tout le journal, pas seulement sur la page affichée, et le compteur dit combien de lignes correspondent. La requête reste dans l'adresse : un lien ou Retour retrouve la même vue.
 
 Un mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.
 
-Après la mise à jour d'une version où chacun voyait tous les projets, les développeurs et les lecteurs n'en voient aucun tant qu'un administrateur ne leur a pas donné les leurs : **Personnes** les marque **Aucun projet**. Un lien fait avant cette mise à jour fonctionne toujours, mais ne peut plus être affiché.
+Après la mise à jour d'une version où chacun voyait tous les projets, les développeurs et les lecteurs n'en voient aucun tant qu'un administrateur ne leur a pas donné les leurs : l'onglet **Personnes** d'**Administration** les marque **Aucun projet**. Un lien fait avant cette mise à jour fonctionne toujours, mais ne peut plus être affiché.
 
 ### Quand le seul administrateur a perdu son mot de passe
 

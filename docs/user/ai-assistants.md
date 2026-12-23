@@ -26,12 +26,12 @@ with the rights of the account you give it. By default it writes nothing.
 
 ```bash
 claude mcp add neithly-studio \
-  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_URL=http://localhost:8080/api \
   --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NEITHLY_STUDIO_URL` is the address of the API of the tool. The key has the rights of your account, or
+`NEITHLY_STUDIO_URL` is the address of the console followed by `/api`. The key has the rights of your account, or
 those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
 same menu when you stop using it: it stops working at once.
 
@@ -74,6 +74,10 @@ environment, which the tool refuses.
 Each `write_file` answers with the problems the checks of the editor find, so the assistant can
 correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`
 nor `read_index` checks types or imports: run the checks of the branch for that.
+
+A commit and a merge also stop on the errors of the editor (an effect outside a step, for example) in
+the files they bring, and only those: the errors of a file nobody touched never block. The warnings
+come back in the answer without stopping anything, and `skipChecks` goes on anyway.
 
 ## Creating elements
 

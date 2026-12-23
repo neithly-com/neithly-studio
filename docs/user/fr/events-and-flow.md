@@ -31,4 +31,4 @@ fait tourner, et chaque API répond avec les noms qui lui manquent. **L’outil 
 jamais une valeur** : à renseigner là où l’environnement est hébergé. La section disparaît dès que rien ne
 manque.
 
-Elle ne dit rien quand l’environnement ne peut pas répondre : une API d’une ancienne version (voir [Quand un environnement ne répond pas](environments.md#when-an-environment-does-not-respond)), ou qui ne répond pas.
+Elle ne dit rien quand l’environnement ne peut pas répondre : une API d’une ancienne version (voir [Quand un environnement ne répond pas](environments.md#quand-un-environnement-ne-répond-pas)), ou qui ne répond pas.

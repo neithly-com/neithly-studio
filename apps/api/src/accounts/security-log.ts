@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, securityEventsTable } from "@repo/db";
-import type { SecurityEvent } from "@repo/schemas";
-import { desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { SECURITY_LOG_PAGE, type SecurityEvent, type SecurityLogQuery } from "@repo/schemas";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { avatarUrlOf } from "#src/accounts/account-row";
@@ -10,7 +10,8 @@ import { DB } from "#src/database";
 /** How long the log is kept: long enough to look back at a suspicion, not for ever. */
 const KEEP_DAYS = 180;
 /** How many events a page of the log reads. */
-const PAGE = 100;
+const PAGE = SECURITY_LOG_PAGE;
+const PERIOD_HOURS = { "24h": 24, "7d": 24 * 7, "30d": 24 * 30 } as const;
 
 /** What happened, to whom, by whom, and from which browser. */
 export type SecurityNote = {
@@ -57,18 +58,64 @@ export class SecurityLog {
     await this.db.delete(securityEventsTable).where(inArray(securityEventsTable.id, [...ids]));
   }
 
-  /** The newest events, of one account or of all. */
-  async read(accountId?: string) {
+  /**
+   * Events, of one account or of all, newest first unless the query says otherwise. The search, the
+   * filters and the order apply to the whole log in the database: a page is only a window on it.
+   * `total` counts what matches, whatever the page holds.
+   */
+  async read(accountId?: string, query: Partial<SecurityLogQuery> = {}, limit = PAGE) {
     const actor = alias(accountsTable, "actor");
+    const conditions: (SQL | undefined)[] = [
+      accountId === undefined ? undefined : eq(securityEventsTable.accountId, accountId),
+      query.kind?.length ? inArray(securityEventsTable.kind, query.kind) : undefined,
+      query.account?.length ? inArray(securityEventsTable.accountId, query.account) : undefined,
+      query.actor?.length ? inArray(securityEventsTable.actorId, query.actor) : undefined,
+      query.period
+        ? gte(
+            securityEventsTable.createdAt,
+            sql`now() - make_interval(hours => ${PERIOD_HOURS[query.period]})`,
+          )
+        : undefined,
+    ];
+    if (query.q) {
+      // `%` and `_` typed by the viewer mean themselves: they are escaped for LIKE.
+      const like = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
+      conditions.push(
+        or(
+          ilike(securityEventsTable.email, like),
+          ilike(accountsTable.name, like),
+          ilike(actor.name, like),
+          ilike(securityEventsTable.kind, like),
+          ilike(securityEventsTable.detail, like),
+          ilike(securityEventsTable.userAgent, like),
+        ),
+      );
+    }
+    const where = and(...conditions);
+    const direction = query.direction === "asc" ? asc : desc;
+    const column = {
+      when: securityEventsTable.createdAt,
+      person: sql`lower(coalesce(${accountsTable.name}, ${securityEventsTable.email}))`,
+      event: securityEventsTable.kind,
+      actor: sql`lower(${actor.name})`,
+    }[query.sort ?? "when"];
+    const [{ total } = { total: 0 }] = await this.db
+      .select({ total: count() })
+      .from(securityEventsTable)
+      .leftJoin(actor, eq(actor.id, securityEventsTable.actorId))
+      .leftJoin(accountsTable, eq(accountsTable.id, securityEventsTable.accountId))
+      .where(where);
     const rows = await this.db
       .select({ event: securityEventsTable, actorName: actor.name, subject: accountsTable })
       .from(securityEventsTable)
       .leftJoin(actor, eq(actor.id, securityEventsTable.actorId))
       .leftJoin(accountsTable, eq(accountsTable.id, securityEventsTable.accountId))
-      .where(accountId === undefined ? undefined : eq(securityEventsTable.accountId, accountId))
-      .orderBy(desc(securityEventsTable.createdAt), desc(securityEventsTable.id))
-      .limit(PAGE);
-    return rows.map(({ event, actorName, subject }): SecurityEvent => ({
+      .where(where)
+      // The id breaks ties, so that a page boundary never repeats or skips a line.
+      .orderBy(direction(column), direction(securityEventsTable.id))
+      .limit(limit)
+      .offset(query.offset ?? 0);
+    const events = rows.map(({ event, actorName, subject }): SecurityEvent => ({
       id: event.id,
       kind: event.kind as SecurityEvent["kind"],
       email: event.email,
@@ -79,5 +126,6 @@ export class SecurityLog {
       userAgent: event.userAgent,
       createdAt: event.createdAt.toISOString(),
     }));
+    return { events, total };
   }
 }

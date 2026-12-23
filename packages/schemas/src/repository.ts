@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { say } from "./say";
+import { secretFindingSchema } from "./secrets";
 
 // The git repository of a project, which the executor holds (ADR 0020), as the API and the pages
 // share it.
@@ -394,6 +395,10 @@ export const REPOSITORY_PROBLEMS = [
   "draft_stale",
   /** A draft still holds conflict markers. */
   "draft_conflicts",
+  /** A draft is a file the `.gitignore` of the project leaves out, and the branch does not track. */
+  "draft_ignored",
+  /** A draft looks like it holds a secret: `findings` say where; sent again with `acceptSecrets`. */
+  "secrets_found",
   /** The branch is the one of a protected environment: read only in the tool. */
   "branch_protected",
   /** The default branch is never deleted: the repository starts from it. */
@@ -453,6 +458,8 @@ export const repositoryErrorSchema = z.object({
    * regular expression of the project, when it has one.
    */
   said: z.string().optional(),
+  /** Where a commit looks like it holds a secret (`secrets_found`). */
+  findings: z.array(secretFindingSchema).optional(),
 });
 
 export type Repository = z.infer<typeof repositorySchema>;
@@ -847,6 +854,8 @@ export const commitDraftsSchema = z.object({
     .array(repositoryPathSchema)
     .min(1, { error: () => say("commit.files") })
     .max(1000),
+  /** Commit though a draft looks like it holds a secret: after the warning, when it is none. */
+  acceptSecrets: z.boolean().optional(),
 });
 
 export const committedSchema = z.object({

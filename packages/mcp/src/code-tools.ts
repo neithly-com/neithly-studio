@@ -6,6 +6,7 @@ import { deletionPlan } from "#src/deletion";
 import {
   CHECK_WAIT_MS,
   checkDrafts,
+  editorProblemsOf,
   gateOnChecks,
   type DraftRead,
   type FileRead,
@@ -49,6 +50,15 @@ function refuseEnvFile(file: string) {
   if (isEnvFile(file)) {
     throw new ApiError(
       `${file} is an environment file: it is not written through this tool, and secrets never go into a commit. Set the value as a variable of the environment in the console; .env.example may hold names and dummy values.`,
+    );
+  }
+}
+
+/** Refuses a path inside `node_modules`: the packages are installed, never written by hand (C11). */
+function refuseInstalledPackage(file: string) {
+  if (file.split("/").includes("node_modules")) {
+    throw new ApiError(
+      `${file} is inside node_modules: packages are installed from package.json, not written as files.`,
     );
   }
 }
@@ -221,6 +231,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       check?: boolean;
     }) => {
       refuseEnvFile(at);
+      refuseInstalledPackage(at);
       // Taken now: what the save itself takes counts in the time a client waits.
       const deadline = Date.now() + CHECK_WAIT_MS;
       let body = content;
@@ -289,6 +300,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       to: string;
     }) => {
       refuseEnvFile(to);
+      refuseInstalledPackage(to);
       return api.send("POST", `${repository(project)}/drafts/move`, { branch: name, from, to });
     },
   );
@@ -327,13 +339,17 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where, and the commit goes through only if the call is made again with `acceptSecrets: true`, when they are not secrets; otherwise discard the draft and use a variable of the environment. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
       message: z.string().trim().min(1).max(10_000),
       paths: z.array(path).min(1).max(1000).optional(),
       skipChecks: z.boolean().optional().describe("Commit without running the checks first"),
+      acceptSecrets: z
+        .boolean()
+        .optional()
+        .describe("Commit though a draft looks like it holds a secret, once checked it is none"),
     },
     async ({
       projectId: project,
@@ -341,12 +357,14 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       message,
       paths,
       skipChecks = false,
+      acceptSecrets = false,
     }: {
       projectId: string;
       branch: string;
       message: string;
       paths?: string[];
       skipChecks?: boolean;
+      acceptSecrets?: boolean;
     }) => {
       const author = await authorOf(api);
       const files =
@@ -357,15 +375,24 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           }
         ).drafts.map((draft) => draft.path);
       if (files.length === 0) throw new ApiError(`The branch ${name} has no draft to commit`);
+      const editor = await editorProblemsOf(api, project, name, files, { committed: false });
+      if (editor.errors.length > 0 && !skipChecks) {
+        throw new ApiError(
+          `Not committed: the editor finds errors in the files to commit: ${JSON.stringify(editor.errors)}. Fix them with write_file, then call again (skipChecks: true commits anyway).`,
+        );
+      }
       const checks = skipChecks
         ? undefined
         : await gateOnChecks(api, project, name, { drafts: true, doing: "committed" });
-      const commit = (await api.send("POST", `${repository(project)}/commits`, {
+      const problems = [...editor.errors, ...editor.warnings];
+      const made = (await api.send("POST", `${repository(project)}/commits`, {
         branch: name,
         message,
         author,
         paths: files,
+        ...(acceptSecrets && { acceptSecrets }),
       })) as object;
+      const commit = problems.length > 0 ? { ...made, problems } : made;
       if (!checks || checks.status === "passed" || !checks.running)
         return checks ? { ...commit, checks } : commit;
       // The job of the drafts cannot end well now: its drafts are committed, and it would fail on
@@ -404,7 +431,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "merge_branches",
-    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. Example: {projectId, source: "mcp/orders", target: "main"}.',
+    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Example: {projectId, source: "mcp/orders", target: "main"}.',
     {
       projectId,
       source: branch,
@@ -435,6 +462,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         source: { head: string };
         target: { head: string | null };
         migrations?: { path: string; warnings: unknown[] }[];
+        files: { items: { path: string; status: string }[] };
       };
       // The console asks before it merges such a migration; here the call says it again. A
       // deploy of the target fails on them otherwise, and it keeps the version before.
@@ -442,6 +470,15 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       if (warned.length > 0 && !acceptMigrationWarnings) {
         throw new ApiError(
           `Not merged: these migrations may fail on rows already in the database of ${target}, or lose data: ${JSON.stringify(warned)}. A migration already in the branch is not undone by a later one: to give a new column a default or make it optional, change that migration's own migration.sql (a later DROP NOT NULL still leaves the first one failing), or check the data, then commit again. A migration rewritten after it was applied is listed as migration_rewritten: add a new migration instead. To merge as it is, call merge_branches again with acceptMigrationWarnings: true.`,
+        );
+      }
+      const brought = comparison.files.items
+        .filter((file) => file.status !== "deleted")
+        .map((file) => file.path);
+      const editor = await editorProblemsOf(api, project, source, brought, { committed: true });
+      if (editor.errors.length > 0 && !skipChecks) {
+        throw new ApiError(
+          `Not merged: the editor finds errors in the files ${source} brings: ${JSON.stringify(editor.errors)}. Fix them and commit, then call again (skipChecks: true merges anyway).`,
         );
       }
       const checks = skipChecks
@@ -456,6 +493,8 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           author,
         },
       )) as object;
+      const problems = [...editor.errors, ...editor.warnings];
+      if (problems.length > 0) Object.assign(merged, { problems });
       if (!checks) return merged;
       // `running` is for commit_changes, which checks the commit again when it is.
       const { running: _running, ...shown } = checks as typeof checks & { running?: boolean };
