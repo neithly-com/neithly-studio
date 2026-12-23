@@ -21,7 +21,18 @@ interface Entry {
   id: string;
   block: string;
   /** How the reasons name it: « step label », « an If ». */
-  kind: "step" | "sleep" | "wait" | "group" | "emit" | "if" | "for";
+  kind:
+    | "step"
+    | "sleep"
+    | "wait"
+    | "group"
+    | "transaction"
+    | "emit"
+    | "launch"
+    | "lock"
+    | "if"
+    | "for"
+    | "switch";
   name?: string;
   /** What it does that a run already journaled: another value breaks the replay. */
   does: string;
@@ -56,7 +67,7 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
           does: ["step", node.does, database, calls].join("|"),
           changed: said("change.step.changed", { name: node.key }),
         });
-        entriesOf(node.undo, `${block}/undo:${node.fullKey}`, out);
+        entriesOf(node.undo, `${node.fullKey}/undo`, out);
         break;
       }
       case "sleep":
@@ -79,14 +90,17 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
         });
         break;
       case "group":
+      case "transaction":
         out.push({
           id: node.fullKey,
           block,
-          kind: "group",
+          kind: node.kind,
           name: node.key,
-          does: "group",
+          does: node.kind,
+          // A group made a transaction, or the other way: only the second has a row in the journal.
+          changed: said(`change.${node.kind}.changed`, { name: node.key }),
         });
-        entriesOf(node.body, `${block}/group:${node.fullKey}`, out);
+        entriesOf(node.body, `${node.fullKey}/body`, out);
         break;
       case "emit": {
         const event = eventOf(node.event, node.reference);
@@ -97,6 +111,30 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
           name: event,
           does: `emit|${event}`,
           changed: said("change.emit.changed", { name: event }),
+        });
+        break;
+      }
+      case "launch": {
+        const workflow = node.workflow ?? "";
+        out.push({
+          id: placeOf("launch"),
+          block,
+          kind: "launch",
+          name: workflow,
+          does: `launch|${workflow}`,
+          changed: said("change.launch.changed", { name: workflow }),
+        });
+        break;
+      }
+      case "lock": {
+        const scope = node.scope ?? "";
+        out.push({
+          id: placeOf("lock"),
+          block,
+          kind: "lock",
+          name: scope,
+          does: `lock|${scope}|${node.value?.code ?? ""}`,
+          changed: said("change.lock.changed", { name: scope }),
         });
         break;
       }
@@ -127,6 +165,18 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
               : said("change.for.whileChanged", { condition: node.while }),
         });
         entriesOf(node.body, `${id}/body`, out);
+        break;
+      }
+      case "switch": {
+        const id = placeOf("switch");
+        out.push({
+          id,
+          block,
+          kind: "switch",
+          does: `switch|${node.subject}`,
+          changed: said("change.switch.changed", { subject: node.subject }),
+        });
+        node.cases.forEach((one, index) => entriesOf(one.body, `${id}/case${index}`, out));
         break;
       }
       case "try": {

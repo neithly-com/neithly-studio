@@ -15,12 +15,12 @@
     "test": {
       "dependsOn": ["transit", "generate"],
       "env": ["VITE_*"],
-      "inputs": ["$TURBO_DEFAULT$", ".env"]
+      "inputs": ["$TURBO_DEFAULT$", ".env", "$TURBO_ROOT$/docs/user/**"]
     },
     "build": {
       "dependsOn": ["transit", "generate"],
       "env": ["VITE_*"],
-      "inputs": ["$TURBO_DEFAULT$", ".env"]
+      "inputs": ["$TURBO_DEFAULT$", ".env", "$TURBO_ROOT$/docs/user/**"]
     },
     "dev": {
       "dependsOn": ["generate"],

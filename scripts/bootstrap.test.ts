@@ -10,7 +10,6 @@ import {
   envDirs,
   hasPostgresVolume,
   otherCheckouts,
-  parseFeatures,
   passwordsSource,
   projectName,
   sharedSecret,
@@ -40,33 +39,11 @@ describe("projectName", () => {
   });
 });
 
-describe("parseFeatures", () => {
-  it("reads an answer typed loosely, with the features required", () => {
-    expect(parseFeatures(" None ")).toEqual(new Set());
-    expect(parseFeatures(" Images ")).toEqual(new Set(["images", "files"]));
-  });
-
-  it("refuses a name inherited from objects as a feature", () => {
-    expect(() => parseFeatures("constructor")).toThrow("Unknown feature: constructor");
-  });
-});
-
 describe("completeEnv", () => {
-  // As after `pnpm features add files`: `pnpm features delete files` takes them away again.
-  it("adds the variables missing, inside their feature markers", () => {
-    const example = [
-      "A=1",
-      "# feature:files",
-      "S3_BUCKET=files",
-      "# end feature:files",
-      "# feature:auth",
-      "B=2",
-      "# end feature:auth",
-      "",
-    ].join("\n");
-    expect(completeEnv("A=0\nB=5\n", example)).toEqual({
+  it("adds the variables missing, and keeps the values there", () => {
+    expect(completeEnv("A=0\nB=5\n", "A=1\nS3_BUCKET=files\nB=2\n")).toEqual({
       missing: ["S3_BUCKET"],
-      text: "A=0\nB=5\n# feature:files\nS3_BUCKET=files\n# end feature:files\n",
+      text: "A=0\nB=5\nS3_BUCKET=files\n",
     });
   });
 });

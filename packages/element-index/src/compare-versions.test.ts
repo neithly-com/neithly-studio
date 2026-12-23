@@ -9,7 +9,7 @@ const PATH = "apps/api/src/orders/ship-order.workflow.ts";
 
 /** A workflow an event starts, whose `run` is the body given. */
 function workflow(body: string, trigger = `{ type: "event", event: "order.paid" }`) {
-  const text = `import { emit, group, sleep, step, waitFor, Workflow } from "@repo/workflow";
+  const text = `import { emit, group, launch, sleep, step, waitFor, Workflow } from "@repo/workflow";
 
 @Workflow({ slug: "ship-order", version: 1, trigger: ${trigger} })
 export class ShipOrderWorkflow {
@@ -112,7 +112,7 @@ describe("compareVersions", () => {
       compare(BEFORE.replace("if (input.express)", "if (!input.express)")).reasons.map(
         (reason) => reason.message,
       ),
-    ).toEqual(["condition of an If changed (!input.express)"]);
+    ).toEqual(["condition of an If changed"]);
     expect(
       compare(BEFORE.replace(`"order.delivered"`, `"order.received"`)).reasons.map(
         (reason) => reason.message,
@@ -142,5 +142,50 @@ describe("compareVersions", () => {
     expect(
       compareVersions(workflow(BEFORE, http), workflow(`    await step("x", async () => 0);`)),
     ).toEqual({ breaking: false, reasons: [] });
+  });
+
+  it("breaks on a launch whose workflow changed, and on one removed", () => {
+    const launched = BEFORE + `\n    await launch("invoice", {});`;
+    const base = (body: string) => compareVersions(workflow(launched), workflow(body));
+    expect(base(launched)).toEqual({ breaking: false, reasons: [] });
+    expect(base(launched.replace('"invoice"', '"restock"')).breaking).toBe(true);
+    expect(base(BEFORE).breaking).toBe(true);
+  });
+});
+
+describe("compareVersions of a switch", () => {
+  const SWITCH = `    switch (input.express) {
+      case true:
+        await step("courier", async () => 2);
+        break;
+      default:
+        await step("post", async () => 3);
+    }`;
+  const compareSwitch = (before: string, after: string) =>
+    compareVersions(workflow(before), workflow(after));
+
+  it("lets the same switch through, and breaks on a step added in one of its cases", () => {
+    expect(compareSwitch(SWITCH, SWITCH)).toEqual({ breaking: false, reasons: [] });
+    const added = SWITCH.replace(
+      'await step("post", async () => 3);',
+      'await step("post", async () => 3);\n        await step("after", async () => 4);',
+    );
+    expect(compareSwitch(SWITCH, added)).toEqual({
+      breaking: true,
+      reasons: [said("change.step.addedInBlock", { name: "after" })],
+    });
+  });
+
+  it("breaks on what the switch looks at, and on a step of a case removed", () => {
+    expect(compareSwitch(SWITCH, SWITCH.replace("input.express", "input.order_id"))).toEqual({
+      breaking: true,
+      reasons: [said("change.switch.changed", { subject: "input.order_id" })],
+    });
+    expect(
+      compareSwitch(SWITCH, SWITCH.replace('        await step("courier", async () => 2);\n', "")),
+    ).toEqual({
+      breaking: true,
+      reasons: [said("change.step.removed", { name: "courier" })],
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
 import { AppWindow, Server } from "lucide-react";
 import type { ReactNode } from "react";
@@ -15,22 +16,24 @@ import { STATS_REVISION } from "#src/components/overview/run-charts";
 import type { UpState } from "#src/components/overview/tiles";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import { Summary } from "#src/components/ui/disclosure";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
-import { isOutboxLate } from "#src/lib/engine";
-import { problemSaid, uncountedOf } from "#src/lib/environment";
+import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environment";
 import { formatCount, listOf } from "#src/lib/format";
 import {
   applicationLink,
-  databaseLink,
   type EnvironmentPlace,
   environmentSettingsLink,
-  runsLink,
   workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
+import { failuresLink, failuresOf, startedOf, useCalls } from "#src/lib/runs/calls";
+import { isOutboxLate } from "#src/lib/runs/engine";
 import { useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
@@ -74,7 +77,16 @@ function HealthCell({
  * that failed, what is late. With no API deployed, the applications alone: nothing is said of what
  * is not there.
  */
-export function HealthBand({ ids, health }: { ids: EnvironmentPlace; health: EnvironmentHealth }) {
+export function HealthBand({
+  ids,
+  health,
+  noWorkflow = false,
+}: {
+  ids: EnvironmentPlace;
+  health: EnvironmentHealth;
+  /** The runs are unread because the code declares no workflow: nothing is down. */
+  noWorkflow?: boolean;
+}) {
   const { t } = useTranslation(["dashboard", "common"]);
   const look = overallOf(health, false);
   const environment = health.environment;
@@ -98,6 +110,7 @@ export function HealthBand({ ids, health }: { ids: EnvironmentPlace; health: Env
               ids={ids}
               up={up}
               answering={health.applications.some((application) => application.state === "up")}
+              noWorkflow={noWorkflow}
             />
             <WatchCell ids={ids} up={up} />
           </>
@@ -111,20 +124,27 @@ function FailuresCell({
   ids,
   up,
   answering,
+  noWorkflow,
 }: {
   ids: EnvironmentPlace;
   up: UpState | undefined;
+  noWorkflow: boolean;
   /** Whether an API of the environment answers: its runs may still not read. */
   answering: boolean;
 }) {
-  const { t } = useTranslation("dashboard");
+  const { t } = useTranslation(["dashboard", "common"]);
   const workflows = useListEnvironmentWorkflows(ids.projectId, ids.environmentId, {
     query: { ...environmentQuery, enabled: up !== undefined && (up.recent?.failed ?? 0) > 0 },
   });
+  const calls = useCalls(ids, up?.revision);
   if (!up) {
     return (
       <HealthCell label={t("health.failures")} value="—">
-        {answering ? t("health.runsUnread") : t("health.noAnswer")}
+        {noWorkflow
+          ? t("common:noWorkflowState.needs.runs")
+          : answering
+            ? t("health.runsUnread")
+            : t("health.noAnswer")}
       </HealthCell>
     );
   }
@@ -135,19 +155,27 @@ function FailuresCell({
       </HealthCell>
     );
   }
-  const failing = (workflows.data?.workflows ?? [])
-    .filter((workflow) => (workflow.recent?.failed ?? 0) > 0)
-    .map((workflow) => workflow.slug);
+  const failed = failuresOf(up.recent);
+  const failing = [
+    ...new Set([
+      ...(workflows.data?.workflows ?? [])
+        .filter((workflow) => (workflow.recent?.failed ?? 0) > 0)
+        .map((workflow) => workflow.slug),
+      ...(calls.data?.workflows ?? [])
+        .filter((workflow) => workflow.failed > 0)
+        .map((workflow) => workflow.slug),
+    ]),
+  ];
   return (
     <HealthCell
       label={t("health.failures")}
       value={t("health.failedIn", {
-        failed: formatCount(up.recent.failed),
+        failed: formatCount(failed),
         hours: up.recent.hours,
       })}
-      tone={up.recent.failed > 0 ? "text-status-failed" : undefined}
+      tone={failed > 0 ? "text-status-failed" : undefined}
       link={
-        up.recent.failed > 0 && (
+        failed > 0 && (
           // Room between the lines when they wrap: two targets of 24 px at least.
           <span className="flex flex-wrap gap-x-3 gap-y-2">
             <Link
@@ -157,7 +185,7 @@ function FailuresCell({
               {t("health.failingWorkflows")}
             </Link>
             <Link
-              {...runsLink(ids, { status: "failed" })}
+              {...failuresLink(ids, up.recent)}
               className={cn("hit-area text-xs", sentenceLink)}
             >
               {t("health.allFailures")}
@@ -166,7 +194,7 @@ function FailuresCell({
         )
       }
     >
-      {up.recent.failed === 0 ? (
+      {failed === 0 ? (
         t("health.noFailure")
       ) : (
         <>
@@ -241,14 +269,6 @@ function WatchCell({ ids, up }: { ids: EnvironmentPlace; up: UpState | undefined
         label={t("health.watch")}
         value={t("health.pendingEvents", { count: outbox.pending })}
         tone="text-status-waiting"
-        link={
-          <Link
-            {...databaseLink(ids, "engine")}
-            className={cn("hit-area self-start text-xs", sentenceLink)}
-          >
-            {t("health.database")}
-          </Link>
-        }
       >
         <Trans
           t={t}
@@ -274,7 +294,7 @@ export function RunsByApplication({
   health: EnvironmentHealth;
 }) {
   const { t } = useTranslation(["dashboard", "common"]);
-  const apis = project.applications.filter((application) => application.type === "api");
+  const apis = project.applications.filter((application) => servesAdmin(application));
   if (apis.length < 2) {
     return null;
   }
@@ -315,10 +335,10 @@ export function RunsByApplication({
                     {figures ? formatCount(figures.active) : "—"}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures?.recent ? formatCount(figures.recent.runs) : "—"}
+                    {figures?.recent ? formatCount(startedOf(figures.recent)) : "—"}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures?.recent ? formatCount(figures.recent.failed) : "—"}
+                    {figures?.recent ? formatCount(failuresOf(figures.recent)) : "—"}
                   </td>
                 </tr>
               );
@@ -339,13 +359,17 @@ export function ApplicationCards({
   ids,
   environmentName,
   health,
+  noWorkflow = false,
 }: {
   project: Project;
   ids: EnvironmentPlace;
   environmentName: string;
   health: EnvironmentHealth;
+  /** The code declares no workflow: an API that answers has no run to count, and nothing is down. */
+  noWorkflow?: boolean;
 }) {
   const { t } = useTranslation(["dashboard", "common"]);
+  const canWrite = useCanWrite();
   const environment = project.environments.find((candidate) => candidate.id === ids.environmentId);
   const dayBefore = useDayBefore(ids, health);
   // From revision 8, the runs of each API by the hour (P6 A); its tiles before (P6 B).
@@ -361,7 +385,7 @@ export function ApplicationCards({
       </h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
         {project.applications.map((application) => {
-          const deployment = environment?.deployments.find(
+          const deployment = (environment ? connectedDeployments(environment) : []).find(
             (candidate) => candidate.applicationId === application.id,
           );
           const state = health.applications.find((item) => item.applicationId === application.id);
@@ -382,14 +406,14 @@ export function ApplicationCards({
                   <StateDisc disc={look.disc} />
                 </span>
                 {/* Cut in its own box, not in the heading's: the target of its link stays whole. */}
-                <h3 className="flex min-w-0 font-medium" title={application.name}>
+                <CutText as="h3" title={application.name} className="flex min-w-0 font-medium">
                   <Link
                     {...applicationLink(ids, application.slug)}
                     className={cn("hit-area flex min-w-0", textLink)}
                   >
                     <span className="truncate">{application.name}</span>
                   </Link>
-                </h3>
+                </CutText>
                 <span className="font-mono text-xs text-muted-foreground">{application.slug}</span>
               </div>
               {!deployment ? (
@@ -398,13 +422,15 @@ export function ApplicationCards({
                     {t("cards.notDeployedIn", { environment: environmentName })}
                   </p>
                   {awaited === undefined ? (
-                    <Link
-                      {...environmentSettingsLink(ids)}
-                      hash={application.slug}
-                      className={cn("hit-area self-start text-sm", sentenceLink)}
-                    >
-                      {t("cards.addAddress")}
-                    </Link>
+                    <WritersOnly>
+                      <Link
+                        {...environmentSettingsLink(ids)}
+                        hash={application.slug}
+                        className={cn("hit-area self-start text-sm", sentenceLink)}
+                      >
+                        {t("cards.addAddress")}
+                      </Link>
+                    </WritersOnly>
                   ) : (
                     <p className="text-sm text-muted-foreground">{awaited}</p>
                   )}
@@ -413,9 +439,12 @@ export function ApplicationCards({
                 <>
                   <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className={look.tone}>{look.short}</span>
-                    <code className="min-w-0 font-mono text-xs wrap-anywhere text-muted-foreground">
-                      {deployment.url}
-                    </code>
+                    {/* That of Dev is one of the server of the tool, which nothing else reaches. */}
+                    {environment?.deployedByTool !== true && (
+                      <code className="min-w-0 font-mono text-xs wrap-anywhere text-muted-foreground">
+                        {deployment.url}
+                      </code>
+                    )}
                   </p>
                   {state && state.state !== "up" ? (
                     <div className="flex flex-col gap-1 text-sm">
@@ -425,15 +454,17 @@ export function ApplicationCards({
                           <span className="block text-xs wrap-anywhere">{state.message}</span>
                         )}
                       </p>
-                      {state.state === "refused" && environment?.deployedByTool !== true && (
-                        <Link
-                          {...environmentSettingsLink(ids)}
-                          hash={application.slug}
-                          className={cn("hit-area self-start", sentenceLink)}
-                        >
-                          {t("cards.replaceKey", { name: application.name })}
-                        </Link>
-                      )}
+                      {state.state === "refused" &&
+                        environment?.deployedByTool !== true &&
+                        canWrite && (
+                          <Link
+                            {...environmentSettingsLink(ids)}
+                            hash={application.slug}
+                            className={cn("hit-area self-start", sentenceLink)}
+                          >
+                            {t("cards.replaceKey", { name: application.name })}
+                          </Link>
+                        )}
                     </div>
                   ) : application.type === "web" ? (
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -445,7 +476,9 @@ export function ApplicationCards({
                       </dd>
                     </dl>
                   ) : state?.state === "up" && state.figures === null ? (
-                    <p className="text-sm text-muted-foreground">{uncountedOf(state, health)}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {uncountedOf(state, health, noWorkflow)}
+                    </p>
                   ) : days.counted ? (
                     <ApplicationRuns
                       ids={ids}

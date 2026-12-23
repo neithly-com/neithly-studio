@@ -42,6 +42,34 @@ is changed directly here.
 - **Formatting happens in memory,** with the `.oxfmtrc.json` of the base: nothing needs to be installed
   in the project to generate it.
 
+### The core and the pieces
+
+A project starts from a core, and the rest comes in pieces (ADR 0025): an API, the database, the engine,
+and the people who sign in with their roles (`users`, ADR 0069), which a project gets only when asked.
+`src/pieces.ts` says which paths of `base/` come with a piece; any other path is the core's. In a file that
+several pieces share, comments on lines of their own hold the share of each:
+
+```ts
+// piece:engine
+"wf.steps",
+// end piece:engine
+```
+
+`piece:api|database` is for a project with either, `piece:!engine` for one without it. These lines are never
+written in a project. JSON takes no comments: `JSON_SHARES` says what goes, and the catalog of
+`pnpm-workspace.yaml` keeps only the versions a package uses.
+
+- `projectFiles(title, { pieces, apps })` gives a project of any shape. An application brings the `api`
+  piece alone: no database, queue or workflow engine unless `pieces` names them. Its admin API then
+  answers `meta` (with `explicit` among its features, ADR 0032), `app`, the metrics, the logs and the
+  variables, and its health has no probe. `generateMonorepo` (from a definition) keeps all the pieces but `users` unless
+  `options.pieces` says otherwise: a project that has them keeps them.
+- `pieceFiles(title, piece, has, apps)` gives what a piece adds to a project: the files it lacks, and the
+  shared ones with what they were (`before`), from which their writer merges them.
+
+A file that only one piece needs is listed in `PATHS` with its owners (`!engine` for a file that only a
+project without the engine has); the lean admin API of an API with no engine is `admin/process/lean-admin.ts`.
+
 ## What is written
 
 Each application has its folder in `apps/`. An application serves the modules its document lists
@@ -129,7 +157,7 @@ refusals come together, each with its document; those of the shared packages com
 
 Users may change the generated code: the next generation keeps their changes. For each file, it compares
 three versions: the base (what the previous generation wrote, kept by the platform in `generation.json`),
-the file as the project left it, and the new generation. It is the merge of `pnpm features update`, by
+the file as the project left it, and the new generation. It is the merge of
 `git merge-file`.
 
 | The project…                                                 | The generation…        | Result                                       |
@@ -158,8 +186,9 @@ progress. The fixes of the base, such as a change of the engine, arrive the same
 ## Update the tool's code in a project
 
 A project made in the tool has no JSON definition: its repository is the reference (ADR 0019).
-`toolFiles(title, applications, options)` gives all the files the tool writes for it today, its starter
-monorepo and each of its applications with its port. The API compares them with the last commit of the tool
+`toolFiles(title, applications, options, pieces)` gives all the files the tool writes for it today, its
+starter monorepo and each of its applications with its port, for the pieces the project has: an update
+brings no other. The API compares them with the last commit of the tool
 in the repository, and opens a merge request (ADR 0030). What changes in `base/` therefore reaches existing
 projects: a file moved or renamed here is a file deleted and another added there, where what the developer
 had changed in it becomes a conflict.
@@ -181,7 +210,7 @@ flowchart LR
   of a loop. Its arguments are typed: `Input`, `StepOutput<CheckoutWorkflow, "reserve">` for what a step
   returned.
 - **A `transaction` is a `@Step({ transactional: true })` method.** What it writes is returned for the
-  next steps. **A write on its own** (`db.insert`, `db.update`) is one too: it goes with the record of its
+  next steps. **A write on its own** (`db.insert`, `db.update`, `db.delete`) is one too: it goes with the record of its
   step, only once.
 - **The database of the steps is `WORKFLOW_DB`**, injected: in a transactional step, it is the transaction
   of the step.
@@ -256,7 +285,7 @@ pnpm --filter @repo/generator check-project [--keep]
 ```
 
 Generates the whole monorepo of the boutique and the definitions of `fixtures/operations` (one document per
-element) in `../nocode-check-project`, with a second API (`fixtures/shipping.json`) that serves
+element) in `../neithly-studio-check-project`, with a second API (`fixtures/shipping.json`) that serves
 `orders/shipping`, then starts it as its user would: `pnpm install`, `pnpm bootstrap`, and the full check
 with the tests of the engine, `fixtures/boutique.test.ts` and `fixtures/shipping.test.ts`. It generates
 three times, as a user who regenerates: first with the old version of `job-versioned`
@@ -265,13 +294,18 @@ merge must keep them without a conflict; last from the same definition, which mu
 adds what users write by hand: the block `fixtures/send-invoice.ts` in `packages/billing`, which `blocks`
 must find with its module and describe as the definition does, and the tests.
 
+Before that, it checks the small projects in `../neithly-studio-check-small`: the core alone, then the core with the
+database and one table, then an API alone. To this one it adds an extension that hooks into it
+(`fixtures/witness`, ADR 0076) as the tool would, checks the project again, and removes it.
+
 The project has its own containers, on ports 55432 and 56379: the infrastructure of the platform keeps
-running. It takes a few minutes; run it before merging a change of the generator. The folder is deleted at
+running. It takes a few minutes; the CI runs it on each pull request that changes the generator, the
+definition, the extensions or the contract of the admin API. The folder is deleted at
 the end, except with `--keep` or after a failure; the next command started from the same checkout deletes it
 anyway.
 
 Only one check runs at a time on the machine, whatever the checkout: a lock in the temporary folder
-(`nocode-check-project-boutique.lock`), taken over if its process is dead. It refuses, without touching
+(`neithly-studio-check-project-boutique.lock`), taken over if its process is dead. It refuses, without touching
 anything, if Docker does not respond or if the containers of the Docker project `boutique` belong to another
 checkout: run it there, or `docker compose -p boutique down -v`.
 
@@ -323,5 +357,6 @@ block imports `zod` and `@repo/workflow/runtime` from the project.
 | `project.ts`       | The three-way merge into a project, and the formatting         |
 | `blocks.ts`        | The custom blocks: their folders, their files, their document  |
 | `check-project.ts` | The check in a real project                                    |
+| `pieces.ts`        | The core and the pieces of a project: paths, shares, needs     |
 | `cli.ts`           | The commands                                                   |
 | `loader.ts`        | The imports without an extension, for the commands             |

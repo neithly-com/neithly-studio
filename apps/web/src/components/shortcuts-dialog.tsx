@@ -8,8 +8,9 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { keyLabel, KEYMAP, KEYMAP_GROUPS } from "#src/lib/keymap";
 import { usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
+import { keyLabel, KEYMAP, KEYMAP_GROUPS } from "#src/lib/ui/keymap";
 
 /**
  * The keys of a shortcut as they are pressed, one chip each, « puis » between those of a sequence.
@@ -35,6 +36,9 @@ function Keys({ keys }: { keys: string }) {
   );
 }
 
+/** The shortcuts that change a file: they do nothing for a reader, who is not told of them. */
+const WRITING: ReadonlySet<keyof typeof KEYMAP> = new Set(["save", "format", "comment", "rename"]);
+
 /** Every shortcut of the app, from the one keymap. */
 export function ShortcutsDialog({
   open,
@@ -47,6 +51,7 @@ export function ShortcutsDialog({
   finalFocus?: () => HTMLElement | boolean;
 }) {
   const { t } = useTranslation(["shell", "common"]);
+  const canWrite = useCanWrite();
   const shortcuts = usePreference((preferences) => preferences.shortcuts);
   // A sheet to read: it opens with the focus on its title, which a screen reader reads, and no
   // ring on its close button until Tab brings the focus there.
@@ -60,7 +65,7 @@ export function ShortcutsDialog({
       initialFocus={title}
       finalFocus={finalFocus}
       viewportClassName="px-4"
-      className="max-h-[min(calc(100dvh-2rem),48rem)] max-w-lg overflow-y-auto overscroll-contain p-5"
+      className="max-h-[min(calc(100dvh-2rem),48rem)] max-w-lg [scrollbar-width:thin] overflow-y-auto overscroll-contain p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <Dialog.Title ref={title} tabIndex={-1} className="text-base font-semibold outline-none">
@@ -90,17 +95,25 @@ export function ShortcutsDialog({
           </h2>
           {/* One width for the keys of every group: the descriptions start at one place. */}
           <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm">
-            {group.keys.map((name) => (
-              <div key={name} className="contents">
-                <dt>
-                  <Keys keys={KEYMAP[name].keys} />
-                </dt>
-                <dd className="text-muted-foreground">{t(`shortcuts.names.${name}`)}</dd>
-              </div>
-            ))}
+            {group.keys
+              .filter((name) => canWrite || !WRITING.has(name))
+              .map((name) => (
+                <div key={name} className="contents">
+                  <dt>
+                    <Keys keys={KEYMAP[name].keys} />
+                  </dt>
+                  <dd className="text-muted-foreground">{t(`shortcuts.names.${name}`)}</dd>
+                </div>
+              ))}
           </dl>
         </section>
       ))}
+      {/* Fades what goes on under the bottom edge. It sticks there while there is more to read,
+          and comes to rest over the padding at the end, where it covers nothing. */}
+      <div
+        aria-hidden
+        className="pointer-events-none sticky -bottom-5 -mx-5 -mb-5 h-5 bg-linear-to-t from-popover to-transparent"
+      />
     </DialogShell>
   );
 }

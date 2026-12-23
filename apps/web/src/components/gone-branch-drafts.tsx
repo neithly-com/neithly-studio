@@ -12,12 +12,18 @@ import {
   useListGoneDraftBranches,
 } from "#src/api/generated/api";
 import type { GoneDraftBranchesBranchesItem, Project } from "#src/api/generated/api.schemas";
+import { BranchSelect } from "#src/components/branch-select";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 
 /** The red of a destructive button on a dialog, as the other deletions have it. */
@@ -75,7 +81,7 @@ function MoveDialog({
         setRefusal(undefined);
         onOpenChange(next);
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-3 p-5"
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
       <Dialog.Title className="text-base font-semibold">
         <Trans
@@ -90,29 +96,25 @@ function MoveDialog({
       </Dialog.Description>
       <Field>
         <FieldLabel htmlFor={id}>{t("gone.to")}</FieldLabel>
-        <Select
+        <BranchSelect
           id={id}
           value={to}
-          className="font-mono"
+          names={branches}
+          project={project}
+          isDisabled={(branch) => protectedBranches.has(branch)}
           aria-describedby={refusal ? `${id}-refusal` : undefined}
-          onChange={(changed) => {
-            setTo(changed.target.value);
+          onValueChange={(next) => {
+            setTo(next);
             setRefusal(undefined);
           }}
-        >
-          {branches.map((branch) => (
-            <option key={branch} value={branch} disabled={protectedBranches.has(branch)}>
-              {protectedBranches.has(branch) ? t("common:branchProtected", { branch }) : branch}
-            </option>
-          ))}
-        </Select>
+        />
         {refusal && (
           <FieldDescription id={`${id}-refusal`} role="alert" className="text-destructive">
             {refusal}
           </FieldDescription>
         )}
       </Field>
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
         <Dialog.Close render={<Button variant="ghost" />}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -134,7 +136,7 @@ function MoveDialog({
         >
           <ArrowRight aria-hidden /> {moving ? t("move.moving") : t("move.action")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }
@@ -151,7 +153,7 @@ function GiveUpDialog({
   onOpenChange: (open: boolean) => void;
   onGiveUp: () => Promise<void>;
 }) {
-  const { t } = useTranslation("editor");
+  const { t } = useTranslation(["editor", "shell"]);
   const [refusal, setRefusal] = useState<string>();
   const [working, setWorking] = useState(false);
   return (
@@ -162,25 +164,30 @@ function GiveUpDialog({
         setRefusal(undefined);
         onOpenChange(next);
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-3 p-5"
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        <Trans
-          t={t}
-          i18nKey="gone.discardTitle"
-          values={{ branch: gone.branch }}
-          components={{ code: <span className="font-mono break-all" /> }}
-        />
-      </Dialog.Title>
-      <Dialog.Description className="text-sm">
-        {t("gone.discardHint", { count: gone.files })}
-      </Dialog.Description>
+      <ConfirmHeading
+        title={
+          <Trans
+            t={t}
+            i18nKey="gone.discardTitle"
+            values={{ branch: gone.branch }}
+            components={{ code: <span className="font-mono break-all" /> }}
+          />
+        }
+        target={gone.branch}
+      />
+      <Consequences>
+        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+          {t("gone.discardHint", { count: gone.files })}
+        </Consequence>
+      </Consequences>
       {refusal && (
         <p role="alert" className="text-sm text-destructive">
           {refusal}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("gone.keep")}</Dialog.Close>
         <Button
           variant="destructive"
@@ -200,7 +207,7 @@ function GiveUpDialog({
         >
           <Undo2 aria-hidden /> {t("gone.discard")}
         </Button>
-      </div>
+      </ConfirmActions>
     </DialogShell>
   );
 }

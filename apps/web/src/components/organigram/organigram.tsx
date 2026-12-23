@@ -7,6 +7,7 @@ import {
   Flag,
   Globe,
   Group,
+  Layers,
   type LucideIcon,
   Minus,
   OctagonX,
@@ -16,32 +17,40 @@ import {
   Shield,
   Undo2,
   Zap,
+  Clock,
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeChip } from "#src/components/code-text";
+import { useDescribed } from "#src/components/extension-nodes/known-nodes";
 import {
   type AddPlace,
   type Adds,
   afterIn,
+  dropOf,
   emptyIn,
   firstIn,
   type Into,
 } from "#src/components/organigram/adding";
+import { GiveBack } from "#src/components/organigram/give-back";
 import {
   attemptsOf,
+  caseName,
   conditionSaid,
-  describe,
   endOf,
   firstLine,
   keyOfCondition,
   lines,
   nodeId,
+  returnVerb,
   Sentence,
   stepsIn,
   stops,
+  describe,
 } from "#src/components/organigram/outline-words";
+import { ProblemMark } from "#src/components/organigram/problem-mark";
+import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
 import {
   ActionButton,
   actionCode,
@@ -52,6 +61,8 @@ import {
   FOLDED_BEYOND,
   hasActions,
 } from "#src/components/organigram/step-actions";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // The organigramme of the final mockup (V2-organigramme, FINAL-RULES 24 to 27): 300 px nodes, an
@@ -90,31 +101,33 @@ function AddGap({
 }) {
   const live = !locked && "group-hover/add:opacity-100 group-focus-visible/add:opacity-100";
   return (
-    <button
-      type="button"
-      aria-label={place.label}
-      title={place.label}
-      aria-hidden={shown ? undefined : true}
-      tabIndex={shown ? 0 : -1}
-      disabled={locked}
-      onClick={(click) => place.open(click.currentTarget)}
-      className={cn(
-        "group/add absolute left-1/2 z-10 flex h-4 w-10 -translate-x-1/2 items-center justify-center outline-none",
-        edge === "middle" && "top-1/2 -translate-y-1/2",
-        edge === "top" && "bottom-full",
-        edge === "bottom" && "top-full",
-      )}
-    >
-      <span
+    <Tooltip content={place.label}>
+      <button
+        type="button"
+        aria-label={place.label}
+        {...dropOf(place, "wire")}
+        aria-hidden={shown ? undefined : true}
+        tabIndex={shown ? 0 : -1}
+        disabled={locked}
+        onClick={(click) => place.open(click.currentTarget)}
         className={cn(
-          "flex size-4 items-center justify-center rounded-full border border-primary bg-card text-primary opacity-0 group-focus-visible/add:ring-2 group-focus-visible/add:ring-ring",
-          live,
-          shown && (locked ? "opacity-50" : "opacity-100"),
+          "group/add absolute left-1/2 z-10 flex h-4 w-10 -translate-x-1/2 items-center justify-center outline-none",
+          edge === "middle" && "top-1/2 -translate-y-1/2",
+          edge === "top" && "bottom-full",
+          edge === "bottom" && "top-full",
         )}
       >
-        <Plus aria-hidden className="size-3" />
-      </span>
-    </button>
+        <span
+          className={cn(
+            "flex size-4 items-center justify-center rounded-full border border-primary bg-card text-primary opacity-0 group-focus-visible/add:ring-2 group-focus-visible/add:ring-ring",
+            live,
+            shown && (locked ? "opacity-50" : "opacity-100"),
+          )}
+        >
+          <Plus aria-hidden className="size-3" />
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -122,25 +135,27 @@ function AddGap({
 function EmptyAdd({
   text,
   label,
-  open,
+  place,
   locked,
 }: {
   text: string;
   label: string;
-  open: AddPlace["open"];
+  place: AddPlace;
   locked: boolean;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={locked}
-      onClick={(click) => open(click.currentTarget)}
-      className="inline-flex h-[34px] w-max items-center gap-1.5 rounded-[10px] border border-dashed border-primary/60 px-3 text-xs whitespace-nowrap text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-    >
-      <Plus aria-hidden className="size-3.5" /> {text}
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={locked}
+        {...dropOf(place, "empty")}
+        onClick={(click) => place.open(click.currentTarget)}
+        className="inline-flex h-[34px] w-max items-center gap-1.5 rounded-[10px] border border-dashed border-primary/60 px-3 text-xs whitespace-nowrap text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      >
+        <Plus aria-hidden className="size-3.5" /> {text}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -172,7 +187,7 @@ function Line({
   title?: string;
 }) {
   return (
-    <span
+    <CutText
       title={title}
       className={cn(
         "truncate pl-[30px] text-xs whitespace-nowrap text-muted-foreground",
@@ -180,7 +195,7 @@ function Line({
       )}
     >
       {children}
-    </span>
+    </CutText>
   );
 }
 
@@ -194,15 +209,17 @@ function HttpLine({ detail }: { detail: string }) {
       <span className="h-[18px] flex-none rounded bg-secondary px-[5px] font-mono text-[10.5px] leading-[18px] font-semibold text-foreground">
         {method}
       </span>
-      <span className="truncate" title={url}>
+      <CutText className="truncate" title={url}>
         {url}
-      </span>
+      </CutText>
     </span>
   );
 }
 
 interface Selection {
   selected: string | undefined;
+  /** The parts chosen together, with Shift (#1106); shown as the chosen one is. */
+  together?: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its box, by its place among them. */
   action?: number | undefined;
   /** Chooses a part, or an action of a step: its drawer opens on it. */
@@ -213,7 +230,13 @@ interface Selection {
   adds?: Adds | undefined;
   /** A merge on its way: the « + » stay where they are, disabled. */
   locked?: boolean;
+  /** The run laid on it, where it is at each part; none in the editor. */
+  marks?: RunMarks | undefined;
 }
+
+/** Whether a part is chosen, alone or with others. */
+const isChosen = ({ selected, together }: Selection, node: OutlineNode) =>
+  selected === nodeId(node) || together?.has(nodeId(node)) === true;
 
 const NODE =
   "flex w-[300px] max-w-full flex-col gap-1 rounded-[10px] border border-node-border bg-card px-3 py-[9px] text-left text-[12.5px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring";
@@ -222,8 +245,8 @@ const NODE =
 function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection }) {
   const { t } = useTranslation("parts");
   const [unfolded, setUnfolded] = useState(false);
-  const { icon, type, title, detail } = describe(node);
-  const chosen = selection.selected === nodeId(node);
+  const { icon, type, title, detail } = useDescribed(node);
+  const chosen = isChosen(selection, node);
   // What a step does, a box each: folded at once beyond three (P11 C), until it is folded by hand.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
   const [actionsOpenAs, setActionsOpenAs] = useState<boolean>();
@@ -240,6 +263,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
     <button
       type="button"
       aria-pressed={chosen}
+      data-node={nodeId(node)}
       onClick={() => selection.onSelect(node)}
       className={cn(
         NODE,
@@ -251,7 +275,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
     >
       <span className="flex items-center gap-2">
         <IconSquare icon={icon} chosen={chosen} />
-        <span
+        <CutText
           className={cn(
             inWords ? "line-clamp-2" : "truncate",
             keyed && !inWords && "font-mono",
@@ -260,10 +284,11 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
           title={node.kind === "if" ? node.condition : title}
         >
           {inWords && words ? <Sentence words={words} strong /> : title}
-        </span>
+        </CutText>
         {keyed && (
           <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">{type}</span>
         )}
+        <PartMark node={node} marks={selection.marks} className={keyed ? "" : "ml-auto"} />
       </span>
       {node.kind === "step" && node.does === "http" && !node.actions && detail ? (
         <HttpLine detail={detail} />
@@ -386,30 +411,31 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
           </>
         )}
         {undo && (
-          <button
-            type="button"
-            aria-expanded={unfolded}
-            title={`${t("undo.named", { name: undoKey })}${undoDetail}${undoAttempts}`}
-            onClick={() => setUnfolded(!unfolded)}
-            className={cn(
-              "flex h-[30px] w-full items-center gap-1.5 border-t px-3 text-left text-xs whitespace-nowrap text-muted-foreground hover:bg-accent",
-              chosen ? "border-primary/40" : "border-border",
-            )}
-          >
-            {unfolded ? (
-              <ChevronDown aria-hidden className="size-3" />
-            ) : (
-              <ChevronRight aria-hidden className="size-3" />
-            )}
-            <Undo2 aria-hidden className="size-3" />
-            <Trans
-              t={t}
-              i18nKey="undo.of"
-              values={{ name: undoKey }}
-              components={{ step: <span className="font-mono text-foreground/85" /> }}
-            />
-            {undoAttempts}
-          </button>
+          <Tooltip content={`${t("undo.named", { name: undoKey })}${undoDetail}${undoAttempts}`}>
+            <button
+              type="button"
+              aria-expanded={unfolded}
+              onClick={() => setUnfolded(!unfolded)}
+              className={cn(
+                "flex h-[30px] w-full items-center gap-1.5 border-t px-3 text-left text-xs whitespace-nowrap text-muted-foreground hover:bg-accent",
+                chosen ? "border-primary/40" : "border-border",
+              )}
+            >
+              {unfolded ? (
+                <ChevronDown aria-hidden className="size-3" />
+              ) : (
+                <ChevronRight aria-hidden className="size-3" />
+              )}
+              <Undo2 aria-hidden className="size-3" />
+              <Trans
+                t={t}
+                i18nKey="undo.of"
+                values={{ name: undoKey }}
+                components={{ step: <span className="font-mono text-foreground/85" /> }}
+              />
+              {undoAttempts}
+            </button>
+          </Tooltip>
         )}
       </div>
       {/* Unfolded, it leaves the card: a frame of its own under the step, as wide as it needs. */}
@@ -443,7 +469,8 @@ function ActionBox({
   const chosen = selection.selected === nodeId(step) && selection.action === index;
   const Icon = row.icon;
   return (
-    <li>
+    // A right click on an action is one on its step: the step is what the menu acts on.
+    <li data-node={nodeId(step)}>
       <ActionButton
         code={row.kind === "code" ? actionCode(selection.text, row.at) : undefined}
         chosen={chosen}
@@ -457,7 +484,7 @@ function ActionBox({
           aria-hidden
           className={cn(
             "size-3.5 flex-none",
-            row.kind === "no-row"
+            row.kind === "no-row" || row.kind === "fail"
               ? "text-destructive"
               : chosen
                 ? "text-primary"
@@ -466,12 +493,12 @@ function ActionBox({
         />
         <span className="flex-none">{row.label}</span>
         {row.detail && (
-          <span
+          <CutText
             className={cn("min-w-0 truncate text-muted-foreground", row.mono && "font-mono")}
             title={row.detail}
           >
             {row.detail}
-          </span>
+          </CutText>
         )}
         {row.kind === "code" && (
           <span className="ml-auto flex-none pl-2 text-muted-foreground">{lines(row.at)}</span>
@@ -497,12 +524,13 @@ function FailNode({
   insideTry: boolean;
 }) {
   const { t } = useTranslation("parts");
-  const chosen = selection.selected === nodeId(node);
+  const chosen = isChosen(selection, node);
   return (
     <span className="flex flex-col items-center">
       <button
         type="button"
         aria-pressed={chosen}
+        data-node={nodeId(node)}
         onClick={() => selection.onSelect(node)}
         className={cn(
           PILL_BUTTON,
@@ -546,13 +574,15 @@ function ReturnNode({
   selection: Selection;
 }) {
   const { t } = useTranslation("parts");
-  const chosen = selection.selected === nodeId(node);
-  const verb = node.leaves === undefined ? t("kinds.return") : t("kinds.leave");
+  const chosen = isChosen(selection, node);
+  const verb = returnVerb(node);
   return (
-    <button
+    <CutText
+      as="button"
+      title={node.value ? `${verb} ${node.value}` : undefined}
       type="button"
       aria-pressed={chosen}
-      title={node.value ? `${verb} ${node.value}` : undefined}
+      data-node={nodeId(node)}
       onClick={() => selection.onSelect(node)}
       className={cn(
         PILL_BUTTON,
@@ -580,15 +610,15 @@ function ReturnNode({
           {node.value ? (
             <Trans
               t={t}
-              i18nKey="leaveWith"
+              i18nKey={node.leavesTransaction ? "leaveTransactionWith" : "leaveWith"}
               components={{ value: <CodeChip code={node.value} /> }}
             />
           ) : (
-            t("kinds.leave")
+            verb
           )}
         </span>
       )}
-    </button>
+    </CutText>
   );
 }
 
@@ -596,16 +626,23 @@ function ReturnNode({
 function Frame({
   header,
   width,
+  chosen,
   children,
 }: {
   header: ReactNode;
   width: number;
+  /** Chosen with others: the whole block moves with them, not its header alone. */
+  chosen: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       // As wide as the mockup draws it, or as what it holds: an Essayer inside a Pour chaque.
-      className="w-max rounded-xl border border-node-border bg-canvas-frame"
+      className={cn(
+        "w-max rounded-xl border border-node-border bg-canvas-frame data-lit:border-primary",
+        chosen && "border-primary ring-1 ring-primary",
+      )}
+      data-frame=""
       style={{ minWidth: width }}
     >
       <div className="flex h-10 items-center gap-2 border-b px-3 text-[12.5px]">{header}</div>
@@ -664,7 +701,8 @@ function Branch({
   merges,
   into,
 }: {
-  side: "left" | "right";
+  /** Which part of the bar over the branches it draws: the left one's goes right, and so on. */
+  side: "left" | "middle" | "right" | "only";
   label: string;
   nodes: OutlineNode[];
   selection: Selection;
@@ -689,7 +727,9 @@ function Branch({
         aria-hidden
         className={cn(
           "absolute top-0 h-px bg-wire",
-          side === "left" ? "right-0 left-1/2" : "right-1/2 left-0",
+          side === "left" && "right-0 left-1/2",
+          side === "middle" && "inset-x-0",
+          side === "right" && "right-1/2 left-0",
         )}
       />
       <span aria-hidden className="h-2.5 w-px bg-wire" />
@@ -720,10 +760,11 @@ function Branch({
 }
 
 /**
- * The two branches of a Si, each as wide as itself (V2-organigramme). Each draws its half of the bar
- * on top, from its middle to the other: the stem of the Si, in the middle of the two, falls on it.
- * The bar that joins them at the bottom runs from the middle of each branch that goes on to the wire
- * that goes down, in the middle too: measured, since the widths of the two are not the same.
+ * The branches of a Si or of a Selon, each as wide as itself (V2-organigramme). Each draws its half
+ * of the bar on top, from its middle to the neighbour's: the stem of the part, in the middle of
+ * the row, falls on it. The bar that joins them at the bottom runs from the middle of each branch
+ * that goes on to the wire that goes down, in the middle too: measured, since the widths of the
+ * branches are not the same.
  */
 function Branches({
   node,
@@ -731,7 +772,7 @@ function Branches({
   insideTry,
   followed,
 }: {
-  node: Extract<OutlineNode, { kind: "if" }>;
+  node: Extract<OutlineNode, { kind: "if" | "switch" }>;
   selection: Selection;
   insideTry: boolean;
   followed: boolean;
@@ -739,11 +780,29 @@ function Branches({
   const { t } = useTranslation("parts");
   const grid = useRef<HTMLDivElement>(null);
   const [join, setJoin] = useState<{ left: number; right: number }>();
-  const leftGoesOn = followed && !stops(node.whenTrue);
-  const rightGoesOn = followed && !stops(node.whenFalse);
+  const branches: {
+    label: string;
+    nodes: OutlineNode[];
+    branch: NonNullable<Extract<Into, { block: OutlineNode }>["branch"]>;
+    place: string;
+  }[] =
+    node.kind === "if"
+      ? [
+          { label: t("branch.then"), nodes: node.whenTrue, branch: "then", place: t("in.then") },
+          { label: t("branch.else"), nodes: node.whenFalse, branch: "else", place: t("in.else") },
+        ]
+      : node.cases.map((one, index) => ({
+          label: caseName(one),
+          nodes: one.body,
+          branch: `case:${index}`,
+          place: t("in.case", { name: caseName(one) }),
+        }));
+  // Which of them reach what follows: the others fail or answer.
+  const goesOn = branches.map((branch) => followed && !stops(branch.nodes));
+  const goesOnKey = goesOn.join();
   useLayoutEffect(() => {
     const element = grid.current;
-    if (!element || !(leftGoesOn || rightGoesOn)) {
+    if (!element || !goesOn.some(Boolean)) {
       setJoin(undefined);
       return;
     }
@@ -754,13 +813,13 @@ function Branches({
           child instanceof HTMLElement && child.dataset.branch !== undefined,
       );
       const middles = columns
-        .filter((column) => (column.dataset.branch === "left" ? leftGoesOn : rightGoesOn))
+        .filter((_, index) => goesOn[index])
         .map((column) => column.offsetLeft + column.offsetWidth / 2);
       const points = [width / 2, ...middles];
       // In hundredths of the width: the zoom of the chart changes neither.
       const left = (Math.min(...points) / width) * 100;
       const right = 100 - (Math.max(...points) / width) * 100;
-      // Measured again each time the steps are shown: an equal bar keeps the state, or the Si and
+      // Measured again each time the steps are shown: an equal bar keeps the state, or the part and
       // all it holds would render again for nothing.
       setJoin((was) => (was?.left === left && was.right === right ? was : { left, right }));
     };
@@ -769,32 +828,37 @@ function Branches({
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     return () => observer.disconnect();
-  }, [leftGoesOn, rightGoesOn]);
+    // `goesOnKey` stands for `goesOn`, a new array each render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [goesOnKey]);
   return (
     <div
       ref={grid}
       role="group"
       aria-label={t("branches", { name: describe(node).title })}
-      className="relative grid w-max grid-cols-[max-content_max-content]"
+      className="relative grid w-max"
+      style={{ gridTemplateColumns: `repeat(${branches.length}, max-content)` }}
     >
-      <Branch
-        side="left"
-        label={t("branch.then")}
-        nodes={node.whenTrue}
-        selection={selection}
-        insideTry={insideTry}
-        merges={followed}
-        into={{ block: node, branch: "then", label: t("in.then") }}
-      />
-      <Branch
-        side="right"
-        label={t("branch.else")}
-        nodes={node.whenFalse}
-        selection={selection}
-        insideTry={insideTry}
-        merges={followed}
-        into={{ block: node, branch: "else", label: t("in.else") }}
-      />
+      {branches.map((branch, index) => (
+        <Branch
+          key={branch.branch}
+          side={
+            branches.length === 1
+              ? "only"
+              : index === 0
+                ? "left"
+                : index === branches.length - 1
+                  ? "right"
+                  : "middle"
+          }
+          label={branch.label}
+          nodes={branch.nodes}
+          selection={selection}
+          insideTry={insideTry}
+          merges={followed}
+          into={{ block: node, branch: branch.branch, label: branch.place }}
+        />
+      ))}
       {join && (
         <span
           aria-hidden
@@ -832,7 +896,7 @@ function Flow({
   if (nodes.length === 0) {
     if (!first || !into) return null;
     const { text, label } = emptyIn(into, first);
-    return <EmptyAdd text={text} label={label} open={first.open} locked={locked} />;
+    return <EmptyAdd text={text} label={label} place={first} locked={locked} />;
   }
   const chosen = nodes.findIndex((node) => nodeId(node) === selection.selected);
   return (
@@ -856,7 +920,10 @@ function Flow({
               ) : (
                 <Wire />
               ))}
-            <div className={cn("flex flex-col items-center", (index === 0 || after) && "relative")}>
+            <div
+              data-part={nodeId(node)}
+              className={cn("flex flex-col items-center", (index === 0 || after) && "relative")}
+            >
               {index === 0 && first && (
                 <AddGap place={first} edge="top" shown={chosen === 0} locked={locked} />
               )}
@@ -904,13 +971,26 @@ function Piece({
           <Branches node={node} selection={selection} insideTry={insideTry} followed={followed} />
         </div>
       );
+    case "switch":
+      return (
+        <div className="flex flex-col items-center">
+          <NodeCard node={node} selection={selection} />
+          <span aria-hidden className="h-3 w-px bg-wire" />
+          <Branches node={node} selection={selection} insideTry={insideTry} followed={followed} />
+        </div>
+      );
     case "for":
       return (
         <Frame
+          chosen={selection.together?.has(nodeId(node)) === true}
           width={360}
           header={
-            <>
-              <IconSquare icon={Repeat} chosen={false} />
+            // Not a button, but a part as the others: right-clicked, dragged, chosen with Shift.
+            <div
+              data-node={nodeId(node)}
+              className="-mx-3 flex h-full flex-1 items-center gap-2 px-3"
+            >
+              <IconSquare icon={Repeat} chosen={isChosen(selection, node)} />
               <span className="truncate text-[11.5px] whitespace-nowrap text-muted-foreground">
                 {node.while === undefined ? (
                   <>
@@ -930,7 +1010,8 @@ function Piece({
                   </>
                 )}
               </span>
-            </>
+              <ProblemMark node={node} className="ml-auto" />
+            </div>
           }
         >
           <div className="flex flex-col items-center px-3 py-4">
@@ -943,24 +1024,31 @@ function Piece({
           </div>
         </Frame>
       );
-    case "group": {
+    case "group":
+    case "transaction": {
       const count = stepsIn(node.body);
       return (
         <Frame
+          chosen={selection.together?.has(nodeId(node)) === true}
           width={360}
           header={
             <button
               type="button"
-              aria-pressed={selection.selected === nodeId(node)}
+              aria-pressed={isChosen(selection, node)}
+              data-node={nodeId(node)}
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <IconSquare icon={Group} chosen={selection.selected === nodeId(node)} />
+              <IconSquare
+                icon={node.kind === "group" ? Group : Layers}
+                chosen={isChosen(selection, node)}
+              />
               <span className="truncate font-mono font-medium">{node.key}</span>
-              <span className="text-[11.5px] text-muted-foreground">{t("kinds.group")}</span>
+              <span className="text-[11.5px] text-muted-foreground">{t(`kinds.${node.kind}`)}</span>
               <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">
                 {t("stepCount", { count })}
               </span>
+              <PartMark node={node} marks={selection.marks} className="" />
             </button>
           }
         >
@@ -969,7 +1057,7 @@ function Piece({
               nodes={node.body}
               selection={selection}
               insideTry={insideTry}
-              into={{ block: node, label: t("in.group") }}
+              into={{ block: node, label: t(`in.${node.kind}`) }}
             />
           </div>
         </Frame>
@@ -979,15 +1067,17 @@ function Piece({
       const count = stepsIn(node.try);
       return (
         <Frame
+          chosen={selection.together?.has(nodeId(node)) === true}
           width={460}
           header={
             <button
               type="button"
-              aria-pressed={selection.selected === nodeId(node)}
+              aria-pressed={isChosen(selection, node)}
+              data-node={nodeId(node)}
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <IconSquare icon={Shield} chosen={selection.selected === nodeId(node)} />
+              <IconSquare icon={Shield} chosen={isChosen(selection, node)} />
               <span className="text-[11.5px] text-muted-foreground">{t("kinds.try")}</span>
               <span className="ml-auto text-[11.5px] text-muted-foreground">
                 {t("stepCount", { count })}
@@ -1049,7 +1139,10 @@ function TriggerNode({
   return (
     <div className={NODE.replace("hover:bg-accent", "")}>
       <span className="flex items-center gap-2">
-        <IconSquare icon={trigger.type === "http" ? Globe : Zap} chosen={false} />
+        <IconSquare
+          icon={trigger.type === "http" ? Globe : trigger.type === "cron" ? Clock : Zap}
+          chosen={false}
+        />
         <span className="truncate">
           {event !== undefined ? (
             <>
@@ -1062,6 +1155,8 @@ function TriggerNode({
             </>
           ) : route !== undefined ? (
             t("trigger.route")
+          ) : trigger.type === "cron" ? (
+            t("trigger.cron")
           ) : trigger.type === "manual" ? (
             t("trigger.manual")
           ) : (
@@ -1098,10 +1193,13 @@ export function Organigram({
   inputFields,
   drawerOpen = false,
   selected,
+  together,
   selectedAction,
   onSelect,
   adds,
+  onGiveBack,
   locked = false,
+  marks,
 }: {
   workflow: IndexedWorkflow;
   /** The text of the file, for the first line of each block of code. */
@@ -1111,13 +1209,19 @@ export function Organigram({
   /** The room the drawer takes at the right: the chart centres in what it leaves. */
   drawerOpen?: boolean;
   selected: string | undefined;
+  /** The parts chosen together, with Shift. */
+  together?: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its box, by its place among them. */
   selectedAction?: number | undefined;
   onSelect: (node: OutlineNode, action?: number) => void;
   /** None where nothing is written: no « + ». */
   adds?: Adds | undefined;
+  /** Adds the Return of a run that answers nothing; none where it is read only. */
+  onGiveBack?: ((name: string) => void) | undefined;
   /** A merge on its way: the « + » stay where they are, disabled. */
   locked?: boolean;
+  /** The run laid on it (#559): where it is at each part. */
+  marks?: RunMarks | undefined;
 }) {
   const { t } = useTranslation("parts");
   const [zoom, setZoom] = useState(1);
@@ -1134,8 +1238,17 @@ export function Organigram({
     centered.current = shown;
     element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
   }, [shown]);
-  const selection = { selected, action: selectedAction, onSelect, text, adds, locked };
-  const end = endOf(workflow.trigger);
+  const selection = {
+    selected,
+    together,
+    action: selectedAction,
+    onSelect,
+    text,
+    adds,
+    locked,
+    marks,
+  };
+  const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const zoomTo = (next: number) =>
     setZoom(Math.min(1.5, Math.max(0.5, Math.round(next * 10) / 10)));
@@ -1143,6 +1256,7 @@ export function Organigram({
     <div className="relative h-full">
       <div
         ref={scroller}
+        data-scroller=""
         className={cn("h-full overflow-auto bg-canvas", drawerOpen && "pr-[25rem]")}
       >
         <div
@@ -1162,13 +1276,19 @@ export function Organigram({
               <Wire />
             </>
           ) : null}
-          <span
+          <CutText
             title={end.title}
             className={cn(PILL, "border-node-border bg-card text-muted-foreground")}
           >
             <Flag aria-hidden className="size-3.5" />
             {end.text}
-          </span>
+          </CutText>
+          {workflow.emptyAnswer?.give !== undefined && onGiveBack && (
+            <>
+              <Wire />
+              <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
+            </>
+          )}
         </div>
       </div>
       <div
@@ -1176,32 +1296,35 @@ export function Organigram({
         aria-label={t("zoom.label")}
         className="absolute bottom-4 left-4 inline-flex items-center gap-0.5 rounded-[9px] border bg-popover p-0.5"
       >
-        <button
-          type="button"
-          aria-label={t("zoom.out")}
-          title={t("zoom.out")}
-          onClick={() => zoomTo(zoom - 0.1)}
-          className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
-        >
-          <Minus aria-hidden className="size-4" />
-        </button>
-        <button
-          type="button"
-          title={t("zoom.reset")}
-          onClick={() => setZoom(1)}
-          className="h-7 rounded-[7px] px-1.5 font-mono text-xs tabular-nums hover:bg-accent"
-        >
-          {t("zoom.level", { percent: Math.round(zoom * 100) })}
-        </button>
-        <button
-          type="button"
-          aria-label={t("zoom.in")}
-          title={t("zoom.in")}
-          onClick={() => zoomTo(zoom + 0.1)}
-          className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
-        >
-          <Plus aria-hidden className="size-4" />
-        </button>
+        <Tooltip content={t("zoom.out")}>
+          <button
+            type="button"
+            aria-label={t("zoom.out")}
+            onClick={() => zoomTo(zoom - 0.1)}
+            className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
+          >
+            <Minus aria-hidden className="size-4" />
+          </button>
+        </Tooltip>
+        <Tooltip content={t("zoom.reset")}>
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            className="h-7 rounded-[7px] px-1.5 font-mono text-xs tabular-nums hover:bg-accent"
+          >
+            {t("zoom.level", { percent: Math.round(zoom * 100) })}
+          </button>
+        </Tooltip>
+        <Tooltip content={t("zoom.in")}>
+          <button
+            type="button"
+            aria-label={t("zoom.in")}
+            onClick={() => zoomTo(zoom + 0.1)}
+            className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
+          >
+            <Plus aria-hidden className="size-4" />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

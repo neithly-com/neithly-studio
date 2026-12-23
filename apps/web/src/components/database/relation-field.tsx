@@ -12,7 +12,7 @@ import {
 import { Matched } from "#src/components/ui/completion";
 import { Input } from "#src/components/ui/input";
 import type { EnvironmentPlace } from "#src/lib/links";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** How many rows the list of a relation shows: enough to choose, the rest by typing. */
@@ -142,7 +142,7 @@ export function RelationField({
       ? chosen.label
       : named.data?.rows[0] === undefined
         ? undefined
-        : labelOf(named.data.rows[0], label);
+        : labelOf(named.data.rows[0], label, relation.column);
   useEffect(
     () => onLabel(current === "" ? undefined : currentLabel),
     [current, currentLabel, onLabel],
@@ -164,7 +164,7 @@ export function RelationField({
   };
   const choose = (row: Record<string, unknown>) => {
     const chosenValue = row[relation.column];
-    setChosen({ value: chosenValue, label: labelOf(row, label) });
+    setChosen({ value: chosenValue, label: labelOf(row, label, relation.column) });
     onChange(chosenValue);
     close();
   };
@@ -235,7 +235,7 @@ export function RelationField({
           className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-popover p-1 text-sm shadow-md"
         >
           {rows.map((row, index) => {
-            const name = labelOf(row, label);
+            const name = labelOf(row, label, relation.column);
             const key = keyText(row[relation.column]);
             return (
               <div
@@ -327,7 +327,7 @@ export function usePointedLabels(
           new Map(
             (results[index]?.data?.rows ?? []).flatMap((row) => {
               const key = row[item.relation.column];
-              const name = labelOf(row, item.label);
+              const name = labelOf(row, item.label, item.relation.column);
               return key === null || key === undefined || name === undefined
                 ? []
                 : [[String(key as string | number), name] as const];

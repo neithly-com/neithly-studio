@@ -84,9 +84,9 @@
     "atStepAgain": " à l'étape {{step}}, essai {{attempt}}",
     "due": "Dû {{ago}} et pas encore pris : aucun worker de son application ne tourne, ou le réveil s'est perdu (le rattrapage le reprend chaque seconde).",
     "queued": "En file : un worker va le prendre.",
-    "leaseOver": "Pris{{owner}}{{step}}, mais son bail a expiré {{ago}} : un autre worker va le reprendre.",
+    "leaseOver": "Pris{{owner}}{{step}}, mais sa réservation a expiré {{ago}} : un autre worker va le reprendre.",
     "running": "En cours{{owner}}{{step}}.",
-    "runningUntil": "En cours{{owner}}{{step}} ; bail jusqu'à {{date}}.",
+    "runningUntil": "En cours{{owner}}{{step}} ; réservé jusqu'à {{date}}.",
     "tryLate": "Son essai {{attempt}} de l'étape {{step}} aurait dû partir {{ago}} : réveil en retard.",
     "tryFailed": "l'essai {{attempt}} a échoué",
     "tryFailedWhy": "l'essai {{attempt}} a échoué, {{message}}",
@@ -102,6 +102,10 @@
     "failedAt_one": "Échoué à l'étape {{step}} après {{count}} essai : {{message}}",
     "failedAt_many": "Échoué à l'étape {{step}} après {{count}} essais : {{message}}",
     "failedAt_other": "Échoué à l'étape {{step}} après {{count}} essais : {{message}}",
+    "cutInStep_one": "l'application s'est arrêtée ou figée {{count}} fois de suite pendant cette étape. Le moteur ne la relance plus : corrigez son code, puis réessayez.",
+    "cutInStep_many": "l'application s'est arrêtée ou figée {{count}} fois de suite pendant cette étape. Le moteur ne la relance plus : corrigez son code, puis réessayez.",
+    "cutInStep_other": "l'application s'est arrêtée ou figée {{count}} fois de suite pendant cette étape. Le moteur ne la relance plus : corrigez son code, puis réessayez.",
+    "cutOutsideSteps": "l'application s'est arrêtée ou figée plusieurs fois de suite en dehors des étapes. Le moteur ne relance plus ce run : corrigez le code du workflow, puis réessayez.",
     "failed": "Échoué : {{message}}",
     "cancelled": "Annulé.",
     "cancelledWhy": "Annulé : {{message}}",
@@ -143,7 +147,10 @@
     "filtered": "Aucun run avec ces filtres.",
     "clear": "Retirer les filtres",
     "older": "Plus aucun run plus ancien.",
-    "none": "Aucun run pour l'instant : ils apparaîtront ici dès que l'application en lancera."
+    "none": "Aucun run pour l'instant : ils apparaîtront ici dès que l'application en lancera.",
+    "calls_one": "<name>{{workflow}}</name> répond dans la requête, il ne crée pas de run : <calls>voir son appel</calls>.",
+    "calls_many": "<name>{{workflow}}</name> répond dans la requête, il ne crée pas de run : <calls>voir ses {{count, number}} appels</calls>.",
+    "calls_other": "<name>{{workflow}}</name> répond dans la requête, il ne crée pas de run : <calls>voir ses {{count, number}} appels</calls>."
   },
   "newRuns_one": "{{count, number}} nouveau run : l'afficher",
   "newRuns_many": "{{count, number}} nouveaux runs : les afficher",
@@ -194,5 +201,24 @@
   "stale": "La relecture a échoué : la liste est montrée telle qu'elle était.",
   "liveFirstPage": "Le direct ne relit que la première page.",
   "paneWidth": "Largeur du panneau du run",
-  "copiedId": "Identifiant copié"
+  "copiedId": "Identifiant copié",
+  "parts": {
+    "label": "Runs ou appels de routes",
+    "runs": "Runs · {{total}}",
+    "calls": "Appels de routes · {{total}}"
+  },
+  "calls": {
+    "title": "Appels de routes par workflow",
+    "why": "Une route répond tout de suite : elle ne crée pas de run. Ses appels sont comptés ici sur {{hours}} h, et les derniers refus et échecs sont gardés avec leur cause.",
+    "loading": "Chargement des appels…",
+    "stale": "Les appels n'ont pas pu être actualisés : ils sont affichés tels qu'ils étaient.",
+    "none": "Aucune route appelée en {{hours}} h.",
+    "columns": {
+      "total": "Appels",
+      "completed": "Réussis",
+      "refused": "Refusés (4xx)",
+      "failed": "Échoués (5xx)",
+      "lastProblem": "Dernier problème"
+    }
+  }
 }

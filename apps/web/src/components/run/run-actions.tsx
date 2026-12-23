@@ -14,15 +14,22 @@ import {
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
 import type { Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
 import { shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import {
   ACTIONS,
   ACTIONS_REVISION,
@@ -36,8 +43,10 @@ import {
   rereadAfterAction,
   servesActions,
   stillStopping,
-} from "#src/lib/run-actions";
-import { problemOf } from "#src/lib/runs";
+  wantsRelaunch,
+} from "#src/lib/runs/run-actions";
+import { problemOf } from "#src/lib/runs/runs";
+import { announce } from "#src/lib/ui/announce";
 
 /** What an action is about: a run of a workflow, or the workflow itself. */
 export interface ActionTarget {
@@ -77,6 +86,8 @@ interface Asked {
   final?: boolean;
   /** The run is no longer in a state for it: nothing to send again, the dialog only closes. */
   moot?: boolean;
+  /** It would be refused again, and a relaunch would not: that is what is offered. */
+  relaunch?: boolean;
 }
 
 /**
@@ -100,6 +111,7 @@ export function useOperatorActions({
   /** Once an action is done: a relaunch gives the id of its new run. */
   onDone?: (action: Action, target: ActionTarget, newRunId?: string) => void;
 }) {
+  const allowed = useCanWrite();
   const queryClient = useQueryClient();
   const health = useEnvironmentHealth(ids);
   const plan = useReadEnvironmentPlan(ids.projectId, ids.environmentId, {
@@ -173,6 +185,7 @@ export function useOperatorActions({
           : actionFailure(error, { name, url }, environment),
         final,
         moot,
+        relaunch: wantsRelaunch(error),
       });
       setOpen(true);
     } finally {
@@ -208,9 +221,11 @@ export function useOperatorActions({
       environment={environment}
       named={confirmationOf(asked.action, environment) === "named"}
       busy={busy}
-      onConfirm={() =>
-        void run({ ...asked, failure: undefined, final: undefined, moot: undefined })
-      }
+      onConfirm={() => {
+        // Asked first, as anywhere else: it does again what the run did.
+        if (asked.relaunch) start("relaunch", asked.target);
+        else void run({ ...asked, failure: undefined, final: undefined, moot: undefined });
+      }}
     />
   );
 
@@ -221,6 +236,8 @@ export function useOperatorActions({
   );
 
   return {
+    /** Whether the viewer may act: a reader is offered no action, and no reason for it. */
+    allowed,
     /** The API that receives the actions on `workflow`, and whether it serves them. */
     applicationOf,
     /** Whether the plan and the health are read: before, no API is known to run a workflow. */
@@ -263,10 +280,10 @@ function ActionDialog({
       setTyped("");
     }
   }
-  const { action, target, failure, final, moot } = asked;
+  const { action, target, failure, final, moot, relaunch } = asked;
   const about = ACTIONS[action];
   // Nothing to confirm for an action that is not offered again.
-  const asking = named && !final && !moot;
+  const asking = named && !final && !moot && !relaunch;
   const exact = !asking || typed === environment.name;
   return (
     <DialogShell
@@ -288,16 +305,14 @@ function ActionDialog({
           }
         }}
       >
-        <div className="flex flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">
-            {about.question(environment.name)}
-          </Dialog.Title>
-          <p className="font-mono text-xs text-muted-foreground">
-            {target.workflow}
-            {target.runId && t("confirm.ofRun", { id: shortId(target.runId) })}
-          </p>
-        </div>
-        <Dialog.Description className="text-sm">{about.does}</Dialog.Description>
+        <ConfirmHeading
+          title={about.question(environment.name)}
+          target={`${target.workflow}${target.runId ? t("confirm.ofRun", { id: shortId(target.runId) }) : ""}`}
+          risk={about.destructive ? "lost" : "warning"}
+        />
+        <Consequences>
+          <Consequence tone={about.destructive ? "lost" : "warning"}>{about.does}</Consequence>
+        </Consequences>
         {asking && (
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>
@@ -328,7 +343,7 @@ function ActionDialog({
             {failure}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+        <ConfirmActions>
           {moot ? (
             // Its page shows the run as it is now, read again: nothing is left to do here.
             <Dialog.Close render={<Button />} disabled={busy}>
@@ -346,11 +361,15 @@ function ActionDialog({
               className={about.destructive ? onDialog : undefined}
               disabled={!exact || busy}
             >
-              {failure === undefined ? about.label : about.again}
+              {relaunch
+                ? ACTIONS.relaunch.label
+                : failure === undefined
+                  ? about.label
+                  : about.again}
             </Button>
           )}
-        </div>
-        {!exact && <p className="text-xs text-muted-foreground">{t("confirm.whenTyped")}</p>}
+        </ConfirmActions>
+        {asking && <TypeAllHint done={exact}>{t("confirm.whenTyped")}</TypeAllHint>}
       </form>
     </DialogShell>
   );
@@ -370,7 +389,7 @@ export function ActionsUnavailable({
   environment: Pick<ProjectEnvironmentsItem, "name">;
 }): ReactNode {
   const { t } = useTranslation("run");
-  if (!operator.planned) {
+  if (!operator.planned || !operator.allowed) {
     return null;
   }
   const application = operator.applicationOf(workflow);
@@ -396,10 +415,10 @@ export function ActionsUnavailable({
   return null;
 }
 
-/** Whether the actions of `workflow` can be sent: its API known, and serving them. */
+/** Whether the viewer can send the actions of `workflow`: its API known, and serving them. */
 export function actionable(operator: OperatorActions, workflow: string) {
   const application = operator.applicationOf(workflow);
-  return application !== undefined && application.serves !== false;
+  return operator.allowed && application !== undefined && application.serves !== false;
 }
 
 /**

@@ -1,21 +1,28 @@
 import { Tabs } from "@base-ui/react/tabs";
 import {
+  type ColumnRename,
   constraintsOf,
   declarationGaps,
+  editWorkflow,
   fieldKindOf,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
+  keyBefore,
   kindOfPath,
   namesAt,
+  rowNames,
   type OutlineNode,
+  type ScopeName,
   tableOf,
   tableReferenceOf,
   toolNames,
   turnProblems,
+  type Problem,
 } from "@repo/element-index";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { draftConflicts } from "@repo/schemas";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
   CircleX,
   CloudCheck,
@@ -58,7 +65,6 @@ import {
   discardDraft,
   getListDraftsQueryKey,
   getReadDraftQueryKey,
-  getReadRepositoryTreeQueryOptions,
   mergeDraft,
   saveDraft,
   useReadDraft,
@@ -73,13 +79,17 @@ import { DeletionWaits } from "#src/components/deletion-plan";
 import { ElementHeading, useElementFile, withKnownTrigger } from "#src/components/element-heading";
 import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
+import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
+import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
+import { useHiddenEffects } from "#src/components/hidden-effects";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
-import { MarkdownPreview } from "#src/components/markdown-preview";
+import { MarkdownPreview, pageLinks } from "#src/components/markdown-preview";
 import {
   AddPartMenu,
   type KnownEvent,
@@ -89,15 +99,28 @@ import {
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
 import {
   completerIn,
+  diagnoserIn,
   positionAt,
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
-import { TURNS_FILE } from "#src/components/organigram/one-at-a-time";
+import { routesOf } from "#src/components/organigram/http-routes";
+import { MovableParts } from "#src/components/organigram/moving/movable-parts";
+import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
+import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
+import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
 import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
-import type { KnownTable, ValuesContext } from "#src/components/organigram/part-values";
+import type {
+  KnownApplication,
+  KnownTable,
+  ValuesContext,
+} from "#src/components/organigram/part-values";
 import { Pile } from "#src/components/organigram/pile";
+import { partHolding, partName, ProblemsContext } from "#src/components/organigram/problem-mark";
+import { RouteAccess } from "#src/components/organigram/route-access";
+import { RouteField } from "#src/components/organigram/route-field";
+import { StartField } from "#src/components/organigram/start-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -109,26 +132,37 @@ import {
   type MakeWorkflowEdit,
   WorkflowSettings,
 } from "#src/components/organigram/workflow-settings";
+import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { SavedElsewhere } from "#src/components/saved-elsewhere";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
+import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import {
+  GUEST_LANGUAGE_IDS,
   LANGUAGE_IDS,
+  PYTHON_STATUS_TEXT,
   RECONNECTS,
   STATUS_TEXT,
   type useLanguageServer,
 } from "#src/components/use-language-server";
-import { parseCsv } from "#src/lib/csv";
-import { draftQueue } from "#src/lib/draft-queue";
+import { WritersOnly } from "#src/components/writers-only";
+import { useFrameworkOf } from "#src/lib/applications-read";
+import { parseCsv } from "#src/lib/data/csv";
+import { wordsOf } from "#src/lib/data/type-words";
+import { isIdentifier } from "#src/lib/editor/code-locations";
+import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   type FileLanguage,
   fileName,
@@ -140,17 +174,22 @@ import {
   lineEndings,
   migrationNote,
   readOnlyReason,
-} from "#src/lib/files";
-import { handOffFocus } from "#src/lib/focus";
-import { useHoldUnload } from "#src/lib/hold-unload";
-import { KEYMAP, useShortcut } from "#src/lib/keymap";
-import { versionsHelpLink } from "#src/lib/links";
-import { partAtLine } from "#src/lib/part-at";
+} from "#src/lib/editor/files";
+import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import { countable } from "#src/lib/editor/install-due";
+import type { LanguageServerClient } from "#src/lib/editor/language-server";
+import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
+import { partAtLine } from "#src/lib/editor/part-at";
+import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
-import { saidText } from "#src/lib/said";
-import { TAB_ID } from "#src/lib/tab-id";
+import { useCanWrite } from "#src/lib/rights";
 import { useNow } from "#src/lib/time";
-import { wordsOf } from "#src/lib/type-words";
+import { hideToast, showToast, useToast } from "#src/lib/toasts";
+import { copyText } from "#src/lib/ui/clipboard";
+import { handOffFocus } from "#src/lib/ui/focus";
+import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
+import { saidText } from "#src/lib/ui/said";
+import { TAB_ID } from "#src/lib/ui/tab-id";
 import { cn } from "#src/lib/utils";
 
 // The editor comes with the first file opened, in a chunk of its own.
@@ -198,7 +237,10 @@ function RetryCountdown({ at }: { at: number }) {
   );
 }
 
-type LanguageServer = ReturnType<typeof useLanguageServer>;
+type LanguageServer = ReturnType<typeof useLanguageServer> & {
+  /** The linter of the project, for the files of the branch's own code. */
+  lint?: LanguageServerClient | null;
+};
 
 /** What a workflow shows: its steps, its settings or its documentation (V2-workflow-reglages). */
 type WorkflowTab = "steps" | "settings" | "documentation";
@@ -247,6 +289,8 @@ export function FilePane({
   onArrived,
   onOpen,
   onErrors,
+  installDue = false,
+  onProblems,
 }: {
   project: Project;
   branch: string;
@@ -271,7 +315,11 @@ export function FilePane({
   /** Opens another file of the branch: the event that starts a workflow, a definition. */
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
-  onErrors?: ((path: string, errors: number) => void) | undefined;
+  onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
+  /** An install is due: a module not found is not counted in the status bar (H1). */
+  installDue?: boolean | undefined;
+  /** The problems of this file, for the list of the top bar; none once the pane is gone. */
+  onProblems?: ((path: string, open: OpenProblems | undefined) => void) | undefined;
 }) {
   const { t } = useTranslation(["editor", "workflows", "common", "repository"]);
   const queryClient = useQueryClient();
@@ -282,6 +330,7 @@ export function FilePane({
   );
   // A draft given up, here or in Changements: gone, though the list may still have it a moment.
   // Its read is not waited for again, so the editor stays, with its caret and its history.
+  const canWrite = useCanWrite();
   const [givenUp, setGivenUp] = useState(false);
   if (givenUp && summary === undefined) setGivenUp(false);
   const wantsDraft = summary !== undefined && !givenUp;
@@ -353,7 +402,7 @@ export function FilePane({
     [],
   );
   const language = languageOf(path);
-  const languageId = LANGUAGE_IDS[language];
+  const languageId = LANGUAGE_IDS[language] ?? GUEST_LANGUAGE_IDS[language];
   const readOnly = readOnlyBranch ?? readOnlyReason(path);
   /**
    * Nothing is written in the code, the settings or the documentation now: read only, or a merge
@@ -390,7 +439,7 @@ export function FilePane({
   // Drafts included: what a creation just saved is known before its commit.
   const index = useIndexWithDrafts(project.id, branch);
   const read = useElementFile(path, shown);
-  // Once per reading: the marks of the code are drawn again only when the outline changes.
+  // Once per reading: what reads the outline reads it again only when it changes.
   const elementFile = useMemo(
     () =>
       read && {
@@ -400,6 +449,13 @@ export function FilePane({
     [read, index.data],
   );
   const workflow = elementFile?.elements.find((element) => element.kind === "workflow");
+  const hidden = useHiddenEffects(
+    project.id,
+    branch,
+    path,
+    elementFile?.text,
+    index.drafts?.drafts.map((each) => each.path) ?? [],
+  );
   // What only the project can say of this file: before, the home of the editor alone said it, with
   // no file open (test of 2026-12-15, K21). Read again from the text shown for what it declares;
   // the rest as the branch has it, so not while drafts may have mended it.
@@ -457,20 +513,6 @@ export function FilePane({
   // written again opens on its steps, not on a tab left before.
   if (elementFile && !workflow && tab !== "steps") setTab("steps");
   const stepsHidden = workflow !== undefined && tab !== "steps";
-  // The engine of a project made before it could have runs go one at a time (ADR 0031) would not
-  // compile with the setting: its settings say so, and what brings it.
-  const engineFolder = folderOf(TURNS_FILE);
-  const engine = useQuery(
-    getReadRepositoryTreeQueryOptions(
-      project.id,
-      { branch, path: engineFolder },
-      { query: { enabled: workflow !== undefined && tab === "settings", staleTime: 30_000 } },
-    ),
-  );
-  const engineFiles = engine.data?.entries.filter((file) => file.path.startsWith(engineFolder));
-  const engineKnowsTurns = engineFiles?.length
-    ? engineFiles.some((file) => file.path === TURNS_FILE)
-    : undefined;
   const outline = useMemo(
     () =>
       elementFile && workflow ? { text: elementFile.text, nodes: workflow.outline } : undefined,
@@ -480,6 +522,18 @@ export function FilePane({
   const view = usePreference((preferences) => preferences.editorView);
   const organigram = workflow !== undefined && view === "organigram";
   const pile = workflow !== undefined && view === "pile";
+  // The methods of a function or of a controller are drawn as a workflow is, read only (#510).
+  const flows = workflow || event ? [] : (elementFile?.flows ?? []);
+  // What documents a route of a controller: the workflow it runs.
+  const allWorkflows = useMemo(
+    () =>
+      (index.data?.elements ?? []).filter(
+        (element): element is IndexedWorkflow => element.kind === "workflow",
+      ),
+    [index.data],
+  );
+  const flowView =
+    flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
   const eventForm = event !== undefined && eventView === "form";
   const tableView = usePreference((preferences) => preferences.tableView);
@@ -493,7 +547,14 @@ export function FilePane({
   const markdownOnly = markdown && markdownView === "preview";
   const markdownBeside = markdown && markdownView === "split";
   // The code stays mounted behind the views that read it, with its caret and its history.
-  const codeHidden = organigram || pile || eventForm || tableForm || csvTable || markdownOnly;
+  const codeHidden =
+    organigram ||
+    pile ||
+    flowView !== undefined ||
+    eventForm ||
+    tableForm ||
+    csvTable ||
+    markdownOnly;
   // The part whose drawer is open, the part being added, and the edits they write (ADR 0019).
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
@@ -514,18 +575,89 @@ export function FilePane({
     elements: index.data?.elements,
   });
   const { chosen } = visual;
+  // What the drawer was last opened for from the menu of a right click; its serial says which one.
+  const [openFor, setOpenFor] = useState<{ serial: number; why: OpenFor }>();
+  // The columns renamed since the draft was last saved: the next save tells them.
+  const renamedColumns = useRef<ColumnRename[]>([]);
   // Go to a definition, find the references, rename, format (F-code-outils, F-raccourcis).
   const commands = useCodeCommands({
     projectId: project.id,
     branch,
     path,
     editor: handle,
+    client: languageServer?.client ?? undefined,
     server:
       languageId === undefined ? "none" : languageServer?.status === "ready" ? "ready" : "starting",
     readOnly: readOnly ?? (mergeLocked ? t("file.mergeOn") : undefined),
     formats: language === "typescript" && path.endsWith(".ts"),
+    onColumns: (renames) => {
+      renamedColumns.current = [...renamedColumns.current, ...renames];
+    },
     onOpen: (other, target) => onOpen?.(other, target),
   });
+  // What a merge and a command of the code said (#471): toasts, which close by themselves; their
+  // region is in the page before any of them. What the formatter said of an edit stays above the
+  // tabs: it is a state of the code (written as written), not the end of an action.
+  const closeNotice = t("explorer.closeNotice");
+  // The link to a line of this file, or to several, copied from a click on a line number or from
+  // the menu of the code (R49): its text says which, in a toast.
+  const router = useRouter();
+  const [linkCopied, setLinkCopied] = useState<string>();
+  const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
+    const link = router.buildLocation(
+      projectEditorLink(project.slug, {
+        branch,
+        path,
+        line: from,
+        ...(to > from ? { lineTo: to } : {}),
+      }),
+    );
+    const copied = await copyText(`${window.location.origin}${link.href}`);
+    const said = from === to ? "code.linkToLine" : "code.linkToLines";
+    setLinkCopied(copied ? t(said, { from, to }) : t("code.linkFailed"));
+  };
+  useToast(
+    "file-line-link",
+    linkCopied === undefined
+      ? undefined
+      : { text: linkCopied, closeLabel: closeNotice, onClose: () => setLinkCopied(undefined) },
+  );
+  useToast(
+    "file-merge-failed",
+    mergeFailure === undefined
+      ? undefined
+      : {
+          text: t("file.mergeFailed", { reason: mergeFailure }),
+          tone: "error",
+          closeLabel: closeNotice,
+          onClose: () => setMergeFailure(undefined),
+        },
+  );
+  useToast(
+    "file-merged",
+    merged === undefined
+      ? undefined
+      : { text: merged, closeLabel: closeNotice, onClose: () => setMerged(undefined) },
+  );
+  useToast(
+    "file-command",
+    commands.notice === undefined
+      ? undefined
+      : { text: commands.notice, closeLabel: closeNotice, onClose: commands.clearNotice },
+  );
+  const moves = useChosenParts({
+    outline: outline?.nodes,
+    chosen,
+    onClose: visual.close,
+    onEdit: visual.edit,
+    onCheck: visual.check,
+    closeNotice,
+  });
+  useUndoKeys(
+    codeHidden && !stepsHidden && workflow !== undefined && readOnly === undefined && !mergeLocked,
+    () => handle.current?.undo(),
+    () => handle.current?.redo(),
+  );
   // The copy of the file the drawer asks TypeScript about as an expression is typed (ADR 0019):
   // closed with the drawer, on another part, and on the Code view.
   const expressions = useExpressionDocument(
@@ -549,7 +681,32 @@ export function FilePane({
     });
   // A field of that schema renamed, typed, made a list or optional, taken off, or added: to the
   // first event of the file, or to the input of its first workflow, those the pane shows.
-  const onField: EditField = (edit) => visual.edit(edit);
+  // Renamed, it is so in the code that reads it too, through TypeScript as a column is.
+  const onField: EditField = async (edit) => {
+    const text = edited?.text;
+    const key =
+      edit.kind === "field-name" && text !== undefined ? keyBefore(text, edit.at) : undefined;
+    // A name written between quotes reads otherwise: the field alone is renamed.
+    if (edit.kind !== "field-name" || text === undefined || !key || !isIdentifier(edit.name)) {
+      return visual.edit(edit);
+    }
+    // What the field table refuses: a name another field has, a schema in code.
+    const checked = editWorkflow(path, text, edit);
+    if ("refused" in checked) return checked.refused;
+    // TypeScript does not answer, or does not link the name (a branch with no dependencies): the
+    // name changes in this file alone and says so, rather than staying in the form only.
+    const inFileOnly = async () => {
+      const refused = await visual.edit(edit);
+      if (refused === undefined) {
+        commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
+      }
+      return refused;
+    };
+    if (languageServer?.status === "ready") {
+      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
+    }
+    return inFileOnly();
+  };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
   const relationTargets = useMemo(
@@ -569,9 +726,21 @@ export function FilePane({
     rename: (column, next) => {
       const text = elementFile?.text ?? "";
       const key = keyOffset(text, column.name, column.at.from);
-      return key === undefined
-        ? Promise.resolve(t("file.columnInCode"))
-        : commands.renameAt(key, column.name, next);
+      if (key === undefined) return Promise.resolve(t("file.columnInCode"));
+      // TypeScript does not answer or does not link the name (the branch is not installed, or it
+      // is not responding): the name changes in this file, as a field's does, rather than going
+      // back to the old one.
+      const inFileOnly = () =>
+        visual.edit({ kind: "column-name", at: column.at.from, name: next }).then((refused) => {
+          if (refused === undefined) {
+            commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
+          }
+          return refused;
+        });
+      if (languageServer?.status === "ready") {
+        return commands.renameAt(key, column.name, next, inFileOnly);
+      }
+      return inFileOnly();
     },
   };
   const onAddField: AddField = (name) =>
@@ -579,12 +748,12 @@ export function FilePane({
   // A rule in code of that schema changed or taken off, a field's or one on all its fields, or one
   // added on all of them: a field's own is added from its popover, by where its zod is.
   const onRule: EditRule = (edit) => visual.edit(edit);
-  const onAddRule: AddRule = (check) =>
+  const onAddRule: AddRule = (check, message) =>
     visual.edit({
       kind: "rule-add",
       on: workflow ? { workflow: 0 } : { event: 0 },
       check,
-      message: "",
+      message,
     });
   // Where the code of its application is: `apps/api/src/`.
   const appSource = /^(apps\/[^/]+\/src\/)/.exec(path)?.[1];
@@ -620,6 +789,124 @@ export function FilePane({
   useEffect(() => {
     showCodeNow.current = showCode;
   });
+  // The problems of the file go to the list of the top bar, with what the pane does for each.
+  const found = [
+    ...[...(elementFile?.problems ?? []), ...hidden].map((problem) => ({
+      problem,
+      action: undefined,
+    })),
+    ...gaps.map(({ problem, missing }) => ({
+      problem,
+      // `defineWorkflow` takes no list of events to write it in.
+      action:
+        missing && workflow?.kind === "workflow" && workflow.form !== "define"
+          ? {
+              label: t("file.addTo", { field: missing.field }),
+              run: () => void visual.edit({ kind: "workflow-declares", workflow: 0, ...missing }),
+            }
+          : undefined,
+    })),
+    ...turns.map((problem) => {
+      const { protect } = problem;
+      if (protect) {
+        // The parts from the read to the write in a block that waits for its turn (ADR 0078).
+        const run = () => {
+          const { at, last, scope, value } = protect;
+          void visual
+            .edit({
+              kind: "wrap",
+              at,
+              last,
+              in: "transaction",
+              key: "save",
+              lock: { scope, value },
+            })
+            .then((refused) => {
+              if (refused === undefined) return;
+              const key = `protect:${path}`;
+              const close = () => hideToast(key);
+              showToast(key, {
+                text: refused,
+                tone: "error",
+                closeLabel: t("problems.close"),
+                onClose: close,
+              });
+            });
+        };
+        return {
+          problem,
+          action: { label: t("file.protect"), hint: t("file.protectHint"), run },
+        };
+      }
+      // Only for a setting that names no field: the others are mended in the code.
+      return {
+        problem,
+        action:
+          problem.code === "one-at-a-time-unknown-field"
+            ? { label: t("workflows:oneAtATime.open"), run: () => showTab("settings") }
+            : undefined,
+      };
+    }),
+    ...ofProject.map((problem) => ({ problem: problem as Problem, action: undefined })),
+  ].map(({ problem, action }) => {
+    const part = outline && partHolding(outline.nodes, problem.at);
+    return {
+      at: problem.at,
+      part,
+      run: action?.run,
+      listed: {
+        key: problemKey(problem),
+        severity: problem.severity,
+        said: saidText(problem),
+        where: part && partName(part),
+        line: problem.at?.line,
+        ...(action
+          ? {
+              action: {
+                label: action.label,
+                hint: "hint" in action ? action.hint : undefined,
+                disabled: locked,
+              },
+            }
+          : {}),
+      },
+    };
+  });
+  const latestFound = useRef(found);
+  const goTo = (key: string) => {
+    const one = latestFound.current.find((each) => each.listed.key === key);
+    if (!one?.at) return;
+    if (!one.part || view === "code") {
+      showCode(one.at.line, 0);
+      return;
+    }
+    setTab("steps");
+    if (!chosen || nodeId(chosen) !== nodeId(one.part)) visual.choose(one.part);
+  };
+  const goToLatest = useRef(goTo);
+  useEffect(() => {
+    latestFound.current = found;
+    goToLatest.current = goTo;
+  });
+  const coded = !codeHidden;
+  const ready = editorReady && (workflow === undefined || outline !== undefined);
+  const said = JSON.stringify([ready, coded, locked, found.map((one) => one.listed)]);
+  const report = useEffectEvent(() => {
+    onProblems?.(path, {
+      path,
+      ready,
+      coded,
+      locked,
+      list: found.map((one) => one.listed),
+      go: (key) => goToLatest.current(key),
+      run: (key) => latestFound.current.find((each) => each.listed.key === key)?.run?.(),
+    });
+  });
+  const leave = useEffectEvent(() => onProblems?.(path, undefined));
+  useEffect(() => {
+    report();
+  }, [said]);
+  useEffect(() => () => leave(), []);
   // The constants the pills of the schemas name (P12 A), and the way to their declaration: here,
   // or in the file they are imported from.
   const constants = useConstants({ projectId: project.id, branch, path, outline });
@@ -636,7 +923,7 @@ export function FilePane({
   );
   // Opened at a place (a definition, a reference): the code shows, its caret there. Once the text
   // is in the editor, as the file and its draft are read; once per place asked.
-  const arriveAt = useEffectEvent(({ line, character }: CodeTarget) => {
+  const arriveAt = useEffectEvent(({ line, character, endLine }: CodeTarget) => {
     // After the frame the editor was drawn in, as « Voir dans le code » does.
     requestAnimationFrame(() => {
       if (!workflow) {
@@ -644,22 +931,28 @@ export function FilePane({
         // the arrival does not wait for the file to be read to know.
         if (kindOfPath(path) === "event") setPreferences({ eventView: "code" });
         if (kindOfPath(path) === "table") setPreferences({ tableView: "code" });
-        handle.current?.goTo(line, character);
+        handle.current?.goTo(line, character, endLine);
         return;
       }
       setTab("steps");
       showCode(line, character);
+      if (endLine !== undefined) handle.current?.goTo(line, character, endLine);
     });
     onArrived?.();
   });
   const shownToo = shown !== undefined && shown !== null && editorReady;
   const arriveLine = shownToo ? at?.line : undefined;
+  const arriveEnd = shownToo ? at?.endLine : undefined;
   const arriveCharacter = shownToo ? (at?.character ?? 0) : undefined;
   useEffect(() => {
     if (arriveLine !== undefined && arriveCharacter !== undefined) {
-      arriveAt({ line: arriveLine, character: arriveCharacter });
+      arriveAt({
+        line: arriveLine,
+        character: arriveCharacter,
+        ...(arriveEnd === undefined ? {} : { endLine: arriveEnd }),
+      });
     }
-  }, [arriveLine, arriveCharacter]);
+  }, [arriveLine, arriveCharacter, arriveEnd]);
   /** The part of the workflow the caret is in: what « Ouvrir dans le tiroir » opens. */
   const partAtCaret = () =>
     workflow && handle.current
@@ -708,44 +1001,45 @@ export function FilePane({
       .toSorted((a, b) => a.name.localeCompare(b.name));
   }, [index.data, appSource]);
 
-  // The workflows a part can launch from here (V3-ajouter-etape): those of the application that
-  // start on one of its events, launched by emitting it (ADR 0019). Not that of this file, nor one
-  // whose event starts a workflow that leads back to it, at any depth: their runs would launch each
-  // other without end.
+  // The workflows a part can launch from here (V3-ajouter-etape, ST-13): the others of the
+  // application, however they start, launched directly by their slug. Not one that leads back to
+  // this file, at any depth, by what it launches or by the events it emits: their runs would start
+  // each other without end.
   const workflows = useMemo(() => {
     const all = (index.data?.elements ?? []).filter(
       (element): element is IndexedWorkflow => element.kind === "workflow",
     );
     const startedBy = (event: string) =>
       all.filter(({ trigger }) => trigger.type === "event" && trigger.event === event);
-    const leadsBack = (event: string) => {
+    const leadsBack = (from: IndexedWorkflow) => {
       const seen = new Set<IndexedWorkflow>();
-      const queue = startedBy(event);
+      const queue = [from];
       for (let next = queue.shift(); next; next = queue.shift()) {
         if (next.path === path) return true;
         if (seen.has(next)) continue;
         seen.add(next);
         for (const name of next.emits) queue.push(...startedBy(name));
+        for (const slug of next.launches ?? [])
+          queue.push(...all.filter((one) => one.slug === slug));
       }
       return false;
     };
     return all
       .flatMap((workflow): KnownWorkflow[] => {
-        const { trigger, slug } = workflow;
+        const { slug } = workflow;
         if (
           workflow.path === path ||
           slug === undefined ||
-          trigger.type !== "event" ||
           appSource === undefined ||
-          !workflow.path.startsWith(appSource)
+          !workflow.path.startsWith(appSource) ||
+          leadsBack(workflow)
         ) {
           return [];
         }
-        const event = events.find((known) => known.name === trigger.event);
-        return event && !leadsBack(event.name) ? [{ slug, event }] : [];
+        return [{ slug }];
       })
       .toSorted((a, b) => a.slug.localeCompare(b.slug));
-  }, [index.data, events, path, appSource]);
+  }, [index.data, path, appSource]);
 
   // The steps of the functions a part can call from here (V3-ajouter-etape): those of the
   // application that a module of this workflow provides too, which Nest injects in its class
@@ -785,6 +1079,10 @@ export function FilePane({
       })
       .toSorted((a, b) => `${a.slug}.${a.method}`.localeCompare(`${b.slug}.${b.method}`));
   }, [index.data, path, appSource]);
+
+  // The nodes of the modules of the project (ADR 0051): a step runs one through
+  // `src/extensions.ts` of the app, which the tool writes when a module is added.
+  const nodes = useNodesOf(index.data?.elements, path);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.
@@ -827,6 +1125,19 @@ export function FilePane({
     [index.drafts, project.id, branch, path],
   );
 
+  const frameworkOf = useFrameworkOf(project.id);
+  // The other APIs of the project, which an HTTP call can name. As text: the list changes only
+  // when what it says does.
+  const otherApis = JSON.stringify(
+    project.applications
+      .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
+      .map((one) => ({
+        slug: one.slug,
+        name: one.name,
+        framework: frameworkOf(one.id),
+        routes: routesOf(one.slug, index.data?.elements ?? []),
+      })),
+  );
   // What the values of a part can refer to: the names of the file where it is, the fields of the
   // input and of the event it emits or waits for (V3-valeur); what TypeScript proposes in an
   // expression, for the text the outline was read in, and where a value is in it.
@@ -837,6 +1148,17 @@ export function FilePane({
     const eventOf = (event?: string) => events.find((known) => known.name === event);
     const fieldsOf = (event?: string) => eventOf(event)?.fields ?? [];
     const elements = index.data?.elements ?? [];
+    // What a launched workflow takes: the schema of the event that starts it, else its own.
+    const launchedSchema = (slug?: string) => {
+      const launched = elements.find(
+        (element): element is IndexedWorkflow =>
+          element.kind === "workflow" && element.slug === slug,
+      );
+      if (launched?.trigger.type === "event") return eventOf(launched.trigger.event)?.schema;
+      return launched?.input;
+    };
+    const launchedFields = (slug?: string) =>
+      (launchedSchema(slug)?.fields ?? []).filter((field) => field.parent === undefined);
     // Those of the event that starts it, else of the schema of its own a route's workflow has.
     const own = workflow?.kind === "workflow" ? workflow.input : undefined;
     const input = ((started ? started.schema : own)?.fields ?? []).filter(
@@ -850,22 +1172,87 @@ export function FilePane({
           : [];
       }),
     );
+    const fieldValueTypes = Object.fromEntries(
+      input.map((field) => [
+        field.name,
+        {
+          type: field.type,
+          array: field.array,
+          values: field.values,
+          format: field.format,
+          optional: field.optional,
+        },
+      ]),
+    );
+    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
+    const text = wordsOf("text");
+    const userFields = { id: text, name: text, role: "Role" };
     const tools = toolNames(outline.text);
+    // An event, a table or a function the file imports has no type written: the selector said
+    // nothing of it (TB-10, #462). It says what it is.
+    const kinds = new Map(
+      elements.flatMap((element) =>
+        element.declaredAs === undefined ? [] : [[element.declaredAs, element.kind] as const],
+      ),
+    );
+    const typed = (name: ScopeName): ScopeName => {
+      const kind = name.origin === "module" && !name.type ? kinds.get(name.name) : undefined;
+      return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
+    };
+    // A row read has the columns of its table, without TypeScript to say so.
+    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const withColumns = (name: ScopeName) => {
+      // A parameter given that row: its type names the step it comes from.
+      const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
+      // By name among what a step or a loop declares: a variable of a step's method may bear it too.
+      const declared = name.origin === "step" || name.origin === "loop";
+      const row = method
+        ? rows.steps.get(method)
+        : declared
+          ? rows.names.get(name.name)
+          : undefined;
+      if (!row || row.many || name.origin === "module") return typed(name);
+      const table = tableOf(path, row.database.table, elements);
+      if (table?.kind !== "table") return typed(name);
+      return {
+        ...name,
+        row: {
+          table: row.database.tableName ?? table.name,
+          fields: table.columns.map((column) => column.name),
+        },
+        fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+      };
+    };
     return {
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : name)),
+          .map((name) =>
+            name.origin === "user"
+              ? { ...name, fieldTypes: userFields }
+              : name.whole
+                ? { ...name, fieldTypes, fieldValueTypes }
+                : withColumns(name),
+          ),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
-        node.kind === "emit" || node.kind === "wait" ? fieldsOf(node.event) : [],
+        node.kind === "launch"
+          ? launchedFields(node.workflow).map((field) => field.name)
+          : node.kind === "emit" || node.kind === "wait"
+            ? fieldsOf(node.event)
+            : [],
       // A field of its own, not one of an object in it: the drawer gives only those.
       eventField: (node, name) =>
-        node.kind === "emit" || node.kind === "wait"
-          ? eventOf(node.event)?.schema?.fields.find(
-              (field) => field.parent === undefined && field.name === name,
-            )
-          : undefined,
+        node.kind === "launch"
+          ? launchedFields(node.workflow).find((field) => field.name === name)
+          : node.kind === "emit" || node.kind === "wait"
+            ? eventOf(node.event)?.schema?.fields.find(
+                (field) => field.parent === undefined && field.name === name,
+              )
+            : undefined,
+      workflows,
+      events,
+      applications: JSON.parse(otherApis) as KnownApplication[],
       // By the import of the file, as the index names the table: none when it does not know it.
       tables,
       tableColumns: (node) => {
@@ -893,7 +1280,18 @@ export function FilePane({
           ? Object.fromEntries(
               table.columns.map((column) => [
                 column.name,
-                { required: column.required, filled: column.filled },
+                {
+                  required: column.required,
+                  filled: column.filled,
+                  // No two rows share it: what an insert that updates can find the row by.
+                  key:
+                    column.unique === true ||
+                    column.primaryKey === true ||
+                    (table.indexes ?? []).some(
+                      ({ kind, columns }) =>
+                        kind === "unique" && columns.length === 1 && columns[0] === column.name,
+                    ),
+                },
               ]),
             )
           : {};
@@ -909,6 +1307,7 @@ export function FilePane({
         return column && columnValueType(column);
       },
       completeAt: expressions ? completerIn(expressions, path, outline.text) : undefined,
+      diagnoseAt: diagnoserIn(expressions, path, outline.text),
       // Found when it is asked for: the writer runs on the file once per click, not per render.
       showAt:
         (...places) =>
@@ -920,7 +1319,19 @@ export function FilePane({
           showCodeNow.current(line + 1, character);
         },
     };
-  }, [outline, events, started, workflow, expressions, path, index.data, tables, t]);
+  }, [
+    outline,
+    events,
+    workflows,
+    started,
+    workflow,
+    expressions,
+    path,
+    index.data,
+    tables,
+    t,
+    otherApis,
+  ]);
 
   // What a link of the documentation can name: the workflows, routes and events of the branch.
   const targets = useMemo(() => linkTargets(index.data?.elements ?? []), [index.data]);
@@ -943,23 +1354,36 @@ export function FilePane({
   const previousOf = (over: boolean) =>
     over || queue.basedOn() === undefined ? {} : { previous: queue.basedOn() };
 
+  /** The text it was typed over, for the server to merge a draft saved since (ADR 0034). */
+  const ancestorOf = (over: boolean) => {
+    const ancestor = queue.ancestorText();
+    return over || ancestor === undefined ? {} : { ancestor };
+  };
+
   /**
    * The write of a text, run by the queue: a save as a draft, or the draft given up when the text
    * is the file as read. It reads what is known when it runs, not when it was typed. `over` keeps
-   * the text over a draft saved elsewhere since (« Garder ce texte »).
+   * the text over a draft saved elsewhere since (« Garder mon texte »). `mergedFrom` puts the two
+   * together instead (« Fusionner les deux »), from that text.
    */
   const persist =
-    (text: string, over = false) =>
+    (text: string, over = false, mergedFrom?: string) =>
     async () => {
       const now = latest.current;
       if (!now.base) return;
+      // A merge is always sent: given up, it would take the draft saved elsewhere with it.
       const unchanged =
-        now.original !== undefined && text === now.original && now.base.baseSha === now.fileSha;
+        mergedFrom === undefined &&
+        now.original !== undefined &&
+        text === now.original &&
+        now.base.baseSha === now.fileSha;
       if (unchanged) {
         // Whether the list has the draft yet or not: a discard of no draft does no harm.
         await discardDraft(project.id, { branch, path });
+        renamedColumns.current = [];
         dropDraft();
       } else {
+        const renames = renamedColumns.current;
         const saved = await saveDraft(project.id, {
           branch,
           path,
@@ -967,9 +1391,26 @@ export function FilePane({
           base: now.base.base,
           baseSha: now.base.baseSha,
           ...previousOf(over),
+          ...(mergedFrom === undefined ? ancestorOf(over) : { ancestor: mergedFrom }),
           savedBy: TAB_ID,
+          renames,
         });
-        queue.moveOn(saved.updatedAt);
+        // Those renamed during the save are told by the next one.
+        renamedColumns.current = renamedColumns.current.slice(renames.length);
+        if (saved.content === text || typeof saved.content !== "string") {
+          queue.moveOn(saved.updatedAt, text);
+        } else {
+          // Merged with a draft saved since (ADR 0034): the text saved is theirs and this one
+          // together. Taken in the page when nothing was typed since; else the next save merges
+          // again over the same draft, where the changes both sides share do not conflict.
+          if (latest.current.typed === text && !queue.hasWaiting()) {
+            queue.moveOn(saved.updatedAt, saved.content);
+            setTyped(saved.content);
+          }
+          setMerged(
+            draftConflicts(saved.content) ? t("file.savedMergedConflicts") : t("file.savedMerged"),
+          );
+        }
         queryClient.setQueryData(draftKey, saved);
         setGivenUp(false);
       }
@@ -977,9 +1418,9 @@ export function FilePane({
     };
 
   // What a write reads when it runs: the latest of each, not the one of the render that set it.
-  const latest = useRef({ base, original, fileSha: file.data?.sha ?? null, persist });
+  const latest = useRef({ base, original, fileSha: file.data?.sha ?? null, persist, typed });
   useEffect(() => {
-    latest.current = { base, original, fileSha: file.data?.sha ?? null, persist };
+    latest.current = { base, original, fileSha: file.data?.sha ?? null, persist, typed };
   });
 
   // Typing waits a moment before it is saved; leaving the file saves what waits, through the
@@ -1002,7 +1443,7 @@ export function FilePane({
   // over. Once something is typed, it stays the draft it was typed over, until a save moves it on.
   useEffect(() => {
     if (typed === undefined && !unsaved && !mergeLocked) {
-      queue.moveOn(draftData?.updatedAt ?? null);
+      queue.moveOn(draftData?.updatedAt ?? null, typeof shown === "string" ? shown : undefined);
     }
   });
   // The list says the draft was saved since the one the pane shows (another tab, someone else),
@@ -1064,7 +1505,8 @@ export function FilePane({
   }, [discarded, queryClient, draftKey, queue]);
 
   const onChange = (text: string) => {
-    if (typed === undefined && text === shown) return;
+    // What the page shows already: the editor says it again when the text it shows is replaced.
+    if (text === shown) return;
     setTyped(text);
     setMerged(undefined);
     setFailure(undefined);
@@ -1079,9 +1521,8 @@ export function FilePane({
     }, SAVE_DELAY_MS);
   };
 
-  // Ctrl S saves what waits at once, wherever the focus is in the page: never the browser's « save
-  // the page ». With nothing waiting, it tries again at once a save the tool did not answer.
-  useShortcut(KEYMAP.save, () => {
+  /** What waits is saved at once; with nothing waiting, a save that failed is tried again. */
+  function saveNow() {
     const waiting = pending.current;
     if (waiting === undefined) {
       queue.retryNow();
@@ -1091,6 +1532,15 @@ export function FilePane({
     pending.current = undefined;
     setQueued(false);
     queue.save(persist(waiting), waiting);
+  }
+
+  // Ctrl S saves what waits at once, wherever the focus is in the page: never the browser's « save
+  // the page ». With nothing waiting, it tries again at once a save the tool did not answer.
+  const formatOnSave = usePreference((preferences) => preferences.formatOnSave);
+  useShortcut(KEYMAP.save, () => {
+    // Formatted first when the option asks it: the text it gives waits, then goes with the save.
+    if (formatOnSave) void commands.formatBeforeSave().then(saveNow);
+    else saveNow();
   });
 
   /** What waits to be saved is dropped: it goes with the draft, or was typed before a merge. */
@@ -1170,6 +1620,13 @@ export function FilePane({
         await discardDraft(project.id, { branch, path });
         dropDraft();
         refreshList();
+        // Giving up a deletion gives up what it rewrote too (the schema's export): the panes of
+        // those files read their draft again.
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === getReadDraftQueryKey(project.id)[0] &&
+            (queryKey[1] as { branch?: string } | undefined)?.branch === branch,
+        });
       });
       if (ran) {
         dropWaiting();
@@ -1191,7 +1648,10 @@ export function FilePane({
     setFailure(undefined);
     queue.save(async () => {
       await queryClient.refetchQueries({ queryKey: draftKey, exact: true });
-      queue.moveOn(queryClient.getQueryData<{ updatedAt: string }>(draftKey)?.updatedAt ?? null);
+      const taken = queryClient.getQueryData<{ updatedAt: string; content: string | null }>(
+        draftKey,
+      );
+      queue.moveOn(taken?.updatedAt ?? null, taken?.content ?? undefined);
       setTyped(undefined);
       refreshList();
     });
@@ -1204,6 +1664,15 @@ export function FilePane({
     dropWaiting();
     setFailure(undefined);
     queue.save(persist(text, true), text);
+  };
+
+  /** What is typed here and the draft saved elsewhere, put together by the server (ADR 0034). */
+  const mergeElsewhere = (theirs: string) => {
+    const text = pending.current ?? typed;
+    if (text === undefined) return;
+    dropWaiting();
+    setFailure(undefined);
+    queue.save(persist(text, false, mergeAncestor(original ?? "", text, theirs)), text);
   };
 
   const merge = async () => {
@@ -1270,32 +1739,37 @@ export function FilePane({
       {/* What does not fit is cut here, never drawn under the controls beside it. */}
       <div className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
         {/* Its whole path on hover, when the folder beside it is gone. It gives way a little faster
-            than the names of the element, which would go under their three letters at the narrowest
+            than the trigger of a workflow, which would go under its three letters at the narrowest
             editor with a draft, where the text is drawn wider (Linux). */}
-        <h1 id={titleId} className="shrink-[1.1] truncate text-sm font-semibold" title={path}>
+        <CutText
+          as="h1"
+          id={titleId}
+          className="shrink-[1.1] truncate text-sm font-semibold"
+          title={path}
+        >
           {fileName(path)}
-        </h1>
+        </CutText>
         {binary && formatOf(path) !== undefined && (
           // A file the editor does not open: its format, which no status bar says (V3-fichier-ordinaire).
-          <span
+          <CutText
             title={t("file.format")}
             className="shrink-0 rounded border px-1.5 font-mono text-[11px] leading-4 text-muted-foreground"
           >
             {formatOf(path)}
-          </span>
+          </CutText>
         )}
         {/* The folder takes only the room the names leave: it is in the tree. Grown from nothing
             up to its width, it is cut, then gone, before any name is. Under three letters it goes
             to a second line, out of sight: never a letter alone, which would read as a word. Its
             first line holds a zero-width space, the baseline of the row once the folder is gone. */}
-        <span
+        <CutText
           className="flex h-4 max-w-max min-w-0 grow basis-0 flex-wrap overflow-hidden font-mono text-xs text-muted-foreground before:content-['\200b']"
           title={path}
         >
           <span className="min-w-[3ch] flex-[1_1_3ch] truncate">
             {folderOf(path) || t("files.root")}
           </span>
-        </span>
+        </CutText>
         {elementFile?.elements.map((element) => (
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
@@ -1304,7 +1778,7 @@ export function FilePane({
         Kept in the row off the steps, hidden and with no width (`-ml-2` takes back the gap): the
         row keeps its height, so the tabs under it do not move, and the names get its room.
       */}
-      {workflow !== undefined && (
+      {(workflow !== undefined || flows.length > 0) && (
         <Segmented
           className={stepsHidden ? "invisible -ml-2 max-w-0 overflow-hidden" : undefined}
           label={t("views.workflow")}
@@ -1418,7 +1892,8 @@ export function FilePane({
       )}
       {/* The live region says the state once; the countdown beside it is not read out each
           second (F-editeur-etats). */}
-      <p
+      <CutText
+        as="p"
         role="status"
         className={cn(
           "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
@@ -1451,7 +1926,7 @@ export function FilePane({
         ) : (
           ""
         )}
-      </p>
+      </CutText>
       {retryAt !== undefined && save.state !== "saving" && (
         <>
           <RetryCountdown key={retryAt} at={retryAt} />
@@ -1476,7 +1951,7 @@ export function FilePane({
           >
             <Search aria-hidden />
           </IconButton>
-          {language === "typescript" && path.endsWith(".ts") && (
+          {canWrite && language === "typescript" && path.endsWith(".ts") && (
             // Gone from a narrow pane, where the names need the room: its keys and the menu of a
             // right click format the file there.
             <IconButton
@@ -1534,9 +2009,11 @@ export function FilePane({
       <StateBlock
         icon={Trash2}
         actions={
-          <Button onClick={() => void giveUp()}>
-            <Undo2 aria-hidden /> {t("deletion.keep")}
-          </Button>
+          canWrite && (
+            <Button onClick={() => void giveUp()}>
+              <Undo2 aria-hidden /> {t("deletion.keep")}
+            </Button>
+          )
         }
       >
         <p>{t("file.toDelete")}</p>
@@ -1610,12 +2087,20 @@ export function FilePane({
     readOnlyBranch === undefined;
   const conflicted =
     wantsDraft && summary.conflicted && typed === undefined && merged === undefined;
+  /** Adds the Return of an HTTP workflow that answers nothing, last in `run`. */
+  const giveBack = (name: string) =>
+    void visual.edit({
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "return", value: name },
+    });
   const chart = workflow && {
     workflow,
     text: outline?.text,
     inputFields: triggerFields,
     drawerOpen: chosen !== undefined,
     selected: chosen ? nodeId(chosen) : undefined,
+    together: moves.ids,
     selectedAction: visual.action,
     onSelect: visual.choose,
   };
@@ -1630,11 +2115,11 @@ export function FilePane({
             workflows={linkedWorkflows}
             applications={project.applications}
             onOpen={onOpen}
-            onConstrain={onConstrain}
-            onField={onField}
-            onAddField={onAddField}
-            onRule={onRule}
-            onAddRule={onAddRule}
+            onConstrain={canWrite ? onConstrain : undefined}
+            onField={canWrite ? onField : undefined}
+            onAddField={canWrite ? onAddField : undefined}
+            onRule={canWrite ? onRule : undefined}
+            onAddRule={canWrite ? onAddRule : undefined}
             locked={locked}
           />
         </div>
@@ -1655,7 +2140,9 @@ export function FilePane({
                 oldVersionColumns={index.data?.oldVersionColumns}
               />
             ))}
-            <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            <WritersOnly>
+              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            </WritersOnly>
           </div>
         </div>
       )}
@@ -1664,73 +2151,127 @@ export function FilePane({
           <CsvTable text={text} name={fileName(path)} />
         </div>
       )}
-      {markdownOnly && <MarkdownPreview text={text} className="flex-1" />}
-      {codeHidden && chart && (
+      {markdownOnly && (
+        <MarkdownPreview
+          text={text}
+          className="flex-1"
+          links={pageLinks(project.slug, branch, path)}
+        />
+      )}
+      {flowView && elementFile && (
         <div className="relative min-h-0 flex-1">
-          {/* Behind another tab, the chart waits: each write of a setting or of the documentation
-              moves the whole outline, which it would draw again for nobody to see. */}
-          <Activity mode={stepsHidden ? "hidden" : "visible"}>
-            <ConstantsContext value={named}>
-              {organigram ? (
-                <Organigram
-                  {...chart}
-                  {...(visual.addInRun && { adds: { near: visual.add, inRun: visual.addInRun } })}
-                  locked={mergeLocked}
-                />
-              ) : (
-                <Pile
-                  {...chart}
-                  {...(visual.addInRun && {
-                    adds: { near: visual.add, inRun: visual.addInRun },
-                    onRename: (node: OutlineNode, name: string) =>
-                      visual.edit({ kind: "rename", at: node.at.from, name }),
-                  })}
-                  locked={mergeLocked}
-                />
-              )}
-            </ConstantsContext>
-          </Activity>
-          {visual.adding && (
-            <AddPartMenu
-              open={visual.adding.open}
-              onOpenChange={(open) => {
-                if (open) visual.reopenAdding();
-                else visual.stopAdding();
-              }}
-              anchor={visual.adding.opener}
-              where={visual.adding.where}
-              events={events}
-              tables={tables}
-              workflows={workflows}
-              functions={functions}
-              indexed={indexed}
-              create={creatingHere}
-              // While it merges, adding waits, as for an edit on its way: no part is refused for
-              // it, and no refusal stays once it ends.
-              waiting={visual.editing || mergeLocked}
-              preview={visual.previewAdd}
-              onAdd={visual.submitAdd}
-            />
-          )}
-          {chosen && workflow && (
-            <StepDrawer
-              key={visual.serial}
-              node={chosen}
-              undoing={undoesStep(workflow.outline, chosen)}
-              onClose={visual.close}
+          <KnownNodes nodes={nodes}>
+            <FlowCharts
+              path={path}
+              text={elementFile.text}
+              flows={flows}
+              view={flowView}
+              workflows={allWorkflows}
               onShowCode={showCode}
-              onEdit={visual.edit}
-              onAdd={visual.add}
-              busy={visual.editing}
-              hidden={stepsHidden}
-              readOnly={readOnly}
-              locked={mergeLocked}
-              values={values}
-              text={outline?.text}
-              action={visual.action}
+              onOpen={(other) => onOpen?.(other)}
             />
-          )}
+          </KnownNodes>
         </div>
+      )}
+      {codeHidden && chart && (
+        <KnownNodes nodes={nodes}>
+          <div className="relative min-h-0 flex-1">
+            {/* Behind another tab, the chart waits: each write of a setting or of the documentation
+              moves the whole outline, which it would draw again for nobody to see. */}
+            <Activity mode={stepsHidden ? "hidden" : "visible"}>
+              <ProblemsContext value={elementFile?.problems ?? []}>
+                <ConstantsContext value={named}>
+                  <NodeMenu
+                    outline={chart.workflow.outline}
+                    writes={readOnly === undefined}
+                    locked={mergeLocked}
+                    moves={moves}
+                    isUndo={(node) => undoesStep(chart.workflow.outline, node)}
+                    onOpen={(node, why) => {
+                      const serial = visual.open(node);
+                      setOpenFor(why && { serial, why });
+                    }}
+                    onRemove={(node) => void visual.remove(node)}
+                    onShowCode={showCode}
+                  >
+                    <div className="h-full">
+                      <MovableParts
+                        outline={chart.workflow.outline}
+                        moves={moves}
+                        disabled={readOnly !== undefined || mergeLocked}
+                      >
+                        {organigram ? (
+                          <Organigram
+                            {...chart}
+                            {...(visual.addInRun && {
+                              adds: { near: visual.add, inRun: visual.addInRun },
+                              onGiveBack: giveBack,
+                            })}
+                            locked={mergeLocked}
+                          />
+                        ) : (
+                          <Pile
+                            {...chart}
+                            {...(visual.addInRun && {
+                              adds: { near: visual.add, inRun: visual.addInRun },
+                              onGiveBack: giveBack,
+                              onRename: (node: OutlineNode, name: string) =>
+                                visual.edit({ kind: "rename", at: node.at.from, name }),
+                            })}
+                            locked={mergeLocked}
+                          />
+                        )}
+                      </MovableParts>
+                    </div>
+                  </NodeMenu>
+                </ConstantsContext>
+              </ProblemsContext>
+            </Activity>
+            {visual.adding && (
+              <AddPartMenu
+                open={visual.adding.open}
+                onOpenChange={(open) => {
+                  if (open) visual.reopenAdding();
+                  else visual.stopAdding();
+                }}
+                anchor={visual.adding.opener}
+                where={visual.adding.where}
+                events={events}
+                tables={tables}
+                workflows={workflows}
+                functions={functions}
+                nodes={nodes}
+                indexed={indexed}
+                create={creatingHere}
+                // While it merges, adding waits, as for an edit on its way: no part is refused for
+                // it, and no refusal stays once it ends.
+                waiting={visual.editing || mergeLocked}
+                preview={visual.previewAdd}
+                onAdd={visual.submitAdd}
+              />
+            )}
+            {chosen && workflow && (
+              <StepDrawer
+                key={visual.serial}
+                node={chosen}
+                undoing={undoesStep(workflow.outline, chosen)}
+                onClose={visual.close}
+                onShowCode={showCode}
+                onEdit={visual.edit}
+                onAdd={visual.add}
+                busy={visual.editing}
+                hidden={stepsHidden}
+                readOnly={readOnly}
+                locked={mergeLocked}
+                values={values}
+                text={outline?.text}
+                path={path}
+                action={visual.action}
+                openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
+              />
+            )}
+          </div>
+        </KnownNodes>
       )}
       <div
         className={cn(
@@ -1742,53 +2283,68 @@ export function FilePane({
       >
         {/* The preview of a Markdown file beside its source, under it in a narrow pane. The code
             keeps its place in the tree whatever the view: it is never mounted again. */}
-        <div className="flex h-full flex-col @2xl:flex-row">
-          <div className="min-h-0 min-w-0 flex-1">
-            <Suspense fallback={<Loading>{t("repository:conflicts.editorLoading")}</Loading>}>
-              <CodeContextMenu
-                editor={handle}
-                readOnly={locked}
-                named={languageId !== undefined}
-                formats={language === "typescript" && path.endsWith(".ts")}
-                partAtCaret={() => partAtCaret() !== undefined}
-                onCommand={commands.run}
-                onOpenPart={openPart}
-                onNotice={commands.say}
-              >
-                <FileEditor
-                  text={text}
-                  language={language}
+        <SplitPane
+          id="markdown"
+          label={t("views.previewWidth")}
+          className="h-full"
+          start={
+            <div className="min-h-0 min-w-0 flex-1">
+              <Suspense fallback={<Loading>{t("repository:conflicts.editorLoading")}</Loading>}>
+                <CodeContextMenu
+                  editor={handle}
                   readOnly={locked}
-                  labelledBy={titleId}
-                  languageServer={
-                    languageId && languageServer?.client
-                      ? { client: languageServer.client, path, languageId }
-                      : undefined
-                  }
-                  outline={outline}
-                  onOpenPart={openPartOf}
-                  onChange={onChange}
-                  onCursor={setCursor}
-                  onErrors={(count) => {
-                    setErrors(count);
-                    onErrors?.(path, count);
-                  }}
-                  onReady={(ready) => {
-                    handle.current = ready;
-                    setEditorReady(true);
-                  }}
+                  named={languageId !== undefined}
+                  formats={language === "typescript" && path.endsWith(".ts")}
+                  partAtCaret={() => partAtCaret() !== undefined}
                   onCommand={commands.run}
-                />
-              </CodeContextMenu>
-            </Suspense>
-          </div>
-          {markdownBeside && (
-            <MarkdownPreview
-              text={text}
-              className="flex-1 border-t @2xl:border-t-0 @2xl:border-l"
-            />
-          )}
-        </div>
+                  onOpenPart={openPart}
+                  onNotice={commands.say}
+                  onCopyLink={() => {
+                    if (handle.current) void copyLineLink(handle.current.selectedLines());
+                  }}
+                >
+                  <FileEditor
+                    text={text}
+                    language={language}
+                    readOnly={locked}
+                    labelledBy={titleId}
+                    languageServer={
+                      languageId && languageServer?.client
+                        ? {
+                            client: languageServer.client,
+                            path,
+                            languageId,
+                            lint: languageServer.lint ?? undefined,
+                          }
+                        : undefined
+                    }
+                    onChange={onChange}
+                    onCursor={setCursor}
+                    onErrors={(found) => {
+                      setErrors(countable(found, installDue).length);
+                      onErrors?.(path, found);
+                    }}
+                    onReady={(ready) => {
+                      handle.current = ready;
+                      setEditorReady(true);
+                    }}
+                    onCommand={commands.run}
+                    onLineLink={(lines) => void copyLineLink(lines)}
+                  />
+                </CodeContextMenu>
+              </Suspense>
+            </div>
+          }
+          end={
+            markdownBeside && (
+              <MarkdownPreview
+                text={text}
+                className="flex-1"
+                links={pageLinks(project.slug, branch, path)}
+              />
+            )
+          }
+        />
       </div>
       {!codeHidden && commands.references && (
         <ReferencesPanel
@@ -1806,6 +2362,8 @@ export function FilePane({
       )}
       {(!codeHidden || csvTable) && (
         <FileStatusBar
+          projectId={project.id}
+          branch={branch}
           text={text}
           table={csvTable}
           language={language}
@@ -1823,7 +2381,10 @@ export function FilePane({
   return (
     <>
       {header}
-      {readOnly !== undefined && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
+      {/* A reader is told once, in the header of every page. */}
+      {readOnly !== undefined && canWrite && (
+        <Notice info>{t("file.readOnlyBecause", { reason: readOnly })}</Notice>
+      )}
       {migrationNote(path) !== undefined && <Notice info>{migrationNote(path)}</Notice>}
       {why !== undefined && <Notice>{t("save.failed", { reason: why })}</Notice>}
       {editedElsewhere && readOnly === undefined && (
@@ -1837,15 +2398,19 @@ export function FilePane({
       )}
       {(savedElsewhere || refusedElsewhere) && readOnly === undefined && (
         <Notice key="elsewhere">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {t(refusedElsewhere ? "save.refusedElsewhere" : "save.savedElsewhere")}
-            <Button size="sm" variant="outline" onClick={takeSaved}>
-              <RefreshCw aria-hidden /> {t("save.takeSaved")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={keepTyped}>
-              {t("save.keepTyped")}
-            </Button>
-          </span>
+          <SavedElsewhere
+            projectId={project.id}
+            branch={branch}
+            path={path}
+            updatedAt={summary?.updatedAt}
+            original={original ?? ""}
+            mine={typed ?? ""}
+            refused={refusedElsewhere}
+            merging={save.state === "saving"}
+            onMerge={mergeElsewhere}
+            onTake={takeSaved}
+            onKeep={keepTyped}
+          />
         </Notice>
       )}
       {offerMerge ? (
@@ -1860,42 +2425,6 @@ export function FilePane({
       ) : (
         conflicted && <Notice key="conflicts">{t("file.conflicts")}</Notice>
       )}
-      {elementFile?.problems.map((problem) => (
-        <Notice key={`${problem.code}:${problem.at?.from ?? 0}`}>{saidText(problem)}</Notice>
-      ))}
-      {gaps.map(({ problem, missing }) => (
-        <Notice key={problem.message}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{saidText(problem)}</span>
-            {/* `defineWorkflow` takes no list of events to write it in. */}
-            {missing && workflow?.kind === "workflow" && workflow.form !== "define" && (
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={locked}
-                onClick={() => visual.edit({ kind: "workflow-declares", workflow: 0, ...missing })}
-              >
-                {t("file.addTo", { field: missing.field })}
-              </Button>
-            )}
-          </div>
-        </Notice>
-      ))}
-      {turns.map((problem) => (
-        <Notice key={problem.message}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{saidText(problem)}</span>
-            {tab !== "settings" && (
-              <Button variant="outline" size="xs" onClick={() => showTab("settings")}>
-                {t("workflows:oneAtATime.open")}
-              </Button>
-            )}
-          </div>
-        </Notice>
-      ))}
-      {ofProject.map((problem) => (
-        <Notice key={problem.message}>{saidText(problem)}</Notice>
-      ))}
       {keptVersion !== undefined && (
         <Notice info>
           {t("file.keptVersion", { version: keptVersion })}{" "}
@@ -1904,15 +2433,6 @@ export function FilePane({
           </Link>
         </Notice>
       )}
-      {/* How « Fusionner » went: said as it comes, wherever the focus is. */}
-      <Status>
-        {mergeFailure !== undefined && (
-          <Notice>{t("file.mergeFailed", { reason: mergeFailure })}</Notice>
-        )}
-        {merged !== undefined && <Notice info>{merged}</Notice>}
-      </Status>
-      {/* What a command of the code did, or why it did nothing (F-code-outils). */}
-      <Status>{commands.notice !== undefined && <Notice>{commands.notice}</Notice>}</Status>
       {/* What the formatter said of the last edit: said as it comes, the focus left in the field,
           far from it, and shown in one place, above the tabs, whatever tab or view is in sight. A
           change of tab or view neither says it again nor moves the tabs. */}
@@ -1958,15 +2478,52 @@ export function FilePane({
                 workflow={workflow}
                 started={started}
                 events={events}
-                engineKnowsTurns={engineKnowsTurns}
                 locked={locked}
                 onEdit={onWorkflowEdit}
-                onConstrain={onConstrain}
-                onField={onField}
-                onAddField={onAddField}
-                onRule={onRule}
-                onAddRule={onAddRule}
+                onConstrain={canWrite ? onConstrain : undefined}
+                onField={canWrite ? onField : undefined}
+                onAddField={canWrite ? onAddField : undefined}
+                onRule={canWrite ? onRule : undefined}
+                onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
+                route={
+                  index.drafts &&
+                  workflow.trigger.type === "http" && (
+                    <RouteField
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      trigger={workflow.trigger}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
+                start={
+                  index.drafts && (
+                    <StartField
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
+                routeAccess={
+                  index.drafts && (
+                    <RouteAccess
+                      project={project}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
               />
             </Tabs.Panel>
             {/* Mounted behind the other tabs: what is typed, and waits to be written, stays. Not
@@ -1994,6 +2551,8 @@ export function FilePane({
 
 /** The bar under the editor: the language and its server, the line endings, the caret, the lines. */
 function FileStatusBar({
+  projectId,
+  branch,
   text,
   table = false,
   language,
@@ -2004,6 +2563,8 @@ function FileStatusBar({
   readAt,
   onReread,
 }: {
+  projectId: string;
+  branch: string;
   text: string;
   /** A CSV shown as its table: its rows are counted, and there is no caret to say. */
   table?: boolean;
@@ -2034,13 +2595,28 @@ function FileStatusBar({
       <span>{LANGUAGE_NAMES[language]}</span>
       {languageServer && (
         <span role="status" className="flex items-center gap-1 font-sans">
-          <span>{STATUS_TEXT[languageServer.status]}</span>
+          {languageServer.status === "install-failed" ? (
+            <InstallFailure
+              projectId={projectId}
+              branch={branch}
+              onRetry={() => languageServer.reconnect(true)}
+            />
+          ) : languageServer.status === "installing" ? (
+            <span className="flex items-center gap-1.5">
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+              {STATUS_TEXT.installing}
+            </span>
+          ) : (
+            <span>
+              {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
+            </span>
+          )}
           {RECONNECTS[languageServer.status] && (
             <Button
               variant="ghost"
               size="sm"
               className="h-6 px-1.5 text-xs"
-              onClick={languageServer.reconnect}
+              onClick={() => languageServer.reconnect()}
             >
               {t("bar.reconnect")}
             </Button>
@@ -2068,11 +2644,18 @@ function FileStatusBar({
         <span>{t("bar.lines", { count: rows })}</span>
       )}
       {readAt !== undefined && (
-        <span className="ml-auto" title={readAt}>
-          {t("bar.readAt", { commit: readAt.slice(0, 7) })}
-        </span>
+        <Tooltip content={readAt}>
+          <span className="ml-auto whitespace-nowrap">
+            {t("bar.readAt", { commit: readAt.slice(0, 7) })}
+          </span>
+        </Tooltip>
       )}
-      <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" onClick={onReread}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-6 shrink-0 px-1.5 text-xs whitespace-nowrap"
+        onClick={onReread}
+      >
         <RefreshCw aria-hidden /> {t("bar.readAgain")}
       </Button>
     </div>

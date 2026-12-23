@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { parseCsv } from "#src/lib/csv";
+import { parseCsv } from "#src/lib/data/csv";
 import { cn } from "#src/lib/utils";
 
 /**

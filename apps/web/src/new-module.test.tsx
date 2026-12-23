@@ -33,6 +33,9 @@ export class AppModule {}
 `;
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [APP]: appText,
   [ORDERS]: `import { Module } from "@nestjs/common";
 
@@ -220,6 +223,67 @@ const ITEM = "En faire un module…";
 const NOTE = /^Crée /;
 
 describe("« En faire un module »", () => {
+  it("takes the workflow of the folder and its route from the module and the controller above", async () => {
+    const CONTROLLER = "apps/api/src/app.controller.ts";
+    files[APP] = `import { Module } from "@nestjs/common";
+
+import { AppController } from "#src/app.controller";
+import { BillingWorkflow } from "#src/billing/billing.workflow";
+import { OrdersModule } from "#src/orders/orders.module";
+
+@Module({
+  imports: [OrdersModule],
+  controllers: [AppController],
+  providers: [BillingWorkflow],
+})
+export class AppModule {}
+`;
+    files[CONTROLLER] = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { z } from "zod";
+
+import { billingInput, BillingWorkflow } from "#src/billing/billing.workflow";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller()
+export class AppController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Post("/billing")
+  async billing(@Body({ schema: billingInput }) body: z.output<typeof billingInput>) {
+    return this.workflows.run(BillingWorkflow, body);
+  }
+}
+`;
+    try {
+      const screen = await renderApp(editor);
+      const menu = await menuOf(screen, ["api", "src"], "billing");
+      await menu.getByRole("menuitem", { name: ITEM }).click();
+
+      const dialog = screen.getByRole("dialog", { name: "En faire un module" });
+      const touched = dialog.getByRole("list", { name: "Fichiers touchés" }).getByRole("listitem");
+      await expect.element(touched.nth(3), SOON).toBeVisible();
+      await expect
+        .element(touched.nth(3))
+        .toMatchTextContent(/^A\s*Ajouté : apps\/api\/src\/billing\/billing\.controller\.ts$/);
+      await dialog.getByRole("button", { name: "Créer le module" }).click();
+
+      await expect
+        .element(screen.getByRole("heading", { level: 1, name: "billing.module.ts" }), SOON)
+        .toBeVisible();
+      const saved = new Map(batches[0]!.map((draft) => [draft.path, draft.content]));
+      expect(saved.get("apps/api/src/billing/billing.module.ts")).toContain(
+        "providers: [BillingWorkflow]",
+      );
+      expect(saved.get(APP)).not.toContain("BillingWorkflow");
+      expect(saved.get(CONTROLLER)).not.toContain("billing");
+      expect(saved.get("apps/api/src/billing/billing.controller.ts")).toContain(
+        "this.workflows.run(BillingWorkflow, body)",
+      );
+    } finally {
+      delete files[CONTROLLER];
+    }
+  });
+
   it("writes the module of a folder, empty, imported by the module above it, then opens it", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, ["api", "src"], "billing");
@@ -289,12 +353,8 @@ describe("« En faire un module »", () => {
     menu = await menuOf(screen, [], "invoices");
     await menu.getByRole("menuitem", { name: "Nouvel événement…" }).click();
     const event = screen.getByRole("dialog", { name: "Nouvel événement" });
-    await event.getByRole("textbox", { name: "Nom" }).fill("invoice.sent");
-    await expect
-      .element(event.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée events/invoice-sent.event.ts et le déclare au moteur dans invoices.module.ts. En brouillon, jusqu'au commit.",
-      );
+    await event.getByRole("textbox", { name: "Slug" }).fill("invoice.sent");
+    await expect.element(event.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
     // Created before any commit: the draft of the module is written again, not made a second
     // time, which was refused as there already (test of 2026-12-13).
     await event.getByRole("button", { name: "Créer" }).click();
@@ -313,20 +373,20 @@ describe("« En faire un module »", () => {
     const screen = await renderApp(editor);
     // Closed: the menu reads it.
     let menu = await menuOf(screen, ["api", "src"], "orders");
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier…" })).toBeVisible();
     await expect.element(menu.getByRole("menuitem", { name: ITEM }), SOON).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();
 
     // Open, its module in sight.
     menu = await menuOf(screen, ["orders"], "orders");
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier…" })).toBeVisible();
     await expect.element(menu.getByRole("menuitem", { name: ITEM })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();
     // The source of an application has its module too: not offered either.
     menu = await menuOf(screen, [], "src");
-    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier" })).toBeVisible();
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau dossier…" })).toBeVisible();
     await expect.element(menu.getByRole("menuitem", { name: ITEM })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();

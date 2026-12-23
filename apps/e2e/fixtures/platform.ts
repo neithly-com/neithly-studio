@@ -1,4 +1,5 @@
 import { ADMIN_ORIGIN, API_ORIGIN } from "#fixtures/servers";
+import { SESSION_VARIABLE } from "#fixtures/session";
 
 // The calls of the global setup and of the tests to the servers of the e2e, outside the page: the
 // platform API, and the routes of the fake admin API that a test drives. Each one throws on any
@@ -6,9 +7,14 @@ import { ADMIN_ORIGIN, API_ORIGIN } from "#fixtures/servers";
 
 /** A request in JSON to `url`: what it answered, parsed; undefined when it answered nothing. */
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  // The platform API asks the session of the e2e, once the global setup opened it.
+  const session = url.startsWith(API_ORIGIN) ? process.env[SESSION_VARIABLE] : undefined;
   const response = await fetch(url, {
     method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(session ? { cookie: session } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();

@@ -5,21 +5,38 @@
     "title": "Display",
     "language": "Language",
     "theme": "Theme",
-    "themes": { "dark": "Dark", "light": "Light", "system": "System" },
+    "themes": {
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System"
+    },
     "density": "Table density",
-    "densities": { "compact": "Compact", "comfort": "Comfortable" },
+    "densities": {
+      "compact": "Compact",
+      "comfort": "Comfortable"
+    },
     "textSize": "Text size",
-    "textSizes": { "small": "Small", "medium": "Medium", "large": "Large" }
+    "textSizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    }
   },
   "dates": {
     "title": "Dates",
     "format": "Format",
     "formatLabel": "Date format",
-    "formats": { "relative": "Relative", "absolute": "Absolute" },
+    "formats": {
+      "relative": "Relative",
+      "absolute": "Absolute"
+    },
     "example": "Example: {{date}}",
     "timeZone": "Time zone",
     "timeZoneLabel": "Time zone of the dates",
-    "timeZones": { "local": "Local", "utc": "UTC" },
+    "timeZones": {
+      "local": "Local",
+      "utc": "UTC"
+    },
     "exactOnHover": "Hover over any date to see its exact value, in local time and UTC.",
     "exactWithAbsolute": "The “Absolute” format shows every date in full, in this time zone."
   },
@@ -38,14 +55,77 @@
   "editor": {
     "title": "Editor",
     "secondaryFiles": "Secondary files",
-    "secondaryFilesHint": "In the explorer: configuration at the root, the tooling, docker and scripts folders, the package lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
-    "secondaryFilesChoices": { "normal": "Normal", "dimmed": "Dimmed", "hidden": "Hidden" }
-  },
-  "commits": {
-    "title": "Commits",
-    "name": "Your name",
-    "nameHint": "Commits made in the editor carry this name and email. They stay in this browser until the tool has accounts.",
-    "email": "Your email"
+    "secondaryFilesHint": "In the explorer: the configuration of the tools wherever it is, the tooling, docker, scripts and .github folders, the packages that run the engine, the lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
+    "secondaryFilesChoices": {
+      "normal": "Normal",
+      "dimmed": "Dimmed",
+      "hidden": "Hidden"
+    },
+    "views": {
+      "editorView": {
+        "label": "View of workflows",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "organigram": "Flowchart",
+          "pile": "Stack",
+          "code": "Code"
+        }
+      },
+      "eventView": {
+        "label": "View of events",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "form": "Form",
+          "code": "Code"
+        }
+      },
+      "tableView": {
+        "label": "View of tables",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "form": "Form",
+          "code": "Code"
+        }
+      },
+      "csvView": {
+        "label": "View of csv files",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "table": "Table",
+          "source": "Source"
+        }
+      },
+      "markdownView": {
+        "label": "View of markdown files",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "split": "Side by side",
+          "source": "Source",
+          "preview": "Preview"
+        }
+      }
+    },
+    "options": {
+      "formatOnSave": "Format when saving",
+      "formatOnSaveHint": "Ctrl S formats a TypeScript file with the project's formatter, then saves it.",
+      "lint": "Show the linter's errors",
+      "lintHint": "The errors of the project's linter are drawn in the code, with the type errors.",
+      "wrap": "Wrap long lines",
+      "wrapHint": "A line longer than the editor goes on under itself instead of scrolling.",
+      "size": "Size of the code",
+      "sizeHint": "The size of the text in the code editor.",
+      "sizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "colors": "Colours of the code",
+      "colorsHint": "As the theme of the console, or always dark, even in the light theme.",
+      "colorChoices": {
+        "console": "As the console",
+        "dark": "Always dark"
+      }
+    }
   },
   "keyboard": {
     "title": "Keyboard",
@@ -53,5 +133,143 @@
     "shortcutsHint": "j, k, c, g then r… Ctrl and ⌘ shortcuts always work. Turn this off if an assistive technology uses these keys.",
     "on": "On",
     "off": "Off"
+  },
+  "version": {
+    "title": "Version of the tool",
+    "loading": "Reading the version…",
+    "loadError": "The version of the tool could not be read.",
+    "running": "Running version",
+    "follows": "It follows the branch {{channel}}.",
+    "source": "Built from its source: it does not know its version. Update it from its source.",
+    "unknown": "unknown",
+    "newer": "Newer version",
+    "notes": "What changed",
+    "commits_one": "{{count, number}} change since this version",
+    "commits_other": "{{count, number}} changes since this version",
+    "moreCommits_one": "And {{count, number}} more.",
+    "moreCommits_other": "And {{count, number}} more.",
+    "howTo": "To update",
+    "thenRun": "Then run the same <code>docker run</code> as at the start, as the <guide>installation guide</guide> says.",
+    "update": {
+      "title": "Update from here",
+      "hint": "An updater next to the tool replaces it by its newer image, after a backup of its data.",
+      "running": "The tool is being updated. It stops for a few minutes: this page comes back by itself.",
+      "unreachable": "The updater does not answer.",
+      "button": "Update the tool",
+      "confirm": "Update now",
+      "cancel": "Cancel",
+      "warning": "The tool stops for a few minutes, and everyone is signed out of what they were doing. Its data is backed up first; the three latest backups are kept.",
+      "failed": "The update could not be started.",
+      "starting": "Starting…",
+      "steps": {
+        "pulling": "Fetching the new image…",
+        "stopping": "Stopping the tool…",
+        "backing_up": "Backing up the data…",
+        "replacing": "Replacing the tool…",
+        "checking": "Waiting for the new version…"
+      },
+      "outcomes": {
+        "up_to_date": "The tool already runs this image: nothing changed.",
+        "updated": "The tool is updated.",
+        "rolled_back": "The new version did not start well, so the previous one runs again. The database was not restored: if something looks wrong, the backup holds the data of before.",
+        "failed": "The update stopped before replacing the tool, which runs as it did.",
+        "broken": "The tool is down: the new version failed and the previous one could not be started again. Start it by hand (see the installation guide)."
+      },
+      "backup": "Backup: {{backup}}",
+      "noButton": {
+        "source": "There is no update button because this tool runs from its source and does not know its version. Update it from its source: pull the new code, then start it again.",
+        "updater": "There is no update button because no updater is installed beside the tool. Add one to update from here (<guide>installation guide</guide>), or update by hand with the commands of the guide.",
+        "admin": "Only an admin can update the tool from here.",
+        "nothing": "No newer version is known: there is nothing to update to."
+      }
+    },
+    "checks": {
+      "off": "The check is turned off on this instance.",
+      "source": "Not checked: this tool does not know its version.",
+      "unreachable": "GitHub could not be reached, so nothing is known. Last tried <when/>.",
+      "current": "This is the latest version. Checked <when/>.",
+      "available": "Released <when/>.",
+      "availableUndated": "A newer version is out."
+    }
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "hint": "Sign in with this device or your password manager, with no password to type. A passkey works at the address of the tool where it was made.",
+    "unavailable": "This browser cannot make a passkey: it needs the tool at an HTTPS address, or at localhost.",
+    "loading": "Reading the passkeys…",
+    "loadError": "The passkeys could not be read.",
+    "none": "No passkey yet.",
+    "created_absolute": "Made on <date/>",
+    "created_relative": "Made <date/>",
+    "used_absolute": "last used on <date/>",
+    "used_relative": "last used <date/>",
+    "neverUsed": "never used",
+    "name": "Name of the key",
+    "nameHint": "Used to recognize it in this list, for example the device where it is saved.",
+    "make": "Make a passkey",
+    "made": "The passkey {{name}} is made.",
+    "remove": "Remove the passkey {{name}}",
+    "removed": "The passkey {{name}} is removed.",
+    "removeFailed": "The passkey could not be removed: {{reason}}",
+    "cancelled": "The passkey was not made: the request was closed or ended.",
+    "failed": "The passkey could not be made: {{reason}}"
+  },
+  "apiKeys": {
+    "title": "API keys",
+    "hint": "A key opens the whole API of the tool, not only the MCP server: a program that holds it acts with your rights, or only reads when the key is read only. It cannot make or revoke keys. Its text is shown once, when it is made.",
+    "loading": "Reading the API keys…",
+    "loadError": "The API keys could not be read.",
+    "none": "No API key yet.",
+    "created_absolute": "Made on <date/>",
+    "created_relative": "Made <date/>",
+    "used_absolute": "last used on <date/>",
+    "used_relative": "last used <date/>",
+    "neverUsed": "never used",
+    "readOnlyBadge": "read only",
+    "name": "Name of the API key",
+    "namePlaceholder": "My assistant",
+    "make": "Make an API key",
+    "made": "The API key {{name}} is made.",
+    "shownOnce": "The key {{name}} is shown only now: copy it, the tool keeps no copy of it. Closing this box hides it for good.",
+    "copy": "Copy the API key",
+    "revoke": "Revoke the API key {{name}}",
+    "revoked": "The API key {{name}} is revoked.",
+    "revokeFailed": "The API key could not be revoked: {{reason}}",
+    "failed": "The API key could not be made: {{reason}}",
+    "access": "What the key may do",
+    "accessWrite": "Read and write",
+    "accessRead": "Read only",
+    "keyText": "Text of the API key"
+  },
+  "github": {
+    "title": "GitHub",
+    "hint": "Sign in with your GitHub account. Only a GitHub account you link here, or join with from an invitation, can sign in.",
+    "loading": "Reading the GitHub account…",
+    "loadError": "The linked GitHub account could not be read.",
+    "linked": "Linked to {{login}}",
+    "notLinked": "No GitHub account is linked.",
+    "link": "Link GitHub",
+    "relink": "Link another GitHub account",
+    "unlink": "Unlink GitHub",
+    "unlinked": "GitHub is unlinked.",
+    "unlinkFailed": "GitHub could not be unlinked: {{reason}}",
+    "results": {
+      "linked": "GitHub is linked.",
+      "taken": "This GitHub account is linked to another account.",
+      "refused": "GitHub did not complete. Try again.",
+      "disabled": "This account is disabled."
+    }
+  },
+  "desktop": {
+    "title": "Desktop application",
+    "download": "Download the desktop app",
+    "hint": "The same console in a window of its own. It is also where Local, your project on your computer, runs. The installers are not signed yet: your system warns the first time.",
+    "none": "No installer is published for this version yet. Try again once its build has finished.",
+    "releases": "All releases",
+    "systems": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    }
   }
 }

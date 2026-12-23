@@ -1,0 +1,411 @@
+import { z } from "zod";
+
+import { applicationTypeSchema } from "./projects";
+import { branchNameSchema } from "./repository";
+import { say } from "./say";
+
+// The extensions of an instance (ADR 0036), as the API and the console share them: each imported
+// from a folder of a public GitHub repository. The tool ships none.
+
+/**
+ * A public GitHub repository, as `owner/name`: also taken as its address, with or without
+ * `https://`, `www.` or `.git`.
+ */
+export const githubRepositorySchema = z
+  .string()
+  .trim()
+  .transform((text) =>
+    text
+      .replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "")
+      .replace(/\.git$/i, "")
+      .replace(/\/+$/, ""),
+  )
+  .pipe(
+    z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/, {
+      error: () => say("extension.repository"),
+    }),
+  );
+
+/** A folder of a repository, relative, `""` for its root. */
+const repositoryFolder = z
+  .string()
+  .trim()
+  .max(200)
+  .transform((text) => text.replace(/^\/+|\/+$/g, ""))
+  .refine((path) => !path.split("/").includes(".."), { error: () => say("extension.folder") });
+
+/** A tag or a branch, as git names them. */
+const gitRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^[A-Za-z0-9._/-]+$/, { error: () => say("extension.ref") });
+
+/** Where an installed extension came from: a folder of a GitHub repository, at a commit. */
+export const extensionSourceSchema = z.object({
+  repository: z.string(),
+  folder: z.string(),
+  ref: z.string(),
+  commit: z.string(),
+  installedAt: z.iso.datetime({ offset: true }),
+});
+
+/**
+ * Who stands behind an extension: the tool's own (from the official repositories), or anyone's. A marketplace will add certified ones.
+ */
+export const EXTENSION_TIERS = ["official", "community"] as const;
+
+/** The kinds of extension (ADR 0051): a kind of application, or a module added to applications. */
+export const EXTENSION_KINDS = ["app-kind", "module"] as const;
+
+/** Why an extension of a repository cannot be installed, as the console says it. */
+export const EXTENSION_REFUSALS = [
+  "invalid_extension",
+  "built_in",
+  "id_taken",
+  "kind_taken",
+  "tool_too_old",
+] as const;
+
+/** An application of a project whose kind an extension brings. */
+export const extensionUseSchema = z.object({
+  projectId: z.string(),
+  projectSlug: z.string(),
+  projectName: z.string(),
+  applicationId: z.string(),
+  applicationName: z.string(),
+  /** Its folder in `apps/`. */
+  folder: z.string(),
+});
+
+export const extensionItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.string(),
+  description: z.string().nullable(),
+  type: z.enum(EXTENSION_KINDS),
+  tier: z.enum(EXTENSION_TIERS),
+  source: extensionSourceSchema,
+  /** What the kind it brings is: null for a module, which brings none. */
+  family: applicationTypeSchema.nullable(),
+  language: z.string().nullable(),
+  /** The kinds of application a module is added to (ADR 0051): none for a kind. */
+  targets: z.array(z.string()),
+  /** The booleans and choices that pick the plan of a module (ADR 0051), asked as it is added. */
+  planSettings: z.array(
+    z.object({
+      name: z.string(),
+      /** The options of a choice; none for a boolean. */
+      options: z.array(z.string()),
+      default: z.union([z.boolean(), z.string()]),
+      /** Its label in English and French, when the extension gives one. */
+      label: z.object({ en: z.string(), fr: z.string() }).nullable(),
+    }),
+  ),
+  /** « Nouvelle application » can make an application of it. */
+  model: z.boolean(),
+  /** The tools its applications need, downloaded on first need. */
+  tools: z.array(z.object({ name: z.string(), version: z.string() })),
+  uses: z.array(extensionUseSchema),
+});
+export type ExtensionItem = z.infer<typeof extensionItemSchema>;
+
+export const extensionsSchema = z.object({
+  extensions: z.array(extensionItemSchema),
+  /** The projects whose applications were not read (no executor answering): their uses are not told. */
+  unread: z.number().int(),
+});
+
+/** Where an extension is imported from. Without `ref`, its latest tag, or its default branch. */
+export const extensionSourceQuerySchema = z.object({
+  repository: githubRepositorySchema,
+  ref: gitRef.optional(),
+});
+
+/** What a repository offers at a ref: each folder with an `extension.json`. */
+export const extensionSourcesSchema = z.object({
+  repository: z.string(),
+  defaultBranch: z.string(),
+  /** Its tags, the latest first. */
+  tags: z.array(z.string()),
+  ref: z.string(),
+  commit: z.string(),
+  extensions: z.array(
+    z.object({
+      folder: z.string(),
+      id: z.string().nullable(),
+      name: z.string().nullable(),
+      version: z.string().nullable(),
+      description: z.string().nullable(),
+      tools: z.array(z.object({ name: z.string(), version: z.string() })),
+      /**
+       * Why it cannot be installed: it does not parse, its id is a kind of the tool's own, or an
+       * extension of that id comes from another repository.
+       */
+      problem: z.enum(EXTENSION_REFUSALS).nullable(),
+      /** The version installed of the same extension, from this repository. */
+      installed: z.string().nullable(),
+      /**
+       * When this tool is too old for it: the newest earlier tag whose version it accepts, to
+       * install instead, if there is one among the recent tags.
+       */
+      compatible: z.object({ ref: z.string(), version: z.string() }).nullable(),
+    }),
+  ),
+});
+
+export const installExtensionSchema = z.object({
+  repository: githubRepositorySchema,
+  folder: repositoryFolder,
+  ref: gitRef,
+});
+export type InstallExtension = z.infer<typeof installExtensionSchema>;
+
+// ----- The marketplace (ADR 0051) -----
+
+/** A version of an extension as the registry lists it, pinned to the commit of its release. */
+export const marketplaceVersionSchema = z.object({
+  version: z.string(),
+  tag: z.string(),
+  commit: z.string(),
+  published: z.string().nullable(),
+  /** Taken back by the registry: still listed, never offered. */
+  revoked: z.boolean(),
+  /** Checked by hand by the maintainers of the registry. */
+  verified: z.boolean(),
+  targets: z.array(z.string()),
+  permissions: z.record(z.string(), z.array(z.string())),
+  engines: z.record(z.string(), z.string()),
+  docs: z.object({
+    icon: z.string().nullable(),
+    banner: z.string().nullable(),
+    screenshots: z.array(z.string()),
+    readme: z.string().nullable(),
+    changelog: z.string().nullable(),
+    /** The README in other languages, by their code. */
+    locales: z.record(z.string(), z.string()),
+  }),
+});
+
+export const MARKETPLACE_BADGES = ["official", "verified"] as const;
+
+export const marketplaceItemSchema = z.object({
+  /** `owner/name`. */
+  id: z.string(),
+  /** Its id in the instance, once installed. */
+  key: z.string(),
+  kind: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  author: z.string().nullable(),
+  categories: z.array(z.string()),
+  license: z.string().nullable(),
+  homepage: z.string().nullable(),
+  repository: z.string(),
+  path: z.string(),
+  icon: z.string().nullable(),
+  badges: z.array(z.enum(MARKETPLACE_BADGES)),
+  /** Not counted yet. */
+  installs: z.number().nullable(),
+  /** The newest version not revoked. */
+  latest: z.string(),
+  /** The newest version not revoked that this tool accepts: the one offered. */
+  offered: z.string().nullable(),
+  versions: z.array(marketplaceVersionSchema),
+  /** The version installed in the instance from this listing, if any. */
+  installed: z.string().nullable(),
+});
+export type MarketplaceItem = z.infer<typeof marketplaceItemSchema>;
+
+export const marketplaceSchema = z.object({
+  extensions: z.array(marketplaceItemSchema),
+  /** When the registry was read. */
+  fetchedAt: z.string(),
+  /** The registry did not answer: this is the last list it gave. */
+  stale: z.boolean(),
+});
+
+export const marketplaceDocsQuerySchema = z.object({
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
+});
+
+/** The README of a version, in the language asked when it has it, and its changelog. */
+export const marketplaceDocsSchema = z.object({
+  readme: z.string().nullable(),
+  /** The language of the README given. */
+  language: z.string().nullable(),
+  changelog: z.string().nullable(),
+});
+
+// ----- The modules of a project (ADR 0051) -----
+
+/** Adding a module to applications of a project, from a branch, with its settings. */
+export const addExtensionSchema = z.object({
+  branch: branchNameSchema,
+  /** The folders in `apps/` of the applications it is added to. */
+  apps: z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/))
+    .min(1)
+    .max(20),
+  /** The booleans and choices that pick its plan; a setting left out takes its default. */
+  settings: z.record(z.string(), z.union([z.boolean(), z.string()])).default({}),
+  /**
+   * What is renamed of its tables, by the name the module gives them: the name in the database, and
+   * the name of columns by their key in the code. Taken on a first add; an update keeps what the project has.
+   */
+  tables: z
+    .record(
+      z.string().max(100),
+      z.object({
+        name: z.string().max(100).optional(),
+        columns: z.record(z.string().max(100), z.string().max(100)).optional(),
+      }),
+    )
+    .optional(),
+});
+export type AddExtension = z.infer<typeof addExtensionSchema>;
+
+/** What adding a module would write, before anything is: what the console shows. */
+export const extensionPreviewSchema = z.object({
+  /** The key of the plan the settings pick. */
+  plan: z.string(),
+  settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
+  /** The version on the branch, for an update; null when the module is not there yet. */
+  installed: z.string().nullable(),
+  /**
+   * The files both the person and the new version changed on the same lines: written with
+   * conflict markers, to solve in the editor before the branch is merged.
+   */
+  conflicts: z.array(z.string()),
+  files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
+  tables: z.array(z.string()),
+  /** The same tables with their columns, for the person to rename: the name the module gives, and the current one. */
+  renamable: z.array(
+    z.object({
+      original: z.string(),
+      name: z.string(),
+      columns: z.array(z.object({ key: z.string(), name: z.string() })),
+    }),
+  ),
+  routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
+  providers: z.array(z.object({ kind: z.string(), name: z.string() })),
+  /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */
+  hooks: z.array(
+    z.object({
+      at: z.string(),
+      /** The names of the extensions that run there before it, and after it. */
+      before: z.array(z.string()),
+      after: z.array(z.string()),
+    }),
+  ),
+  dependencies: z.array(z.string()),
+  /** Why it cannot be added as asked: nothing would be written. */
+  problems: z.array(z.string()),
+  /** What to know, which does not stop it. */
+  warnings: z.array(z.string()),
+});
+export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
+
+/** Removing a module from a project (ADR 0051), from a branch: its tables kept unless asked. */
+export const removeProjectExtensionSchema = z
+  .object({
+    branch: branchNameSchema,
+    /** Its tables go too, with their rows, at the next migration. */
+    deleteTables: z.boolean().default(false),
+    /** The slug of the module typed again: needed to delete its tables. */
+    confirm: z.string().max(100).optional(),
+  })
+  .refine((body) => !body.deleteTables || body.confirm !== undefined, {
+    message: "Type the name of the module to delete its tables",
+    path: ["confirm"],
+  });
+export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema>;
+
+/** What removing a module would write. */
+export const extensionRemovalSchema = z.object({
+  files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
+  tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
+  problems: z.array(z.string()),
+  warnings: z.array(z.string()),
+});
+export type ExtensionRemoval = z.infer<typeof extensionRemovalSchema>;
+
+/** The branch that holds a module added, to merge from the editor. */
+export const addedExtensionSchema = z.object({ branch: z.string(), commit: z.string() });
+
+/** What the person changes on a route of a module (ADR 0051): kept apart from its files. */
+export const routeOverrideSchema = z.object({
+  path: z
+    .string()
+    .regex(/^\/[A-Za-z0-9/:_.-]*$/)
+    .max(200)
+    .optional(),
+  access: z
+    .union([
+      z.enum(["public", "key", "user"]),
+      z.object({
+        role: z
+          .string()
+          .regex(/^[a-z][a-z0-9_-]*$/)
+          .max(40),
+      }),
+    ])
+    .optional(),
+  /** Its own limit; null for none. */
+  rateLimit: z
+    .object({
+      requests: z.int().min(1).max(100_000),
+      seconds: z.int().min(1).max(86_400),
+    })
+    .nullable()
+    .optional(),
+});
+
+/** The overrides of the routes of a module on a branch, by `METHOD /path` as it says them. */
+export const setRouteOverridesSchema = z.object({
+  branch: branchNameSchema,
+  overrides: z.record(z.string().max(220), routeOverrideSchema),
+});
+export type SetRouteOverrides = z.infer<typeof setRouteOverridesSchema>;
+
+/** The modules of a branch of a project, as its lock file says. */
+export const projectExtensionsSchema = z.object({
+  branch: z.string(),
+  extensions: z.array(
+    z.object({
+      slug: z.string(),
+      id: z.string(),
+      version: z.string(),
+      apps: z.array(z.string()),
+      settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
+      tables: z.array(z.string()),
+      routes: z.array(z.object({ method: z.string(), path: z.string() })),
+      /** What it answers for in the application: `auth`, who is signed in. */
+      providers: z.array(z.object({ kind: z.string(), name: z.string() })),
+      /** What the person changed on its routes, by `METHOD /path`. */
+      overrides: z.record(z.string(), routeOverrideSchema),
+    }),
+  ),
+});
+export type ProjectExtensions = z.infer<typeof projectExtensionsSchema>;
+
+/** The official repository under the name it had, which the sources written before still hold. */
+const OLD_REPOSITORIES: Record<string, string> = {
+  "neithly-com/nocode-platform-extensions": "neithly-com/neithly-studio-extensions",
+};
+
+/** The name a repository has today, when it is one the official repository had. */
+export function currentRepository(repository: string): string {
+  return OLD_REPOSITORIES[repository.toLowerCase()] ?? repository;
+}
+
+/** Whether two `owner/name` are one repository: GitHub ignores their case, and follows a rename. */
+export function sameRepository(left: string, right: string): boolean {
+  return currentRepository(left).toLowerCase() === currentRepository(right).toLowerCase();
+}

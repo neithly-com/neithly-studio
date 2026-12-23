@@ -1,19 +1,21 @@
 import { randomUUID } from "node:crypto";
 
-import type { MigrationHint, MigrationQuestion } from "#src/migration-hints";
-import type { MigrationWarning } from "#src/migration-warnings";
+import type { MigrationHint, MigrationQuestion } from "#src/migrations/migration-hints";
+import type { MigrationWarning } from "#src/migrations/migration-warnings";
 
 /**
  * What a job does, step after step. The checks: the folder of the branch, its install, its
- * checks. A deploy of Dev: the same folder and install, the build, the database and Valkey of
+ * checks. The tests: the same folder and install, then the tests of the project. A deploy of Dev: the same folder and install, the build, the database and Valkey of
  * the project, its migrations, then the start of its applications. The migrations: the same folder
  * and install, drizzle-kit, then a commit of what it wrote. The lockfile: the folder, the versions
- * pnpm resolves, then a commit of `pnpm-lock.yaml`.
+ * pnpm resolves, then a commit of `pnpm-lock.yaml`. The install: the folder and its install, nothing
+ * else, which the editor starts for a branch that has none, so that TypeScript can read it.
  */
 export type StepName =
   | "checkout"
   | "install"
   | "checks"
+  | "tests"
   | "build"
   | "database"
   | "migrate"
@@ -22,13 +24,15 @@ export type StepName =
   | "lock"
   | "commit";
 
-export type JobKind = "checks" | "dev" | "migrations" | "lockfile";
+export type JobKind = "checks" | "tests" | "dev" | "migrations" | "lockfile" | "install";
 
 const STEPS: Record<JobKind, StepName[]> = {
   checks: ["checkout", "install", "checks"],
+  tests: ["checkout", "install", "tests"],
   dev: ["checkout", "install", "build", "database", "migrate", "start"],
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
+  install: ["checkout", "install"],
 };
 
 export interface JobStep {
@@ -114,7 +118,8 @@ export function holdDeploy(job: Job, commit: string, at = new Date().toISOString
 }
 
 /**
- * The jobs of each project, in memory: a restart forgets them, and the next commit runs one. The
+ * The jobs of each project, in memory: a restart forgets them, and the next commit runs one, but
+ * for the deploy of Dev it interrupted, made again (`DevConfig.owed`). The
  * last migration of a branch that could not be written outlives the jobs after it: Dev is held
  * while it is so (test of 2026-12-15, M4). So does the deploy it holds, until the next one: without
  * it, nothing says that Dev waits (test of 2026-12-16, N5).

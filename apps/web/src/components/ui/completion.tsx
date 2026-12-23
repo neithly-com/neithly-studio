@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 
-import { COMPLETION_ICONS, COMPLETION_NAMES, type CompletionKind } from "#src/lib/completion-items";
+import { Tooltip } from "#src/components/ui/tooltip";
+import {
+  COMPLETION_ICONS,
+  COMPLETION_NAMES,
+  type CompletionKind,
+} from "#src/lib/editor/completion-items";
 import { cn } from "#src/lib/utils";
 
 // What a list of propositions shows outside an editor of code, as the editor's own list does
@@ -14,13 +19,14 @@ export function KindChip({ kind }: { kind: CompletionKind }) {
   const { letter, color } = COMPLETION_ICONS[kind];
   const name = COMPLETION_NAMES[kind];
   return (
-    <span
-      title={name}
-      aria-hidden
-      data-letter={letter}
-      style={{ color, backgroundColor: `color-mix(in oklch, ${color} 16%, transparent)` }}
-      className="inline-flex size-[1.35em] shrink-0 items-center justify-center rounded-[4px] font-sans text-[0.75em] leading-none font-bold after:content-[attr(data-letter)]"
-    />
+    <Tooltip content={name}>
+      <span
+        aria-hidden
+        data-letter={letter}
+        style={{ color, backgroundColor: `color-mix(in oklch, ${color} 16%, transparent)` }}
+        className="inline-flex size-[1.35em] shrink-0 items-center justify-center rounded-[4px] font-sans text-[0.75em] leading-none font-bold after:content-[attr(data-letter)]"
+      />
+    </Tooltip>
   );
 }
 

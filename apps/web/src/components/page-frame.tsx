@@ -4,19 +4,23 @@ import { cn } from "#src/lib/utils";
 
 /**
  * How wide a page is beside the sidebar: a column centred in it, `wide` for every page of the
- * console (the projects, a project, an environment, its runs, a run), `narrow` for a page of text
- * (the settings, a page not found, an error). A wide screen leaves room on each side of the
- * column, and from one page of the console to the next, nothing moves sideways.
+ * console (the projects, a project, an environment, its runs, a run), `form` for every other one:
+ * the settings, the preferences, the account, a page of text, a page not found, an error. They
+ * share one width, and the tabs of a wide page that hold a form take it too (`pageColumn.form`,
+ * or `formContent` for a tab already inside the gutter of its page), so that a form is never stuck to the left of the page. A wide screen leaves room on each side
+ * of the column, and from one page of the console to the next, nothing moves sideways.
  */
-export type PageWidth = "wide" | "form" | "narrow";
+export type PageWidth = "wide" | "form";
 
 /** The classes of each width: the body of a page, and what lines up with it. */
 export const pageColumn: Record<PageWidth, string> = {
   wide: "mx-auto w-full max-w-[100rem]",
   /** A guided page: a column of 720 px, its fields one under the other. */
   form: "mx-auto w-full max-w-[45rem]",
-  narrow: "mx-auto w-full max-w-3xl",
 };
+
+/** The content of a `form` page, its column without the two 24 px gutters of its body. */
+export const formContent = "mx-auto w-full max-w-[42rem]";
 
 /**
  * The body of every page, under its header: the same gutter on every page (16 px on a phone, 24 px

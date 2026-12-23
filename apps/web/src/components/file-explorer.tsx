@@ -45,10 +45,10 @@ import {
   Trash2,
   Workflow,
   Wrench,
-  X,
   Zap,
 } from "lucide-react";
 import {
+  type DragEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -66,17 +66,19 @@ import type { DeletionPlan } from "#src/components/deletion-plan";
 import { MoveFileDialog } from "#src/components/move-file-dialog";
 import { sourceOf } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { Button } from "#src/components/ui/button";
-import { IconButton } from "#src/components/ui/icon-button";
+import { CutText } from "#src/components/ui/cut-text";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { copyAndAnnounce } from "#src/lib/clipboard";
-import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/files";
+import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/editor/files";
 import { usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
+import { useToast } from "#src/lib/toasts";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
+import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 type TreeEntry = RepositoryTree["entries"][number];
@@ -350,6 +352,7 @@ function MenuItem({
   label,
   shortcut,
   disabled = false,
+  describedBy,
   onClick,
 }: {
   icon: ReactNode;
@@ -357,12 +360,15 @@ function MenuItem({
   /** The key that does it in the tree, shown beside it, not in its name. */
   shortcut?: string;
   disabled?: boolean;
+  /** The id of what says why it is disabled. */
+  describedBy?: string | undefined;
   onClick: () => void;
 }) {
   return (
     <ContextMenu.Item
       className={ITEM}
       disabled={disabled}
+      aria-describedby={disabled ? describedBy : undefined}
       aria-keyshortcuts={shortcut}
       onClick={onClick}
     >
@@ -436,7 +442,6 @@ export function FileExplorer({
   selected,
   marks,
   errors,
-  elementPaths,
   expanded,
   readOnly = false,
   newFile,
@@ -465,11 +470,6 @@ export function FileExplorer({
   marks: ReadonlyMap<string, DraftMark>;
   /** The errors TypeScript found in each file opened, by path: a file with none is not in it. */
   errors?: ReadonlyMap<string, number> | undefined;
-  /**
-   * « Éléments seulement » (ADR 0019): the files of the elements, by path. Given, the tree shows
-   * them and the folders that hold one; what is open or has a draft stays.
-   */
-  elementPaths?: ReadonlySet<string> | undefined;
   expanded: ReadonlySet<string>;
   /** Nothing is created on the branch: it is protected, or its drafts are not read yet. */
   readOnly?: boolean;
@@ -498,7 +498,7 @@ export function FileExplorer({
    * Deletes a file, by its path, with what its deletion takes out of the files that listed it:
    * settles once it is deleted, or is refused.
    */
-  onDeleteFile?: (path: string, plan: DeletionPlan) => Promise<void>;
+  onDeleteFile?: (files: string[], plan: DeletionPlan) => Promise<void>;
   /**
    * Moves a file, from its path to another: settles once it is moved, with the imports it named
    * again, or is refused.
@@ -514,10 +514,6 @@ export function FileExplorer({
       (held) => held !== undefined && (held === path || held.startsWith(`${path}/`)),
     );
   const folders = ["", ...expanded];
-  const holdsElement = (entry: TreeEntry) =>
-    entry.type === "folder"
-      ? [...elementPaths!].some((path) => path.startsWith(`${entry.path}/`))
-      : elementPaths!.has(entry.path);
   const queries = useQueries({
     queries: folders.map((path) =>
       getReadRepositoryTreeQueryOptions(
@@ -588,10 +584,7 @@ export function FileExplorer({
               a.name.localeCompare(b.name),
           );
     const entries = all.filter(
-      (entry) =>
-        kept(entry.path) ||
-        ((secondaryFiles !== "hidden" || !isSecondary(entry.path)) &&
-          (elementPaths === undefined || holdsElement(entry))),
+      (entry) => kept(entry.path) || secondaryFiles !== "hidden" || !isSecondary(entry.path),
     );
     // The field of a new file, first in its folder; a hidden file keeps its name all the same.
     if (naming && namingIn === folder) {
@@ -659,18 +652,24 @@ export function FileExplorer({
   // package of the database, it had no place there (test of 2026-12-13, J41). A table goes in
   // that package from anywhere.
   const inSource = sourceOf(menuFolder) !== undefined;
-  // A file to delete, once « Supprimer » asked, with its draft as it was then: kept while its
-  // dialog closes, when the draft deleted or given up would change what the dialog says.
+  // A table is declared in the code: drizzle-kit writes the folders of the migrations.
+  const inMigrations = /(^|\/)migrations(\/|$)/.test(menuFolder);
+  // A reader is offered what reads alone; on a protected branch, the rest stays, greyed.
+  const canWrite = useCanWrite();
+  // What to delete, once « Supprimer » asked, with the drafts as they were then: kept while its
+  // dialog closes, when those deleted or given up would change what the dialog says.
   const [deleting, setDeleting] = useState<{
     path: string;
-    kind: DraftMark["kind"] | undefined;
+    folder: boolean;
+    drafts: ReadonlyMap<string, DraftMark>;
     open: boolean;
   }>();
-  // What the menu can delete: a file, not one a tool writes, nor one deleted already.
+  // What the menu can delete: a folder, or a file, not one a tool writes, nor one deleted already.
   const deletable =
-    menuOn?.type === "file" &&
-    readOnlyReason(menuOn.path) === undefined &&
-    marks.get(menuOn.path)?.kind !== "deleted";
+    menuOn?.type === "folder" ||
+    (menuOn?.type === "file" &&
+      readOnlyReason(menuOn.path) === undefined &&
+      marks.get(menuOn.path)?.kind !== "deleted");
   // The folder the menu opened on, read when it is not open yet: as one, the same request. A
   // closed folder that had its module was offered « En faire un module… » (test of 2026-12-13,
   // J27); a folder only drafts make is not on the branch (404), its drafts are all it holds.
@@ -710,6 +709,20 @@ export function FileExplorer({
     entry?.type === "file" &&
     readOnlyReason(entry.path) === undefined &&
     marks.get(entry.path)?.kind !== "deleted";
+  // Why the entry is not renamed, moved or deleted: greyed without a word, they left one to guess
+  // (test of 2026-12-15). On a branch that takes no drafts, the editor says it above.
+  const whyId = useId();
+  const why =
+    readOnly || menuOn === undefined
+      ? undefined
+      : menuOn.type === "folder"
+        ? t("explorer.whyFolder")
+        : menuOn.type === "file" && marks.get(menuOn.path)?.kind === "deleted"
+          ? t("explorer.whyDeleted")
+          : menuOn.type === "file"
+            ? readOnlyReason(menuOn.path)
+            : undefined;
+  const describedBy = why === undefined ? undefined : whyId;
   // A file to move, once « Déplacer vers… » asked: kept while its dialog closes.
   const [moving, setMoving] = useState<{ path: string; open: boolean }>();
   // Where the file of the dialog went: its row takes the focus as the dialog closes, which may be
@@ -717,9 +730,32 @@ export function FileExplorer({
   const movedTo = useRef<string>(undefined);
   // The file dragged from its row, and the folder it would go to, the root being "".
   const [dragging, setDragging] = useState<string>();
+  // One press at a time in the tree: its start says whether the drag of its row may begin.
+  const press = usePressToDrag();
   const [dropOn, setDropOn] = useState<string>();
   const [notice, setNotice] = useState<MoveNotice>();
   const shownNotice = notice?.branch === branch ? notice : undefined;
+  // A move said as a toast, with « Annuler », closed by hand or by time (#471).
+  useToast(
+    "file-move",
+    shownNotice && {
+      text:
+        "failed" in shownNotice
+          ? shownNotice.failed
+          : movedSentence(shownNotice.from, shownNotice.to) +
+            (shownNotice.outcome ? importsSentence(shownNotice.outcome) : ""),
+      tone: "failed" in shownNotice ? "error" : "info",
+      ...(!("failed" in shownNotice) && {
+        action: {
+          label: shownNotice.undoing ? t("explorer.undoing") : t("explorer.undo"),
+          disabled: shownNotice.undoing,
+          onClick: () => void undoMove(shownNotice),
+        },
+      }),
+      closeLabel: t("explorer.closeNotice"),
+      onClose: () => setNotice(undefined),
+    },
+  );
   // What an item of the menu opened, which takes the focus once it closes.
   const opened = useRef<"field" | "dialog">(undefined);
   const field = useRef<HTMLInputElement>(null);
@@ -804,6 +840,19 @@ export function FileExplorer({
       entry === undefined ? "" : entry.type === "folder" ? entry.path : folderOf(entry.path);
     return folder === folderOf(dragging) ? undefined : folder;
   };
+  /**
+   * A file of the tree dragged over it: a folder takes it, a file's folder, or the root. On
+   * `dragenter` too: a browser refuses a drop when the event just before it was not cancelled, and
+   * that is a `dragenter` each time the pointer comes on another row, or the tree moves one under
+   * it.
+   */
+  const take = (event: DragEvent) => {
+    const folder = dropFolder(event.target);
+    setDropOn(folder);
+    if (folder === undefined) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = entries.findIndex((row) => row.entry.path === current);
@@ -862,14 +911,8 @@ export function FileExplorer({
       role="tree"
       aria-label={t("explorer.filesOf", { branch })}
       onKeyDown={onKeyDown}
-      // A file of the tree dragged over it: a folder takes it, a file's folder, or the root.
-      onDragOver={(event) => {
-        const folder = dropFolder(event.target);
-        setDropOn(folder);
-        if (folder === undefined) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-      }}
+      onDragEnter={take}
+      onDragOver={take}
       onDragLeave={(event) => {
         if (!(event.relatedTarget instanceof Node && tree.current?.contains(event.relatedTarget))) {
           setDropOn(undefined);
@@ -953,8 +996,10 @@ export function FileExplorer({
         const secondary = secondaryFiles !== "normal" && isSecondary(entry.path);
         const draggable = movable(entry);
         return (
-          <div
+          <CutText
+            as="div"
             key={entry.path}
+            title={submodule ? t("explorer.submodule") : entry.path}
             role="treeitem"
             data-path={entry.path}
             aria-level={row.level}
@@ -977,12 +1022,13 @@ export function FileExplorer({
             // Greyed, it says so to a screen reader too, apart from its name.
             aria-description={secondary ? t("explorer.secondary") : undefined}
             tabIndex={entry.path === current ? 0 : -1}
-            title={submodule ? t("explorer.submodule") : entry.path}
             style={indent}
             draggable={draggable || undefined}
+            onPointerDown={draggable ? press.onPointerDown : undefined}
             onDragStart={
               draggable
                 ? (event) => {
+                    if (!press.allows(event)) return;
                     event.dataTransfer.effectAllowed = "move";
                     event.dataTransfer.setData("text/plain", entry.path);
                     setDragging(entry.path);
@@ -1047,7 +1093,7 @@ export function FileExplorer({
                 {mark.attention && "!"}
               </span>
             )}
-          </div>
+          </CutText>
         );
       })}
     </div>
@@ -1080,7 +1126,7 @@ export function FileExplorer({
                 return true;
               }}
             >
-              {inSource && (
+              {canWrite && inSource && (
                 <>
                   <MenuItem
                     icon={<Workflow aria-hidden />}
@@ -1111,68 +1157,76 @@ export function FileExplorer({
                   />
                 </>
               )}
-              <MenuItem
-                icon={<Table aria-hidden />}
-                label={t("explorer.newTable")}
-                disabled={readOnly || !onNewTable}
-                onClick={() => {
-                  opened.current = "dialog";
-                  onNewTable?.(menuFolder);
-                }}
-              />
-              <MenuItem
-                icon={<FilePlus aria-hidden />}
-                label={t("create.file")}
-                disabled={readOnly || !onCreateFile}
-                onClick={() => {
-                  opened.current = "field";
-                  startNaming(menuFolder);
-                }}
-              />
-              <MenuItem
-                icon={<FolderPlus aria-hidden />}
-                label={t("explorer.newFolder")}
-                disabled={readOnly || !onCreateFolder}
-                onClick={() => {
-                  opened.current = "field";
-                  startNaming(menuFolder, "folder");
-                }}
-              />
-              {!isModule && (
+              {canWrite && !inMigrations && (
                 <MenuItem
-                  icon={<Blocks aria-hidden />}
-                  label={t("explorer.makeModule")}
-                  disabled={!modulable}
+                  icon={<Table aria-hidden />}
+                  label={t("explorer.newTable")}
+                  disabled={readOnly || !onNewTable}
                   onClick={() => {
-                    if (menuOn?.type !== "folder") return;
                     opened.current = "dialog";
-                    onMakeModule?.(menuOn.path);
+                    onNewTable?.(menuFolder);
                   }}
                 />
               )}
-              <Separator className="my-1" />
-              <MenuItem
-                icon={<PencilLine aria-hidden />}
-                label={t("explorer.rename")}
-                shortcut="F2"
-                disabled={!movable(menuOn)}
-                onClick={() => {
-                  if (!menuOn) return;
-                  opened.current = "field";
-                  startRenaming(menuOn.path);
-                }}
-              />
-              <MenuItem
-                icon={<FolderInput aria-hidden />}
-                label={t("move.to")}
-                disabled={!movable(menuOn)}
-                onClick={() => {
-                  if (!menuOn) return;
-                  opened.current = "dialog";
-                  movedTo.current = undefined;
-                  setMoving({ path: menuOn.path, open: true });
-                }}
-              />
+              {canWrite && (
+                <>
+                  <MenuItem
+                    icon={<FilePlus aria-hidden />}
+                    label={t("explorer.newFile")}
+                    disabled={readOnly || !onCreateFile}
+                    onClick={() => {
+                      opened.current = "field";
+                      startNaming(menuFolder);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<FolderPlus aria-hidden />}
+                    label={t("explorer.newFolder")}
+                    disabled={readOnly || !onCreateFolder}
+                    onClick={() => {
+                      opened.current = "field";
+                      startNaming(menuFolder, "folder");
+                    }}
+                  />
+                  {!isModule && (
+                    <MenuItem
+                      icon={<Blocks aria-hidden />}
+                      label={t("explorer.makeModule")}
+                      disabled={!modulable}
+                      onClick={() => {
+                        if (menuOn?.type !== "folder") return;
+                        opened.current = "dialog";
+                        onMakeModule?.(menuOn.path);
+                      }}
+                    />
+                  )}
+                  <Separator className="my-1" />
+                  <MenuItem
+                    icon={<PencilLine aria-hidden />}
+                    label={t("explorer.rename")}
+                    shortcut="F2"
+                    disabled={!movable(menuOn)}
+                    describedBy={describedBy}
+                    onClick={() => {
+                      if (!menuOn) return;
+                      opened.current = "field";
+                      startRenaming(menuOn.path);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<FolderInput aria-hidden />}
+                    label={t("move.to")}
+                    disabled={!movable(menuOn)}
+                    describedBy={describedBy}
+                    onClick={() => {
+                      if (!menuOn) return;
+                      opened.current = "dialog";
+                      movedTo.current = undefined;
+                      setMoving({ path: menuOn.path, open: true });
+                    }}
+                  />
+                </>
+              )}
               <MenuItem
                 icon={<Copy aria-hidden />}
                 label={t("explorer.copyPath")}
@@ -1181,21 +1235,32 @@ export function FileExplorer({
                   if (menuOn) void copyAndAnnounce(menuOn.path, t("explorer.pathCopied"));
                 }}
               />
-              <Separator className="my-1" />
-              <MenuItem
-                icon={<Trash2 aria-hidden />}
-                label={t("explorer.delete")}
-                disabled={readOnly || !onDeleteFile || !deletable}
-                onClick={() => {
-                  if (!menuOn) return;
-                  opened.current = "dialog";
-                  setDeleting({
-                    path: menuOn.path,
-                    kind: marks.get(menuOn.path)?.kind,
-                    open: true,
-                  });
-                }}
-              />
+              {canWrite && (
+                <>
+                  <Separator className="my-1" />
+                  <MenuItem
+                    icon={<Trash2 aria-hidden />}
+                    label={t("explorer.delete")}
+                    disabled={readOnly || !onDeleteFile || !deletable}
+                    describedBy={describedBy}
+                    onClick={() => {
+                      if (!menuOn) return;
+                      opened.current = "dialog";
+                      setDeleting({
+                        path: menuOn.path,
+                        folder: menuOn.type === "folder",
+                        drafts: marks,
+                        open: true,
+                      });
+                    }}
+                  />
+                </>
+              )}
+              {why !== undefined && (
+                <p id={whyId} className="max-w-60 px-2 py-1 text-xs text-muted-foreground">
+                  {why}
+                </p>
+              )}
             </ContextMenu.Popup>
           </ContextMenu.Positioner>
         </ContextMenu.Portal>
@@ -1206,8 +1271,9 @@ export function FileExplorer({
           environments={environments}
           applications={applications}
           path={deleting.path}
+          folder={deleting.folder}
           branch={branch}
-          kind={deleting.kind}
+          drafts={deleting.drafts}
           open={deleting.open}
           onOpenChange={(open) => setDeleting({ ...deleting, open })}
           onDelete={onDeleteFile}
@@ -1248,38 +1314,6 @@ export function FileExplorer({
             true
           }
         />
-      )}
-      {shownNotice && (
-        // Under the tree, kept in sight as it scrolls.
-        <div
-          role={"failed" in shownNotice ? "alert" : "status"}
-          className="sticky bottom-0 z-10 mx-2 mb-2 flex items-center gap-2 rounded-md border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-md"
-        >
-          <p
-            className={cn(
-              "min-w-0 flex-1 break-words",
-              "failed" in shownNotice && "text-destructive",
-            )}
-          >
-            {"failed" in shownNotice
-              ? shownNotice.failed
-              : movedSentence(shownNotice.from, shownNotice.to) +
-                (shownNotice.outcome ? importsSentence(shownNotice.outcome) : "")}
-          </p>
-          {!("failed" in shownNotice) && (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={shownNotice.undoing}
-              onClick={() => void undoMove(shownNotice)}
-            >
-              {shownNotice.undoing ? t("explorer.undoing") : t("explorer.undo")}
-            </Button>
-          )}
-          <IconButton label={t("explorer.closeNotice")} onClick={() => setNotice(undefined)}>
-            <X aria-hidden />
-          </IconButton>
-        </div>
       )}
     </>
   );

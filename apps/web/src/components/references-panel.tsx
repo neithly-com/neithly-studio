@@ -5,9 +5,10 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { getReadRepositoryFileQueryOptions } from "#src/api/generated/api";
 import { IconButton } from "#src/components/ui/icon-button";
+import { Tooltip } from "#src/components/ui/tooltip";
 import type { ReferenceList } from "#src/components/use-code-commands";
-import type { CodeLocation } from "#src/lib/code-locations";
-import { fileName } from "#src/lib/files";
+import type { CodeLocation } from "#src/lib/editor/code-locations";
+import { fileName } from "#src/lib/editor/files";
 
 /** The line of a text, from 0, its indent left out. */
 const lineOf = (text: string | null | undefined, line: number) =>
@@ -94,10 +95,12 @@ export function ReferencesPanel({
       <div className="min-h-0 overflow-auto pb-2">
         {files.map((file) => (
           <div key={file}>
-            <h3 className="px-4 pt-1 text-xs text-muted-foreground" title={file}>
-              <span className="font-medium text-foreground">{fileName(file)}</span>{" "}
-              <span className="font-mono">{file}</span>
-            </h3>
+            <Tooltip content={file}>
+              <h3 className="px-4 pt-1 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{fileName(file)}</span>{" "}
+                <span className="font-mono">{file}</span>
+              </h3>
+            </Tooltip>
             <ul>
               {list.items
                 .filter((item) => item.path === file)

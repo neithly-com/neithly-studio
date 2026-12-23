@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { encode, type Json } from "./codec";
 import type { EngineLogger } from "./engine";
-import { WorkflowError } from "./errors";
+import { WorkflowBusy } from "./errors";
 import type { WorkflowDefinition } from "./registry";
 import type { Store } from "./store";
 
@@ -180,6 +180,6 @@ export class RequestTurns {
   }
 }
 
-/** In French, as the client of the app reads it. */
+/** As the client of the app reads it. */
 const tooLong = () =>
-  new WorkflowError(409, "Another request is already running: try again in a moment.");
+  new WorkflowBusy(409, "Another request is already running: try again in a moment.");

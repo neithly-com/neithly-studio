@@ -36,6 +36,26 @@ branches before they merge it.
 its warnings are those of any request. The commit of the tool is the second parent: the next update
 starts from it.
 
+### What the tool adds between two updates
+
+A piece (ADR 0025) or an application is brought by the tool, but committed by the person, with
+their own changes: the last commit of the tool does not hold it. Read as the person's, each of
+these files conflicted as "added on both sides" as soon as they had changed it, a project just
+made included.
+
+The tool keeps what it adds, as it wrote it, in commits over its last one, under
+`refs/nocode/additions/<that commit>` of its copy of the repository; the base of the next update
+holds them. No branch reaches these commits, so the history of the project does not change. The ref
+is shared by the branches made from that commit, so the first text of a file is kept: a newer one
+would hide from an older branch what the tool changed in between.
+
+- **Not pushed to the host:** a repository linked again elsewhere, and what was added before this
+  was kept, ask about these files once, as before.
+- **Rejected: taking what the tool writes today as the base** of these files. No conflict, but what
+  the tool changed since it added them would never reach the project, without a word.
+- **Rejected: the first commit that holds the file.** It may carry the person's changes (a new
+  table and its database come together), which the merge would then take out.
+
 ### What both have changed
 
 A file changed by the project and by the tool in the same place is settled before opening the
@@ -57,7 +77,7 @@ tool, or write the text.
   changes a `package.json`, the executor makes it again on the branch of the update and commits it,
   before its checks.
 - **A migration** of the tables of the engine is written, as after any commit that changes a table.
-- **An application added after the last update** has no base of its own. It is deduced from an
+- **An application added after the last update, and not kept as above,** is deduced from an
   application that was there: two changes of the tool to the same lines may give a false conflict,
   settled like a real one.
 - **A squash at the host** loses the commit of the tool: the next update starts from the previous
@@ -65,6 +85,16 @@ tool, or write the text.
 - **The name of the monorepo** stays the one it received, even if the project was renamed.
 - The `generate` command and its three-way merge, by a definition in JSON, do not change: they serve
   the checks of the generator.
+
+### Read before merging (#580)
+
+The window of the update tells, before the branch is made, what the update touches, grouped by
+what the files are part of (the engine of the workflows, the admin API, the migrations of the
+tables of the engine, the configuration, the rest), since when the project has not had the tool's
+code (the date of the commit of the tool found in the history of the branch, `since`), and for each
+group what taking it or not means. A conflict, or a migration, is flagged as a higher risk. The
+groups are told by the path of each file, in the console: the executor sends the dates and the files
+and nothing else.
 
 ## Set aside
 

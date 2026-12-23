@@ -1,6 +1,7 @@
 import {
   conditionInWords,
   type DbCondition,
+  type DbConditionGroup,
   type DbConnective,
   type DbOperation,
   type DbOperator,
@@ -8,6 +9,7 @@ import {
   type Location,
   type OutlineNode,
   type StepAction,
+  type SwitchCase,
   type Trigger,
   type Words,
 } from "@repo/element-index";
@@ -16,9 +18,11 @@ import {
   CornerDownLeft,
   Database,
   Globe,
+  GitFork,
   Group,
   Hourglass,
   Layers,
+  Lock,
   type LucideIcon,
   Moon,
   OctagonX,
@@ -28,6 +32,7 @@ import {
   Split,
   SquareFunction,
   Undo2,
+  Workflow,
 } from "lucide-react";
 
 import { CodeChip } from "#src/components/code-text";
@@ -35,8 +40,8 @@ import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { cn } from "#src/lib/utils";
 
-// What the views of a workflow say of each part of its outline (ADR 0019): the organigramme, the
-// pile and the marks of the code use the same words.
+// What the views of a workflow say of each part of its outline (ADR 0019): the organigramme and
+// the pile use the same words.
 
 /** A node's identity in the views of a workflow: its key as the journal has it, or its place. */
 export const nodeId = (node: OutlineNode) =>
@@ -46,12 +51,15 @@ export const nodeId = (node: OutlineNode) =>
 function partsIn(node: OutlineNode): OutlineNode[] {
   switch (node.kind) {
     case "group":
+    case "transaction":
     case "for":
       return node.body;
     case "try":
       return [...node.try, ...node.catch, ...node.finally];
     case "if":
       return [...node.checks, ...node.whenTrue, ...node.whenFalse];
+    case "switch":
+      return node.cases.flatMap((one) => one.body);
     case "step":
       return node.undo;
     default:
@@ -200,6 +208,12 @@ export const tableOfStep = (database: DbOperation) => database.tableName ?? data
 const conditionWords = ({ column, operator, value }: DbCondition) =>
   [column, DB_SYMBOLS[operator], value?.code].filter(Boolean).join(" ");
 
+/** A level of conditions as it reads, its groups in parentheses, however deep they nest. */
+const conditionsInWords = ({ connective, conditions }: DbConditionGroup): string =>
+  conditions
+    .map((item) => ("connective" in item ? `(${conditionsInWords(item)})` : conditionWords(item)))
+    .join(` ${DB_CONNECTIVES[connective]} `);
+
 /**
  * What a database step says on its card: its table, then what a row must hold (`où id =
  * orderId et (status = "paid" ou total < 3)`) or how many columns an insert writes, and how many
@@ -210,13 +224,7 @@ export function databaseDetail(database: DbOperation) {
   const conditions =
     where && "conditions" in where && where.conditions.length > 0
       ? i18n.t("parts:where", {
-          conditions: where.conditions
-            .map((item) =>
-              "connective" in item
-                ? `(${item.conditions.map(conditionWords).join(` ${DB_CONNECTIVES[item.connective]} `)})`
-                : conditionWords(item),
-            )
-            .join(` ${DB_CONNECTIVES[where.connective]} `),
+          conditions: conditionsInWords(where),
         })
       : undefined;
   const count = values && "fields" in values ? values.fields.length : undefined;
@@ -258,6 +266,14 @@ export const lines = (at: Location) =>
 export const renamable = (node: OutlineNode): node is Extract<OutlineNode, { key: unknown }> =>
   "key" in node && !(node.kind === "step" && node.calls);
 
+/** What a return does: it answers, or only leaves the group or the transaction it is in. */
+export const returnVerb = (node: Extract<OutlineNode, { kind: "return" }>) =>
+  node.leaves === undefined
+    ? i18n.t("parts:kinds.return")
+    : node.leavesTransaction
+      ? i18n.t("parts:kinds.leaveTransaction")
+      : i18n.t("parts:kinds.leave");
+
 /** What a node is, in the editor's words, and its icon (FINAL-RULES 27, 41). */
 export function describe(node: OutlineNode): {
   icon: LucideIcon;
@@ -271,27 +287,30 @@ export function describe(node: OutlineNode): {
         const detail = databaseDetail(node.database);
         return {
           icon: Database,
-          type: DB_OPERATIONS[node.database.operation],
+          // An insert that updates the row there says so: A plain « Insert a row » would not say it.
+          type: node.database.conflict
+            ? i18n.t("parts:database.upsert")
+            : DB_OPERATIONS[node.database.operation],
           title: node.key,
           detail,
         };
       }
       if (node.actions?.length) {
         // It does more than one thing (P11): an HTTP call among them makes it no « Appel HTTP ».
-        const [icon, type] =
-          node.does === "transaction"
-            ? [Layers, i18n.t("parts:kinds.transaction")]
-            : [Code, i18n.t("parts:kinds.code")];
-        return { icon, type, title: node.key, detail: actionCount(node.actions) };
+        // Nor « Transaction » when it is `transactional`: the word is that of the block (ADR 0062).
+        return {
+          icon: Code,
+          type: i18n.t("parts:kinds.code"),
+          title: node.key,
+          detail: actionCount(node.actions),
+        };
       }
       const [icon, type] =
         node.does === "http"
           ? [Globe, i18n.t("parts:kinds.http")]
           : node.does === "function"
             ? [SquareFunction, i18n.t("parts:kinds.function")]
-            : node.does === "transaction"
-              ? [Layers, i18n.t("parts:kinds.transaction")]
-              : [Code, i18n.t("parts:kinds.code")];
+            : [Code, i18n.t("parts:kinds.code")];
       return { icon, type, title: node.key, ...(node.detail ? { detail: node.detail } : {}) };
     }
     case "sleep": {
@@ -324,12 +343,28 @@ export function describe(node: OutlineNode): {
       return { icon: Shield, type: i18n.t("parts:kinds.try"), title: i18n.t("parts:kinds.try") };
     case "group":
       return { icon: Group, type: i18n.t("parts:kinds.group"), title: node.key };
+    case "transaction":
+      return { icon: Layers, type: i18n.t("parts:kinds.transaction"), title: node.key };
     case "emit":
       return {
         icon: Send,
         type: i18n.t("parts:kinds.emit"),
         title: i18n.t("parts:kinds.emit"),
         ...(node.event ? { detail: node.event } : {}),
+      };
+    case "launch":
+      return {
+        icon: Workflow,
+        type: i18n.t("parts:kinds.launch"),
+        title: i18n.t("parts:kinds.launch"),
+        ...(node.workflow ? { detail: node.workflow } : {}),
+      };
+    case "lock":
+      return {
+        icon: Lock,
+        type: i18n.t("parts:kinds.lock"),
+        title: i18n.t("parts:kinds.lock"),
+        ...(node.scope ? { detail: node.scope } : {}),
       };
     case "rollback":
       return {
@@ -351,6 +386,13 @@ export function describe(node: OutlineNode): {
             detail: i18n.t("parts:ifSentence", { sentence }),
           };
     }
+    case "switch":
+      return {
+        icon: GitFork,
+        type: i18n.t("parts:kinds.switch"),
+        title: i18n.t("parts:kinds.switch"),
+        detail: node.subject,
+      };
     case "for":
       return node.while === undefined
         ? {
@@ -372,27 +414,27 @@ export function describe(node: OutlineNode): {
         title: node.status === undefined ? i18n.t("parts:kinds.fail") : String(node.status),
         ...(node.message ? { detail: i18n.t("parts:quoted", { text: node.message }) } : {}),
       };
-    case "return":
+    case "return": {
+      const verb = returnVerb(node);
       return {
         icon: CornerDownLeft,
-        type:
-          node.leaves === undefined ? i18n.t("parts:kinds.return") : i18n.t("parts:kinds.leave"),
-        title:
-          node.leaves === undefined ? i18n.t("parts:kinds.return") : i18n.t("parts:kinds.leave"),
+        type: verb,
+        title: verb,
         detail: node.value || i18n.t("parts:nothing"),
       };
+    }
     case "code":
       return { icon: Code, type: i18n.t("parts:kinds.block"), title: i18n.t("parts:kinds.block") };
   }
 }
 
 /** What the end of a workflow says, by what starts it: whether someone waits for what it gives. */
-export function endOf(trigger: Trigger): { text: string; title: string } {
+export function endOf(trigger: Trigger, empty = false): { text: string; title: string } {
   switch (trigger.type) {
     case "http":
       return {
-        text: i18n.t("parts:end.http"),
-        title: i18n.t("parts:end.httpHint"),
+        text: i18n.t(empty ? "parts:end.httpEmpty" : "parts:end.http"),
+        title: i18n.t(empty ? "parts:end.httpEmptyHint" : "parts:end.httpHint"),
       };
     case "event":
       return {
@@ -437,6 +479,12 @@ export function keyOfCondition(node: Extract<OutlineNode, { kind: "if" }>) {
   return node.checks.length === 1 && check && "key" in check ? check.key : undefined;
 }
 
+/** What a case of a switch is called: its labels as written, or « default » when it has no other. */
+export function caseName(one: SwitchCase) {
+  const labels = one.isDefault ? [...one.labels, i18n.t("parts:branch.default")] : one.labels;
+  return labels.join(", ");
+}
+
 /** How many keyed parts a list holds, at any depth: « 6 étapes ». */
 export function stepsIn(nodes: OutlineNode[]): number {
   return nodes.reduce((count, node) => {
@@ -448,7 +496,10 @@ export function stepsIn(nodes: OutlineNode[]): number {
         return count + stepsIn(node.checks) + stepsIn(node.whenTrue) + stepsIn(node.whenFalse);
       case "for":
         return count + stepsIn(node.body);
+      case "switch":
+        return count + node.cases.reduce((sum, one) => sum + stepsIn(one.body), 0);
       case "group":
+      case "transaction":
         return count + stepsIn(node.body);
       default:
         return count + own;
@@ -482,6 +533,13 @@ export function stops(nodes: OutlineNode[]): boolean {
   const last = nodes.at(-1);
   if (!last) return false;
   if (last.kind === "fail" || last.kind === "return") return true;
+  // Each branch of the last Si stops it; so does each case of a switch that has a default.
+  if (last.kind === "switch") {
+    return (
+      last.cases.some((one) => one.isDefault) &&
+      last.cases.every((one) => one.body.length > 0 && stops(one.body))
+    );
+  }
   return (
     last.kind === "if" &&
     last.whenTrue.length > 0 &&

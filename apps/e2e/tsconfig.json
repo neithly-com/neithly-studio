@@ -4,5 +4,5 @@
     "lib": ["es2025", "dom"],
     "types": ["node"]
   },
-  "include": ["fixtures", "tests", "*.ts"]
+  "include": ["fixtures", "tests", "docs-images", "*.ts"]
 }

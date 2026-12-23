@@ -173,3 +173,58 @@ describe("a route another takes", () => {
     expect(routesOf(posted.problems)).toEqual([]);
   });
 });
+
+describe("the route of an HTTP workflow", () => {
+  const WORKFLOW = "apps/api/src/orders/place-order.workflow.ts";
+  const workflow = `import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({
+  slug: "place-order",
+  trigger: { type: "http" },
+  route: { method: "POST", path: "/orders/:id" },
+})
+export class PlaceOrderWorkflow {
+  async run() {}
+}
+`;
+  const served = (routes: string) =>
+    routesOf(
+      indexProject([
+        { path: ORDERS, text: controller('"orders"', routes) },
+        { path: WORKFLOW, text: workflow },
+      ]).problems,
+    );
+
+  it("is said unserved when no method of a controller takes it", () => {
+    expect(served(route('@Get(":id")', "one"))).toEqual([
+      {
+        code: "route-not-served",
+        severity: "warning",
+        message:
+          "No method of a controller serves the route POST /orders/:id of this workflow: it answers 404.",
+        path: WORKFLOW,
+      },
+    ]);
+  });
+
+  it("is served by a method of its verb and path, whatever the name of the parameter", () => {
+    expect(served(route('@Post(":order")', "place"))).toEqual([]);
+  });
+
+  it.each([
+    ['"orders"', "@Post(PLACE)"],
+    ['"orders"', '@Post([":id", "place"])'],
+    ["PREFIX", '@Post(":id")'],
+  ])("is not judged where a path is written as code (%s, %s)", (prefix, decorator) => {
+    const text = controller(prefix, route('@Get(":id")', "one") + route(decorator, "place"));
+    const { problems } = indexProject([
+      { path: ORDERS, text },
+      { path: WORKFLOW, text: workflow },
+    ]);
+    expect(routesOf(problems)).toEqual([]);
+  });
+
+  it("is not judged in an application where no controller is read", () => {
+    expect(routesOf(indexProject([{ path: WORKFLOW, text: workflow }]).problems)).toEqual([]);
+  });
+});

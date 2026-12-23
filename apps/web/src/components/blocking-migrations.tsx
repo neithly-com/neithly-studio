@@ -10,6 +10,12 @@ import {
   useReadBlockingMigrations,
 } from "#src/api/generated/api";
 import type { Job } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -99,61 +105,62 @@ export function RemoveMigrationsDialog({
       }}
       finalFocus={finalFocus}
       // Its buttons stay on a low screen: what it says scrolls.
-      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-3 p-5"
+      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        {t("blocking.title", { environment: environment.name })}
-      </Dialog.Title>
-      <Dialog.Description
-        render={<div />}
-        className="flex min-h-0 flex-col gap-2 overflow-y-auto text-sm"
-      >
+      <ConfirmHeading
+        title={t("blocking.title", { environment: environment.name })}
+        risk="warning"
+      />
+      <Consequences>
         {blocking.isPending ? (
           <Loading>{t("blocking.loading")}</Loading>
         ) : blocking.data === undefined ? (
-          <p className="text-destructive">
+          <Consequence tone="warning" alert>
             {t("blocking.readFailed", { why: repositoryRefusal(blocking.error) })}
-          </p>
+          </Consequence>
         ) : count === 0 ? (
-          <p>{t("blocking.none", { environment: environment.name })}</p>
+          <Consequence tone="kept">
+            {t("blocking.none", { environment: environment.name })}
+          </Consequence>
         ) : (
           <>
-            {removable && <p>{t("blocking.list", { count })}</p>}
-            <ul
-              aria-label={t("blocking.migrations")}
-              className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground"
+            <Consequence
+              tone={removable ? "lost" : "warning"}
+              listLabel={t("blocking.migrations")}
+              title={removable ? t("blocking.list", { count }) : undefined}
             >
               {migrations.map((name) => (
-                <li key={name} className="break-all">
+                <span key={name} className="font-mono text-xs break-all">
                   {name}
-                </li>
+                </span>
               ))}
-            </ul>
+            </Consequence>
             {removable ? (
               <>
-                <p>{t("blocking.untouched", { environment: environment.name })}</p>
-                <p>{t("blocking.after")}</p>
-                <p className="text-muted-foreground">{t("blocking.local")}</p>
+                <Consequence tone="kept">
+                  {t("blocking.untouched", { environment: environment.name })}
+                </Consequence>
+                <Consequence tone="note">{[t("blocking.after"), t("blocking.local")]}</Consequence>
               </>
             ) : (
-              <p>
+              <Consequence tone="warning">
                 <Trans
                   t={t}
                   i18nKey="blocking.heldBy"
                   values={{ environment: heldBy, dev: environment.name }}
                   components={{ b: <strong className="font-semibold" /> }}
                 />
-              </p>
+              </Consequence>
             )}
           </>
         )}
-      </Dialog.Description>
+      </Consequences>
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {removable ? t("common:actions.cancel") : t("common:actions.close")}
         </Dialog.Close>
@@ -167,7 +174,7 @@ export function RemoveMigrationsDialog({
             {sending ? t("blocking.removing") : t("blocking.remove", { count })}
           </Button>
         )}
-      </div>
+      </ConfirmActions>
     </DialogShell>
   );
 }

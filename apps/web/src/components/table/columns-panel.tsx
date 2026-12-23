@@ -1,14 +1,14 @@
 import { Popover } from "@base-ui/react/popover";
 import type { ReactTable, RowData } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Columns3, Pin, PinOff, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Eye, EyeOff, Pin, PinOff, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { columnGroups, columnMove, type layoutFeatures } from "#src/lib/data/table-layout";
 import type { ColumnPreferences } from "#src/lib/preferences";
-import { columnGroups, columnMove, type layoutFeatures } from "#src/lib/table-layout";
+import { cn } from "#src/lib/utils";
 
 /**
  * The columns of a table its viewer arranges, in a popover: shown or hidden, moved up or down among
@@ -18,10 +18,13 @@ export function ColumnsPanel<TData extends RowData>({
   table,
   save,
   reset,
+  size = "icon-xs",
 }: {
   table: ReactTable<typeof layoutFeatures, TData>;
   save: (change: Partial<ColumnPreferences>) => void;
   reset: () => void;
+  /** `icon-xs` in the header of a table (24 px), `icon` in the toolbar of a list (30 px). */
+  size?: "icon-xs" | "icon";
 }) {
   const { t } = useTranslation("common");
   const columns = new Map(table.getAllLeafColumns().map((column) => [column.id, column]));
@@ -38,10 +41,10 @@ export function ColumnsPanel<TData extends RowData>({
     <PopoverRoot>
       <Popover.Trigger
         render={
-          <IconButton size="icon-sm" label={t("table.columnsHint")} title={t("table.columns")} />
+          <IconButton size={size} label={t("table.columnsHint")} title={t("table.columns")} />
         }
       >
-        <Columns3 aria-hidden />
+        <Columns3 aria-hidden className="size-4" />
       </Popover.Trigger>
       {/* Within the room the screen leaves: a phone held sideways has less than its height. */}
       <PopoverPopup
@@ -64,13 +67,25 @@ export function ColumnsPanel<TData extends RowData>({
                   key={column.id}
                   className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-muted/50"
                 >
-                  <label className="flex min-h-[max(1.5rem,24px)] min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 pointer-coarse:min-h-11">
-                    <Checkbox
-                      checked={column.getIsVisible()}
-                      onChange={(event) => column.toggleVisibility(event.target.checked)}
-                    />
-                    <span className="truncate">{label}</span>
-                  </label>
+                  {/* An eye says whether the column is shown, and pressing it changes it: no box to
+                      tick in a list that is also moved and pinned (R22). */}
+                  <button
+                    type="button"
+                    aria-pressed={column.getIsVisible()}
+                    onClick={() => column.toggleVisibility(!column.getIsVisible())}
+                    className="flex min-h-[max(1.5rem,24px)] min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:min-h-11"
+                  >
+                    {column.getIsVisible() ? (
+                      <Eye aria-hidden className="size-4 shrink-0 text-primary" />
+                    ) : (
+                      <EyeOff aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    )}
+                    <span
+                      className={cn("truncate", !column.getIsVisible() && "text-muted-foreground")}
+                    >
+                      {label}
+                    </span>
+                  </button>
                   {/* At the end of its kind, an arrow says it goes no further, and keeps the focus
                       and the keys (Escape): `aria-disabled` only, not a disabled button. */}
                   <IconButton

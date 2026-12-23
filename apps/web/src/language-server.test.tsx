@@ -2,17 +2,21 @@ import "./styles.css";
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { EditorState, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http, ws } from "msw";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { renderHook } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { lockOf } from "#src/components/file-editor";
 import { hoverDom, languageServer, offsetOf, positionOf } from "#src/components/language-server";
-import { LanguageServerClient, ROOT, statusOfClose } from "#src/lib/language-server";
+import { useDraftsInServer } from "#src/components/use-language-server";
+import { LanguageServerClient, ROOT, statusOfClose } from "#src/lib/editor/language-server";
+import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, openProblems, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const PATH = "apps/api/src/main.ts";
@@ -35,6 +39,8 @@ const TRIGGER_CHARACTERS = [".", '"', "'", "`", "/", "@", "<", "#", " ", "*"];
 /** What the fake server received, and whether it closes as the executor does when not installed. */
 const received: Message[] = [];
 let closeWith: number | undefined;
+/** The address of each connection of the type checker, as the console opened it. */
+const urls: string[] = [];
 /** Set by a test, `initialize` is answered only when the test calls what this is given. */
 let holdInitialize: ((answer: () => void) => void) | undefined;
 /** The text of the file as the server has it: what the editor last sent. */
@@ -43,6 +49,7 @@ let text = "";
 beforeEach(() => {
   received.length = 0;
   closeWith = undefined;
+  urls.length = 0;
   holdInitialize = undefined;
   text = "";
 });
@@ -69,6 +76,10 @@ function completionsAt({ line, character }: Position) {
       ],
     };
   }
+  // A name of another file, not imported yet: its import comes when the item is asked about.
+  if (before.endsWith("computeTot")) {
+    return { items: [{ label: "computeTotal", kind: 6, data: { source: "./total" } }] };
+  }
   return {
     items: [
       { label: "list", kind: 6, detail: "const list: number[]" },
@@ -83,6 +94,9 @@ function completionsAt({ line, character }: Position) {
  */
 const lsp = ws.link("ws://*/api/projects/:projectId/repository/lsp");
 const server = lsp.addEventListener("connection", ({ client }) => {
+  // The linter has its own socket (`?server=lint`), tested by its own handler below.
+  if (new URL(client.url).searchParams.get("server") === "lint") return;
+  urls.push(String(client.url));
   if (closeWith !== undefined) {
     client.close(closeWith, "not_installed");
     return;
@@ -127,7 +141,7 @@ const server = lsp.addEventListener("connection", ({ client }) => {
                   {
                     range: { start: { line: 1, character: 0 }, end: { line: 1, character: 5 } },
                     severity: 1,
-                    message: "Cannot find module '#src/events/paid.event'.",
+                    message: missingModule,
                   },
                 ]
               : []),
@@ -176,6 +190,17 @@ const server = lsp.addEventListener("connection", ({ client }) => {
         }
         break;
       }
+      case "completionItem/resolve":
+        answer({
+          ...message.params,
+          additionalTextEdits: [
+            {
+              range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+              newText: 'import { computeTotal } from "./total";\n\n',
+            },
+          ],
+        });
+        break;
       case "textDocument/hover":
         answer({
           contents: { kind: "markdown", value: "```typescript\nconst list: number[]\n```" },
@@ -187,9 +212,58 @@ const server = lsp.addEventListener("connection", ({ client }) => {
   });
 });
 
+/** The linter (oxlint): flags `const` on the first line, and offers to remove it. */
+const lintServer = lsp.addEventListener("connection", ({ client }) => {
+  if (new URL(client.url).searchParams.get("server") !== "lint") return;
+  client.addEventListener("message", (event) => {
+    const message = JSON.parse(typeof event.data === "string" ? event.data : "{}") as Message;
+    const answer = (result: unknown) =>
+      client.send(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+    if (message.method === "initialize") answer({ capabilities: {} });
+    if (message.method === "textDocument/didOpen") {
+      const uri = (message.params as { textDocument: { uri: string } }).textDocument.uri;
+      client.send(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          method: "textDocument/publishDiagnostics",
+          params: {
+            uri,
+            diagnostics: [
+              {
+                range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } },
+                severity: 2,
+                message: "Unexpected `const` here.",
+              },
+            ],
+          },
+        }),
+      );
+    }
+    if (message.method === "textDocument/codeAction") {
+      const uri = (message.params as { textDocument: { uri: string } }).textDocument.uri;
+      answer([
+        {
+          title: "Remove it",
+          edit: {
+            changes: {
+              [uri]: [
+                {
+                  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 6 } },
+                  newText: "",
+                },
+              ],
+            },
+          },
+        },
+      ]);
+    }
+  });
+});
+
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   server,
+  lintServer,
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
   http.get("*/projects/:projectId/repository/drafts", () =>
     HttpResponse.json({ branch: "main", head: HEAD, drafts: [] }),
@@ -234,6 +308,12 @@ async function typeAtEnd(keys: string) {
   document.querySelector<HTMLElement>(".cm-content")!.focus();
   await userEvent.keyboard(`{Control>}{End}{/Control}${keys}`);
 }
+
+/** What the server says of an import it does not find; a package for the tests of an install. */
+let missingModule = "Cannot find module '#src/events/paid.event'.";
+afterEach(() => {
+  missingModule = "Cannot find module '#src/events/paid.event'.";
+});
 
 const PAID_EVENT = "apps/api/src/events/paid.event.ts";
 const PAID_EVENT_TEXT = 'export const paidEvent = defineEvent("order.paid", z.object({}));\n';
@@ -286,7 +366,7 @@ describe("the language server in the editor", () => {
     });
 
     /** main.ts, which imports an event: both are drafts, the event's read once released. */
-    function heldEvent() {
+    function heldEvent(also: string[] = []) {
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -326,7 +406,11 @@ describe("the language server in the editor", () => {
           }),
         ),
         http.get("*/projects/:projectId/repository/drafts", () =>
-          HttpResponse.json({ branch: "main", head: HEAD, drafts: [main, event] }),
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, event, ...also.map((path) => draftOf(path, "added"))],
+          }),
         ),
         http.get("*/projects/:projectId/repository/drafts/file", async ({ request }) => {
           const path = new URL(request.url).searchParams.get("path");
@@ -379,6 +463,38 @@ describe("the language server in the editor", () => {
       });
     });
 
+    // H1: a package added in a draft is not installed until the commit, so the modules it brings
+    // are not found, and counting them said the checks would fail when they pass.
+    it("counts no module not found while a draft changes the packages", async () => {
+      missingModule = "Cannot find module '@repo/money' or its corresponding type declarations.";
+      const release = heldEvent(["apps/api/package.json"]);
+      const screen = await renderApp(page);
+
+      await expect.element(screen.getByRole("treeitem", { name: /^main\.ts/ })).toBeVisible();
+      // The server has answered for the file, with the module not found: it is not counted.
+      await expect
+        .poll(() => received.some((m) => m.method === "textDocument/diagnostic" && asksMain(m)))
+        .toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await expect
+        .element(screen.getByRole("button", { name: /erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("treeitem", { name: /^main\.ts.*erreur TypeScript/ }))
+        .not.toBeInTheDocument();
+      release();
+    });
+
+    it("still counts a file of the project not found, whatever a draft changes in the packages", async () => {
+      const release = heldEvent(["apps/api/package.json"]);
+      const screen = await renderApp(page);
+
+      await expect
+        .element(screen.getByRole("button", { name: /^1 erreur TypeScript/ }))
+        .toBeVisible();
+      release();
+    });
+
     it("counts again the errors of a file left since", async () => {
       const release = heldEvent();
       const screen = await renderApp(page);
@@ -421,6 +537,49 @@ describe("the language server in the editor", () => {
       .toBeVisible();
   });
 
+  it("lists the errors of the code in the top bar, the open file first, and goes to them", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          truncated: false,
+          elements: [],
+          problems: [
+            {
+              severity: "warning",
+              code: "read-no-condition",
+              path: "apps/api/src/a.workflow.ts",
+              at: { from: 0, to: 1, line: 1, endLine: 1 },
+              message: "A read with no condition.",
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("Ln 1, Col 1")).toBeVisible();
+    // Away from the error, so that going to it shows.
+    await userEvent.click(document.querySelector(".cm-content")!);
+    await userEvent.keyboard("{Control>}{End}{/Control}");
+    await expect.element(screen.getByText("Ln 1, Col 1")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /^Alertes et erreurs : 1 erreur, 1 alerte$/ }))
+      .toBeVisible();
+
+    const list = await openProblems(screen);
+    await expect.element(list.getByRole("region", { name: PATH })).toBeVisible();
+    // Before a file that sorts above it.
+    expect([...list.element().querySelectorAll("section")].map((one) => one.ariaLabel)).toEqual([
+      PATH,
+      "apps/api/src/a.workflow.ts",
+    ]);
+    const error = list.getByRole("region", { name: PATH }).getByRole("button", { name: /ligne 1/ });
+    await error.click();
+    await expect.element(list).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/^Ln 1, Col 1$/)).toBeVisible();
+  });
+
   // The commit dialog warned of nothing, and the commit went with the error (J35).
   it("names the errors of a file to commit, and says the commit goes anyway (J35)", async () => {
     const draft = {
@@ -450,22 +609,187 @@ describe("the language server in the editor", () => {
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     const named = dialog.getByRole("list", { name: "Erreurs TypeScript" });
-    await expect.element(named).toHaveTextContent("1 erreur TypeScript dans main.ts");
+    await expect
+      .element(dialog.getByText("1 erreur TypeScript dans le fichier du commit"))
+      .toBeVisible();
+    await expect.element(named).toMatchTextContent(/^main\.ts:\d+ /);
     await expect
       .element(
-        dialog.getByText("Les vérifications du commit les trouveront aussi.", { exact: false }),
+        dialog.getByText("Les vérifications du commit échoueront sur ces erreurs.", {
+          exact: false,
+        }),
       )
       .toBeVisible();
     await expect
-      .element(dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }))
+      .element(dialog.getByRole("button", { name: "Valider 1 fichier quand même" }))
       .toBeVisible();
     // Left out of the commit, the file is no longer named.
-    await dialog.getByRole("checkbox", { name: `Commiter ${PATH}` }).click();
+    const message = dialog.getByRole("textbox", { name: "Ce que vous avez changé" });
+    const top = message.element().getBoundingClientRect().top;
+    await dialog.getByRole("checkbox", { name: `Valider ${PATH}` }).click();
     await expect.element(named).not.toBeInTheDocument();
+    // The box keeps its height: the message does not move when the errors come or go (point 52).
+    await expect.element(dialog.getByText("Aucun fichier n'est coché.")).toBeVisible();
+    expect(message.element().getBoundingClientRect().top).toBe(top);
+  });
+
+  describe("the checks of the files of a commit", () => {
+    const stamped = {
+      encoding: "utf-8",
+      base: HEAD,
+      baseSha: "a".repeat(40),
+      updatedAt: "2026-12-13T10:00:00.000Z",
+    };
+    /** A commit of one file no pane ever showed, its draft read once `held` lets go. */
+    const commitOf = (path: string, content: string, held?: Promise<void>) =>
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [{ ...stamped, path, kind: "modified", stale: false, conflicted: false }],
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", async () => {
+          await held;
+          return HttpResponse.json({ ...stamped, path, branch: "main", content });
+        }),
+      );
+    const opened = async () => {
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 1" }).click();
+      return screen.getByRole("dialog", { name: "Changements sur main" });
+    };
+
+    it("asks a file never opened, once every draft it may import is told to TypeScript", async () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // Answered even when an assertion fails first: a request left held keeps the worker up.
+      onTestFinished(() => release());
+      const main = "apps/api/src/main.ts";
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({
+            branch: "main",
+            head: HEAD,
+            drafts: [main, PAID_EVENT].map((path) => ({
+              ...stamped,
+              path,
+              kind: "modified",
+              stale: false,
+              conflicted: false,
+            })),
+          }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", async ({ request }) => {
+          const path = new URL(request.url).searchParams.get("path")!;
+          // The imported one is held: the file that imports it is read already.
+          if (path === PAID_EVENT) await held;
+          return HttpResponse.json({
+            ...stamped,
+            path,
+            branch: "main",
+            content: path === main ? 'const count: number = "trois";\n' : PAID_EVENT_TEXT,
+          });
+        }),
+      );
+      const screen = await renderApp("/projects/boutique/editor");
+      await screen.getByRole("button", { name: "Changements · 2" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+      await expect.element(dialog.getByText('const count: number = "trois";')).toBeVisible();
+      await expect.element(dialog.getByText("Vérification de TypeScript…")).toBeVisible();
+      await expect
+        .poll(() => received.some((message) => message.method === "initialized"))
+        .toBe(true);
+      // Long enough for a question to leave, were it not held back: nothing says it never will.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(received.filter((message) => message.method === "textDocument/diagnostic")).toEqual(
+        [],
+      );
+      release();
+      await expect
+        .element(dialog.getByRole("list", { name: "Erreurs TypeScript" }))
+        .toMatchTextContent(/^main\.ts:1 /);
+    });
+
+    it("never waits for a draft that cannot be read", async () => {
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts/file", () =>
+          HttpResponse.json({ statusCode: 404 }, { status: 404 }),
+        ),
+      );
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
+        .toBeVisible();
+    });
+
+    it("recalls the warnings of the editor, by file", async () => {
+      commitOf(
+        "apps/api/src/billing/billing.workflow.ts",
+        `export const billing = defineWorkflow({
+  name: "billing",
+  trigger: orderPaid,
+  concurrency: { key: (input) => input.orderId, limit: 1 },
+  run: async ({ step, input }) => {
+    await step("send", () => sendInvoice(input));
+  },
+});
+`,
+      );
+      const dialog = await opened();
+      await expect.element(dialog.getByText(/avertissement/)).toBeVisible();
+      await expect
+        .element(dialog.getByRole("button", { name: "billing.workflow.ts" }))
+        .toBeVisible();
+    });
+
+    it("never says there is no error when TypeScript does not start", async () => {
+      closeWith = 4500;
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
+        .toBeVisible();
+      await expect.element(dialog.getByText(/Aucune erreur/)).not.toBeInTheDocument();
+    });
   });
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,
   // what TypeScript said under it.
+  it("shows what the project's linter flags, with the fix it offers (#502)", async () => {
+    await renderApp(page);
+    await expect
+      .poll(() => document.querySelector(".cm-lintRange-warning")?.textContent)
+      .toBe("const");
+    await userEvent.hover(document.querySelector<HTMLElement>(".cm-lintRange-warning")!);
+    await expect
+      .poll(() => document.querySelector(".cm-tooltip-lint .cm-diagnostic-warning")?.textContent)
+      .toContain("Unexpected `const` here.");
+    expect(document.querySelector(".cm-tooltip-lint .cm-diagnosticAction")?.textContent).toBe(
+      "Remove it",
+    );
+  });
+
+  it("asks the linter nothing when the option of the editor turns its errors off", async () => {
+    setPreferences({ codeLint: false });
+    let linters = 0;
+    const counted = lsp.addEventListener("connection", ({ client }) => {
+      if (new URL(client.url).searchParams.get("server") === "lint") linters += 1;
+    });
+    worker.use(counted);
+    await renderApp(page, { keepPreferences: true });
+    // TypeScript still draws its own errors.
+    await expect.poll(() => document.querySelector(".cm-lintRange-error")).not.toBeNull();
+    expect(linters).toBe(0);
+    expect(
+      [...document.querySelectorAll(".cm-lintRange-warning")].map((range) => range.textContent),
+    ).not.toContain("const");
+  });
+
   it("says a common error of TypeScript in French, what TypeScript said under it", async () => {
     await renderApp(page);
     await expect
@@ -646,6 +970,19 @@ describe("the language server in the editor", () => {
     await expect.poll(() => view.state.doc.toString()).toBe(`${TEXT}import "./file-pane`);
   });
 
+  it("writes the import of a name picked from another file", async () => {
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+    await typeAtEnd("computeTot");
+    await expect.poll(shown).toEqual(["computeTotal"]);
+    await userEvent.click(document.querySelector(".cm-tooltip-autocomplete li")!);
+
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+    await expect
+      .poll(() => view.state.doc.toString())
+      .toBe(`import { computeTotal } from "./total";\n\n${TEXT}computeTotal`);
+  });
+
   // A completion picked in the locked code, and its save after the merge, are the unit test's
   // (« writes no completion picked in a locked editor »): the list closes as the focus leaves the
   // code for « Fusionner ».
@@ -728,6 +1065,83 @@ describe("the language server in the editor", () => {
     closeWith = undefined;
     await screen.getByRole("button", { name: "Reconnecter" }).click();
     await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+  });
+});
+
+describe("the install the editor starts for a branch that has none", () => {
+  const installJob = (status: "running" | "failed") => ({
+    id: "0198f0b2-0000-7000-8000-0000000000d3",
+    kind: "install",
+    branch: "main",
+    commit: HEAD,
+    status,
+    createdAt: "2026-12-22T06:00:00Z",
+    startedAt: "2026-12-22T06:00:00Z",
+    endedAt: status === "running" ? null : "2026-12-22T06:01:00Z",
+    steps: [
+      {
+        name: "checkout",
+        status: "passed",
+        startedAt: "2026-12-22T06:00:00Z",
+        endedAt: "2026-12-22T06:00:01Z",
+        exitCode: 0,
+        output: "",
+      },
+      {
+        name: "install",
+        status: status === "running" ? "running" : "failed",
+        startedAt: "2026-12-22T06:00:01Z",
+        endedAt: status === "running" ? null : "2026-12-22T06:01:00Z",
+        exitCode: status === "running" ? null : 1,
+        output: status === "running" ? "" : "ERR_PNPM_LOCKFILE_CONFIG_MISMATCH",
+      },
+    ],
+  });
+  const withInstall = (job: ReturnType<typeof installJob>) =>
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) =>
+        HttpResponse.json({
+          jobs: new URL(request.url).searchParams.get("kind") === "install" ? [job] : [],
+        }),
+      ),
+    );
+
+  it("asks for it, says it is going on, and starts TypeScript when it is done", async () => {
+    closeWith = 4410;
+    withInstall(installJob("running"));
+    const screen = await renderApp(page);
+    await expect
+      .element(
+        screen.getByText("Installation de la branche en cours… TypeScript démarrera ensuite."),
+      )
+      .toBeVisible();
+    expect(urls[0]).toContain("install=1");
+    // Nothing to press: it goes by itself.
+    expect(screen.getByRole("button", { name: "Reconnecter" }).elements()).toHaveLength(0);
+
+    // Its job ended and the branch is installed: no more answer of « installing ».
+    closeWith = undefined;
+    withInstall({ ...installJob("running"), status: "passed" } as never);
+    await expect.element(screen.getByText("TypeScript prêt"), { timeout: 8_000 }).toBeVisible();
+  });
+
+  it("says when it failed, shows its log, and asks for another try only when told to", async () => {
+    closeWith = 4411;
+    withInstall(installJob("failed"));
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("L'installation de la branche a échoué.")).toBeVisible();
+    // Not tried again by itself: one connection, and the person decides.
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    expect(urls).toHaveLength(1);
+
+    await screen.getByRole("button", { name: "Voir le journal" }).click();
+    await expect.element(screen.getByText("ERR_PNPM_LOCKFILE_CONFIG_MISMATCH")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    closeWith = undefined;
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+    expect(urls.at(-1)).toContain("install=retry");
   });
 });
 
@@ -819,6 +1233,54 @@ describe("the pieces of the language server", () => {
     view.dispatch({ changes: { from: 2, insert: "unt" } });
     expect(view.state.doc.toString()).toBe("count");
     view.destroy();
+  });
+
+  // A deleted or discarded file kept its errors in the list of the top bar.
+  it("forgets the errors of a file deleted, and asks again of one whose draft is gone", async () => {
+    const asked: string[] = [];
+    const counted: [string, number][] = [];
+    const client = {
+      status: "ready",
+      files: { setDrafts: () => {} },
+      request: (_method: string, { textDocument }: { textDocument: { uri: string } }) => {
+        asked.push(textDocument.uri);
+        return Promise.reject(new Error("no such file"));
+      },
+    } as unknown as LanguageServerClient;
+    const draft = (path: string, kind: "modified" | "deleted") => ({
+      path,
+      kind,
+      encoding: "utf-8" as const,
+      base: HEAD,
+      baseSha: null,
+      updatedAt: "2026-12-13T10:00:00.000Z",
+      savedBy: null,
+      stale: false,
+      conflicted: false,
+    });
+    const listed = (...drafts: ReturnType<typeof draft>[]) => ({
+      branch: "main",
+      head: HEAD,
+      drafts,
+    });
+    const onErrors = (path: string, errors: unknown[]) => counted.push([path, errors.length]);
+    const queries = new QueryClient();
+    const hook = await renderHook(
+      (drafts?: ReturnType<typeof listed>) =>
+        useDraftsInServer(client, project.id, "main", drafts, { shown: undefined, onErrors }),
+      {
+        initialProps: listed(draft("src/a.ts", "modified")),
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+
+    await hook.rerender(listed(draft("src/b.ts", "deleted")));
+
+    await expect.poll(() => counted).toContainEqual(["src/a.ts", 0]);
+    expect(counted).toContainEqual(["src/b.ts", 0]);
+    expect(asked).not.toContain(`${ROOT}src/b.ts`);
   });
 
   it("tells the closes of the executor apart", () => {

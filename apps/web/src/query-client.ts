@@ -1,7 +1,7 @@
 import { FAILED_DEPENDENCY } from "@repo/schemas";
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
-import { getListProjectsQueryKey } from "#src/api/generated/api";
+import { getListProjectsQueryKey, getReadSessionQueryKey } from "#src/api/generated/api";
 import { followProjects } from "#src/lib/local/relay";
 
 /** The generated client throws an Error with the HTTP status for any response other than 2xx. */
@@ -17,8 +17,22 @@ function isClientError(error: unknown) {
   );
 }
 
+/** A 401: the session ended (signed out elsewhere, or after 30 days). */
+function isSignedOut(error: unknown) {
+  return typeof error === "object" && error !== null && "status" in error && error.status === 401;
+}
+
 export function createQueryClient() {
-  const queryClient = new QueryClient({
+  // A session that ended: read it again, and the screen to sign in takes the place of the page
+  // (`SessionGate`), which comes back as it was once signed in.
+  const signedOut = (error: unknown) => {
+    if (isSignedOut(error)) {
+      void queryClient.invalidateQueries({ queryKey: getReadSessionQueryKey() });
+    }
+  };
+  const queryClient: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: signedOut }),
+    mutationCache: new MutationCache({ onError: signedOut }),
     defaultOptions: {
       queries: {
         // A 4xx answer will not change by asking again; a network or server error may.

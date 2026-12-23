@@ -1,0 +1,132 @@
+import type {
+  AuthUser,
+  ExtensionHook,
+  ExtensionProvider,
+  ExtensionRoute,
+  RouteResult,
+  Settings,
+} from "./index";
+import { answerBefore, contextOf, RateLimiter, routesToMount, runRoute, userOf } from "./runtime";
+
+/**
+ * What the tests of an extension use (ADR 0051): a route or a provider called as an application
+ * calls it, its input validated, its access asked, its middleware run, with no server and no
+ * framework. Its variables, its settings and its services are those the test gives.
+ */
+
+export type TestRequest = {
+  body?: unknown;
+  query?: unknown;
+  params?: unknown;
+  headers?: Record<string, string | undefined>;
+  /** The address of the caller: what the rate limit counts by. */
+  ip?: string;
+};
+
+export type TestContext = {
+  settings?: Settings;
+  /** The variables of the extension, and `API_KEY` for a route of access `key`. */
+  env?: Record<string, string | undefined>;
+  /** What the application lends, such as `db`. */
+  services?: Record<string, unknown>;
+  /** The auth providers that tell who calls. */
+  providers?: readonly ExtensionProvider[];
+  /** Who calls, without a provider: a route of access `user` or a role sees them signed in. */
+  user?: AuthUser | null;
+  /** The same limiter across calls, to see the rate limit at work. */
+  limiter?: RateLimiter;
+};
+
+/** A provider that says `user` is who calls, whatever the request. */
+const signedIn = (user: AuthUser): ExtensionProvider => ({
+  contribution: "provider",
+  kind: "auth",
+  name: "test",
+  authenticate: () => user,
+});
+
+/** Answers `request` as an application where only `route` is mounted would. */
+export function callRoute(
+  route: ExtensionRoute,
+  request: TestRequest = {},
+  context: TestContext = {},
+): Promise<RouteResult> {
+  const env = context.env ?? {};
+  const extension = {
+    slug: "test",
+    settings: context.settings ?? {},
+    env: Object.keys(env),
+    routes: [route],
+    providers: [...(context.providers ?? []), ...(context.user ? [signedIn(context.user)] : [])],
+  };
+  const [mounted] = routesToMount([extension]);
+  if (!mounted) {
+    return Promise.resolve({ status: 404, body: { message: "Disabled by its settings" } });
+  }
+  return runRoute(
+    mounted,
+    {
+      method: route.method,
+      path: mounted.path,
+      headers: request.headers ?? {},
+      ip: request.ip ?? "127.0.0.1",
+      body: request.body,
+      query: request.query ?? {},
+      params: request.params ?? {},
+    },
+    [extension],
+    context.services ?? {},
+    context.limiter ?? new RateLimiter(),
+    env,
+  );
+}
+
+/** What a hook at `api.request@1` answers to a request, none when it lets it go on. */
+export function callHook(
+  hook: ExtensionHook,
+  request: { method?: string; path: string } & Pick<TestRequest, "headers" | "ip">,
+  context: Pick<TestContext, "settings" | "env" | "services"> = {},
+): Promise<RouteResult | undefined> {
+  const env = context.env ?? {};
+  return answerBefore(
+    {
+      method: request.method ?? "GET",
+      path: request.path,
+      headers: request.headers ?? {},
+      ip: request.ip ?? "127.0.0.1",
+    },
+    [
+      {
+        slug: "test",
+        settings: context.settings ?? {},
+        env: Object.keys(env),
+        hooks: [hook],
+      },
+    ],
+    context.services ?? {},
+    env,
+  );
+}
+
+/** Who `provider` says calls with these headers, or null. */
+export function authenticate(
+  provider: ExtensionProvider,
+  headers: Record<string, string | undefined>,
+  context: Pick<TestContext, "settings" | "env" | "services"> = {},
+): Promise<AuthUser | null> {
+  const env = context.env ?? {};
+  const extension = {
+    slug: "test",
+    settings: context.settings ?? {},
+    env: Object.keys(env),
+    providers: [provider],
+  };
+  return userOf(
+    { method: "GET", path: "/", headers, ip: "127.0.0.1" },
+    [extension],
+    context.services ?? {},
+    env,
+  );
+}
+
+export { contextOf, RateLimiter };

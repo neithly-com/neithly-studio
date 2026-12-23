@@ -7,22 +7,25 @@ import type { AddRule, EditRule } from "#src/components/code-rules";
 import type { Constrain } from "#src/components/field-constraints";
 import { type AddField, type EditField, FieldTable } from "#src/components/field-table";
 import type { KnownEvent } from "#src/components/organigram/add-part-menu";
-import { OneAtATime } from "#src/components/organigram/one-at-a-time";
+import { OneAtATime, usesOneAtATime } from "#src/components/organigram/one-at-a-time";
 import {
   ChoiceSelect,
   InCode,
   SettingField,
   usePendingChoice,
 } from "#src/components/organigram/part-settings";
+import { pageColumn } from "#src/components/page-frame";
 import { MethodPill } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Status } from "#src/components/ui/status";
 import { Switch } from "#src/components/ui/switch";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
+import { cn } from "#src/lib/utils";
 
 // The settings of a workflow (maquette V2-workflow-reglages), written in its `@Workflow({ … })`
 // or the object `defineWorkflow` is given, as the settings of a part are: the writer changes the
@@ -84,10 +87,10 @@ function ReadOnlyBadge({ id }: { id?: string }) {
 }
 
 /**
- * How each kind of start is said. A kind the console does not write (cron, a table…), or a start
+ * How each kind of start is said. A kind the console does not write (a table…), or a start
  * written in code that it does not read (`trigger: TRIGGER`), is « another ».
  */
-const TRIGGERS = wordsOf(["event", "http", "manual", "unknown"], (kind) =>
+const TRIGGERS = wordsOf(["cron", "event", "http", "manual", "unknown"], (kind) =>
   i18n.t(`parts:workflow.triggers.${kind}`),
 );
 
@@ -203,6 +206,7 @@ function EventChoice({
   return (
     <div className="flex flex-col gap-2">
       <ChoiceSelect
+        searchable
         label={t("choice.event")}
         value={trigger.event ?? trigger.reference?.local}
         options={events.map((event) => event.name)}
@@ -261,7 +265,6 @@ export function WorkflowSettings({
   workflow,
   started,
   events,
-  engineKnowsTurns,
   locked,
   onEdit,
   onConstrain,
@@ -270,14 +273,15 @@ export function WorkflowSettings({
   onRule,
   onAddRule,
   onOpen,
+  route,
+  routeAccess,
+  start,
 }: {
   workflow: IndexedWorkflow;
   /** The event that starts it, as the index of the branch knows it. */
   started: StartedBy | undefined;
   /** The events of its application, with their fields. */
   events: readonly KnownEvent[];
-  /** Whether the engine of the project can have runs go one at a time; undefined until known. */
-  engineKnowsTurns?: boolean | undefined;
   /** Nothing is written here now: the file is read only, or a merge is on its way. */
   locked: boolean;
   onEdit: MakeWorkflowEdit;
@@ -291,14 +295,26 @@ export function WorkflowSettings({
   onAddRule?: AddRule | undefined;
   /** Opens a file of the branch in the editor. */
   onOpen?: ((path: string) => void) | undefined;
+  /** Who may call its route, where its controller says it and can be changed (ADR 0041). */
+  routeAccess?: ReactNode;
+  /** The route of an HTTP workflow as it can be changed; read only without it. */
+  route?: ReactNode;
+  /** What starts it, chosen; absent where nothing can be written. */
+  start?: ReactNode;
 }) {
   const { t } = useTranslation(["parts", "workflows"]);
   const { trigger } = workflow;
   // Its input is the schema of the event that starts it: it changes in the file of that event.
   const fromEvent = workflow.inputOf === "event";
+  // A start that is chosen: one of the three, of a class written with its decorator.
+  const changeable =
+    (trigger.type === "http" || trigger.type === "event" || trigger.type === "cron") &&
+    workflow.form !== "define" &&
+    workflow.declaredAs !== undefined &&
+    workflow.slug !== undefined;
   return (
     // A column in the middle of the pane, however wide: a form is read there, not against an edge.
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+    <div className={cn(pageColumn.form, "flex flex-col gap-4 p-4")}>
       <p className="text-xs text-muted-foreground">
         <Code aria-hidden className="mr-1.5 inline size-3.5 align-[-2px]" />
         <Trans
@@ -315,16 +331,20 @@ export function WorkflowSettings({
         />
       </p>
       <Card icon={Zap} title={t("trigger.label")}>
-        <p className="text-sm">
-          <span className="text-xs font-medium text-muted-foreground">
-            {t("workflow.startedBy")}
-          </span>
-          <br />
-          {TRIGGERS[trigger.type]}{" "}
-          <span className="text-xs text-muted-foreground">
-            {trigger.type === "unknown" ? t("workflow.otherKinds") : t("workflow.otherStart")}
-          </span>
-        </p>
+        {start && changeable ? (
+          start
+        ) : (
+          <p className="text-sm">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("workflow.startedBy")}
+            </span>
+            <br />
+            {TRIGGERS[trigger.type]}{" "}
+            {trigger.type === "unknown" && (
+              <span className="text-xs text-muted-foreground">{t("workflow.otherKinds")}</span>
+            )}
+          </p>
+        )}
         <EventChoice
           workflow={workflow}
           started={started}
@@ -332,65 +352,74 @@ export function WorkflowSettings({
           disabled={locked}
           onEdit={onEdit}
         />
-        {trigger.type === "http" && <RouteOf trigger={trigger} />}
+        {trigger.type === "http" && (route ?? <RouteOf trigger={trigger} />)}
+        {trigger.type === "http" && routeAccess}
       </Card>
-      <Card
-        icon={LogIn}
-        title={t("workflow.input")}
-        aside={
-          fromEvent ? (
+      {/* The clock gives nothing: no input to show or add to. */}
+      {trigger.type !== "cron" && (
+        <Card
+          icon={LogIn}
+          title={t("workflow.input")}
+          aside={
+            fromEvent ? (
+              <>
+                <ReadOnlyBadge />
+                <WritersOnly>
+                  {started && onOpen && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto"
+                      onClick={() => onOpen(started.path)}
+                    >
+                      <Pencil aria-hidden />{" "}
+                      <Trans
+                        t={t}
+                        i18nKey="workflow.change"
+                        values={{ name: started.name }}
+                        components={{ event: <span className="font-mono" /> }}
+                      />
+                    </Button>
+                  )}
+                </WritersOnly>
+              </>
+            ) : undefined
+          }
+        >
+          {fromEvent ? (
+            <EventInput started={started} />
+          ) : (
             <>
-              <ReadOnlyBadge />
-              {started && onOpen && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={() => onOpen(started.path)}
-                >
-                  <Pencil aria-hidden />{" "}
-                  <Trans
-                    t={t}
-                    i18nKey="workflow.change"
-                    values={{ name: started.name }}
-                    components={{ event: <span className="font-mono" /> }}
-                  />
-                </Button>
+              {workflow.input ? (
+                <FieldTable
+                  shape={workflow.input}
+                  label={t("workflow.inputFields")}
+                  onConstrain={onConstrain}
+                  onEdit={onField}
+                  onAdd={onAddField}
+                  onRule={onRule}
+                  onAddRule={onAddRule}
+                  disabled={locked}
+                />
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("workflow.inputInCode")}</p>
               )}
             </>
-          ) : undefined
-        }
-      >
-        {fromEvent ? (
-          <EventInput started={started} />
-        ) : (
-          <>
-            {workflow.input ? (
-              <FieldTable
-                shape={workflow.input}
-                label={t("workflow.inputFields")}
-                onConstrain={onConstrain}
-                onEdit={onField}
-                onAdd={onAddField}
-                onRule={onRule}
-                onAddRule={onAddRule}
-                disabled={locked}
-              />
-            ) : (
-              <p className="text-xs text-muted-foreground">{t("workflow.inputInCode")}</p>
-            )}
-          </>
-        )}
-      </Card>
-      <Card icon={ListOrdered} title={t("workflows:oneAtATime.title")}>
-        <OneAtATime
-          workflow={workflow}
-          eventSchema={started?.schema}
-          engineKnows={engineKnowsTurns}
-          disabled={locked}
-          onChoose={(oneAtATime) => onEdit({ kind: "workflow-one-at-a-time", oneAtATime })}
-        />
-      </Card>
+          )}
+        </Card>
+      )}
+      {/* Idempotency keys and conditional writes answer a double start now (ADR 0060): the setting
+          stays for a workflow that already uses it, and is no longer offered to the others. */}
+      {usesOneAtATime(workflow) ? (
+        <Card icon={ListOrdered} title={t("workflows:oneAtATime.title")}>
+          <OneAtATime
+            workflow={workflow}
+            eventSchema={started?.schema}
+            disabled={locked}
+            onChoose={(oneAtATime) => onEdit({ kind: "workflow-one-at-a-time", oneAtATime })}
+          />
+        </Card>
+      ) : null}
       <Card icon={Undo2} title={t("workflow.ifFails")}>
         <RollbackSwitch workflow={workflow} disabled={locked} onEdit={onEdit} />
       </Card>
@@ -405,7 +434,7 @@ export function WorkflowSettings({
  * The route that calls an HTTP workflow, read only: in a generated app, `route` only says it to
  * the admin API, and the controller of its module serves it. Both change together, in code.
  */
-function RouteOf({ trigger }: { trigger: { method?: string; path?: string } }) {
+export function RouteOf({ trigger }: { trigger: { method?: string; path?: string } }) {
   const { t } = useTranslation("parts");
   const id = useId();
   const whole = trigger.method !== undefined && trigger.path !== undefined;

@@ -5,21 +5,38 @@
     "title": "Affichage",
     "language": "Langue",
     "theme": "Thème",
-    "themes": { "dark": "Sombre", "light": "Clair", "system": "Système" },
+    "themes": {
+      "dark": "Sombre",
+      "light": "Clair",
+      "system": "Système"
+    },
     "density": "Densité des tableaux",
-    "densities": { "compact": "Compacte", "comfort": "Confortable" },
+    "densities": {
+      "compact": "Compacte",
+      "comfort": "Confortable"
+    },
     "textSize": "Taille du texte",
-    "textSizes": { "small": "Petite", "medium": "Moyenne", "large": "Grande" }
+    "textSizes": {
+      "small": "Petite",
+      "medium": "Moyenne",
+      "large": "Grande"
+    }
   },
   "dates": {
     "title": "Dates",
     "format": "Format",
     "formatLabel": "Format des dates",
-    "formats": { "relative": "Relatives", "absolute": "Absolues" },
+    "formats": {
+      "relative": "Relatives",
+      "absolute": "Absolues"
+    },
     "example": "Exemple : {{date}}",
     "timeZone": "Fuseau",
     "timeZoneLabel": "Fuseau des dates",
-    "timeZones": { "local": "Local", "utc": "UTC" },
+    "timeZones": {
+      "local": "Local",
+      "utc": "UTC"
+    },
     "exactOnHover": "Au survol, une date montre toujours sa valeur exacte, locale et UTC.",
     "exactWithAbsolute": "Le format « Absolues » montre chaque date exacte, dans ce fuseau."
   },
@@ -38,14 +55,77 @@
   "editor": {
     "title": "Éditeur",
     "secondaryFiles": "Fichiers secondaires",
-    "secondaryFilesHint": "Dans l'explorateur : la configuration à la racine, les dossiers tooling, docker et scripts, le verrou des paquets, les migrations et les fichiers .d.ts. Masqués, le fichier ouvert et ceux qui ont un brouillon restent.",
-    "secondaryFilesChoices": { "normal": "Normaux", "dimmed": "Grisés", "hidden": "Masqués" }
-  },
-  "commits": {
-    "title": "Commits",
-    "name": "Votre nom",
-    "nameHint": "Les commits de l'éditeur portent ce nom et cet e-mail, gardés dans ce navigateur jusqu'à l'arrivée des comptes.",
-    "email": "Votre e-mail"
+    "secondaryFilesHint": "Dans l'explorateur : la configuration des outils où qu'elle soit, les dossiers tooling, docker, scripts et .github, les paquets qui font tourner le moteur, le fichier de verrouillage, les migrations et les fichiers .d.ts. Masqués, le fichier ouvert et ceux qui ont un brouillon restent visibles.",
+    "secondaryFilesChoices": {
+      "normal": "Normaux",
+      "dimmed": "Grisés",
+      "hidden": "Masqués"
+    },
+    "views": {
+      "editorView": {
+        "label": "Vue des workflows",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "organigram": "Organigramme",
+          "pile": "Pile",
+          "code": "Code"
+        }
+      },
+      "eventView": {
+        "label": "Vue des événements",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "form": "Formulaire",
+          "code": "Code"
+        }
+      },
+      "tableView": {
+        "label": "Vue des tables",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "form": "Formulaire",
+          "code": "Code"
+        }
+      },
+      "csvView": {
+        "label": "Vue des fichiers csv",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "table": "Tableau",
+          "source": "Source"
+        }
+      },
+      "markdownView": {
+        "label": "Vue des fichiers markdown",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "split": "Côte à côte",
+          "source": "Source",
+          "preview": "Aperçu"
+        }
+      }
+    },
+    "options": {
+      "formatOnSave": "Formater en enregistrant",
+      "formatOnSaveHint": "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+      "lint": "Afficher les erreurs du linter",
+      "lintHint": "Les erreurs du linter du projet sont dessinées dans le code, avec les erreurs de type.",
+      "wrap": "Couper les lignes longues",
+      "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler.",
+      "size": "Taille du code",
+      "sizeHint": "La taille du texte dans l'éditeur de code.",
+      "sizes": {
+        "small": "Petite",
+        "medium": "Moyenne",
+        "large": "Grande"
+      },
+      "colors": "Couleurs du code",
+      "colorsHint": "Comme le thème de la console, ou toujours sombre, même en thème clair.",
+      "colorChoices": {
+        "console": "Comme la console",
+        "dark": "Toujours sombre"
+      }
+    }
   },
   "keyboard": {
     "title": "Clavier",
@@ -53,5 +133,145 @@
     "shortcutsHint": "j, k, c, g puis r… Ctrl et ⌘ marchent toujours. À désactiver si une aide technique utilise ces touches.",
     "on": "Activés",
     "off": "Désactivés"
+  },
+  "version": {
+    "title": "Version de l'outil",
+    "loading": "Lecture de la version…",
+    "loadError": "La version de l'outil n'a pas pu être lue.",
+    "running": "Version en cours",
+    "follows": "Elle suit la branche {{channel}}.",
+    "source": "Construit depuis ses sources : il ne connaît pas sa version. Mettez-le à jour depuis ses sources.",
+    "unknown": "inconnue",
+    "newer": "Version plus récente",
+    "notes": "Ce qui change",
+    "commits_one": "{{count, number}} changement depuis cette version",
+    "commits_other": "{{count, number}} changements depuis cette version",
+    "commits_many": "{{count, number}} changements depuis cette version",
+    "moreCommits_one": "Et {{count, number}} de plus.",
+    "moreCommits_other": "Et {{count, number}} de plus.",
+    "moreCommits_many": "Et {{count, number}} de plus.",
+    "howTo": "Pour mettre à jour",
+    "thenRun": "Lancez ensuite le même <code>docker run</code> qu'au début, comme le dit le <guide>guide d'installation</guide>.",
+    "update": {
+      "title": "Mettre à jour d'ici",
+      "hint": "Un updater à côté de l'outil le remplace par sa nouvelle image, après une sauvegarde de ses données.",
+      "running": "L'outil est en cours de mise à jour. Il s'arrête quelques minutes : cette page revient toute seule.",
+      "unreachable": "L'updater ne répond pas.",
+      "button": "Mettre à jour l'outil",
+      "confirm": "Mettre à jour maintenant",
+      "cancel": "Annuler",
+      "warning": "L'outil s'arrête quelques minutes, et chacun perd ce qu'il était en train de faire. Ses données sont sauvegardées d'abord ; les trois dernières sauvegardes sont gardées.",
+      "failed": "La mise à jour n'a pas pu démarrer.",
+      "starting": "Démarrage…",
+      "steps": {
+        "pulling": "Téléchargement de la nouvelle image…",
+        "stopping": "Arrêt de l'outil…",
+        "backing_up": "Sauvegarde des données…",
+        "replacing": "Remplacement de l'outil…",
+        "checking": "Attente de la nouvelle version…"
+      },
+      "outcomes": {
+        "up_to_date": "L'outil tourne déjà avec cette image : rien n'a changé.",
+        "updated": "L'outil est à jour.",
+        "rolled_back": "La nouvelle version n'a pas démarré correctement, la précédente tourne donc de nouveau. La base n'a pas été restaurée : si quelque chose paraît anormal, la sauvegarde garde les données d'avant.",
+        "failed": "La mise à jour s'est arrêtée avant de remplacer l'outil, qui tourne comme avant.",
+        "broken": "L'outil est arrêté : la nouvelle version a échoué et la précédente n'a pas pu être relancée. Relancez-la à la main (voir le guide d'installation)."
+      },
+      "backup": "Sauvegarde : {{backup}}",
+      "noButton": {
+        "source": "Il n'y a pas de bouton de mise à jour : cet outil tourne depuis ses sources et ne connaît pas sa version. Mettez-le à jour depuis ses sources : récupérez le nouveau code, puis relancez-le.",
+        "updater": "Il n'y a pas de bouton de mise à jour : aucun updater n'est installé à côté de l'outil. Ajoutez-en un pour mettre à jour d'ici (<guide>guide d'installation</guide>), ou mettez à jour à la main avec les commandes du guide.",
+        "admin": "Seul un administrateur peut mettre l'outil à jour d'ici.",
+        "nothing": "Aucune version plus récente n'est connue : il n'y a rien à installer."
+      }
+    },
+    "checks": {
+      "off": "La vérification est désactivée sur cette instance.",
+      "source": "Non vérifié : cet outil ne connaît pas sa version.",
+      "unreachable": "GitHub est injoignable : on ne sait rien. Dernier essai <when/>.",
+      "current": "C'est la dernière version. Vérifié <when/>.",
+      "available": "Sortie <when/>.",
+      "availableUndated": "Une version plus récente est sortie."
+    }
+  },
+  "passkeys": {
+    "title": "Clés d'accès",
+    "hint": "Connectez-vous avec cet appareil ou votre gestionnaire de mots de passe, sans mot de passe à taper. Une clé d'accès sert à l'adresse de l'outil où elle a été faite.",
+    "unavailable": "Ce navigateur ne peut pas faire de clé d'accès : il faut l'outil à une adresse HTTPS, ou sur localhost.",
+    "loading": "Lecture des clés d'accès…",
+    "loadError": "Les clés d'accès n'ont pas pu être lues.",
+    "none": "Aucune clé d'accès pour le moment.",
+    "created_absolute": "Faite le <date/>",
+    "created_relative": "Faite <date/>",
+    "used_absolute": "utilisée pour la dernière fois le <date/>",
+    "used_relative": "utilisée pour la dernière fois <date/>",
+    "neverUsed": "jamais utilisée",
+    "name": "Nom de la clé",
+    "nameHint": "Sert à la reconnaître dans cette liste, par exemple l'appareil où elle est enregistrée.",
+    "make": "Faire une clé d'accès",
+    "made": "La clé d'accès {{name}} est faite.",
+    "remove": "Retirer la clé d'accès {{name}}",
+    "removed": "La clé d'accès {{name}} est retirée.",
+    "removeFailed": "La clé d'accès n'a pas pu être retirée : {{reason}}",
+    "cancelled": "La clé d'accès n'a pas été faite : la demande a été fermée ou a pris fin.",
+    "failed": "La clé d'accès n'a pas pu être faite : {{reason}}"
+  },
+  "apiKeys": {
+    "title": "Clés d'API",
+    "hint": "Une clé ouvre toute l'API de l'outil, pas seulement le serveur MCP : un programme qui la détient agit avec vos droits, ou ne fait que lire quand la clé est en lecture seule. Elle ne peut ni faire ni révoquer de clés. Son texte n'est montré qu'une fois, à sa création.",
+    "loading": "Lecture des clés d'API…",
+    "loadError": "Les clés d'API n'ont pas pu être lues.",
+    "none": "Aucune clé d'API pour le moment.",
+    "created_absolute": "Faite le <date/>",
+    "created_relative": "Faite <date/>",
+    "used_absolute": "utilisée pour la dernière fois le <date/>",
+    "used_relative": "utilisée pour la dernière fois <date/>",
+    "neverUsed": "jamais utilisée",
+    "readOnlyBadge": "lecture seule",
+    "name": "Nom de la clé d'API",
+    "namePlaceholder": "Mon assistant",
+    "make": "Faire une clé d'API",
+    "made": "La clé d'API {{name}} est faite.",
+    "shownOnce": "La clé {{name}} n'est montrée que maintenant : copiez-la, l'outil n'en garde aucune copie. Fermer ce cadre la cache pour de bon.",
+    "copy": "Copier la clé d'API",
+    "revoke": "Révoquer la clé d'API {{name}}",
+    "revoked": "La clé d'API {{name}} est révoquée.",
+    "revokeFailed": "La clé d'API n'a pas pu être révoquée : {{reason}}",
+    "failed": "La clé d'API n'a pas pu être faite : {{reason}}",
+    "access": "Ce que la clé peut faire",
+    "accessWrite": "Lecture et écriture",
+    "accessRead": "Lecture seule",
+    "keyText": "Texte de la clé d'API"
+  },
+  "github": {
+    "title": "GitHub",
+    "hint": "Connectez-vous avec votre compte GitHub. Seul un compte GitHub relié ici, ou avec lequel on rejoint depuis une invitation, peut se connecter.",
+    "loading": "Lecture du compte GitHub…",
+    "loadError": "Le compte GitHub relié n'a pas pu être lu.",
+    "linked": "Relié à {{login}}",
+    "notLinked": "Aucun compte GitHub n'est relié.",
+    "link": "Relier GitHub",
+    "relink": "Relier un autre compte GitHub",
+    "unlink": "Détacher GitHub",
+    "unlinked": "GitHub est détaché.",
+    "unlinkFailed": "GitHub n'a pas pu être détaché : {{reason}}",
+    "results": {
+      "linked": "GitHub est relié.",
+      "taken": "Ce compte GitHub est relié à un autre compte.",
+      "refused": "GitHub n'a pas abouti. Réessayez.",
+      "disabled": "Ce compte est désactivé."
+    }
+  },
+  "desktop": {
+    "title": "Application de bureau",
+    "download": "Télécharger l'app de bureau",
+    "hint": "La même console dans une fenêtre à part. C'est aussi là que tourne Local, votre projet sur votre ordinateur. Les installeurs ne sont pas encore signés : votre système prévient la première fois.",
+    "none": "Aucun installeur n'est encore publié pour cette version. Réessayez quand sa construction sera finie.",
+    "releases": "Toutes les versions",
+    "systems": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    }
   }
 }

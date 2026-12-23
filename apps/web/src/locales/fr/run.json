@@ -36,17 +36,17 @@
       "done": "Nouveau run lancé"
     },
     "cut": {
-      "label": "Couper",
-      "again": "Couper de nouveau",
-      "question": "Couper ce workflow dans {{name}} ?",
-      "does": "Il ne lance plus de run, ni sur une émission ni par un appel. Les émissions de la coupure ne seront pas rattrapées. Les runs déjà lancés continuent.",
-      "done": "Workflow coupé"
+      "label": "Suspendre",
+      "again": "Suspendre de nouveau",
+      "question": "Suspendre ce workflow dans {{name}} ?",
+      "does": "Il ne lance plus de run, ni sur une émission ni par un appel. Les émissions de la suspension ne seront pas rattrapées. Les runs déjà lancés continuent.",
+      "done": "Workflow suspendu"
     },
     "enable": {
       "label": "Réactiver",
       "again": "Réactiver de nouveau",
       "question": "Réactiver ce workflow dans {{name}} ?",
-      "does": "Il lance de nouveau des runs. Les émissions venues pendant la coupure ne lancent rien.",
+      "does": "Il lance de nouveau des runs. Les émissions venues pendant la suspension ne lancent rien.",
       "done": "Workflow réactivé"
     }
   },
@@ -58,8 +58,8 @@
     "notFailed": "Seul un run échoué se réessaie ; celui-ci est {{status}}.",
     "versionGone": "{{app}} n'a plus le code de la version {{version}} de {{slug}} : relancez le run avec la même entrée.",
     "handled": "Ce run a déjà traité son échec (un catch, un finally ou une compensation a tourné) : le réessayer laisserait ses données à moitié défaites. Relancez-le avec la même entrée.",
-    "disabled": "{{slug}} est coupé : réactivez-le avant de le relancer.",
-    "inRequest": "{{slug}} tourne dans les requêtes de sa route : il ne se coupe pas, c'est sa route qu'on retire.",
+    "disabled": "{{slug}} est suspendu : réactivez-le avant de le relancer.",
+    "inRequest": "{{slug}} tourne dans les requêtes de sa route : il ne se suspend pas, c'est sa route qu'on retire.",
     "nowInRequest": "{{slug}} tourne maintenant dans les requêtes de sa route : appelez la route plutôt.",
     "noRun": "{{app}} n'a pas ce run.",
     "noWorkflow": "{{app}} ne fait pas tourner {{slug}}.",
@@ -109,6 +109,9 @@
     "steps": "Étapes du run",
     "step": "Étape",
     "attempts": "Essais",
+    "doneAgain_one": "Refaite {{count}} fois après un arrêt de l'application",
+    "doneAgain_many": "Refaite {{count}} fois après un arrêt de l'application",
+    "doneAgain_other": "Refaite {{count}} fois après un arrêt de l'application",
     "start": "Début",
     "wakeHint": "Le réveil prévu, compté depuis le début du run",
     "noMatch": "Aucune étape avec ces filtres.",
@@ -133,6 +136,9 @@
     "triedBeforeWhy_other": "Avant la reprise du {{date}} : {{count}} essais, le dernier en échec : {{message}}.",
     "heldAfterWake": "A dormi {{slept}} ; son run n'a continué que {{held}} après son réveil : il était en pause, ou aucun worker ne l'a pris à temps.",
     "succeededLate": "Réussie au {{attempt}}ᵉ essai : le moteur ne garde pas les erreurs des essais précédents.",
+    "doneAgain_one": "Refaite {{count}} fois : l'application s'est arrêtée avant la fin de l'étape. Un envoi ou un paiement déjà parti a pu partir de nouveau.",
+    "doneAgain_many": "Refaite {{count}} fois : l'application s'est arrêtée avant la fin de l'étape. Un envoi ou un paiement déjà parti a pu partir de nouveau.",
+    "doneAgain_other": "Refaite {{count}} fois : l'application s'est arrêtée avant la fin de l'étape. Un envoi ou un paiement déjà parti a pu partir de nouveau.",
     "copyKey": "Copier la clé de l'étape",
     "loading": "Chargement de l'étape…",
     "missing": "Ce run n'a pas d'étape avec cette clé.",
@@ -151,19 +157,20 @@
     "timedOut": "aucune : délai dépassé",
     "match": "Ce que l'événement doit contenir",
     "itsError": "Son erreur",
-    "nothingElse": "Le journal n'a rien gardé d'autre de cette étape."
+    "nothingElse": "Le journal n'a rien gardé d'autre de cette étape.",
+    "plannedDuration": "Durée prévue",
+    "end": "Fin",
+    "cutByTestMode": "Écourtée par le mode test"
   },
   "values": {
     "input": "Entrée",
     "output": "Sortie",
-    "sameError": "Erreur du run : la même que celle de l'étape <code>{{step}}</code>, montrée plus haut.",
     "title": "Valeurs du run",
     "view": "Vue des valeurs",
     "parts": "Entrée, sortie, erreur",
     "raw": "Réponse brute de l'API",
     "noInput": "Ce run n'a pas reçu d'entrée.",
-    "error": "Erreur du run",
-    "showAgain": "L'afficher ici aussi"
+    "error": "Erreur du run"
   },
   "facts": {
     "atLeast": "au moins {{count, number}}",
@@ -194,7 +201,7 @@
     "copyIdempotencyKey": "Copier la clé d'idempotence",
     "copyWorker": "Copier le worker",
     "none": "aucune",
-    "worker": "Worker · bail",
+    "worker": "Worker · réservation",
     "turn": "Attend son tour après"
   },
   "oldVersion": {
@@ -246,10 +253,30 @@
     "badLink": "Ce lien ne désigne aucun run : son identifiant n'est pas valide.",
     "title": "Run {{id}}",
     "loadFailed": "Le run n'a pas pu se charger.",
+    "openWorkflow": "Ouvrir le workflow {{workflow}}",
     "inList": "Dans la liste",
     "missing": "Run introuvable",
-    "back": "Revenir aux runs",
     "copyId": "Copier l'identifiant du run",
-    "chooseStep": "Choisissez une étape dans la chronologie pour voir ce sur quoi elle a travaillé."
+    "chooseStep": "Choisissez une étape dans la chronologie pour voir ce sur quoi elle a travaillé.",
+    "seeRuns": "Voir les runs",
+    "missingHint": "{{environment}} n'a pas de run avec cet identifiant, ou il a été supprimé."
+  },
+  "views": {
+    "view": "Vue du run",
+    "timeline": "Chronologie",
+    "flowchart": "Organigramme",
+    "stack": "Pile"
+  },
+  "code": {
+    "title": "Code de la v{{version}}",
+    "inBranch": "Code de la v{{version}} <aside>sur la branche <code>{{branch}}</code></aside>",
+    "inCommit": "Code de la v{{version}} <aside>au commit <code>{{commit}}</code> de <code>{{branch}}</code></aside>",
+    "hint": "Chaque étape montre où en est ce run. Une étape par laquelle il est passé ouvre son détail.",
+    "stackOf": "Pile de {{workflow}} v{{version}}",
+    "loading": "Lecture du code de la version du run…",
+    "unread": "Le code de la version du run n'a pas pu se lire.",
+    "notFound": "Aucun commit de la branche <code>{{branch}}</code> n'a le code de la v{{version}} : la chronologie montre toujours ses étapes.",
+    "noRepository": "Ce projet n'a pas de dépôt dans l'outil : la chronologie montre les étapes du run.",
+    "unknown": "Le code de la v{{version}} ne se lit pas comme un workflow : la chronologie montre les étapes du run."
   }
 }

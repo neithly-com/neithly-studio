@@ -1,6 +1,6 @@
 import { i18n } from "#src/i18n/i18n";
-import { copyAndAnnounce } from "#src/lib/clipboard";
-import { KEYMAP, useShortcut } from "#src/lib/keymap";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
+import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 
 const nothing = () => {};
 

@@ -22,6 +22,12 @@ const NUMBERS = new Set([
 const DECIMALS = new Set(["bigint", "bigserial", "numeric", "decimal"]);
 
 /**
+ * The functions of Drizzle whose column holds a text, whatever is written in it: its fixed value
+ * is a text and nothing else (#523), and a name of another type is greyed in its references.
+ */
+const TEXTS = new Set(["text", "varchar", "char", "uuid", "citext", "numeric", "decimal"]);
+
+/**
  * Whether a total adds up a column (J16): it holds a number, an integer of any size or a decimal,
  * which `mapWith(Number)` gives as a number. Not a column that holds a list.
  */
@@ -32,7 +38,8 @@ export const summable = (column: TableColumn) =>
  * What a value of a column is, as Drizzle gives it to its query: the values a text lists; a yes or
  * no; a `timestamp` a Date, a text in its mode "string"; a `date` a text, a Date in its mode
  * "date", which has no field of a day; a number. A `bigint` is a number in its mode "number" only,
- * and a `numeric` a text. None for the others, and for a column that holds a list.
+ * and a `numeric` a text; a `text`, a `varchar`, a `uuid` a text. None for the others, and for a
+ * column that holds a list.
  */
 export function columnValueType(column: TableColumn): ValueType | undefined {
   if (column.array) return undefined;
@@ -48,9 +55,22 @@ export function columnValueType(column: TableColumn): ValueType | undefined {
     case "bigserial":
       return column.mode === "number" ? { type: "number" } : undefined;
     default:
-      return NUMBERS.has(column.type) ? { type: "number" } : undefined;
+      return NUMBERS.has(column.type)
+        ? { type: "number" }
+        : TEXTS.has(column.type)
+          ? { type: "text" }
+          : undefined;
   }
 }
+
+/**
+ * Whether a field of the input holds a day or a moment, which `new Date(…)` makes a Date: a `date`
+ * or a `datetime` text, or a Date itself (H2).
+ */
+export const holdsMoment = (value: ValueType) =>
+  !value.array &&
+  (value.type === "date" ||
+    (value.type === "text" && (value.format === "date" || value.format === "datetime")));
 
 /** A text of TypeScript written without an escape: `"paid"`, `'paid'`. */
 const LITERAL = /^\s*(?:"([^"\\n]*)"|'([^'\\n]*)')\s*$/;
@@ -81,4 +101,83 @@ export function parameterValueType(type: string | undefined): ValueType | undefi
     values.add(value);
   }
   return { type: "enum", values: [...values] };
+}
+
+/** A member of a union that a field of `wanted` takes, as TypeScript writes it. */
+function memberFits(member: string, wanted: string, array: boolean): boolean {
+  if (array) {
+    const item =
+      /^(?:readonly\s+)?(.+)\[\]$/.exec(member)?.[1] ??
+      /^(?:Readonly)?Array<(.+)>$/.exec(member)?.[1];
+    return item !== undefined && memberFits(item.replace(/^\((.*)\)$/, "$1"), wanted, false);
+  }
+  if (member === wanted) return true;
+  // A Date is only a Date: the text of a `datetime` field is refused by Drizzle for a column in
+  // its mode "date", and the commit fails far from the field (H2).
+  if (wanted === "Date") return false;
+  if (wanted === "string") return /^(?:"[^"]*"|'[^']*'|`[^`]*`)$/.test(member);
+  if (wanted === "number") return /^-?\d+(?:\.\d+)?$/.test(member);
+  return wanted === "boolean" && (member === "true" || member === "false");
+}
+
+/**
+ * Whether a name of the type TypeScript gives it can be the value of a field expecting a text, a
+ * number, a yes or no or a Date (#516, H2, feedback p. 21): its type, a literal of it, or a union holding one
+ * (`string | null`). Any other type is another (`Order`, `Input`, a step's row): the reference
+ * shows it greyed, after the others, and takes it all the same. A name whose type is not known
+ * (`any`, none given), or a field with no such type, is never held back.
+ */
+export function fitsType(hint: string | undefined, expected: ValueType | undefined): boolean {
+  const written = hint?.trim();
+  if (!written || !expected) return true;
+  const wanted =
+    expected.type === "text"
+      ? "string"
+      : expected.type === "number" || expected.type === "boolean"
+        ? expected.type
+        : expected.type === "date"
+          ? "Date"
+          : undefined;
+  if (!wanted || written === "any" || written === "unknown") return true;
+  // The members of a union at its top: a `|` inside brackets or quotes belongs to a member.
+  const members: string[] = [];
+  let depth = 0;
+  let quote: string | undefined;
+  let start = 0;
+  for (let at = 0; at < written.length; at++) {
+    const char = written[at]!;
+    if (quote) {
+      if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'" || char === "`") quote = char;
+    else if ("<([{".includes(char)) depth++;
+    else if (">)]}".includes(char)) depth--;
+    else if (char === "|" && depth === 0) {
+      members.push(written.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+  members.push(written.slice(start).trim());
+  return members
+    .filter((member) => member !== "" && member !== "null" && member !== "undefined")
+    .some((member) => memberFits(member, wanted, expected.array === true));
+}
+
+/** The types whose members are those of the language (`length`, `toFixed`), no data of the run. */
+const BUILT_IN = new Set(["string", "number", "boolean", "bigint", "Date", "null", "undefined"]);
+
+/**
+ * Whether the fields of a name are worth listing among the references: not for a text, a number,
+ * a date or a list, whose properties (`id.length`) every value has. A name with no type the code
+ * writes (the result of a step) may be an object: it is asked.
+ */
+export function hasOwnFields(type: string | undefined) {
+  if (type === undefined) return true;
+  const parts = type.split("|").map((part) => part.trim());
+  return !parts.every(
+    (part) =>
+      BUILT_IN.has(part) ||
+      part.endsWith("[]") ||
+      part.startsWith("Array<") ||
+      part.startsWith("ReadonlyArray<"),
+  );
 }

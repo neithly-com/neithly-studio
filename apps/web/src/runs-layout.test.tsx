@@ -21,7 +21,7 @@ const worker = mockApi(
   // The pane reads each run as itself: its id, and the workflow of its row.
   getReadEnvironmentRunMockHandler(({ params }) => ({
     ...run,
-    id: String(params.runId),
+    id: params.runId,
     workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
     input: { order_id: "o-1", note: "a value long enough to be wider than the pane of a tablet" },
   })),
@@ -60,7 +60,7 @@ describe("the runs on a phone", () => {
     const list = screen.getByRole("list", { name: "Runs" });
     await expect.element(list).toBeVisible();
     expect(screen.getByRole("table").elements()).toEqual([]);
-    const card = list.getByRole("link", { name: /fulfill-order/ });
+    const card = list.getByRole("link", { name: /Préparer la commande/ });
     await expect.element(card).toMatchTextContent(/Échoué/);
     // A target of a finger, whatever the density.
     expect(card.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -74,8 +74,31 @@ describe("the runs on a phone", () => {
       .toBeVisible();
     await userEvent.keyboard("{Escape}");
 
+    // A right-click on the card: the same menu, and the card stays where it is.
+    await card.click({ button: "right" });
+    await expect
+      .element(browser.getByRole("menuitem", { name: "Seulement fulfill-order" }))
+      .toBeVisible();
+    expect(screen.router.state.location.pathname).toBe(page);
+    await userEvent.keyboard("{Escape}");
+
     await card.click();
     await expect.poll(() => screen.router.state.location.pathname).toBe(`${page}/${RUN}`);
+  });
+
+  it("opens the menu of a card on a right-click after its button was held down", async () => {
+    await screenOf(390, 844);
+    const screen = await renderApp(page);
+    const list = screen.getByRole("list", { name: "Runs" });
+    // Held as a finger on a mouse holds it: the menu opens under the pointer before the release.
+    await screen.getByRole("button", { name: `Actions sur le run ${RUN}` }).click({ delay: 150 });
+    const item = browser.getByRole("menuitem", { name: "Seulement fulfill-order" });
+    await expect.element(item).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(item).not.toBeInTheDocument();
+
+    await list.getByRole("link", { name: /Préparer la commande/ }).click({ button: "right" });
+    await expect.element(item).toBeVisible();
   });
 
   it("marks the chosen run on its card, moves it with j, and opens no pane", async () => {
@@ -90,7 +113,7 @@ describe("the runs on a phone", () => {
     key("k");
     await expect.poll(() => document.activeElement?.getAttribute("data-run")).toBe(RUN);
     await expect
-      .element(list.getByRole("link", { name: /fulfill-order/ }))
+      .element(list.getByRole("link", { name: /Préparer la commande/ }))
       .toHaveAttribute("aria-current", "true");
     expect(pane(screen).elements()).toEqual([]);
   });
@@ -285,19 +308,31 @@ describe("the motion of the list", () => {
   });
 
   it("turns the refresh icon for a read the viewer asked for, never for a live one", async () => {
-    let release = () => {};
+    // Every read after the first is held until released. A live read that starts before the
+    // preference changes must be let go as well: holding one resolver would leave it pending, and
+    // the icon would turn for it for ever.
+    const held: Array<() => void> = [];
+    const release = () => held.splice(0).forEach((resolve) => resolve());
+    // The icon turns from the click, before the read it asks for reaches the API: once `holding`
+    // is false, a read that comes after the release is answered too.
+    let holding = true;
+    const releaseAll = () => {
+      holding = false;
+      release();
+    };
     let reads = 0;
     worker.use(
       getListEnvironmentRunsMockHandler(async () => {
         reads += 1;
-        if (reads > 1) {
+        if (reads > 1 && holding) {
           await new Promise<void>((resolve) => {
-            release = resolve;
+            held.push(resolve);
           });
         }
         return runs;
       }),
     );
+    onTestFinished(releaseAll);
     const clock = pollingClock();
     const screen = await renderApp(page);
     delete document.documentElement.dataset.motionOff;
@@ -313,7 +348,7 @@ describe("the motion of the list", () => {
     setPreferences({ live: 0 });
     await screen.getByRole("button", { name: "Relire maintenant" }).click();
     await expect.poll(() => moving()).toContain("spin");
-    release();
+    releaseAll();
     // It ends its turn, then stops.
     await expect.poll(() => moving(), { timeout: 2000 }).toEqual([]);
   });

@@ -1,7 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -12,8 +11,15 @@ import {
   usePreviewBranchDeletion,
 } from "#src/api/generated/api";
 import type { BranchDeletion, Project, Repository } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldLabel } from "#src/components/ui/field";
@@ -26,7 +32,7 @@ const SHOWN_COMMITS = 5;
  * Whether the tool offers to delete a branch (K32): one the repository has, neither its default
  * one nor that of an environment, which the server refuses too.
  */
-function deletable(project: Project, repository: Repository, branch: string) {
+export function deletable(project: Project, repository: Repository, branch: string) {
   const { workspace } = repository;
   return (
     workspace !== null &&
@@ -37,66 +43,50 @@ function deletable(project: Project, repository: Repository, branch: string) {
 }
 
 /**
- * « Supprimer la branche », where a branch is offered for deletion: nothing otherwise. Its dialog
- * says first what goes with it, read as it opens: a plain yes when another branch has all its
- * commits, its name typed when some would be lost.
+ * The dialog of « Supprimer la branche », opened from elsewhere: the menu of the branch in the
+ * editor, where the branches are managed (#490).
  */
-export function DeleteBranch({
+export function DeleteBranchDialog({
   project,
   repository,
   branch,
-  compact = false,
-  focusAfter,
+  open,
+  onOpenChange,
+  onDeleted,
+  finalFocus,
 }: {
   project: Project;
   repository: Repository;
   branch: string;
-  /** An icon alone, in a list that names each branch. */
-  compact?: boolean;
-  /** What takes the focus once the branch is gone, and its button with it. */
-  focusAfter: RefObject<HTMLElement | null>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Once the branch is gone: the editor goes to another. */
+  onDeleted: () => void;
+  finalFocus: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation("repository");
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const deleted = useRef(false);
-  if (!deletable(project, repository, branch)) return null;
-  const named = t("branches.deleteNamed", { name: branch });
   return (
-    <>
-      <Button
-        variant={compact ? "ghost" : "outline"}
-        size={compact ? "icon-sm" : "default"}
-        aria-label={compact ? named : undefined}
-        title={compact ? named : undefined}
-        onClick={() => setOpen(true)}
-      >
-        <Trash2 aria-hidden /> {!compact && named}
-      </Button>
-      <DialogShell
-        alert
-        open={open}
-        onOpenChange={(next) => {
-          if (!busy) setOpen(next);
+    <DialogShell
+      alert
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+      className="max-w-[30rem] p-5"
+      finalFocus={finalFocus}
+    >
+      <Deletion
+        project={project}
+        remote={repository.remote !== null}
+        branch={branch}
+        busy={busy}
+        onBusy={setBusy}
+        onDeleted={() => {
+          onOpenChange(false);
+          onDeleted();
         }}
-        className="max-w-[30rem] p-5"
-        finalFocus={() => !deleted.current}
-      >
-        <Deletion
-          project={project}
-          remote={repository.remote !== null}
-          branch={branch}
-          busy={busy}
-          onBusy={setBusy}
-          onDeleted={() => {
-            deleted.current = true;
-            setOpen(false);
-            // Once the dialog is gone, and the button that opened it: after this frame.
-            requestAnimationFrame(() => focusAfter.current?.focus());
-          }}
-        />
-      </DialogShell>
-    </>
+      />
+    </DialogShell>
   );
 }
 
@@ -124,7 +114,6 @@ function Deletion({
   // Never from the cache: a commit may have come since it was last read.
   const read = usePreviewBranchDeletion(project.id, { branch }, { query: { gcTime: 0 } });
   const deletion = read.data;
-  const used = deletion !== undefined && deletion.requests.length > 0;
   const unmerged = deletion !== undefined && deletion.commits.total > 0;
   const exact = !unmerged || typed === branch;
 
@@ -161,13 +150,11 @@ function Deletion({
         event.preventDefault();
         // React bubbles the events of a portal through the tree: not to the form of a new branch.
         event.stopPropagation();
-        if (deletion !== undefined && !used && exact && !busy) void remove(deletion);
+        if (deletion !== undefined && exact && !busy) void remove(deletion);
       }}
     >
-      <Dialog.Title className="text-base font-semibold">
-        {t("branches.deletion.title", { name: branch })}
-      </Dialog.Title>
-      <Dialog.Description render={<div />} className="flex flex-col gap-3 text-sm">
+      <ConfirmHeading title={t("branches.deletion.title", { name: branch })} target={branch} />
+      <Consequences>
         {deletion !== undefined ? (
           <Losses deletion={deletion} remote={remote} />
         ) : read.isError ? (
@@ -175,10 +162,10 @@ function Deletion({
             {t("branches.deletion.unreadable", { reason: repositoryRefusal(read.error) })}
           </LoadError>
         ) : (
-          <p className="text-muted-foreground">{t("branches.deletion.reading")}</p>
+          <p className="px-1 text-sm text-muted-foreground">{t("branches.deletion.reading")}</p>
         )}
-      </Dialog.Description>
-      {unmerged && !used && (
+      </Consequences>
+      {unmerged && (
         <Field>
           <FieldLabel htmlFor={`${id}-name`}>
             <span>
@@ -205,69 +192,55 @@ function Deletion({
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
-          {used ? t("common:actions.close") : t("common:actions.cancel")}
+          {t("common:actions.cancel")}
         </Dialog.Close>
-        {!used && (
-          <Button
-            type="submit"
-            variant="destructive"
-            // On a dialog, the usual tint leaves its text at 4.49:1 in the dark theme.
-            className="dark:bg-destructive/15 dark:hover:bg-destructive/25"
-            disabled={deletion === undefined || !exact || busy}
-          >
-            {busy ? t("branches.deletion.deleting") : t("branches.delete")}
-          </Button>
-        )}
-      </div>
-      {!used && !exact && (
-        <p className="text-xs text-muted-foreground">{t("shell:confirmDeletion.typeAll")}</p>
-      )}
+        <Button
+          type="submit"
+          variant="destructive"
+          // On a dialog, the usual tint leaves its text at 4.49:1 in the dark theme.
+          className="dark:bg-destructive/15 dark:hover:bg-destructive/25"
+          disabled={deletion === undefined || !exact || busy}
+        >
+          {busy ? t("branches.deletion.deleting") : t("branches.delete")}
+        </Button>
+      </ConfirmActions>
+      {unmerged && <TypeAllHint done={exact}>{t("shell:confirmDeletion.typeAll")}</TypeAllHint>}
     </form>
   );
 }
 
-/** What goes with a branch, or the requests that keep it. */
+/** What goes with a branch. */
 function Losses({ deletion, remote }: { deletion: BranchDeletion; remote: boolean }) {
   const { t } = useTranslation("repository");
-  const { commits, drafts, requests } = deletion;
-  if (requests.length > 0) {
-    return (
-      <p>
-        {t("branches.deletion.inRequest", {
-          count: requests.length,
-          requests: requests.map((number) => `#${number}`).join(", "),
-        })}
-      </p>
-    );
-  }
+  const { commits, drafts } = deletion;
   const shown = commits.items.slice(0, SHOWN_COMMITS);
   return (
     <>
       {commits.total === 0 ? (
-        <p>{t("branches.deletion.nothingLost")}</p>
+        <Consequence tone="kept">{t("branches.deletion.nothingLost")}</Consequence>
       ) : (
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">
-            {t("branches.deletion.commitsLost", { count: commits.total })}
-          </p>
-          <ul className="flex list-disc flex-col pl-5">
-            {shown.map((commit) => (
-              <li key={commit.sha} className="break-words">
-                {commit.subject}
-              </li>
-            ))}
-          </ul>
-          {commits.total > shown.length && (
-            <p className="text-muted-foreground">
-              {t("branches.deletion.more", { count: commits.total - shown.length })}
-            </p>
-          )}
-        </div>
+        <Consequence
+          tone="lost"
+          title={t("branches.deletion.commitsLost", { count: commits.total })}
+        >
+          {[
+            ...shown.map((commit) => <span key={commit.sha}>{commit.subject}</span>),
+            ...(commits.total > shown.length
+              ? [
+                  <span key="more" className="text-muted-foreground">
+                    {t("branches.deletion.more", { count: commits.total - shown.length })}
+                  </span>,
+                ]
+              : []),
+          ]}
+        </Consequence>
       )}
-      {drafts > 0 && <p>{t("branches.deletion.drafts", { count: drafts })}</p>}
-      {remote && <p>{t("branches.deletion.remote")}</p>}
+      {drafts > 0 && (
+        <Consequence tone="lost">{t("branches.deletion.drafts", { count: drafts })}</Consequence>
+      )}
+      {remote && <Consequence tone="warning">{t("branches.deletion.remote")}</Consequence>}
     </>
   );
 }

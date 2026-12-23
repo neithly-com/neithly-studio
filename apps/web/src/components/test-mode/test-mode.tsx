@@ -1,23 +1,35 @@
 import type { SchemaField } from "@repo/element-index";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FlaskConical, Unplug } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { FlaskConical, LoaderCircle, RotateCw, Unplug } from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   advanceTestRun,
+  deployDev,
+  getReadDevQueryKey,
   relaunchRun,
   startTestRun,
   useListDrafts,
   useListEnvironmentRuns,
   useListEnvironmentWorkflows,
   useListTestEmissions,
+  useReadDev,
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
-import type { AdminRun, Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
+import type {
+  AdminRun,
+  DevState,
+  Project,
+  ProjectEnvironmentsItem,
+} from "#src/api/generated/api.schemas";
+import { running } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
-import { QueryState, StaleNotice, StateBlock } from "#src/components/load-state";
+import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
+import { repositoryRefusal } from "#src/components/repository-settings";
 import { RunTimeline } from "#src/components/run-timeline";
 import { Diagnosis } from "#src/components/run/diagnosis";
 import { RunFacts } from "#src/components/run/run-facts";
@@ -35,14 +47,15 @@ import { TestDock } from "#src/components/test-mode/test-dock";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Time } from "#src/components/time";
 import { Button, buttonVariants } from "#src/components/ui/button";
+import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
-import { exampleOfFields, matching } from "#src/lib/json-schema";
+import { exampleOfFields, matching } from "#src/lib/data/json-schema";
 import { overviewLink, placeOf, runLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
-import { actionsOf } from "#src/lib/run-actions";
-import { useRun, useStep } from "#src/lib/run-queries";
-import { isFinal, problemOf } from "#src/lib/runs";
+import { actionsOf } from "#src/lib/runs/run-actions";
+import { useRun, useStep } from "#src/lib/runs/run-queries";
+import { failureIn, isFinal, problemOf } from "#src/lib/runs/runs";
 import {
   closedText,
   type TestedApi,
@@ -54,7 +67,7 @@ import {
   testFailure,
   testModeClosed,
   untestable,
-} from "#src/lib/test-mode";
+} from "#src/lib/runs/test-mode";
 import { useEngineNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
@@ -217,7 +230,11 @@ function Tested({
   const { t } = useTranslation(["testMode", "common"]);
   const { projectId, environmentId } = tested;
   const plan = useReadEnvironmentPlan(projectId, environmentId, { query: { staleTime: 30_000 } });
+  // A commit or a merge deploys Dev again: what was read of the code before is read again.
+  usePlanFollowsDev(tested, { deployedByTool: !tested.local });
+  const redeploy = useRedeploy(tested);
   // A launch: read at the pace of a run for a while, the timer started again by each launch.
+  const panel = useDrawerWidth("test");
   const [launches, setLaunches] = useState(0);
   const [eager, setEager] = useState(false);
   useEffect(() => {
@@ -304,8 +321,15 @@ function Tested({
   const [choice, setChoice] = useState<{ slug: string; file: string | undefined }>();
   const chosenWorkflow =
     choice !== undefined && choice.file === source.file ? choice.slug : source.opened;
+  // Once a workflow is chosen, the run shown is one of its own, or none: that of another stayed
+  // (demo apps, 2026-12-22). A launch or a run chosen in the list shows any.
+  const [onlyChosen, setOnly] = useState<{ slug: string; file: typeof source.file }>();
+  const only = onlyChosen && onlyChosen.file === source.file ? onlyChosen.slug : undefined;
   // What was typed to launch each workflow, kept while another is chosen (J40).
   const [kept] = useState(() => new Map<string, unknown>());
+  // Counts the workflows enabled again: the refusals said while one was disabled go with it, the
+  // run and the launch that said them being drawn again (#457).
+  const [enabledAgain, setEnabledAgain] = useState(0);
 
   // A test mode that is not open there, or that the project does not have: nothing to drive.
   if (
@@ -342,66 +366,33 @@ function Tested({
   const showNewest = () => {
     setChosenRun(undefined);
     setChosenStep(undefined);
+    setOnly(undefined);
     readEagerly();
   };
   const inRequest = workflows.some((workflow) => workflow.inRequest);
-  const runId = chosenRun ?? listed[0]?.id;
+  const runId = chosenRun ?? listed.find((run) => !only || run.workflow === only)?.id;
   const lastPayloadOf = (event: string) =>
     emissions.data?.emissions.findLast((emission) => emission.event === event)?.payload;
 
   // Whether Local answers is said by the state of the project, in the header of the editor; whether
   // Dev does, by the sidebar.
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] grid-rows-[minmax(0,1fr)_minmax(10rem,16rem)]">
+    <div
+      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] grid-rows-[minmax(0,1fr)_auto]"
+      style={
+        panel.width === undefined
+          ? undefined
+          : { gridTemplateColumns: `minmax(0,1fr) ${panel.width}px` }
+      }
+    >
       <section
         aria-label={t("runs.of", { environment: tested.name })}
         className="flex min-h-0 flex-col"
       >
-        <nav aria-label={t("runs.latest")} className="max-h-36 shrink-0 overflow-auto border-b">
-          <StaleNotice query={runs} className="border-b px-3 py-2">
-            {t("common:stale.runs")}
-          </StaleNotice>
-          {/* Loading and failed, in a margin of their own; the rows have theirs. */}
-          <div className={runs.data ? undefined : "p-3"}>
-            <QueryState query={runs} loading={t("runs.loading")}>
-              {(data) =>
-                data.runs.length === 0 ? (
-                  <p className={cn(PLACEHOLDER, "p-3")}>
-                    {t("runs.none", { environment: tested.name })}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col">
-                    {data.runs.map((run) => (
-                      <li key={run.id}>
-                        <button
-                          type="button"
-                          aria-current={run.id === runId ? "true" : undefined}
-                          onClick={() => {
-                            setChosenRun(run.id);
-                            setChosenStep(undefined);
-                          }}
-                          className="flex w-full items-center gap-3 border-b px-3 py-1.5 text-left text-sm hover:bg-muted/40 aria-[current=true]:bg-muted/60"
-                        >
-                          <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                            {run.workflow}
-                          </span>
-                          <RunStatusPill status={run.status} />
-                          <span className="text-xs text-muted-foreground">
-                            <Time value={run.createdAt} />
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              }
-            </QueryState>
-          </div>
-        </nav>
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {runId ? (
             <TestRun
-              key={runId}
+              key={`${runId}:${enabledAgain}`}
               tested={tested}
               runId={runId}
               step={chosenStep}
@@ -412,6 +403,19 @@ function Tested({
               }}
               onLaunched={showNewest}
             />
+          ) : only !== undefined && runs.data !== undefined ? (
+            <p className={PLACEHOLDER}>
+              <Trans
+                t={t}
+                i18nKey={
+                  workflows.find((workflow) => workflow.slug === only)?.inRequest
+                    ? "runs.noneOfInRequest"
+                    : "runs.noneOf"
+                }
+                values={{ workflow: workflows.find((one) => one.slug === only)?.name ?? only }}
+                components={{ code: <code className="font-mono" /> }}
+              />
+            </p>
           ) : (
             <p className={PLACEHOLDER}>
               {t("runs.shownHere")}
@@ -421,62 +425,87 @@ function Tested({
         </div>
       </section>
 
-      <aside
-        aria-label={t("launch.panel")}
-        className="row-span-2 min-h-0 overflow-auto border-l p-4"
-      >
-        <PageTabs
-          label={t("launch.panel")}
-          value={drawer}
-          onChange={setDrawer}
-          tabs={[
-            {
-              value: "launch",
-              label: t("launch.title"),
-              content: (
-                <LaunchTab
-                  tested={tested}
-                  workflows={workflows}
-                  chosen={chosenWorkflow}
-                  onChoose={(slug) => setChoice({ slug, file: source.file })}
-                  kept={kept}
-                  eventFields={source.eventFields}
-                  lastPayloadOf={lastPayloadOf}
-                  onLaunched={showNewest}
-                  onEnabled={() => void states.refetch()}
-                  pending={drafts.data?.drafts.length ?? 0}
-                />
-              ),
-            },
-            {
-              value: "step",
-              label: chosenStep ? t("step.named", { step: chosenStep }) : t("common:words.step"),
-              content:
-                runId && chosenStep ? (
-                  <TestStep
+      {/* The width the viewer gave it is kept in this browser, as the drawers' are (#476). */}
+      <div className="relative row-span-2 min-h-0 border-l">
+        <DrawerEdge label={t("launch.width")} size={panel} />
+        <aside aria-label={t("launch.panel")} className="h-full min-h-0 overflow-auto p-4">
+          <PageTabs
+            actions={
+              drawer === "launch" && !tested.local ? (
+                <RedeployDev tested={tested} redeploy={redeploy} />
+              ) : null
+            }
+            label={t("launch.panel")}
+            value={drawer}
+            onChange={setDrawer}
+            tabs={[
+              {
+                value: "launch",
+                label: t("launch.title"),
+                content: (
+                  <LaunchTab
+                    key={enabledAgain}
+                    running={
+                      tested.local ? null : <RunningCode tested={tested} redeploy={redeploy} />
+                    }
                     tested={tested}
-                    runId={runId}
-                    stepKey={chosenStep}
-                    appOf={appOf}
-                    eventFields={source.eventFields}
-                    kept={kept}
-                    onEmitted={() => {
-                      // The run answered stays shown: the same event may start another, newer.
-                      setChosenRun(runId);
-                      readEagerly();
+                    workflows={workflows}
+                    chosen={chosenWorkflow}
+                    onChoose={(slug) => {
+                      setChoice({ slug, file: source.file });
+                      setOnly({ slug, file: source.file });
+                      setChosenRun(undefined);
+                      setChosenStep(undefined);
                     }}
+                    kept={kept}
+                    eventFields={source.eventFields}
+                    lastPayloadOf={lastPayloadOf}
+                    onLaunched={showNewest}
+                    onEnabled={() => {
+                      setEnabledAgain((times) => times + 1);
+                      void states.refetch();
+                    }}
+                    pending={drafts.data?.drafts.length ?? 0}
                   />
-                ) : (
-                  <p className={PLACEHOLDER}>{t("step.choose")}</p>
                 ),
-            },
-          ]}
-        />
-      </aside>
+              },
+              {
+                value: "step",
+                label: chosenStep ? t("step.named", { step: chosenStep }) : t("common:words.step"),
+                content:
+                  runId && chosenStep ? (
+                    <TestStep
+                      tested={tested}
+                      runId={runId}
+                      stepKey={chosenStep}
+                      appOf={appOf}
+                      eventFields={source.eventFields}
+                      kept={kept}
+                      onEmitted={() => {
+                        // The run answered stays shown: the same event may start another, newer.
+                        setChosenRun(runId);
+                        readEagerly();
+                      }}
+                    />
+                  ) : (
+                    <p className={PLACEHOLDER}>{t("step.choose")}</p>
+                  ),
+              },
+            ]}
+          />
+        </aside>
+      </div>
 
       <TestDock
         tested={tested}
         apis={apis}
+        runs={runs}
+        chosenRun={runId}
+        onChooseRun={(id) => {
+          setOnly(undefined);
+          setChosenRun(id);
+          setChosenStep(undefined);
+        }}
         emissions={emissions.data?.emissions}
         emissionsFailure={
           emissions.isError
@@ -487,6 +516,125 @@ function Tested({
             : undefined
         }
       />
+    </div>
+  );
+}
+
+/** The deploy of Dev asked from the test mode, and why it was refused. */
+function useRedeploy({ projectId, environmentId }: TestedEnvironment) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const run = async () => {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await deployDev(projectId, environmentId, { anyway: false });
+      await queryClient.invalidateQueries({
+        queryKey: getReadDevQueryKey(projectId, environmentId),
+      });
+    } catch (error) {
+      setFailure(repositoryRefusal(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, failure, run };
+}
+
+/** Its branch went past the commit Dev runs, and no deploy brings it there. */
+function isBehind(state: DevState | undefined) {
+  return (
+    state !== undefined &&
+    state.commit !== null &&
+    state.head !== null &&
+    state.head !== state.commit &&
+    !running(state.job)
+  );
+}
+
+/**
+ * « Redéployer », while Dev is behind. Not for a deploy held back: what holds it is read, and
+ * passed, on the dashboard.
+ */
+function RedeployDev({
+  tested,
+  redeploy,
+}: {
+  tested: TestedEnvironment;
+  redeploy: ReturnType<typeof useRedeploy>;
+}) {
+  const { t } = useTranslation("environments");
+  const dev = useReadDev(tested.projectId, tested.environmentId, { query: { retry: false } });
+  if (!isBehind(dev.data) || dev.data?.job?.held !== undefined) return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={redeploy.busy}
+      onClick={() => void redeploy.run()}
+    >
+      <RotateCw aria-hidden /> {t("dev.redeploy")}
+    </Button>
+  );
+}
+
+/**
+ * Which code the test mode drives on Dev: the commit it runs, or the one it is deploying. Dev takes
+ * a minute or two after a commit, during which nothing said the workflows were the old ones.
+ */
+function RunningCode({
+  tested,
+  redeploy,
+}: {
+  tested: TestedEnvironment;
+  redeploy: ReturnType<typeof useRedeploy>;
+}) {
+  const { t } = useTranslation("testMode");
+  // The read `usePlanFollowsDev` keeps fresh.
+  const dev = useReadDev(tested.projectId, tested.environmentId, { query: { retry: false } });
+  const job = dev.data?.job;
+  const deploying = running(job);
+  // A deploy that waits its turn has no commit yet: the head of the branch is what it takes.
+  const commit = deploying ? (job?.commit ?? dev.data?.head) : dev.data?.commit;
+  if (!dev.data || !commit) return null;
+  const values = {
+    environment: tested.name,
+    branch: deploying ? job?.branch : dev.data.branch,
+    commit: commit.slice(0, 7),
+  };
+  const behind = isBehind(dev.data);
+  const line = (
+    <p role="status" className="flex items-baseline gap-2 text-xs text-muted-foreground">
+      {deploying ? (
+        <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin self-center" />
+      ) : (
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            behind ? "bg-status-waiting" : "bg-status-completed",
+          )}
+        />
+      )}
+      <span>
+        <Trans
+          t={t}
+          i18nKey={deploying ? "running.deploying" : behind ? "running.behind" : "running.code"}
+          values={{ ...values, head: dev.data.head?.slice(0, 7) }}
+          components={{
+            code: <code className="font-mono text-foreground" />,
+            when: <Time value={dev.data.deployedAt} />,
+          }}
+        />
+      </span>
+    </p>
+  );
+  return (
+    <div className="flex flex-col gap-1.5">
+      {line}
+      {/* A refusal is of the deploy asked then: gone once Dev caught up. */}
+      {behind && <FormError message={redeploy.failure} />}
     </div>
   );
 }
@@ -586,9 +734,55 @@ function TestRun({
       </div>
       <FormError message={action.failure} />
       {absent && <Diagnosis run={data} absentIn={tested.name} />}
+      <RunOutcome run={data} />
       <RunFacts run={data} now={now} />
       <RunTimeline run={data} now={now} selected={step} onSelect={onStep} />
     </div>
+  );
+}
+
+/** What a run was given, and what it gave or why it failed: read here, not only in the console. */
+function RunOutcome({ run }: { run: AdminRun }) {
+  const { t } = useTranslation("testMode");
+  const failure = run.status === "failed" ? failureIn(run) : undefined;
+  const failed = failure && (failure.cause ?? failure.message);
+  const given = run.output !== undefined && run.output !== null;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3">
+      <OutcomeBlock title={t("runs.input")} value={run.input} />
+      {failed !== undefined ? (
+        <OutcomeBlock title={t("runs.error")} value={failed} failed />
+      ) : (
+        given && <OutcomeBlock title={t("runs.output")} value={run.output} />
+      )}
+    </div>
+  );
+}
+
+function OutcomeBlock({
+  title,
+  value,
+  failed = false,
+}: {
+  title: string;
+  value: unknown;
+  failed?: boolean;
+}) {
+  const heading = useId();
+  return (
+    <section aria-labelledby={heading} className="min-w-0 rounded-lg border bg-card">
+      <h3 id={heading} className="border-b px-3 py-1.5 text-xs font-medium">
+        {title}
+      </h3>
+      <pre
+        className={cn(
+          "max-h-34 overflow-auto px-3 py-2 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap",
+          failed && "text-destructive",
+        )}
+      >
+        {typeof value === "string" && failed ? value : (JSON.stringify(value, null, 2) ?? "")}
+      </pre>
+    </section>
   );
 }
 

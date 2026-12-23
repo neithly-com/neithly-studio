@@ -1,15 +1,37 @@
 import { useDeferredValue, useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Markdown } from "#src/components/markdown";
+import { pageOf } from "#src/components/documentation/pages";
+import { type InternalLinks, Markdown } from "#src/components/markdown";
+import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
+
+/**
+ * The pages of a project's documentation link to each other (#566): a link of a Markdown file to
+ * another one opens it in the editor, on the same branch.
+ */
+export const pageLinks =
+  (project: string, branch: string, from: string): InternalLinks =>
+  (href) => {
+    const path = pageOf(from, href);
+    return path === undefined ? undefined : projectEditorLink(project, { branch, path });
+  };
 
 /**
  * The preview of a Markdown file (V3-fichier-ordinaire), drawn as that of a workflow's
  * documentation: what is typed shows as it is typed, a moment later in a long file. A stop of the
  * keyboard, which scrolls it: what it shows holds none.
  */
-export function MarkdownPreview({ text, className }: { text: string; className?: string }) {
+export function MarkdownPreview({
+  text,
+  className,
+  links,
+}: {
+  text: string;
+  className?: string;
+  /** Where a link to another page of the project goes. */
+  links?: InternalLinks | undefined;
+}) {
   const { t } = useTranslation("editor");
   const id = useId();
   const shown = useDeferredValue(text);
@@ -35,7 +57,7 @@ export function MarkdownPreview({ text, className }: { text: string; className?:
           <p className="text-sm text-muted-foreground">{t("preview.empty")}</p>
         ) : (
           // Its headings come under « Aperçu ».
-          <Markdown source={shown} level={3} />
+          <Markdown source={shown} level={3} links={links} />
         )}
       </div>
     </div>

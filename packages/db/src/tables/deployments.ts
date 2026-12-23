@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   foreignKey,
   jsonb,
   snakeCase,
@@ -28,6 +29,11 @@ export const deploymentsTable = snakeCase.table(
     applicationId: uuid().notNull(),
     /** For an API, its address without /admin/v1; for a web app, the address of the site. */
     url: text().notNull(),
+    /**
+     * The tool reaches it through its admin API (ADR 0033). False: deployed where the tool does not
+     * reach (an internal API on another server), its address only said; the tool sends it nothing.
+     */
+    connected: boolean().notNull().default(true),
     /** The last description its admin API gave (`GET /admin/v1/app`): never a run. */
     plan: jsonb(),
     planReadAt: timestamp({ withTimezone: true }),

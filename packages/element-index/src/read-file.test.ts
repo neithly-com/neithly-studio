@@ -418,6 +418,34 @@ export class OddWorkflow {}`,
     });
   });
 
+  it("reads the table of a module, wrapped in defineTable, without a warning", () => {
+    const read = readFile(
+      "packages/neithly-com--basic-auth/src/users.table.ts",
+      `import { defineTable } from "@repo/extension-sdk";
+import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const basicAuthUsers = defineTable(
+  snakeCase.table("basic_auth_users", {
+    id: uuid().primaryKey().defaultRandom(),
+    email: text().notNull().unique(),
+  }),
+);`,
+    );
+
+    expect(read.elements).toMatchObject([
+      {
+        kind: "table",
+        name: "basic_auth_users",
+        declaredAs: "basicAuthUsers",
+        columns: [
+          { name: "id", type: "uuid" },
+          { name: "email", type: "text" },
+        ],
+      },
+    ]);
+    expect(read.problems).toEqual([]);
+  });
+
   it("reads the values a text column lists, the mode and the size a column is given (P15)", () => {
     const [table] = readFile(
       "packages/db/src/tables/orders.table.ts",
@@ -494,7 +522,11 @@ export const ordersTable = snakeCase.table("orders", {
         ),
     ).toEqual([
       { name: "id", primaryKey: true, default: "sql`uuidv7()`" },
-      { name: "client_id", notNull: true, references: { table: "clientsTable", column: "id" } },
+      {
+        name: "client_id",
+        notNull: true,
+        references: { table: "clientsTable", column: "id", onDelete: "cascade" },
+      },
       { name: "parent_id", references: { table: "sitesTable", column: "id" } },
       { name: "urgent", notNull: true, default: "false" },
       { name: "note", default: '"aucune"' },
@@ -551,6 +583,47 @@ export const ordersTable = snakeCase.table("orders", {
     );
 
     expect(read.elements[0]).toMatchObject({ slug: "ship-order" });
+  });
+
+  it("reads the node of a module: its name in both languages, its category, icon and input", () => {
+    const path = "packages/neithly-com--basic-auth/src/hash-password.node.ts";
+    const read = readFile(
+      path,
+      `import { defineNode } from "@repo/extension-sdk";
+import { z } from "zod";
+
+import { hashPassword } from "./password";
+
+export default defineNode({
+  name: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+  description: "Gives the hash to keep instead of the password.",
+  category: "auth",
+  icon: "key-round",
+  input: z.object({ password: z.string().min(8) }),
+  output: z.object({ hash: z.string() }),
+  run: async ({ password }) => ({ hash: await hashPassword(password) }),
+});
+`,
+    );
+    expect(read.problems).toEqual([]);
+    expect(read.elements).toEqual([
+      expect.objectContaining({
+        kind: "node",
+        path,
+        extension: "neithly-com--basic-auth",
+        slug: "hash-password",
+        label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+        description: {
+          en: "Gives the hash to keep instead of the password.",
+          fr: "Gives the hash to keep instead of the password.",
+        },
+        category: "auth",
+        icon: "key-round",
+        schema: { fields: [expect.objectContaining({ name: "password", type: "text" })] },
+      }),
+    ]);
+    // Written otherwise than as a default export of defineNode: nothing to offer.
+    expect(readFile(path, "export const node = 1;\n").elements).toEqual([]);
   });
 });
 

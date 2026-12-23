@@ -1,6 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { appAddressCode, APPS_MODULE } from "./app-address";
 import type { ValueEdit, ValueInput } from "./edit";
+import { dropUnusedImports, ensureImport } from "./edit-imports";
 import { setOption, setProperty } from "./edit-options";
 import { type Values, valuesAt } from "./edit-pass";
 import {
@@ -14,7 +16,7 @@ import {
 } from "./edit-writer";
 import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
-import { argumentsOf, children, findAll, parseErrors, Source } from "./syntax";
+import { argumentsOf, children, findAll, parseErrors, returnedValue, Source } from "./syntax";
 import type { ScopeName } from "./types";
 import { fieldsOf, referenceOf } from "./values";
 import { primitiveCall, stepCall } from "./workflow";
@@ -31,14 +33,45 @@ const CALLS_A_STEP = () => say("value.callsStep");
 export function editValue(writer: Writer, edit: ValueEdit) {
   switch (edit.kind) {
     case "condition": {
-      const { workflow } = writer.partOfKind(edit.at, edit.undo, "if", say("value.conditionOf"));
-      const test = writer.syntaxAt(edit.at, "IfStatement").getChild("ParenthesizedExpression");
+      // An `if`, a `while` or a `switch`: each holds what it looks at in parentheses.
+      const { node, workflow } = writer.part(edit.at, edit.undo);
+      if (
+        node.kind !== "if" &&
+        node.kind !== "switch" &&
+        !(node.kind === "for" && node.test !== undefined)
+      ) {
+        refuse(say("value.conditionOf"));
+      }
+      const test = writer
+        .syntaxAt(edit.at, "IfStatement", "WhileStatement", "SwitchStatement")
+        .getChild("ParenthesizedExpression");
       if (!test) refuse(say("value.noCondition"));
       if (callsAPart(writer, workflow, test)) {
         refuse(say("value.conditionCallsStep"));
       }
-      const code = valuesAt(writer, edit.at).code(edit.value, say("valueName.condition"));
+      const name = say(node.kind === "switch" ? "valueName.subject" : "valueName.condition");
+      const code = valuesAt(writer, edit.at).code(edit.value, name);
       writer.change(test.from + 1, test.to - 1, code);
+      break;
+    }
+    case "lock-value": {
+      writer.partOfKind(edit.at, edit.undo, "lock", say("lock.settingOf"));
+      const second = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[1];
+      if (!second) refuse(say("lock.noValue"));
+      const code = valuesAt(writer, edit.at).code(edit.value, say("valueName.lockValue"));
+      writer.change(second.from, second.to, code);
+      break;
+    }
+    case "over": {
+      const { node, workflow } = writer.part(edit.at, edit.undo);
+      if (node.kind !== "for" || node.list === undefined) refuse(say("value.listOf"));
+      const list = writer.syntaxAt(edit.at, "ForStatement").getChild("ForOfSpec")?.lastChild;
+      // The last child is the parenthesis that closes the head of the loop.
+      const over = list?.prevSibling;
+      if (!over) refuse(say("value.listOf"));
+      if (callsAPart(writer, workflow, over)) refuse(say("value.listCallsStep"));
+      const code = valuesAt(writer, edit.at).code(edit.value, say("valueName.list"));
+      writer.change(over.from, over.to, code);
       break;
     }
     case "field":
@@ -49,7 +82,12 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       break;
     case "request": {
       const { options, values, workflow } = requestOf(writer, edit.at, edit.undo);
-      if (edit.method === undefined && edit.url === undefined && edit.body === undefined) {
+      if (
+        edit.method === undefined &&
+        edit.url === undefined &&
+        edit.application === undefined &&
+        edit.body === undefined
+      ) {
         refuse(say("value.requestOne"));
       }
       // A shorthand `{ method, url }` becomes `method: …`, as a field does.
@@ -60,7 +98,19 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       if (edit.url !== undefined) {
         freeOf(writer, workflow, options, "url");
         const code = values.code(edit.url, "L'adresse");
+        const before = writer.source.properties(options).get("url");
         setProperty(writer, options, "url", code, keep, { fields: true });
+        // An address written over one of an application: its helper goes with its last use.
+        if (before) dropUnusedImports(writer, [before]);
+      }
+      if (edit.application !== undefined) {
+        freeOf(writer, workflow, options, "url");
+        const { slug, path } = edit.application;
+        const code = appAddressCode(slug, path);
+        if (code === undefined) refuse(say("value.path"));
+        checkExpression(code, say("value.path"));
+        setProperty(writer, options, "url", code, keep, { fields: true });
+        ensureImport(writer, "appUrl", APPS_MODULE);
       }
       if (edit.body !== undefined) {
         // A body that calls a step would take the step away with it.
@@ -116,6 +166,9 @@ function setArgument(writer: Writer, edit: Extract<ValueEdit, { kind: "argument"
 /** The method and the address are only ever set: their object is never left empty. */
 const keep = () => undefined;
 
+/** The parts that send a payload: an emission, and the launch of a workflow, which sends its input. */
+const SENDS = ["emit", "launch"] as const;
+
 /** A field of what an emission sends, of what a wait matches, or of an HTTP step's request. */
 function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
   // Found as written: the key the reader gives back, spaces and all.
@@ -128,7 +181,42 @@ function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
       : values.code(edit.value, say("valueName.field", { name }));
   switch (edit.in) {
     case "payload": {
-      const { workflow } = writer.partOfKind(edit.at, edit.undo, "emit", say("value.payloadOf"));
+      if (writer.part(edit.at, edit.undo).node.kind === "return") {
+        const { workflow } = writer.partOfKind(
+          edit.at,
+          edit.undo,
+          "return",
+          say("value.payloadOf"),
+        );
+        const statement = writer.syntaxAt(edit.at, "ReturnStatement");
+        const payload = returnedValue(statement);
+        const code = value(valuesAt(writer, edit.at));
+        if (!payload) {
+          if (code !== undefined)
+            writer.change(
+              statement.from + "return".length,
+              statement.from + "return".length,
+              ` { ${written}: ${code} }`,
+            );
+          return;
+        }
+        const object = objectOf(writer, payload, NOT_FIELDS.payload);
+        freeOf(writer, workflow, object, name);
+        // A return keeps its object when its last field goes: it gives back `{}`.
+        setProperty(
+          writer,
+          object,
+          name,
+          code,
+          () => writer.change(payload.from, payload.to, "{}"),
+          {
+            written,
+            fields: true,
+          },
+        );
+        return;
+      }
+      const { workflow } = writer.partOfKind(edit.at, edit.undo, SENDS, say("value.payloadOf"));
       const call = writer.syntaxAt(edit.at, "CallExpression");
       const [event, payload] = argumentsOf(call);
       const code = value(valuesAt(writer, edit.at));
@@ -162,6 +250,28 @@ function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
       nested(writer, workflow, call, 0, edit.in, { name, code: value(values), written, adds });
       return;
     }
+    case "input": {
+      const { node, workflow } = writer.partOfKind(edit.at, edit.undo, "step", NOT_NODE());
+      if (!node.node) refuse(NOT_NODE());
+      const { at, calls } = node.node;
+      const call = writer.syntaxAt(at.from, "CallExpression");
+      const args = argumentsOf(call);
+      // Its input is all the function takes, and comes after the two names of the other form.
+      const index = calls ? 0 : 2;
+      const code = value(valuesAt(writer, at.from, edit.undo ? undefined : edit.at));
+      const input = args[index];
+      if (!input) {
+        setOption(writer, call, index, written, code);
+        return;
+      }
+      const object = objectOf(writer, input, NOT_FIELDS.input);
+      freeOf(writer, workflow, object, name);
+      setProperty(writer, object, name, code, () => writer.change(object.from, object.to, "{}"), {
+        written,
+        fields: true,
+      });
+      return;
+    }
   }
 }
 
@@ -175,7 +285,30 @@ function setWhole(writer: Writer, edit: Extract<ValueEdit, { kind: "whole" }>) {
     edit.value === null ? undefined : values.code(edit.value, what);
   switch (edit.in) {
     case "payload": {
-      const { workflow } = writer.partOfKind(edit.at, edit.undo, "emit", say("value.payloadOf"));
+      if (writer.part(edit.at, edit.undo).node.kind === "return") {
+        const { workflow } = writer.partOfKind(
+          edit.at,
+          edit.undo,
+          "return",
+          say("value.payloadOf"),
+        );
+        const statement = writer.syntaxAt(edit.at, "ReturnStatement");
+        const payload = returnedValue(statement);
+        if (payload && callsAPart(writer, workflow, payload)) refuse(CALLS_A_STEP());
+        const data = code(valuesAt(writer, edit.at), say("valueName.payload"));
+        if (payload) {
+          if (data === undefined) writer.change(payload.from, payload.to, "{}");
+          else writer.change(payload.from, payload.to, data);
+        } else if (data !== undefined) {
+          writer.change(
+            statement.from + "return".length,
+            statement.from + "return".length,
+            ` ${data}`,
+          );
+        }
+        return;
+      }
+      const { workflow } = writer.partOfKind(edit.at, edit.undo, SENDS, say("value.payloadOf"));
       const call = writer.syntaxAt(edit.at, "CallExpression");
       const [event, payload] = argumentsOf(call);
       if (payload && callsAPart(writer, workflow, payload)) refuse(CALLS_A_STEP());
@@ -271,6 +404,8 @@ function nested(
   });
 }
 
+const NOT_NODE = () => say("value.notNode");
+
 /** Why an object that is not written field by field cannot be edited here. */
 const NOT_FIELDS = {
   get payload() {
@@ -284,6 +419,9 @@ const NOT_FIELDS = {
   },
   get body() {
     return say("value.bodyInCode");
+  },
+  get input() {
+    return say("value.nodeInputInCode");
   },
 };
 

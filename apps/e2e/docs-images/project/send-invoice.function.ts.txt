@@ -1,0 +1,9 @@
+import { Step, WorkflowFunction } from "@repo/workflow";
+
+@WorkflowFunction({ slug: "send-invoice" })
+export class SendInvoice {
+  @Step()
+  async run(order: { id: string; email: string }) {
+    return { invoiceUrl: `https://factures.example.com/${order.id}.pdf`, sentTo: order.email };
+  }
+}

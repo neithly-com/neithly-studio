@@ -5,7 +5,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  checkNewColumn,
   checkNewEvent,
+  columnCode,
   checkNewFunction,
   checkNewTable,
   createEvent,
@@ -608,6 +610,16 @@ export * from "./tables/shipments.table";
 `);
   });
 
+  // The lint of the project refuses `export {}` beside an export: the first Check was red.
+  it("takes the place of the empty export of a database with no table", () => {
+    const table = { name: "notes", columns: [] };
+    const header = "// The tables of the project, exported here for drizzle-kit.";
+    const files = written(
+      createTable(table, { path: SCHEMA_PATH, text: `${header}\nexport {};\n` }),
+    );
+    expect(files.get(SCHEMA_PATH)?.text).toBe(`${header}\nexport * from "./tables/notes.table";\n`);
+  });
+
   it("says what stops it, and writes nothing", () => {
     const refusals: [NewTable, string][] = [
       [{ name: " ", columns: [] }, "The name is empty."],
@@ -668,6 +680,10 @@ export * from "./tables/shipments.table";
         shipments([{ name: "order_id", type: "relation" }]),
         "The relation order_id does not say to which table.",
       ],
+      [
+        shipments([{ name: "tags", type: "string", array: true, default: "x" }]),
+        "The column tags is a list: it has no default.",
+      ],
     ];
     for (const [table, refused] of refusals) {
       expect(checkNewTable(table)).toBe(refused);
@@ -676,5 +692,28 @@ export * from "./tables/shipments.table";
     expect(
       createTable({ name: "orders", columns: [] }, { path: SCHEMA_PATH, text: schema }),
     ).toEqual({ refused: "schema.ts already exports ./tables/orders.table." });
+  });
+});
+
+describe("a column that is a list (#530)", () => {
+  it("is written with .array(), before .notNull(), and read back as an array", () => {
+    const code = columnCode({ name: "tags", type: "string", array: true }, "shipments");
+    expect(code.call).toBe("text().array().notNull()");
+    const optional = columnCode(
+      { name: "sizes", type: "int", array: true, optional: true },
+      "shipments",
+    );
+    expect(optional.call).toBe("integer().array()");
+  });
+
+  it("is refused for a relation", () => {
+    expect(
+      checkNewColumn({
+        name: "order_id",
+        type: "relation",
+        array: true,
+        references: { name: "orders", declaredAs: "ordersTable", path: "x", key: "uuid" },
+      }),
+    ).toBe("The column order_id points at another table: it cannot also be a list.");
   });
 });

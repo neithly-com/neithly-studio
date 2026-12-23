@@ -7,6 +7,7 @@ import {
   adminMetaSchema,
   adminRunsSchema,
   adminWorkflowsSchema,
+  servesFeature,
 } from "@repo/schemas";
 import type { z } from "zod";
 
@@ -109,6 +110,8 @@ export interface TestCall<Schema extends z.ZodType> {
   /** None: a route that answers 204, of which nothing is read. */
   schema?: Schema;
   timeoutMs?: number;
+  /** What the call asks of the project beyond the test mode, which an older one would leave out. */
+  needs?: AdminFeature;
 }
 
 /**
@@ -345,16 +348,19 @@ export class AdminReader {
   }
 
   /**
-   * The OpenAPI document an API serves at /docs-json, which documents its routes: public, asked
-   * without a key, through the same transport (the same addresses refused, the same 5 s). An API
-   * that serves none answers 404: its project was generated before, `outdated`. An API of Dev
-   * (`dev`) is reached as its admin API is, on the machine of the executor.
+   * The OpenAPI document an API serves at /docs-json, which documents its routes, through the same
+   * transport (the same addresses refused, the same 5 s). In production an API answers it only to
+   * its admin key, or to anyone when its owner opened it (`API_DOCS`): the key, when the platform
+   * keeps one, goes as the bearer header of the admin API and never in the address. An API
+   * generated before this still serves it to anyone and ignores the header. An API that serves
+   * none answers 404, which a closed one does too: `outdated`. An API of Dev (`dev`) is reached
+   * as its admin API is, on the machine of the executor.
    */
   async openApi(
     url: string,
-    { dev = false }: { dev?: boolean | undefined } = {},
+    { dev = false, key = "" }: { dev?: boolean | undefined; key?: string | undefined } = {},
   ): Promise<OpenApiDocument> {
-    const target: AdminTarget = { url, key: "", ...(dev ? { dev: true } : {}) };
+    const target: AdminTarget = { url, key, ...(dev ? { dev: true } : {}) };
     const address = new URL(`${url}/docs-json`);
     return this.shared(`${url} ${dev ? "dev" : "env"} docs-json`, async () => {
       const response = await this.transport(target, address);
@@ -362,7 +368,7 @@ export class AdminReader {
         await discard(response);
         throw new EnvironmentError(
           "outdated",
-          `${url} serves no /docs-json: regenerate the project, its API documents its routes there`,
+          `${url} serves no /docs-json to this key: regenerate the project, or open the documentation of its API (API_DOCS=on)`,
         );
       }
       if (!response.ok) {
@@ -391,10 +397,13 @@ export class AdminReader {
    * What the app says it is and does (revision 2), kept a minute as its meta is: its code changes
    * when it is deployed only. With when it was read.
    */
-  async app(target: AdminTarget): Promise<{ app: AdminApp; at: Date }> {
+  async app(
+    target: AdminTarget,
+    { fresh = false }: { fresh?: boolean } = {},
+  ): Promise<{ app: AdminApp; at: Date }> {
     const id = idOf(target);
     const known = this.apps.get(id);
-    if (known && known.at + META_TTL_MS > Date.now()) {
+    if (!fresh && known && known.at + META_TTL_MS > Date.now()) {
       return { app: known.app, at: new Date(known.at) };
     }
     const app = await this.get(target, "app", adminAppSchema, { maxBytes: MAX_APP_BYTES });
@@ -426,7 +435,7 @@ export class AdminReader {
   /** The meta of the environment if it serves `feature`; an EnvironmentError `outdated` otherwise. */
   async require(target: AdminTarget, feature: AdminFeature) {
     const meta = await this.meta(target);
-    if (!meta.features.includes(feature)) {
+    if (!servesFeature(meta, feature)) {
       throw new EnvironmentError(
         "outdated",
         `The project serves revision ${meta.revision} of the admin API, without ${feature}: regenerate it`,
@@ -509,9 +518,17 @@ export class AdminReader {
   async test<Schema extends z.ZodType>(
     target: AdminTarget,
     path: string,
-    { method = "GET", body, query = {}, schema, timeoutMs = this.timeoutMs }: TestCall<Schema> = {},
+    {
+      method = "GET",
+      body,
+      query = {},
+      schema,
+      timeoutMs = this.timeoutMs,
+      needs = "test",
+    }: TestCall<Schema> = {},
   ): Promise<z.output<Schema>> {
     let meta = await this.require(target, "test");
+    if (needs !== "test") await this.require(target, needs);
     if (meta.test !== true) {
       meta = await this.meta(target, { fresh: true });
     }

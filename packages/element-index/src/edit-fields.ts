@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { setProperty } from "./edit-options";
-import { constrainField, constraintsOf, fieldAt, leadOf } from "./edit-schema";
+import { constrainField, constraintsOf, documentedAt, fieldAt, leadOf } from "./edit-schema";
 import { IDENTIFIER, quoted, refuse, same, type Writer, written } from "./edit-writer";
 import { constants, settingOf } from "./read-file";
 import { say } from "./say";
@@ -220,7 +220,7 @@ function removeField(writer: Writer, field: FieldAt) {
  * `defineEvent`, or the `input` of a workflow's settings, in place or in a constant of the file.
  * Refused when it is not read field by field: `part` is what would be added to it.
  */
-function schemaOf(writer: Writer, to: SchemaOwner, part: "fields" | "rules" = "fields") {
+export function schemaOf(writer: Writer, to: SchemaOwner, part: "fields" | "rules" = "fields") {
   const { source } = writer;
   let schema: SyntaxNode | null | undefined;
   if ("event" in to) {
@@ -302,9 +302,9 @@ interface Anatomy {
   end: number;
 }
 
-function anatomyOf(writer: Writer, field: FieldAt): Anatomy {
+function anatomyOf(writer: Writer, field: FieldAt, rewrites = false): Anatomy {
   const { source } = writer;
-  const node = fieldAt(source, field.at, field.code);
+  const node = rewrites ? documentedAt(source, field) : fieldAt(source, field.at, field.code);
   const read = readOf(node, source);
   const chain = chainOf(node, source);
   if (!read || !chain || read.type === "code") return refuse(IN_CODE());
@@ -446,7 +446,10 @@ function retype(writer: Writer, field: FieldAt, type: FieldKind, values?: string
       ? `[${values.map(quoted).join(", ")}]`
       : type === "object"
         ? "{}"
-        : "";
+        : type === "datetime"
+          ? // A moment is written with its offset as well as in UTC: the same instant (#1340).
+            "{ offset: true }"
+          : "";
   // Its documentation, said of what it holds, stays with it.
   const kept = value.chain.methods
     .filter((method) => DOCUMENTS.has(method.name))
@@ -513,7 +516,7 @@ function setOptional(writer: Writer, field: FieldAt, optional: boolean) {
  */
 function describeField(writer: Writer, field: FieldAt, description: string) {
   const { source } = writer;
-  const { read, chain, value, list } = anatomyOf(writer, field);
+  const { read, chain, value, list } = anatomyOf(writer, field, true);
   const text = description.replace(/\r\n?/g, "\n").trim();
   if (text === (read.description ?? "") && read.descriptionCode === undefined) return;
   // In the order zod reads them: what a list written `z.array(…)` holds first.

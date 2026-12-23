@@ -1,9 +1,16 @@
+import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
-import { Activity, AppWindow, ChartColumn, CircleX, ScrollText, Server } from "lucide-react";
+import { Activity, AppWindow, ChartColumn, CircleX, Lock, ScrollText, Server } from "lucide-react";
 import { useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
-import type { AdminRunStats, Environment, Project } from "#src/api/generated/api.schemas";
+import { useGetRepository } from "#src/api/generated/api";
+import type {
+  AdminCalls,
+  AdminRunStats,
+  Environment,
+  Project,
+} from "#src/api/generated/api.schemas";
 import { Logs } from "#src/components/app-logs";
 import {
   type MeasureWindow,
@@ -14,6 +21,7 @@ import {
 } from "#src/components/app-performance";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import {
+  countsRefusals,
   LaunchesChart,
   NO_RUN_STATS,
   NotCounted,
@@ -23,23 +31,27 @@ import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { lookOf, StateDisc, type useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
-import { Select } from "#src/components/ui/select";
+import { Combobox } from "#src/components/ui/combobox";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { ACTIVE, activeFilter } from "#src/components/workflow-view";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
-import { useRunsOfTheDay } from "#src/lib/day-stats";
-import { staleHealth, unverified, upOf } from "#src/lib/environment";
+import { connectedDeployments, staleHealth, unverified, upOf } from "#src/lib/environment";
 import { formatCount, perLanguage } from "#src/lib/format";
-import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/hidden-stats";
 import {
   applicationLink,
   type EnvironmentPlace,
   environmentSettingsLink,
   runsLink,
+  workflowLink,
   workflowsLink,
 } from "#src/lib/links";
-import { PROBLEM } from "#src/lib/runs";
+import { useCalls } from "#src/lib/runs/calls";
+import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
+import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/runs/hidden-stats";
+import { PROBLEM } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** The statuses of a run not finished, as the overview counts them: a paused one is not finished. */
@@ -68,12 +80,11 @@ export function Monitoring({
 }) {
   // Only a check that answers now: a failed one keeps figures that no longer hold.
   const up = upOf(health);
-  const none = !health.isError && health.data?.environment.state === "none";
   return (
     <>
       <Applications project={project} environment={environment} place={place} health={health} />
       {up && <Now place={place} up={up} />}
-      <RunsOfTheDay place={place} up={up} none={none} health={health} />
+      <RunsOfTheDay place={place} up={up} health={health} />
       <OfAnApi project={project} environment={environment} place={place} health={health} />
     </>
   );
@@ -90,7 +101,7 @@ function processes(count: number) {
  * Each application of the project in the environment, a row each: how it answers, at which
  * address, and what its check says beyond that (what it serves, or why it does not answer).
  */
-function Applications({
+export function Applications({
   project,
   environment,
   place,
@@ -102,6 +113,20 @@ function Applications({
   health: ReturnType<typeof useEnvironmentHealth>;
 }) {
   const { t } = useTranslation(["monitoring", "common"]);
+  const repository = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } });
+  // Staging and Production follow their branch by hand (GIT-3): say when it has moved on. Dev
+  // deploys itself, and Local is the browser's own checkout, which may be ahead of the remote.
+  const head =
+    environment.deployedByTool || environment.readByBrowser || environment.branch === null
+      ? undefined
+      : repository.data?.workspace?.branches.find((branch) => branch.name === environment.branch)
+          ?.head;
+  const behind =
+    head !== undefined &&
+    (health.data?.applications.some(
+      (application) => application.commit !== undefined && application.commit !== head,
+    ) ??
+      false);
   return (
     <Panel title={t("common:nav.applications")} icon={Server}>
       {project.applications.length === 0 ? (
@@ -114,6 +139,16 @@ function Applications({
           <p className="px-4 pt-3 text-xs text-muted-foreground">
             {t("applications.checked")} <Time value={health.data.checkedAt} />.
           </p>
+          {behind && head !== undefined && (
+            <p className="px-4 pt-3 text-sm text-muted-foreground">
+              <Trans
+                t={t}
+                i18nKey="applications.behind"
+                values={{ branch: environment.branch, commit: head.slice(0, 7) }}
+                components={{ code: <code className="font-mono" /> }}
+              />
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b">
@@ -135,7 +170,7 @@ function Applications({
               </thead>
               <tbody className="[&>tr+tr]:border-t">
                 {project.applications.map((application) => {
-                  const deployment = environment.deployments.find(
+                  const deployment = connectedDeployments(environment).find(
                     (candidate) => candidate.applicationId === application.id,
                   );
                   const state = health.data!.applications.find(
@@ -144,22 +179,31 @@ function Applications({
                   const look = lookOf(deployment !== undefined, state, health.isError);
                   const Icon = application.type === "web" ? AppWindow : Server;
                   const awaited = awaitsTheTool(environment, application);
-                  const address = deployment ? (
-                    <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
-                      {deployment.url}
-                    </code>
-                  ) : awaited !== undefined ? (
-                    <span className="text-muted-foreground">{awaited}</span>
-                  ) : (
-                    <Link
-                      {...environmentSettingsLink(place)}
-                      hash={application.slug}
-                      aria-label={t("applications.addAddressOf", { name: application.name })}
-                      className={cn("hit-area whitespace-nowrap", sentenceLink)}
-                    >
-                      {t("applications.addAddress")}
-                    </Link>
-                  );
+                  const address =
+                    deployment && environment.deployedByTool ? (
+                      // An address of the server of the tool, which nothing else reaches (ADR 0020).
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Lock aria-hidden className="size-3.5 shrink-0" />{" "}
+                        {t("applications.fromTheToolOnly")}
+                      </span>
+                    ) : deployment ? (
+                      <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
+                        {deployment.url}
+                      </code>
+                    ) : awaited !== undefined ? (
+                      <span className="text-muted-foreground">{awaited}</span>
+                    ) : (
+                      <WritersOnly>
+                        <Link
+                          {...environmentSettingsLink(place)}
+                          hash={application.slug}
+                          aria-label={t("applications.addAddressOf", { name: application.name })}
+                          className={cn("hit-area whitespace-nowrap", sentenceLink)}
+                        >
+                          {t("applications.addAddress")}
+                        </Link>
+                      </WritersOnly>
+                    );
                   return (
                     <tr key={application.id}>
                       <th scope="row" className={cn(CELL, "font-normal")}>
@@ -178,11 +222,14 @@ function Applications({
                           </Link>
                         </span>
                         <span className="mt-1 flex flex-col gap-0.5 pl-6 @2xl:hidden">
-                          <span>{look.short}</span>
+                          <span className={look.tone}>{look.short}</span>
                           <span>{address}</span>
                         </span>
                       </th>
-                      <td className={cn(CELL, WIDE, "whitespace-nowrap")}>{look.short}</td>
+                      {/* In the colour of the state, as the icon beside the name (feedback p. 29). */}
+                      <td className={cn(CELL, WIDE, "font-medium whitespace-nowrap", look.tone)}>
+                        {look.short}
+                      </td>
                       <td className={cn(CELL, WIDE)}>{address}</td>
                       <td className={cn(CELL, "min-w-48 text-muted-foreground")}>
                         {deployment &&
@@ -195,7 +242,7 @@ function Applications({
                                 <span className="block text-xs wrap-anywhere">{state.message}</span>
                               )}
                             </>
-                          ) : application.type === "web" ? (
+                          ) : !servesAdmin(application) ? (
                             state.http ? (
                               `HTTP ${state.http.status}`
                             ) : null
@@ -206,9 +253,9 @@ function Applications({
                               {state.commit !== undefined && (
                                 <>
                                   {" · commit "}
-                                  <code title={state.commit} className="font-mono">
-                                    {state.commit.slice(0, 7)}
-                                  </code>
+                                  <Tooltip content={state.commit}>
+                                    <code className="font-mono">{state.commit.slice(0, 7)}</code>
+                                  </Tooltip>
                                 </>
                               )}
                               {/* Revision 12: its processes seen within 30 s, as wf.instances says. */}
@@ -272,9 +319,9 @@ function Now({ place, up }: { place: EnvironmentPlace; up: UpState }) {
           <dt className="text-xs text-muted-foreground">{t("now.late")}</dt>
           <dd className="font-mono text-xl font-semibold tabular-nums">
             {late === null ? (
-              <span className="text-muted-foreground" title={t("now.lateUnknown")}>
-                —
-              </span>
+              <Tooltip content={t("now.lateUnknown")}>
+                <span className="text-muted-foreground">—</span>
+              </Tooltip>
             ) : late === 0 ? (
               <span className="text-muted-foreground">0</span>
             ) : (
@@ -310,17 +357,16 @@ function Now({ place, up }: { place: EnvironmentPlace; up: UpState }) {
 function RunsOfTheDay({
   place,
   up,
-  none,
   health,
 }: {
   place: EnvironmentPlace;
   up: UpState | undefined;
-  none: boolean;
   health: ReturnType<typeof useEnvironmentHealth>;
 }) {
   const { t } = useTranslation(["monitoring", "common"]);
   const counted = up !== undefined && up.revision >= STATS_REVISION;
   const { day, from } = useRunsOfTheDay(place, counted);
+  const calls = useCalls(place, up?.revision);
   // Its runs without those of the workflows hidden from the statistics (ADR 0022).
   const hidden = useHiddenStats(place.projectId) ?? NONE_HIDDEN;
   const left = day.data
@@ -329,20 +375,19 @@ function RunsOfTheDay({
         hidden,
       )
     : [];
-  const unavailable = none ? (
-    <p className="p-4 text-sm text-muted-foreground">{t("noApi.runs")}</p>
-  ) : !up && health.isError ? (
-    // Not checked now: the panel of the applications offers to check again.
-    <p className="p-4 text-sm text-muted-foreground">{unverified()}.</p>
-  ) : !up && health.data === undefined ? (
-    <div className="p-4">
-      <Loading>{t("common:checkingEnvironment")}</Loading>
-    </div>
-  ) : !up ? (
-    <p className="p-4 text-sm text-muted-foreground">{t("down.runs")}</p>
-  ) : !counted ? (
-    <NotCounted revision={up.revision} className="p-4" />
-  ) : null;
+  const unavailable =
+    !up && health.isError ? (
+      // Not checked now: the panel of the applications offers to check again.
+      <p className="p-4 text-sm text-muted-foreground">{unverified()}.</p>
+    ) : !up && health.data === undefined ? (
+      <div className="p-4">
+        <Loading>{t("common:checkingEnvironment")}</Loading>
+      </div>
+    ) : !up ? (
+      <p className="p-4 text-sm text-muted-foreground">{t("down.runs")}</p>
+    ) : !counted ? (
+      <NotCounted revision={up.revision} className="p-4" />
+    ) : null;
   return (
     <>
       <Panel title={t("runs.title")} icon={ChartColumn}>
@@ -373,7 +418,14 @@ function RunsOfTheDay({
               {t("failures.stale")}
             </StaleNotice>
             <PanelQuery query={day} loading={t("failures.loading")} ghost={NO_RUN_STATS}>
-              {(data) => <FailuresByWorkflow place={place} data={data} from={data.from ?? from} />}
+              {(data) => (
+                <FailuresByWorkflow
+                  place={place}
+                  data={data}
+                  calls={calls.data}
+                  from={data.from ?? from}
+                />
+              )}
             </PanelQuery>
           </>
         )}
@@ -384,28 +436,39 @@ function RunsOfTheDay({
 
 /**
  * Each workflow that ran in the last 24 hours: its runs, its failures and their share of the runs
- * that ended, the most failed first; a failure count leads to those runs. Counted by when the
- * runs started, as the list of the runs filters them.
+ * that ended, the most failed first; a failure count leads to those runs, or to the page of the
+ * workflow that says why its calls failed. What a route refused is told apart, and is in neither
+ * side of the share. Counted by when the runs started, as the list of the runs filters them.
  */
 function FailuresByWorkflow({
   place,
   data,
+  calls,
   from,
 }: {
   place: EnvironmentPlace;
   data: AdminRunStats;
+  /** Which workflows are called in the request, from revision 25. */
+  calls: AdminCalls | undefined;
   /** The start of the window the runs were counted in. */
   from: string;
 }) {
   const { t } = useTranslation(["monitoring", "common"]);
   const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
+  const refusals = countsRefusals(data);
+  // Their failures are calls, which the list of the runs does not hold.
+  const called = new Set(
+    calls?.workflows.filter((item) => item.failed > 0).map((item) => item.slug),
+  );
   const rows = data.workflows
     .map((workflow) => {
       const completed = sum(workflow.completed);
       const failed = sum(workflow.failed);
       const cancelled = sum(workflow.cancelled);
-      const launched = completed + failed + cancelled + sum(workflow.unfinished);
-      return { slug: workflow.slug, launched, failed, ended: completed + failed + cancelled };
+      const refused = sum(workflow.refused ?? []);
+      const ended = completed + failed + cancelled;
+      const launched = ended + refused + sum(workflow.unfinished);
+      return { slug: workflow.slug, launched, refused, failed, ended };
     })
     .filter((row) => row.launched > 0)
     .toSorted((a, b) => b.failed - a.failed || b.launched - a.launched);
@@ -423,6 +486,11 @@ function FailuresByWorkflow({
             <th scope="col" className={cn(HEAD, "text-right")}>
               {t("failures.launched")}
             </th>
+            {refusals && (
+              <th scope="col" className={cn(HEAD, "text-right")}>
+                {t("failures.refused")}
+              </th>
+            )}
             <th scope="col" className={cn(HEAD, "text-right")}>
               {t("failures.failed")}
             </th>
@@ -441,12 +509,32 @@ function FailuresByWorkflow({
                 {row.slug}
               </th>
               <td className={cn(CELL, "text-right tabular-nums")}>{formatCount(row.launched)}</td>
+              {refusals && (
+                <td className={cn(CELL, "text-right tabular-nums")}>
+                  {row.refused === 0 ? (
+                    <span className="text-muted-foreground">0</span>
+                  ) : (
+                    <Link
+                      {...workflowLink(place, row.slug, "runs")}
+                      aria-label={t("failures.refusedOf", {
+                        count: row.refused,
+                        workflow: row.slug,
+                      })}
+                      className={cn("hit-area", textLink, "font-medium text-status-waiting")}
+                    >
+                      {formatCount(row.refused)}
+                    </Link>
+                  )}
+                </td>
+              )}
               <td className={cn(CELL, "text-right tabular-nums")}>
                 {row.failed === 0 ? (
                   <span className="text-muted-foreground">0</span>
                 ) : (
                   <Link
-                    {...runsLink(place, { workflow: row.slug, status: "failed", since: from })}
+                    {...(called.has(row.slug)
+                      ? workflowLink(place, row.slug, "runs")
+                      : runsLink(place, { workflow: row.slug, status: "failed", since: from }))}
                     aria-label={t("failures.of", { count: row.failed, workflow: row.slug })}
                     className={cn("hit-area", textLink, "font-medium text-status-failed")}
                   >
@@ -485,8 +573,10 @@ function OfAnApi({
   const { t } = useTranslation(["monitoring", "common"]);
   const apis = project.applications.filter(
     (application) =>
-      application.type === "api" &&
-      environment.deployments.some((deployment) => deployment.applicationId === application.id),
+      servesAdmin(application) &&
+      connectedDeployments(environment).some(
+        (deployment) => deployment.applicationId === application.id,
+      ),
   );
   const [chosen, setChosen] = useState<string>();
   const [span, setSpan] = useState<MeasureWindow>("1h");
@@ -494,7 +584,9 @@ function OfAnApi({
   const selectId = useId();
   const api = apis.find((application) => application.id === chosen) ?? apis[0];
   const state = api && health.data?.applications.find((item) => item.applicationId === api.id);
-  const readable = state?.state === "up" && measures(state.revision);
+  const readable = (what: "measures" | "logs") =>
+    state?.state === "up" &&
+    measures(state.revision, state.features, what === "logs" ? "logs" : "metrics");
 
   /** Why the API gives no measures or no log, or undefined when it gives them. */
   const unavailable = (what: "measures" | "logs") =>
@@ -508,7 +600,7 @@ function OfAnApi({
       )
     ) : state.state !== "up" ? (
       <p className="text-sm text-muted-foreground">{t(`down.${what}`, { name: api.name })}</p>
-    ) : !readable ? (
+    ) : !readable(what) ? (
       <NotMeasured name={api.name} revision={state.revision} what={what} />
     ) : undefined;
 
@@ -527,21 +619,19 @@ function OfAnApi({
                 <label htmlFor={selectId} className="text-sm text-muted-foreground">
                   {t("common:words.api")}
                 </label>
-                <Select
+                <Combobox
                   id={selectId}
-                  value={api!.id}
-                  onChange={(event) => setChosen(event.target.value)}
                   className="h-7 text-sm"
-                >
-                  {apis.map((application) => (
-                    <option key={application.id} value={application.id}>
-                      {application.name}
-                    </option>
-                  ))}
-                </Select>
+                  value={api!.id}
+                  onValueChange={setChosen}
+                  options={apis.map((application) => ({
+                    value: application.id,
+                    label: application.name,
+                  }))}
+                />
               </>
             )}
-            {readable && <WindowChoice value={span} onChange={setSpan} />}
+            {readable("measures") && <WindowChoice value={span} onChange={setSpan} />}
           </div>
         </div>
         {performance ?? (

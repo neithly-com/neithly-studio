@@ -184,7 +184,10 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
-  --header-h: calc(3rem + var(--safe-top));
+  --bar-h: calc(3rem + var(--safe-top));
+  /* What covers the top of a page: its bar, and the banner above it while there is one, whose
+     height it measures. What sticks or fills the screen below reads this one. */
+  --header-h: calc(var(--bar-h) + var(--banner-h, 0px));
   /* What a value of the journal is written in: its fallback and its editor share it. */
   --code-size: 0.78rem;
   --code-leading: 1.55;

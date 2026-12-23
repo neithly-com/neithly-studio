@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { ELEMENT_LINKS, elementHref, type LinkTargets } from "#src/components/element-links";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { Status } from "#src/components/ui/status";
 import { i18n } from "#src/i18n/i18n";
@@ -150,18 +151,18 @@ export function LinkMenu({
                         onClick={() => pick(name, href)}
                       >
                         <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 truncate font-mono text-xs" title={name}>
+                        <CutText className="min-w-0 truncate font-mono text-xs" title={name}>
                           {name}
-                        </span>
+                        </CutText>
                         {hint && (
                           // The name keeps its width; the hint takes what is left, a few letters
                           // of it at least, the rest in its tooltip.
-                          <span
+                          <CutText
                             className="min-w-16 flex-1 truncate text-right text-xs text-muted-foreground"
                             title={hint}
                           >
                             {hint}
-                          </span>
+                          </CutText>
                         )}
                       </Menu.Item>
                     );

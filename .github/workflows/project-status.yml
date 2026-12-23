@@ -1,0 +1,59 @@
+name: Project status
+
+# Moves the issues of the Roadmap project as their code goes from a branch to dev, staging and
+# main (scripts/project-status.ts). The token of the workflow cannot write in a project of the
+# organization: PROJECT_TOKEN is a fine-grained token of neithly-com with Projects in read and
+# write. The project is the open one named Roadmap, or the one the variable ROADMAP_PROJECT_NUMBER
+# names. A new issue gets the status of its type, and its Area and Priority follow its labels.
+# Without the secret, the job moves nothing.
+on:
+  workflow_dispatch:
+  create:
+  # GitHub reads this event, and a run by hand, from the file of the default branch: they start
+  # nothing until this file is on main. A push below makes up for them.
+  issues:
+    types: [opened, reopened, transferred, labeled, unlabeled, closed]
+  # Every push to a long-lived branch (a promotion is a fast-forward, with no pull request) reads
+  # the whole project again from where the code is.
+  push:
+    branches: [dev, staging, main]
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review, closed]
+    branches: [dev, staging, main]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+# The events of one issue or pull request keep their order, and one never replaces another: the
+# runs of a push read everything again, so a push replaced by a newer one loses nothing.
+concurrency:
+  group: project-status-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  status:
+    # A repository made from the template moves nothing. The merge queue makes a branch for each
+    # group it tests: none is for an issue, and their runs would hold back the others.
+    if: >-
+      github.repository == 'neithly-com/neithly-studio' &&
+      !(github.event_name == 'create' && startsWith(github.event.ref, 'gh-readonly-queue/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The whole history: the script asks which branch holds a commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Move the issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_NUMBER: ${{ vars.ROADMAP_PROJECT_NUMBER }}
+        run: node scripts/project-status.ts

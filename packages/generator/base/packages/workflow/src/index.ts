@@ -8,6 +8,8 @@ export { WorkflowUnavailable } from "./store";
 export {
   emit,
   group,
+  launch,
+  lock,
   MASK,
   masked,
   rollback,
@@ -16,6 +18,7 @@ export {
   Step,
   stepAwareDb,
   stepInfo,
+  transaction,
   waitFor,
   WorkflowFunction,
 } from "./steps";

@@ -1,6 +1,7 @@
 export { servingApp } from "./apps";
 export type { Catalog } from "./check-workflow";
 export * from "./documents";
+export { checkRoute, routeAsWorkflow } from "./routes";
 export type { Column, Field, Fields } from "./fields";
 export type { OnFailure, OrFail, Retry, Step, Undo } from "./steps";
 export {

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { SHOP } from "#fixtures/environments";
+import { E2E_ACCOUNT } from "#fixtures/session";
 import { PREFERENCES_KEY } from "#tests/fixtures";
 
 test("the home page loads the projects from the API", async ({ page }) => {
@@ -58,4 +59,28 @@ test("the page takes its theme, density and text size before the app draws it: t
   await expect(html).toHaveAttribute("data-density", "comfort");
   await expect(html).toHaveAttribute("data-text-size", "small");
   expect(await fontSize()).toBe("14px");
+});
+
+test.describe("without a session", () => {
+  // A browser that never signed in: the cookie of the global setup left out.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("the console asks to sign in, then shows the page asked", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
+    // Nothing of the tool before signing in: no navigation, no project.
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+
+    await page.getByLabel("Email address").fill(E2E_ACCOUNT.email);
+    await page.getByLabel("Password").fill(E2E_ACCOUNT.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+    await expect(page.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings$/);
+  });
+
+  test("the API refuses its routes, but the health and the session", async ({ request }) => {
+    expect((await request.get("/api/projects")).status()).toBe(401);
+    expect((await request.get("/api/session")).status()).toBe(200);
+  });
 });
