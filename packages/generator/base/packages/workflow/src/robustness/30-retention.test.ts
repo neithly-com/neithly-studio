@@ -39,7 +39,9 @@ const shipped = async () => {
   const engine = await t.engine({ workflows: [ship], events: [paid] });
   await engine.emit("paid", { order: "A1" });
   await waitUntil("the run to end", async () => {
-    const { rows } = await t.db.execute<{ found: number }>(sql`select 1 as found from wf.runs where status = 'completed'`);
+    const { rows } = await t.db.execute<{ found: number }>(
+      sql`select 1 as found from wf.runs where status = 'completed'`,
+    );
     return rows.length === 1;
   });
   await engine.stop();
