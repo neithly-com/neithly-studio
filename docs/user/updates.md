@@ -50,27 +50,29 @@ them (`docker rm -f neithly-studio`, then the same `docker run` as at the start,
 `--network neithly-studio-net`).
 
 An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
-its whole volume to the `backups` folder (the three latest copies are kept, as large as the
-volume), makes the container again from the same settings (a Compose container stays one), and
-waits until it is healthy. If the new
-version does not start well, the previous one is started again and the console says so, with the
-name of the backup. **The database is not restored by itself**: the new version may have changed it,
+its whole volume, compressed, to the `backups` folder, makes the container again from the same
+settings (a Compose container stays one), and waits until it is healthy, then two more minutes to see
+that it stays so. If the new version does not, the previous one is started again and the console says
+so, with the name of the backup. The three latest copies are kept, and the one made before a version
+that failed until an update goes through. When the disk lacks the room of the last copy, the update
+is refused before the tool stops. An updater cut in the middle (a restart of the server) finishes or
+undoes the update when it starts again. **The database is not restored by itself**: the new version may have changed it,
 and the backup is yours to use. The updater is not updated by this button: run
 `docker compose pull updater && docker compose up -d updater` from time to time.
 
 ### Restore a backup of the button
 
 The button keeps its copies of the volume in the `backups` folder, named by their date, such as
-`2026-12-23T04-10-00Z.tar`. Restoring one **replaces everything the tool holds now**: what was done
+`2026-12-23T04-10-00Z.tar.gz`. Restoring one **replaces everything the tool holds now**: what was done
 since the copy is lost. Keep a copy of the present data first ([Back up](updates.md#back-up)), then, from the
 folder that holds `backups`:
 
 ```bash
 docker stop neithly-studio
 docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar > /dev/null \
+  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
     && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar --numeric-owner --strip-components=1 -C /data' \
+    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
   && docker start neithly-studio
 ```
 
