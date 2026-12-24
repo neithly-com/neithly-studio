@@ -524,6 +524,51 @@ describe("the page of an extension", () => {
     ]);
   });
 
+  it("lists the versions of a listed extension, and goes to one or back to another", async () => {
+    const posted: unknown[] = [];
+    worker.use(
+      http.get("*/marketplace", () =>
+        HttpResponse.json({
+          ...market,
+          extensions: market.extensions.map((item) =>
+            item.path === "fastapi"
+              ? {
+                  ...item,
+                  installed: "1.1.0",
+                  versions: [
+                    listedVersion("1.2.0"),
+                    listedVersion("1.1.0"),
+                    listedVersion("1.0.1", { revoked: true }),
+                    listedVersion("1.0.0"),
+                  ],
+                }
+              : item,
+          ),
+        }),
+      ),
+      http.post("*/extensions", async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json({ ...django, version: "1.0.0" });
+      }),
+    );
+    const screen = await renderApp("/extensions/fastapi?tab=versions");
+
+    await expect.element(screen.getByRole("button", { name: "Passer à 1.2.0" })).toBeVisible();
+    await expect.element(screen.getByText("Installée", { exact: true })).toBeVisible();
+    // A revoked version is never offered, going back included.
+    await expect
+      .element(screen.getByRole("button", { name: /(Passer|Revenir) à 1\.0\.1/ }))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Revenir à 1.0.0" }).click();
+    expect(posted).toEqual([]);
+    await screen.getByRole("button", { name: "Revenir", exact: true }).click();
+    await expect
+      .poll(() => posted)
+      .toEqual([
+        { repository: "neithly-com/neithly-studio-extensions", folder: "fastapi", ref: "v1.0.0" },
+      ]);
+  });
+
   it("says an update that the instance does not read is not applied, instead of done", async () => {
     // The answer is still 1.0.0: what the user saw as « update, then nothing » (R14, 21 Dec).
     worker.use(
