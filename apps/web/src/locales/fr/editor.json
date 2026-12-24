@@ -1135,5 +1135,18 @@
     "warnings_many": "{{count, number}} alertes",
     "warnings_other": "{{count, number}} alertes",
     "typescript": "Erreurs TypeScript : seulement pour les fichiers ouverts en code ou modifiés."
+  },
+  "breaking": {
+    "titleRuns": "{{name}} ne peut plus reprendre ses exécutions en cours.",
+    "titleNone": "Aucune exécution de {{name}} n'est en cours, mais son code n'est plus compatible avec la version {{kept}}.",
+    "titleUnknown": "Les exécutions de {{name}} commencées avant ne pourraient plus reprendre.",
+    "bodyRuns": "Depuis la version {{kept}} : {{reasons}}. {{runs}} seraient bloquées.",
+    "bodyNone": "Depuis la version {{kept}} : {{reasons}}. Créez la version {{version}} avant le prochain déploiement : une exécution commencée d'ici là ne pourrait pas reprendre.",
+    "bodyUnknown": "Depuis la version {{kept}} : {{reasons}}. Les exécutions commencées avant seraient bloquées.",
+    "runsOf_one": "{{count, number}} exécution commencée avant (sur {{name}})",
+    "runsOf_many": "{{count, number}} exécutions commencées avant (sur {{name}})",
+    "runsOf_other": "{{count, number}} exécutions commencées avant (sur {{name}})",
+    "hint": "Créer la version {{version}} garde l'ancien code pour elles et passe le workflow en version {{version}}. Deux brouillons, à commiter.",
+    "detail": "Changé depuis le commit {{commit}}, où la version {{kept}} a commencé."
   }
 }
