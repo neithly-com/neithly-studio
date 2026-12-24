@@ -210,6 +210,9 @@ of the app, \`@ForUser()\`, optionally with roles) or \`public\` (anyone, no key
 public route works through it exactly like a protected one: do not take its success for proof that the
 route is closed. \`read_index\` gives the \`access\` of each HTTP workflow, and \`commit_changes\` warns when a controller
 leaves a route public that was guarded: a route taken out of \`@ForKey()\` by hand is open to anyone.
+When the project has the Permissions extension, the roles a route may name are those of its rules file
+(\`packages/neithly-com--permissions/data/permissions.json\`), not \`ROLES\`: the project check says a route that
+asks for a role the file lacks. Never give a role to a person or change the rights from here.
 
 ## Two requests at once
 

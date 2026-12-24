@@ -111,6 +111,7 @@ export {
   permissionsProblems,
   type RoleAsked,
 } from "./permissions-problems";
+export { rolesOfRules, withRulesRoles } from "./rules-roles";
 export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
