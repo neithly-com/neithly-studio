@@ -29,6 +29,7 @@ import {
   routesToMount,
   runRoute,
   roleOf,
+  setRoleOf,
   signedInOf,
   checked,
 } from "./runtime";
@@ -242,6 +243,11 @@ class ExtensionRoutes implements OnModuleInit {
   /** The role a roles provider gives a person, or undefined when none is installed (ADR 0092). */
   roleOf(userId: string) {
     return roleOf(userId, this.extensions, this.services());
+  }
+
+  /** Gives a person a role through the roles provider: false when none is installed (ADR 0092). */
+  setRoleOf(userId: string, role: string | null) {
+    return setRoleOf(userId, role, this.extensions, this.services());
   }
 
   /**

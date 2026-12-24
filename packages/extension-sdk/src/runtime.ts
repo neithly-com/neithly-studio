@@ -227,6 +227,27 @@ export async function roleOf(
   return undefined;
 }
 
+/**
+ * Gives a person a role through the roles provider (ADR 0092). False when no extension gives roles:
+ * the application then writes `auth_users.role` itself.
+ */
+export async function setRoleOf(
+  userId: string,
+  role: string | null,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<boolean> {
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "roles" || !provider.setRole) continue;
+      await provider.setRole(userId, role, contextOf(extension, services, environment));
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The first user an auth provider of any installed extension recognises. */
 export async function userOf(...request: Parameters<typeof signedInOf>): Promise<AuthUser | null> {
   return (await signedInOf(...request))?.user ?? null;

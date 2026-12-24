@@ -44,13 +44,28 @@ flowchart LR
 - **`@ForUser({ roles })` stays**, accepted only when the core is installed. The check of the project
   refuses a route that asks for a role in a project without it; it is never accepted in silence.
 
+### How the core is reached
+
+The core is a **roles provider** (`defineProvider({ kind: "roles", roleOf, setRole })`, hook point
+`api.roles@1`), not a token the guard reads: an extension reaches the database only through the
+services of its context. The guard asks `roleOf` at each call; the admin API of the tool
+(`PATCH /admin/v1/people`) writes through `setRole`. An error of the provider is no role: closed.
+
 ### Existing projects
 
-1. `auth_users.role` stays in place; nothing is dropped, so the roles of today keep working as they are.
-2. Adding the core, on a branch and by hand, copies the roles into `permissions_user_roles`: a migration
-   written by hand, with a preview before the merge, and the owner's approval (AGENTS.md).
-3. Until then, the tool does not remove what exists. A project never becomes more open than before.
-4. Removing the core is refused while tables are protected; its tables stay (`kept/`).
+1. `auth_users.role` stays in place and nothing is dropped. Without the core, the guard reads it as
+   before, so a project that does not install the core does not change.
+2. With the core, at its first start, one transaction makes Admin and the default role and copies each
+   `auth_users.role` into `permissions_user_roles`, by name. It runs once, by the start that made
+   Admin, so a role taken away later never comes back. No SQL migration is needed, so none is written
+   by hand.
+3. A person who had no role has the default role (User at the start, never Admin). A person who had
+   the role named Admin keeps it, as the system Admin; no one else becomes Admin. A project with no
+   Admin after this says so in its log, and the project check says it in the preview.
+4. One case opens a door: a route that already asked for the role named like the default one. The
+   project check flags it (A4) before the core is added.
+5. Removing the core is refused while tables are protected; its tables stay (`kept/`). The column is
+   then read again, with the values it held before: roles given since are lost, which only closes.
 
 ### Safety rules (they hold for the four extensions)
 

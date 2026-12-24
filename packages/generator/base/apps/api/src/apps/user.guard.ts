@@ -53,6 +53,8 @@ interface ExtensionUsers {
    * installed, or when the runtime of the project is older than the point and has no such method.
    */
   roleOf?(userId: string): Promise<string | null | undefined>;
+  /** Gives a role through the roles provider: false when none is installed. */
+  setRoleOf?(userId: string, role: string | null): Promise<boolean>;
 }
 
 /**
@@ -96,6 +98,28 @@ export class People implements OnModuleInit {
     const word = randomUUID();
     this.lent.set(word, id);
     return { headers: { [TEST_CALLER_HEADER]: word }, end: () => this.lent.delete(word) };
+  }
+
+  /**
+   * Gives a person a role through the Permissions core when it is installed (ADR 0092): true when it
+   * did, false when the application keeps roles in `auth_users.role`. Throws the core's sentence when
+   * the role does not exist.
+   */
+  async giveRole(id: string, role: string | null) {
+    return (await this.extensions?.setRoleOf?.(id, role)) === true;
+  }
+
+  /** True when roles come from the Permissions core, so the column says nothing. */
+  async usesCore(id: string) {
+    return (await this.extensions?.roleOf?.(id).catch(() => null)) !== undefined;
+  }
+
+  /** The role a person has now, from the core when it is installed, else from the table. */
+  async roleNow(id: string): Promise<string | null> {
+    const person = await this.find(id);
+    if (!person) return null;
+    const access = await this.accessOf({ ...person, blocked: false });
+    return "refused" in access ? null : access.role;
   }
 
   /** Who a request comes from, or why it is refused. */

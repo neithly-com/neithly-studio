@@ -373,6 +373,27 @@ describe("the routes of an extension in a NestJS app", () => {
     const bare = (await app([demo()])).get<Roles>(EXTENSION_USERS);
     expect(await bare.roleOf("ada")).toBeUndefined();
   });
+
+  it("gives a role through the roles provider, and says none handled it when none is installed", async () => {
+    type Gives = { setRoleOf: (userId: string, role: string | null) => Promise<boolean> };
+    const written: unknown[] = [];
+    const roles = defineProvider({
+      kind: "roles",
+      name: "core",
+      roleOf: () => null,
+      setRole: (userId, role) => {
+        if (role === "Nope") throw new Error("No role Nope");
+        written.push([userId, role]);
+      },
+    });
+    const given = (await app([demo({ providers: [tokens, roles] })])).get<Gives>(EXTENSION_USERS);
+    expect(await given.setRoleOf("ada", "Manager")).toBe(true);
+    expect(written).toEqual([["ada", "Manager"]]);
+    await expect(given.setRoleOf("ada", "Nope")).rejects.toThrow("No role Nope");
+
+    const bare = (await app([demo()])).get<Gives>(EXTENSION_USERS);
+    expect(await bare.setRoleOf("ada", "Manager")).toBe(false);
+  });
 });
 
 describe("the nodes of an extension in the workflows of a NestJS app", () => {

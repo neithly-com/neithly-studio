@@ -195,6 +195,16 @@ export type RolesProviderDefinition = {
   kind: "roles";
   name: string;
   roleOf: (userId: string, context: ExtensionContext) => Promise<string | null> | string | null;
+  /**
+   * Gives a person a role by its name, or takes it away with null (the person then has the default
+   * role). Throws, with a sentence for the admin, when the role does not exist. The application
+   * calls it from the admin API of the tool (revision 26), never from a route a person reaches.
+   */
+  setRole?: (
+    userId: string,
+    role: string | null,
+    context: ExtensionContext,
+  ) => Promise<void> | void;
 };
 export type ProviderDefinition = AuthProviderDefinition | RolesProviderDefinition;
 export type ExtensionProvider = ProviderDefinition & { contribution: "provider" };
