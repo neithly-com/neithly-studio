@@ -705,6 +705,11 @@ export class ExecutorClient {
     });
   }
 
+  /** The logo of a package as a `data:` URL, or null: the executor never fails on it. */
+  packageLogo(name: string) {
+    return this.request<{ logo: string | null }>("GET", "packages/logo", { query: { name } });
+  }
+
   /** The page of a package: its manifest, readme and flags. */
   packageDetails(name: string, version?: string) {
     return this.request<PackageDetails>("GET", "packages/details", {
