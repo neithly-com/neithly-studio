@@ -25,6 +25,7 @@ import { useAppForm } from "#src/components/app-form";
 import { errorMessage, FormError } from "#src/components/form";
 import { PageLoadError } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
+import { statusOf } from "#src/lib/api-error";
 
 /**
  * The console once the browser may use it (ADR 0039): while the tool has no account, the screen
@@ -38,8 +39,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   // three silent attempts a network error gets (scenario 17, R3: 4 s of a black page).
   const session = useReadSession({
     query: {
-      retry: (failureCount, error) =>
-        (error as { status?: number }).status !== 503 && failureCount < 3,
+      retry: (failureCount, error) => statusOf(error) !== 503 && failureCount < 3,
     },
   });
   if (session.data) {
@@ -125,7 +125,7 @@ function FirstAccount() {
         await createFirstAccount(firstAccountSchema.parse(value));
       } catch (error) {
         // Someone made it first: the session says so, and the screen to sign in takes the place.
-        if ((error as { status?: number }).status !== 409) throw error;
+        if (statusOf(error) !== 409) throw error;
       }
       await signedIn();
     },

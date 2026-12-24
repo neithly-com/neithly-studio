@@ -103,7 +103,6 @@ import { useConstants } from "#src/components/organigram/constants";
 import {
   completerIn,
   diagnoserIn,
-  positionAt,
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
@@ -159,10 +158,11 @@ import {
   type useLanguageServer,
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
+import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
 import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
-import { isIdentifier } from "#src/lib/editor/code-locations";
+import { isIdentifier, positionIn } from "#src/lib/editor/code-locations";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   type FileLanguage,
@@ -1485,7 +1485,7 @@ export function FilePane({
       showAt:
         (...places) =>
         () => {
-          const { line, character } = positionAt(
+          const { line, character } = positionIn(
             valued.text,
             valueStart(path, valued.text, places),
           );
@@ -1644,8 +1644,7 @@ export function FilePane({
     (basedOn === null || Date.parse(summary.updatedAt) > Date.parse(basedOn));
   // A save refused for it: the same notice, which says nothing was saved.
   const refusedElsewhere =
-    save.state === "failed" &&
-    (save.error as { info?: { problem?: string } } | null)?.info?.problem === "draft_changed";
+    save.state === "failed" && answeredProblem(save.error) === "draft_changed";
   // The soft lock (ADR 0019): the draft was typed in another tab, or by someone else, a moment
   // ago. Said before anything is typed here, as a save would then go over their text; nothing is
   // refused. Once that notice above says more, it alone is shown.

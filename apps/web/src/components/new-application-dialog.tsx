@@ -26,6 +26,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { useAppKinds } from "#src/lib/applications-read";
 import { projectEditorLink } from "#src/lib/links";
 
@@ -45,7 +46,7 @@ const portOf = (text: string) => {
   return found ? Number(found[1]) : undefined;
 };
 
-const notFound = (error: unknown) => (error as { status?: number } | null)?.status === 404;
+const notFound = (error: unknown) => statusOf(error) === 404;
 
 type FieldName = "name" | "slug" | "port";
 

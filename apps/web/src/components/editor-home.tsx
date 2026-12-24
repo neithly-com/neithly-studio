@@ -44,6 +44,7 @@ import { Kbd } from "#src/components/ui/kbd";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
 import { overviewLink, projectEditorLink } from "#src/lib/links";
@@ -88,7 +89,7 @@ function useStillThere(
     if (drafted.has(file)) return true;
     const folder = byFolder.get(folderOf(file))!;
     if (folder.data) return folder.data.entries.some((entry) => entry.path === file);
-    return (folder.error as { status?: number } | null)?.status !== 404;
+    return statusOf(folder.error) !== 404;
   });
 }
 const ROW_LINK = "flex rounded-md px-2 py-1.5 transition-colors hover:bg-muted";

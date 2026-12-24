@@ -5,8 +5,6 @@
 /** A text as a literal of SQL, its quotes doubled. Postgres casts it to the column's type. */
 export const sqlText = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
-const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /**
  * The migration with a value for the rows already there of a column it adds NOT NULL without a
  * default: the value as the column's default in its statement, dropped by the statement after it.
@@ -19,7 +17,7 @@ const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export function withValueForRows(sql: string, table: string, column: string, value: string) {
   const statement = new RegExp(
-    String.raw`^(ALTER TABLE ((?:"[^"\n]+"\.)?"${escaped(table)}") ADD COLUMN "${escaped(column)}" [^\n;]*?)( NOT NULL[^\n;]*;)`,
+    String.raw`^(ALTER TABLE ((?:"[^"\n]+"\.)?"${escapeRegExp(table)}") ADD COLUMN "${escapeRegExp(column)}" [^\n;]*?)( NOT NULL[^\n;]*;)`,
     "m",
   );
   const found = statement.exec(sql);
@@ -31,3 +29,4 @@ export function withValueForRows(sql: string, table: string, column: string, val
     `ALTER TABLE ${tableName} ALTER COLUMN "${column}" DROP DEFAULT;`;
   return sql.slice(0, found.index) + written + sql.slice(found.index + whole.length);
 }
+import { escapeRegExp } from "#src/lib/reg-exp";

@@ -59,6 +59,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { Textarea } from "#src/components/ui/textarea";
 import { LANGUAGE_IDS } from "#src/components/use-language-server";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf, answeredProblem, answeredPaths } from "#src/lib/api-error";
 import { readApplicationsAgain } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { changeGroups } from "#src/lib/editor/change-groups";
@@ -116,11 +117,9 @@ type Changes =
   | { state: "binary"; size: number }
   | ({ state: "diff" } & Compared);
 
-const statusOf = (error: unknown) => (error as { status?: number } | null)?.status;
-
 /** Why the server refused the commit, in the words of the dialog. */
 function commitRefusal(error: unknown) {
-  const problem = (error as { info?: { problem?: string } }).info?.problem;
+  const problem = answeredProblem(error);
   if (problem === "draft_stale") {
     return i18n.t("editor:commit.refused.stale");
   }
@@ -134,7 +133,7 @@ function commitRefusal(error: unknown) {
     return i18n.t("editor:commit.refused.secrets");
   }
   if (problem === "draft_ignored") {
-    const paths = (error as { info?: { paths?: string[] } }).info?.paths ?? [];
+    const paths = answeredPaths(error);
     return i18n.t("editor:commit.refused.ignored", { count: paths.length, files: listOf(paths) });
   }
   return repositoryRefusal(error);

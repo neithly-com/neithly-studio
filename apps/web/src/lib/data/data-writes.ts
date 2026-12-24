@@ -1,16 +1,11 @@
 import { i18n } from "#src/i18n/i18n";
+import { statusOf, answeredMessage, answeredProblem } from "#src/lib/api-error";
 import { postgresRefusal, type WrittenTable } from "#src/lib/data/postgres-words";
-import { PROBLEM, problemOf, statusOf } from "#src/lib/runs/runs";
+import { PROBLEM, problemOf } from "#src/lib/runs/runs";
 
 /** What the tool adds before the words of the project when it relays a refusal. */
 const RELAYED =
   /^The admin API (refuses this request|does not write the data in this environment): /;
-
-/** The message of a failed request, as the tool or the browser's relay answered it. */
-function messageOf(error: unknown) {
-  const message = (error as { info?: { message?: unknown } } | null)?.info?.message;
-  return typeof message === "string" ? message.replace(RELAYED, "") : "";
-}
 
 /**
  * What to say of a write of rows that failed: the words of Postgres for values it refuses, said
@@ -28,7 +23,7 @@ export function writeFailure(
   const status = statusOf(error);
   const { before, count } = sending;
   if (status === 400) {
-    const message = messageOf(error);
+    const message = answeredMessage(error).replace(RELAYED, "");
     if (message === "") return i18n.t("database:writes.refused");
     // Rows added together: the refusal says which, numbered from 1 (revision 15).
     const numbered = /^Row (\d+): ([\s\S]*)$/.exec(message);
@@ -48,8 +43,9 @@ export function writeFailure(
     });
   }
   if (status === 403) {
-    const problem = (error as { info?: { problem?: unknown } } | null)?.info?.problem;
-    return problem === "environment_protected" || /protected/.test(messageOf(error))
+    const problem = answeredProblem(error);
+    return problem === "environment_protected" ||
+      /protected/.test(answeredMessage(error).replace(RELAYED, ""))
       ? i18n.t("database:writes.protected")
       : i18n.t("database:writes.closed");
   }
