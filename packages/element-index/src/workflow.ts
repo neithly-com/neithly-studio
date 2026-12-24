@@ -807,6 +807,7 @@ class OutlineReader {
         this.source,
         this.klass,
         this.imports,
+        true,
       );
       const action = query ? undefined : (this.guard(statement) ?? this.action(statement));
       if (!query && !action) {

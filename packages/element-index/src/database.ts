@@ -257,8 +257,7 @@ function queryStatement(
 ):
   | { query: SyntaxNode | null; binding?: { name: string; first: boolean }; returned?: true }
   | undefined {
-  // A return is a query only where the method has no step to hold it (a route of a controller): in a
-  // step it stays code, the steps after it being the reader's to find.
+  // A return gives the rows of the query as they are, no name holds them.
   if (returns && statement.name === "ReturnStatement") {
     // `return q;` hands the promise to the caller, `return await q;` its rows: the same read.
     const [, value, ...rest] = children(statement).filter((part) => part.name !== ";");
@@ -357,8 +356,10 @@ export function dbSyntaxOf(
 ): DbSyntax | undefined {
   const [statement, ...after] = statementsOf(body);
   if (!statement) return undefined;
-  const syntax = dbQueryOf(statement, after[0], source, klass, imports);
+  const syntax = dbQueryOf(statement, after[0], source, klass, imports, true);
   if (!syntax) return undefined;
+  // Nothing runs after a return.
+  if (syntax.returned && after.length > 0) return undefined;
   // After the query and its check: its emissions, then what it returns.
   const tail = syntax.guard ? after.slice(1) : after;
   const sent = tail.findIndex((other) => !emits(other, source, imports));

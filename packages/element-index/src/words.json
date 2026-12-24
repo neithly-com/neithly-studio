@@ -321,6 +321,7 @@
     "tableOf": "A table is that of a database step.",
     "tableLacks": "The table {{table}} does not have the column {{column}}: first remove it from the step.",
     "gone": "This step is no longer a database operation: its code has changed since.",
+    "returns": "This step gives its rows with a return that holds the query: change that in the Code view.",
     "operator": "{{operator}} is not a comparison of the editor.",
     "emptyNoValue": "“Is empty” and “is not empty” take no value.",
     "conditionValue": "The condition on {{column}} needs its value.",

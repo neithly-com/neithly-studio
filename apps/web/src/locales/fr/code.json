@@ -312,6 +312,7 @@
     "tableOf": "Une table est celle d'une étape en base.",
     "tableLacks": "La table {{table}} n'a pas la colonne {{column}} : retirez-la d'abord de l'étape.",
     "gone": "Cette étape n'est plus une opération en base : son code a changé depuis.",
+    "returns": "Cette étape rend ses lignes par un return qui porte la requête : changez-la dans la vue Code.",
     "operator": "{{operator}} n'est pas une comparaison de l'éditeur.",
     "emptyNoValue": "« Est vide » et « n'est pas vide » n'ont pas de valeur.",
     "conditionValue": "La condition sur {{column}} attend sa valeur.",
