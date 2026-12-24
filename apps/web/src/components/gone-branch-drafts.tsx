@@ -183,7 +183,7 @@ function GiveUpDialog({
           {t("gone.discardHint", { count: gone.files })}
         </Consequence>
       </Consequences>
-      {refusal && <FormError message={refusal} />}
+      <FormError message={refusal} />
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("gone.keep")}</Dialog.Close>
         <Button

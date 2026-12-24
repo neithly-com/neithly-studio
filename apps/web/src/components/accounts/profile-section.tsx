@@ -17,6 +17,7 @@ import { EditableRow, RowActions } from "#src/components/accounts/editable-row";
 import { useGithubEnabled } from "#src/components/accounts/github";
 import { PasswordForm } from "#src/components/accounts/password-form";
 import { useAppForm } from "#src/components/app-form";
+import { FormError } from "#src/components/form";
 import { errorMessage } from "#src/components/form";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
@@ -103,9 +104,9 @@ function AvatarRow() {
           {t(github ? "profile.avatar.hintGithub" : "profile.avatar.hint")}
         </p>
         {problem && (
-          <p role="alert" className="mt-1 text-sm text-destructive">
-            {problem}
-          </p>
+          <div className="mt-1">
+            <FormError message={problem} />
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

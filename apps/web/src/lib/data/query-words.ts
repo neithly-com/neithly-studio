@@ -7,9 +7,6 @@ import { perLanguage } from "#src/lib/format";
 // key and value compared without its accents. The runs (`run-query.ts`) and the workflows
 // (`workflow-query.ts`) each say their keys and values with these.
 
-/** A word as the bar compares it: without its accents, in lower case. */
-export const plain = fold;
-
 type SearchWords = typeof import("../../locales/en/search.json");
 
 /** The words of every language: a bar reads them all, and writes those of the language shown. */
@@ -38,12 +35,12 @@ export function wordIndex<Table extends keyof SearchWords>(
     const index = new Map<string, Value>();
     const read = (words: object | undefined) => {
       for (const [value, word] of Object.entries(words ?? {}) as [Value, string][]) {
-        index.set(plain(word), value);
+        index.set(fold(word), value);
       }
     };
     for (const value of Object.keys(wordsIn(SOURCE_LANGUAGE)![table]) as Value[]) {
       for (const said of [value, ...(more[value] ?? [])]) {
-        index.set(plain(said), value);
+        index.set(fold(said), value);
       }
     }
     for (const language of LANGUAGE_CODES) {

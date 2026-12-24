@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitMerge } from "lucide-react";
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -268,7 +268,7 @@ export function BranchMergeDialog({
             }}
           />
         </Field>
-        {targets.length === 0 && <Said>{t("branchMerge.alone")}</Said>}
+        {targets.length === 0 && <FormError message={t("branchMerge.alone")} />}
         {target !== undefined && comparison.isPending && (
           <p role="status" className="text-sm text-muted-foreground">
             {t("compare.loading")}
@@ -421,7 +421,7 @@ export function BranchMergeDialog({
             <FieldDescription id={`${id}-hint`}>{typeHint(environment.name)}</FieldDescription>
           </Field>
         )}
-        {failure !== undefined && <Said>{failure}</Said>}
+        <FormError message={failure} />
         <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
@@ -449,8 +449,4 @@ export function BranchMergeDialog({
       </form>
     </DialogShell>
   );
-}
-
-function Said({ children }: { children: ReactNode }) {
-  return <FormError message={children} />;
 }

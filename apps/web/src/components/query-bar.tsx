@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { Matched } from "#src/components/ui/completion";
 import { CutText } from "#src/components/ui/cut-text";
-import { plain } from "#src/lib/data/query-words";
 import { offsetInField, placeUnder } from "#src/lib/editor/text-offset";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 /** A key of a bar: the word it writes, its icon, and what it filters on, said beside it. */
@@ -64,7 +64,7 @@ function suggestionsFor<Query>(word: string, language: BarLanguage<Query>): Sugg
   const colon = word.indexOf(":");
   if (colon < 0) {
     return language.keys
-      .filter((key) => plain(key.word).startsWith(plain(word)))
+      .filter((key) => fold(key.word).startsWith(fold(word)))
       .map((key) => ({
         text: `${key.word}:`,
         label: `${key.word}:`,
@@ -78,14 +78,14 @@ function suggestionsFor<Query>(word: string, language: BarLanguage<Query>): Sugg
   const comma = value.lastIndexOf(",");
   const done = value.slice(0, comma + 1);
   const typing = value.slice(comma + 1);
-  const known = language.keys.find((candidate) => plain(candidate.word) === plain(key));
+  const known = language.keys.find((candidate) => fold(candidate.word) === fold(key));
   if (!known) {
     return [];
   }
   return language
     .values(known.word)
     .filter(
-      ({ word: candidate }) => plain(candidate).startsWith(plain(typing)) && candidate !== typing,
+      ({ word: candidate }) => fold(candidate).startsWith(fold(typing)) && candidate !== typing,
     )
     .map(({ word: candidate, hint, icon }) => ({
       text: `${key}:${done}${candidate}`,

@@ -244,7 +244,7 @@ function PasskeySignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       >
         <KeyRound aria-hidden /> {t("account.signIn.passkey")}
       </Button>
-      {problem && <FormError message={problem} />}
+      <FormError message={problem} />
     </div>
   );
 }

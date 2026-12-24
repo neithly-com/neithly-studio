@@ -456,8 +456,6 @@ function nameOf(part: NewPart) {
   }
 }
 
-/** Lower case, without accents: « etape » finds « Étape ». */
-
 /** What a kind needs that the project may lack, and the menu then creates. */
 type Need = "table" | "event" | "function";
 
@@ -1244,7 +1242,7 @@ export function AddPartMenu({
             )}
           </div>
           <div className="flex flex-col gap-1.5 border-t px-3 py-2 text-[11.5px] text-muted-foreground">
-            {error && <FormError message={error} />}
+            <FormError message={error} />
             {waiting && <p role="status">{t("add.waiting")}</p>}
             <p className="self-end whitespace-nowrap max-sm:hidden">{t("add.keys")}</p>
           </div>

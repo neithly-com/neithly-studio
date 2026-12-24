@@ -166,7 +166,7 @@ export function ApiKeysSection() {
             {t("apiKeys.make")}
           </Button>
         </form>
-        {problem && <FormError message={problem} />}
+        <FormError message={problem} />
       </div>
     </Section>
   );

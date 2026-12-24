@@ -1,7 +1,8 @@
-import { fold } from "#src/lib/fold";
 // The documentation of a project (#566): Markdown pages in `docs/` of its repository, with the
 // README at its root as the first one, as GitHub shows them. They link to each other with
 // relative links (`setup.md`), which the preview of the editor follows.
+
+import { fold } from "#src/lib/fold";
 
 /** The folder that holds the pages. */
 export const DOCS_FOLDER = "docs";

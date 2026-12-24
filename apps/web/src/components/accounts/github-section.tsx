@@ -77,7 +77,7 @@ function Linked() {
       </QueryState>
       <div className="px-4 pb-3">
         <GithubNotice result={result} keys="settings:github.results" />
-        {problem && <FormError message={problem} />}
+        <FormError message={problem} />
       </div>
     </Section>
   );

@@ -193,7 +193,7 @@ const iconOf = (severity: "error" | "warning", className?: string) =>
   severity === "error" ? (
     <CircleAlert aria-hidden className={cn("size-4 flex-none text-destructive", className)} />
   ) : (
-    <TriangleAlert aria-hidden className={cn("size-4 flex-none text-amber-500", className)} />
+    <TriangleAlert aria-hidden className={cn("size-4 flex-none text-status-waiting", className)} />
   );
 
 /**

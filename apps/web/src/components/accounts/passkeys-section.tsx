@@ -140,7 +140,7 @@ export function PasskeysSection() {
         ) : (
           <p className="text-sm text-muted-foreground">{t("passkeys.unavailable")}</p>
         )}
-        {problem && <FormError message={problem} />}
+        <FormError message={problem} />
       </div>
     </Section>
   );

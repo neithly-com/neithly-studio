@@ -8,6 +8,7 @@ import { Consequence } from "#src/components/confirmation";
 import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
 import { usePicked } from "#src/components/extension-screens/screen-picked";
 import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -161,11 +162,7 @@ export function SimulateView({
         </p>
       </div>
       <div className="flex min-w-0 flex-col gap-3">
-        {simulate.isError && (
-          <p role="alert" className="text-sm text-status-failed">
-            {t("simulate.failed")}
-          </p>
-        )}
+        {simulate.isError && <FormError message={t("simulate.failed")} />}
         {!result && !simulate.isError && (
           <p className="rounded-md border p-4 text-sm text-muted-foreground">
             {t("simulate.empty")}

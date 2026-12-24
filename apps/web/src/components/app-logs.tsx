@@ -10,12 +10,12 @@ import type { AdminLogs, ReadApplicationLogsLevel } from "#src/api/generated/api
 import { measures, NotMeasured } from "#src/components/app-performance";
 import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
 import { CodeTokens } from "#src/components/code-text";
+import { SearchField } from "#src/components/list-head";
 import { StaleNotice } from "#src/components/load-state";
 import { PanelQuery } from "#src/components/panel";
 import { LiveToggle } from "#src/components/runs/live-toggle";
 import { Summary } from "#src/components/ui/disclosure";
 import { IconButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -189,15 +189,7 @@ export function Logs({
             </option>
           ))}
         </Select>
-        <Input
-          type="search"
-          aria-label={t("logs.search")}
-          placeholder={t("logs.search")}
-          maxLength={200}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          className="min-w-48 flex-1 text-sm"
-        />
+        <SearchField label={t("logs.search")} maxLength={200} value={typed} onChange={setTyped} />
         {traceId && (
           <Filter
             label={t("logs.request", { id: shortId(traceId) })}
