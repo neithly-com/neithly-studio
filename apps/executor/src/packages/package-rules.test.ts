@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { InvalidRequest } from "#src/names";
 import {
+  fixedVersion,
   flagsOf,
   packageName,
   packageVersion,
@@ -115,5 +116,23 @@ describe("flagsOf", () => {
     expect(resemblesPopular("react", POPULAR)).toBe(false);
     expect(resemblesPopular("necord", POPULAR)).toBe(false);
     expect(flagsOf(facts({ name: "expresss" }), NOW, POPULAR)).toEqual(["similar_name"]);
+  });
+});
+
+describe("the fixed version offered with a critical flaw", () => {
+  const all = ["14.27.0", "14.28.0", "14.28.1", "14.29.0", "15.0.0-rc.1", "15.0.0", "14.9.0"];
+
+  it("is the nearest later stable version that is safe", async () => {
+    const safe = async (version: string) => !["14.28.0"].includes(version);
+    expect(await fixedVersion("14.27.0", all, safe)).toBe("14.28.1");
+  });
+
+  it("skips the earlier and the pre-release versions, and gives null when none is safe or told", async () => {
+    const asked: string[] = [];
+    await fixedVersion("14.27.0", all, async (version) => (asked.push(version), false));
+    expect(asked).not.toContain("14.9.0");
+    expect(asked).not.toContain("15.0.0-rc.1");
+    expect(await fixedVersion("14.27.0", all, async () => false)).toBeNull();
+    expect(await fixedVersion("14.27.0", all, async () => undefined)).toBeNull();
   });
 });

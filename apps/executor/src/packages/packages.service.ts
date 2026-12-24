@@ -1,7 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { type AppEnv, ENV } from "#src/env";
-import { flagsOf, type PackageFlag, popularPackages } from "#src/packages/package-rules";
+import {
+  fixedVersion,
+  flagsOf,
+  type PackageFlag,
+  popularPackages,
+} from "#src/packages/package-rules";
 import { type Advisory, type PackageManifest, Registry } from "#src/packages/registry";
 
 /** What a person reads before adding a package (ADR 0089): its manifest, its flags, its use. */
@@ -10,6 +15,8 @@ export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
   weeklyDownloads: number | null;
   /** null when the registry could not be asked. */
   advisories: Advisory[] | null;
+  /** The nearest later version with no critical flaw, when this one has one; else null. */
+  fixedVersion: string | null;
 };
 
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
@@ -47,7 +54,23 @@ export class PackagesService {
       new Date(),
       popularPackages,
     );
-    const preview: PackagePreview = { ...manifest, flags, weeklyDownloads, advisories };
+    const fixed = advisories?.some((advisory) => advisory.severity === "critical")
+      ? await fixedVersion(
+          manifest.version,
+          versions.map((entry) => entry.version),
+          async (candidate) => {
+            const found = await this.registry.advisories(name, candidate);
+            return found === null ? undefined : !found.some((a) => a.severity === "critical");
+          },
+        )
+      : null;
+    const preview: PackagePreview = {
+      ...manifest,
+      flags,
+      weeklyDownloads,
+      advisories,
+      fixedVersion: fixed,
+    };
     return { ...preview, versions, readme };
   }
 

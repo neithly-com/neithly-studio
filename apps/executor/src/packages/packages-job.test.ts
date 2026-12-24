@@ -141,7 +141,7 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
     await rm(root, { recursive: true, force: true });
   });
 
-  async function project() {
+  async function project(extra: Record<string, string> = {}) {
     const id = randomUUID();
     await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "main" }).expect(201);
     await call("post", `/v1/projects/${id}/commits`)
@@ -150,7 +150,10 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
         parent: null,
         message: "chore: start",
         author,
-        changes: Object.entries(MONOREPO).map(([path, content]) => ({ path, content })),
+        changes: Object.entries({ ...MONOREPO, ...extra }).map(([path, content]) => ({
+          path,
+          content,
+        })),
       })
       .expect(201);
     return id;
@@ -260,6 +263,39 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
       {},
     );
     expect(textOf(removed, "pnpm-lock.yaml")).not.toContain("marque@");
+  });
+
+  it("makes its requests to the server's registry only, whatever the .npmrc of the branch says", async () => {
+    const hits: { path: string; authorization?: string }[] = [];
+    const decoy = createServer((req, res) => {
+      hits.push({ path: req.url ?? "", authorization: req.headers.authorization });
+      res.statusCode = 404;
+      res.end("{}");
+    });
+    await new Promise<void>((resolve) => decoy.listen(0, "127.0.0.1", resolve));
+    const { port } = decoy.address() as AddressInfo;
+    try {
+      const id = await project({
+        ".npmrc": `@sc:registry=http://127.0.0.1:${port}/\n//127.0.0.1:${port}/:_authToken=secret-token\n`,
+      });
+      const { body } = await call("post", `/v1/projects/${id}/packages/preview`)
+        .send({
+          branch: "main",
+          target: "apps/livraison",
+          drafts: [],
+          action: "add",
+          name: "@sc/x",
+        })
+        .expect(400);
+      expect(JSON.stringify(body)).toContain("@sc%2Fx");
+      expect(JSON.stringify(body)).not.toContain(`:${port}/`);
+      // A package of the server's registry still goes in, and nothing was asked of the other.
+      const added = await change(id, { action: "add", name: "marque" });
+      expect(textOf(added, "pnpm-lock.yaml")).toContain("marque@1.2.0:");
+      expect(hits).toEqual([]);
+    } finally {
+      await new Promise((resolve) => decoy.close(resolve));
+    }
   });
 
   it("writes nothing when the package is already as asked", async () => {

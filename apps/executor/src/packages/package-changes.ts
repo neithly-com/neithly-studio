@@ -1,3 +1,5 @@
+import { buildDecisions } from "@repo/schemas/builds";
+
 import { InvalidRequest, repoPath } from "#src/names";
 import { packageName, packageVersion } from "#src/packages/package-rules";
 
@@ -96,59 +98,17 @@ export function lockedPackages(lockfile: string) {
 }
 
 /**
- * The packages `pnpm-workspace.yaml` already decides on, whichever the decision: the `permissions`
- * block (a mapping per package) and `allowBuilds`, which pnpm writes in a file that has no
- * `permissions` block yet (a flag per package).
+ * The packages `pnpm-workspace.yaml` already decides on, whichever the decision (read as YAML, so
+ * any form of it counts: `permissions` or `allowBuilds`, in a block or in flow style).
  */
 export function decidedPackages(workspace: string) {
-  const decided = new Set<string>();
-  let block: "permissions" | "allowBuilds" | null = null;
-  for (const line of workspace.split("\n")) {
-    if (/^\S/.test(line)) {
-      block = line.startsWith("permissions:")
-        ? "permissions"
-        : line.startsWith("allowBuilds:")
-          ? "allowBuilds"
-          : null;
-      continue;
-    }
-    if (block === null) continue;
-    const ending = block === "permissions" ? "" : "\\s+(?:true|false)";
-    const match = new RegExp(`^ {2}["']?((?:@[^/\\s"']+/)?[^\\s"':]+)["']?:${ending}\\s*$`).exec(
-      line,
-    );
-    if (match?.[1]) decided.add(match[1]);
-  }
-  return decided;
+  return new Set(buildDecisions(workspace)?.keys());
 }
 
-/**
- * The packages `pnpm-workspace.yaml` blocks: `build: false` in the `permissions` block, `false` in
- * `allowBuilds`. An admin may allow one of them later.
- */
+/** The packages it blocks: an admin may allow one of them later. */
 export function blockedPackages(workspace: string) {
   const blocked = new Set<string>();
-  let block: "permissions" | "allowBuilds" | null = null;
-  let current: string | undefined;
-  for (const line of workspace.split("\n")) {
-    if (/^\S/.test(line)) {
-      block = line.startsWith("permissions:")
-        ? "permissions"
-        : line.startsWith("allowBuilds:")
-          ? "allowBuilds"
-          : null;
-      current = undefined;
-      continue;
-    }
-    if (block === "allowBuilds") {
-      const flag = /^ {2}["']?((?:@[^/\s"']+\/)?[^\s"':]+)["']?:\s+false\s*$/.exec(line);
-      if (flag?.[1]) blocked.add(flag[1]);
-    } else if (block === "permissions") {
-      const entry = /^ {2}["']?((?:@[^/\s"']+\/)?[^\s"':]+)["']?:\s*$/.exec(line);
-      if (entry?.[1]) current = entry[1];
-      else if (current !== undefined && /^ {4}build:\s+false\s*$/.test(line)) blocked.add(current);
-    }
-  }
+  for (const [name, allowed] of buildDecisions(workspace) ?? []) if (!allowed) blocked.add(name);
   return blocked;
 }
 

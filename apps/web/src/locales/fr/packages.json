@@ -96,7 +96,9 @@
       "flaw": {
         "title": "{{name}} {{version}} a une faille critique connue.",
         "addAnyway": "Ajouter quand même",
-        "updateAnyway": "Mettre à jour quand même"
+        "updateAnyway": "Mettre à jour quand même",
+        "addFixed": "Ajouter {{version}} à la place",
+        "updateFixed": "Mettre à jour vers {{version}} à la place"
       },
       "imports": {
         "title_one": "{{count}} fichier importe encore {{name}}.",

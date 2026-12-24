@@ -100,6 +100,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 - Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
 - Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - Avant de retirer, la fenêtre liste les étapes qui appellent encore le module, avec leurs fichiers. Changez-les, sinon la branche ne passe plus ses vérifications.
+- Retirer un module retire aussi de chaque application les paquets npm que seul ce module avait apportés. Un paquet dont un autre module de l'application a besoin, ou que le code de l'application importe encore, reste, et la fenêtre le dit.
 
 ## Mettre à jour ou désinstaller une extension
 

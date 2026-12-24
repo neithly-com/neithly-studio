@@ -1,3 +1,6 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import { describe, expect, it } from "vitest";
 
 import { InvalidRequest } from "#src/names";
@@ -176,5 +179,72 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
       throw new Error("down");
     });
     expect(await down.advisories("necord", "7.1.2")).toBeNull();
+  });
+});
+
+describe("Registry reads (docs/test-plan: npm packages, dependency down and security)", () => {
+  /** A registry on this machine that answers each path as the test says. */
+  async function served(
+    answer: (path: string, response: import("node:http").ServerResponse, port: number) => void,
+  ) {
+    const server = createServer((request, response) => {
+      answer(request.url ?? "", response, (server.address() as AddressInfo).port);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return {
+      client: new Registry(`http://127.0.0.1:${port}`),
+      port,
+      close: () => new Promise((resolve) => server.close(resolve)),
+    };
+  }
+
+  it("follows a redirect inside the registry's own host, and no other", async () => {
+    const seen: string[] = [];
+    const inside = await served((path, response, port) => {
+      seen.push(path);
+      if (path === "/old") {
+        response.writeHead(302, { location: `http://127.0.0.1:${port}/necord` });
+        response.end();
+        return;
+      }
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify(PACKUMENT));
+    });
+    expect(await inside.client.manifest("old")).toMatchObject({ version: "7.1.2" });
+    expect(seen).toEqual(["/old", "/necord"]);
+    await inside.close();
+
+    const internal: string[] = [];
+    const elsewhere = await served((path, response) => {
+      internal.push(path);
+      response.end("{}");
+    });
+    const sender = await served((_path, response) => {
+      response.writeHead(302, { location: `http://localhost:${elsewhere.port}/internal` });
+      response.end();
+    });
+    await expect(sender.client.manifest("necord")).rejects.toThrow(RegistryUnavailable);
+    expect(internal).toEqual([]);
+    await Promise.all([sender.close(), elsewhere.close()]);
+  });
+
+  it("drops a download that grows past the limit, whatever it says of its length", async () => {
+    let sent = 0;
+    const big = await served((_path, response) => {
+      response.setHeader("content-type", "application/json");
+      // Chunked, no content-length: only the count of what arrives can tell.
+      const chunk = Buffer.alloc(1024 * 1024, "a");
+      const write = () => {
+        if (response.destroyed || sent > 64) return response.end();
+        sent += 1;
+        response.write(chunk, write);
+      };
+      write();
+    });
+    await expect(big.client.manifest("necord")).rejects.toThrow(/too large/);
+    // The download was cut well before its end.
+    expect(sent).toBeLessThan(40);
+    await big.close();
   });
 });

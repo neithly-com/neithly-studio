@@ -11,6 +11,7 @@ type Fetch = (
     headers: Record<string, string>;
     method?: string;
     body?: string;
+    redirect?: "manual";
   },
 ) => Promise<Response>;
 
@@ -74,24 +75,68 @@ export class Registry {
     return `${this.base.replace(/\/+$/, "")}/${name.replace("/", "%2F")}`;
   }
 
+  /**
+   * The registry's answer, a redirect followed only inside the registry's own host: a registry that
+   * sends the tool to another address (an internal one) is not followed there. At most three hops.
+   */
+  private async fetched(
+    url: string,
+    init: { headers: Record<string, string>; method?: string; body?: string },
+  ): Promise<Response> {
+    const home = new URL(this.base);
+    let at = url;
+    for (let hops = 0; hops <= 3; hops += 1) {
+      const response = await this.fetchImpl(at, {
+        ...init,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        redirect: "manual",
+      });
+      if (response.status < 300 || response.status >= 400) return response;
+      const location = response.headers.get("location");
+      const next = location ? new URL(location, at) : undefined;
+      if (!next || next.protocol !== home.protocol || next.host !== home.host) {
+        throw new RegistryUnavailable("The npm registry redirected to another address");
+      }
+      at = next.href;
+    }
+    throw new RegistryUnavailable("The npm registry redirected too many times");
+  }
+
+  /** The text of an answer, read as it arrives: past the limit the download is dropped. */
+  private async bounded(response: Response): Promise<string> {
+    const tooLarge = () => new RegistryUnavailable("The package document is too large");
+    const length = Number(response.headers.get("content-length") ?? 0);
+    if (length > MAX_BYTES) throw tooLarge();
+    if (!response.body) return "";
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  }
+
   private async json(url: string, accept = "application/json"): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.fetchImpl(url, {
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { accept },
-      });
-    } catch {
+      response = await this.fetched(url, { headers: { accept } });
+    } catch (error) {
+      if (error instanceof RegistryUnavailable) throw error;
       throw new RegistryUnavailable("The npm registry could not be reached");
     }
     if (response.status === 404) throw new NotFound("This package does not exist", "no_package");
     if (!response.ok) {
       throw new RegistryUnavailable(`The npm registry answered ${response.status}`);
     }
-    const length = Number(response.headers.get("content-length") ?? 0);
-    if (length > MAX_BYTES) throw new RegistryUnavailable("The package document is too large");
-    const text = await response.text();
-    if (text.length > MAX_BYTES) throw new RegistryUnavailable("The package document is too large");
+    const text = await this.bounded(response);
     try {
       return JSON.parse(text);
     } catch {
@@ -133,18 +178,16 @@ export class Registry {
    */
   async advisories(name: string, version: string): Promise<Advisory[] | null> {
     try {
-      const response = await this.fetchImpl(
+      const response = await this.fetched(
         `${this.base.replace(/\/+$/, "")}/-/npm/v1/security/advisories/bulk`,
         {
           method: "POST",
-          signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: { accept: "application/json", "content-type": "application/json" },
           body: JSON.stringify({ [packageName(name)]: [version] }),
         },
       );
       if (!response.ok) return null;
-      const text = await response.text();
-      if (text.length > MAX_BYTES) return null;
+      const text = await this.bounded(response);
       const body = JSON.parse(text) as Record<string, unknown>;
       const list = body[name];
       if (!Array.isArray(list)) return [];
