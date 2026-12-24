@@ -98,4 +98,20 @@ flowchart LR
   their code. The cost is a vocabulary to keep stable (`ui@1`) and a registry to sign.
 - The real signing key is made and kept by the owner; tests and development use a test key.
 - The display in the console follows the mockups the owner approves
-  (`maquettes/ecrans-extensions/`); the simulation is built last.
+  (`maquettes/ecrans-extensions/`); the simulation follows
+  the process diagram the owner approved.
+
+## Simulation
+
+A `simulate` component asks what a role and some profiles could do. The count runs on the rows of
+Dev, by the code of the extension in the app (revision 28 of the admin API, `simulate/:extension`,
+read only, Dev only, official extensions only: the signed screen is the declaration). Points
+settled with the owner's choice of a real database:
+
+- What turns on a person (their own rows, their group's) cannot be counted from a role and profiles:
+  it is answered `depends`, and a person may be given as an option.
+- The screen says the rules counted are those running on Dev, and how many draft files of the
+  extension are not deployed yet.
+- A count is bounded in time (8 s in the app, a little more in the tool): the answer says `too-long`
+  or `approximate`, never holds Dev.
+- The answer is cut by a closed schema: numbers and a few words, never a row or a value.
