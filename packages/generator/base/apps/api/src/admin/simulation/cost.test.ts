@@ -77,7 +77,11 @@ describe("whether an index serves a count", () => {
 
   it("gives the count back with its cost", async () => {
     const query = sql`select count(*)::int as n from cost_probe where group_id = ${1}`;
-    const { value, cost } = await withCost(db, query, async () => (await db.execute(query)).rows);
+    const { value, cost } = await withCost(
+      db,
+      query,
+      async () => (await db.execute<{ n: number }>(query)).rows,
+    );
     expect(value).toEqual([{ n: 2 }]);
     expect(cost.index).toBe("used");
     expect(cost.ms).toBeGreaterThanOrEqual(0);
