@@ -79,6 +79,15 @@ describe("the registry of official extensions, as the service holds it", () => {
     expect(await service().officialFiles("permissions", "1.0.0")).toBeDefined();
   });
 
+  it("vouches for nothing while the kept sequence cannot be read", async () => {
+    await put(registry(3, "2999-01-01T00:00:00.000Z"));
+    await writeFile(join(dir, "extension-registry-sequence"), "not a number");
+    expect(await service().officialFiles("permissions", "1.0.0")).toBeUndefined();
+    // Put right, the registry is vouched for again.
+    await writeFile(join(dir, "extension-registry-sequence"), "2");
+    expect(await service().officialFiles("permissions", "1.0.0")).toBeDefined();
+  });
+
   it("finds nothing for an extension or a version named like a member of Object", async () => {
     await put(registry(3, "2999-01-01T00:00:00.000Z"));
     const held = service();

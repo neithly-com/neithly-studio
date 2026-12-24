@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -34,20 +35,27 @@ export class ExtensionScreensService {
     return join(dirname(this.env.EXTENSIONS_DIR), "extension-registry-sequence");
   }
 
+  /** 0 only when none was ever kept; a file that cannot be read or makes no sense gives no registry. */
   private async loadSequence() {
+    let text: string;
     try {
-      const seen = Number((await readFile(this.sequenceFile, "utf8")).trim());
-      return Number.isSafeInteger(seen) && seen >= 0 ? seen : 0;
-    } catch {
-      return 0;
+      text = await readFile(this.sequenceFile, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+      throw error;
     }
+    const seen = Number(text.trim());
+    if (!Number.isSafeInteger(seen) || seen < 0) {
+      throw new Error("The kept sequence of the registry is not a number");
+    }
+    return seen;
   }
 
   /** Written whole, then moved into place: a stop in the middle never leaves half a number. */
   private async keepSequence(sequence: number) {
     try {
       await mkdir(dirname(this.sequenceFile), { recursive: true });
-      const temporary = `${this.sequenceFile}.${process.pid}.tmp`;
+      const temporary = `${this.sequenceFile}.${randomUUID()}.tmp`;
       await writeFile(temporary, String(sequence), "utf8");
       await rename(temporary, this.sequenceFile);
     } catch (error) {
