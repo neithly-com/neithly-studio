@@ -59,6 +59,36 @@ flowchart LR
   fill the gap.
 - A project with policies and no core refuses to start.
 
+## Blocks and functions each extension brings (planned, nothing built but the hook)
+
+A block is a `*.node.ts` of the flowchart editor; a function is exported by the package of the
+extension and called in code. Each block reads as the plain call it makes.
+
+| Extension          | Blocks                                                                                                                                                                                       | Functions                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Permissions (core) | "Check a right" (`user`, `table`, `action`, optional `id`; gives `allowed`); "Role of a person" (`userId`; gives `role`); "List the people of a role" (`role`; ids and names); "Give a role" | `hasRole(user, "Manager"): boolean`; `allowed(user, table, action, { id? }): Promise<boolean>`; `scoped(table, user, action = "read"): SQL`                        |
+| Scope              | "Group of a person" (`userId`; gives the group ids); "People of my group" (gives ids)                                                                                                        | `scoped` gets narrower (all / group / own); `scopeOf(user, table, action): "all" \| "group" \| "own"`; `inScope(table, user, action, id)`                          |
+| Profiles           | "Has a profile" (`user`, `profile`; gives a boolean); "Give a profile"; "Take a profile away"; "List the people of a profile"                                                                | `hasProfile(user, "Seller"): boolean`; `profilesOf(user): string[]`                                                                                                |
+| Named permissions  | "Check a permission" (`user`, `permission`, optional `id`; gives `allowed`, or stops the run with a 403 when `required` is on)                                                               | `can("orders.cancel", user, { id? }): Promise<boolean>`; `assertCan(...)` throws a 403; `scopeFor(permission, user): SQL`; `@Requires("orders.cancel")` on a route |
+
+Example, in code and as the same block:
+
+```ts
+if (!(await can("orders.cancel", currentUser, { id: orderId }))) throw new ForbiddenException();
+const mine = await db.select().from(ordersTable).where(scoped(ordersTable, currentUser));
+```
+
+Two rules for the blocks that change who someone is ("Give a role", "Give a profile", "Take a
+profile away"):
+
+- **No one raises themselves.** The block refuses when the person it changes is the caller, and
+  refuses to give a role or profile the caller does not hold at least as high. Only a caller with the
+  Admin role of the application, never a workflow started by an event or a schedule, can give Admin.
+- **The caller comes from the request**, never from the input of the block: the same rule as 0069.
+
+A block that only reads (check, list, role of) is allowed in any workflow; a workflow that has no
+caller (event, schedule) is treated as having no rights, so a check there answers "no" and closes.
+
 ## Rejected
 
 - **Roles stay in the base, the core only adds rights.** The project would carry roles it never uses, and
