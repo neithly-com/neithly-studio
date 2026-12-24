@@ -59,6 +59,14 @@ describe("adoptRoles", () => {
     expect(new Set(lower).size).toBe(lower.length);
   });
 
+  it("lets the one-time copy of the extension find each person's role again", () => {
+    const text = adoptRoles(shipped, `export const ROLES = ["admin", "user", "manager"] as const;`);
+    const { roles } = JSON.parse(text) as { roles: { id: string; name: string }[] };
+    // As `role-of.ts` of the extension does it, from `auth_users.role`.
+    const idOfName = (name: string) => roles.find((role) => role.name === name)?.id;
+    expect(["admin", "user", "manager"].map(idOfName)).toEqual(["r_admin", "r_user", "r_manager"]);
+  });
+
   it("keeps the shipped file as it is when there is no role to adopt", () => {
     expect(adoptRoles(shipped, `export const ROLES = [] as const;`)).toBe(shipped);
   });
