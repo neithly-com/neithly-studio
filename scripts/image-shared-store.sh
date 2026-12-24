@@ -11,8 +11,8 @@ root=$(mktemp -d "${TRY_DIR:-/data}/shared-store-try.XXXXXX")
 trap 'rm -rf "$root"; for u in $(seq 1 10); do userdel -f "tryp$u" 2>/dev/null || true; done; userdel -f trystore 2>/dev/null || true' EXIT
 chmod 755 "$root"
 
-useradd --system --no-create-home --shell /usr/sbin/nologin trystore
-for u in $(seq 1 10); do useradd --system --no-create-home --shell /usr/sbin/nologin "tryp$u"; done
+useradd --system --user-group --no-create-home --shell /usr/sbin/nologin trystore
+for u in $(seq 1 10); do useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "tryp$u"; done
 
 store="$root/store/packages"
 mkdir -p "$store/v11" "$root/store/scratch"
@@ -52,7 +52,11 @@ link_project() {
     HOME='$home' pnpm install --frozen-lockfile --ignore-scripts --offline --config.enableGlobalVirtualStore=true --config.minimumReleaseAge=0 --store-dir '$home/.store-view' >/dev/null
     node -e \"require('zod')\"
     # The project may read the store and may not write it.
-    if touch '$store/v11/links/planted' 2>/dev/null; then echo 'the project wrote the store' >&2; exit 1; fi
+    test -d '$store/v11/links' && test -d '$store/v11/files' && test -f '$store/v11/index.db'
+    for target in links files; do
+      if touch \"$store/v11/\$target/planted\" 2>/dev/null; then echo \"the project wrote the store (\$target)\" >&2; exit 1; fi
+    done
+    if [ -w '$store/v11/index.db' ]; then echo 'the project can write the store index' >&2; exit 1; fi
   "
 }
 
