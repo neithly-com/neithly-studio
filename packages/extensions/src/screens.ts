@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { lineOf } from "./json-lines";
+import { removalListSchema } from "./removal-list";
 
 /**
  * The screens of an extension (ADR 0090): data the console reads and draws with a closed vocabulary,
@@ -36,7 +37,12 @@ const longWords = z.union([
   z.strictObject({ key: z.string().max(100).regex(KEY) }),
   z.record(z.string().regex(/^[a-z]{2}$/), z.string().min(1).max(600)),
 ]);
-export const removalMessageSchema = z.strictObject({ title: text, text: longWords });
+export const removalMessageSchema = z.strictObject({
+  title: text,
+  text: longWords,
+  /** The table of what closes, read from a document of the extension (mockup 9a). */
+  list: removalListSchema.optional(),
+});
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type ColumnComponent = {

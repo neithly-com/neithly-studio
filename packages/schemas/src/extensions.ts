@@ -461,6 +461,14 @@ export const extensionRemovalSchema = z.object({
       name: z.string(),
       title: z.record(z.string(), z.string()),
       text: z.record(z.string(), z.string()),
+      /** What closes, read from the files of the extension on the branch (mockup 9a). */
+      list: z
+        .object({
+          columns: z.array(z.record(z.string(), z.string())),
+          /** A cell is a text, or the same words by language. */
+          rows: z.array(z.array(z.union([z.string(), z.record(z.string(), z.string())]))),
+        })
+        .optional(),
     }),
   ),
 });

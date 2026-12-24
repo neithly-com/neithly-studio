@@ -78,7 +78,7 @@ to what; problems and warnings. The console, the MCP, the merge check and `exten
   (words as for screens: a text, a key of its `locales/` files, or `{ en, fr }`). The tool reads the
   sentences once at install, in each language of the console, into the lock (`sayIn`; the locale
   files are not kept), and the removal preview returns them as `notices` for the amber block of the
-  dialog (mockup 9a). The list of closed rights of that mockup is data of the extension, left for later.
+  dialog (mockup 9a). The table of closed rights of that mockup is declared as `removal.list` and computed by the tool from a document of the extension (`data/*.json`, read on the branch): a `path` with `*` levels, `when` conditions, and columns that capture a key or a value, an id read as a name in a list of the file, or a constant text. No code of the extension runs; at most 200 rows. A table that needs several files (profiles) is not covered.
   Tables and rows stay, as for any removal. What an extension was brought for is never removed on
   the side: it may hold data.
 - **Update** is judged with the lock it would leave: a version that no longer gives what another
