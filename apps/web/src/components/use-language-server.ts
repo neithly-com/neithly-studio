@@ -372,3 +372,53 @@ export function useDraftsInServer(
     }
   }, [client, head, code, read]);
 }
+
+/** The statuses of a server that is not there but may be again: the window tries them. */
+const RECONNECTABLE: readonly LanguageServerStatus[] = ["closed", "unavailable", "busy"];
+/** How many times the window connects by itself before it leaves « Retry » to the viewer. */
+const AUTO_RECONNECTS = 2;
+
+/**
+ * Connects a server again for the window of the changes (« TypeScript could not check the files »):
+ * the executor closes a server idle for 30 minutes (4408), and a client never connects by itself,
+ * so a window opened after a pause found it closed for good. It connects again when the window
+ * opens and when the tab is shown again, at most `AUTO_RECONNECTS` times in a row with a pause
+ * between them, so that a project already holding its sessions (`busy`) is not asked in a loop.
+ */
+export function useRetryTypeChecks(
+  server: { status: LanguageServerStatus; reconnect: () => void },
+  /** The window is open. */
+  open: boolean,
+) {
+  const tries = useRef(0);
+  const latest = useRef(server);
+  useEffect(() => {
+    latest.current = server;
+  });
+  const { status } = server;
+  useEffect(() => {
+    if (!open) {
+      tries.current = 0;
+      return undefined;
+    }
+    if (status === "ready") {
+      tries.current = 0;
+      return undefined;
+    }
+    if (!RECONNECTABLE.includes(status) || tries.current >= AUTO_RECONNECTS) return undefined;
+    tries.current += 1;
+    const timer = setTimeout(() => latest.current.reconnect(), tries.current * 1000);
+    return () => clearTimeout(timer);
+  }, [open, status]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const shown = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!RECONNECTABLE.includes(latest.current.status)) return;
+      tries.current = 0;
+      latest.current.reconnect();
+    };
+    document.addEventListener("visibilitychange", shown);
+    return () => document.removeEventListener("visibilitychange", shown);
+  }, [open]);
+}

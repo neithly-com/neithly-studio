@@ -377,7 +377,7 @@ function Stakes({ code }: { code: ToolCode }) {
         </div>
       )}
       <h4 className="sr-only">{t("toolCode.stakes.title")}</h4>
-      <div className="grid gap-2 @xl/page:grid-cols-2">
+      <div className="flex flex-col gap-2">
         {impacts.map(({ impact, count }) => (
           <div key={impact} className="min-w-0 rounded-lg border bg-muted/20 text-sm">
             <details className="group">

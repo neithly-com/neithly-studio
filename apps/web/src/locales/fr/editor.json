@@ -640,6 +640,14 @@
     "noErrors_many": "Aucune erreur TypeScript dans les {{count, number}} fichiers du commit, ni dans les workflows, fonctions et tables autour.",
     "noErrors_other": "Aucune erreur TypeScript dans les {{count, number}} fichiers du commit, ni dans les workflows, fonctions et tables autour.",
     "notChecked": "TypeScript n'a pas pu vérifier les fichiers du commit.",
+    "unchecked": {
+      "busy": "Ce projet a déjà trois vérifications TypeScript ouvertes, dans vos onglets de l'éditeur ou ceux d'autres personnes. Fermez-en une, puis réessayez.",
+      "notInstalled": "Les paquets de la branche ne sont pas installés : TypeScript ne peut pas encore vérifier.",
+      "installFailed": "L'installation des paquets de la branche a échoué : TypeScript ne peut pas vérifier. Voir les tâches de la branche.",
+      "unreachable": "Le serveur TypeScript ne répond pas. Valider reste possible : les vérifications du commit s'exécutent de toute façon."
+    },
+    "retry": "Réessayer",
+    "retryInstall": "Réessayer l'installation",
     "secrets": {
       "title": "Ce commit contient peut-être des secrets",
       "kinds": {
