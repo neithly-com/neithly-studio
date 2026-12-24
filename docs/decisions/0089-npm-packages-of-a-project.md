@@ -46,9 +46,9 @@ a source that is not the registry.
   list them once it exists.
 - **Limits.** Not built in this first version: a rate of changes per project and a maximum added
   size. The lock of the branch already runs the changes one after the other.
-- **Advisories.** Not built yet: the console flags licence, age, downloads, deprecation and a
-  close name, but does not look up known vulnerabilities, so the « critical flaw » confirmation
-  waits for that lookup.
+- **Advisories.** The page asks the bulk audit of the registry for the version shown. A critical
+  flaw is a confirmation only, since npm does not block it. A registry that cannot answer says so
+  (unknown, not none). The fixed version is not offered: the audit gives the vulnerable range only.
 - **Same tools for an AI.** The MCP gets `search_packages`, `add_package`, `update_package` and
   `remove_package`, with the same checks. It cannot allow a script: it receives a refusal that says
   who can.
