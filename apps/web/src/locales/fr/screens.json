@@ -90,10 +90,37 @@
       "none": "sans index ⚠ {{ms}} ms",
       "unknown": "{{ms}} ms",
       "note": "Coût : un index sert-il la requête filtrée, et le temps du comptage. ⚠ veut dire que la portée demande un index qui manque."
-    }
+    },
+    "from": {
+      "title": "Vient de",
+      "role": "Rôle",
+      "refused": "Le rôle écarte : {{actions}}"
+    },
+    "pickPerson": "Choisissez une personne au-dessus : le rôle et les profils sont les siens.",
+    "reading": "Lecture du rôle et des profils de la personne…",
+    "noRole": "Cette personne n'a aucun rôle.",
+    "ofPerson": "Le rôle et les profils sont ceux de la personne choisie au-dessus."
   },
   "picker": {
     "placeholder": "Choisir…",
     "failed": "La liste n'a pas pu être lue."
+  },
+  "scenarios": {
+    "title": "Scénarios",
+    "none": "Aucun scénario pour l'instant. Lancez la simulation, puis gardez ici ses réponses pour une table.",
+    "add": "Ajouter",
+    "name": "Nom",
+    "table": "Table",
+    "replay": "Rejouer",
+    "person": "personne {{id}}",
+    "mismatch": "{{action}} sur {{table}} : attendu « {{expected}} », obtenu « {{got}} »",
+    "error": "Ce scénario n'a pas pu être lancé sur Dev.",
+    "saveFailed": "Les scénarios n'ont pas pu être enregistrés.",
+    "state": {
+      "unknown": "Pas encore rejoué",
+      "pass": "Mêmes réponses",
+      "fail": "Réponses différentes",
+      "error": "N'a pas pu être lancé"
+    }
   }
 }

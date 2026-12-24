@@ -151,5 +151,5 @@ Two choices made on 24 Dec 2026, with the coordinator for the owner:
   neither label nor search. Rejected: a `select` field that writes the person into a draft.
 - Scenarios of a simulation will be one `scenarios.json` per extension, in its `data/` folder, with a
   stable order and an id per scenario so that a diff stays readable; it holds the id of a person,
-  never a name or an e-mail, and says when that person no longer exists. Rejected: one file per
-  scenario. Not built yet (issue #1631).
+  never a name or an e-mail. Rejected: one file per scenario. Built (`scenarios` of `simulate`); saying
+  when that person no longer exists is a follow-up.

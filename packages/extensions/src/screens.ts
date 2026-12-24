@@ -339,6 +339,13 @@ const choicesSource = z.object({
   title: z.string().min(1).max(100),
 });
 
+/** Rows of a table of the app that tell what a person has: their role, their profiles. */
+const personRows = z.object({
+  table: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
+  user: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
+  value: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
+});
+
 /** What names a picker in the address of the page, and what names a table or a column of the app. */
 const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
 const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
@@ -533,6 +540,21 @@ const component: z.ZodType<Component> = z.lazy(() =>
       person: z.boolean().default(false),
       /** The `picker` of the screen that gives the person, so that none is typed here. */
       personFrom: pickerName.optional(),
+      /**
+       * With `personFrom`: where the role (the first row) and the profiles of the person are read on
+       * Dev, as rows `table` whose `user` column is the person and whose `value` column is the id.
+       * The selectors are then not shown: the simulation is that of the person.
+       */
+      roleFrom: personRows.optional(),
+      profilesFrom: personRows.optional(),
+      /**
+       * Answers the author kept to replay: an array of a document of the extension, one scenario per
+       * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
+       * Only the id of a person is kept, never their name or e-mail.
+       */
+      scenarios: z
+        .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
+        .optional(),
     }),
     z.object({
       // A row of a table of the app, chosen with a search (ADR 0090): a person among its users, for
@@ -734,6 +756,9 @@ export type Component =
       profiles?: ChoicesSource | undefined;
       person: boolean;
       personFrom?: string | undefined;
+      roleFrom?: { table: string; user: string; value: string } | undefined;
+      profilesFrom?: { table: string; user: string; value: string } | undefined;
+      scenarios?: { document: string; path: string } | undefined;
     }
   | {
       type: "picker";

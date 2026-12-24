@@ -88,10 +88,37 @@
       "none": "no index ⚠ {{ms}} ms",
       "unknown": "{{ms}} ms",
       "note": "Cost: whether an index serves the filtered query, and how long the count took. ⚠ means the scope asks for an index that is missing."
-    }
+    },
+    "from": {
+      "title": "Comes from",
+      "role": "Role",
+      "refused": "The role turns down: {{actions}}"
+    },
+    "pickPerson": "Choose a person above: the role and profiles are theirs.",
+    "reading": "Reading the role and profiles of the person…",
+    "noRole": "This person has no role.",
+    "ofPerson": "The role and profiles are those of the person chosen above."
   },
   "picker": {
     "placeholder": "Choose…",
     "failed": "The list could not be read."
+  },
+  "scenarios": {
+    "title": "Scenarios",
+    "none": "No scenario yet. Run the simulation, then save its answers for a table here.",
+    "add": "Add",
+    "name": "Name",
+    "table": "Table",
+    "replay": "Replay",
+    "person": "person {{id}}",
+    "mismatch": "{{action}} on {{table}}: expected “{{expected}}”, got “{{got}}”",
+    "error": "This scenario could not be run on Dev.",
+    "saveFailed": "The scenarios could not be saved.",
+    "state": {
+      "unknown": "Not replayed yet",
+      "pass": "Same answers",
+      "fail": "Different answers",
+      "error": "Could not be run"
+    }
   }
 }

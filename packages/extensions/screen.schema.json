@@ -2475,6 +2475,22 @@
             "personFrom": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,29}$"
+            },
+            "scenarios": {
+              "type": "object",
+              "properties": {
+                "document": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["document", "path"],
+              "additionalProperties": false
             }
           },
           "required": ["type", "title", "roles", "person"],
