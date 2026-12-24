@@ -93,8 +93,17 @@ revision 26): an Admin of the tool, with a confirmation in Production (`@AdminOn
 it; Admin has none and is the root; a role with none is under Admin). A person gives and takes away the
 roles placed strictly below their own, never their own, one above it, or one on another branch.
 Giving replaces, so the caller must also be allowed to take away the role the person has (the default
-role, which a person has with none, needs no right). Admin is given by an Admin alone. No one changes
+role, which a person has with none, needs no right). The default role stands apart, at the bottom of the tree and outside any branch: everyone starts
+there, so a role that can give another one can also move a person from it and back to it, and a role
+that gives none cannot give it either. Admin is given by an Admin alone. No one changes
 their own role. The last Admin is never taken away. Without a signed-in person, a role is never given.
+Scope of a right: the role wins. When it writes a verdict for the table and the action, its scope
+applies and the profiles are not read; a deny stays a deny. When the role writes none, the profiles
+decide and the scope is the one the profiles write (`profileRules` of `data/scope.json`, by profile
+id), never the role's. A profile with no scope rule grants the right and no row. The scopes of several
+profiles add up like their rights, so taking a profile away only closes. The core passes `grantedBy`
+(the role, or the ids of the profiles whose grant counted) in the question of `permissions.scope@1`.
+
 Nothing is inherited: the tree says who gives what, not what a role allows. Cycles are refused when
 the file is read. Deleting a role that has others below it moves them under its parent.
 Profiles use the same tree in their own file; a profile can be made available only to some roles
