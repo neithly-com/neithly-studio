@@ -743,7 +743,9 @@ export class ProjectExtensionsService {
     }
     // What the plan does is what the manifest announced: the person read the permissions (E7).
     const planProblems = [
-      ...problemsOfPlan(read.data, extension.slug),
+      ...problemsOfPlan(read.data, extension.slug).map(
+        (problem) => `plans/${key}.json: ${problem}`,
+      ),
       ...permissionProblems(read.data, extension, `plans/${key}.json`),
     ];
     if (planProblems.length > 0) {
