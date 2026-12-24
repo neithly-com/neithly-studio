@@ -49,3 +49,21 @@ describe("the roles of the code against the rules file (ADR 0092)", () => {
     expect(codes(found)).toEqual(["code-role-missing"]);
   });
 });
+
+describe("the project index with a rules file", () => {
+  const controller = `import { Controller, Post } from "@nestjs/common";
+@Controller("orders")
+export class OrdersController {
+  @Post()
+  @ForUser({ roles: ["Ghost", "Manager"] })
+  create() { return this.engine.run(OrderWorkflow, {}); }
+}`;
+  it("judges the roles a route asks for against data/permissions.json, and only then", async () => {
+    const { indexProject } = await import("./project");
+    const files = [{ path: "apps/api/src/orders.controller.ts", text: controller }];
+    const without = indexProject(files).problems.filter((each) => each.code === "unknown-role");
+    expect(without).toEqual([]);
+    const withRules = indexProject([...files, { path: "data/permissions.json", text: FILE }]);
+    expect(withRules.problems.filter((each) => each.code === "unknown-role")).toHaveLength(1);
+  });
+});

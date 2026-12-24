@@ -15,7 +15,12 @@ export const CONTROLLER_FILE = /\.controller\.ts$/;
  * tool lists of the extensions in each application.
  */
 export const isIndexSource = (path: string) =>
-  kindOfPath(path) !== undefined || CONTROLLER_FILE.test(path) || EXTENSIONS_FILE.test(path);
+  kindOfPath(path) !== undefined ||
+  CONTROLLER_FILE.test(path) ||
+  EXTENSIONS_FILE.test(path) ||
+  // The rules of the Permissions extension, and the roles of the code they are read against (ADR 0092).
+  path === "data/permissions.json" ||
+  path === "packages/db/src/roles.ts";
 
 const METHODS = ["Get", "Post", "Put", "Patch", "Delete", "All"] as const;
 

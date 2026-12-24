@@ -2,9 +2,12 @@ import { callerless } from "./caller-checks";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
+import { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
 import { placeOf, withoutExtension } from "./places";
 import { readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
+import { rolesOf, ROLES_PATH } from "./roles";
+import { routeRolesOf } from "./route-access";
 import { capturedRoutes, unservedRoutes } from "./routes";
 import { said, type Said } from "./say";
 import type {
@@ -35,7 +38,24 @@ const nameOfFile = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** Reads a whole branch: each element file and module, then what only the project can say. */
 export function indexProject(files: { path: string; text: string }[]): ProjectIndex {
-  return combine(files.map((file) => readFile(file.path, file.text)));
+  const index = combine(files.map((file) => readFile(file.path, file.text)));
+  // The rules of the Permissions extension (ADR 0092), when the project has them: the roles its
+  // routes ask for are judged against them.
+  const rules = files.find((file) => file.path === PERMISSIONS_PATH);
+  if (!rules) return index;
+  const asked: RoleAsked[] = [];
+  for (const file of files) {
+    for (const route of readFile(file.path, file.text).routes ?? []) {
+      if (route.access !== "user" || route.runs === undefined) continue;
+      const roles = routeRolesOf(file, route.runs);
+      if (roles && roles.length > 0) {
+        asked.push({ path: file.path, route: `${route.method} ${route.route}`, roles });
+      }
+    }
+  }
+  const codeRoles = rolesOf(files.find((file) => file.path === ROLES_PATH)?.text ?? "");
+  index.problems.push(...permissionsProblems({ file: rules.text, asked, codeRoles }));
+  return index;
 }
 
 /** What the decorator of a workflow says it does, against what its code does. */
