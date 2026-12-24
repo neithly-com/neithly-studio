@@ -116,6 +116,13 @@ export type ExtensionContext = {
   settings: Settings;
   /** What the application lends its extensions, such as `db`. */
   services: Record<string, unknown>;
+  /**
+   * What another extension lends (`api.services@1`), by its folder key (`neithly-com--profiles`).
+   * Only an extension this one declares in `requires` or `integrates` (and that is installed) is
+   * readable: any other gives undefined, "not installed". One that is installed and failed to build
+   * throws, so that whoever decides on a right refuses instead of reading it as absent.
+   */
+  use: (extension: string) => unknown;
 };
 
 export type RouteInput = {
@@ -215,7 +222,23 @@ export type RolesProviderDefinition = {
     context: ExtensionContext,
   ) => Promise<void> | void;
 };
-export type ProviderDefinition = AuthProviderDefinition | RolesProviderDefinition;
+/**
+ * What an extension lends to the others at runtime, under its `name` in the services of the
+ * application (`profiles`, `scope`): the functions the other extensions and the code of the project
+ * call. Made once, when the services are first read, from the services of the app (`context.services`).
+ * It lends nothing the extension would not give to a route: a service reads and decides, it never
+ * opens a right by itself.
+ */
+export type ServiceProviderDefinition = {
+  kind: "service";
+  name: string;
+  /** Lent under the folder key of the extension, whatever the `name`. */
+  build: (context: ExtensionContext) => Record<string, unknown>;
+};
+export type ProviderDefinition =
+  | AuthProviderDefinition
+  | RolesProviderDefinition
+  | ServiceProviderDefinition;
 export type ExtensionProvider = ProviderDefinition & { contribution: "provider" };
 
 export function defineProvider(definition: ProviderDefinition): ExtensionProvider {

@@ -366,6 +366,48 @@ describe("the routes of an extension in a NestJS app", () => {
     expect(Object.keys(lent)).toEqual(["store"]);
   });
 
+  it("lets an extension lend services under its key, readable only by those that declare it", async () => {
+    const lends = defineProvider({
+      kind: "service",
+      name: "profiles",
+      build: (context) => ({ seen: context.services.store }),
+    });
+    const broken = defineProvider({
+      kind: "service",
+      name: "scope",
+      build: () => {
+        throw new Error("no");
+      },
+    });
+    const reads: unknown[] = [];
+    const reader = defineProvider({
+      kind: "roles",
+      name: "reader",
+      roleOf: (_user, context) => {
+        reads.push(context.use("lender"), context.use("other"));
+        try {
+          context.use("broken");
+        } catch (error) {
+          reads.push((error as Error).message);
+        }
+        return null;
+      },
+    });
+    const extensions = [
+      { ...demo(), slug: "lender", providers: [lends] },
+      { ...demo(), slug: "broken", providers: [broken] },
+      { ...demo(), slug: "reader", uses: ["lender", "broken"], providers: [reader] },
+    ];
+    const nest = await app(extensions);
+    await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
+    // `lender` is read; `other` was never declared: undefined; `broken` failed to build: it throws.
+    expect(reads).toEqual([
+      { seen: { name: "the store" } },
+      undefined,
+      "The service of broken is not available",
+    ]);
+  });
+
   it("gives the role by its id with the bypass, and undefined when no provider says", async () => {
     type Ref = {
       roleRefOf: (userId: string) => Promise<{ id: string; bypass: boolean } | null | undefined>;

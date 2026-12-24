@@ -30,6 +30,8 @@ import {
   runRoute,
   roleOf,
   roleRefOf,
+  LENT,
+  lentServices,
   setRoleOf,
   signedInOf,
   checked,
@@ -145,14 +147,24 @@ class ExtensionRoutes implements OnModuleInit {
     this.hooked = hooksAt(extensions, "api.request@1").length > 0;
   }
 
-  /** The providers of the app lent to the extensions, by name. */
+  /** What the extensions lend to each other (`api.services@1`), made at the first read, by name. */
+  private lent: Record<string, unknown> | undefined;
+
+  /**
+   * The providers of the app lent to the extensions, by name, and beside them what each extension
+   * lends under its own name (`profiles`, `scope`): the one registry the extensions and the code of
+   * the project read. The app's own come first: an extension cannot take the name of one.
+   */
   services(): Record<string, unknown> {
-    return Object.fromEntries(
+    const own = Object.fromEntries(
       Object.entries(this.tokens).map(([name, token]) => [
         name,
         this.modules.get(token, { strict: false }),
       ]),
     );
+    this.lent ??= lentServices(this.extensions, own);
+    Object.defineProperty(own, LENT, { value: this.lent, enumerable: false });
+    return own;
   }
 
   onModuleInit() {

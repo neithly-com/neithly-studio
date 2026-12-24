@@ -30,6 +30,8 @@ export type InstalledExtension = {
   settings: Settings;
   /** The variables it declares, read from the environment of the process. */
   env?: readonly string[];
+  /** The extensions it declares in `requires` or `integrates`, by folder key: the ones it may `use`. */
+  uses?: readonly string[];
   routes?: readonly ExtensionRoute[];
   providers?: readonly ExtensionProvider[];
   /** Its nodes of the visual editor, by the name of their file (`hash-password`). */
@@ -174,8 +176,18 @@ export function contextOf(
   environment: Record<string, string | undefined> = process.env,
 ): ExtensionContext {
   const env = Object.fromEntries((extension.env ?? []).map((name) => [name, environment[name]]));
-  return { env, settings: extension.settings, services };
+  const lent = (services as { [LENT]?: Record<string, unknown> })[LENT] ?? {};
+  const use = (other: string): unknown => {
+    if (!extension.uses?.includes(other)) return undefined;
+    // Declared and installed, yet not lent (it failed to build): never read as "not installed".
+    if (lent[other] === undefined) throw new Error(`The service of ${other} is not available`);
+    return lent[other];
+  };
+  return { env, settings: extension.settings, services, use };
 }
+
+/** Where the services the extensions lend each other ride on the services of the app, out of sight. */
+export const LENT = Symbol.for("nocode.extension-lent");
 
 /** A user, and the extension that recognised them: an id means something for its extension only. */
 export type SignedIn = { user: AuthUser; extension: string };
@@ -225,6 +237,33 @@ export async function roleOf(
     }
   }
   return undefined;
+}
+
+/**
+ * What the extensions lend to each other: the object each `service` provider builds, under the
+ * folder key of its extension (read through `context.use`). A provider that throws lends nothing, and the others still do: a service is a convenience,
+ * never what a right depends on being open.
+ */
+export function lentServices(
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Record<string, unknown> {
+  const lent: Record<string, Record<string, unknown>> = {};
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "service") continue;
+      try {
+        lent[extension.slug] = {
+          ...lent[extension.slug],
+          ...provider.build(contextOf(extension, services, environment)),
+        };
+      } catch {
+        // Lends nothing: whoever asks for it finds it missing and refuses.
+      }
+    }
+  }
+  return lent;
 }
 
 /** The role of a person by its id, and whether it passes every rule (ADR 0092); undefined when no provider says. */
