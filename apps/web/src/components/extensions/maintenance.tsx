@@ -15,6 +15,8 @@ import {
 import { Button } from "#src/components/ui/button";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { extensionLink } from "#src/lib/links";
+import { usePreference } from "#src/lib/preferences";
+import { day } from "#src/lib/time";
 
 /**
  * The chips of an extension that is not maintained, for the row of chips of a card (ADR 0093):
@@ -99,7 +101,8 @@ export function MaintenanceNotice({
   /** The button to its replacement: off where the dialog draws its own. */
   action?: boolean;
 }) {
-  const { t, i18n } = useTranslation("extensions");
+  const { t } = useTranslation("extensions");
+  const timeZone = usePreference((preferences) => preferences.timeZone);
   const said = item.maintenance;
   if (said === null) return null;
   return (
@@ -109,9 +112,7 @@ export function MaintenanceNotice({
           {said.since === undefined
             ? t(`maintenance.by.${said.by}`)
             : t(`maintenance.by.${said.by}On`, {
-                date: new Intl.DateTimeFormat(i18n.language, {
-                  dateStyle: "long",
-                }).format(new Date(`${said.since}T12:00:00Z`)),
+                date: day(`${said.since}T12:00:00Z`, timeZone, { long: true }),
               })}
           {said.message !== undefined && <> {t("maintenance.quote", { message: said.message })}</>}
         </p>

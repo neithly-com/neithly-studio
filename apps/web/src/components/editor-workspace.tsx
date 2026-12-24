@@ -40,6 +40,7 @@ import { EditorHome } from "#src/components/editor-home";
 import { ElementsExplorer } from "#src/components/elements-explorer";
 import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/file-explorer";
 import { FilePane } from "#src/components/file-pane";
+import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
 import {
@@ -617,9 +618,7 @@ export function EditorWorkspace({
               <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
             </Button>
           </WritersOnly>
-          {drafts.isError && !paneSaysIt && (
-            <p className="text-xs text-destructive">{draftsFailed}</p>
-          )}
+          {drafts.isError && !paneSaysIt && <FormError message={draftsFailed} size="xs" />}
         </div>
         <Tabs.Root
           value={side}

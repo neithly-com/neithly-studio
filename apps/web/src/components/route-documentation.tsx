@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CodeTokens } from "#src/components/code-text";
+import { FormError } from "#src/components/form";
 import type { RouteEdit } from "#src/components/route-dialogs";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -117,9 +118,7 @@ export function RouteDocumentation({
             />
           </section>
           {refused !== undefined && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("flows.doc.notSaved", { reason: refused })}
-            </p>
+            <FormError message={t("flows.doc.notSaved", { reason: refused })} />
           )}
           {((doc && doc.inputs.length > 0) || onEdit) && (
             <section className="flex flex-col gap-1.5">

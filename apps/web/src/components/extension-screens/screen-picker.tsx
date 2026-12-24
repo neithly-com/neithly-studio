@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useListEnvironmentRows, useListProjects } from "#src/api/generated/api";
 import type { Where } from "#src/components/extension-screens/document-field";
 import { usePicked } from "#src/components/extension-screens/screen-picked";
+import { FormError } from "#src/components/form";
 import { Combobox } from "#src/components/ui/combobox";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { useDebounced } from "#src/lib/ui/debounced";
@@ -100,7 +101,7 @@ export function PickerView({
             : t("picker.placeholder")
         }
       />
-      {found.isError && <span className="text-xs text-destructive">{t("picker.failed")}</span>}
+      {found.isError && <FormError message={t("picker.failed")} size="xs" />}
     </div>
   );
 }

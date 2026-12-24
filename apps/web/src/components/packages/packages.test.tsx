@@ -3,6 +3,7 @@ import { HttpResponse, http } from "msw";
 import type { ComponentProps } from "react";
 import { expect, it, onTestFinished } from "vitest";
 import { render } from "vitest-browser-react";
+import { userEvent } from "vitest/browser";
 
 import { getReadSessionQueryKey } from "#src/api/generated/api";
 import { InstalledBlock } from "#src/components/packages/installed-block";
@@ -322,6 +323,15 @@ it("lists the dependencies in columns, opens one, and adds a missing peer", asyn
     .click();
   await expect.poll(() => sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ action: "add", name: "reflect-metadata", target: "apps/bot" });
+});
+
+it("goes from one tab of the package page to the next with the arrows", async () => {
+  const screen = await render(page());
+  await screen.getByRole("tab", { name: "Lisez-moi" }).click();
+  await userEvent.keyboard("{ArrowRight}{Enter}");
+  await expect
+    .element(screen.getByRole("tab", { name: "Versions" }))
+    .toHaveAttribute("aria-selected", "true");
 });
 
 it("asks first when files still import the package being removed", async () => {

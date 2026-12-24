@@ -39,6 +39,7 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import {
   rowOf,
   type KnownEvent,
@@ -1542,7 +1543,7 @@ function ConflictForm({
           />
         )}
       </fieldset>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FormError message={error} size="xs" />
     </div>
   );
 }

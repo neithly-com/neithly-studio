@@ -259,15 +259,17 @@ function Loaded({
           </div>
         </div>
         {extension && listing?.revoked && (
-          <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
-            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {extension.uses.length > 0
-              ? t("market.revokedUsed", {
-                  version: extension.version,
-                  count: extension.uses.length,
-                })
-              : t("market.revoked", { version: extension.version })}
-          </p>
+          <FormError
+            icon={<TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
+            message={
+              extension.uses.length > 0
+                ? t("market.revokedUsed", {
+                    version: extension.version,
+                    count: extension.uses.length,
+                  })
+                : t("market.revoked", { version: extension.version })
+            }
+          />
         )}
         {(listed ?? listing?.item) !== undefined && (
           <div className="max-w-3xl">

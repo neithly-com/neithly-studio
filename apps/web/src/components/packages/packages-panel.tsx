@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Package, Search } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Package } from "lucide-react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,9 +11,11 @@ import type {
   PopularPackages200HitsItem as PopularHit,
   Project,
 } from "#src/api/generated/api.schemas";
+import { FormError } from "#src/components/form";
+import { SearchField } from "#src/components/list-head";
 import { frameworksOf } from "#src/components/packages/popular";
 import { useInstalled } from "#src/components/packages/use-installed";
-import { Input } from "#src/components/ui/input";
+import { useDebounced } from "#src/lib/ui/debounced";
 
 /** What the panel and the page of a package agree on: which package, read where. */
 export interface PackageChoice {
@@ -22,15 +24,6 @@ export interface PackageChoice {
   version?: string | undefined;
   /** The page this one was opened from (a dependency of it), to go back to. */
   back?: PackageChoice | undefined;
-}
-
-function useDebounced<T>(value: T, ms = 300) {
-  const [later, setLater] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setLater(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return later;
 }
 
 /** « 1,2 M » for a figure of downloads, in the language of the console. */
@@ -96,7 +89,7 @@ export function PackagesPanel({
 }) {
   const { t } = useTranslation("packages");
   const [typed, setTyped] = useState("");
-  const text = useDebounced(typed.trim());
+  const text = useDebounced(typed.trim(), 300);
   const found = useQuery({
     ...getSearchPackagesQueryOptions(projectId, { text }),
     enabled: text.length >= 2,
@@ -116,18 +109,12 @@ export function PackagesPanel({
   const hits = (popular.data?.hits ?? []).filter((hit) => !names.has(hit.name));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative shrink-0 p-2">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-4.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          type="search"
-          aria-label={t("search.label")}
+      <div className="flex shrink-0 p-2">
+        <SearchField
+          label={t("search.label")}
           placeholder={t("search.placeholder")}
           value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          className="pl-7"
+          onChange={setTyped}
         />
       </div>
       <div className="min-h-0 flex-1 overflow-auto" data-scroll="">
@@ -173,9 +160,7 @@ export function PackagesPanel({
                 </ul>
               )
             ) : found.isError ? (
-              <p role="alert" className="px-3 py-2 text-sm text-destructive">
-                {t("search.failed")}
-              </p>
+              <FormError className="px-3 py-2" message={t("search.failed")} />
             ) : (
               <p className="px-3 py-2 text-sm text-muted-foreground">{t("search.reading")}</p>
             )}
@@ -190,9 +175,7 @@ export function PackagesPanel({
               {t("popular.heading")}
             </h3>
             {popular.isError ? (
-              <p role="alert" className="px-3 py-2 text-sm text-destructive">
-                {t("popular.failed")}
-              </p>
+              <FormError className="px-3 py-2" message={t("popular.failed")} />
             ) : popular.data === undefined || installed.loading ? (
               <p className="px-3 py-2 text-sm text-muted-foreground">{t("search.reading")}</p>
             ) : (
