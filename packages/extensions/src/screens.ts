@@ -102,6 +102,27 @@ export function screenWarnings(files: Record<string, string>): string[] {
   return textProblems(screens.screens, locales.messages).warnings;
 }
 
+/**
+ * The languages an extension has files for, each with the keys its screens use that it lacks:
+ * what the preview of an author lists. English is the reference, a language with none missing is
+ * complete.
+ */
+export function languageStatus(
+  files: Record<string, string>,
+): { code: string; missing: string[] }[] {
+  const screens = readScreens(files).screens;
+  const messages = readLocales(files).messages;
+  const used = new Set<string>();
+  for (const one of screens)
+    for (const key of keysOf(one.body as Component[], one.title)) used.add(key);
+  return Object.keys(messages)
+    .toSorted((a, b) => (a === "en" ? -1 : b === "en" ? 1 : a < b ? -1 : 1))
+    .map((code) => ({
+      code,
+      missing: [...used].filter((key) => messages[code]?.[key] === undefined).toSorted(),
+    }));
+}
+
 /** The JSON Schema of a `*.screen.json`, for the completion and the red lines of an editor. */
 export function screenJsonSchema(): unknown {
   return z.toJSONSchema(screen, { unrepresentable: "any" });
