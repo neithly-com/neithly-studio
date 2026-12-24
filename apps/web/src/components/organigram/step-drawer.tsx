@@ -126,7 +126,6 @@ export function StepDrawer({
   path,
   action,
   openFor,
-  settings,
   inRoute = false,
 }: {
   node: OutlineNode;
@@ -169,11 +168,6 @@ export function StepDrawer({
   action?: number | undefined;
   /** Opened from the menu of a right click: on its name. */
   openFor?: OpenFor | undefined;
-  /**
-   * What a route has in place of the settings of a step (a table, an order): the drawer is the same,
-   * its header, its way to the code, its « add » and « delete », and these fields instead.
-   */
-  settings?: React.ReactNode;
   /** The part is a block of a route: no key in the journal, no retries, no documentation of a step. */
   inRoute?: boolean;
 }) {
@@ -264,13 +258,7 @@ export function StepDrawer({
         </IconButton>
       </div>
       <div className="flex flex-col gap-5 overflow-auto p-4">
-        {settings !== undefined && (
-          <section aria-label={t("drawer.settings")} className="flex flex-col gap-4">
-            {settings}
-          </section>
-        )}
-        {settings === undefined &&
-          onEdit &&
+        {onEdit &&
           // Read only, an if has nothing here: its condition is the « Condition » row below.
           (SETTINGS.has(node.kind) ||
             (values &&
