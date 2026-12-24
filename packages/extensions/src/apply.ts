@@ -119,8 +119,22 @@ export type InstallResult = {
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+/** The names `declared` gives the table and the columns that `content` declares too. */
+function namesOf(declared: string, content: string): TableRename {
+  const names = new Map(columnsOf(declared).map((column) => [column.key, column.name]));
+  const columns = columnsOf(content).flatMap((column) => {
+    const name = names.get(column.key);
+    return name === undefined || name === column.name ? [] : [[column.key, name] as const];
+  });
+  const name = tableNameOf(declared);
+  return { ...(name === undefined ? {} : { name }), columns: Object.fromEntries(columns) };
+}
+
 /** The name of a kept table file in its folder: its name without folders nor extension. */
 const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
+/** Where the declaration of a kept table of `slug` is, from its file in the module. */
+export const keptPath = (slug: string, file: string) =>
+  `${KEPT_FOLDER}/${slug}/${keptName(file)}.ts`;
 /**
  * Writes the lock under its name. A project made before the rename loses the old file, and its
  * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
@@ -402,9 +416,14 @@ export function planInstall(input: InstallInput): InstallResult {
     return { changes: [], lock, problems, warnings, merges: [], tables: [] };
   }
 
-  // Tables kept by an earlier removal: the package declares them again.
+  // Tables kept by an earlier removal: the package declares them again, under the names they had,
+  // or the rows would be left behind by the next migration.
+  const kept = new Map<string, string>();
   for (const table of lock.kept?.[slug]?.tables ?? []) {
-    changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, null);
+    const path = keptPath(slug, table.file);
+    const declared = input.projectFile(path);
+    if (declared !== undefined) kept.set(table.file, declared);
+    changes.set(path, null);
   }
   if (lock.kept?.[slug]) {
     delete lock.kept[slug];
@@ -432,7 +451,16 @@ export function planInstall(input: InstallInput): InstallResult {
       const ancestor = base(path);
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
-        const renamed = renameTable(theirs, previous ? {} : (input.renames?.[table.name] ?? {}));
+        const before = kept.get(path);
+        const renamed = renameTable(
+          theirs,
+          previous
+            ? {}
+            : {
+                ...(before === undefined ? {} : namesOf(before, theirs)),
+                ...input.renames?.[table.name],
+              },
+        );
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
         } else {
@@ -827,7 +855,7 @@ export function planRemove({
           `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
         );
       }
-      changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, content);
+      changes.set(keptPath(slug, table.file), content);
     }
     lock.kept = {
       ...lock.kept,

@@ -9,6 +9,7 @@ import {
   type InstallResult,
   importsPackage,
   type LockedExtension,
+  keptPath,
   LOCK_FILES,
   lockSource,
   planInstallSet,
@@ -962,6 +963,10 @@ export class ProjectExtensionsService {
         `packages/${slug}/tsconfig.json`,
         ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
       ]),
+      // The declarations of the tables a removal kept: added again, they give their names back.
+      ...slugs.flatMap((slug) =>
+        (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
+      ),
       ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
       ...[...folders].flatMap((folder) =>
         [
