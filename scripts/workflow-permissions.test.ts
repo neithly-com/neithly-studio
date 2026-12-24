@@ -32,6 +32,33 @@ describe("a release run by hand", () => {
   });
 });
 
+describe("the image of a release", () => {
+  // The run of a closed pull request is refused the Actions cache for writing ("token has no
+  // writable scopes"), which failed the first image of main: a call with a tag must not export it.
+  it("exports no build cache", () => {
+    const text = readFileSync(join(workflows, "image.yml"), "utf8");
+    const lines = text.split("\n").filter((line) => line.trim().startsWith("cache-to:"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("inputs.tag == ''");
+  });
+});
+
+describe("an image published by hand for a release", () => {
+  type Image = {
+    on: { workflow_dispatch: { inputs?: { tag?: unknown } } };
+    jobs: { meta: { steps: { name?: string; if?: string }[] } };
+  };
+  const image = parse(readFileSync(join(workflows, "image.yml"), "utf8")) as Image;
+
+  it("takes the tag of the release, and refuses one that is not the latest published", () => {
+    expect(image.on.workflow_dispatch.inputs?.tag).toBeDefined();
+    const check = image.jobs.meta.steps.find(
+      (step) => step.name === "Check the release of the tag",
+    );
+    expect(check?.if).toBe("inputs.tag != ''");
+  });
+});
+
 describe("missingPermissions", () => {
   const callee = parse(`
 jobs:
