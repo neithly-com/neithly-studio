@@ -111,7 +111,7 @@ Une étape écrite avec `transactional: true` marche comme avant.
 | Une ligne qui dépend d'un total, ou ne doit pas chevaucher | Une **Transaction** qui commence par **Attendre son tour** sur ce que les demandes ont en commun (l'objet). Les autres n'attendent pas ; après 10 secondes, 409 veut dire « réessayez »                                     |
 | Une ligne qui n'existe qu'une fois (un compte par e-mail)  | Une colonne unique                                                                                                                                                                                                          |
 
-Le panneau Problèmes vous prévient quand il reconnaît un tel cas, et propose la correction (« Faire attendre la seconde »). Il cesse une fois que l'étape verrouille la ligne (`select … for update`), la revérifie puis écrit, le tout dans une transaction.
+Le panneau Problèmes vous prévient quand il reconnaît un tel cas, et propose la correction (« Faire attendre la seconde »). Il cesse une fois que l'étape verrouille la ligne (`select … for update`), la revérifie puis écrit, le tout dans une transaction. Quand la requête porte deux valeurs qui désignent chacune une ligne de la table écrite (un élève et un cours, pour les inscriptions d'un cours), le panneau garde l'avertissement mais ne propose pas le bouton : c'est à vous de dire laquelle les requêtes ont en commun. Ajoutez vous-même **Attendre son tour** dans un bloc **Transaction**, sur celle que vous comptez (le cours).
 
 ## Changer une route
 

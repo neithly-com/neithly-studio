@@ -139,7 +139,8 @@ function saidOfTurns(operation: DecidedWrite["operation"], values: SayValues, fi
  * The fix the warning offers: the parts of `run` from its first to the one that holds the write,
  * in a block that waits on the field of the input that says which row is at stake: a column of the
  * table written (`item_id` for `reservations`), or else the row changed itself (`item_id` or `id`
- * for `items`). None when the input has no such field, or the write is not in a part of `run`.
+ * for `items`). None when the input has no such field, or more than one that could be it, or the
+ * write is not in a part of `run`.
  */
 function protection(
   workflow: IndexedWorkflow,
@@ -154,8 +155,25 @@ function protection(
   // `items` → `item_id`, `itemId`; a row inserted has no id to wait on.
   const one = (table?.name ?? write.table.local.replace(/Table$/, "")).replace(/s$/, "");
   const ofRow = write.operation === "insert" ? [] : [`${one}_id`, `${one}Id`, "id"];
+  // Two texts of the input that are both columns of the table (`eleve` and `cours` for the
+  // enrolments of a course): which one two requests have in common is not for the tool to guess.
+  // A lock on the wrong one lets both through while the button says it protects, so no button is
+  // offered and the warning says what to do. A number or a date is no key of a row: it is left
+  // out of the count (`quantity` of a booking).
+  const texts = new Set(
+    (inputOf(workflow, elements)?.fields ?? [])
+      .filter((one) => one.type === "text")
+      .map((one) => pathOf(one)),
+  );
+  const byColumn = fields.filter((path) => columns.has(path));
+  const keys = byColumn.filter((path) => texts.has(path));
   const field =
-    ofRow.find((name) => fields.includes(name)) ?? fields.find((path) => columns.has(path));
+    ofRow.find((name) => fields.includes(name)) ??
+    (keys.length === 1
+      ? keys[0]
+      : keys.length === 0 && byColumn.length === 1
+        ? byColumn[0]
+        : undefined);
   const first = workflow.outline[0];
   // The write is in the method of a step, or in the part itself.
   const holds = (node: OutlineNode) => {

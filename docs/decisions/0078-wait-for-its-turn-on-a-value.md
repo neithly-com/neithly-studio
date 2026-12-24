@@ -60,6 +60,8 @@ sequenceDiagram
    writes now names it, stops once the workflow has one, and offers « Make the second one wait »: the
    parts of `run` from the first to the one that writes go in a Transaction block that starts by
    waiting on the field of the input that is a column of the table written (`wrap` with a `lock`).
+   When two texts of the input are columns of the table (a student and a course), none is offered:
+   a lock on the wrong one lets both requests through while the button says it protects them.
    No new setting of the workflow.
 7. **« One at a time » stays** for the projects that use it (ADR 0060), and is not offered in new
    ones.
