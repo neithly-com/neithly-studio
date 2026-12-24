@@ -88,3 +88,12 @@ Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qu
 mention suive ton code.
 
 `build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui en nomme une autre dans `dependencies` ou `requires` (les extensions ne dépendent pas les unes des autres dans cette version), est refusée à l'import. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
+
+## Écrans des extensions officielles
+
+Une extension officielle peut apporter ses propres pages et réglages.
+
+- Ses pages apparaissent dans le menu du projet, dans le groupe **Extensions** ; ses réglages apparaissent dans la page de l'extension qui a ouvert une place pour eux, avec la mention « Fourni par » et son nom.
+- Ce que vous changez est gardé comme un changement de votre branche, dans le dossier `data/` du paquet de l'extension, comme tout autre changement : vous le commitez, ou non. Une mise à jour de l'extension n'écrase jamais ce dossier, et retirer l'extension le garde.
+- L'outil dessine l'écran lui-même à partir d'une description. Aucun code de l'extension ne s'exécute dans la console.
+- Une extension qui n'est pas officielle, ou dont les fichiers ont été modifiés après sa signature, n'affiche aucun écran.

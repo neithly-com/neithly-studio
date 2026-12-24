@@ -58,8 +58,9 @@ export function sayIn(language: string, said: Words, messages: Messages = {}): s
 export function screenProblems(files: Record<string, string>): string[] {
   const screens = readScreens(files);
   const locales = readLocales(files);
+  const declared = readDocuments(files);
   const hasKeys = screens.screens.length > 0;
-  const lines = [...screens.problems, ...locales.problems].map(
+  const lines = [...screens.problems, ...locales.problems, ...declared.problems].map(
     (problem) => `${problem.file}: ${problem.message}`,
   );
   if (hasKeys)
@@ -245,6 +246,34 @@ export const documentDeclaration = z.object({
 });
 export type DocumentDeclaration = z.infer<typeof documentDeclaration>;
 
+/** Reads the `*.document.json` files: a declaration that is not valid is a problem, never ignored. */
+export function readDocuments(files: Record<string, string>): {
+  documents: DocumentDeclaration[];
+  problems: ScreenProblem[];
+} {
+  const documents: DocumentDeclaration[] = [];
+  const problems: ScreenProblem[] = [];
+  for (const [file, source] of Object.entries(files)) {
+    if (!file.endsWith(".document.json")) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(source);
+    } catch {
+      problems.push({ file, message: "Not valid JSON" });
+      continue;
+    }
+    const result = documentDeclaration.safeParse(parsed);
+    if (result.success) documents.push(result.data);
+    else
+      for (const issue of result.error.issues)
+        problems.push({
+          file,
+          message: `line ${lineOf(source, issue.path as (string | number)[])}: ${issue.path.join(".") || "(root)"}: ${issue.message}`,
+        });
+  }
+  return { documents, problems };
+}
+
 /** A slot an extension opens in its own screen, for others to fill. */
 export const slotDeclaration = z.object({
   id: z.string().regex(SLOT),
@@ -299,10 +328,11 @@ const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
  * and depth, no key that reaches a prototype. It does not decide what the values mean: the
  * extension's own code reads them where they are used.
  */
-export function documentProblem(value: unknown): string | undefined {
+export function documentProblem(value: unknown, maxBytes = MAX_DOCUMENT_BYTES): string | undefined {
   const text = JSON.stringify(value);
   if (text === undefined) return "Not JSON";
-  if (new TextEncoder().encode(text).length > MAX_DOCUMENT_BYTES) return "Too large";
+  if (new TextEncoder().encode(text).length > Math.min(maxBytes, MAX_DOCUMENT_BYTES))
+    return "Too large";
   const walk = (here: unknown, depth: number): string | undefined => {
     if (depth > 8) return "Too deep";
     if (here === null || typeof here !== "object") return undefined;

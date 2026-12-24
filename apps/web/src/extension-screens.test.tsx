@@ -70,6 +70,7 @@ const screens = {
   hidden: [],
   problems: [],
   // One file per language, keys in the screens: "hello-teams" still writes `{ en, fr }`.
+  documents: [],
   locales: [
     {
       extension: "hello",

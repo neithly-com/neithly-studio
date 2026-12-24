@@ -32,7 +32,20 @@ export class ExtensionDocumentsService {
         `The screens of ${body.extension} are not shown on ${body.branch}`,
       );
     }
-    const problem = documentProblem(body.value);
+    // An extension that declares documents writes only those, within their size; one that declares
+    // none keeps any plain file of its data folder.
+    const declared = drawn.documents.find(
+      (each) => each.extension === body.extension,
+    )?.declarations;
+    const declaration = declared?.find((each) => each.file === body.file);
+    if (declared && declared.length > 0 && !declaration) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        `${body.file} is not a document of ${body.extension}`,
+      );
+    }
+    const problem = documentProblem(body.value, declaration?.maxBytes);
     if (problem) {
       throw new ExecutorError(400, "invalid", problem);
     }

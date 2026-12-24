@@ -33,6 +33,15 @@ export const extensionScreensSchema = z.object({
       messages: z.record(z.string(), z.record(z.string(), z.string())),
     }),
   ),
+  /** The documents each extension declares: the files its screens may write, with their limits. */
+  documents: z.array(
+    z.object({
+      extension: z.string(),
+      declarations: z.array(
+        z.object({ id: z.string(), file: z.string(), maxBytes: z.number(), default: z.json() }),
+      ),
+    }),
+  ),
   /** The registry is past its date: "not rechecked". */
   stale: z.boolean(),
 });

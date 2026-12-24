@@ -117,6 +117,31 @@ describe("screensOfBranch", () => {
     expect(edited.hidden).toEqual([{ extension: "hello", reason: "modified" }]);
   });
 
+  it("reads the documents an extension declares, and names a wrong declaration", async () => {
+    const declaration = JSON.stringify({ id: "rules", file: "rules.json", default: {} });
+    const all = {
+      ...files(SCREEN),
+      "packages/hello/documents/rules.document.json": declaration,
+      "packages/hello/documents/bad.document.json":
+        '{ "id": "x", "file": "../a.json", "default": 1 }',
+    };
+    const result = await screensOfBranch({
+      paths: Object.keys(all),
+      read: reading(all),
+      verdict: null,
+      mode: "all",
+    });
+    expect(result.documents).toEqual([
+      {
+        extension: "hello",
+        declarations: [{ id: "rules", file: "rules.json", default: {}, maxBytes: 100000 }],
+      },
+    ]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]?.file).toBe("packages/hello/documents/bad.document.json");
+    expect(result.problems[0]?.message).toMatch(/^line 1: file:/);
+  });
+
   it("reports a key with no English text", async () => {
     const keyed = JSON.stringify({ ...JSON.parse(SCREEN), title: { key: "title" } });
     const all = files(keyed);

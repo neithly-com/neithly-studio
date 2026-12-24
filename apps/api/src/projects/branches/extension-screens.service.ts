@@ -88,6 +88,7 @@ export class ExtensionScreensService {
       hidden: found.hidden,
       problems: found.problems,
       locales: found.locales,
+      documents: found.documents,
       stale: found.stale,
     };
   }

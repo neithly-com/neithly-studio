@@ -9,10 +9,12 @@ const notFound = () => Object.assign(new Error("none"), { status: 404 });
 
 function service({
   drawn = ["hello"],
+  declared = [],
   draft,
   file,
 }: {
   drawn?: string[];
+  declared?: { id: string; file: string; maxBytes: number; default: unknown }[];
   draft?: { base: string; baseSha: string | null; updatedAt: string };
   file?: { commit: string; sha: string };
 } = {}) {
@@ -35,7 +37,10 @@ function service({
     }),
   };
   const screens = {
-    of: vi.fn(async () => ({ screens: drawn.map((extension) => ({ extension, screen: {} })) })),
+    of: vi.fn(async () => ({
+      screens: drawn.map((extension) => ({ extension, screen: {} })),
+      documents: [{ extension: "hello", declarations: declared }],
+    })),
   };
   const subject = new ExtensionDocumentsService(
     screens as never,
@@ -89,6 +94,23 @@ describe("writing a document of an extension", () => {
     const { subject, save } = service();
     const value = JSON.parse('{"a":{"__proto__":{"x":1}}}');
     await expect(subject.write("p", { ...body, value })).rejects.toBeInstanceOf(ExecutorError);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file the extension did not declare once it declares some", async () => {
+    const declared = [{ id: "rules", file: "rules.json", maxBytes: 100, default: {} }];
+    const { subject, save } = service({ declared });
+    await expect(subject.write("p", body)).rejects.toMatchObject({ statusCode: 400 });
+    await subject.write("p", { ...body, file: "rules.json", value: { a: 1 } });
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("holds a document to the size its declaration gives", async () => {
+    const declared = [{ id: "rules", file: "rules.json", maxBytes: 20, default: {} }];
+    const { subject, save } = service({ declared });
+    await expect(
+      subject.write("p", { ...body, file: "rules.json", value: { text: "x".repeat(50) } }),
+    ).rejects.toMatchObject({ statusCode: 400 });
     expect(save).not.toHaveBeenCalled();
   });
 });

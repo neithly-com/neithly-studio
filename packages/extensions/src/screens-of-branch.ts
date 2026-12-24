@@ -1,8 +1,10 @@
 import { LOCK_FILE, emptyLock, readLock } from "./lock";
 import {
+  type DocumentDeclaration,
   type Messages,
   type Screen,
   type ScreenProblem,
+  readDocuments,
   readLocales,
   readScreens,
   textProblems,
@@ -32,12 +34,15 @@ export interface BranchScreens {
   problems: ScreenProblem[];
   /** The texts of each extension by language, from its `locales/<language>.json`. */
   locales: { extension: string; messages: Messages }[];
+  /** The documents each extension declares in `*.document.json`. */
+  documents: { extension: string; declarations: DocumentDeclaration[] }[];
   /** The registry is past its date: shown as "not rechecked", granting nothing new. */
   stale: boolean;
 }
 
 // Language files are read with the screens and hashed with them: a text is as signed as a screen.
-const SCREEN_FILE = /^packages\/([^/]+)\/(.+\.screen\.json|locales\/[a-z]{2}\.json)$/;
+const SCREEN_FILE =
+  /^packages\/([^/]+)\/(.+\.screen\.json|.+\.document\.json|locales\/[a-z]{2}\.json)$/;
 
 export async function screensOfBranch(input: {
   /** Every path of the branch with its changes: added files in, deleted files out. */
@@ -64,6 +69,7 @@ export async function screensOfBranch(input: {
     hidden: [],
     problems: [],
     locales: [],
+    documents: [],
     stale: input.verdict?.stale ?? false,
   };
   for (const [extension, files] of [...byExtension].sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -87,6 +93,9 @@ export async function screensOfBranch(input: {
     const read = readScreens(texts);
     const locales = readLocales(texts);
     result.screens.push(...read.screens.map((screen) => ({ extension, screen })));
+    const declared = readDocuments(texts);
+    result.documents.push({ extension, declarations: declared.documents });
+    read.problems.push(...declared.problems);
     result.locales.push({ extension, messages: locales.messages });
     // Only an English text missing is a problem the console shows: another language falls back.
     read.problems.push(

@@ -88,3 +88,12 @@ A `LICENSE` file at the root of your module is copied into each project that add
 notice goes with your code.
 
 `build` writes its plans from `extension.ts`, and the `settings` of `extension.json` with them (the labels you wrote there stay); it removes a plan that `extension.ts` no longer builds. An extension that asks for a permission its manifest does not name, or that names another extension in `dependencies` or `requires` (extensions do not depend on each other in this version), is refused at the import. `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon (`init` writes a grey one to replace), plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.
+
+## Screens of official extensions
+
+An official extension can bring its own pages and options.
+
+- Its pages appear in the menu of the project, in the group **Extensions**; its options appear in the page of the extension that opened a place for them, tagged "From" and its name.
+- What you change there is kept as a change of your branch, in the `data/` folder of the extension's package, like any other change: you commit it, or not. An update of the extension never overwrites that folder, and removing the extension keeps it.
+- The tool draws the screen itself from a description. No code of the extension runs in the console.
+- An extension that is not official, or whose files were edited after it was signed, shows no screen.
