@@ -13,7 +13,7 @@ import type { z } from "zod";
 import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import {
   PLATFORM_AUTHOR,
   RepositoryService,
@@ -35,9 +35,6 @@ const DEFAULT_PORT = 3000;
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
 const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused", "remote_workflows"]);
-
-const isMissing = (error: unknown) =>
-  error instanceof ExecutorError && error.problem === "not_found";
 
 /**
  * The code the tool wrote in a project, brought up to date (ADR 0030, K2): what it writes today is

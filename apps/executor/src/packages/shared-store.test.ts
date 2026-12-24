@@ -1,6 +1,16 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readlink, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -130,7 +140,7 @@ describe("the files a project hands to the user of the store", () => {
   it("makes for a project a view of its own: a private index and links to the packages", async () => {
     const store = new SharedStore(join(root, "store"), "http://registry.test", host);
     await store.prepare();
-    await writeFile(join(root, "store", "packages", "v11", "index.db"), "index");
+    await writeFile(join(root, "store", "packages", "v11", "index.snapshot.db"), "index");
     await mkdir(join(root, "store", "packages", "v11", "files"), { recursive: true });
     await mkdir(join(root, "store", "packages", "v11", "links"), { recursive: true });
     const home = join(root, "home");
@@ -164,7 +174,7 @@ describe("the files a project hands to the user of the store", () => {
   it("runs what touches the folder of a project as the user of that project", async () => {
     const store = new SharedStore(join(root, "store"), "http://registry.test", host);
     await store.prepare();
-    await writeFile(join(root, "store", "packages", "v11", "index.db"), "index");
+    await writeFile(join(root, "store", "packages", "v11", "index.snapshot.db"), "index");
     await mkdir(join(root, "store", "packages", "v11", "files"), { recursive: true });
     await mkdir(join(root, "store", "packages", "v11", "links"), { recursive: true });
     const account = { uid: 4242, gid: 4242 } as unknown as Account;
@@ -175,5 +185,92 @@ describe("the files a project hands to the user of the store", () => {
     await store.view(home, account).catch(() => undefined);
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.every((command) => command.account === account)).toBe(true);
+  });
+
+  it("cleans only when no install runs, and holds the next installs while it does", async () => {
+    const store = new SharedStore(join(root, "store-lock"), "http://registry.test", host);
+    await store.prepare();
+    const order: string[] = [];
+    let release: () => void = () => undefined;
+    const running = store.installing(async () => {
+      order.push("install 1 starts");
+      await new Promise<void>((resolve) => (release = resolve));
+      order.push("install 1 ends");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const cleaning = store.clean([], 0).then(() => order.push("cleaned"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const next = store.installing(async () => void order.push("install 2"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(order).toEqual(["install 1 starts"]);
+    release();
+    await Promise.all([running, cleaning, next]);
+    expect(order).toEqual(["install 1 starts", "install 1 ends", "cleaned", "install 2"]);
+    // One cleaning at a time.
+    const first = store.clean([], 0);
+    expect(await store.clean([], 0)).toBeUndefined();
+    await first;
+  });
+
+  it("makes the index of a view again at each install, from the last snapshot", async () => {
+    const store = new SharedStore(join(root, "store-index"), "http://registry.test", host);
+    await store.prepare();
+    const shared = join(root, "store-index", "packages", "v11");
+    for (const name of ["files", "links"]) await mkdir(join(shared, name), { recursive: true });
+    const home = join(root, "home-index");
+    await mkdir(home, { recursive: true });
+    await writeFile(join(shared, "index.snapshot.db"), "one");
+    await store.view(home, undefined);
+    // Another project's fill added packages to the store: the next view must see them.
+    await writeFile(join(shared, "index.snapshot.db"), "two");
+    await store.view(home, undefined);
+    expect(await readFile(join(home, ".store-view", "v11", "index.db"), "utf8")).toBe("two");
+  });
+
+  it("fills one at a time, so that the snapshot of the index is never torn by a second fill", async () => {
+    let running = 0;
+    let most = 0;
+    const slow: StoreHost = {
+      ...host,
+      pnpm: async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        running -= 1;
+        return { exitCode: 0, output: "" };
+      },
+    };
+    const store = new SharedStore(join(root, "store-serial"), "http://registry.test", slow);
+    const folders = await Promise.all(
+      [1, 2, 3].map(() =>
+        work({ "package.json": "{}", "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" }),
+      ),
+    );
+    const done = await Promise.all(
+      folders.map((folder) => store.fill(folder, { account: undefined })),
+    );
+    expect(done).toEqual([true, true, true]);
+    expect(most).toBe(1);
+  });
+
+  it("fails a fill whose snapshot fails, and lets the next one run", async () => {
+    let failing = true;
+    const broken: StoreHost = {
+      ...host,
+      command: async (bin, args, cwd, account) => {
+        if (failing && args.includes("-e") && args.some((arg) => arg.includes("VACUUM"))) {
+          throw new Error("snapshot failed");
+        }
+        return host.command(bin, args, cwd, account);
+      },
+    };
+    const store = new SharedStore(join(root, "store-broken"), "http://registry.test", broken);
+    const folder = await work({
+      "package.json": "{}",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+    });
+    await expect(store.fill(folder, { account: undefined })).rejects.toThrow("snapshot failed");
+    failing = false;
+    expect(await store.fill(folder, { account: undefined })).toBe(true);
   });
 });

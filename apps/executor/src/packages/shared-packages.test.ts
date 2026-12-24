@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtemp, readdir, readlink, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readlink, rm, stat, utimes } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -16,6 +16,7 @@ import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { appEnv, ENV } from "#src/env";
 import { repositoryPnpm } from "#src/test-pnpm";
+import { WorkspacesService } from "#src/workspaces.service";
 
 const SECRET = "ef".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -198,5 +199,83 @@ describe(
       );
       expect(again.split("/").slice(-6)).toEqual(target.split("/").slice(-6));
     });
+
+    it("keeps, at the daily cleaning, the packages that the node_modules of a project link to through its view", async () => {
+      const id = await project();
+      await change(id, { action: "add", name: "marque" });
+      const modules = join(root, id, "work-drafts", "main", "apps", "livraison", "node_modules");
+      const manifest = join(modules, "marque", "package.json");
+      expect((await stat(manifest)).isFile()).toBe(true);
+
+      // Every package of the store is older than the day of grace: only what a project reaches stays.
+      const links = join(root, ".shared-store", "packages", "v11", "links");
+      const old = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+      for (const scope of await readdir(links)) {
+        for (const name of await readdir(join(links, scope))) {
+          for (const version of await readdir(join(links, scope, name))) {
+            for (const hash of await readdir(join(links, scope, name, version))) {
+              await utimes(join(links, scope, name, version, hash), old, old);
+            }
+          }
+        }
+      }
+
+      await app.get(WorkspacesService).cleanSharedStore();
+
+      expect((await stat(manifest)).isFile()).toBe(true);
+    });
+
+    it("removes the own store of a project that has a view, at the daily cleaning, and only that one", async () => {
+      const service = app.get(WorkspacesService);
+      const withView = randomUUID();
+      const withoutView = randomUUID();
+      for (const id of [withView, withoutView]) {
+        await mkdir(join(root, id, ".pnpm-store", "v10"), { recursive: true });
+      }
+      await mkdir(join(root, withView, ".store-view", "v11"), { recursive: true });
+
+      await service.cleanSharedStore();
+
+      await expect(stat(join(root, withView, ".pnpm-store"))).rejects.toThrow("ENOENT");
+      expect((await stat(join(root, withoutView, ".pnpm-store"))).isDirectory()).toBe(true);
+    });
   },
 );
+
+describe("the daily cleaning of the shared store, with SHARED_PACKAGES off", () => {
+  it("removes nothing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "executor-off-"));
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ENV)
+      .useValue(
+        appEnv({
+          LOG_LEVEL: "silent",
+          ISOLATE: "off",
+          SHARED_PACKAGES: "off",
+          EXECUTOR_SECRET: SECRET,
+          WORKSPACES_DIR: dir,
+          PNPM: repositoryPnpm(),
+        }),
+      )
+      .compile();
+    const app = configureApp(
+      moduleRef.createNestApplication<NestExpressApplication>({
+        bufferLogs: true,
+      }),
+    );
+    await app.init();
+    try {
+      const folder = join(dir, ".shared-store", "packages", "v11", "links", "@", "x", "1.0.0", "h");
+      await mkdir(folder, { recursive: true });
+      const old = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+      await utimes(folder, old, old);
+
+      await app.get(WorkspacesService).cleanSharedStore();
+
+      expect((await stat(folder)).isDirectory()).toBe(true);
+    } finally {
+      await app.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

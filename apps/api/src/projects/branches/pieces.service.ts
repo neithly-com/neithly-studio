@@ -12,7 +12,7 @@ import { withImports, withoutAddedImports } from "#src/projects/branches/added-i
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { PIECE_MARKS, RepositoryService } from "#src/projects/repository/repository.service";
 
 const SCHEMA = "packages/db/src/schema.ts";
@@ -20,9 +20,6 @@ const ENGINE_EXPORT = 'export * from "@repo/workflow/tables";';
 const USERS_EXPORT = 'export * from "./tables/auth-users.table";';
 const DEFAULT_PORT = 3000;
 const WORKFLOW_FILE = /^apps\/([^/]+)\/src\/.+\.workflow\.ts$/;
-
-const isMissing = (error: unknown) =>
-  error instanceof ExecutorError && error.problem === "not_found";
 
 /**
  * The schema of the database when the engine comes and the project has tables: the export of the

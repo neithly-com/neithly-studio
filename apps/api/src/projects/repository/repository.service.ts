@@ -2,13 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import {
-  applicationsTable,
-  type Db,
-  environmentsTable,
-  projectsTable,
-  repositoriesTable,
-} from "@repo/db";
+import { type Db, environmentsTable, projectsTable, repositoriesTable } from "@repo/db";
 import { ExtensionStore } from "@repo/extensions/store";
 import {
   applicationFiles,
@@ -41,7 +35,7 @@ import type {
   remoteSchema,
 } from "@repo/schemas";
 import { FAILED_DEPENDENCY, FIXED_ENVIRONMENTS, REPOSITORY_HOSTS } from "@repo/schemas";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { FormatConfig } from "oxfmt";
 import type { z } from "zod";
 
@@ -50,6 +44,7 @@ import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
 import type { ReadShown } from "#src/projects/branches/shown-files";
 import { OneAtATime } from "#src/projects/one-at-a-time";
+import { apisOf } from "#src/projects/project-rows";
 import {
   ExecutorClient,
   type ExecutorCommit,
@@ -296,11 +291,7 @@ export class RepositoryService {
 
   /** The applications of the starter: the APIs the project declares, the first one first. */
   private async starterApps(projectId: string) {
-    const apps = await this.db
-      .select({ slug: applicationsTable.slug })
-      .from(applicationsTable)
-      .where(and(eq(applicationsTable.projectId, projectId), eq(applicationsTable.type, "api")))
-      .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id));
+    const apps = await apisOf(this.db, projectId);
     return apps.map((app) => app.slug);
   }
 

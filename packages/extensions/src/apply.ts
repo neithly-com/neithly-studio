@@ -880,6 +880,29 @@ export function planRemove({
     changes.set(`${folder}/tsconfig.json`, null);
   }
 
+  // Scope narrows the rights of Permissions: with it gone, they must close, so the rules file says
+  // it is narrowed, whoever wrote it (an install of Scope did, a file edited by hand or a project
+  // from before may not have). A file that cannot be read stops the removal: closing is not possible.
+  if (locked.id === SCOPE_ID) {
+    const rules = changes.get(PERMISSIONS_FILE);
+    // Only where Permissions ships the file: a project whose lock has it without the file is told by
+    // its own check, and an install that wrote no rules has none to mark.
+    const core = lock.extensions[PERMISSIONS_ID.replace("/", "--")];
+    if (rules === undefined && core?.files.includes("data/permissions.json")) {
+      problems.push(
+        `${PERMISSIONS_FILE} is not there to read: removing Scope would open the rights it limited`,
+      );
+    }
+    if (rules !== undefined) {
+      const marked = markScoped(rules);
+      if (marked === undefined) {
+        problems.push(
+          `${PERMISSIONS_FILE} cannot be read: it cannot be marked as narrowed, so removing Scope would open the rights it limited`,
+        );
+      } else if (marked !== rules) changes.set(PERMISSIONS_FILE, marked);
+    }
+  }
+
   // What links the project to it.
   delete lock.extensions[slug];
   const dependency = `@repo/${slug}`;

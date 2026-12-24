@@ -38,7 +38,10 @@ ext4, in a container of the image's Node:
 - **The project's user links, offline, from a view.** pnpm writes in the root of the store it is
   given (temporary files, the registry of projects, the SQLite index and its WAL). A project is not
   given the shared root: it gets `<home>/.store-view/v11`, its own folder, with a private copy of
-  `index.db` and two links, `files` and `links`, to the shared packages. The install is
+  `index.db` and two links, `files` and `links`, to the shared packages. The private index is a copy of
+  `index.snapshot.db`, which the store user makes after each fill (`VACUUM INTO`, a whole copy even
+  while the index is in WAL mode; fills run one at a time), and it is made again at each install so
+  that it lists what other projects' fills added (#1698). The install is
   `--offline --config.enableGlobalVirtualStore=true --config.minimumReleaseAge=0` (pnpm asks the
   registry for publication dates even offline; the filling install already refused the versions
   younger than the delay). A package that is not in the store fails the install: nothing is
@@ -63,15 +66,29 @@ ext4, in a container of the image's Node:
   without it (checked).
 - **Existing projects, going back.** `node_modules` and `.pnpm-store` are caches of the lockfile. A
   project moves to the store at its next install; its old store goes after a first install from the
-  shared one, and its `node_modules` is replaced (a task of #1688). Going back is `SHARED_PACKAGES=off`
+  shared one, and its `node_modules` is replaced (#1690). Going back is `SHARED_PACKAGES=off`
   and a reinstall; the shared store is then only disk space.
 - **Backup.** The links are relative to the project and absolute to the store: a folder of a
   project copied alone is broken (tested), a restored `/data` holds. The packages are rebuilt from the
   lockfiles, so the backup of the volume leaves out the store, the views and every `node_modules`
   (done in #1691: the updater filters the tar stream of Docker's archive call, which cannot exclude).
-- **Cleanup.** `pnpm store prune` removes nothing of `links/` for projects that are gone (tested):
-  the executor reads the lockfiles of the live branches and removes the folders none of them
-  reaches (a task of #1688).
+- **Cleanup** (done in #1690). `pnpm store prune` removes nothing of `links/` for projects that are
+  gone (tested), so once a day, after the inactive branches are swept, the executor reads what the
+  projects hold: the links of their `node_modules`, then the links between the packages of the
+  store. It removes the folders of `links/` nobody reaches and that are older than a day (a fill
+  may have made one that no project linked yet), then the files only the store held (link count 1:
+  the folders of `links/` hold the other names of the same files). This differs from the first plan,
+  which read the lockfiles: the folder of a package is named by a hash that pnpm computes, not
+  by anything a lockfile says. The index is left alone: a package it lists whose files are gone is
+  fetched again by the next fill (tried with pnpm 12.16). A read that fails for any reason but a
+  missing path stops the cleaning before it removes anything. The links of a project go through its view, so each is resolved to its real path before the package folder is read; a link of a form the cleaning does not know, or projects installed through the store with no link into it, stop the cleaning before it removes anything and are logged. A folder removed by mistake is
+  repaired by the next install: its fill makes the folder again and the link step puts the links
+  back (tried, also offline when the files are still there). Installs run together; the cleaning waits
+  for them and holds the next ones back, so that it never removes what a fill has just reused.
+- **Existing projects** (done in #1690). A project with a `node_modules` made by its own store is
+  switched by the next install through the store: pnpm replaces the folder with no question (tried).
+  The project's `.pnpm-store` is removed by the daily cleaning, under the project's lock where no
+  install of the project runs, once its view exists.
 
 ## Open risks
 

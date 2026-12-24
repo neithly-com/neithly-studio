@@ -1,3 +1,5 @@
+import { BREAKPOINT, unquote } from "#src/migrations/sql";
+
 /**
  * The answers drizzle-kit takes, in place of its prompt, when a change of the schema could be a
  * rename (`--hints`, drizzle-kit 1.0 RC), and the questions it leaves when it has none.
@@ -180,7 +182,7 @@ const RENAME_TABLE = new RegExp(
 const ADD_COLUMN = new RegExp(String.raw`^\s*ALTER TABLE ${OWNED} ADD COLUMN ${IDENT} `, "i");
 const CREATE_TABLE = new RegExp(String.raw`^\s*CREATE TABLE ${OWNED} `, "i");
 
-const unquoted = (name: string | undefined) => name?.replaceAll('""', '"');
+const unquoted = (name: string | undefined) => (name === undefined ? undefined : unquote(name));
 
 /**
  * The answers a migration written before holds: what its statements rename it was told was a
@@ -193,7 +195,7 @@ const unquoted = (name: string | undefined) => name?.replaceAll('""', '"');
  */
 export function answersOf(sql: string): MigrationHint[] {
   const hints: MigrationHint[] = [];
-  for (const statement of sql.split("--> statement-breakpoint")) {
+  for (const statement of sql.split(BREAKPOINT)) {
     const named = (...names: (string | undefined)[]) => names.map((name) => unquoted(name)!);
     let found: RegExpExecArray | null;
     let hint: MigrationHint | undefined;
