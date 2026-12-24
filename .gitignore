@@ -1,6 +1,7 @@
 node_modules/
 .turbo/
 dist/
+dist-preview/
 # Every .env file holds secrets, .env.local and .env.test too; the examples hold none.
 .env*
 !.env.example
