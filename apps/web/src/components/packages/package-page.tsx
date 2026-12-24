@@ -192,6 +192,7 @@ export function PackagePage({
   });
   const importers = usage.data ? importersOf(usage.data.files, choice.name, chosen) : [];
   const running = change.isPending;
+  const sameVersion = here !== undefined && versionOf(here.range) === data?.version;
   const discard = useDiscardDraft();
   // The drafts the change wrote: the list of the editor and the packages panel read them again.
   const refreshed = () => {
@@ -438,10 +439,12 @@ export function PackagePage({
                 {here ? (
                   <>
                     <Button
-                      disabled={running || versionOf(here.range) === data.version}
+                      // An admin who ticks « allow scripts » may apply it to the version in place: the
+                      // script an earlier change blocked is decided again, nothing else changes.
+                      disabled={running || (sameVersion && !(admin && allow))}
                       onClick={() => ask("update", data.version)}
                     >
-                      {versionOf(here.range) === data.version
+                      {sameVersion && !(admin && allow)
                         ? t("page.install.sameVersion")
                         : t("page.install.update", { where: chosen })}
                     </Button>

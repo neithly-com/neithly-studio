@@ -7531,6 +7531,7 @@ describe("the drafts of a project", () => {
     beforeEach(() => {
       executor.lockfileConsistent = true;
       executor.verified.length = 0;
+      executor.relockedOver.length = 0;
       executor.packageFiles = [
         { path: "package.json", content: '{"dependencies":{"necord":"7.1.2"}}\n' },
         { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
@@ -7557,6 +7558,31 @@ describe("the drafts of a project", () => {
         .expect(204);
 
       expect(await listed(id)).toEqual([]);
+    });
+
+    it("works the lockfile out again for the first change when the second is given up", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+      executor.packageFiles = [
+        { path: "apps/bot/package.json", content: '{"dependencies":{"gripe":"2.0.0"}}\n' },
+        { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n# both\n" },
+      ];
+      await change(id).expect(200);
+      expect(await listed(id)).toEqual(["apps/bot/package.json", "package.json", "pnpm-lock.yaml"]);
+
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: "apps/bot/package.json" })
+        .expect(204);
+
+      // The first change stays, with a lockfile worked out over its manifest alone.
+      expect(executor.relockedOver).toMatchObject([{ paths: ["package.json"] }]);
+      expect(await listed(id)).toEqual(["package.json", "pnpm-lock.yaml"]);
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts/file`)
+        .query({ branch: "main", path: "pnpm-lock.yaml" })
+        .expect(200);
+      expect(body.content).toContain("# relocked");
     });
 
     it("refuses a commit that takes the manifest without its lockfile", async () => {

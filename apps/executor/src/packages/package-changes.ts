@@ -123,10 +123,48 @@ export function decidedPackages(workspace: string) {
 }
 
 /**
- * The arguments of `pnpm approve-builds` for the packages with an install script that no decision
- * covers: blocked (`!name`) unless an admin allowed it in this change.
+ * The packages `pnpm-workspace.yaml` blocks: `build: false` in the `permissions` block, `false` in
+ * `allowBuilds`. An admin may allow one of them later.
  */
-export function scriptDecisions(withScripts: string[], decided: Set<string>, allowed: string[]) {
-  const names = [...new Set(withScripts)].filter((name) => !decided.has(name));
+export function blockedPackages(workspace: string) {
+  const blocked = new Set<string>();
+  let block: "permissions" | "allowBuilds" | null = null;
+  let current: string | undefined;
+  for (const line of workspace.split("\n")) {
+    if (/^\S/.test(line)) {
+      block = line.startsWith("permissions:")
+        ? "permissions"
+        : line.startsWith("allowBuilds:")
+          ? "allowBuilds"
+          : null;
+      current = undefined;
+      continue;
+    }
+    if (block === "allowBuilds") {
+      const flag = /^ {2}["']?((?:@[^/\s"']+\/)?[^\s"':]+)["']?:\s+false\s*$/.exec(line);
+      if (flag?.[1]) blocked.add(flag[1]);
+    } else if (block === "permissions") {
+      const entry = /^ {2}["']?((?:@[^/\s"']+\/)?[^\s"':]+)["']?:\s*$/.exec(line);
+      if (entry?.[1]) current = entry[1];
+      else if (current !== undefined && /^ {4}build:\s+false\s*$/.test(line)) blocked.add(current);
+    }
+  }
+  return blocked;
+}
+
+/**
+ * The arguments of `pnpm approve-builds` for the packages with an install script that no decision
+ * covers: blocked (`!name`) unless an admin allowed it in this change. A package blocked by an
+ * earlier change is decided again when an admin allows it now, and only then.
+ */
+export function scriptDecisions(
+  withScripts: string[],
+  decided: Set<string>,
+  allowed: string[],
+  blocked: Set<string> = new Set(),
+) {
+  const names = [...new Set(withScripts)].filter(
+    (name) => !decided.has(name) || (allowed.includes(name) && blocked.has(name)),
+  );
   return names.map((name) => (allowed.includes(name) ? name : `!${name}`));
 }

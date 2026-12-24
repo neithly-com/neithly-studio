@@ -82,6 +82,7 @@ import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migrati
 import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
+  blockedPackages,
   decidedPackages,
   lockedPackages,
   type PackagesChange,
@@ -1299,12 +1300,102 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (lockfile === null) {
       return { exitCode: 1, output: tail(`${changed.output}\nNo ${LOCKFILE} was written`) };
     }
-    const scripted = await new Registry(registry).withInstallScripts(lockedPackages(lockfile));
-    const decisions = scriptDecisions(scripted, decidedPackages(workspace), change.allowScripts);
-    if (decisions.length === 0) return changed;
-    // pnpm writes the `permissions` block itself, as the project's user.
-    const decided = await this.pnpm(projectId, work, ["approve-builds", ...decisions], {}, live);
+    const decided = await this.decideScripts(
+      projectId,
+      work,
+      lockfile,
+      workspace,
+      change.allowScripts,
+      live,
+    );
+    if (decided === undefined) return changed;
     return { exitCode: decided.exitCode, output: tail(`${changed.output}\n${decided.output}`) };
+  }
+
+  /**
+   * Blocks the install scripts of the lockfile that no decision covers, and allows the ones an admin
+   * names. Nothing to decide gives nothing back.
+   */
+  private async decideScripts(
+    projectId: string,
+    work: string,
+    lockfile: string,
+    workspace: string,
+    allowed: string[],
+    live: Live,
+  ) {
+    const scripted = await new Registry(this.env.NPM_REGISTRY).withInstallScripts(
+      lockedPackages(lockfile),
+    );
+    const decisions = scriptDecisions(
+      scripted,
+      decidedPackages(workspace),
+      allowed,
+      blockedPackages(workspace),
+    );
+    if (decisions.length === 0) return undefined;
+    // pnpm writes the `permissions` block itself, as the project's user.
+    return this.pnpm(projectId, work, ["approve-builds", ...decisions], {}, live);
+  }
+
+  /**
+   * Works the lockfile and the script decisions out again over the drafts that are left, when a
+   * package change is given up while another is pending (ADR 0089): the lockfile of the first
+   * change is not the one of both. Writes nothing to the branch, as `previewPackages`.
+   */
+  async relockPackages(projectId: string, input: { branch: string; drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      const paths = [LOCKFILE, "pnpm-workspace.yaml"];
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      await this.isolation.readable(work, home, account);
+      const before = await this.readTexts(work, paths);
+      const live: Live = () => {};
+      const locked = await this.pnpm(
+        projectId,
+        work,
+        [
+          "install",
+          "--lockfile-only",
+          "--ignore-scripts",
+          "--ignore-pnpmfile",
+          "--registry",
+          this.env.NPM_REGISTRY,
+        ],
+        {},
+        live,
+      );
+      if (locked.exitCode !== 0) throw new InvalidRequest(locked.output);
+      await this.isolation.readable(work, home, account);
+      const lockfile = (await this.readTexts(work, [LOCKFILE])).get(LOCKFILE);
+      if (lockfile === undefined) throw new InvalidRequest(`No ${LOCKFILE} was written`);
+      const workspace = before.get("pnpm-workspace.yaml") ?? "";
+      const decided = await this.decideScripts(projectId, work, lockfile, workspace, [], live);
+      if (decided !== undefined && decided.exitCode !== 0) throw new InvalidRequest(decided.output);
+      await this.isolation.readable(work, home, account);
+      const after = await this.readTexts(work, paths);
+      const files = paths.flatMap((path) => {
+        const text = after.get(path);
+        return text !== undefined && text !== before.get(path) ? [{ path, content: text }] : [];
+      });
+      const installed = await this.install(projectId, work, live, [
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return { files, installed: installed.exitCode === 0, output: "" };
+    });
   }
 
   /**

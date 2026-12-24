@@ -981,6 +981,44 @@ export class DraftsService {
    */
   async discard(projectId: string, branch: string, path: string) {
     await this.repositories.existing(projectId);
+    const relock =
+      PACKAGE_FILE.test(path) &&
+      (await this.packageDrafts(projectId, branch)).some((draft) => draft.path === LOCKFILE);
+    await this.discardDraft(projectId, branch, path);
+    if (relock) await this.relockPackages(projectId, branch);
+  }
+
+  /**
+   * A package change given up while another is pending leaves the lockfile of both: it is worked out
+   * again over the drafts that are left (ADR 0089). With no manifest left there is no change, and
+   * the lockfile and the decisions are given up too. A decision an admin took for a change that
+   * stays is taken again by the admin, the scripts being blocked until then.
+   */
+  private async relockPackages(projectId: string, branch: string) {
+    const held = await this.packageDrafts(projectId, branch);
+    if (!held.some((draft) => /(?:^|\/)package\.json$/.test(draft.path))) {
+      await this.db
+        .delete(draftsTable)
+        .where(
+          and(
+            eq(draftsTable.projectId, projectId),
+            eq(draftsTable.branch, branch),
+            sql`${draftsTable.path} ~ ${PACKAGE_FILE_SQL}`,
+          ),
+        );
+      return;
+    }
+    const relocked = await this.executor.relockPackages(
+      projectId,
+      branch,
+      held.map(({ path, content }) => ({ path, content })),
+    );
+    if (relocked.files.length > 0) {
+      await this.savePackageFiles(projectId, branch, relocked.files, held);
+    }
+  }
+
+  private async discardDraft(projectId: string, branch: string, path: string) {
     await this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ content: draftsTable.content })

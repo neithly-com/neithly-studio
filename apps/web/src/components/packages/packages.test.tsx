@@ -214,6 +214,21 @@ it("lets an admin allow the install script of the package", async () => {
     .toEqual([expect.objectContaining({ action: "add", allowScripts: ["necord"] })]);
 });
 
+it("lets an admin allow later the script of a package already at this version", async () => {
+  sent.length = 0;
+  const same = [
+    { target: "apps/bot", dependencies: [{ name: "necord", range: details.version, dev: false }] },
+  ];
+  const screen = await render(page(same));
+  const update = screen.getByRole("button", { name: /Déjà à cette version/ });
+  await expect.element(update).toBeDisabled();
+  await screen.getByRole("checkbox", { name: "Autoriser son script d'installation" }).click();
+  await screen.getByRole("button", { name: /Mettre à jour/ }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual([expect.objectContaining({ action: "update", allowScripts: ["necord"] })]);
+});
+
 it("says the package is in the changes, committed by no one, and gives the change up in one click", async () => {
   sent.length = 0;
   discarded.length = 0;

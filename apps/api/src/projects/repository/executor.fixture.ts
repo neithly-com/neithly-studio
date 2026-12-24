@@ -1315,6 +1315,23 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return { files: this.packageFiles, installed: true };
   }
 
+  /** What `relockPackages` answers the tests, and the drafts it was given. */
+  relocked: { path: string; content: string }[] = [
+    { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n# relocked\n" },
+  ];
+
+  readonly relockedOver: { projectId: string; paths: string[] }[] = [];
+
+  async relockPackages(
+    projectId: string,
+    _branch: string,
+    drafts: { path: string; content: string }[],
+  ) {
+    this.record("relockPackages", projectId);
+    this.relockedOver.push({ projectId, paths: drafts.map((draft) => draft.path) });
+    return { files: this.relocked, installed: true };
+  }
+
   async verifyPackages(
     projectId: string,
     branch: string,

@@ -686,6 +686,16 @@ export class ExecutorClient {
     );
   }
 
+  /** The lockfile and the script decisions again, over the drafts that are left of a change. */
+  relockPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
+    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
+      "POST",
+      projectId,
+      "packages/relock",
+      { body: { branch, drafts } },
+    );
+  }
+
   /** Whether the lockfile among these drafts is the one their manifests ask. */
   verifyPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
     return this.call<{ consistent: boolean; output: string }>(

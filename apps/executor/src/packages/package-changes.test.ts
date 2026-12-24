@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { InvalidRequest } from "#src/names";
 import {
+  blockedPackages,
   packagePaths,
   decidedPackages,
   lockedPackages,
@@ -140,5 +141,25 @@ describe("scriptDecisions", () => {
     expect(
       scriptDecisions(["esbuild", "necord", "sharp", "necord"], new Set(["esbuild"]), ["sharp"]),
     ).toEqual(["!necord", "sharp"]);
+  });
+});
+
+describe("the packages a project blocks", () => {
+  it("reads the blocked ones of the permissions block and of allowBuilds", () => {
+    const permissions = `packages:\n  - apps/*\n\npermissions:\n  esbuild:\n    build: false\n  "@scarf/scarf":\n    build: true\n  gripe:\n    build: false\n`;
+    expect([...blockedPackages(permissions)].sort()).toEqual(["esbuild", "gripe"]);
+    const flags = `allowBuilds:\n  gripe: false\n  '@scarf/scarf': true\n`;
+    expect([...blockedPackages(flags)]).toEqual(["gripe"]);
+  });
+
+  it("decides again a blocked package an admin allows, and no other", () => {
+    const decided = new Set(["gripe", "esbuild"]);
+    const blocked = new Set(["gripe", "esbuild"]);
+    expect(scriptDecisions(["gripe", "esbuild", "neuf"], decided, ["gripe"], blocked)).toEqual([
+      "gripe",
+      "!neuf",
+    ]);
+    // Allowed already: nothing to decide again.
+    expect(scriptDecisions(["gripe"], new Set(["gripe"]), ["gripe"], new Set())).toEqual([]);
   });
 });

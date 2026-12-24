@@ -206,6 +206,43 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
     expect(textOf(allowed, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: true/);
   });
 
+  it("lets an admin allow later the script an earlier change blocked, and only the one named", async () => {
+    const id = await project();
+    const first = await change(id, { action: "add", name: "gripe" });
+    expect(textOf(first, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: false/);
+
+    const same = await change(id, { action: "update", name: "gripe" }, first.files);
+    expect(textOf(same, "pnpm-workspace.yaml")).toBeUndefined();
+
+    const later = await change(
+      id,
+      { action: "update", name: "gripe", allowScripts: ["gripe"] },
+      first.files,
+    );
+    expect(textOf(later, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: true/);
+  });
+
+  it("works the lockfile out again over the drafts left when the second change is given up", async () => {
+    const id = await project();
+    const first = await change(id, { action: "add", name: "socle", target: ".", dev: true });
+    const second = await change(id, { action: "add", name: "marque" }, first.files);
+    const lockWithBoth = textOf(second, "pnpm-lock.yaml")!;
+    expect(lockWithBoth).toContain("marque@1.2.0:");
+
+    // The second change is given up: its manifest is gone, its lockfile is still the draft.
+    const left = first.files
+      .filter((f) => f.path !== "pnpm-lock.yaml")
+      .concat([{ path: "pnpm-lock.yaml", content: lockWithBoth }]);
+    const { body } = await call("post", `/v1/projects/${id}/packages/relock`)
+      .send({ branch: "main", drafts: left })
+      .expect(201);
+
+    const relocked = (body.files as Draft[]).find((f) => f.path === "pnpm-lock.yaml")!.content;
+    expect(relocked).toContain("socle@1.0.0:");
+    expect(relocked).not.toContain("marque@");
+    expect(body.installed).toBe(true);
+  });
+
   it("works over the drafts: a second change adds to the first, and a removal takes it back", async () => {
     const id = await project();
     const first = await change(id, { action: "add", name: "socle", target: ".", dev: true });

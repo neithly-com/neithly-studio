@@ -814,6 +814,15 @@ export class WorkspacesController {
     return this.workspaces.verifyPackages(projectId, body);
   }
 
+  /** The lockfile and the script decisions worked out again over the drafts that are left. */
+  @Post("packages/relock")
+  relockPackages(
+    @Param("projectId") projectId: string,
+    @Body({ schema: verifyPackagesSchema }) body: z.output<typeof verifyPackagesSchema>,
+  ) {
+    return this.workspaces.relockPackages(projectId, body);
+  }
+
   /** The latest jobs of a project, of a branch if asked, the latest first. */
   @Get("jobs")
   listJobs(
