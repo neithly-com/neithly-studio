@@ -60,7 +60,7 @@ ext4, in a container of the image's Node:
   allowed install script must run (it is built in a folder the project cannot create in the
   store: tested, the script did not run), a failed link: the install is the project's, with its own
   `.pnpm-store`, as before, and says what is wrong if something is.
-- **Mode.** `SHARED_PACKAGES` (`auto`, `on`, `off`; `off` until the image has been tried with it, then `auto`): `auto` is on where the projects have users of
+- **Mode.** `SHARED_PACKAGES` (`auto`, `on`, `off`; `auto` by default): `auto` is on where the projects have users of
   their own, as in the image; a developer's machine keeps one store per project. Nothing in a
   repository changes: the mode is a command-line setting, and the lockfile is identical with and
   without it (checked).
@@ -124,3 +124,16 @@ flowchart LR
     B2[project B: links 2 MB + private index 6 MB] -.->|read only| S
   end
 ```
+
+## Tried in the image
+
+The store was tried in the image built by the CI, with real system users and a project the generator
+writes (the boutique fixture, `scripts/image-generated-project.sh`): the store filled from its lockfile
+is 596 MB; each project that links from it takes 11 MB (10 projects: 706 MB in all); the same project
+with its own store takes 603 MB (10 projects: about 6 GB). From the store, the first project
+typechecks, builds its API and runs the tests that need no database, with no link replaced and nothing
+fetched into its own store; a project cannot write the store; an own-store install over the links
+(what an older image does) works. The replay of the failures (cuts, full disk, cleaning with a Dev
+running, going back) found the defects fixed by #1750, #1751 and #1753. Not tried in the image: the
+tests that need a database, and the start of Dev; they are checked on staging (#1763). Going back is
+`SHARED_PACKAGES=off`.
