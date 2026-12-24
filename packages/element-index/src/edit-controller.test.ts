@@ -502,6 +502,26 @@ describe("what a new route is asked", () => {
     expect((made(base) as string).match(/@ForKey\(\)/g)).toHaveLength(3);
   });
 
+  it("replaces the guard of a route that has a summary, and keeps an :id of an empty route", () => {
+    const base = {
+      kind: "route-new",
+      method: "POST",
+      path: "orders",
+      table: "ordersTable",
+      does: "insert",
+      summary: "Add",
+    } as const;
+    const open = made({ ...base, access: "public" }) as string;
+    expect(open).toContain("@ApiOperation");
+    expect(open).not.toContain("@ForKey()");
+    const user = made({ ...base, access: "user" }) as string;
+    expect(user).toContain("@ForUser()");
+    expect(user).not.toContain("@ForKey()");
+    expect(made({ kind: "route-new", method: "GET", path: "orders/:id" }) as string).toContain(
+      '@Get("orders/:id")',
+    );
+  });
+
   it("refuses a method the work does not answer to, a table with no work, a base under another name", () => {
     expect(
       made({

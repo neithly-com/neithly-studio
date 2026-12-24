@@ -272,7 +272,8 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
     refuse(say("controller.tableNeedsDoes"));
   }
   // The routes of a row add `/:id` themselves.
-  const route = { ...edit, path: edit.path.replace(/\/:id\/?$/, "") };
+  const addsId = edit.crud === true || ["read", "update", "delete"].includes(edit.does ?? "");
+  const route = { ...edit, path: addsId ? edit.path.replace(/\/:id\/?$/, "") : edit.path };
   const verb = edit.method[0] + edit.method.slice(1).toLowerCase();
   const methods: string[] = [];
   const whole = edit.table !== undefined ? crudOf(edit.table, route.path, names) : undefined;
@@ -297,7 +298,7 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   if (edit.access !== undefined) {
     const guard = guardOf(edit.access, edit.roles ?? []);
     for (const [at, method] of methods.entries()) {
-      const bare = method.replace(/^@For(?:Key|User)\(.*\)\n/, "");
+      const bare = method.replace(/^@For(?:Key|User)\(.*\)\n/gm, "");
       const summary = /^@ApiOperation\(.*\)\n/.exec(bare)?.[0] ?? "";
       methods[at] = guard === "" ? bare : `${summary}${guard}\n${bare.slice(summary.length)}`;
     }

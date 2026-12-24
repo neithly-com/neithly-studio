@@ -233,7 +233,11 @@ export function NewRouteDialog({
             value={does}
             choices={DOES}
             said={(choice) => said[choice as Does]}
-            onChange={(next) => next !== "" && setDoes(next as Does)}
+            onChange={(next) => {
+              if (next === "") return;
+              setDoes(next as Does);
+              setStatus(undefined);
+            }}
           />
         </div>
         <div className="grid grid-cols-2 gap-4">
