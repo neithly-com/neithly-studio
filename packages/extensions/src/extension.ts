@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isCapability } from "./capabilities";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 import { HOOK_POINT } from "./plan";
+import { removalMessageSchema } from "./screens";
 import { parseRange } from "./versions";
 
 /**
@@ -207,6 +208,8 @@ const relations = {
   conflicts: z.array(conflict).max(10).optional(),
   /** What it adapts to when installed: never asked for, never an obstacle to removing it. */
   integrates: z.array(integration).max(10).optional(),
+  /** What the person reads before removing it: what closes or stops working (ADR 0091). */
+  removal: removalMessageSchema.optional(),
 };
 
 /** The block an author or the registry writes: the registry repeats this shape in its entries. */

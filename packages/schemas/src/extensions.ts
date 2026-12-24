@@ -451,6 +451,18 @@ export const extensionRemovalSchema = z.object({
   tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
   problems: z.array(z.string()),
   warnings: z.array(z.string()),
+  /**
+   * What the extensions that go say of their removal (ADR 0091), each in the languages of the
+   * console: the dialog shows its own language, else English.
+   */
+  notices: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      title: z.record(z.string(), z.string()),
+      text: z.record(z.string(), z.string()),
+    }),
+  ),
 });
 export type ExtensionRemoval = z.infer<typeof extensionRemovalSchema>;
 
