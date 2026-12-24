@@ -6,15 +6,11 @@ import {
   slugOf,
 } from "@repo/element-index";
 import { SquareFunction } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
-import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { useMissingPieces } from "#src/components/missing-pieces";
-import { useNearestModule, sourceOf } from "#src/components/new-element";
-import { ElementDialog, useCreation, useFolderError } from "#src/components/new-element-dialog";
+import { FolderElementDialog, useModuleElement } from "#src/components/folder-element-dialog";
 import { Field, FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
@@ -53,26 +49,20 @@ export function NewFunctionDialog({
   const { t } = useTranslation(["creating", "common"]);
   const nameId = useId();
   const [typed, setTyped] = useState("");
-  const creation = useCreation();
-  const { tried, sending, failure } = creation;
-  const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
-  const { place } = elementFolder;
-  const nameRef = useRef<HTMLInputElement>(null);
-  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
-
-  const index = useIndexWithDrafts(projectId, branch, { enabled: open });
-  const { entries, modulePath, module, placeProblem } = useNearestModule({
+  const element = useModuleElement({
     projectId,
     branch,
-    folder: place,
+    folder,
     drafts,
     open,
     nothing: t("function.nothing"),
   });
+  const { creation, elementFolder, nameRef, pieces, elements, module, placeProblem } = element;
+  const { tried, sending, failure } = creation;
+  const { place } = elementFolder;
 
   const fn: NewFunction = { folder: place, slug: slugOf(typed) };
   const file = functionPathOf(fn);
-  const elements = index.data?.elements ?? [];
   // The keys of its steps start with its slug: two functions of a slug would share them.
   const takenBy = elements.find(
     (element) => element.kind === "function" && element.slug === fn.slug,
@@ -80,13 +70,7 @@ export function NewFunctionDialog({
   const problem =
     checkNewFunction(fn) ??
     (takenBy ? t("nameTaken", { name: fn.slug, path: takenBy.path }) : undefined) ??
-    ((entries ?? []).some((entry) => entry.path === file) ||
-    elements.some((element) => element.path === file) ||
-    drafts.drafts.some((draft) => draft.path === file)
-      ? t("fileExists", { file: fileName(file) })
-      : undefined);
-
-  const folderError = useFolderError(elementFolder, placeProblem);
+    element.fileTaken(file);
 
   const reset = () => {
     setTyped("");
@@ -95,13 +79,8 @@ export function NewFunctionDialog({
   };
 
   const submit = () =>
-    creation.create({
-      projectId,
-      branch,
-      drafts,
-      pieces,
-      path: modulePath,
-      problem: placeProblem ?? problem,
+    element.create({
+      problem,
       create: (beside) => createFunction(fn, beside),
       onMade: (made) => {
         reset();
@@ -110,9 +89,12 @@ export function NewFunctionDialog({
     });
 
   // A name taken is said under its field, once.
-  const shown = folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
+  const shown = element.folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
   return (
-    <ElementDialog
+    <FolderElementDialog
+      folder={folder}
+      elementFolder={elementFolder}
+      nameRef={nameRef}
       icon={SquareFunction}
       title={t("function.title")}
       open={open}
@@ -121,14 +103,11 @@ export function NewFunctionDialog({
         if (!next) reset();
         onOpenChange(next);
       }}
-      // Its name first, the folder being filled: the folder first when it is still to choose.
-      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
       sending={sending}
       error={shown}
       disabled={takenBy !== undefined || placeProblem !== undefined || !module.data}
       onSubmit={() => void submit()}
     >
-      <ElementFolderField folder={elementFolder} disabled={sending} />
       <Field>
         <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
         <Input
@@ -146,6 +125,6 @@ export function NewFunctionDialog({
         {takenBy && <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>}
       </Field>
       {pieces.note}
-    </ElementDialog>
+    </FolderElementDialog>
   );
 }

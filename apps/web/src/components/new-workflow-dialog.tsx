@@ -32,7 +32,8 @@ import {
   useListProjects,
 } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
+import { useElementFolder } from "#src/components/element-folder";
+import { FolderElementDialog } from "#src/components/folder-element-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
 import { refusalOf } from "#src/components/new-application-dialog";
@@ -42,9 +43,8 @@ import {
   settledFile,
   useNearestModule,
   useServesKey,
-  sourceOf,
 } from "#src/components/new-element";
-import { ElementDialog } from "#src/components/new-element-dialog";
+import { useFolderError } from "#src/components/new-element-dialog";
 import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { ScheduleFields } from "#src/components/schedule-fields";
@@ -410,19 +410,21 @@ export function NewWorkflowDialog({
     }
   };
 
+  // With no application at all, the window makes one: nothing to say of it.
+  const folderError = useFolderError(
+    {
+      ...elementFolder,
+      noApplication: elementFolder.noApplication && applications !== 0 && !bringsApi,
+    },
+    placeProblem,
+  );
   // A slug taken is said under its field, once.
-  const shown =
-    (elementFolder.placed ? placeProblem : undefined) ??
-    (elementFolder.noApplication && applications !== 0 && !bringsApi
-      ? t("pieces.noApi")
-      : undefined) ??
-    (elementFolder.failure !== undefined
-      ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
-      : undefined) ??
-    (tried && !takenBy ? problem : undefined) ??
-    failure;
+  const shown = folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
   return (
-    <ElementDialog
+    <FolderElementDialog
+      folder={folder}
+      elementFolder={elementFolder}
+      nameRef={nameRef}
       icon={Workflow}
       title={t("workflow.title")}
       open={open}
@@ -431,44 +433,42 @@ export function NewWorkflowDialog({
         if (!next) reset();
         onOpenChange(next);
       }}
-      // Its name first, the folder being filled: the folder first when it is still to choose.
-      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
+      place={
+        bringsApi ? (
+          <div className="grid grid-cols-2 items-start gap-x-3">
+            <Field>
+              <RequiredLabel htmlFor={ids.apiName}>{t("workflow.apiName")}</RequiredLabel>
+              <Input
+                id={ids.apiName}
+                value={apiName}
+                required
+                autoComplete="off"
+                aria-invalid={apiProblem("name") !== undefined}
+                onChange={(changed) => setApiName(changed.target.value)}
+              />
+              {apiProblem("name") && <FieldError>{apiProblem("name")}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={ids.apiFolder}>{t("workflow.apiFolder")}</FieldLabel>
+              <Input
+                id={ids.apiFolder}
+                value={apiFolder}
+                className="font-mono"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={apiProblem("slug") !== undefined}
+                onChange={(changed) => setTypedApiFolder(changed.target.value)}
+              />
+              {apiProblem("slug") && <FieldError>{apiProblem("slug")}</FieldError>}
+            </Field>
+          </div>
+        ) : undefined
+      }
       sending={sending}
       error={shown}
       disabled={takenBy !== undefined || placeProblem !== undefined || (!bringsApi && !module.data)}
       onSubmit={() => void submit()}
     >
-      {bringsApi ? (
-        <div className="grid grid-cols-2 items-start gap-x-3">
-          <Field>
-            <RequiredLabel htmlFor={ids.apiName}>{t("workflow.apiName")}</RequiredLabel>
-            <Input
-              id={ids.apiName}
-              value={apiName}
-              required
-              autoComplete="off"
-              aria-invalid={apiProblem("name") !== undefined}
-              onChange={(changed) => setApiName(changed.target.value)}
-            />
-            {apiProblem("name") && <FieldError>{apiProblem("name")}</FieldError>}
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={ids.apiFolder}>{t("workflow.apiFolder")}</FieldLabel>
-            <Input
-              id={ids.apiFolder}
-              value={apiFolder}
-              className="font-mono"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={apiProblem("slug") !== undefined}
-              onChange={(changed) => setTypedApiFolder(changed.target.value)}
-            />
-            {apiProblem("slug") && <FieldError>{apiProblem("slug")}</FieldError>}
-          </Field>
-        </div>
-      ) : (
-        <ElementFolderField folder={elementFolder} disabled={sending} />
-      )}
       <Field>
         <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
         <Input
@@ -612,6 +612,6 @@ export function NewWorkflowDialog({
         </Field>
       )}
       {pieces.note}
-    </ElementDialog>
+    </FolderElementDialog>
   );
 }

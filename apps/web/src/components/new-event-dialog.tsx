@@ -7,16 +7,12 @@ import {
   type NewEvent,
 } from "@repo/element-index";
 import { Zap } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { type FieldRow, FieldRows, type FieldWords } from "#src/components/field-rows";
-import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { useMissingPieces } from "#src/components/missing-pieces";
-import { useNearestModule, sourceOf } from "#src/components/new-element";
-import { ElementDialog, useCreation, useFolderError } from "#src/components/new-element-dialog";
+import { FolderElementDialog, useModuleElement } from "#src/components/folder-element-dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
@@ -66,22 +62,17 @@ export function NewEventDialog({
   const [label, setLabel] = useState("");
   const [typedName, setTypedName] = useState<string>();
   const [rows, setRows] = useState<FieldRow[]>([]);
-  const creation = useCreation();
-  const { tried, setTried, sending, failure } = creation;
-  const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
-  const { place } = elementFolder;
-  const nameRef = useRef<HTMLInputElement>(null);
-  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
-
-  const index = useIndexWithDrafts(projectId, branch, { enabled: open });
-  const { entries, modulePath, module, placeProblem } = useNearestModule({
+  const element = useModuleElement({
     projectId,
     branch,
-    folder: place,
+    folder,
     drafts,
     open,
     nothing: t("event.nothing"),
   });
+  const { creation, elementFolder, nameRef, pieces, elements, module, placeProblem } = element;
+  const { tried, setTried, sending, failure } = creation;
+  const { place } = elementFolder;
 
   const name = typedName ?? eventNameOf(label);
   const event: NewEvent = {
@@ -97,7 +88,6 @@ export function NewEventDialog({
   // The name alone, said as it is typed: the rest waits for Créer.
   const badName = event.name !== "" && !isEventName(event.name);
   const file = eventPathOf(event);
-  const elements = index.data?.elements ?? [];
   // An event's name is the project's: two events of a name, and a workflow waits for either.
   const takenBy = elements.find(
     (element) => element.kind === "event" && element.name === event.name,
@@ -105,13 +95,7 @@ export function NewEventDialog({
   const problem =
     checkNewEvent(event) ??
     (takenBy ? t("nameTaken", { name: event.name, path: takenBy.path }) : undefined) ??
-    ((entries ?? []).some((entry) => entry.path === file) ||
-    elements.some((element) => element.path === file) ||
-    drafts.drafts.some((draft) => draft.path === file)
-      ? t("fileExists", { file: fileName(file) })
-      : undefined);
-
-  const folderError = useFolderError(elementFolder, placeProblem);
+    element.fileTaken(file);
 
   const reset = () => {
     setLabel("");
@@ -122,13 +106,8 @@ export function NewEventDialog({
   };
 
   const submit = () =>
-    creation.create({
-      projectId,
-      branch,
-      drafts,
-      pieces,
-      path: modulePath,
-      problem: placeProblem ?? problem,
+    element.create({
+      problem,
       create: (beside) => createEvent(event, beside),
       onMade: (made) => {
         reset();
@@ -137,9 +116,13 @@ export function NewEventDialog({
     });
 
   // A name taken or wrong is said under its field, once.
-  const shown = folderError ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
+  const shown =
+    element.folderError ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
   return (
-    <ElementDialog
+    <FolderElementDialog
+      folder={folder}
+      elementFolder={elementFolder}
+      nameRef={nameRef}
       icon={Zap}
       title={t("event.title")}
       open={open}
@@ -150,14 +133,11 @@ export function NewEventDialog({
         if (!next && details.reason === "close-press") reset();
         onOpenChange(next);
       }}
-      // Its name first, the folder being filled: the folder first when it is still to choose.
-      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
       sending={sending}
       error={shown}
       disabled={takenBy !== undefined || badName || placeProblem !== undefined || !module.data}
       onSubmit={() => void submit()}
     >
-      <ElementFolderField folder={elementFolder} disabled={sending} />
       <Field>
         <RequiredLabel htmlFor={labelId}>{t("name")}</RequiredLabel>
         <Input
@@ -196,6 +176,6 @@ export function NewEventDialog({
         onAdd={() => setTried(false)}
       />
       {pieces.note}
-    </ElementDialog>
+    </FolderElementDialog>
   );
 }
