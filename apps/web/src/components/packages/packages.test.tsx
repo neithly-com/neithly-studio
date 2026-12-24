@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
+import type { ComponentProps } from "react";
 import { expect, it, onTestFinished } from "vitest";
 import { render } from "vitest-browser-react";
 
@@ -36,7 +37,8 @@ const details = {
   installScripts: { postinstall: "node setup.js" },
   types: "included",
   dependencies: { discord: "^1.0.0" },
-  peerDependencies: {},
+  peerDependencies: {} as Record<string, string>,
+  optionalPeers: [] as string[],
   repository: "https://github.com/necord/necord",
   homepage: "javascript:alert(1)",
   maintainers: 2,
@@ -257,7 +259,7 @@ const installed = [
   { target: ".", dependencies: [] },
   { target: "apps/bot", dependencies: [dep("necord", "^7.0.0")] },
 ];
-const page = (installedIn = installed) =>
+const page = (installedIn = installed, more: Partial<ComponentProps<typeof PackagePage>> = {}) =>
   withClient(
     <PackagePage
       projectId={PROJECT}
@@ -266,8 +268,61 @@ const page = (installedIn = installed) =>
       installed={installedIn}
       blocked={undefined}
       onClose={() => {}}
+      {...more}
     />,
   );
+
+it("lists the dependencies in columns, opens one, and adds a missing peer", async () => {
+  sent.length = 0;
+  const before = { peers: details.peerDependencies, optional: details.optionalPeers };
+  onTestFinished(() => {
+    details.peerDependencies = before.peers;
+    details.optionalPeers = before.optional;
+  });
+  details.peerDependencies = { rxjs: "^7", "reflect-metadata": "^0.2", zod: "^3" };
+  details.optionalPeers = ["zod"];
+  const opened: string[] = [];
+  const screen = await render(
+    page(
+      [
+        {
+          target: "apps/bot",
+          dependencies: [dep("necord", "^7.0.0"), dep("rxjs", "^7.8.0")],
+        },
+      ],
+      { onOpenPackage: (name) => opened.push(name), from: "nestjs", onBack: () => {} },
+    ),
+  );
+  await screen.getByRole("tab", { name: "Dépendances" }).click();
+  // What the package asks of the project, the optional ones apart.
+  const peers = screen.getByRole("list", { name: "Dépendances attendues" });
+  await expect
+    .poll(() => peers.getByRole("listitem").filter({ hasText: "rxjs" }).element().textContent)
+    .toMatch(/Présente/);
+  await expect
+    .poll(
+      () =>
+        peers.getByRole("listitem").filter({ hasText: "reflect-metadata" }).element().textContent,
+    )
+    .toMatch(/Manque/);
+  const optional = screen.getByRole("list", { name: "Facultatives" });
+  await expect.poll(() => optional.getByRole("listitem").element().textContent).toMatch(/zod/);
+  await expect
+    .poll(() => optional.getByRole("listitem").element().textContent)
+    .toMatch(/Facultative/);
+  // A dependency opens its own page.
+  await screen.getByRole("button", { name: "discord" }).click();
+  expect(opened).toEqual(["discord"]);
+  await expect.element(screen.getByRole("button", { name: "Retour à nestjs" })).toBeVisible();
+  // A peer the project lacks is added from the row.
+  await peers
+    .getByRole("listitem")
+    .filter({ hasText: "reflect-metadata" })
+    .getByRole("button", { name: "Ajouter" })
+    .click();
+  await expect.poll(() => sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ action: "add", name: "reflect-metadata", target: "apps/bot" });
+});
 
 it("asks first when files still import the package being removed", async () => {
   sent.length = 0;

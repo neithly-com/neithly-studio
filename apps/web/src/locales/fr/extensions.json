@@ -395,6 +395,8 @@
     "conflicts": "Ne va pas avec",
     "integrates": "S'adapte à",
     "integratesHint": "Jamais exigé : elle fonctionne sans elles, et s'adapte quand elles sont là.",
-    "none": "Rien."
+    "none": "Rien.",
+    "present": "Présente",
+    "missing": "Manque"
   }
 }
