@@ -176,6 +176,24 @@ it("lists the installed packages under the explorer and opens one", async () => 
   expect(chosen).toEqual([{ name: "necord" }]);
 });
 
+it("folds a group of the installed packages from the chevron at its right, and opens it again (24 Dec)", async () => {
+  const screen = await render(
+    withClient(
+      <InstalledBlock projectId={PROJECT} branch="main" chosen={undefined} onChoose={() => {}} />,
+    ),
+  );
+  await expect.element(screen.getByText("necord")).toBeVisible();
+  const group = screen.getByRole("button", { name: /apps\/bot/ });
+  await expect.element(group).toHaveAttribute("aria-expanded", "true");
+  await group.click();
+  await expect.element(group).toHaveAttribute("aria-expanded", "false");
+  // The other group stays open, and the folded one hides its packages.
+  await expect.element(screen.getByText("necord")).not.toBeVisible();
+  await expect.element(screen.getByText("prettier")).toBeVisible();
+  await group.click();
+  await expect.element(screen.getByText("necord")).toBeVisible();
+});
+
 it("offers npm's popular packages for the frameworks of the project, without the installed ones", async () => {
   asked.length = 0;
   const chosen: unknown[] = [];

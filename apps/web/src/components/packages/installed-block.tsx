@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BottomBlock } from "#src/components/bottom-block";
+import { FoldHeading } from "#src/components/fold-heading";
 import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledDependency } from "#src/components/packages/use-installed";
@@ -46,6 +48,8 @@ export function InstalledBlock({
 }) {
   const { t } = useTranslation("packages");
   const installed = useInstalled(projectId, branch);
+  // The groups folded, by target: kept while the panel is open, not in the preferences (yet).
+  const [folded, setFolded] = useState<string[]>([]);
   const targets = installed.targets.filter((entry) => entry.dependencies.length > 0);
   return (
     <BottomBlock title={t("installed.heading")}>
@@ -59,10 +63,19 @@ export function InstalledBlock({
             key={entry.target}
             aria-label={entry.target === "." ? t("installed.root") : entry.target}
           >
-            <h3 className="px-2 pt-2 pb-0.5 text-xs font-medium text-muted-foreground">
+            <FoldHeading
+              folded={folded.includes(entry.target)}
+              onToggle={() =>
+                setFolded((now) =>
+                  now.includes(entry.target)
+                    ? now.filter((other) => other !== entry.target)
+                    : [...now, entry.target],
+                )
+              }
+            >
               {entry.target === "." ? t("installed.root") : entry.target}
-            </h3>
-            <ul>
+            </FoldHeading>
+            <ul hidden={folded.includes(entry.target)}>
               {entry.dependencies.map((dependency) => (
                 <li key={dependency.name}>
                   <button
