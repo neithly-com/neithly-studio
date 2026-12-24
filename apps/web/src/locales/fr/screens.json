@@ -88,5 +88,23 @@
   "picker": {
     "placeholder": "Choisir…",
     "failed": "La liste n'a pas pu être lue."
+  },
+  "scenarios": {
+    "title": "Scénarios",
+    "none": "Aucun scénario pour l'instant. Lancez la simulation, puis gardez ici ses réponses pour une table.",
+    "add": "Ajouter",
+    "name": "Nom",
+    "table": "Table",
+    "replay": "Rejouer",
+    "person": "personne {{id}}",
+    "mismatch": "{{action}} sur {{table}} : attendu « {{expected}} », obtenu « {{got}} »",
+    "error": "Ce scénario n'a pas pu être lancé sur Dev.",
+    "saveFailed": "Les scénarios n'ont pas pu être enregistrés.",
+    "state": {
+      "unknown": "Pas encore rejoué",
+      "pass": "Mêmes réponses",
+      "fail": "Réponses différentes",
+      "error": "N'a pas pu être lancé"
+    }
   }
 }
