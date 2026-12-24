@@ -80,6 +80,13 @@
       "yes": "yes",
       "no": "no",
       "depends": "depends"
+    },
+    "cost": {
+      "title": "Cost",
+      "used": "index ✓ {{ms}} ms",
+      "none": "no index ⚠ {{ms}} ms",
+      "unknown": "{{ms}} ms",
+      "note": "Cost: whether an index serves the filtered query, and how long the count took. ⚠ means the scope asks for an index that is missing."
     }
   },
   "picker": {
