@@ -26,6 +26,7 @@ import { isUniqueViolation } from "#src/postgres-errors";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
+import { lockProject } from "#src/projects/project-rows";
 import { type FolderRead, readFolder } from "#src/projects/repository/application-folders";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -431,13 +432,4 @@ async function deployedInProduction(tx: Tx, projectId: string, applicationId: st
       ),
     );
   return rows.length > 0;
-}
-
-async function lockProject(tx: Tx, projectId: string) {
-  const [project] = await tx
-    .select({ id: projectsTable.id })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .for("update");
-  if (!project) throw refuse.notFound("no_such_project", "No such project");
 }
