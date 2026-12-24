@@ -63,6 +63,16 @@ export const extensionDocumentSchema = z.object({
   /** The file in the `data/` folder of that package. */
   file: z.string().regex(/^[a-z0-9][a-z0-9-]*\.json$/),
   value: z.json(),
+  /**
+   * The draft the value was worked out from (its `updatedAt`), null when the file had none: the
+   * write is refused when another was saved since. Left out, the last write wins.
+   */
+  previous: z.string().nullable().optional(),
+  /**
+   * With a null `previous`, the file of the branch that was read (its blob), null when there was
+   * none: the write is refused when the branch has another since.
+   */
+  baseSha: z.string().nullable().optional(),
 });
 
 export const writtenExtensionDocumentSchema = z.object({

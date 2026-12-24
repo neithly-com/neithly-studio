@@ -94,6 +94,7 @@ import {
   pnpmArguments,
   scriptDecisions,
   staleDecisions,
+  manifestOf,
 } from "#src/packages/package-changes";
 import { Registry } from "#src/packages/registry";
 import { linksOnly, SharedStore } from "#src/packages/shared-store";
@@ -1294,6 +1295,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const account = await this.isolation.account(projectId, home);
       await this.isolation.readable(work, home, account);
       const before = await this.readTexts(work, paths);
+      // pnpm succeeds on a filter that matches nothing: the answer would say it was done.
+      if (change.target !== "." && !before.has(manifestOf(change))) {
+        throw new InvalidRequest(`${change.target} has no ${manifestOf(change).split("/").at(-1)}`);
+      }
       const live: Live = () => {};
       const done = await this.changePackages(projectId, work, change, live);
       if (done.exitCode !== 0) throw new InvalidRequest(done.output);

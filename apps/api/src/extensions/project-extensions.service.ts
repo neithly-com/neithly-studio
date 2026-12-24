@@ -9,6 +9,7 @@ import {
   type InstallResult,
   importsPackage,
   type LockedExtension,
+  keptPath,
   LOCK_FILES,
   lockSource,
   planInstallSet,
@@ -635,6 +636,8 @@ export class ProjectExtensionsService {
     const slugs = inputs.map(({ step }) => step.key);
     const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
     const installs: InstallInput[] = [];
+    // The versions installed that could not be read: what the person changed cannot be told apart.
+    const unread: string[] = [];
     for (const { step, stored } of inputs) {
       const here = step.key === slug;
       const own = planSettingsOf(
@@ -644,6 +647,7 @@ export class ProjectExtensionsService {
       const stepPlan = here ? plan : this.planOf(stored, own);
       const before = lock.extensions[step.key];
       const base = before ? await this.baseOf(stored, before) : undefined;
+      if (before && !base) unread.push(`${stored.extension.name} ${before.version}`);
       installs.push({
         extension: stored.extension,
         plan: stepPlan,
@@ -661,6 +665,16 @@ export class ProjectExtensionsService {
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
     });
+    if (unread.length > 0) {
+      result.problems.push(
+        ...unread.map(
+          (each) =>
+            `GitHub did not give ${each}, the version installed: without it your changes would be replaced. Try again.`,
+        ),
+      );
+      // They announce the replacement this refusal prevents.
+      result.warnings = [];
+    }
     // Both the person and the new version changed these: merged as git does, in conflict markers
     // where they touch the same lines, to solve in the editor before the branch is merged.
     const conflicts: string[] = [];
@@ -949,6 +963,10 @@ export class ProjectExtensionsService {
         `packages/${slug}/tsconfig.json`,
         ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
       ]),
+      // The declarations of the tables a removal kept: added again, they give their names back.
+      ...slugs.flatMap((slug) =>
+        (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
+      ),
       ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
       ...[...folders].flatMap((folder) =>
         [

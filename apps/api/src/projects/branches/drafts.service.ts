@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db";
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
+import { SDK_FOLDER } from "@repo/extensions/apply";
+import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import {
   type BlockingMigrations,
   type MigrationFix,
@@ -1003,6 +1005,78 @@ export class DraftsService {
   }
 
   /**
+   * A new version of an extension is committed whole (#1711): the lock file alone would say the
+   * project has it, and adding it again would find nothing to change. Its `data/` folder is the
+   * person's, committed when they like.
+   */
+  private async checkExtensionCommit(
+    projectId: string,
+    branch: string,
+    paths: readonly string[],
+    rows: readonly { path: string; content: string | null }[],
+  ) {
+    const next = rows.find((row) => row.path === LOCK_FILE);
+    if (next === undefined) return;
+    let before, after;
+    try {
+      before = readLock(await this.textOnBranch(projectId, branch, LOCK_FILE)).extensions;
+      after = readLock(next.content ?? undefined).extensions;
+    } catch {
+      // A lock file the tool cannot read says nothing of what goes with it.
+      return;
+    }
+    const changed = Object.keys({ ...before, ...after }).filter(
+      (slug) => before[slug]?.version !== after[slug]?.version,
+    );
+    if (changed.length === 0) return;
+    const apps = new Set(
+      changed.flatMap((slug) => [...(before[slug]?.apps ?? []), ...(after[slug]?.apps ?? [])]),
+    );
+    const prefixes = [
+      ...changed.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
+      // The runtime the extensions run on is written with them.
+      `${SDK_FOLDER}/`,
+    ];
+    const shared = new Set([
+      "pnpm-workspace.yaml",
+      "pnpm-lock.yaml",
+      "packages/db/package.json",
+      "packages/db/src/extensions.ts",
+      "packages/db/src/schema.ts",
+      ...[...apps].flatMap((app) =>
+        [
+          "package.json",
+          ".env.example",
+          "src/app.module.ts",
+          "src/database.ts",
+          "src/extensions.ts",
+        ].map((file) => `apps/${app}/${file}`),
+      ),
+    ]);
+    const held = await this.db
+      .select({ path: draftsTable.path })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    const apart = held.filter(
+      ({ path }) =>
+        !paths.includes(path) &&
+        (shared.has(path) ||
+          (prefixes.some((prefix) => path.startsWith(prefix)) &&
+            !changed.some((slug) => path.startsWith(`packages/${slug}/data/`)))),
+    );
+    if (apart.length > 0) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        `An extension change is committed whole: also take ${apart
+          .map((draft) => draft.path)
+          .toSorted()
+          .join(", ")}`,
+      );
+    }
+  }
+
+  /**
    * Only an admin allows the install script of a package (ADR 0089): the screen of the packages says
    * so, and a commit of `pnpm-workspace.yaml` that allows one it did not must say the same, or the
    * rule would hold only for the screen.
@@ -1373,6 +1447,7 @@ export class DraftsService {
     }
     await this.refuseIgnored(projectId, body.branch, rows, current);
     await this.refuseScriptAllowance(projectId, body.branch, rows, admin);
+    await this.checkExtensionCommit(projectId, body.branch, paths, rows);
     const lockfileChecked = await this.checkPackageCommit(projectId, body.branch, paths);
     const found = findSecrets(
       rows.flatMap((row) =>
