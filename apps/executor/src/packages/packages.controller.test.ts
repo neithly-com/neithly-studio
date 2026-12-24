@@ -13,7 +13,7 @@ import { NotFound } from "#src/repository";
 let app: INestApplication;
 const SECRET = "a".repeat(64);
 const signed = { Authorization: `Bearer ${SECRET}` };
-const service = { search: vi.fn(), details: vi.fn() };
+const service = { search: vi.fn(), details: vi.fn(), popular: vi.fn() };
 
 beforeAll(async () => {
   vi.stubEnv("EXECUTOR_SECRET", SECRET);
@@ -39,6 +39,25 @@ describe("GET /v1/packages (docs/test-plan: npm packages, invalid input, depende
       .expect(200);
     expect(body).toEqual([{ name: "necord", version: "7.1.2" }]);
     expect(service.search).toHaveBeenCalledWith("necord");
+  });
+
+  it("answers the popular packages of the frameworks, and only names it lists", async () => {
+    service.popular.mockResolvedValueOnce([{ name: "react", version: "19.0.0" }]);
+    const { body } = await request(app.getHttpServer())
+      .get("/v1/packages/popular?frameworks=nestjs,react")
+      .set(signed)
+      .expect(200);
+    expect(body).toEqual([{ name: "react", version: "19.0.0" }]);
+    expect(service.popular).toHaveBeenCalledWith(["nestjs", "react"]);
+    // What goes to npm is a framework of the list: a project name or anything else is refused.
+    await request(app.getHttpServer())
+      .get("/v1/packages/popular?frameworks=my-secret-project")
+      .set(signed)
+      .expect(400);
+    await request(app.getHttpServer())
+      .get("/v1/packages/popular?frameworks=")
+      .set(signed)
+      .expect(400);
   });
 
   it("refuses an empty search", async () => {

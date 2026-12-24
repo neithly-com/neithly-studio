@@ -21,6 +21,10 @@ export class PackagesService {
     return { hits: await this.executor.searchPackages(text) };
   }
 
+  async popular(frameworks: readonly string[]) {
+    return { hits: await this.executor.popularPackages(frameworks) };
+  }
+
   details(name: string, version: string | undefined) {
     return this.executor.packageDetails(name, version);
   }

@@ -127,4 +127,19 @@ describe("PackagesService", () => {
     });
     await expect(service.details("nope", undefined)).rejects.toBeInstanceOf(ExecutorError);
   });
+
+  it("asks the executor for the popular packages of the frameworks, nothing else", async () => {
+    const { service, executor } = setup();
+    executor.popularOfRegistry.push({
+      name: "@nestjs/common",
+      version: "12.0.1",
+      description: null,
+      publishedAt: null,
+      weeklyDownloads: 27_000_000,
+    });
+    expect(await service.popular(["nestjs", "react"])).toEqual({
+      hits: executor.popularOfRegistry,
+    });
+    expect(executor.popularAsked).toEqual([["nestjs", "react"]]);
+  });
 });
