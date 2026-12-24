@@ -76,6 +76,10 @@ export function PickerView({
     const id = text(row[key]);
     if (id !== "") choices.set(id, text(row[label]) || id);
   }
+  // A person whose row is gone (a link kept, a user deleted) stays chosen, said by its value.
+  if (value !== "" && !choices.has(value) && !named.isPending && !named.isFetching) {
+    choices.set(value, value);
+  }
   const name = sayIn(i18n.language, component.label, where.messages);
   return (
     <div className="flex w-full max-w-sm flex-col gap-1 text-sm">

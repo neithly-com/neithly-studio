@@ -880,6 +880,7 @@ describe("the screens of extensions", () => {
     await field.fill("alex");
     // Typing asks the table again, by the label column the screen names (once typing has rested).
     await expect.poll(() => people.some((ask) => ask.filter[0]?.op === "contains")).toBe(true);
+    await page.screenshot({ path: "./.shots/extension-picker.png" });
     await screen.getByRole("option", { name: "Alex Martin" }).click();
     // The person is the row's value, kept in the address, and in no document.
     await expect.poll(() => new URL(window.location.href).searchParams.get("person")).toBe("u2");
