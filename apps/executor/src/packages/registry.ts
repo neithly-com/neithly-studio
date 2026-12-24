@@ -1,5 +1,6 @@
 import { InvalidRequest } from "#src/names";
 import { packageName, packageVersion } from "#src/packages/package-rules";
+import { PackumentScanner } from "#src/packages/packument-scan";
 import { NotFound } from "#src/repository";
 
 /** What the executor asks of npm (ADR 0089): the search, and what a package says of itself. */
@@ -15,9 +16,16 @@ type Fetch = (
   },
 ) => Promise<Response>;
 
-/** The most of a document of the registry it reads: a package with a huge history is cut off. */
+/** The most of an answer of the registry it reads, apart from the document of a package. */
 const MAX_BYTES = 8 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
+/**
+ * The document of a package is read as it arrives and only what the page shows is kept
+ * (packument-scan.ts), so it may be large: those of `next`, `typescript` or `prisma` are 16 to 69 MB.
+ * A limit and a longer time still stop one that never ends.
+ */
+const MAX_DOCUMENT_BYTES = 128 * 1024 * 1024;
+const DOCUMENT_TIMEOUT_MS = 60_000;
 
 export type PopularHit = SearchHit & { weeklyDownloads: number | null };
 
@@ -86,6 +94,7 @@ export class Registry {
   constructor(
     base: string,
     private readonly fetchImpl: Fetch = (url, init) => fetch(url, init),
+    private readonly maxDocumentBytes = MAX_DOCUMENT_BYTES,
   ) {
     this.base = base.replace(/\/+$/, "");
   }
@@ -102,13 +111,14 @@ export class Registry {
   private async fetched(
     url: string,
     init: { headers: Record<string, string>; method?: string; body?: string },
+    timeoutMs = TIMEOUT_MS,
   ): Promise<Response> {
     const home = new URL(this.base);
     let at = url;
     for (let hops = 0; hops <= 3; hops += 1) {
       const response = await this.fetchImpl(at, {
         ...init,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
         redirect: "manual",
       });
       if (response.status < 300 || response.status >= 400) return response;
@@ -162,6 +172,60 @@ export class Registry {
     } catch {
       throw new RegistryUnavailable("The npm registry answered something that is not JSON");
     }
+  }
+
+  /**
+   * What the page of a package keeps of its document, read as it arrives and never held whole
+   * (packument-scan.ts): `wanted` is an exact version or a tag.
+   */
+  private async scanned(name: string, wanted: string) {
+    let response: Response;
+    try {
+      response = await this.fetched(
+        this.documentUrl(name),
+        { headers: { accept: "application/json" } },
+        DOCUMENT_TIMEOUT_MS,
+      );
+    } catch (error) {
+      if (error instanceof RegistryUnavailable) throw error;
+      throw new RegistryUnavailable("The npm registry could not be reached");
+    }
+    if (response.status === 404) throw new NotFound("This package does not exist", "no_package");
+    if (!response.ok) {
+      throw new RegistryUnavailable(`The npm registry answered ${response.status}`);
+    }
+    const tooLarge = () => new RegistryUnavailable("The package document is too large");
+    if (Number(response.headers.get("content-length") ?? 0) > this.maxDocumentBytes) {
+      throw tooLarge();
+    }
+    const scanner = new PackumentScanner(wanted);
+    if (response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let total = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > this.maxDocumentBytes) {
+            await reader.cancel().catch(() => {});
+            throw tooLarge();
+          }
+          scanner.push(decoder.decode(value, { stream: true }));
+        }
+        scanner.push(decoder.decode());
+      } catch (error) {
+        if (error instanceof RegistryUnavailable) throw error;
+        throw new RegistryUnavailable("The npm registry could not be read");
+      }
+    }
+    const found = scanner.result();
+    if (Object.keys(found.fields).length === 0 && found.versionNames.length === 0) {
+      // Even `{}` is not a package: what a registry serves for one has versions or fields.
+      throw new RegistryUnavailable("The npm registry answered something that is not JSON");
+    }
+    return found;
   }
 
   /**
@@ -264,13 +328,19 @@ export class Registry {
 
   async manifest(name: string, version?: string): Promise<PackageManifest> {
     const wanted = packageVersion(version);
-    const document = (await this.json(this.documentUrl(packageName(name)))) as Packument;
-    const tags = document["dist-tags"] ?? {};
-    const resolved = /^\d/.test(wanted) ? wanted : tags[wanted];
-    const found = resolved ? document.versions?.[resolved] : undefined;
-    if (!resolved || !found) {
+    const clean = packageName(name);
+    let scanned = await this.scanned(clean, wanted);
+    // A tag resolved after the versions came in the document (npm puts them first): the document
+    // is read again for the version it points to.
+    if (scanned.version === undefined && scanned.resolved !== undefined && !/^\d/.test(wanted)) {
+      scanned = await this.scanned(clean, scanned.resolved);
+    }
+    const resolved = scanned.resolved;
+    const found = scanned.version as Version | undefined;
+    if (!resolved || !found || typeof found !== "object") {
       throw new NotFound("This version does not exist", "no_version");
     }
+    const document = scanned.fields as Packument;
     const times = document.time ?? {};
     const scripts = found.scripts ?? {};
     const installScripts = Object.fromEntries(
@@ -297,7 +367,7 @@ export class Registry {
       homepage: typeof found.homepage === "string" ? found.homepage : null,
       maintainers: document.maintainers?.length ?? 0,
       readme: typeof document.readme === "string" ? document.readme.slice(0, 200_000) : null,
-      versions: Object.keys(document.versions ?? {})
+      versions: scanned.versionNames
         .toReversed()
         .slice(0, 50)
         .map((key) => ({ version: key, publishedAt: times[key] ?? null })),
