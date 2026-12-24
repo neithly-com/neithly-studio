@@ -50,7 +50,7 @@ describe("the simulation of an extension", () => {
     expect(simulationResult.parse({ rows: [row] }).rows[0]).not.toHaveProperty("cost");
     expect(() =>
       simulationResult.parse({ rows: [{ ...row, cost: { ...cost, sql: "select 1" } }] }),
-    ).toThrow();
+    ).toThrow(/Unrecognized key/);
   });
 
   it("refuses an extension with no simulator, and a second one for the same extension", async () => {
