@@ -2920,6 +2920,7 @@ function WhereEditor({
       <ChoiceSelect
         label={t("filter.connective")}
         hideLabel
+        compact
         value={DB_CONNECTIVES[level.connective]}
         options={CONNECTIVES.map((connective) => DB_CONNECTIVES[connective])}
         disabled={disabled || busy}

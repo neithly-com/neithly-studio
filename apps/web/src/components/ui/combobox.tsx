@@ -45,6 +45,7 @@ export function Combobox({
   searchLabel,
   variant = "default",
   mono = false,
+  compact = false,
   disabled,
   readOnly,
   required,
@@ -64,6 +65,8 @@ export function Combobox({
   variant?: FieldVariant;
   /** The values are names of the code: written in the font of code. */
   mono?: boolean;
+  /** Set in a line of text: 24 px with a mouse, 44 px under a finger (as `Select`). */
+  compact?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
   required?: boolean;
@@ -147,6 +150,8 @@ export function Combobox({
             "truncate pr-8",
             variant === "inline" && "pr-6",
             mono && "font-mono",
+            compact &&
+              "h-6 rounded-md pr-6 pl-2 text-xs md:text-xs pointer-coarse:h-11 pointer-coarse:text-base",
             className,
           )}
         />
@@ -154,7 +159,7 @@ export function Combobox({
           aria-hidden
           className={cn(
             "pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground",
-            variant === "inline" && "right-1.5 size-3.5",
+            (variant === "inline" || compact) && "right-1.5 size-3.5",
           )}
         />
       </span>

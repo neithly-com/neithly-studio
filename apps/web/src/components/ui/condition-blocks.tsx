@@ -123,6 +123,7 @@ export function ConditionBlocks<TLeaf extends object>({
       <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
         {t("conditionForm.connective")}
         <Select
+          compact
           value={level.connective}
           disabled={disabled}
           onChange={(event) => {

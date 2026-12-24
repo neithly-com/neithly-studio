@@ -1208,6 +1208,10 @@ describe("the fields of a row, each by the type of its column", () => {
     await filters.getByRole("button", { name: "Ajouter un groupe" }).click();
     const group = filters.getByRole("group", { name: "Groupe" });
     await expect.element(group.getByRole("combobox", { name: "Reliées par" })).toHaveValue("or");
+    // Set in a line of text, its list is as high as the text: 24 px, not the 32 px of a field.
+    expect(
+      group.getByRole("combobox", { name: "Reliées par" }).element().getBoundingClientRect().height,
+    ).toBe(24);
     await expect.element(group.getByRole("group", { name: "Filtre 1" })).toBeVisible();
     await group
       .getByRole("group", { name: "Filtre 1" })
