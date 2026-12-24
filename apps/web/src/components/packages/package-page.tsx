@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,11 +11,11 @@ import {
   useDiscardDraft,
   useReadPackage,
 } from "#src/api/generated/api";
-import type { ReadPackage200 } from "#src/api/generated/api.schemas";
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
 import { PackageDependencies } from "#src/components/packages/dependencies-tab";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
+import { PackageSecurity } from "#src/components/packages/security-tab";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
 import { PackageVersionDetail } from "#src/components/packages/version-detail";
 import { githubRepository, Readme } from "#src/components/readme";
@@ -28,96 +28,6 @@ import { cn } from "#src/lib/utils";
 
 type Part = "readme" | "versions" | "dependencies" | "security";
 const PARTS = ["readme", "versions", "dependencies", "security"] as const satisfies Part[];
-
-function Link({ href, children }: { href: string; children: string }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-    >
-      {children}
-      <ExternalLink aria-hidden className="size-3" />
-    </a>
-  );
-}
-
-/** Security: the scripts that run at install, and what the checks of the server flag. */
-function Security({ details, name }: { details: ReadPackage200; name: string }) {
-  const { t } = useTranslation("packages");
-  const scripts = Object.entries(details.installScripts);
-  return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-1">
-        <h3 className="flex items-center gap-2 text-sm font-medium">
-          {scripts.length > 0 && <ShieldAlert aria-hidden className="size-4 text-amber-500" />}
-          {scripts.length > 0 ? t("page.scripts.title", { name }) : t("page.scripts.none")}
-        </h3>
-        {scripts.length > 0 && (
-          <>
-            <ul className="font-mono text-xs">
-              {scripts.map(([hook, command]) => (
-                <li key={hook}>
-                  {hook}: {command}
-                </li>
-              ))}
-            </ul>
-            <p className="text-sm text-muted-foreground">{t("page.scripts.blocked")}</p>
-            <p className="text-sm text-muted-foreground">{t("page.scripts.image")}</p>
-          </>
-        )}
-      </section>
-      <section className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">{t("page.advisories.title")}</h3>
-        {details.advisories === null ? (
-          <p className="text-sm text-muted-foreground">{t("page.advisories.unknown")}</p>
-        ) : details.advisories.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("page.advisories.none")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1 text-sm">
-            {details.advisories.map((advisory) => (
-              <li key={advisory.id} className="flex items-start gap-2">
-                <ShieldAlert
-                  aria-hidden
-                  className={cn(
-                    "mt-0.5 size-4 shrink-0",
-                    advisory.severity === "critical" || advisory.severity === "high"
-                      ? "text-destructive"
-                      : "text-amber-500",
-                  )}
-                />
-                <span>
-                  <span className="font-medium">
-                    {t(`page.advisories.severity.${advisory.severity}`)}
-                  </span>
-                  {": "}
-                  {advisory.url ? (
-                    <Link href={advisory.url}>{advisory.title}</Link>
-                  ) : (
-                    advisory.title
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {details.flags.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("page.noFlags")}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {details.flags.map((flag) => (
-            <li key={flag} className="flex items-start gap-2 text-sm">
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-500" />
-              {t(`page.flags.${flag}`)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /**
  * The page of a package where the code is, as VS Code shows an extension (ADR 0089): its readme and
@@ -361,7 +271,14 @@ export function PackagePage({
                     onAdd={(name) => run("add", undefined, name)}
                   />
                 ))}
-              {part === "security" && <Security details={data} name={data.name} />}
+              {part === "security" && (
+                <PackageSecurity
+                  details={data}
+                  blocked={blocked}
+                  busy={running}
+                  onFix={(version) => ask(here ? "update" : "add", version)}
+                />
+              )}
             </DetailLayout>
           </div>
           <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t px-6 py-3">
