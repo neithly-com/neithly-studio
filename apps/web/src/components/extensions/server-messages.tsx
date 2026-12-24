@@ -1,10 +1,12 @@
-import type { Message } from "@repo/extensions/messages";
 import { useTranslation } from "react-i18next";
 
+import type { ExtensionPreview } from "#src/api/generated/api.schemas";
 import { useExtensionName } from "#src/components/extensions/extension-names";
 
 /** A sentence of the server with its code, as the API gives them beside its problems (`said`). */
-type Said = { text: string; message: Message }[];
+type Said = ExtensionPreview["said"];
+
+const KEYS = new Set(["needed", "key", "other"]);
 
 /** Why an add or a removal was refused, as the body of the error gives it. */
 type Refusal = { info?: { problems?: string[]; said?: Said } };
@@ -18,24 +20,23 @@ export function useServerMessages() {
   const nameOf = useExtensionName();
   const list = (keys: string[]) =>
     new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(keys.map(nameOf));
-  const sayKnown = (message: Message, extension?: string): string => {
-    switch (message.code) {
-      case "neededBy":
-        return t("serverMessages.neededBy", {
-          count: message.needers.length,
-          needers: list(message.needers),
-          needed: nameOf(message.needed),
-        });
-      case "brokenPlan":
-        return t("serverMessages.brokenPlan", { name: message.extension });
-      case "missingPackage":
-        return t("serverMessages.missingPackage", {
-          package: message.package,
-          name: message.extension,
-        });
-      case "noDatabase":
-        return t("serverMessages.noDatabase", { name: extension ?? "" });
+  // The values that are keys of extensions are said by their names.
+  const sayKnown = (message: Said[number]["message"], extension?: string): string => {
+    const values: Record<string, string> = {};
+    for (const [name, value] of Object.entries(message)) {
+      if (Array.isArray(value)) values[name] = list(value);
+      else values[name] = KEYS.has(name) ? nameOf(String(value)) : String(value);
     }
+    // The server does not say which extension asks for the database: the dialog knows.
+    if (message.code === "noDatabase") values["name"] = extension ?? "";
+    if (message.code === "brokenPlan" || message.code === "missingPackage") {
+      values["name"] = String(message["extension"]);
+    }
+    const count = Array.isArray(message["needers"]) ? message["needers"].length : undefined;
+    return t(`serverMessages.${message.code}` as "serverMessages.noDatabase", {
+      ...values,
+      ...(count === undefined ? {} : { count }),
+    });
   };
   /** A sentence of `problems` or `warnings`, `said` being the codes that came with them. */
   const say = (said: Said | undefined, text: string, extension?: string) => {
@@ -59,9 +60,7 @@ export function useServerMessages() {
 }
 
 const brokenPlanOf = (error: unknown) =>
-  (error as Refusal).info?.said?.find((each) => each.message.code === "brokenPlan")?.message as
-    | Extract<Message, { code: "brokenPlan" }>
-    | undefined;
+  (error as Refusal).info?.said?.find((each) => each.message.code === "brokenPlan")?.message;
 
 export const isBrokenExtension = (error: unknown) => brokenPlanOf(error) !== undefined;
 
@@ -73,7 +72,7 @@ export function BrokenExtension({ error }: { error: unknown }) {
   return (
     <div role="alert" className="flex flex-col gap-1 text-sm">
       <p className="text-destructive">
-        {t("serverMessages.brokenPlan", { name: message.extension })}
+        {t("serverMessages.brokenPlan", { name: String(message["extension"]) })}
       </p>
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">{t("serverMessages.details")}</summary>

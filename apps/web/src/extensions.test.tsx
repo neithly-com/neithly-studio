@@ -2,7 +2,7 @@
 // same seen from a project, its own first; the page of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
-import { messageText } from "@repo/extensions/messages";
+import { type Message, messageText } from "@repo/extensions/messages";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -1596,10 +1596,11 @@ describe("adding a module to a project", () => {
   });
 
   it("says in the console's language why an add or a removal is refused (#1730)", async () => {
-    const messages = [
-      { code: "neededBy" as const, needers: ["basic-auth"], needed: "sessions" },
-      { code: "noDatabase" as const },
-      { code: "missingPackage" as const, package: "drizzle-orm", extension: "Sessions" },
+    const messages: Message[] = [
+      { code: "neededBy", needers: ["basic-auth"], needed: "sessions" },
+      { code: "noDatabase" },
+      { code: "spellingDropped", kept: "admin", dropped: "Admin" },
+      { code: "missingPackage", package: "drizzle-orm", extension: "Sessions" },
     ];
     const said = messages.map((message) => ({ text: messageText(message), message }));
     worker.use(
@@ -1640,6 +1641,7 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Sessions/))
       .toBeVisible();
+    await expect.element(dialog.getByText(/« Admin » ne l'est pas/)).toBeVisible();
   });
 
   it("says that the extension is broken, its technical reason folded (#1730)", async () => {
