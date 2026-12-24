@@ -96,4 +96,4 @@ An official extension can bring its own pages and options.
 - Its pages appear in the menu of the project, in the group **Extensions**; its options appear in the page of the extension that opened a place for them, tagged "From" and its name.
 - What you change there is kept as a change of your branch, in the `data/` folder of the extension's package, like any other change: you commit it, or not. An update of the extension never overwrites that folder, and removing the extension keeps it.
 - The tool draws the screen itself from a description. No code of the extension runs in the console.
-- An extension that is not official, or whose files were edited after it was signed, shows no screen.
+- An extension that is not official, or whose files were edited after it was signed, shows no screen. It stays in the menu with a warning, and its page says why. If the files were edited, **Restore the official version** puts the signed files back as changes of your branch (never a commit); its screens show again once they match what was signed.

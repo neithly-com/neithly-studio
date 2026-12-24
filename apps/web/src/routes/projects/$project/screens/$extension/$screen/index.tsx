@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { useProjectOf } from "#src/components/environment-state";
+import { HiddenExtension } from "#src/components/extension-screens/hidden-extension";
 import { ScreenBody } from "#src/components/extension-screens/screen-view";
 import { useProjectScreens } from "#src/components/extension-screens/use-screens";
 import { Loading, Missing, MissingProject, PageLoadError } from "#src/components/load-state";
@@ -29,13 +30,26 @@ function ExtensionScreenPage() {
   const found = screens.find(
     (each) => each.extension === params.extension && each.screen.id === params.screen,
   );
-  const title = found ? sayIn(i18n.language, found.screen.title, found.messages) : params.screen;
+  // The page of an extension whose screens are hidden says why and offers to restore it.
+  const hidden = found
+    ? undefined
+    : read.data?.hidden.find((each) => each.extension === params.extension);
+  const title = found
+    ? sayIn(i18n.language, found.screen.title, found.messages)
+    : hidden
+      ? t("hidden.title")
+      : params.screen;
   return (
     <>
       <PageTitle parts={[title, project?.name]} />
       <PageHeader crumbs={[projectCrumb(params.project, { project, missing }), { label: title }]} />
       {!project ? (
         <MissingProject query={projects} heading={title} />
+      ) : read.data && hidden && branch && params.screen === "hidden" ? (
+        <PageBody width="form">
+          <PageHeading>{t("hidden.title")}</PageHeading>
+          <HiddenExtension projectId={project.id} branch={branch} hidden={hidden} />
+        </PageBody>
       ) : read.data && found && branch ? (
         <PageBody width="form">
           <PageHeading>{title}</PageHeading>

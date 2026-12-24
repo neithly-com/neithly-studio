@@ -55,6 +55,17 @@ export class ExtensionScreensService {
     }
   }
 
+  /**
+   * The hash of each signed file of a version, by its path in the package: what the registry says
+   * the official version is. Undefined where the instance has no valid registry or it does not know
+   * that version.
+   */
+  async officialFiles(extension: string, version: string) {
+    const verdict = await this.registry();
+    if (!verdict || verdict.registry.revoked.some((one) => one === extension)) return undefined;
+    return verdict.registry.extensions[extension]?.versions[version]?.screens;
+  }
+
   async of(projectId: string, branch: string): Promise<ExtensionScreens> {
     const [files, changes, verdict] = await Promise.all([
       this.repositories.fileList(projectId, branch),

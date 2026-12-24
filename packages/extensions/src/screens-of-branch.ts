@@ -26,6 +26,8 @@ export interface HiddenExtension {
   extension: string;
   /** Why the tool does not draw it: it is not official, or no longer as it was signed. */
   reason: "unknown" | "revoked" | "modified" | "extra_file" | "no_registry";
+  /** The version its lock says: the one «Restore» puts back, when the tool holds its copy. */
+  version: string;
 }
 
 export interface BranchScreens {
@@ -80,13 +82,17 @@ export async function screensOfBranch(input: {
     }
     if (input.mode === "official") {
       if (!input.verdict) {
-        result.hidden.push({ extension, reason: "no_registry" });
+        result.hidden.push({
+          extension,
+          reason: "no_registry",
+          version: lock.extensions[extension]?.version ?? "",
+        });
         continue;
       }
       const version = lock.extensions[extension]?.version ?? "";
       const verdict = await isOfficial(input.verdict, extension, version, texts);
       if (!verdict.official) {
-        result.hidden.push({ extension, reason: verdict.reason });
+        result.hidden.push({ extension, reason: verdict.reason, version });
         continue;
       }
     }

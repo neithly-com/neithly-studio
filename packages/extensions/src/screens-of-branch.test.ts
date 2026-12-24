@@ -114,7 +114,7 @@ describe("screensOfBranch", () => {
     expect(result.problems).toEqual([]);
     // A text edited by hand is not what was signed: the extension is hidden, like an edited screen.
     const edited = await run({ ...all, "packages/hello/locales/en.json": '{"title":"Hacked"}' });
-    expect(edited.hidden).toEqual([{ extension: "hello", reason: "modified" }]);
+    expect(edited.hidden).toEqual([{ extension: "hello", reason: "modified", version: "1.0.0" }]);
   });
 
   it("reads the documents an extension declares, and names a wrong declaration", async () => {
@@ -167,7 +167,7 @@ describe("screensOfBranch", () => {
       mode: "official",
     });
     expect(result.screens).toEqual([]);
-    expect(result.hidden).toEqual([{ extension: "hello", reason: "modified" }]);
+    expect(result.hidden).toEqual([{ extension: "hello", reason: "modified", version: "1.0.0" }]);
   });
 
   it("does not trust an `official` flag written in the project", async () => {
@@ -178,7 +178,7 @@ describe("screensOfBranch", () => {
       verdict: await verdictFor({}),
       mode: "official",
     });
-    expect(result.hidden).toEqual([{ extension: "hello", reason: "extra_file" }]);
+    expect(result.hidden).toEqual([{ extension: "hello", reason: "extra_file", version: "1.0.0" }]);
   });
 
   it("hides everything when the instance has no registry", async () => {
@@ -189,7 +189,9 @@ describe("screensOfBranch", () => {
       verdict: null,
       mode: "official",
     });
-    expect(result.hidden).toEqual([{ extension: "hello", reason: "no_registry" }]);
+    expect(result.hidden).toEqual([
+      { extension: "hello", reason: "no_registry", version: "1.0.0" },
+    ]);
   });
 
   it("draws a third party only when the instance opened that door", async () => {

@@ -51,23 +51,39 @@ export class ExtensionDocumentsService {
     }
     const path = `packages/${body.extension}/data/${body.file}`;
     const content = `${JSON.stringify(body.value, null, 2)}\n`;
+    return this.writeFile(projectId, body.branch, path, content, account);
+  }
+
+  /** The paths of the files of the branch at its head. */
+  async pathsOf(projectId: string, branch: string) {
+    return (await this.repositories.fileList(projectId, branch)).paths;
+  }
+
+  /** A file of a package as a draft of the branch, from what it is now: its draft, else its head. */
+  async writeFile(
+    projectId: string,
+    branch: string,
+    path: string,
+    content: string,
+    account?: string,
+  ) {
     // What the document is now, as the editor shows it: its draft, else the file of the branch.
-    const current = await this.drafts.get(projectId, body.branch, path).then(
+    const current = await this.drafts.get(projectId, branch, path).then(
       (draft) => ({ base: draft.base, baseSha: draft.baseSha, previous: draft.updatedAt }),
       async (error) => {
         if ((error as { status?: number }).status !== 404) throw error;
-        const file = await this.repositories.file(projectId, body.branch, path).catch((failed) => {
+        const file = await this.repositories.file(projectId, branch, path).catch((failed) => {
           if ((failed as { status?: number }).status !== 404) throw failed;
           return undefined;
         });
         if (file) return { base: file.commit, baseSha: file.sha, previous: null };
-        const { head } = await this.drafts.list(projectId, body.branch);
+        const { head } = await this.drafts.list(projectId, branch);
         return { base: head, baseSha: null, previous: null };
       },
     );
     const saved = await this.drafts.save(
       projectId,
-      { branch: body.branch, path, content, encoding: "utf-8", renames: [], ...current },
+      { branch, path, content, encoding: "utf-8", renames: [], ...current },
       account,
     );
     return { path: saved.path, updatedAt: saved.updatedAt };

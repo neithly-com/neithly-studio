@@ -23,6 +23,8 @@ export const extensionScreensSchema = z.object({
     z.object({
       extension: z.string(),
       reason: z.enum(["unknown", "revoked", "modified", "extra_file", "no_registry"]),
+      /** The version its lock says. */
+      version: z.string(),
     }),
   ),
   problems: z.array(z.object({ file: z.string(), message: z.string() })),
@@ -66,4 +68,16 @@ export const extensionDocumentSchema = z.object({
 export const writtenExtensionDocumentSchema = z.object({
   path: z.string(),
   updatedAt: z.string(),
+});
+
+/** Puts the official files of a hidden extension back into the changes of a branch. */
+export const restoreExtensionSchema = z.object({
+  branch: branchNameSchema,
+  extension: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+});
+
+export const restoredExtensionSchema = z.object({
+  /** The files written as drafts, and the extra files marked deleted. */
+  written: z.array(z.string()),
+  deleted: z.array(z.string()),
 });

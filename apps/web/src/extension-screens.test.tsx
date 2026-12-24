@@ -693,6 +693,36 @@ describe("the screens of extensions", () => {
     expect(screen.getByRole("button", { name: "Add a role" }).elements()).toHaveLength(0);
   });
 
+  it("says why an extension is hidden and puts its official version back as changes", async () => {
+    const restored: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/extension-screens", () =>
+        HttpResponse.json({
+          ...screens,
+          hidden: [{ extension: "wrecked", reason: "modified", version: "1.0.0" }],
+        }),
+      ),
+      http.post("*/projects/:projectId/extension-screens/restore", async ({ request }) => {
+        restored.push(await request.json());
+        return HttpResponse.json({
+          written: ["packages/wrecked/screens/a.screen.json"],
+          deleted: [],
+        });
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/screens/wrecked/hidden?branch=main");
+    await expect
+      .element(screen.getByText(/ne correspondent plus à la version officielle 1\.0\.0/))
+      .toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-hidden.png" });
+    await screen.getByRole("button", { name: "Rétablir la version officielle" }).click();
+    await expect.poll(() => restored.length).toBe(1);
+    expect(restored[0]).toEqual({ branch: "main", extension: "wrecked" });
+    await expect
+      .element(screen.getByText(/Les fichiers officiels sont dans les changements/))
+      .toBeVisible();
+  });
+
   it("says that the screen is gone when the branch no longer has it", async () => {
     const screen = await renderApp("/projects/boutique/screens/hello/nothing?branch=main");
     await expect

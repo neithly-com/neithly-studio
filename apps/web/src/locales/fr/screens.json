@@ -8,9 +8,15 @@
     "title": "Non affiché",
     "unknown": "{{extension}} n'est pas une extension officielle, ou sa version n'est pas dans le registre.",
     "revoked": "{{extension}} a été retirée des extensions officielles.",
-    "modified": "{{extension}} a été modifiée après sa signature : ses écrans sont masqués. Rétablissez la version officielle pour les voir.",
+    "modified": "Les écrans de {{extension}} ne correspondent plus à la version officielle {{version}} : quelqu'un les a retouchés. Les écrans non officiels ne sont pas affichés sur cette instance.",
     "extra_file": "{{extension}} contient un fichier d'écran que la version officielle n'a pas : ses écrans sont masqués.",
-    "no_registry": "Cette instance n'a pas de registre d'extensions officielles : aucun écran d'extension n'est affiché."
+    "no_registry": "Cette instance n'a pas de registre d'extensions officielles : aucun écran d'extension n'est affiché.",
+    "heading": "{{extension}} : écrans modifiés dans ce projet",
+    "badge": "non officiel",
+    "restore": "Rétablir la version officielle",
+    "restoreFailed": "La version officielle n'a pas pu être rétablie : l'outil n'en garde pas de copie signée.",
+    "restored": "Les fichiers officiels sont dans les changements de {{branch}}. Leurs écrans s'affichent de nouveau dès que les changements sont relus.",
+    "entry": "{{extension}} (masquée)"
   },
   "problem": "{{file}} n'est pas un écran valide : {{message}}",
   "stale": "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",

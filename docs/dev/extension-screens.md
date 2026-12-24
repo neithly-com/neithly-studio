@@ -164,3 +164,14 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   document. A key saved that is no longer among the choices is still shown.
 - `{ "$generate": "id", "prefix": "r_" }` makes the prefix and a short random id once, when a row is
   added.
+
+## A hidden extension and "Restore"
+
+An extension the tool does not draw (not official, withdrawn, changed after it was signed) stays
+in the menu with a warning, and its page (`/screens/<extension>/hidden`) says why. For one that
+was changed, `POST /projects/:projectId/extension-screens/restore` (`{ branch, extension }`) writes
+the signed files of its version (`hidden[].version`, from the lock) as drafts of the branch, never
+a commit, and marks the extra signed-kind files deleted. The bytes come from the copy of the
+extension the tool holds (`EXTENSIONS_DIR`), and a file is written only if its hash is the one the
+registry signs: the registry decides what is official, the store only carries the files. Without a
+registry, a copy of that version or a matching file, it answers 404 and writes nothing.

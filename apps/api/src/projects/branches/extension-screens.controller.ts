@@ -5,6 +5,7 @@ import {
   Get,
   Inject,
   Param,
+  Post,
   Put,
   Query,
   Req,
@@ -25,12 +26,15 @@ import {
   extensionScreensQuerySchema,
   extensionScreensSchema,
   repositoryErrorSchema,
+  restoredExtensionSchema,
+  restoreExtensionSchema,
   writtenExtensionDocumentSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
+import { ExtensionRestoreService } from "#src/projects/branches/extension-restore.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
@@ -62,6 +66,7 @@ export class ExtensionScreensController {
   constructor(
     @Inject(ExtensionScreensService) private readonly screens: ExtensionScreensService,
     @Inject(ExtensionDocumentsService) private readonly documents: ExtensionDocumentsService,
+    @Inject(ExtensionRestoreService) private readonly restoring: ExtensionRestoreService,
   ) {}
 
   @Get()
@@ -93,5 +98,25 @@ export class ExtensionScreensController {
     @Req() request: SignedInRequest,
   ) {
     return this.documents.write(projectId, body, request.account?.id);
+  }
+
+  /**
+   * Puts the official files of an extension the tool hides for having been changed back into the
+   * changes of the branch, never a commit.
+   */
+  @Post("restore")
+  @OnTheScreens()
+  @SerializeOptions({ schema: restoredExtensionSchema })
+  @ApiOkResponse({ standardSchema: restoredExtensionSchema.meta({ id: "RestoredExtension" }) })
+  @ApiConflictResponse({
+    description: "The branch is protected",
+    standardSchema: repositoryErrorSchema,
+  })
+  restoreExtensionScreens(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: restoreExtensionSchema }) body: z.output<typeof restoreExtensionSchema>,
+    @Req() request: SignedInRequest,
+  ) {
+    return this.restoring.restore(projectId, body, request.account?.id);
   }
 }
