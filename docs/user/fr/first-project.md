@@ -9,6 +9,8 @@ Seul un administrateur crée un projet ; les autres voient ceux qu'un administra
 1. À l'accueil, choisissez **Nouveau projet** (**Créer un projet** tant qu'il n'y en a aucun) et donnez-lui un nom qu'aucun autre projet n'a.
 2. Gardez **Partir de zéro** : l'outil écrit un dépôt de départ sur son serveur. Vous pourrez le relier à GitHub ou à un autre hébergeur maintenant ou plus tard.
 
+![La page du nouveau projet : partir de zéro et lui donner un nom](../images/fr/first-project-create.webp)
+
 Le projet démarre vide : aucune application, aucune base. **Nouvelle application** apporte ce qu'il faut à une API ; la base et les workflows viennent avec la première table ou le premier workflow. Ces fichiers sont des brouillons, commités avec les vôtres.
 
 | Vous avez                | Ce que c'est                                                                           |
@@ -27,13 +29,19 @@ Un workflow tourne dans une API. Dans un projet qui n'en a pas encore, **Nouveau
 
 **Pile** et **Code** montrent le même fichier.
 
+![Le workflow ouvert en organigramme dans l'éditeur](../images/fr/first-project-editor.webp)
+
 ## 3. Commiter
 
 Jusqu'ici, tout est en brouillon. Ouvrez **Changements**, écrivez un message et commitez. L'outil vérifie les types, le lint et la construction, écrit une migration si vous avez changé une table, puis déploie Dev.
 
+![La fenêtre de commit : les fichiers, leurs changements et le message](../images/fr/first-project-commit.webp)
+
 ## 4. Le lancer
 
 Choisissez **Ouvrir le mode test** en haut de l'éditeur : il agit sur l'environnement affiché dans la barre latérale, ici Dev. Prenez votre workflow, remplissez la requête et envoyez-la ; **Ajouter un en-tête** envoie vos propres en-têtes avec une route. **Redéployer** est proposé quand la branche a dépassé le commit que Dev fait tourner.
+
+![Le mode test : une requête envoyée et sa réponse](../images/fr/first-project-test-mode.webp)
 
 Un workflow qui répond dans la requête ne laisse pas de run. Pour en voir un, créez un workflow lancé par un **événement** et émettez l'événement depuis le mode test : le run s'affiche étape par étape, et vous pouvez avancer le temps au lieu d'attendre une pause.
 

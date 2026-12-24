@@ -6,6 +6,8 @@ L'éditeur travaille sur une branche du projet. Vos changements sont des brouill
 
 L'explorateur montre le projet par ses **éléments** ou par ses fichiers. La fin du nom d'un fichier en fait un élément :
 
+![L'éditeur : l'explorateur et un workflow ouvert](../images/fr/editor-overview.webp)
+
 | Fichier        | Élément                                   | Vues                                     |
 | -------------- | ----------------------------------------- | ---------------------------------------- |
 | `.workflow.ts` | Workflow                                  | Organigramme, Pile, Code                 |

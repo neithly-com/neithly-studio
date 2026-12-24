@@ -18,6 +18,8 @@ Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisi
 - Une étape dans un **Pour chaque** peut lire l'élément courant de la boucle, avec l'entrée et les étapes précédentes.
 - Une étape a un champ **Documentation**, gardé en commentaires `//` au-dessus d'elle dans le code.
 
+![Un nœud et son tiroir](../images/fr/visual-editor-drawer.webp)
+
 Quand une modification est refusée, l'outil dit pourquoi : le plus souvent un nom déjà pris, une valeur utilisée plus bas, ou du code qui n'existe que dans la vue Code.
 
 ## Déplacer des nœuds

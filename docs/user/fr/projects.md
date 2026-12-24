@@ -27,6 +27,8 @@ L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt, su
 
 La page du projet montre chaque application dans chaque environnement.
 
+![La page du projet : chaque application dans chaque environnement](../images/fr/projects-overview.webp)
+
 | Partie                        | Ce qu'elle montre                                                                                        |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
 | En-tête d'un environnement    | Son nom (un lien vers son tableau de bord), son état, la branche qu'il suit, un cadenas s'il est protégé |
@@ -45,6 +47,8 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 ## La page des projets
 
 L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé dans ce navigateur. Les cartes montrent trois environnements au plus (sans Local, puis **+N**).
+
+![La liste des projets](../images/fr/projects-list.webp)
 
 Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, et ouvre chacun sur l'environnement que vous avez utilisé en dernier.
 

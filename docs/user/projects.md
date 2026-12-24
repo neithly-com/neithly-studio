@@ -27,6 +27,8 @@ The tool also finds the applications you add to the repository yourself, on the 
 
 The project page shows each application in each environment.
 
+![The project page: each application in each environment](images/en/projects-overview.webp)
+
 | Part                     | What it shows                                                                               |
 | ------------------------ | ------------------------------------------------------------------------------------------- |
 | Head of an environment   | Its name (a link to its dashboard), its state, the branch it follows, a lock when protected |
@@ -45,6 +47,8 @@ The gear of the application on the project page opens its **Settings** tab, wher
 ## The projects page
 
 The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. The cards show three environments at most (Local left out, then **+N**).
+
+![The list of projects](images/en/projects-list.webp)
 
 The **project menu** of the sidebar lists the five projects opened last, and opens each on the environment you last used.
 

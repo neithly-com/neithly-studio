@@ -35,6 +35,8 @@ claude mcp add neithly-studio \
 those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
 same menu when you stop using it: it stops working at once.
 
+![Making an API key](images/en/connect-an-ai-assistant-key.webp)
+
 Keep the key out of files you commit.
 
 ## Letting it act

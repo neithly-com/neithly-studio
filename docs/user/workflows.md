@@ -11,6 +11,8 @@ A workflow is started by an **HTTP request**, by an **event**, or on a **schedul
 | After a crash     | The request fails            | The run resumes where it stopped | The run resumes where it stopped |
 | Sleep, wait       | Not available                | Available                        | Available                        |
 
+![The window of a new workflow](images/en/start-on-a-schedule-new-workflow.webp)
+
 A scheduled workflow is created with **Schedule** as its trigger: choose how often it starts (every
 few minutes, each hour, day, week or month, or a cron expression of five fields) and the time zone.
 The window shows its next starts. It receives no input and has no route. Times missed while the
@@ -38,6 +40,8 @@ A workflow that runs in the request leaves no run: the Workflows page counts its
 | **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                |
 | **Wait for its turn**                                   | In a Transaction: one request at a time for the same value, the others go on; it is let go when the block ends                                 |
 | **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                       |
+
+![The list of parts to add to a workflow](images/en/workflows-add-node.webp)
 
 A code step that does several things lists them under its card, in the order of its code: its queries,
 its calls and its emissions, and its refusals, each as a red row (« If `input.endDate < input.startDate`

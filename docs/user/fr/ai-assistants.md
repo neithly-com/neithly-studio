@@ -36,6 +36,8 @@ claude mcp add neithly-studio \
 Lecteur si elle est en lecture seule ; elle ne gère jamais les personnes ni les autres clés.
 Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt.
 
+![La création d'une clé d'API](../images/fr/connect-an-ai-assistant-key.webp)
+
 Gardez la clé hors des fichiers que vous commitez.
 
 ## Le laisser agir

@@ -6,6 +6,8 @@
 
 La complétion, les erreurs et la navigation marchent une fois les paquets de la branche installés, ce que l'outil fait de lui-même. Le panneau **Problèmes** rassemble ce qui ne va pas. Le linter du projet (oxlint) marque ses remarques environ une seconde après la dernière frappe ; survolez-en une pour appliquer son correctif. **Formater en enregistrant** : Ctrl S.
 
+![La complétion dans la vue Code](../images/fr/code-view-completion.webp)
+
 ## Les réglages de l'éditeur
 
 **Préférences** › **Éditeur** vaut dans ce navigateur, pour tous les projets (formater en enregistrant, erreurs du linter, coupure des lignes, taille et couleurs).

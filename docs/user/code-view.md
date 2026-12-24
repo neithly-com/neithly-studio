@@ -6,6 +6,8 @@ Write TypeScript directly, with the help of your project's own tools.
 
 Completion, errors and navigation work once the packages of the branch are installed, which the tool does by itself. The **Problems** panel gathers what is wrong. The linter of the project (oxlint) marks its findings about a second after you stop typing; hover one to apply its fix. **Format when saving** is Ctrl S.
 
+![Completion in the Code view](images/en/code-view-completion.webp)
+
 ## Editor settings
 
 **Preferences** › **Editor** applies in this browser, to every project (format when saving, linter errors, wrapping, size and colours).

@@ -18,6 +18,8 @@ Functions and controllers have the same views, to read only: pick a step or a ro
 - A step in a **For each** can read the current item of the loop, beside the input and the earlier steps.
 - A step has a **Documentation** field, kept as `//` comments above it in the code.
 
+![A node and its drawer](images/en/visual-editor-drawer.webp)
+
 When an edit is refused, the tool says why: usually a name already taken, a value used further down, or code that exists only in the Code view.
 
 ## Move nodes

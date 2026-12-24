@@ -11,6 +11,8 @@ Un workflow est lancé par une **requête HTTP**, par un **événement**, ou **�
 | Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté | Le run reprend là où il s'est arrêté |
 | Sommeil, attente        | Pas disponibles             | Disponibles                          | Disponibles                          |
 
+![La fenêtre d'un nouveau workflow](../images/fr/start-on-a-schedule-new-workflow.webp)
+
 Un workflow planifié se crée avec le déclencheur **Planifié** : choisissez à quelle fréquence il
 part (toutes les quelques minutes, chaque heure, jour, semaine ou mois, ou une expression cron de
 cinq champs) et le fuseau horaire. La fenêtre montre ses prochains départs. Il ne reçoit aucune
@@ -40,6 +42,8 @@ Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workf
 | **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                       |
 | **Attendre son tour**                                         | Dans une Transaction : une seule demande à la fois pour la même valeur, les autres passent ; relâché à la fin du bloc                                             |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                          |
+
+![La liste des éléments à ajouter à un workflow](../images/fr/workflows-add-node.webp)
 
 Une étape de code qui fait plusieurs choses les liste sous sa carte, dans l'ordre de son code : ses
 requêtes, ses appels, ses émissions et ses refus, chacun en ligne rouge (« Si `input.endDate <

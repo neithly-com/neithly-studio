@@ -10,6 +10,8 @@ Open **Extensions**, then **Discover**, open Basic Auth and choose **Install**.
 
 With the project open, open the module, choose **Add to the applications of** the project, then the branch and the applications. Review the new branch and merge it.
 
+![The window that adds Basic Auth to a project](../images/en/extensions-add-module.webp)
+
 ## 3. Protect a route
 
 In the **Settings** tab of a workflow, set **Access** to **Signed-in user**, and commit.

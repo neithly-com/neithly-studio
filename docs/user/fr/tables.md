@@ -12,6 +12,8 @@ Une table peut être créée avant toute API ; la fenêtre dit alors que rien ne
 - Un texte se vérifie par un **Format** (e-mail, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux.
 - Un nom d'affichage et une documentation, par le bouton livre, sont gardés en commentaires dans le code.
 
+![Le formulaire d'une table](../images/fr/tables-form.webp)
+
 ## Renommer ou changer une colonne
 
 Renommer une colonne (ou un champ d'un événement) la renomme dans le code qui la lit. Chaque fichier changé devient un brouillon ; ce qui doit être fait à la main est listé avec fichier et ligne. TypeScript doit être prêt.

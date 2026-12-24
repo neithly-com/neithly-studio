@@ -6,6 +6,8 @@ The editor works on a branch of the project. Your changes are drafts, saved on t
 
 The explorer shows the project by its **elements** or by its files. The end of a file name makes it an element:
 
+![The editor: the explorer and a workflow open](images/en/editor-overview.webp)
+
 | File           | Element                              | Views                              |
 | -------------- | ------------------------------------ | ---------------------------------- |
 | `.workflow.ts` | Workflow                             | Flowchart, Stack, Code             |
