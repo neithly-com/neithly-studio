@@ -1602,9 +1602,12 @@ describe("adding a module to a project", () => {
       { code: "spellingDropped", kept: "admin", dropped: "Admin" },
       { code: "sameFunction", file: "a.node.ts", other: "src/b.node.ts", name: "posts.send" },
       { code: "missingExtension", name: "basic-auth", needed: "ada/unknown" },
+      { code: "exclusive", names: "ada/one, ada/two", capability: "auth.user@1" },
       { code: "missingPackage", package: "drizzle-orm", extension: "Sessions" },
     ];
     const said = messages.map((message) => ({ text: messageText(message), message }));
+    // A code this console does not know yet: the server's sentence is shown.
+    const newer = { text: "A newer sentence of the server", message: { code: "newerCode" } };
     worker.use(
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
       http.get("*/projects/:projectId/extensions", () =>
@@ -1613,8 +1616,8 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({
           ...preview,
-          problems: said.map((each) => each.text),
-          said,
+          problems: [...said.map((each) => each.text), newer.text],
+          said: [...said, newer],
         }),
       ),
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
@@ -1647,6 +1650,8 @@ describe("adding a module to a project", () => {
     // What is no extension of the instance stays as the server wrote it.
     await expect.element(dialog.getByText(/a\.node\.ts et src\/b\.node\.ts/)).toBeVisible();
     await expect.element(dialog.getByText(/a besoin de ada\/unknown/)).toBeVisible();
+    await expect.element(dialog.getByText(/ada\/one et ada\/two fournissent/)).toBeVisible();
+    await expect.element(dialog.getByText(newer.text)).toBeVisible();
   });
 
   it("says that the extension is broken, its technical reason folded (#1730)", async () => {
