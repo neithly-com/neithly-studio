@@ -191,235 +191,232 @@ export function FlowCharts({
         }
       : undefined;
   return (
-    // In a narrow pane, the routes go above the one that is open rather than beside it.
-    <div className="@container/flows h-full min-h-0">
-      <div className="flex h-full min-h-0 @max-2xl/flows:flex-col">
-        {(flows.length > 1 || onEdit) && (
-          <nav
-            aria-label={t("flows.pick")}
-            style={{ width: size.width ?? LIST_WIDTH }}
-            className="relative flex max-w-[50%] min-w-40 shrink-0 flex-col gap-0.5 overflow-auto border-r p-2 @max-2xl/flows:max-h-36 @max-2xl/flows:w-full! @max-2xl/flows:max-w-none @max-2xl/flows:border-r-0 @max-2xl/flows:border-b"
-          >
-            <DrawerEdge label={t("flows.width")} size={size} side="right" min={160} />
-            {flows.map((each, place) => (
-              <button
-                key={each.name}
-                type="button"
-                aria-pressed={each === flow}
-                onClick={() => onAt(place)}
-                className={cn(
-                  "flex items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
-                  each === flow && "bg-accent",
-                )}
-              >
-                <FlowLabel flow={each} />
-              </button>
-            ))}
-            {onEdit && (
-              <button
-                type="button"
-                onClick={() => setDialog("new")}
-                className="mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-              >
-                <Plus aria-hidden className="size-3.5" />
-                {t("flows.new.open")}
-              </button>
-            )}
-          </nav>
-        )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {flow.trigger.type === "http" && (
-            <header className="flex shrink-0 flex-col gap-1.5 border-b px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="flex max-w-full min-w-48 items-center gap-2">
-                  {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
-                  <span className="min-w-0 truncate font-mono text-sm font-semibold">
-                    {flow.trigger.path}
-                  </span>
-                </h2>
-                <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                  {runName === undefined && (
-                    <span className="inline-flex h-6 items-center rounded-md border px-2 text-[11px] text-muted-foreground">
-                      {t("flows.badge.noWorkflow")}
-                    </span>
-                  )}
-                  {flow.access !== undefined && (
-                    <span className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] text-muted-foreground">
-                      {flow.access === "public" ? (
-                        <Globe aria-hidden className="size-3" />
-                      ) : (
-                        <Lock aria-hidden className="size-3" />
-                      )}
-                      {t(`flows.badge.${flow.access}`)}
-                    </span>
-                  )}
-                </span>
-                {onEdit && (
-                  <span className="flex shrink-0 items-center gap-1">
-                    {flow.outline.every((node) => node.kind === "return") && (
-                      <Button variant="outline" size="sm" onClick={() => setDialog("read")}>
-                        <Database aria-hidden className="size-3.5" />
-                        {t("flows.read.open")}
-                      </Button>
-                    )}
-                    <IconButton label={t("flows.remove.open")} onClick={() => setDialog("remove")}>
-                      <Trash2 aria-hidden className="size-4" />
-                    </IconButton>
-                  </span>
-                )}
-              </div>
-              {documented ? (
-                <>
-                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    {t("flows.runs")}
-                    <button
-                      type="button"
-                      onClick={() => onOpen?.(documented.path)}
-                      className="inline-flex items-center gap-1 rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {documented.name ?? documented.slug ?? documented.declaredAs}
-                      <ArrowUpRight aria-hidden className="size-3.5" />
-                    </button>
-                  </p>
-                  {documented.description ? (
-                    <div className="max-h-32 overflow-auto text-sm" data-scroll="">
-                      <Markdown source={documented.description} level={3} />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{t("flows.undocumented")}</p>
-                  )}
-                </>
-              ) : runName === undefined ? (
-                <p className="text-sm text-muted-foreground">{t("flows.noWorkflow")}</p>
-              ) : (
-                // It runs one the project does not list (yet): its name is all there is to say.
-                <p className="text-sm text-muted-foreground">
-                  {t("flows.runs")} <span className="font-mono text-foreground">{runName}</span>
-                </p>
+    <div className="flex h-full min-h-0">
+      {(flows.length > 1 || onEdit) && (
+        <nav
+          aria-label={t("flows.pick")}
+          style={{ width: size.width ?? LIST_WIDTH }}
+          className="relative flex max-w-[50%] min-w-40 shrink-0 flex-col gap-0.5 overflow-auto border-r p-2"
+        >
+          <DrawerEdge label={t("flows.width")} size={size} side="right" min={160} />
+          {flows.map((each, place) => (
+            <button
+              key={each.name}
+              type="button"
+              aria-pressed={each === flow}
+              onClick={() => onAt(place)}
+              className={cn(
+                "flex items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
+                each === flow && "bg-accent",
               )}
-            </header>
-          )}
-          {flow.trigger.type === "http" && (
-            <Tabs.Root
-              value={shown}
-              onValueChange={(value) => setShown(value)}
-              className="shrink-0 px-4"
             >
-              <TabList
-                label={t("flows.tabs")}
-                tabs={[
-                  { value: "steps", label: t("flows.steps") },
-                  { value: "documentation", label: t("flows.documentation") },
-                ]}
-              />
-            </Tabs.Root>
+              <FlowLabel flow={each} />
+            </button>
+          ))}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => setDialog("new")}
+              className="mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            >
+              <Plus aria-hidden className="size-3.5" />
+              {t("flows.new.open")}
+            </button>
           )}
-          <div className="relative min-h-0 flex-1">
-            {flow.trigger.type === "http" && shown === "documentation" ? (
-              <RouteDocumentation
-                // What the code says now, after a write or a change in the Code view, starts the fields again.
-                key={`${flow.name}:${JSON.stringify(flow.doc)}`}
-                doc={flow.doc}
-                route={flow.name}
-                method={flow.trigger.method}
-                path={flow.trigger.path}
-                swaggerUrl={swaggerUrl}
-                onEdit={onEdit}
-              />
+        </nav>
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {flow.trigger.type === "http" && (
+          <header className="flex shrink-0 flex-col gap-1.5 border-b px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex max-w-full min-w-48 items-center gap-2">
+                {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
+                <span className="min-w-0 truncate font-mono text-sm font-semibold">
+                  {flow.trigger.path}
+                </span>
+              </h2>
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                {runName === undefined && (
+                  <span className="inline-flex h-6 items-center rounded-md border px-2 text-[11px] text-muted-foreground">
+                    {t("flows.badge.noWorkflow")}
+                  </span>
+                )}
+                {flow.access !== undefined && (
+                  <span className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] text-muted-foreground">
+                    {flow.access === "public" ? (
+                      <Globe aria-hidden className="size-3" />
+                    ) : (
+                      <Lock aria-hidden className="size-3" />
+                    )}
+                    {t(`flows.badge.${flow.access}`)}
+                  </span>
+                )}
+              </span>
+              {onEdit && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {flow.outline.every((node) => node.kind === "return") && (
+                    <Button variant="outline" size="sm" onClick={() => setDialog("read")}>
+                      <Database aria-hidden className="size-3.5" />
+                      {t("flows.read.open")}
+                    </Button>
+                  )}
+                  <IconButton label={t("flows.remove.open")} onClick={() => setDialog("remove")}>
+                    <Trash2 aria-hidden className="size-4" />
+                  </IconButton>
+                </span>
+              )}
+            </div>
+            {documented ? (
+              <>
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  {t("flows.runs")}
+                  <button
+                    type="button"
+                    onClick={() => onOpen?.(documented.path)}
+                    className="inline-flex items-center gap-1 rounded font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {documented.name ?? documented.slug ?? documented.declaredAs}
+                    <ArrowUpRight aria-hidden className="size-3.5" />
+                  </button>
+                </p>
+                {documented.description ? (
+                  <div className="max-h-32 overflow-auto text-sm" data-scroll="">
+                    <Markdown source={documented.description} level={3} />
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("flows.undocumented")}</p>
+                )}
+              </>
+            ) : runName === undefined ? (
+              <p className="text-sm text-muted-foreground">{t("flows.noWorkflow")}</p>
             ) : (
-              <div className="flex h-full min-h-0 flex-col">
-                <ChartPane
-                  workflow={workflow}
-                  view={view}
-                  nodes={nodes}
-                  problems={problems}
-                  constants={constants}
-                  moves={moves}
-                  writes={onEdit !== undefined}
-                  locked={mergeLocked}
-                  chart={{
-                    text,
-                    drawerOpen: picked !== undefined,
-                    selected: picked ? nodeId(picked) : undefined,
-                    together: moves.ids,
-                    selectedAction: visual.action,
-                    onSelect: visual.choose,
-                    ...(adds && { adds }),
-                  }}
-                  onOpen={(node) => visual.open(node)}
-                  onRemove={(node) => void visual.remove(node)}
-                  onShowCode={(line) => onShowCode(line)}
-                  drawer={
-                    picked && (
-                      <StepDrawer
-                        key={`${flow.name}:${visual.serial}`}
-                        node={picked}
-                        undoing={undoesStep(workflow.outline, picked)}
-                        onClose={visual.close}
-                        onShowCode={onShowCode}
-                        onEdit={onEdit ? visual.edit : undefined}
-                        onAdd={
-                          adds && flow.trigger.type === "http"
-                            ? (node, place, where, opener) => adds.near(node, place, where, opener)
-                            : undefined
-                        }
-                        busy={visual.editing}
-                        locked={mergeLocked}
-                        text={text}
-                        path={path}
-                        action={visual.action}
-                        values={values}
-                        inRoute
-                      />
-                    )
-                  }
-                />
-              </div>
+              // It runs one the project does not list (yet): its name is all there is to say.
+              <p className="text-sm text-muted-foreground">
+                {t("flows.runs")} <span className="font-mono text-foreground">{runName}</span>
+              </p>
             )}
-          </div>
+          </header>
+        )}
+        {flow.trigger.type === "http" && (
+          <Tabs.Root
+            value={shown}
+            onValueChange={(value) => setShown(value)}
+            className="shrink-0 px-4"
+          >
+            <TabList
+              label={t("flows.tabs")}
+              tabs={[
+                { value: "steps", label: t("flows.steps") },
+                { value: "documentation", label: t("flows.documentation") },
+              ]}
+            />
+          </Tabs.Root>
+        )}
+        <div className="relative min-h-0 flex-1">
+          {flow.trigger.type === "http" && shown === "documentation" ? (
+            <RouteDocumentation
+              // What the code says now, after a write or a change in the Code view, starts the fields again.
+              key={`${flow.name}:${JSON.stringify(flow.doc)}`}
+              doc={flow.doc}
+              route={flow.name}
+              method={flow.trigger.method}
+              path={flow.trigger.path}
+              swaggerUrl={swaggerUrl}
+              onEdit={onEdit}
+            />
+          ) : (
+            <div className="flex h-full min-h-0 flex-col">
+              <ChartPane
+                workflow={workflow}
+                view={view}
+                nodes={nodes}
+                problems={problems}
+                constants={constants}
+                moves={moves}
+                writes={onEdit !== undefined}
+                locked={mergeLocked}
+                chart={{
+                  text,
+                  drawerOpen: picked !== undefined,
+                  selected: picked ? nodeId(picked) : undefined,
+                  together: moves.ids,
+                  selectedAction: visual.action,
+                  onSelect: visual.choose,
+                  ...(adds && { adds }),
+                }}
+                onOpen={(node) => visual.open(node)}
+                onRemove={(node) => void visual.remove(node)}
+                onShowCode={(line) => onShowCode(line)}
+                drawer={
+                  picked && (
+                    <StepDrawer
+                      key={`${flow.name}:${visual.serial}`}
+                      node={picked}
+                      undoing={undoesStep(workflow.outline, picked)}
+                      onClose={visual.close}
+                      onShowCode={onShowCode}
+                      onEdit={onEdit ? visual.edit : undefined}
+                      onAdd={
+                        adds && flow.trigger.type === "http"
+                          ? (node, place, where, opener) => adds.near(node, place, where, opener)
+                          : undefined
+                      }
+                      busy={visual.editing}
+                      locked={mergeLocked}
+                      text={text}
+                      path={path}
+                      action={visual.action}
+                      values={values}
+                      inRoute
+                    />
+                  )
+                }
+              />
+            </div>
+          )}
         </div>
-        {onEdit && adding && (
-          <RoutePartMenu
-            open={adding.open}
-            onOpenChange={(open) => setAdding(open ? adding : undefined)}
-            anchor={adding.opener}
-            where={adding.where}
-            path={path}
-            text={text}
-            route={{ name: flow.name, at: flow.at.from }}
-            place={adding.place}
-            tables={tables ?? []}
-            known={known}
-            workflows={workflows ?? []}
-            onAdd={onEdit}
-          />
-        )}
-        {onEdit && (
-          <>
-            <NewRouteDialog
-              open={dialog === "new"}
-              onOpenChange={(open) => setDialog(open ? "new" : undefined)}
-              tables={tables ?? []}
-              onEdit={onEdit}
-              onNewWorkflow={onNewWorkflow}
-              users={users}
-            />
-            <ReadRowsDialog
-              open={dialog === "read"}
-              onOpenChange={(open) => setDialog(open ? "read" : undefined)}
-              tables={tables ?? []}
-              route={flow.name}
-              onEdit={onEdit}
-            />
-            <RemoveRouteDialog
-              open={dialog === "remove"}
-              onOpenChange={(open) => setDialog(open ? "remove" : undefined)}
-              route={flow.name}
-              onEdit={onEdit}
-            />
-          </>
-        )}
       </div>
+      {onEdit && adding && (
+        <RoutePartMenu
+          open={adding.open}
+          onOpenChange={(open) => setAdding(open ? adding : undefined)}
+          anchor={adding.opener}
+          where={adding.where}
+          path={path}
+          text={text}
+          route={{ name: flow.name, at: flow.at.from }}
+          place={adding.place}
+          tables={tables ?? []}
+          known={known}
+          workflows={workflows ?? []}
+          onAdd={onEdit}
+        />
+      )}
+      {onEdit && (
+        <>
+          <NewRouteDialog
+            open={dialog === "new"}
+            onOpenChange={(open) => setDialog(open ? "new" : undefined)}
+            tables={tables ?? []}
+            onEdit={onEdit}
+            onNewWorkflow={onNewWorkflow}
+            users={users}
+          />
+          <ReadRowsDialog
+            open={dialog === "read"}
+            onOpenChange={(open) => setDialog(open ? "read" : undefined)}
+            tables={tables ?? []}
+            route={flow.name}
+            onEdit={onEdit}
+          />
+          <RemoveRouteDialog
+            open={dialog === "remove"}
+            onOpenChange={(open) => setDialog(open ? "remove" : undefined)}
+            route={flow.name}
+            onEdit={onEdit}
+          />
+        </>
+      )}
     </div>
   );
 }
