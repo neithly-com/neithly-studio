@@ -105,6 +105,7 @@ export {
   withRouteAccess,
   withRouteRoles,
 } from "./route-access";
+export { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
 export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
