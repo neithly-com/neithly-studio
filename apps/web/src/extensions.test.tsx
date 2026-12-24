@@ -569,6 +569,16 @@ describe("the page of an extension", () => {
       ]);
   });
 
+  it("says a version switch that the instance does not read is not applied", async () => {
+    worker.use(http.post("*/extensions", () => HttpResponse.json({ ...django, version: "1.1.0" })));
+    const screen = await renderApp("/extensions/fastapi?tab=versions");
+
+    await screen.getByRole("button", { name: "Passer à 1.2.0" }).click();
+    await expect
+      .element(screen.getByRole("alert").filter({ hasText: "n'a pas été appliquée" }))
+      .toBeVisible();
+  });
+
   it("says an update that the instance does not read is not applied, instead of done", async () => {
     // The answer is still 1.0.0: what the user saw as « update, then nothing » (R14, 21 Dec).
     worker.use(

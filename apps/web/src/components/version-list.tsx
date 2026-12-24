@@ -267,7 +267,10 @@ export function VersionList({
                           </span>
                         </div>
                         {confirming === row.version && (
-                          <p role="alert" className="border-t px-3 py-2 text-xs text-amber-600">
+                          <p
+                            role="alert"
+                            className="border-t px-3 py-2 text-xs text-status-waiting"
+                          >
                             {t("versions.confirmBack", { version: row.version })}
                           </p>
                         )}
@@ -299,7 +302,7 @@ export function VersionList({
 const TONES = {
   success: "border-status-success/40 text-status-success",
   primary: "border-primary/50 text-primary",
-  warning: "border-amber-500/50 text-amber-500",
+  warning: "border-status-waiting/50 text-status-waiting",
   danger: "border-destructive/50 text-destructive",
   none: "text-muted-foreground",
 } as const;

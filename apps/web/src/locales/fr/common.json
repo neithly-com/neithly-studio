@@ -282,9 +282,6 @@
     "cancel": "Annuler",
     "current": "Installée",
     "more": "Voir {{count}} de plus",
-    "detail": "Détail de {{version}}",
-    "loading": "Lecture des versions…",
-    "failed": "Les versions n'ont pas pu être lues.",
-    "retry": "Réessayer"
+    "detail": "Détail de {{version}}"
   }
 }

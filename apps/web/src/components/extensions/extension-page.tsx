@@ -654,7 +654,7 @@ function Versions({
     setBusy(true);
     setRefused(undefined);
     try {
-      await installExtension({
+      const read = await installExtension({
         repository: listed.repository,
         folder: listed.path,
         ref: wanted.tag,
@@ -663,6 +663,11 @@ function Versions({
         changed(),
         queryClient.invalidateQueries({ queryKey: getListMarketplaceQueryKey() }),
       ]);
+      // As for an update: the answer is what the instance reads now, and a version other than
+      // the one asked for means nothing changed, which must not look like a success.
+      if (read.version !== wanted.version) {
+        setRefused(t("panel.notApplied", { asked: wanted.version, read: read.version }));
+      }
     } catch (error) {
       setRefused(extensionRefusal(error));
     } finally {

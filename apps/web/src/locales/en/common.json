@@ -267,9 +267,6 @@
     "cancel": "Cancel",
     "current": "Installed",
     "more": "Show {{count}} more",
-    "detail": "Details of {{version}}",
-    "loading": "Reading the versions…",
-    "failed": "The versions could not be read.",
-    "retry": "Try again"
+    "detail": "Details of {{version}}"
   }
 }
