@@ -62,7 +62,7 @@ link_project() {
 as_project() {
   n=$1
   shift
-  setpriv --reuid="genp$n" --regid="genp$n" --clear-groups sh -c "cd '$root/p$n/work' && HOME='$root/p$n' CI=true $*"
+  setpriv --reuid="genp$n" --regid="genp$n" --clear-groups sh -c "cd '$root/p$n/work' && HOME='$root/p$n' CI=true pnpm_config_verify_deps_before_run=false $*"
 }
 
 report() {
@@ -75,14 +75,18 @@ for n in $(seq 1 10); do
 done
 
 echo "== project 1, from the store: typecheck, build, tests without a database"
+# The executor runs every command of a project that has a view with pnpm's check before a script
+# off (workspaces.service.ts, runPnpm): without it each run reinstalls with the project's own store.
+link="$root/p1/work/apps/api/node_modules/@nestjs/common"
+before=$(readlink "$link")
+case "$before" in *.store-view*) ;; *) echo "the link does not go through the view: $before" >&2; exit 1 ;; esac
 as_project 1 "pnpm -r --workspace-concurrency=2 run typecheck"
 as_project 1 "pnpm --filter ./apps/api run build"
 as_project 1 "pnpm --filter @repo/env run test"
 as_project 1 "pnpm --filter @repo/logger run test"
-# A script run after the install does not reinstall (the check pnpm makes before a run is off).
-before=$(readlink "$root/p1/work/apps/api/node_modules/@nestjs/common" || true)
-as_project 1 "pnpm --config.verifyDepsBeforeRun=false --filter ./apps/api exec node --version"
-test "$before" = "$(readlink "$root/p1/work/apps/api/node_modules/@nestjs/common" || true)"
+test "$before" = "$(readlink "$link")" || { echo "a command reinstalled the project" >&2; exit 1; }
+test ! -e "$root/p1/.pnpm-store" || { echo "a command fetched into the project's own store" >&2; exit 1; }
+report "10, after the commands of project 1"
 
 echo "== the way back: the project's own store installs over the links of the view, as an older image does"
 as_project 1 "pnpm install --frozen-lockfile --ignore-scripts --store-dir '$root/p1/.pnpm-store' >/dev/null"
