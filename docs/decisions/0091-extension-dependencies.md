@@ -74,6 +74,11 @@ to what; problems and warnings. The console, the MCP, the merge check and `exten
   developer names, who commits them (owner, 24 December).
 - **Removal** refuses an extension that another needs, naming it, and offers to remove them together,
   those that need first (`removalSet`). A giver can go when another extension gives the same capability.
+  An extension may say what its removal closes or stops, `removal: { title, text }` in its manifest
+  (words as for screens: a text, a key of its `locales/` files, or `{ en, fr }`). The tool reads the
+  sentences once at install, in each language of the console, into the lock (`sayIn`; the locale
+  files are not kept), and the removal preview returns them as `notices` for the amber block of the
+  dialog (mockup 9a). The list of closed rights of that mockup is data of the extension, left for later.
   Tables and rows stay, as for any removal. What an extension was brought for is never removed on
   the side: it may hold data.
 - **Update** is judged with the lock it would leave: a version that no longer gives what another
