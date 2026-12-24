@@ -1299,6 +1299,10 @@ describe("adding a module to a project", () => {
               name: "Basic Auth",
               title: { en: "Sign-ins stop", fr: "Les connexions s'arrêtent" },
               text: { en: "Nobody can sign in.", fr: "Plus personne ne peut se connecter." },
+              list: {
+                columns: [{ en: "Table" }, { en: "Effect" }],
+                rows: [["clients", { en: "closed", fr: "fermé" }]],
+              },
             },
           ],
         });
@@ -1322,6 +1326,8 @@ describe("adding a module to a project", () => {
     // What the extension says of its own removal, in the language of the console.
     await expect.element(dialog.getByText("Les connexions s'arrêtent")).toBeVisible();
     await expect.element(dialog.getByText("Plus personne ne peut se connecter.")).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: "clients" })).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: "fermé" })).toBeVisible();
 
     await dialog
       .getByRole("checkbox", { name: "Supprimer aussi ses tables et leurs lignes" })

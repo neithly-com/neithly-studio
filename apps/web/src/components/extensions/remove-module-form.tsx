@@ -118,6 +118,42 @@ export function RemoveModuleForm({
                 {notice.text[i18n.language] ?? notice.text.en ?? ""}
               </Consequence>
             ))}
+            {shown.notices.map(
+              (notice) =>
+                notice.list !== undefined &&
+                notice.list.rows.length > 0 && (
+                  <div key={`${notice.key}-list`} className="overflow-hidden rounded-lg border">
+                    <table
+                      className="w-full text-sm"
+                      aria-label={notice.title[i18n.language] ?? notice.title.en ?? notice.name}
+                    >
+                      <thead className="sr-only">
+                        <tr>
+                          {notice.list.columns.map((title, index) => (
+                            <th key={index}>{title[i18n.language] ?? title.en ?? ""}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {notice.list.rows.map((row, line) => (
+                          <tr key={line} className="border-b last:border-b-0">
+                            {row.map((cell, index) => (
+                              <td
+                                key={index}
+                                className={index === 0 ? "px-3 py-1.5 font-mono" : "px-3 py-1.5"}
+                              >
+                                {typeof cell === "string"
+                                  ? cell
+                                  : (cell[i18n.language] ?? cell.en ?? "")}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ),
+            )}
             <Consequence tone="lost" title={t("remove.leaves")}>
               {[
                 t("remove.files", { count: removed, branch }),

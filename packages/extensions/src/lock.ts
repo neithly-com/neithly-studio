@@ -51,7 +51,35 @@ const lockedRelations = {
    * `locales/` files are not kept): the console shows its own language, else English.
    */
   removal: z
-    .object({ title: z.record(z.string(), z.string()), text: z.record(z.string(), z.string()) })
+    .object({
+      title: z.record(z.string(), z.string()),
+      text: z.record(z.string(), z.string()),
+      /** The table of what closes: where to read it, its titles read in each language. */
+      list: z
+        .object({
+          document: z.string(),
+          path: z.string(),
+          when: z.array(z.object({ path: z.string(), equals: z.union([z.boolean(), z.string()]) })),
+          columns: z
+            .array(
+              z.union([
+                z.object({
+                  title: z.record(z.string(), z.string()),
+                  capture: z.union([z.number(), z.literal("value")]),
+                  lookup: z
+                    .object({ path: z.string(), match: z.string(), show: z.string() })
+                    .optional(),
+                }),
+                z.object({
+                  title: z.record(z.string(), z.string()),
+                  text: z.record(z.string(), z.string()),
+                }),
+              ]),
+            )
+            .min(1),
+        })
+        .optional(),
+    })
     .optional(),
 };
 

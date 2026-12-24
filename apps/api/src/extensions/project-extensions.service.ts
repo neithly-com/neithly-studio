@@ -30,6 +30,7 @@ import {
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { closedRows } from "@repo/extensions/removal-list";
 import {
   ExtensionStore,
   type InstalledExtension,
@@ -358,10 +359,12 @@ export class ProjectExtensionsService {
       tables: result.tables,
       problems: result.problems,
       warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
-      notices: removes.flatMap((key) => {
-        const removal = lock.extensions[key]?.removal;
-        return removal ? [{ key, name: this.nameOf(key), ...removal }] : [];
-      }),
+      notices: await Promise.all(
+        removes.flatMap((key) => {
+          const removal = lock.extensions[key]?.removal;
+          return removal ? [this.notice(projectId, body.branch, key, removal)] : [];
+        }),
+      ),
     };
   }
 
@@ -983,6 +986,33 @@ export class ProjectExtensionsService {
   private async existingOf(projectId: string, branch: string, paths: string[]) {
     const { files } = await this.executor.status(projectId, { branch, paths });
     return new Set(files.filter((file) => file.sha !== null).map((file) => file.path));
+  }
+
+  /** What an extension says of its removal, with the table it reads from its own document. */
+  private async notice(
+    projectId: string,
+    branch: string,
+    key: string,
+    removal: NonNullable<LockedExtension["removal"]>,
+  ) {
+    const { list, ...said } = removal;
+    const source =
+      list === undefined
+        ? undefined
+        : await this.read(projectId, branch, `packages/${key}/data/${list.document}`);
+    return {
+      key,
+      name: this.nameOf(key),
+      ...said,
+      ...(list !== undefined && source !== undefined
+        ? {
+            list: {
+              columns: list.columns.map((column) => column.title),
+              rows: closedRows(list, source),
+            },
+          }
+        : {}),
+    };
   }
 
   private async lockOf(projectId: string, branch: string) {

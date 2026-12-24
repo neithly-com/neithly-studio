@@ -744,6 +744,33 @@ describe("the removal message of an extension (ADR 0091)", () => {
     });
   });
 
+  it("copies the table of what closes, its titles read in each language", () => {
+    const removal = lockedRemoval({
+      ...base,
+      removal: {
+        title: "Rights close",
+        text: "Nothing opens.",
+        list: {
+          document: "permissions.json",
+          path: "rules.*.*.*",
+          when: [{ path: "$", equals: "granted" }],
+          columns: [
+            { title: { en: "Table", fr: "Table" }, capture: 1 },
+            { title: "Effect", text: "closed" },
+          ],
+        },
+      },
+    });
+    expect(removal?.list).toMatchObject({
+      document: "permissions.json",
+      path: "rules.*.*.*",
+      columns: [
+        { title: { en: "Table", fr: "Table" }, capture: 1 },
+        { title: { en: "Effect", fr: "Effect" }, text: { en: "closed", fr: "closed" } },
+      ],
+    });
+  });
+
   it("writes nothing when the extension says none", () => {
     expect(lockedRemoval(base)).toBeUndefined();
   });

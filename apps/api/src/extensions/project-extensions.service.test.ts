@@ -657,6 +657,23 @@ describe("removing a module from a project", () => {
         text: { en: "Nothing says hello.", fr: "Plus rien ne dit bonjour." },
       },
     ]);
+    // The table of what closes is read from its document on the branch.
+    const listed = readLock(project[LOCK_FILE]);
+    listed.extensions["alice--hello"]!.removal!.list = {
+      document: "rules.json",
+      path: "rules.*",
+      when: [{ path: "$", equals: "granted" }],
+      columns: [{ title: { en: "Table" }, capture: 1 }],
+    };
+    const withDocument = {
+      ...project,
+      [LOCK_FILE]: `${JSON.stringify(listed, null, 2)}\n`,
+      "packages/alice--hello/data/rules.json": JSON.stringify({
+        rules: { clients: "granted", orders: "denied" },
+      }),
+    };
+    const table = await service(withDocument).extensions.previewRemoval("p", "alice--hello", body);
+    expect(table.notices[0]!.list).toEqual({ columns: [{ en: "Table" }], rows: [["clients"]] });
     const silent = await service(await withHello()).extensions.previewRemoval(
       "p",
       "alice--hello",

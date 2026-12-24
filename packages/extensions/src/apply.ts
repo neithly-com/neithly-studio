@@ -1040,5 +1040,23 @@ function removalOf(
         return said === "" ? [] : [[language, said] as const];
       }),
     );
-  return { removal: { title: say(extension.removal.title), text: say(extension.removal.text) } };
+  const list = extension.removal.list;
+  return {
+    removal: {
+      title: say(extension.removal.title),
+      text: say(extension.removal.text),
+      ...(list
+        ? {
+            list: {
+              ...list,
+              columns: list.columns.map((column) =>
+                "text" in column
+                  ? { title: say(column.title), text: say(column.text) }
+                  : { ...column, title: say(column.title) },
+              ),
+            },
+          }
+        : {}),
+    },
+  };
 }
