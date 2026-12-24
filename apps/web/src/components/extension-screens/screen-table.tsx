@@ -1,15 +1,19 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   DocumentField,
   documentQuery,
+  fill,
   RowExtension,
   type Where,
 } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { Input } from "#src/components/ui/input";
 import { filling, readAt } from "#src/lib/extension-screens";
+import { cn } from "#src/lib/utils";
 
 type TableComponent = Extract<ExtensionScreenComponent, { type: "table" }>;
 type ColumnComponent = Extract<ExtensionScreenComponent, { type: "column" }>;
@@ -29,6 +33,15 @@ interface Drawn {
 const readerOf = (from: Where, extension: string | undefined): Where =>
   extension === undefined ? from : { ...from, extension };
 
+/** The tint of a step of a heat map: a surface and a border, read in light and dark. */
+const HEAT = {
+  neutral: "border-border bg-muted",
+  info: "border-status-running/40 bg-status-running/25",
+  success: "border-status-completed/40 bg-status-completed/30",
+  warning: "border-status-waiting/40 bg-status-waiting/30",
+  danger: "border-status-failed/40 bg-status-failed/30",
+} as const;
+
 /** A key that may stand in a path of a document: letters, digits, `_` and `-`. */
 const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
 
@@ -39,7 +52,8 @@ const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
  * of the extension that brought its column.
  */
 export function TableView({ component, where }: { component: TableComponent; where: Where }) {
-  const { i18n } = useTranslation("screens");
+  const { i18n, t } = useTranslation("screens");
+  const [search, setSearch] = useState("");
   const say = (words: Parameters<typeof sayIn>[1], from = where) =>
     sayIn(i18n.language, words, from.messages);
 
@@ -70,6 +84,12 @@ export function TableView({ component, where }: { component: TableComponent; whe
         ? [{ from: readerOf(from, column.each.extension), file: column.each.document }]
         : [],
     ),
+    // A heat map reads the documents of its cells itself, to value each one.
+    ...(component.heat
+      ? sources.flatMap(({ column, from }) =>
+          column.cells.map((cell) => ({ from, file: cell.document })),
+        )
+      : []),
     ...("document" in component.rows
       ? [{ from: readerOf(where, component.rows.extension), file: component.rows.document }]
       : []),
@@ -103,7 +123,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
     enabled: "tool" in component.rows,
   });
 
-  const rows: { key: string; title: string }[] =
+  const allRows: { key: string; title: string }[] =
     "tool" in component.rows
       ? (index.data?.elements ?? [])
           .flatMap((element) =>
@@ -120,6 +140,26 @@ export function TableView({ component, where }: { component: TableComponent; whe
             return typeof key === "string" && typeof title === "string" ? [{ key, title }] : [];
           });
         })();
+
+  const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const rows = allRows.filter((row) => folded(row.title).includes(folded(search.trim())));
+
+  /** The strongest weight among the options a cell's fields have chosen: what a heat map shows. */
+  const weightOf = (row: string, column: Drawn) => {
+    let strongest: number | undefined;
+    for (const cell of column.cells) {
+      const value = readAt(
+        valueOf(column.where, cell.document),
+        fill(cell.path, { row, column: column.key, field: cell.key }),
+      );
+      const weight = (cell.options ?? []).find((each) => each.value === value)?.weight;
+      if (weight !== undefined && (strongest === undefined || weight > strongest))
+        strongest = weight;
+    }
+    return strongest ?? 0;
+  };
+  const stepOf = (weight: number) =>
+    component.heat?.scale.find((step) => weight <= step.max) ?? component.heat?.scale.at(-1);
 
   const columns: Drawn[] = sources.flatMap(({ column, from }) => {
     if (column.each) {
@@ -157,7 +197,6 @@ export function TableView({ component, where }: { component: TableComponent; whe
       : [];
   });
 
-  const { t } = useTranslation("screens");
   return (
     <div className="flex flex-col gap-2">
       {[...new Set(unshared)].map((extension) => (
@@ -169,6 +208,16 @@ export function TableView({ component, where }: { component: TableComponent; whe
           {t("table.notShared", { extension })}
         </div>
       ))}
+      {component.search && (
+        <Input
+          className="w-64"
+          type="search"
+          aria-label={t("table.search")}
+          placeholder={t("table.search")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      )}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -197,25 +246,41 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 </th>
                 {columns.map((column) => (
                   <td key={`${column.where.extension}/${column.key}`} className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      {column.extend && SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key) && (
-                        <RowExtension
-                          at={column.extend}
-                          where={column.where}
-                          vars={{ row: row.key, column: column.key }}
-                        />
-                      )}
-                      {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
-                        ? column.cells.map((cell) => (
-                            <DocumentField
-                              key={`${cell.key ?? ""}${cell.path}`}
-                              where={column.where}
-                              component={cell}
-                              vars={{ row: row.key, column: column.key }}
-                            />
-                          ))
-                        : null}
-                    </div>
+                    {component.heat ? (
+                      (() => {
+                        const step = stepOf(weightOf(row.key, column));
+                        return (
+                          <span
+                            role="img"
+                            aria-label={`${row.title}, ${column.title}: ${step ? say(step.label) : ""}`}
+                            className={cn(
+                              "block h-6 w-10 rounded-sm border",
+                              HEAT[step?.tone ?? "neutral"],
+                            )}
+                          />
+                        );
+                      })()
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        {column.extend && SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key) && (
+                          <RowExtension
+                            at={column.extend}
+                            where={column.where}
+                            vars={{ row: row.key, column: column.key }}
+                          />
+                        )}
+                        {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
+                          ? column.cells.map((cell) => (
+                              <DocumentField
+                                key={`${cell.key ?? ""}${cell.path}`}
+                                where={column.where}
+                                component={cell}
+                                vars={{ row: row.key, column: column.key }}
+                              />
+                            ))
+                          : null}
+                      </div>
+                    )}
                   </td>
                 ))}
               </tr>
@@ -223,6 +288,17 @@ export function TableView({ component, where }: { component: TableComponent; whe
           </tbody>
         </table>
       </div>
+      {component.heat && (
+        <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+          {component.heat.scale.map((step, at) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <li key={at} className="flex items-center gap-1.5">
+              <span className={cn("size-3 rounded-sm border", HEAT[step.tone])} />
+              {say(step.label)}
+            </li>
+          ))}
+        </ul>
+      )}
       {component.legend && (
         <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
           {component.legend.map((each, at) => (

@@ -286,6 +286,11 @@
                   "value": {
                     "type": "string"
                   },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
                   "label": {
                     "anyOf": [
                       {
@@ -622,6 +627,11 @@
                         "value": {
                           "type": "string"
                         },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
                         "label": {
                           "anyOf": [
                             {
@@ -851,6 +861,11 @@
                   "value": {
                     "type": "string"
                   },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
                   "label": {
                     "anyOf": [
                       {
@@ -1033,6 +1048,71 @@
                   }
                 }
               ]
+            },
+            "search": {
+              "default": false,
+              "type": "boolean"
+            },
+            "heat": {
+              "type": "object",
+              "properties": {
+                "scale": {
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "max": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "tone": {
+                        "type": "string",
+                        "enum": ["neutral", "info", "success", "warning", "danger"]
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "maxLength": 100,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                              }
+                            },
+                            "required": ["key"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "pattern": "^[a-z]{2}$"
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["max", "tone", "label"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["scale"],
+              "additionalProperties": false
             },
             "columns": {
               "minItems": 1,
@@ -1250,6 +1330,11 @@
                                   },
                                   "value": {
                                     "type": "string"
+                                  },
+                                  "weight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
                                   },
                                   "label": {
                                     "anyOf": [
@@ -1471,7 +1556,7 @@
               }
             }
           },
-          "required": ["type", "rows", "columns"],
+          "required": ["type", "rows", "search", "columns"],
           "additionalProperties": false
         },
         {
@@ -1701,6 +1786,11 @@
                         },
                         "value": {
                           "type": "string"
+                        },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
                         },
                         "label": {
                           "anyOf": [
@@ -2659,6 +2749,11 @@
                         },
                         "value": {
                           "type": "string"
+                        },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
                         },
                         "label": {
                           "anyOf": [

@@ -23,7 +23,8 @@
     "remove": "Retirer"
   },
   "table": {
-    "notShared": "Les colonnes viennent de {{extension}}, qui n'est pas installée ou ne les partage pas."
+    "notShared": "Les colonnes viennent de {{extension}}, qui n'est pas installée ou ne les partage pas.",
+    "search": "Chercher dans les lignes"
   },
   "tree": {
     "menu": "Menu de {{name}}",

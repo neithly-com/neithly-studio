@@ -526,3 +526,46 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     );
   });
 });
+
+describe("a heat map and a search on a table", () => {
+  it("reads a scale, a weight on an option and a search", () => {
+    const table = {
+      type: "table",
+      rows: { tool: "tables" },
+      search: true,
+      heat: {
+        scale: [
+          { max: 0, tone: "neutral", label: { key: "none" } },
+          { max: 100, tone: "success", label: { key: "all" } },
+        ],
+      },
+      columns: [
+        {
+          type: "column",
+          key: "a",
+          cells: [
+            {
+              type: "field",
+              document: "p.json",
+              path: "r.{row}.{column}",
+              label: { key: "f" },
+              control: "choice",
+              options: [{ value: "x", label: { key: "x" }, weight: 100 }],
+            },
+          ],
+        },
+      ],
+    };
+    const files = {
+      "a.screen.json": JSON.stringify({ ...valid, body: [table] }),
+      "locales/en.json": "{}",
+    };
+    expect(readScreens(files).problems).toEqual([]);
+    const said = screenProblems(files).join("\n");
+    for (const key of ["none", "all"]) expect(said).toContain(`"${key}"`);
+    const bad = { ...table, heat: { scale: [{ max: 500, tone: "success", label: "x" }] } };
+    expect(
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [bad] }) }).problems.length,
+    ).toBeGreaterThan(0);
+  });
+});

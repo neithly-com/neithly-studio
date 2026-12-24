@@ -89,6 +89,10 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - `when: { "extension": "profiles" }` on a component, a field or an option shows it only where that
   extension (its folder) is installed. A value already saved that is no longer offered is still
   shown on its cell, with "no longer offered".
+- `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
+  "tone", "label" }] }` draws each cell as one tinted block instead of its fields: the strongest
+  `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
+  and the scale is the legend.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.

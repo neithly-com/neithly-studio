@@ -264,7 +264,7 @@ const ICONS = { eye: Eye, plus: Plus, pencil: Pencil, trash: Trash2, check: Chec
 const TONE_CLASS = {
   neutral: "border-border text-muted-foreground",
   info: "border-status-running/50 bg-status-running/10 text-status-running",
-  success: "border-status-success/50 bg-status-success/10 text-status-success",
+  success: "border-status-completed/50 bg-status-completed/10 text-status-completed",
   warning: "border-status-waiting/50 bg-status-waiting/10 text-status-waiting",
   danger: "border-status-failed/50 bg-status-failed/10 text-status-failed",
 } as const;

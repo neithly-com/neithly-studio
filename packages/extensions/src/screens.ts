@@ -213,6 +213,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     }
     if (component.type === "table") {
       take(component.rowTitle);
+      for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
       keysOf(
         component.columns.filter((one): one is ColumnComponent => one.type === "column"),
@@ -265,6 +266,8 @@ export const FIELD_ICONS = ["eye", "plus", "pencil", "trash", "check", "circle"]
 const option = z.object({
   when,
   value: z.string(),
+  /** How strong this option is, for the cells of a heat map: the strongest one of a cell counts. */
+  weight: z.int().min(0).max(100).optional(),
   label: text,
   /** How the icon of a `choice` looks when this option is the value. */
   tone: tone().optional(),
@@ -382,6 +385,20 @@ const component: z.ZodType<Component> = z.lazy(() =>
         }),
       ]),
       rowTitle: text.optional(),
+      /** A search over the titles of the rows. */
+      search: z.boolean().default(false),
+      /**
+       * A heat map: each cell is one tinted block, by the strongest `weight` among the options its
+       * fields have chosen; the first step of `scale` whose `max` is not below it gives the tone.
+       */
+      heat: z
+        .object({
+          scale: z
+            .array(z.object({ max: z.int().min(0).max(100), tone: tone(), label: text }))
+            .min(1)
+            .max(6),
+        })
+        .optional(),
       columns: z
         .array(
           z.union([
@@ -553,6 +570,8 @@ export type Component =
             title: string;
           };
       rowTitle?: Words | undefined;
+      search: boolean;
+      heat?: { scale: { max: number; tone: Tone; label: Words }[] } | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
     }

@@ -156,7 +156,7 @@ function Part({
 const TONES = {
   neutral: "text-muted-foreground",
   info: "border-status-running/40 text-status-running",
-  success: "border-status-success/40 text-status-success",
+  success: "border-status-completed/40 text-status-completed",
   warning: "border-status-waiting/40 text-status-waiting",
   danger: "border-status-failed/40 text-status-failed",
 } as const;

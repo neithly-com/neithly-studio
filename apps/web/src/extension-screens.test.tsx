@@ -149,6 +149,52 @@ const screens = {
       extension: "hello",
       screen: {
         ui: 1,
+        id: "heat",
+        title: "Heat",
+        at: "ui.project-page@1",
+        rank: 90,
+        body: [
+          {
+            type: "table",
+            rows: { tool: "tables" },
+            search: true,
+            heat: {
+              scale: [
+                { max: 0, tone: "neutral", label: "Nothing" },
+                { max: 50, tone: "warning", label: "Some" },
+                { max: 100, tone: "success", label: "All" },
+              ],
+            },
+            columns: [
+              {
+                type: "column",
+                key: "manager",
+                title: "Manager",
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}.{field}",
+                    key: "read",
+                    label: "Read",
+                    control: "choice",
+                    options: [
+                      { value: "none", label: "No rule", weight: 0 },
+                      { value: "allow", label: "Allowed", weight: 50 },
+                      { value: "all", label: "Everything", weight: 100 },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
         id: "tabs",
         title: "Tabs",
         at: "ui.project-page@1",
@@ -561,6 +607,38 @@ describe("the screens of extensions", () => {
     expect(kept.tree.map((row: { id: string }) => row.id)).toEqual(["admin", "manager", "user"]);
     expect(kept.tree.find((row: { id: string }) => row.id === "manager").parent).toBeUndefined();
     expect(kept.rules.clients).toEqual({ manager: { read: "allow" } });
+  });
+
+  it("draws a heat map by the strongest weight, and searches the rows", async () => {
+    document = JSON.stringify({
+      rules: { clients: { manager: { read: "all" } }, orders: { manager: { read: "allow" } } },
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: ["orders", "clients"].map((name) => ({
+            kind: "table",
+            path: `packages/db/src/tables/${name}.table.ts`,
+            at: { line: 1, column: 1 },
+            declaredAs: name,
+            name,
+            columns: [],
+          })),
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/heat?branch=main");
+    await expect.element(screen.getByRole("img", { name: "clients, Manager: All" })).toBeVisible();
+    await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-heat.png" });
+    await screen.getByRole("searchbox").fill("ord");
+    expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
+    await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
   });
 
   it("draws tabs, opens a dialog with a button and picks several among another list", async () => {
