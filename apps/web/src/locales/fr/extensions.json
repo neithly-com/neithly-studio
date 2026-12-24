@@ -355,7 +355,13 @@
     "stale_one": "Aucune version depuis {{count}} mois",
     "stale_many": "Aucune version depuis {{count}} mois",
     "stale_other": "Aucune version depuis {{count}} mois",
-    "incompatible": "Aucune version ne convient à cet outil"
+    "incompatible": "Aucune version ne convient à cet outil",
+    "neededByTitle_one": "Une extension de ce projet en a besoin",
+    "neededByTitle_many": "{{count}} extensions de ce projet en ont besoin",
+    "neededByTitle_other": "{{count}} extensions de ce projet en ont besoin",
+    "neededBy_one": "{{names}} a besoin de {{name}} : retirer {{name}} la bloquerait. Retirez-la d'abord, ou remplacez {{name}}.",
+    "neededBy_many": "{{names}} ont besoin de {{name}} : retirer {{name}} les bloquerait. Retirez-les d'abord, ou remplacez {{name}}.",
+    "neededBy_other": "{{names}} ont besoin de {{name}} : retirer {{name}} les bloquerait. Retirez-les d'abord, ou remplacez {{name}}."
   },
   "dependencies": {
     "why": "Pourquoi est-elle là ?",

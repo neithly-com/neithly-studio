@@ -1,9 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Hourglass, TriangleAlert } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useListMarketplace } from "#src/api/generated/api";
+import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
-import { monthsSince, type MarketplaceItem } from "#src/components/extensions/listing";
+import { useProjectNeeds } from "#src/components/extensions/dependency-set";
+import {
+  isUnmaintained,
+  monthsSince,
+  type MarketplaceItem,
+} from "#src/components/extensions/listing";
 import { Button } from "#src/components/ui/button";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { extensionLink } from "#src/lib/links";
@@ -127,6 +135,55 @@ export function MaintenanceNotice({
           </div>
         )}
       </div>
+    </Consequence>
+  );
+}
+
+/** The listings of the marketplace by id (lowercase), once read: nothing while it is not. */
+function useListedById() {
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  return useMemo(
+    () => new Map(marketplace.data?.extensions.map((item) => [item.id.toLowerCase(), item])),
+    [marketplace.data],
+  );
+}
+
+/** The amber word after the name of an extension in a list (what it needs, what is added) when it is not maintained. */
+export function UnmaintainedMark({ id }: { id: string | undefined }) {
+  const { t } = useTranslation("extensions");
+  const listed = useListedById().get(id?.toLowerCase() ?? "");
+  if (!isUnmaintained(listed)) return null;
+  return (
+    <span className="ml-1.5 inline-flex items-center gap-1 text-xs font-medium text-status-waiting">
+      <TriangleAlert aria-hidden className="size-3" />
+      {t("maintenance.chip")}
+    </span>
+  );
+}
+
+/**
+ * Under the notice of an unmaintained extension of the project: the extensions that need it, and
+ * what removing it would do to them. Nothing when none does.
+ */
+export function NeededByNote({
+  extension,
+  listed,
+  project,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: MarketplaceItem | undefined;
+  project: Project | undefined;
+}) {
+  const { t } = useTranslation("extensions");
+  const { neededBy } = useProjectNeeds(extension, listed, project);
+  if (listed === undefined || listed.maintenance === null || neededBy.length === 0) return null;
+  return (
+    <Consequence tone="note" title={t("maintenance.neededByTitle", { count: neededBy.length })}>
+      {t("maintenance.neededBy", {
+        count: neededBy.length,
+        names: neededBy.map((other) => other.id).join(", "),
+        name: listed.name,
+      })}
     </Consequence>
   );
 }

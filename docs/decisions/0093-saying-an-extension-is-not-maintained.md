@@ -35,8 +35,10 @@ statement from what a machine can only guess (no release for a long time).
 
 ## Consequences
 
-- Extensions that depend on an unmaintained one: the notice in the plan preview waits for the
-  dependencies of 0091 to be built.
+- Dependencies (0091): the page of an unmaintained extension says which extensions of the project
+  need it and that removing it would block them; an extension needing an unmaintained one shows the
+  amber mark beside it in the Dependencies tab and in the set an add would write. Nothing blocks
+  an add, an update or a removal more than 0091 already does.
 - Registry and tool must be updated together to show it; an older tool ignores the fields.
 
 ```mermaid

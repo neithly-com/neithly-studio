@@ -361,6 +361,33 @@ describe("the extensions page", () => {
       await expect.element(screen.getByRole("link", { name: "Basic Auth" })).toBeVisible();
     });
 
+    it("marks, on the Dependencies tab, an extension it needs that is not maintained", async () => {
+      worker.use(
+        http.get("*/marketplace", () =>
+          HttpResponse.json({
+            ...market,
+            extensions: [
+              ...market.extensions,
+              {
+                ...market.extensions[0]!,
+                id: "neithly-com/permissions",
+                key: "neithly-com--permissions",
+                name: "Permissions",
+                maintenance: said,
+                path: "modules/permissions",
+              },
+            ],
+          }),
+        ),
+      );
+      const screen = await renderApp(
+        "/extensions/neithly-com--basic-auth?view=discover&tab=dependencies",
+      );
+      await expect.element(screen.getByText("neithly-com/permissions ^1.0.0")).toBeVisible();
+      const needed = screen.getByText("neithly-com/permissions ^1.0.0").element().closest("li")!;
+      await expect.poll(() => needed.textContent).toContain("Non maintenue");
+    });
+
     it("is only hinted at by a year without release: the card stays as it is", async () => {
       withFastapiUnmaintained({
         maintenance: null,
@@ -756,6 +783,47 @@ describe("adding a module to a project", () => {
     problems: [],
     warnings: [],
   };
+
+  it("says, on the page of an unmaintained extension, which extension of the project needs it", async () => {
+    worker.use(
+      http.get("*/marketplace", () =>
+        HttpResponse.json({
+          ...market,
+          extensions: [
+            market.extensions[0]!,
+            {
+              ...market.extensions[1]!,
+              maintenance: { status: "unmaintained", by: "author" },
+            },
+          ],
+        }),
+      ),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "acme--admin-panel",
+              id: "acme/admin-panel",
+              version: "1.0.0",
+              apps: [],
+              settings: {},
+              tables: [],
+              routes: [],
+              providers: [],
+              overrides: {},
+              reason: "chosen",
+              provides: [],
+              requires: [{ extension: "fastapi" }],
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp("/extensions/fastapi?project=boutique");
+    await expect.element(screen.getByText(/acme\/admin-panel a besoin de FastAPI/)).toBeVisible();
+    await expect.element(screen.getByText(/la bloquerait/)).toBeVisible();
+  });
 
   it("is said where it is added, which stays possible and proposes the replacement first", async () => {
     worker.use(

@@ -27,6 +27,8 @@ Its author, or the registry when the author no longer answers, can say that an e
 - the same chip is on its card among the installed ones, and its page opens with a notice that says who said it and when, what they wrote, and how many applications of the project use it, with a button to the extension to use instead;
 - adding it to a project shows the notice first. **See** the other extension is the main button; **Add anyway** stays.
 
+If another extension of the project needs it, its page says which one, and that removing it would block that one: remove that one first, or replace it. An extension you add that needs an unmaintained one shows the amber mark next to it in the list of what is added, and in its **Dependencies** tab.
+
 Nothing is blocked or removed: an unmaintained extension keeps working, and the projects that use it do not change. It only gets no more fixes.
 
 A small dashed chip, **No release for 14 months** or **No version fits this tool**, is only a hint the tool sees by itself. It declares nothing and changes neither the order nor the notice. The state is read from the registry each time you open the page: if the registry does not answer, nothing is shown rather than guessed. Authors: see [Write your own](extensions.md#write-your-own).

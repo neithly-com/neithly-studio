@@ -27,6 +27,8 @@ Son auteur, ou le registre quand l'auteur ne répond plus, peut déclarer qu'une
 - la même puce est sur sa carte parmi les installées, et sa page s'ouvre sur un avis qui dit qui l'a déclaré et quand, ce qu'on a écrit, et combien d'applications du projet l'utilisent, avec un bouton vers l'extension à utiliser à la place ;
 - l'ajouter à un projet montre d'abord l'avis. **Voir** l'autre extension est le bouton principal ; **Ajouter quand même** reste possible.
 
+Si une autre extension du projet en a besoin, sa page dit laquelle, et que la retirer bloquerait celle-ci : retirez d'abord celle-ci, ou remplacez-la. Une extension que vous ajoutez et qui a besoin d'une extension non maintenue montre la marque ambre à côté d'elle dans la liste de ce qui est ajouté, et dans son onglet **Dépendances**.
+
 Rien n'est bloqué ni retiré : une extension non maintenue continue de fonctionner, et les projets qui l'utilisent ne changent pas. Elle ne reçoit simplement plus de correctif.
 
 Une petite puce en pointillé, **Aucune version depuis 14 mois** ou **Aucune version ne convient à cet outil**, est seulement un indice que l'outil voit par lui-même. Elle ne déclare rien et ne change ni l'ordre ni l'avis. L'état est lu dans le registre à chaque ouverture de la page : si le registre ne répond pas, rien n'est affiché plutôt que deviné. Auteurs : voir [Écrire la vôtre](extensions.md#écrire-la-vôtre).
