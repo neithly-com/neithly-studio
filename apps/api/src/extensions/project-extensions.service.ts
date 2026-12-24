@@ -344,9 +344,8 @@ export class ProjectExtensionsService {
     slug: string,
     body: RemoveProjectExtension,
   ): Promise<ExtensionRemoval> {
-    const lock = await this.lockOf(projectId, body.branch);
+    const { result, removes, lock } = await this.removal(projectId, slug, body);
     const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
-    const { result, removes } = await this.removal(projectId, slug, body, lock);
     const existing = await this.existingOf(
       projectId,
       body.branch,
@@ -527,23 +526,14 @@ export class ProjectExtensionsService {
       );
   }
 
-  private async removal(
-    projectId: string,
-    slug: string,
-    body: RemoveProjectExtension,
-    known?: Awaited<ReturnType<ProjectExtensionsService["lockOf"]>>,
-  ) {
-    const lock = known ?? (await this.lockOf(projectId, body.branch));
+  private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    // As the drafts have it: a module added and not committed yet counts.
+    const lock = await this.lockOf(projectId, body.branch, reader);
     const removes =
       body.withDependants && slug in lock.extensions ? removalSet(lock, slug) : [slug];
-    const shown = await this.drafts.shown(projectId, body.branch);
-    const project = await this.projectFiles(
-      projectId,
-      body.branch,
-      removes,
-      [],
-      async (path) => (await shown.read(path))?.content,
-    );
+    const project = await this.projectFiles(projectId, body.branch, removes, [], reader);
     const imported = await this.importedPackages(projectId, body.branch, removes, project);
     // The tables of the others that go with it are kept unless the person asked for them all.
     const result = planRemoveSet(
@@ -555,7 +545,7 @@ export class ProjectExtensionsService {
         imported,
       })),
     );
-    return { result, removes, shown };
+    return { result, removes, shown, lock };
   }
 
   /**
@@ -598,7 +588,9 @@ export class ProjectExtensionsService {
     const settings = planSettingsOf(extension, body.settings);
     const key = planKey(settings);
     const plan = this.planOf(installed, settings);
-    const lock = await this.lockOf(projectId, body.branch);
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const lock = await this.lockOf(projectId, body.branch, reader);
     const apps = await this.appsOf(projectId, body.apps);
     const { catalog, sources } = await this.catalog();
     const resolution = resolveInstall({
@@ -641,8 +633,6 @@ export class ProjectExtensionsService {
     }
 
     const slugs = inputs.map(({ step }) => step.key);
-    const shown = await this.drafts.shown(projectId, body.branch);
-    const reader = async (path: string) => (await shown.read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
     const installs: InstallInput[] = [];
     for (const { step, stored } of inputs) {

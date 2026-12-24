@@ -876,6 +876,27 @@ describe("another tab writing while a module is added or changed (#1709)", () =>
     });
   });
 
+  it("counts a module only a draft holds, before adding or removing another", async () => {
+    const added = service();
+    await added.extensions.add("p", "alice--needy", body);
+    const drafted = Object.fromEntries(
+      added.commits[0]!.changes.flatMap(({ path, content }) =>
+        content === null ? [] : [[path, content]],
+      ),
+    );
+
+    const { extensions } = service(PROJECT, { drafted });
+    await expect(extensions.add("p", "alice--rival", body)).rejects.toMatchObject({
+      response: { problem: "extension_not_added" },
+    });
+    const preview = await extensions.previewRemoval("p", "alice--hello", {
+      branch: "main",
+      deleteTables: false,
+      withDependants: false,
+    });
+    expect(preview.neededBy).toEqual([{ key: "alice--needy", name: "needy" }]);
+  });
+
   it("changes the routes of a module only a draft holds", async () => {
     const added = service();
     await added.extensions.add("p", "alice--hello", body);

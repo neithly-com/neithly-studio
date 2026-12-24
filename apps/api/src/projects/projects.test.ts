@@ -56,6 +56,7 @@ import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
@@ -7534,6 +7535,30 @@ describe("the drafts of a project", () => {
         ["apps/api/src/orders/notify.workflow.ts", "added"],
         ["apps/api/src/orders/orders.module.ts", "added"],
       ]);
+    });
+
+    it("keeps a draft saved since a change meant to give it up", async () => {
+      const { id, head } = await started();
+      const draft = { path: "notes.md", content: "# Un\n", base: head, baseSha: null };
+      const first = await save(id, draft).expect(200);
+      await save(id, { ...draft, content: "# Deux\n" }).expect(200);
+
+      await expect(
+        app.get(DraftsService).saveMany(id, {
+          branch: "main",
+          drafts: [],
+          remove: [{ path: draft.path, previous: (first.body as { updatedAt: string }).updatedAt }],
+        }),
+      ).rejects.toMatchObject({ problem: "draft_changed" });
+      expect(await listed(id)).toEqual([["notes.md", "added"]]);
+    });
+
+    it("says why an extension cannot be worked out, not that the server failed", async () => {
+      const { id } = await started();
+      await api()
+        .post(`/projects/${id}/extensions/alice--hello/removal/preview`)
+        .send({ branch: "nope", deleteTables: false, withDependants: false })
+        .expect(404);
     });
 
     it("saves a whole feature of more than three files at once", async () => {
