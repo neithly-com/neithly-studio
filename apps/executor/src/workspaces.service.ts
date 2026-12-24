@@ -1175,14 +1175,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     void this.locks.run(`${projectId}#work`, () =>
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
-        lock: async (live) => {
-          await this.useServerRegistry(work);
-          return this.install(projectId, work, live, [
+        lock: (live) =>
+          this.install(projectId, work, live, [
             "--lockfile-only",
             "--no-frozen-lockfile",
             "--ignore-scripts",
-          ]);
-        },
+          ]),
         commit: () =>
           this.commitWritten(projectId, job, work, input, {
             folder: LOCKFILE,

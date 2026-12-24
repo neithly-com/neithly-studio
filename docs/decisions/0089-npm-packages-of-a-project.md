@@ -50,7 +50,8 @@ a source that is not the registry.
   rewritten, in the scratch folder of the drafts (the file is removed first, so a link is never
   followed), keeping the settings that shape the resolution and dropping any registry, proxy,
   certificate or credential, then the line that names the server's address, so a registry or a
-  token written there for a scope is neither used nor sent; the lockfile job does the same; `.pnpmfile.cjs` is ignored, as it is
+  token written there for a scope is neither used nor sent; the installs of the project itself (the
+  editor's, the lockfile job) keep its own `.npmrc`: they run as its system user with `--ignore-scripts`, like any of its commands; `.pnpmfile.cjs` is ignored, as it is
   code. A package of a registry of its own is added by hand. What the registry answers is read
   within a limit as it arrives, and a redirect is followed only inside the registry's own host.
 - **Roles.** A reader sees the packages. A developer adds, updates and removes. An admin also
