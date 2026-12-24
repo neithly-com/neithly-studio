@@ -224,6 +224,7 @@ function PersonGone({
   const project = projects.data?.projects.find(
     (one) => one.id === where.projectId || one.slug === where.projectId,
   );
+  // Dev is where a simulation runs and the only environment whose rows an extension screen reads.
   const dev = project?.environments.find((environment) => environment.slug === "dev")?.id;
   const found = useListEnvironmentRows(
     project?.id ?? where.projectId,
