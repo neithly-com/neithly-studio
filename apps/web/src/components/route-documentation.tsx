@@ -30,7 +30,7 @@ function DescriptionCell({
       value={text}
       onChange={(event) => setText(event.target.value)}
       onBlur={() => text !== value && onSave(text)}
-      className="h-7"
+      className="h-7 min-w-40"
     />
   );
 }
@@ -188,6 +188,7 @@ export function RouteDocumentation({
                     <td className="py-1.5 pr-3">
                       <Select
                         aria-label={t("flows.doc.where")}
+                        className="w-28"
                         value={input.in}
                         onChange={(event) =>
                           setInput({ ...input, in: event.target.value as "query" | "path" })
