@@ -649,6 +649,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     const done = await store.clean(homes, 24 * 60 * 60_000);
     await this.dropOwnStores(homes);
+    if (done?.skipped) this.logger.warn(`The shared packages were not cleaned: ${done.skipped}`);
     if (done && done.packages > 0) {
       this.logger.log(`${done.packages} packages of the shared store removed, ${done.kept} kept`);
     }

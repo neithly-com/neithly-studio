@@ -1,5 +1,5 @@
 import type { Stats } from "node:fs";
-import { lstat, readdir, readlink } from "node:fs/promises";
+import { lstat, readdir, readlink, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 /**
@@ -56,9 +56,35 @@ export function packageFolder(links: string, path: string) {
   return join(links, ...parts.slice(0, 4));
 }
 
+/** What a folder of links holds: the package folders it reaches, and the links it cannot read. */
+interface Reach {
+  found: string[];
+  /** Links that point into the store, or through a project's view of it, to no package folder. */
+  odd: string[];
+}
+
+const VIEW = `${sep}.store-view${sep}v11${sep}links${sep}`;
+
+/**
+ * Where a link's target really is. A project's `node_modules` points through its view
+ * (`<project>/.store-view/v11/links/...`, itself a link to the store), so the target is resolved
+ * to its real path rather than compared by prefix. A target that no longer exists cannot be
+ * resolved: the part after the view's `links` is read as a path of the store.
+ */
+async function real(links: string, target: string) {
+  try {
+    return await realpath(target);
+  } catch (error) {
+    if (!absent(error)) throw error;
+    const at = target.indexOf(VIEW);
+    return at === -1 ? target : join(links, target.slice(at + VIEW.length));
+  }
+}
+
 /** The package folders a folder of links (a `node_modules`) points at. Never follows a link. */
-async function reached(links: string, modules: string) {
+async function reached(links: string, modules: string): Promise<Reach> {
   const found: string[] = [];
+  const odd: string[] = [];
   const look = async (folder: string, depth: number) => {
     for (const name of await names(folder)) {
       const path = join(folder, name);
@@ -66,15 +92,19 @@ async function reached(links: string, modules: string) {
       if (!info) continue;
       if (info.isSymbolicLink()) {
         const target = resolve(dirname(path), await readlink(path));
-        const found1 = packageFolder(links, target);
-        if (found1) found.push(found1);
+        const where = await real(links, target);
+        const package1 = packageFolder(links, where);
+        if (package1) found.push(package1);
+        else if (relative(links, where).split(sep)[0] !== ".." || target.includes(VIEW)) {
+          odd.push(path);
+        }
       } else if (info.isDirectory() && depth < 2 && (name.startsWith("@") || name === ".pnpm")) {
         await look(path, depth + 1);
       }
     }
   };
   await look(modules, 0);
-  return found;
+  return { found, odd };
 }
 
 /** The `node_modules` folders under a project's folder, without entering them. */
@@ -110,6 +140,8 @@ async function allPackages(links: string) {
 export interface Collected {
   packages: number;
   kept: number;
+  /** Why nothing was removed, when the cleaning stopped before removing anything. */
+  skipped?: string;
 }
 
 /**
@@ -123,7 +155,10 @@ export async function collect(
   graceMs: number,
   now = Date.now(),
 ): Promise<Collected> {
-  const links = join(store, "links");
+  const links = await realpath(join(store, "links")).catch((error: unknown) => {
+    if (absent(error)) return join(store, "links");
+    throw error;
+  });
   const live = new Set<string>();
   const queue: string[] = [];
   const take = (folders: string[]) => {
@@ -134,12 +169,35 @@ export async function collect(
       }
     }
   };
+  const odd: string[] = [];
+  let viewed = 0;
   for (const home of homes) {
-    for (const modules of await modulesUnder(home)) take(await reached(links, modules));
+    if (await status(join(home, ".store-view"))) viewed += 1;
+    for (const modules of await modulesUnder(home)) {
+      const reach = await reached(links, modules);
+      take(reach.found);
+      odd.push(...reach.odd);
+    }
+  }
+  // A link the cleaning cannot place is not proof that its package is unused: nothing is removed.
+  if (odd.length > 0) {
+    const skipped = `${odd.length} links into the store have a form the cleaning does not know, first: ${odd[0]}`;
+    return { packages: 0, kept: 0, skipped };
+  }
+  // Projects installed through the store, and not one link into it: the links were not read as
+  // they are written, and every package would look unused.
+  if (viewed > 0 && live.size === 0 && (await allPackages(links)).length > 0) {
+    const skipped = "no project links to the store, though some installed through it";
+    return { packages: 0, kept: 0, skipped };
   }
   // What a package depends on lives in its own `node_modules`, as links to the other folders.
   for (let folder = queue.pop(); folder !== undefined; folder = queue.pop()) {
-    take(await reached(links, join(folder, "node_modules")));
+    const reach = await reached(links, join(folder, "node_modules"));
+    if (reach.odd.length > 0) {
+      const skipped = `a package of the store links to a form the cleaning does not know: ${reach.odd[0]}`;
+      return { packages: 0, kept: 0, skipped };
+    }
+    take(reach.found);
   }
   const every = await allPackages(links);
   const gone: string[] = [];

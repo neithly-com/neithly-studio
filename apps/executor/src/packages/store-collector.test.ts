@@ -82,6 +82,71 @@ describe("the packages of the shared store that no project reaches", () => {
     await expect(stat(join(store, "links", "@", "orphan"))).rejects.toThrow("ENOENT");
   });
 
+  /** A project's view of the store, as the tool makes it: `.store-view/v11/links` links to the store. */
+  async function view(home: string) {
+    const folder = join(home, ".store-view", "v11");
+    await mkdir(folder, { recursive: true });
+    await symlink(join(store, "links"), join(folder, "links"));
+    return join(folder, "links");
+  }
+
+  it("keeps what a node_modules reaches through the view of its project", async () => {
+    store = join(root, "store-view");
+    const used = await pack("@", "used", "h1");
+    const dependency = await pack("@", "dependency", "h2");
+    const orphan = await pack("@", "orphan", "h3");
+    await link(join(used, "node_modules"), "dependency", dependency);
+    const home = join(root, "p-view");
+    const viewed = await view(home);
+    // The link goes through the view, not to the store, as pnpm writes it with the view as store.
+    const modules = join(home, "work", "main", "node_modules");
+    await mkdir(modules, { recursive: true });
+    await symlink(
+      relative(modules, join(viewed, "@", "used", "1.0.0", "h1", "node_modules", "used")),
+      join(modules, "used"),
+    );
+
+    const done = await collect(store, [home], host, DAY);
+
+    expect(done).toEqual({ packages: 1, kept: 2 });
+    expect(await stat(used).then(() => true)).toBe(true);
+    expect(await stat(dependency).then(() => true)).toBe(true);
+    await expect(stat(orphan)).rejects.toThrow("ENOENT");
+  });
+
+  it("removes nothing when a link through a view has a form it does not know", async () => {
+    store = join(root, "store-odd");
+    const orphan = await pack("@", "orphan", "h1");
+    const home = join(root, "p-odd");
+    const viewed = await view(home);
+    const modules = join(home, "work", "main", "node_modules");
+    await mkdir(modules, { recursive: true });
+    // Points at the view's own folder, not at a package.
+    await symlink(relative(modules, viewed), join(modules, "strange"));
+
+    const done = await collect(store, [home], host, DAY);
+
+    expect(done.packages).toBe(0);
+    expect(done.skipped).toContain("strange");
+    expect(await stat(orphan).then(() => true)).toBe(true);
+  });
+
+  it("removes nothing when projects installed through the store but none links to it", async () => {
+    store = join(root, "store-none");
+    const orphan = await pack("@", "orphan", "h1");
+    const home = join(root, "p-none");
+    await view(home);
+    await mkdir(join(home, "work", "main", "node_modules", "plain"), {
+      recursive: true,
+    });
+
+    const done = await collect(store, [home], host, DAY);
+
+    expect(done.packages).toBe(0);
+    expect(done.skipped).toBeDefined();
+    expect(await stat(orphan).then(() => true)).toBe(true);
+  });
+
   it("removes everything old when no project has a node_modules", async () => {
     store = join(root, "store-empty");
     await pack("@", "a", "h1");

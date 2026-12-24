@@ -81,7 +81,7 @@ ext4, in a container of the image's Node:
   which read the lockfiles: the folder of a package is named by a hash that pnpm computes, not
   by anything a lockfile says. The index is left alone: a package it lists whose files are gone is
   fetched again by the next fill (tried with pnpm 12.16). A read that fails for any reason but a
-  missing path stops the cleaning before it removes anything. A folder removed by mistake is
+  missing path stops the cleaning before it removes anything. The links of a project go through its view, so each is resolved to its real path before the package folder is read; a link of a form the cleaning does not know, or projects installed through the store with no link into it, stop the cleaning before it removes anything and are logged. A folder removed by mistake is
   repaired by the next install: its fill makes the folder again and the link step puts the links
   back (tried, also offline when the files are still there). Installs run together; the cleaning waits
   for them and holds the next ones back, so that it never removes what a fill has just reused.
