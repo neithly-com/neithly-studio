@@ -131,7 +131,18 @@
       "noNotes": "npm gives none for this version.",
       "brings_one": "Brings {{count}} dependency.",
       "brings_other": "Brings {{count}} dependencies."
-    }
+    },
+    "deps": {
+      "present": "Present",
+      "optional": "Optional",
+      "missing": "Missing",
+      "add": "Add",
+      "broughtNote": "npm installs these with the package: the project has nothing to do.",
+      "peerNote": "The project must provide these itself, next to the package. Without them, the package does not work.",
+      "optionalHeading": "Optional",
+      "optionalNote": "The package works without these; they add a feature when present."
+    },
+    "backTo": "Back to {{name}}"
   },
   "popular": {
     "heading": "Popular on npm",

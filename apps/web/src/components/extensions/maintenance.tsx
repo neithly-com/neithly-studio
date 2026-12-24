@@ -140,7 +140,7 @@ export function MaintenanceNotice({
 }
 
 /** The listings of the marketplace by id (lowercase), once read: nothing while it is not. */
-function useListedById() {
+export function useListedById() {
   const marketplace = useListMarketplace({ query: { retry: false } });
   return useMemo(
     () => new Map(marketplace.data?.extensions.map((item) => [item.id.toLowerCase(), item])),

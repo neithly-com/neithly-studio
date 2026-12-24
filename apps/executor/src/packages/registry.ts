@@ -53,6 +53,8 @@ export type PackageManifest = {
   types: "included" | "none";
   dependencies: Record<string, string>;
   peerDependencies: Record<string, string>;
+  /** The peer dependencies the package says it works without (`peerDependenciesMeta`). */
+  optionalPeers: string[];
   repository: string | null;
   homepage: string | null;
   maintainers: number;
@@ -288,6 +290,9 @@ export class Registry {
       types: found.types || found.typings || found.exports ? "included" : "none",
       dependencies: found.dependencies ?? {},
       peerDependencies: found.peerDependencies ?? {},
+      optionalPeers: Object.keys(found.peerDependencies ?? {}).filter(
+        (peer) => found.peerDependenciesMeta?.[peer]?.optional === true,
+      ),
       repository: urlOf(found.repository ?? document.repository),
       homepage: typeof found.homepage === "string" ? found.homepage : null,
       maintainers: document.maintainers?.length ?? 0,
@@ -321,6 +326,7 @@ type Version = {
   exports?: unknown;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean } | undefined>;
   repository?: unknown;
   homepage?: unknown;
 };
