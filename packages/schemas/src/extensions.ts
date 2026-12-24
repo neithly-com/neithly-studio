@@ -108,6 +108,12 @@ export const extensionItemSchema = z.object({
   /** The tools its applications need, downloaded on first need. */
   tools: z.array(z.object({ name: z.string(), version: z.string() })),
   uses: z.array(extensionUseSchema),
+  /**
+   * The icon and the banner its author gives, as the address that serves them; null when it has
+   * none, or when the file is not one the tool may show.
+   */
+  icon: z.string().nullable(),
+  banner: z.string().nullable(),
 });
 export type ExtensionItem = z.infer<typeof extensionItemSchema>;
 

@@ -16,6 +16,7 @@ import {
   toolAccepts,
   toolEngine,
 } from "@repo/extensions/extension";
+import { servableImage } from "@repo/extensions/images";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planSchema } from "@repo/extensions/plan";
 import {
@@ -106,6 +107,9 @@ async function linkUnder(folder: string): Promise<string | undefined> {
  * imported from a folder of a public GitHub repository at a commit, removed when no application
  * needs them. An import writes a folder into `EXTENSIONS_DIR`, which the executor reads too.
  */
+/** The two images an extension presents itself with. */
+export type ExtensionImage = "icon" | "banner";
+
 @Injectable()
 export class ExtensionsService {
   private readonly logger = new Logger(ExtensionsService.name);
@@ -232,7 +236,39 @@ export class ExtensionsService {
       model: installed.model !== undefined,
       tools: toolsOf(extension),
       uses,
+      icon: this.imageUrl(installed, "icon"),
+      banner: this.imageUrl(installed, "banner"),
     };
+  }
+
+  /** The address of an image the manifest names, versioned so a new release is read again. */
+  private imageUrl({ extension }: InstalledExtension, what: ExtensionImage) {
+    return extension[what] === undefined
+      ? null
+      : `/extensions/${extension.key}/images/${what}?v=${encodeURIComponent(extension.version)}`;
+  }
+
+  /**
+   * The icon or the banner of an installed extension: the bytes, and the type found in them. What
+   * the author wrote is not trusted: the file must be inside the extension's folder, of a format,
+   * a weight and a size the tool accepts, and a SVG must hold no script (`servableImage`).
+   */
+  async image(id: string, what: ExtensionImage) {
+    const installed = this.store.find(id);
+    const path = installed?.extension[what];
+    if (installed === undefined || path === undefined) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    const full = resolve(installed.folder, path);
+    if (relative(installed.folder, full).startsWith("..")) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    const data = await readFile(full).catch(() => undefined);
+    const found = data && servableImage(data, what);
+    if (data === undefined || found === undefined) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    return { data, type: found.type };
   }
 
   /**
