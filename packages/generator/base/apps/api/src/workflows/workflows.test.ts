@@ -130,7 +130,7 @@ class MineWorkflow implements WorkflowRun<{ word: string }, string, { id: string
   constructor(@Inject(Greeter) private readonly greeter: Greeter) {}
 
   async run(input: { word: string }, currentUser: { id: string }) {
-    // What the nodes of the extensions see of the person, beside the argument (ADR 0092).
+    // What the nodes of the extensions see of the person, beside the argument.
     calledBy.push(visibleCaller());
     return `${this.greeter.greet(currentUser.id)}: ${JSON.stringify(input)}`;
   }

@@ -201,7 +201,7 @@ export class Workflows {
 
 /**
  * The person of the route that started the run, kept for the extensions' nodes the steps call
- * (ADR 0092: « Give a role » acts as the person signed in, never as an input). Read-only for them,
+ * (« Give a role » acts as the person signed in, never as an input). Read-only for them,
  * under a symbol of the process so that a project with no extension needs none of their code. It
  * goes with this call alone, as the caller does: a run that is resumed later, or started by an event,
  * a schedule or `launch`, has none, and what asks for one refuses.
