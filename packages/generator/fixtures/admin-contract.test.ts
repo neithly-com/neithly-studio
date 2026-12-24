@@ -50,6 +50,7 @@ import {
   adminWorkflowEnabledSchema,
   adminWorkflowsSchema,
 } from "#src/admin/contract";
+import { SimulationRegistry } from "#src/admin/simulation/simulation";
 import { Caller, type CurrentUser, ForUser } from "#src/apps/user.guard";
 import { DB } from "#src/database";
 import { IDENTITY } from "#src/identity";
@@ -565,5 +566,14 @@ describe("the admin API, as the platform reads it", () => {
     );
     expect(cut).toEqual({ slug: "contract-probe", enabled: false });
     await send("put", "/admin/v1/workflows/contract-probe/enabled", { enabled: true }).expect(200);
+  });
+
+  // Last: a simulator stays registered for the rest of the file.
+  it("lists `simulate` once an extension registered a simulator, and not before (revision 28)", async () => {
+    const before = adminMetaSchema.parse((await get("/admin/v1/meta")).body);
+    expect(before.features).not.toContain("simulate");
+    app.get(SimulationRegistry).register("contract-probe", async () => ({ rows: [] }));
+    const after = adminMetaSchema.parse((await get("/admin/v1/meta")).body);
+    expect(after.features).toEqual([...before.features, "simulate"]);
   });
 });
