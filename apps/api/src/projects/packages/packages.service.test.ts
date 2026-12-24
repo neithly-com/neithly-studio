@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { BranchCommits } from "#src/projects/branches/branch-commits.service";
-import type { DevService } from "#src/projects/dev/dev.service";
+import type { DraftsService } from "#src/projects/branches/drafts.service";
 import { PackagesService } from "#src/projects/packages/packages.service";
 import { ExecutorError, type ExecutorClient } from "#src/projects/repository/executor-client";
 import { FakeExecutor } from "#src/projects/repository/executor.fixture";
@@ -10,39 +10,33 @@ import type { RepositoryService } from "#src/projects/repository/repository.serv
 // The packages of a project (ADR 0089, docs/test-plan: npm packages): who may change what, and
 // what the commit says.
 
-const ADA = { name: "Ada", email: "ada@example.com" };
-
 function setup({ protectedBranch = false } = {}) {
   const executor = new FakeExecutor();
-  const started: { message: string; author: typeof ADA }[] = [];
-  const startPackages = vi.fn(
-    async (
-      projectId: string,
-      body: Parameters<FakeExecutor["startPackages"]>[1],
-      message: string,
-      author: typeof ADA,
-    ) => {
-      started.push({ message, author });
-      return executor.startPackages(projectId, body);
+  const saved: { path: string; content: string }[][] = [];
+  const held: { path: string; content: string }[] = [];
+  const savePackageFiles = vi.fn(
+    async (_project: string, _branch: string, files: { path: string; content: string }[]) => {
+      saved.push(files);
+      return files.map((file) => ({ path: file.path })) as never[];
     },
   );
-  const repositories = {
-    existing: vi.fn(async () => ({})),
-    startPackages,
-  } as unknown as RepositoryService;
+  const drafts = {
+    packageDrafts: vi.fn(async () => held),
+    savePackageFiles,
+  } as unknown as DraftsService;
+  const repositories = { existing: vi.fn(async () => ({})) } as unknown as RepositoryService;
   const branchCommits = {
     refuseProtected: vi.fn(async () => {
       if (protectedBranch) throw new ExecutorError(409, "branch_protected", "protected");
     }),
   } as unknown as BranchCommits;
-  const dev = { inBackground: vi.fn(), redeploy: vi.fn() } as unknown as DevService;
   const service = new PackagesService(
     repositories,
     executor as unknown as ExecutorClient,
     branchCommits,
-    dev,
+    drafts,
   );
-  return { service, executor, started, startPackages };
+  return { service, executor, saved, held, savePackageFiles };
 }
 
 /** A project whose workspace has its branch main. */
@@ -59,49 +53,60 @@ const body = {
 };
 
 describe("PackagesService", () => {
-  it("signs the commit with the account and says what it does", async () => {
-    const { service, executor, started } = setup();
+  it("saves what the change writes as drafts, and commits nothing", async () => {
+    const { service, executor, saved } = setup();
     await withMain(executor);
 
-    const job = await service.change("p", body, ADA, { admin: false });
+    const result = await service.change("p", body, { admin: false });
 
-    expect(job).toMatchObject({ kind: "packages", branch: "main" });
-    expect(started).toEqual([{ message: "chore: add necord in apps/bot", author: ADA }]);
+    expect(result.installed).toBe(true);
+    expect(saved).toEqual([executor.packageFiles]);
     expect(executor.packageChanges).toMatchObject([{ projectId: "p", name: "necord" }]);
   });
 
-  it("names the root, and a removal, in the message of the commit", async () => {
-    const { service, executor, started } = setup();
+  it("works the change out over the drafts already held", async () => {
+    const { service, executor, held } = setup();
     await withMain(executor);
+    held.push({ path: "package.json", content: "{}" });
 
-    await service.change("p", { ...body, action: "remove", target: "." }, ADA, { admin: false });
+    await service.change("p", body, { admin: false });
 
-    expect(started[0]?.message).toBe("chore: remove necord from the project");
+    expect(executor.packageChanges[0]?.drafts).toEqual([{ path: "package.json", content: "{}" }]);
+  });
+
+  it("saves nothing when the change writes nothing", async () => {
+    const { service, executor, savePackageFiles } = setup();
+    await withMain(executor);
+    executor.packageFiles = [];
+
+    expect(await service.change("p", body, { admin: false })).toEqual({
+      drafts: [],
+      installed: true,
+    });
+    expect(savePackageFiles).not.toHaveBeenCalled();
   });
 
   it("lets an admin allow an install script", async () => {
     const { service, executor } = setup();
     await withMain(executor);
 
-    await service.change("p", { ...body, allowScripts: ["necord"] }, ADA, { admin: true });
+    await service.change("p", { ...body, allowScripts: ["necord"] }, { admin: true });
 
     expect(executor.packageChanges[0]?.allowScripts).toEqual(["necord"]);
   });
 
   it("refuses an install script allowed by someone who is not an admin, before any command", async () => {
-    const { service, startPackages } = setup();
+    const { service, executor } = setup();
     await expect(
-      service.change("p", { ...body, allowScripts: ["necord"] }, ADA, { admin: false }),
+      service.change("p", { ...body, allowScripts: ["necord"] }, { admin: false }),
     ).rejects.toMatchObject({ response: { problem: "admin_only_scripts" } });
-    expect(startPackages).not.toHaveBeenCalled();
+    expect(executor.packageChanges).toEqual([]);
   });
 
   it("refuses a protected branch", async () => {
-    const { service, startPackages } = setup({ protectedBranch: true });
-    await expect(service.change("p", body, ADA, { admin: true })).rejects.toBeInstanceOf(
-      ExecutorError,
-    );
-    expect(startPackages).not.toHaveBeenCalled();
+    const { service, executor } = setup({ protectedBranch: true });
+    await expect(service.change("p", body, { admin: true })).rejects.toBeInstanceOf(ExecutorError);
+    expect(executor.packageChanges).toEqual([]);
   });
 
   it("searches and reads the registry through the executor", async () => {

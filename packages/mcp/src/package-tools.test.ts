@@ -58,12 +58,13 @@ describe("the package tools (ADR 0089, docs/test-plan: npm packages)", () => {
     expect(tools.some((tool) => tool.name === "add_package")).toBe(false);
   });
 
-  it("changes a package in one commit, and has no way to allow a script", async () => {
+  it("changes a package as drafts, and has no way to allow a script", async () => {
     const { client, calls } = await connect(true);
     const { tools } = await client.listTools();
     const add = tools.find((tool) => tool.name === "add_package");
     expect(add?.annotations?.readOnlyHint).toBe(false);
     expect(add?.description).toContain("Developer or Admin");
+    expect(add?.description).toContain("commits nothing");
     expect(JSON.stringify(add?.inputSchema)).not.toContain("allowScripts");
 
     await client.callTool({

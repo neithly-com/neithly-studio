@@ -22,8 +22,8 @@ const README_LIMIT = 4000;
 
 /**
  * The tools that search and change the npm packages of a project (ADR 0089), with the checks of
- * the console: only packages of the registry of the installation, install scripts blocked, one
- * commit. Nothing here can allow an install script: that is an admin's choice, made in the console.
+ * the console: only packages of the registry of the installation, install scripts blocked,
+ * written as drafts and committed by the caller. Nothing here can allow an install script: that is an admin's choice, made in the console.
  */
 export function registerPackageTools(server: McpServer, api: Api, { writes }: { writes: boolean }) {
   server.registerTool(
@@ -66,7 +66,7 @@ export function registerPackageTools(server: McpServer, api: Api, { writes }: { 
     server.registerTool(
       `${action}_package`,
       {
-        description: `${description} It makes one commit on the branch (manifest, lockfile) and installs nothing: the install scripts of the package and of its dependencies stay blocked, and only an admin can allow one in the console. A protected branch is refused. Follow the job it returns with get_job. Needs the role Developer or Admin.`,
+        description: `${description} It writes the change as drafts of the branch (package.json, pnpm-lock.yaml, and pnpm-workspace.yaml for the scripts) and commits nothing: call commit_changes with all of these paths together when you choose, or give the drafts up to cancel. Install scripts of the package and of its dependencies stay blocked, and only an admin can allow one in the console. A protected branch is refused. Needs the role Developer or Admin.`,
         inputSchema: {
           projectId,
           branch,

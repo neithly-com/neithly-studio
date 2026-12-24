@@ -69,7 +69,6 @@ const STEPS = {
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
   install: ["checkout", "install"],
-  packages: ["checkout", "packages", "commit"],
 } satisfies Record<Job["kind"], Job["steps"][number]["name"][]>;
 
 /**
@@ -1276,8 +1275,22 @@ export class FakeExecutor implements Public<ExecutorClient> {
     details: {},
   };
 
-  /** The package changes asked, in order. */
-  readonly packageChanges: (ChangePackage & { projectId: string })[] = [];
+  /** The package changes asked, in order, with the drafts they were worked out over. */
+  readonly packageChanges: (ChangePackage & {
+    projectId: string;
+    drafts: { path: string; content: string }[];
+  })[] = [];
+
+  /** What a package change writes in the tests: the files of its preview. */
+  packageFiles: { path: string; content: string }[] = [
+    { path: "package.json", content: '{"dependencies":{"necord":"7.1.2"}}\n' },
+    { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
+  ];
+
+  /** What `verifyPackages` answers the tests. */
+  lockfileConsistent = true;
+
+  readonly verified: { projectId: string; branch: string; paths: string[] }[] = [];
 
   async searchPackages(text: string) {
     return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
@@ -1290,13 +1303,29 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return found;
   }
 
-  async startPackages(projectId: string, input: ChangePackage & { token?: string | undefined }) {
-    this.record("startPackages", projectId, input.token);
+  async previewPackages(
+    projectId: string,
+    input: ChangePackage & { drafts: { path: string; content: string }[] },
+  ) {
+    this.record("previewPackages", projectId);
     if (this.workspace(projectId).branches.get(input.branch) === undefined) {
       throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
     }
     this.packageChanges.push({ ...input, projectId });
-    return this.queue(projectId, "packages", input.branch);
+    return { files: this.packageFiles, installed: true };
+  }
+
+  async verifyPackages(
+    projectId: string,
+    branch: string,
+    drafts: { path: string; content: string }[],
+  ) {
+    this.record("verifyPackages", projectId);
+    this.verified.push({ projectId, branch, paths: drafts.map((draft) => draft.path) });
+    return {
+      consistent: this.lockfileConsistent,
+      output: this.lockfileConsistent ? "" : "outdated",
+    };
   }
 
   async describeDev(projectId: string): Promise<ExecutorDev> {

@@ -671,18 +671,31 @@ export class ExecutorClient {
   }
 
   /**
-   * Adds, updates or removes a package in one commit on a branch, in the background: only the
-   * manifests, the lockfile and the decisions on install scripts change.
+   * The files a package change writes, worked out over the drafts given and committed by no one
+   * (ADR 0089): the manifest, the lockfile and the decisions on install scripts, as texts.
    */
-  startPackages(
+  previewPackages(
     projectId: string,
-    input: ChangePackage & {
-      message: string;
-      author: { name: string; email: string };
-      token?: string | undefined;
-    },
+    input: ChangePackage & { drafts: { path: string; content: string }[] },
   ) {
-    return this.call<Job>("POST", projectId, "jobs", { body: { kind: "packages", ...input } });
+    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
+      "POST",
+      projectId,
+      "packages/preview",
+      { body: input },
+    );
+  }
+
+  /** Whether the lockfile among these drafts is the one their manifests ask. */
+  verifyPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
+    return this.call<{ consistent: boolean; output: string }>(
+      "POST",
+      projectId,
+      "packages/verify",
+      {
+        body: { branch, drafts },
+      },
+    );
   }
 
   /** The jobs of a kind, the checks by default, of a branch if asked: the latest first. */

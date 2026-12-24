@@ -55,6 +55,7 @@ describe("pnpmArguments", () => {
     expect(pnpmArguments(packagesChange({ ...base, version: "7.1.2" }), registry)).toEqual([
       "add",
       "necord@7.1.2",
+      "--save-exact",
       "--filter",
       "./apps/bot",
       "--lockfile-only",

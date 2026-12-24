@@ -161,7 +161,7 @@ describe("the document of the routes of the projects", () => {
       startLockfile: drafts("202", "409"),
       searchPackages: ["200", "400", "503"],
       readPackage: ["200", "400", "404", "503"],
-      changePackage: ["202", "400", "403", "404", "503"],
+      changePackage: ["200", "400", "403", "404", "503"],
       startChecks: drafts("202"),
       startTests: drafts("202"),
       listJobs: drafts("200"),

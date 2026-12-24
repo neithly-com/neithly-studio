@@ -405,30 +405,29 @@ const jobSchema = z.discriminatedUnion("kind", [
     }),
     token: z.string().min(1).max(4096).optional(),
   }),
-  // A package added, updated or removed: the manifest, the lockfile and the scripts' decisions in
-  // one commit (ADR 0089). The name and the version are checked again by the service.
-  z.object({
-    kind: z.literal("packages"),
-    branch: z.string().min(1).max(200),
-    message: z.string().trim().min(1).max(10_000),
-    author: z.object({
-      name: z.string().trim().min(1).max(200),
-      email: z.string().trim().min(3).max(320),
-    }),
-    token: z.string().min(1).max(4096).optional(),
-    action: z.enum(["add", "update", "remove"]),
-    name: z.string().min(1).max(214),
-    version: z.string().max(64).optional(),
-    target: z.string().min(1).max(200),
-    dev: z.boolean().optional(),
-    allowScripts: z.array(z.string().min(1).max(214)).max(200).optional(),
-  }),
 ]);
+const draftChange = z.object({
+  path: z.string().min(1).max(1000),
+  content: z.string().max(2_100_000).nullable(),
+});
+const previewPackagesSchema = z.object({
+  branch: z.string().min(1).max(200),
+  /** The drafts of the manifests and the lockfile, which the change is worked out over. */
+  drafts: z.array(draftChange).max(500),
+  action: z.enum(["add", "update", "remove"]),
+  name: z.string().min(1).max(214),
+  version: z.string().max(64).optional(),
+  target: z.string().min(1).max(200),
+  dev: z.boolean().optional(),
+  allowScripts: z.array(z.string().min(1).max(214)).max(200).optional(),
+});
+const verifyPackagesSchema = z.object({
+  branch: z.string().min(1).max(200),
+  drafts: z.array(draftChange).max(500),
+});
 const jobsQuery = z.object({
   branch: z.string().min(1).max(200).optional(),
-  kind: z
-    .enum(["checks", "tests", "dev", "migrations", "lockfile", "install", "packages"])
-    .optional(),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]).optional(),
 });
 
 const devSchema = z.object({
@@ -791,9 +790,28 @@ export class WorkspacesController {
         return this.workspaces.startMigrations(projectId, body);
       case "lockfile":
         return this.workspaces.startLockfile(projectId, body);
-      case "packages":
-        return this.workspaces.startPackages(projectId, body);
     }
+  }
+
+  /**
+   * The files a package change writes, as drafts (ADR 0089): the manifest, the lockfile and the
+   * decisions on install scripts, worked out over the drafts of the branch and committed by no one.
+   */
+  @Post("packages/preview")
+  previewPackages(
+    @Param("projectId") projectId: string,
+    @Body({ schema: previewPackagesSchema }) body: z.output<typeof previewPackagesSchema>,
+  ) {
+    return this.workspaces.previewPackages(projectId, body);
+  }
+
+  /** Whether the lockfile of the drafts is the one their manifests ask: a commit may carry it. */
+  @Post("packages/verify")
+  verifyPackages(
+    @Param("projectId") projectId: string,
+    @Body({ schema: verifyPackagesSchema }) body: z.output<typeof verifyPackagesSchema>,
+  ) {
+    return this.workspaces.verifyPackages(projectId, body);
   }
 
   /** The latest jobs of a project, of a branch if asked, the latest first. */

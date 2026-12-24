@@ -12,7 +12,6 @@ import {
   UseFilters,
 } from "@nestjs/common";
 import {
-  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -23,7 +22,7 @@ import {
 } from "@nestjs/swagger";
 import {
   changePackageSchema,
-  jobSchema,
+  packageChangedSchema,
   packageDetailsQuerySchema,
   packageDetailsSchema,
   packageSearchQuerySchema,
@@ -34,7 +33,6 @@ import { z } from "zod";
 
 import { ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { PackagesService } from "#src/projects/packages/packages.service";
-import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -84,11 +82,11 @@ export class PackagesController {
     return this.packages.details(query.name, query.version);
   }
 
-  /** Adds, updates or removes a package in one commit on a branch: 202, and the job to follow. */
+  /** Adds, updates or removes a package as drafts of a branch: nothing is committed. */
   @Post()
-  @HttpCode(202)
-  @SerializeOptions({ schema: jobSchema })
-  @ApiAcceptedResponse({ standardSchema: jobSchema })
+  @HttpCode(200)
+  @SerializeOptions({ schema: packageChangedSchema })
+  @ApiOkResponse({ standardSchema: packageChangedSchema })
   @ApiBadRequestResponse({
     description: "A source or a version that is refused",
     standardSchema: error,
@@ -105,6 +103,6 @@ export class PackagesController {
   ) {
     // No account (the tool before its first account, or the tests' guard) is the tool itself.
     const admin = request.account === undefined || request.account.role === "admin";
-    return this.packages.change(projectId, body, commitAuthorOf(request), { admin });
+    return this.packages.change(projectId, body, { admin });
   }
 }

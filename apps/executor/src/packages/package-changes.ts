@@ -4,9 +4,6 @@ import { packageName, packageVersion } from "#src/packages/package-rules";
 /** What a change of the packages of a project asks (ADR 0089), checked before any command runs. */
 export type PackagesInput = {
   branch: string;
-  message: string;
-  author: { name: string; email: string };
-  token?: string | undefined;
   action: "add" | "update" | "remove";
   name: string;
   version?: string | undefined;
@@ -58,6 +55,8 @@ export function pnpmArguments(change: PackagesChange, registry: string) {
   return [
     "add",
     `${change.name}@${change.version}`,
+    // The version that was checked is the version written, never a range that moves.
+    "--save-exact",
     ...(change.dev ? ["--save-dev"] : []),
     ...where,
     ...common,

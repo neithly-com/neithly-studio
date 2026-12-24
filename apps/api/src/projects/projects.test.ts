@@ -7509,6 +7509,104 @@ describe("the drafts of a project", () => {
     });
   });
 
+  describe("a package change as drafts (ADR 0089)", () => {
+    const change = (id: string) =>
+      api()
+        .post(`/projects/${id}/packages`)
+        .send({ branch: "main", action: "add", name: "necord", target: "apps/bot" });
+    const listed = async (id: string) => {
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main" })
+        .expect(200);
+      return body.drafts.map((draft: { path: string }) => draft.path);
+    };
+    const commit = (id: string, paths: string[]) =>
+      api().post(`/projects/${id}/repository/commits`).send({
+        branch: "main",
+        message: "chore: add necord to apps/bot",
+        paths,
+      });
+
+    beforeEach(() => {
+      executor.lockfileConsistent = true;
+      executor.verified.length = 0;
+      executor.packageFiles = [
+        { path: "package.json", content: '{"dependencies":{"necord":"7.1.2"}}\n' },
+        { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
+      ];
+    });
+
+    it("writes the files as drafts and commits nothing", async () => {
+      const { id, head } = await started();
+
+      const { body } = await change(id).expect(200);
+
+      expect(body.installed).toBe(true);
+      expect(await listed(id)).toEqual(["package.json", "pnpm-lock.yaml"]);
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+    });
+
+    it("gives all of them up when one is, the authorization of a script with them", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: "pnpm-lock.yaml" })
+        .expect(204);
+
+      expect(await listed(id)).toEqual([]);
+    });
+
+    it("refuses a commit that takes the manifest without its lockfile", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+
+      const { body } = await commit(id, ["package.json"]).expect(400);
+
+      expect(JSON.stringify(body)).toContain("pnpm-lock.yaml");
+      expect(await listed(id)).toEqual(["package.json", "pnpm-lock.yaml"]);
+    });
+
+    it("refuses a lockfile that does not hold what the manifests ask", async () => {
+      const { id, head } = await started();
+      await change(id).expect(200);
+      executor.lockfileConsistent = false;
+
+      await commit(id, ["package.json", "pnpm-lock.yaml"]).expect(400);
+
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+    });
+
+    it("commits the three together, and writes no lockfile after it", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+      const before = executor.calls.length;
+      const asked = vi.spyOn(executor, "startLockfile");
+      onTestFinished(() => asked.mockRestore());
+
+      await commit(id, ["package.json", "pnpm-lock.yaml"]).expect(201);
+
+      expect(executor.verified).toMatchObject([{ branch: "main" }]);
+      expect(
+        executor.commits
+          .at(-1)
+          ?.changes.map((file) => file.path)
+          .toSorted(),
+      ).toEqual(["package.json", "pnpm-lock.yaml"]);
+      await vi.waitFor(() =>
+        expect(
+          executor.calls
+            .slice(before)
+            .map((call) => call.action)
+            .filter((action) => action.startsWith("start")),
+        ).toEqual(["startChecks"]),
+      );
+      expect(asked).not.toHaveBeenCalled();
+    });
+  });
+
   describe("files moved as drafts (F-deplacer)", () => {
     const move = (id: string, from: string, to: string) =>
       api().post(`/projects/${id}/repository/drafts/move`).send({ branch: "main", from, to });

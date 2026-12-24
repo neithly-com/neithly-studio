@@ -15,7 +15,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { appEnv, ENV } from "#src/env";
-import type { Job } from "#src/jobs";
 
 const SECRET = "ef".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -105,7 +104,7 @@ const MONOREPO = {
   "apps/livraison/package.json": json({ name: "livraison", private: true, version: "1.0.0" }),
 };
 
-describe("the packages of a project (ADR 0089)", { timeout: 90_000 }, () => {
+describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 }, () => {
   let app: INestApplication;
   let root: string;
   let packages: Server;
@@ -157,103 +156,115 @@ describe("the packages of a project (ADR 0089)", { timeout: 90_000 }, () => {
     return id;
   }
 
-  /** The job asked, once it ended. */
-  async function change(id: string, body: Record<string, unknown>) {
-    const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
-      .send({
-        kind: "packages",
-        branch: "main",
-        message: "feat: change a package",
-        author,
-        target: "apps/livraison",
-        ...body,
-      })
-      .expect(202);
-    for (let attempt = 0; attempt < 800; attempt += 1) {
-      const { body: job } = await call("get", `/v1/projects/${id}/jobs/${started.id}`).expect(200);
-      if (job.status === "passed" || job.status === "failed") {
-        return job as Job;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw new Error("The job did not end");
+  type Draft = { path: string; content: string };
+  type Preview = { files: Draft[]; installed: boolean };
+
+  /** What the change writes, over the drafts given: nothing is committed. */
+  async function change(id: string, body: Record<string, unknown>, drafts: Draft[] = []) {
+    const { body: preview } = await call("post", `/v1/projects/${id}/packages/preview`)
+      .send({ branch: "main", target: "apps/livraison", drafts, ...body })
+      .expect(201);
+    return preview as Preview;
   }
 
-  async function read(id: string, path: string) {
-    const { body } = await call("get", `/v1/projects/${id}/file`)
-      .query({ branch: "main", path })
-      .expect(200);
-    return body.content as string;
-  }
+  const textOf = (preview: Preview, path: string) =>
+    preview.files.find((file) => file.path === path)?.content;
 
   async function headOf(id: string) {
     const { body } = await call("get", `/v1/projects/${id}/workspace`).expect(200);
     return body.branches[0].head as string;
   }
 
-  it("adds a package to an application in one commit: manifest and lockfile", async () => {
+  it("works out a package as three drafts, the exact version and the checked fingerprint, and commits nothing", async () => {
     const id = await project();
     const before = await headOf(id);
 
-    const job = await change(id, { action: "add", name: "marque" });
+    const preview = await change(id, { action: "add", name: "marque" });
 
-    expect(job.status).toBe("passed");
-    expect(await headOf(id)).not.toBe(before);
-    expect(JSON.parse(await read(id, "apps/livraison/package.json")).dependencies).toEqual({
-      marque: "^1.2.0",
+    expect(await headOf(id)).toBe(before);
+    expect(JSON.parse(textOf(preview, "apps/livraison/package.json")!).dependencies).toEqual({
+      marque: "1.2.0",
     });
-    expect(await read(id, "pnpm-lock.yaml")).toContain("marque@1.2.0:");
+    const lockfile = textOf(preview, "pnpm-lock.yaml")!;
+    expect(lockfile).toContain("marque@1.2.0:");
+    expect(lockfile).toContain(LIBRARIES.marque!.integrity);
+    // No script of a package ran, and the editor's TypeScript has the package to read.
+    expect(preview.installed).toBe(true);
   });
 
   it("blocks the install script of a package, and an admin's choice allows it", async () => {
-    const blocked = await project();
-    expect((await change(blocked, { action: "add", name: "gripe" })).status).toBe("passed");
-    expect(await read(blocked, "pnpm-workspace.yaml")).toMatch(
+    const blocked = await change(await project(), { action: "add", name: "gripe" });
+    expect(textOf(blocked, "pnpm-workspace.yaml")).toMatch(
       /permissions:[\s\S]*\n  gripe:\n    build: false/,
     );
 
-    const allowed = await project();
-    expect(
-      (await change(allowed, { action: "add", name: "gripe", allowScripts: ["gripe"] })).status,
-    ).toBe("passed");
-    expect(await read(allowed, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: true/);
+    const allowed = await change(await project(), {
+      action: "add",
+      name: "gripe",
+      allowScripts: ["gripe"],
+    });
+    expect(textOf(allowed, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: true/);
   });
 
-  it("adds a development package to the root, and removes a package", async () => {
+  it("works over the drafts: a second change adds to the first, and a removal takes it back", async () => {
     const id = await project();
-    await change(id, { action: "add", name: "socle", target: ".", dev: true });
-    expect(JSON.parse(await read(id, "package.json")).devDependencies).toEqual({ socle: "^1.0.0" });
+    const first = await change(id, { action: "add", name: "socle", target: ".", dev: true });
+    expect(JSON.parse(textOf(first, "package.json")!).devDependencies).toEqual({ socle: "1.0.0" });
 
-    await change(id, { action: "add", name: "marque" });
-    const removed = await change(id, { action: "remove", name: "marque" });
-    expect(removed.status).toBe("passed");
-    expect(JSON.parse(await read(id, "apps/livraison/package.json")).dependencies ?? {}).toEqual(
+    const second = await change(id, { action: "add", name: "marque" }, first.files);
+    const both = [
+      ...first.files.filter((f) => !second.files.some((g) => g.path === f.path)),
+      ...second.files,
+    ];
+    expect(textOf(second, "pnpm-lock.yaml")).toContain("socle@1.0.0:");
+
+    const removed = await change(id, { action: "remove", name: "marque" }, both);
+    expect(JSON.parse(textOf(removed, "apps/livraison/package.json")!).dependencies ?? {}).toEqual(
       {},
     );
-    expect(await read(id, "pnpm-lock.yaml")).not.toContain("marque@");
+    expect(textOf(removed, "pnpm-lock.yaml")).not.toContain("marque@");
   });
 
-  it("commits nothing when the package is already as asked", async () => {
+  it("writes nothing when the package is already as asked", async () => {
     const id = await project();
-    await change(id, { action: "add", name: "marque", version: "1.2.0" });
-    const head = await headOf(id);
-
-    const again = await change(id, { action: "add", name: "marque", version: "1.2.0" });
-
-    expect(again.status).toBe("passed");
-    expect(await headOf(id)).toBe(head);
+    const first = await change(id, { action: "add", name: "marque", version: "1.2.0" });
+    const again = await change(
+      id,
+      { action: "add", name: "marque", version: "1.2.0" },
+      first.files,
+    );
+    expect(again.files).toEqual([]);
   });
 
   it("says why a package that does not exist is not added, and leaves the branch alone", async () => {
     const id = await project();
     const head = await headOf(id);
-
-    const job = await change(id, { action: "add", name: "introuvable" });
-
-    expect(job.status).toBe("failed");
-    expect(job.steps.find((step) => step.name === "packages")?.output).toContain("introuvable");
-    expect(job.steps.find((step) => step.name === "commit")?.status).toBe("skipped");
+    const { body } = await call("post", `/v1/projects/${id}/packages/preview`)
+      .send({
+        branch: "main",
+        target: "apps/livraison",
+        drafts: [],
+        action: "add",
+        name: "introuvable",
+      })
+      .expect(400);
+    expect(JSON.stringify(body)).toContain("introuvable");
     expect(await headOf(id)).toBe(head);
+  });
+
+  it("tells a lockfile that lags behind its manifests from one that holds them", async () => {
+    const id = await project();
+    const added = await change(id, { action: "add", name: "marque" });
+    const verify = (drafts: Draft[]) =>
+      call("post", `/v1/projects/${id}/packages/verify`)
+        .send({ branch: "main", drafts })
+        .expect(201)
+        .then(({ body }) => body.consistent as boolean);
+    expect(await verify(added.files)).toBe(true);
+    // The manifest alone: the lockfile of the branch does not have marque.
+    expect(await verify(added.files.filter((file) => file.path.endsWith("package.json")))).toBe(
+      false,
+    );
   });
 
   it.each([
@@ -265,29 +276,17 @@ describe("the packages of a project (ADR 0089)", { timeout: 90_000 }, () => {
     ["a folder that is not an application", { name: "marque", target: "tooling/x" }],
   ])("refuses %s before any command runs", async (_, body) => {
     const id = await project();
-    const head = await headOf(id);
-    await call("post", `/v1/projects/${id}/jobs`)
-      .send({
-        kind: "packages",
-        branch: "main",
-        message: "feat: x",
-        author,
-        action: "add",
-        target: "apps/livraison",
-        ...body,
-      })
+    await call("post", `/v1/projects/${id}/packages/preview`)
+      .send({ branch: "main", drafts: [], action: "add", target: "apps/livraison", ...body })
       .expect(400);
-    expect(await headOf(id)).toBe(head);
   });
 
   it("refuses a branch that is not there", async () => {
     const id = await project();
-    await call("post", `/v1/projects/${id}/jobs`)
+    await call("post", `/v1/projects/${id}/packages/preview`)
       .send({
-        kind: "packages",
         branch: "absente",
-        message: "feat: x",
-        author,
+        drafts: [],
         action: "add",
         name: "marque",
         target: "apps/livraison",

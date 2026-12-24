@@ -148,18 +148,21 @@ export class BranchCommits {
       paths,
       renames,
       migrate = false,
+      lockfileChecked = false,
     }: {
       branch: string;
       commit: string;
       paths: string[];
       renames?: ColumnRename[] | undefined;
       migrate?: boolean;
+      /** The commit holds a lockfile that was checked against its manifests: none to write after. */
+      lockfileChecked?: boolean;
     },
   ) {
     // A project made before the tool wrote its first lockfile has none yet: written by the next
     // commit, whatever it changes.
     if (
-      paths.some((path) => PACKAGE_FILES.test(path)) ||
+      (!lockfileChecked && paths.some((path) => PACKAGE_FILES.test(path))) ||
       (await this.lacksLockfile(projectId, branch))
     ) {
       // First: the install of each job after it, the migration's included, refuses a lockfile that
@@ -187,9 +190,16 @@ export class BranchCommits {
       commit,
       paths,
       renames,
-    }: { branch: string; commit: string; paths: string[]; renames?: ColumnRename[] },
+      lockfileChecked,
+    }: {
+      branch: string;
+      commit: string;
+      paths: string[];
+      renames?: ColumnRename[];
+      lockfileChecked?: boolean;
+    },
   ) {
-    await this.settle(projectId, { branch, commit, paths, renames });
+    await this.settle(projectId, { branch, commit, paths, renames, lockfileChecked });
     // The CI of the tool (ADR 0019): the commit is checked in the background; a failure to
     // start it takes nothing from the commit.
     inBackground(this.logger, `Checks of ${projectId} on ${branch} not started`, () =>

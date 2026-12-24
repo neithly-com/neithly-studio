@@ -1186,35 +1186,93 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * Adds, updates or removes a package of a project in one commit on its branch (ADR 0089): the
-   * manifest, the lockfile and the decision on each install script, which is blocked unless an
-   * admin allowed it. pnpm resolves and installs nothing, so no script of a package runs here; the
-   * install that follows is the one of the branch. A job in the background, after those before it.
+   * Works out a package change over the drafts of a branch (ADR 0089) and writes nothing to it:
+   * the manifest, the lockfile and the decision on each install script, as the texts a commit
+   * would hold. The person commits them when they choose, as any draft. pnpm resolves and runs no
+   * script. The packages are then installed, scripts left out, in the folder of the drafts, which
+   * the editor's TypeScript reads while the change is not committed.
    */
-  async startPackages(projectId: string, input: PackagesInput) {
+  async previewPackages(projectId: string, input: PackagesInput & { drafts: Change[] }) {
     const branch = branchName(input.branch);
     const change = packagesChange(input);
+    changedPaths(input.drafts);
     await this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       await repository.requireHead(branch);
     });
-    const job = newJob(branch, "packages");
-    this.board.add(projectId, job);
-    const work = this.workFolder(projectId, branch);
-    void this.locks.run(`${projectId}#work`, () =>
-      this.runJob(projectId, job, {
-        checkout: () => this.checkout(projectId, job, work),
-        packages: (live) => this.changePackages(projectId, work, change, live),
-        commit: () =>
-          this.commitWritten(projectId, job, work, input, {
-            folder: packagePaths(change),
-            files: 3,
-            none: "Nothing changed: the package was already as asked",
-            absent: "The project has no manifest to change",
-          }),
-      }),
-    );
-    return job;
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      const paths = packagePaths(change);
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      await this.isolation.readable(work, home, account);
+      const before = await this.readTexts(work, paths);
+      const live: Live = () => {};
+      const done = await this.changePackages(projectId, work, change, live);
+      if (done.exitCode !== 0) throw new InvalidRequest(done.output);
+      await this.isolation.readable(work, home, account);
+      const after = await this.readTexts(work, paths);
+      const files = paths.flatMap((path) => {
+        const text = after.get(path);
+        return text !== undefined && text !== before.get(path) ? [{ path, content: text }] : [];
+      });
+      // For the autocomplete of what is not committed: failing here leaves the drafts good, only
+      // the editor lacks the package until its commit.
+      const installed = await this.install(projectId, work, live, [
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return {
+        files,
+        installed: installed.exitCode === 0,
+        output:
+          installed.exitCode === 0 ? done.output : tail(`${done.output}\n${installed.output}`),
+      };
+    });
+  }
+
+  /**
+   * Whether the lockfile among the drafts is the one their manifests ask (`pnpm install
+   * --frozen-lockfile --lockfile-only` refuses it otherwise): a commit with a lockfile that lags
+   * would leave the branch refusing every install.
+   */
+  async verifyPackages(projectId: string, input: { branch: string; drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      const checked = await this.install(projectId, work, undefined, [
+        "--frozen-lockfile",
+        "--lockfile-only",
+        "--ignore-scripts",
+      ]);
+      return {
+        consistent: checked.exitCode === 0,
+        output: checked.exitCode === 0 ? "" : checked.output,
+      };
+    });
+  }
+
+  private async readTexts(work: string, paths: string[]) {
+    const found = new Map<string, string>();
+    for (const path of paths) {
+      try {
+        found.set(path, await readText(join(work, path), "utf8"));
+      } catch {
+        // Not there: a project that keeps its lockfile out of git, or has no workspace file.
+      }
+    }
+    return found;
   }
 
   private async changePackages(
@@ -1807,6 +1865,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     app?: string,
     tool: "typescript" | "lint" = "typescript",
     install?: "auto" | "retry",
+    /**
+     * Reads the folder of the drafts, where a package added and not committed is installed
+     * (ADR 0089), in place of the folder of the branch; the branch's when it is not there.
+     */
+    drafts = false,
   ) {
     let id: string;
     let name: string;
@@ -1824,7 +1887,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     } catch {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
-    const folder = this.workFolder(id, name);
+    const installedDrafts =
+      drafts &&
+      (await stat(join(this.draftsFolder(id, name), "node_modules")).then(
+        () => true,
+        () => false,
+      ));
+    const folder = installedDrafts ? this.draftsFolder(id, name) : this.workFolder(id, name);
     let command: ServerCommand;
     try {
       command =
@@ -1854,6 +1923,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       install !== undefined &&
       tool === "typescript" &&
       app === undefined &&
+      !installedDrafts &&
       (await this.dependenciesOutdated(id, name))
     ) {
       throw await this.installForEditor(id, name, install === "retry");

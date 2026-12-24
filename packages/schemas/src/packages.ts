@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { branchNameSchema } from "./repository";
+import { branchNameSchema, draftSchema } from "./repository";
 
 /**
  * The packages of a project, searched in the registry of the installation and changed in one
@@ -79,6 +79,15 @@ export const changePackageSchema = z.object({
   target: z.string().min(1).max(200),
   dev: z.boolean().optional(),
   allowScripts: z.array(z.string().min(1).max(214)).max(200).optional(),
+});
+
+/**
+ * What a change leaves: the drafts it wrote (the manifest, the lockfile, the decision on scripts),
+ * and whether the package is installed for the editor's TypeScript to read before the commit.
+ */
+export const packageChangedSchema = z.object({
+  drafts: z.array(draftSchema),
+  installed: z.boolean(),
 });
 
 export type PackageDetails = z.infer<typeof packageDetailsSchema>;

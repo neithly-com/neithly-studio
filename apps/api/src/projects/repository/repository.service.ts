@@ -40,12 +40,7 @@ import type {
   repositoryHostChoiceSchema,
   remoteSchema,
 } from "@repo/schemas";
-import {
-  type ChangePackage,
-  FAILED_DEPENDENCY,
-  FIXED_ENVIRONMENTS,
-  REPOSITORY_HOSTS,
-} from "@repo/schemas";
+import { FAILED_DEPENDENCY, FIXED_ENVIRONMENTS, REPOSITORY_HOSTS } from "@repo/schemas";
 import { and, asc, eq, ne } from "drizzle-orm";
 import type { FormatConfig } from "oxfmt";
 import type { z } from "zod";
@@ -983,22 +978,6 @@ export class RepositoryService {
       branch,
       message,
       author: PLATFORM_AUTHOR,
-      token: this.token(row),
-    });
-  }
-
-  /** Changes a package of a branch in one commit, in the background (ADR 0089). */
-  async startPackages(
-    projectId: string,
-    body: ChangePackage,
-    message: string,
-    author: { name: string; email: string },
-  ) {
-    const row = await this.existing(projectId);
-    return this.executor.startPackages(projectId, {
-      ...body,
-      message,
-      author,
       token: this.token(row),
     });
   }
