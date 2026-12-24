@@ -663,6 +663,35 @@ function adaptationsOf(final: ReadonlyMap<string, Relations>): Adaptation[] {
 }
 
 /**
+ * What a lock cannot satisfy of what its extensions require, as data rather than sentences (ADR
+ * 0091): who is broken, and what it lacks, by extension or by capability. Only the requirements
+ * that a missing extension or capability breaks: what the merge dialog offers to settle.
+ */
+export function lockBreaks(lock: Lock) {
+  const all = new Map(
+    Object.entries(lock.extensions).map(([key, locked]) => [key, relationsOfLocked(key, locked)]),
+  );
+  const breaks: {
+    broken: string;
+    lacks: { extension: string } | { capability: string };
+  }[] = [];
+  for (const relations of all.values()) {
+    for (const requirement of relations.requires) {
+      if ("extension" in requirement) {
+        if (!all.has(keyOfId(requirement.extension))) {
+          breaks.push({ broken: relations.key, lacks: { extension: requirement.extension } });
+        }
+      } else if (
+        ![...all.values()].some((each) => each.provides.includes(requirement.capability))
+      ) {
+        breaks.push({ broken: relations.key, lacks: { capability: requirement.capability } });
+      }
+    }
+  }
+  return breaks;
+}
+
+/**
  * What is wrong with the extensions of a lock as a whole, from the copies it keeps: a request no
  * extension answers, a version outside the range asked, two that refuse each other, a cycle. The
  * merge of two branches that were each right alone is caught here.

@@ -20,6 +20,7 @@ import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
 import { failedStepOf, WARNING_TEXT } from "#src/components/checks-status";
 import { ConfirmHeading, Consequence } from "#src/components/confirmation";
+import { MergeFixes } from "#src/components/extensions/merge-fixes";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { readDevAgain } from "#src/components/plan-follows-dev";
@@ -164,6 +165,7 @@ export function BranchMergeDialog({
   );
   const extensionProblems = extensions.data?.problems ?? [];
   const extensionConflict = extensions.data?.conflict === true;
+  const extensionFixes = extensions.data?.fixes ?? [];
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
   // merge goes into the branch Dev deploys (H4).
   const dev = project.environments.find(({ slug }) => slug === "dev");
@@ -362,6 +364,20 @@ export function BranchMergeDialog({
               <Consequence tone="warning" title={t("warnings.extensions", { target })}>
                 {[...extensionProblems, t("warnings.extensionsWhy", { source, target })].join(" ")}
               </Consequence>
+            )}
+            {extensionFixes.length > 0 && compared !== undefined && target !== undefined && (
+              <MergeFixes
+                project={project}
+                source={source}
+                target={target}
+                heads={{ source: compared.source.head, target: compared.target.head }}
+                fixes={extensionFixes}
+                focusAfter={settledFocus}
+                onChanged={() => {
+                  void extensions.refetch();
+                  void comparison.refetch();
+                }}
+              />
             )}
             {extensionConflict && (
               <Consequence tone="warning" title={t("warnings.extensionsConflict")}>
