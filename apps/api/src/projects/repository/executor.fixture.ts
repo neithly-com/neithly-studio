@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { indexProject, oldVersionUses, isIndexSource, readFile } from "@repo/element-index";
 import {
   type BranchComparison,
+  type ChangePackage,
   CONFLICT_MARKER,
   FAILED_DEPENDENCY,
   type Job,
@@ -13,6 +14,8 @@ import {
   type MigrationFix,
   type MigrationHint,
   type MigrationTrial,
+  type PackageDetails,
+  type PackageHit,
   type RepositorySearch,
   type VersionHistory,
 } from "@repo/schemas";
@@ -66,6 +69,7 @@ const STEPS = {
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
   install: ["checkout", "install"],
+  packages: ["checkout", "packages", "commit"],
 } satisfies Record<Job["kind"], Job["steps"][number]["name"][]>;
 
 /**
@@ -1264,6 +1268,35 @@ export class FakeExecutor implements Public<ExecutorClient> {
       throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
     }
     return this.queue(projectId, "lockfile", input.branch);
+  }
+
+  /** What the registry answers the tests, set by one. */
+  readonly packagesOfRegistry: { hits: PackageHit[]; details: Record<string, PackageDetails> } = {
+    hits: [],
+    details: {},
+  };
+
+  /** The package changes asked, in order. */
+  readonly packageChanges: (ChangePackage & { projectId: string })[] = [];
+
+  async searchPackages(text: string) {
+    return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
+  }
+
+  async packageDetails(name: string) {
+    const found = this.packagesOfRegistry.details[name];
+    if (found === undefined)
+      throw new ExecutorError(404, "not_found", "This package does not exist");
+    return found;
+  }
+
+  async startPackages(projectId: string, input: ChangePackage & { token?: string | undefined }) {
+    this.record("startPackages", projectId, input.token);
+    if (this.workspace(projectId).branches.get(input.branch) === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
+    }
+    this.packageChanges.push({ ...input, projectId });
+    return this.queue(projectId, "packages", input.branch);
   }
 
   async describeDev(projectId: string): Promise<ExecutorDev> {

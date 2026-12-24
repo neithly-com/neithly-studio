@@ -408,6 +408,8 @@ export const REPOSITORY_PROBLEMS = [
   "has_remote",
   "no_remote",
   "workspace_exists",
+  /** The npm registry of the installation does not answer (ADR 0089). */
+  "registry_unavailable",
   "branch_exists",
   /** The branch moved since the change was made. */
   "branch_moved",
@@ -965,6 +967,7 @@ export const JOB_STEPS = [
   "start",
   "generate",
   "lock",
+  "packages",
   "commit",
 ] as const;
 
@@ -1064,7 +1067,7 @@ export const migrationWarningSchema = z.object({
  */
 export const jobSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install", "packages"]),
   branch: z.string(),
   /** The commit it checks; null until it is read. */
   commit: z.string().nullable(),

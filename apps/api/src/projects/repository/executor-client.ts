@@ -11,6 +11,9 @@ import {
   type MigrationTrial,
   type BranchComparison,
   type BranchDeletion,
+  type ChangePackage,
+  type PackageDetails,
+  type PackageHit,
   type ElementIndex,
   FAILED_DEPENDENCY,
   type Job,
@@ -110,6 +113,9 @@ const CODES = new Set<RepositoryProblem>([
 function problemOf(status: number, body: ExecutorProblem): [number, RepositoryProblem] {
   if (status === 409) {
     return [409, [...CODES].find((code) => code === body.code) ?? "branch_moved"];
+  }
+  if (status === 502 && body.code === "registry_unavailable") {
+    return [FAILED_DEPENDENCY, "registry_unavailable"];
   }
   if (status === 502) {
     return [
@@ -650,6 +656,33 @@ export class ExecutorClient {
     },
   ) {
     return this.call<Job>("POST", projectId, "jobs", { body: { kind: "lockfile", ...input } });
+  }
+
+  /** The packages of the installation's registry that match a text (ADR 0089). */
+  searchPackages(text: string) {
+    return this.request<PackageHit[]>("GET", "packages/search", { query: { text } });
+  }
+
+  /** The page of a package: its manifest, readme and flags. */
+  packageDetails(name: string, version?: string) {
+    return this.request<PackageDetails>("GET", "packages/details", {
+      query: { name, ...(version === undefined ? {} : { version }) },
+    });
+  }
+
+  /**
+   * Adds, updates or removes a package in one commit on a branch, in the background: only the
+   * manifests, the lockfile and the decisions on install scripts change.
+   */
+  startPackages(
+    projectId: string,
+    input: ChangePackage & {
+      message: string;
+      author: { name: string; email: string };
+      token?: string | undefined;
+    },
+  ) {
+    return this.call<Job>("POST", projectId, "jobs", { body: { kind: "packages", ...input } });
   }
 
   /** The jobs of a kind, the checks by default, of a branch if asked: the latest first. */
