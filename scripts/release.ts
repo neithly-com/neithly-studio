@@ -243,10 +243,12 @@ export async function github<T>(path: string, init: RequestInit = {}) {
  * The changes that a promotion brought to `main`, read from its merge commit. The commits of its
  * pull request would not do: GitHub gives 250 of them at most.
  */
-export async function changesOf(repository: string, merge: string) {
+export async function changesOf(repository: string, merge: string, from?: string) {
   const { parents } = await github<Commit>(`repos/${repository}/commits/${merge}`);
-  const [before, head] = parents;
-  if (!before || !head) throw new Error(`${merge} is not the merge commit of a promotion`);
+  const [tip, head] = parents;
+  if (!tip || !head) throw new Error(`${merge} is not the merge commit of a promotion`);
+  // `from`: where the notes start, when earlier promotions have no release (`startOf`).
+  const before = { sha: from ?? tip.sha };
 
   const commits: Commit[] = [];
   for (let page = 1; ; page++) {
@@ -275,6 +277,42 @@ export async function changesOf(repository: string, merge: string) {
     changes.push({ message: commit.message, ...(pullRequest ? { pullRequest } : {}) });
   }
   return changes;
+}
+
+/** More promotions than this are not walked back: no release is that late. */
+const MOST_PROMOTIONS_BACK = 20;
+
+/**
+ * Where the notes of a release start: the tip of `main` before the promotion, or, when the
+ * promotions just before it were never released, the tip before the first of them. The first
+ * release of `main` failed to start; the promotion after it must bring the notes and the image of
+ * both, not those of the small fix alone. The walk stops at a promotion that has a release, and at
+ * the first one that was merged before `release.yml` was on `main`: that one was never meant to
+ * be released, or its notes would be those of the whole history.
+ */
+export async function startOf(
+  repository: string,
+  tip: string,
+  releases: readonly { tag_name: string; body: string | null }[],
+) {
+  let start = tip;
+  const covered: number[] = [];
+  for (let step = 0; step < MOST_PROMOTIONS_BACK; step++) {
+    const { parents, commit } = await github<Commit>(`repos/${repository}/commits/${start}`);
+    const number = Number(/^Merge pull request #(\d+) /.exec(commit.message)?.[1]);
+    const [before] = parents;
+    if (!number || parents.length < 2 || !before) break;
+    if (releasedAs(releases, number)) break;
+    try {
+      await github(`repos/${repository}/contents/.github/workflows/release.yml?ref=${start}`);
+    } catch (error) {
+      if (String(error).includes(": 404")) break;
+      throw error;
+    }
+    covered.unshift(number);
+    start = before.sha;
+  }
+  return { start, covered };
 }
 
 /** What a release needs of the promotion that made it. */
@@ -307,7 +345,7 @@ export function releasedAs(
   releases: readonly { tag_name: string; body: string | null }[],
   promotion: number,
 ) {
-  const marker = new RegExp(`(?:^|\\n)Promotion: #${promotion}\\s*$`);
+  const marker = new RegExp(`^Promotion: #${promotion}\\s*$`, "m");
   return releases.find((release) => marker.test(release.body ?? ""))?.tag_name;
 }
 
@@ -333,11 +371,16 @@ async function main() {
     return;
   }
 
-  const changes = await changesOf(repository, promotion.merge_commit_sha);
+  const { parents } = await github<Commit>(
+    `repos/${repository}/commits/${promotion.merge_commit_sha}`,
+  );
+  const { start, covered } = await startOf(repository, parents[0]?.sha ?? "", releases);
+  const changes = await changesOf(repository, promotion.merge_commit_sha, start);
 
   const tags = await github<{ name: string }[]>(`repos/${repository}/tags?per_page=100`);
   const tag = nextTag(new Date(), new Set(tags.map((one) => one.name)));
-  const footer = `\n\nPromotion: #${promotion.number}`;
+  // Each promotion that this release carries, so that none is released twice.
+  const footer = `\n\n${[...covered, promotion.number].map((one) => `Promotion: #${one}`).join("\n")}`;
   const notes = releaseNotesThatFit(
     changes,
     repository,

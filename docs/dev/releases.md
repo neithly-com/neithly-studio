@@ -94,6 +94,9 @@ branch `task/release-changelog`, with the notes of every release that
   refused, and a run started again would play it as it was at the merge. Fix the file, bring the fix
   to `main`, then run Release by hand (Actions > Release > Run workflow, on `main`) with the number
   of the promotion. It refuses a promotion that has a release already.
+- **A promotion whose release failed** is carried by the next one: its notes start after the last
+  promotion that has a release (or, if none, after the last merged before `release.yml` was on
+  `main`), and its body lists each promotion it carries (`Promotion: #n`).
 - **The notes of a very long promotion are cut** to fit the 125,000 characters that GitHub takes in a
   release: each section keeps its first lines and links to the commits of the promotion for the rest.
 - **A workflow that calls another** must give each of its jobs at least the `permissions` that the

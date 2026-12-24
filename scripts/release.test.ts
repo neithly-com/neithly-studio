@@ -7,6 +7,7 @@ import {
   nextTag,
   pullRequestsByCommit,
   releasedAs,
+  startOf,
   releaseNotes,
   releaseNotesThatFit,
   summaryOf,
@@ -235,6 +236,21 @@ describe("changesOf", () => {
     expect(asked).not.toContain("commits/build/pulls");
   });
 
+  it("compares from the start it is given, to carry the promotions before it", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = new URL(url).pathname.replace("/repos/owner/tool/", "");
+      asked.push(path);
+      if (path === "commits/promotion")
+        return Response.json(made("promotion", "Merge", "tip", "head"));
+      if (path.endsWith("/pulls")) return Response.json([]);
+      return Response.json({ total_commits: 1, commits: [made("head", "feat: one", "x")] });
+    });
+    await changesOf("owner/tool", "promotion", "older");
+    expect(asked).toContain("compare/older...head");
+    expect(asked).not.toContain("compare/tip...head");
+  });
+
   it("stops when GitHub holds commits back, rather than release with notes that miss them", async () => {
     hold([made("one", "feat: one", "old")], 2);
     await expect(changesOf("owner/tool", "promotion")).rejects.toThrow("1 of 2 commits");
@@ -301,5 +317,51 @@ describe("releasedAs", () => {
   it("does not take a promotion for another with the same digits", () => {
     expect(releasedAs(releases, 85)).toBeUndefined();
     expect(releasedAs(releases, 8540)).toBeUndefined();
+  });
+});
+
+describe("startOf", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /**
+   * The history of `main`: merge commits of promotions, newest first, each with the one before as
+   * first parent. `withWorkflow` lists the commits whose tree holds `release.yml`.
+   */
+  function history(merges: readonly string[], withWorkflow: readonly string[]) {
+    vi.stubGlobal("fetch", async (url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      const path = pathname.replace("/repos/owner/tool/", "");
+      if (path === "contents/.github/workflows/release.yml") {
+        return withWorkflow.includes(searchParams.get("ref")!)
+          ? Response.json({})
+          : new Response("{}", { status: 404 });
+      }
+      const sha = path.replace("commits/", "");
+      const at = merges.indexOf(sha);
+      const message =
+        at === -1 ? "feat: something" : `Merge pull request #${at + 100} from a/staging`;
+      const parents = [merges[at + 1] ?? "root", ...(at === -1 ? [] : [`head${at}`])];
+      return Response.json(made(sha, message, ...parents));
+    });
+  }
+
+  it("starts at the tip when the promotion before has a release", async () => {
+    history(["m2", "m1"], ["m2", "m1"]);
+    expect(
+      await startOf("owner/tool", "m2", [
+        { tag_name: "v2026.12.20", body: "x\n\nPromotion: #100" },
+      ]),
+    ).toEqual({ start: "m2", covered: [] });
+  });
+
+  it("goes back over the promotions that were never released, down to the one before the workflow", async () => {
+    // m3 and m2 hold the workflow and have no release; m1 was merged before it existed.
+    history(["m3", "m2", "m1"], ["m3", "m2"]);
+    expect(await startOf("owner/tool", "m3", [])).toEqual({ start: "m1", covered: [101, 100] });
+  });
+
+  it("stops at a commit that is no promotion", async () => {
+    history(["m1"], ["m1"]);
+    expect(await startOf("owner/tool", "plain", [])).toEqual({ start: "plain", covered: [] });
   });
 });
