@@ -17,6 +17,7 @@ import {
   bodyTypeOf,
   checkBodyOf,
   checkColumns,
+  checkOrder,
   holdsSecrets,
   keyOf,
   projectionOf,
@@ -233,6 +234,7 @@ function writeRead(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-
   }
   if (edit.columns === undefined) refuse(say("controller.noColumns"));
   checkColumns(edit.columns);
+  checkOrder(edit.columns, edit.orderBy);
   const indent = indentOf(writer.lineAt(member.from).text);
   const order = edit.orderBy === undefined ? "" : `.orderBy(${edit.table}.${edit.orderBy})`;
   writer.change(

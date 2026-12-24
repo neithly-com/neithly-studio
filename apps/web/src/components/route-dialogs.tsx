@@ -169,7 +169,9 @@ export function NewRouteDialog({
   const chosen = access ?? "key";
   const columns = columnsOf(named);
   const holdsSecrets = columns?.some((column) => column.secret) === true;
-  const [confirmed, setConfirmed] = useState(false);
+  // A yes holds for the table and the access it was given for, not for the next ones.
+  const [confirmedFor, setConfirmedFor] = useState<string>();
+  const confirmed = confirmedFor === `${table}|${chosen}`;
   const needsConfirm = chosen === "public" && holdsSecrets && needsTable;
   const said: Record<Does, string> = {
     list: t("flows.new.kinds.list"),
@@ -264,7 +266,10 @@ export function NewRouteDialog({
                 id={ids.table}
                 options={tableOptions(tables)}
                 value={table}
-                onValueChange={setTable}
+                onValueChange={(next) => {
+                  setTable(next);
+                  setConfirmedFor(undefined);
+                }}
               />
             </Field>
           )}
@@ -334,7 +339,10 @@ export function NewRouteDialog({
               <Select
                 id={ids.access}
                 value={chosen}
-                onChange={(event) => setAccess(event.target.value as "public" | "key" | "user")}
+                onChange={(event) => {
+                  setAccess(event.target.value as "public" | "key" | "user");
+                  setConfirmedFor(undefined);
+                }}
               >
                 <option value="public">{t("flows.new.accesses.public")}</option>
                 <option value="key">{t("flows.new.accesses.key")}</option>
@@ -357,7 +365,9 @@ export function NewRouteDialog({
           <label className="flex items-start gap-2 rounded-lg border border-status-waiting/30 bg-status-waiting/10 p-3 text-sm">
             <Checkbox
               checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
+              onChange={(event) =>
+                setConfirmedFor(event.target.checked ? `${table}|${chosen}` : undefined)
+              }
               className="mt-0.5"
             />
             <span>{t("flows.new.confirmPublic")}</span>

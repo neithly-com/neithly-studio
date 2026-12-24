@@ -32,6 +32,7 @@ const COLS = [
   { name: "email" },
   { name: "passwordHash", secret: true },
 ];
+const DATED = [{ name: "id", primaryKey: true }, { name: "date" }];
 const PLAIN = [{ name: "id", primaryKey: true }, { name: "name" }];
 const made = (edit: ControllerEdit, text = CONTROLLER) => {
   const result = editWorkflow(PATH, text, edit);
@@ -337,7 +338,7 @@ export class ClientsController {
         kind: "route-block-set",
         route: "GET /clients/:id",
         at,
-        block: { does: "list", table: "ordersTable", columns: PLAIN, orderBy: "date" },
+        block: { does: "list", table: "ordersTable", columns: DATED, orderBy: "date" },
       },
       text,
     ) as string;
@@ -683,5 +684,50 @@ describe("the blocks of a table that holds secrets", () => {
         SECRET_HOLDER,
       ),
     ).toHaveProperty("refused");
+  });
+});
+
+describe("what a route on a table leaks through its order or its columns", () => {
+  const SECRETS = [
+    { name: "id", primaryKey: true },
+    { name: "email" },
+    { name: "passwordHash", secret: true },
+  ];
+  it("does not put a list in the order of a secret column, nor of one that is not there", () => {
+    const block = (orderBy: string) =>
+      made(
+        {
+          kind: "route-block-add",
+          route: "PATCH /clients/:id",
+          place: "first",
+          block: { does: "list", table: "clientsTable", columns: SECRETS, orderBy },
+        },
+        SECRET_HOLDER,
+      );
+    expect(block("passwordHash")).toHaveProperty("refused");
+    expect(block("nope")).toHaveProperty("refused");
+    expect(block("email")).toContain(".orderBy(clientsTable.email)");
+    expect(
+      made({
+        kind: "route-read",
+        route: "PATCH /clients/:id",
+        table: "clientsTable",
+        columns: SECRETS,
+        orderBy: "passwordHash",
+      }),
+    ).toHaveProperty("refused");
+  });
+
+  it("has nothing to give back when every column is secret", () => {
+    const edit = {
+      kind: "route-new",
+      method: "GET",
+      path: "vault",
+      table: "vaultTable",
+      crud: true,
+      columns: [{ name: "token", secret: true }],
+    } satisfies ControllerEdit;
+    expect(made(edit)).toHaveProperty("refused");
+    expect(made({ ...edit, crud: undefined, does: "list" })).toHaveProperty("refused");
   });
 });

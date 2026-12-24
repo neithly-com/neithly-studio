@@ -44,12 +44,21 @@ export function checkColumns(columns: readonly RouteColumn[]) {
  * The argument of `select(…)` or `returning(…)`: nothing while no column is secret (all come
  * back), else the columns that may.
  */
-export const projectionOf = (table: string, columns: readonly RouteColumn[]) =>
-  holdsSecrets(columns)
-    ? `{ ${readableOf(columns)
-        .map((column) => `${column.name}: ${table}.${column.name}`)
-        .join(", ")} }`
-    : "";
+export function projectionOf(table: string, columns: readonly RouteColumn[]) {
+  if (!holdsSecrets(columns)) return "";
+  const shown = readableOf(columns);
+  // `select({})` is refused by the database layer when the code runs.
+  if (shown.length === 0) refuse(say("controller.noReadable"));
+  return `{ ${shown.map((column) => `${column.name}: ${table}.${column.name}`).join(", ")} }`;
+}
+
+/** A list is not put in the order of a secret column: the order would tell its values. */
+export function checkOrder(columns: readonly RouteColumn[], orderBy: string | undefined) {
+  if (orderBy === undefined) return;
+  const column = columns.find((each) => each.name === orderBy);
+  if (!column) refuse(say("controller.noColumn", { name: orderBy }));
+  if (column.secret) refuse(say("controller.orderSecret", { name: orderBy }));
+}
 
 /** The type of what a request may send: `Pick<typeof t.$inferInsert, "a" | "b">`. */
 export const bodyTypeOf = (table: string, columns: readonly RouteColumn[], partial: boolean) => {

@@ -1,7 +1,14 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { indentOf, refuse, type Writer } from "./edit-writer";
-import { checkColumns, keyOf, projectionOf, type RouteColumn, writableOf } from "./route-table";
+import {
+  checkColumns,
+  checkOrder,
+  keyOf,
+  projectionOf,
+  type RouteColumn,
+  writableOf,
+} from "./route-table";
 import { say } from "./say";
 import { children } from "./syntax";
 
@@ -69,6 +76,7 @@ function expressionOf(
   }
   if (block.columns === undefined) refuse(say("controller.noColumns"));
   checkColumns(block.columns);
+  checkOrder(block.columns, orderBy);
   const columns = block.columns;
   const given = givenBy(writer, member);
   const needs: Needs = [[table, "@repo/db"]];

@@ -245,6 +245,11 @@ it("asks to confirm a public route on a table that holds secrets, and reads with
   await page.getByLabelText("Accès").selectOptions("Publique");
   await expect.element(page.getByRole("button", { name: "Créer" })).toBeDisabled();
   await page.getByRole("checkbox").click();
+  // The yes is for this access: going back and again to public asks again.
+  await page.getByLabelText("Accès").selectOptions("Clé de l'API");
+  await page.getByLabelText("Accès").selectOptions("Publique");
+  await expect.element(page.getByRole("checkbox")).not.toBeChecked();
+  await page.getByRole("checkbox").click();
   await page.getByRole("button", { name: "Créer" }).click();
   await pause(2500);
   expect(codeOf()).toContain("select({ id: accountsTable.id, email: accountsTable.email })");
