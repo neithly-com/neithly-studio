@@ -37,7 +37,10 @@
     "rename": "Rename",
     "placeUnder": "Place under…",
     "topLevel": "Top level",
-    "remove": "Remove"
+    "remove": "Remove",
+    "views": "Views",
+    "viewTree": "Tree",
+    "viewList": "List"
   },
   "dialog": {
     "close": "Close"

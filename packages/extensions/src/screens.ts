@@ -576,6 +576,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
       menu: z.array(menuItem).max(8).optional(),
       /** Drag a card under another, or «Place under…» from the keyboard. */
       movable: z.boolean().default(false),
+      /** Offers a switch between the tree and a flat list of the same cards. */
+      views: z.boolean().default(false),
       /** Fields of the card chosen, shown beside the tree; their paths hold `{node}`. */
       detail: z.array(fieldComponent).max(10).optional(),
       maxItems: z.int().min(1).max(200).default(100),
@@ -690,6 +692,7 @@ export type Component =
       actions: ("rename" | "add" | "remove")[];
       add?: { label: Words; default: unknown } | undefined;
       movable: boolean;
+      views: boolean;
       detail?: Extract<Component, { type: "field" }>[] | undefined;
       maxItems: number;
     }

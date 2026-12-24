@@ -193,6 +193,8 @@ registry, a copy of that version or a matching file, it answers 404 and writes n
 - A column made by `each` may carry `badges` (shown where the element holds `true` at `when`), and
   `startsGroup` draws a line before it, where roles end and profiles begin.
 
+- A `tree` with `views: true` offers a switch between the tree and a flat list of the same cards.
+
 ## Simulation (`simulate`)
 
 `{ "type": "simulate", "title", "roles", "profiles"?, "person"? }` declares a screen that asks what

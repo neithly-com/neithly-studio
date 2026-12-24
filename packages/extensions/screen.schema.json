@@ -3164,6 +3164,10 @@
               "default": false,
               "type": "boolean"
             },
+            "views": {
+              "default": false,
+              "type": "boolean"
+            },
             "detail": {
               "maxItems": 10,
               "type": "array",
@@ -3444,6 +3448,7 @@
             "card",
             "actions",
             "movable",
+            "views",
             "maxItems"
           ],
           "additionalProperties": false

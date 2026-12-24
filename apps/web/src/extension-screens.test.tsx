@@ -185,6 +185,7 @@ const screens = {
         body: [
           {
             type: "tree",
+            views: true,
             document: "rights.json",
             path: "tree",
             id: "id",
@@ -685,6 +686,10 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("Outside the tree")).toBeVisible();
     await expect.element(screen.getByText("System", { exact: true })).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-tree.png" });
+    // The same cards as a flat list: the child shows without being nested under its parent.
+    await screen.getByRole("button", { name: "Liste" }).click();
+    await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
+    await screen.getByRole("button", { name: "Arbre" }).click();
     // A locked card (Admin) has no place to take and no removal; the one apart has neither.
     await screen.getByRole("button", { name: "Menu de Admin" }).click();
     expect(screen.getByRole("menuitem", { name: "Support" }).elements()).toHaveLength(0);

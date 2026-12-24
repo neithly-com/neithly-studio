@@ -15,6 +15,7 @@ import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
+import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { readAt, writeAt } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
@@ -38,6 +39,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   const { available, document, replace } = useExtensionDocument(where, component.document);
   const [selected, setSelected] = useState<string>();
   const [renaming, setRenaming] = useState<string>();
+  const [flat, setFlat] = useState(false);
   const [over, setOver] = useState<string>();
   const [dragged, setDragged] = useState<string>();
   // A drag starts only after a short press, so that a click never moves a card.
@@ -312,7 +314,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
               </MenuRoot>
             )}
         </div>
-        {!standsApart && childrenOf(id).length > 0 && (
+        {!flat && !standsApart && childrenOf(id).length > 0 && (
           <ul className="flex flex-col gap-2">
             {childrenOf(id).map((child) => card(child, depth + 1, false))}
           </ul>
@@ -330,8 +332,20 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             {t("field.loadFailed")}
           </span>
         )}
+        {component.views && (
+          <div role="group" aria-label={t("tree.views")} className="flex gap-1.5">
+            <ToggleChip pressed={!flat} onPressedChange={() => setFlat(false)}>
+              {t("tree.viewTree")}
+            </ToggleChip>
+            <ToggleChip pressed={flat} onPressedChange={() => setFlat(true)}>
+              {t("tree.viewList")}
+            </ToggleChip>
+          </div>
+        )}
         <ul className="flex flex-col gap-2">
-          {childrenOf(undefined).map((row) => card(row, 0, false))}
+          {flat
+            ? rows.filter((row) => !apart.includes(row)).map((row) => card(row, 0, false))
+            : childrenOf(undefined).map((row) => card(row, 0, false))}
         </ul>
         {apart.length > 0 && component.apart && (
           <div className="flex flex-col gap-2 border-t pt-3">
