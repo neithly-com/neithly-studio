@@ -6,15 +6,17 @@ avec les droits du compte que vous lui donnez.
 
 ## Ce que l'assistant peut lire
 
-| Outil               | Ce qu'il donne                                                          |
-| ------------------- | ----------------------------------------------------------------------- |
-| `list_projects`     | Les projets, avec leurs applications et leurs environnements            |
-| `list_applications` | Les applications d'un projet                                            |
-| `list_workflows`    | Les workflows d'un environnement, et combien de runs sont actifs        |
-| `list_routes`       | Les routes de l'application (celles du système sur demande)             |
-| `list_runs`         | Les runs d'un environnement, par workflow ou statut, une page à la fois |
-| `get_run`           | Un run, avec ses étapes, ce que chacune a rendu, et son erreur          |
-| `read_logs`         | Les dernières lignes d'une API, par niveau, mots ou run                 |
+| Outil               | Ce qu'il donne                                                            |
+| ------------------- | ------------------------------------------------------------------------- |
+| `list_projects`     | Les projets, avec leurs applications et leurs environnements              |
+| `list_applications` | Les applications d'un projet                                              |
+| `list_workflows`    | Les workflows d'un environnement, et combien de runs sont actifs          |
+| `list_routes`       | Les routes de l'application (celles du système sur demande)               |
+| `list_runs`         | Les runs d'un environnement, par workflow ou statut, une page à la fois   |
+| `get_run`           | Un run, avec ses étapes, ce que chacune a rendu, et son erreur            |
+| `read_logs`         | Les dernières lignes d'une API, par niveau, mots ou run                   |
+| `search_packages`   | Les paquets npm qui correspondent à un texte                              |
+| `get_package`       | La page d'un paquet : licence, scripts d'installation, alertes, lisez-moi |
 
 ## Le mettre en place
 
