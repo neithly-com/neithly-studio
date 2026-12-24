@@ -255,8 +255,10 @@
     "search": "Chercher une version",
     "showPre": "Voir les préversions",
     "count_one": "{{count}} version",
+    "count_many": "{{count}} versions",
     "count_other": "{{count}} versions",
     "hiddenPre_one": "{{count}} préversion masquée",
+    "hiddenPre_many": "{{count}} préversions masquées",
     "hiddenPre_other": "{{count}} préversions masquées",
     "group": "{{major}}.x",
     "none": "Aucune version ne correspond.",
@@ -274,6 +276,7 @@
       "patch": "correctif"
     },
     "flaw_one": "{{count}} faille connue",
+    "flaw_many": "{{count}} failles connues",
     "flaw_other": "{{count}} failles connues",
     "switchTo": "Passer à {{version}}",
     "backTo": "Revenir à {{version}}",

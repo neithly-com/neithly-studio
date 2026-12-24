@@ -1659,7 +1659,7 @@ describe("adding a module to a project", () => {
 
 describe("the info column of an extension page", () => {
   it("tells what the tool knows beside the text, and names no project", async () => {
-    const screen = await renderApp("/extensions/fastapi");
+    const screen = await renderApp("/extensions/fastapi?tab=uses");
     const info = screen.getByRole("complementary", { name: "Informations" });
 
     await expect.element(info.getByText("1.1.0 · dernière 1.2.0")).toBeVisible();
