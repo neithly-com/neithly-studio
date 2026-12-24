@@ -12,6 +12,7 @@ import { mockApi } from "#src/testing";
 
 const PROJECT = "0198f0b2-0000-7000-8000-000000000001";
 const sent: unknown[] = [];
+const discarded: string[] = [];
 
 const details = {
   name: "necord",
@@ -75,10 +76,16 @@ mockApi(
       timedOut: false,
     }),
   ),
-  http.get(`*/projects/${PROJECT}/repository/jobs`, () => HttpResponse.json({ jobs: [] })),
+  http.get(`*/projects/${PROJECT}/repository/drafts`, () =>
+    HttpResponse.json({ branch: "main", head: "c", drafts: [] }),
+  ),
+  http.delete(`*/projects/${PROJECT}/repository/drafts`, ({ request }) => {
+    discarded.push(new URL(request.url).searchParams.get("path") ?? "");
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post(`*/projects/${PROJECT}/packages`, async ({ request }) => {
     sent.push(await request.json());
-    return HttpResponse.json({}, { status: 202 });
+    return HttpResponse.json({ drafts: [{ path: "package.json" }], installed: true });
   }),
 );
 
@@ -205,4 +212,14 @@ it("lets an admin allow the install script of the package", async () => {
   await expect
     .poll(() => sent)
     .toEqual([expect.objectContaining({ action: "add", allowScripts: ["necord"] })]);
+});
+
+it("says the package is in the changes, committed by no one, and gives the change up in one click", async () => {
+  sent.length = 0;
+  discarded.length = 0;
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  await expect.element(screen.getByText(/Ajouté à vos changements/)).toBeVisible();
+  await screen.getByRole("button", { name: "Annuler ce changement" }).click();
+  await expect.poll(() => discarded).toEqual(["package.json"]);
 });

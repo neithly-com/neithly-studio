@@ -68,11 +68,14 @@
       "sameVersion": "Déjà à cette version",
       "dev": "Outil de développement",
       "running": "Modification du paquet…",
-      "done": "Fait : la modification est commitée sur la branche.",
-      "failed": "La modification a échoué : rien n'a été commité.",
+      "done": "Ajouté à vos changements : vous les commitez quand vous voulez. Le paquet est prêt dans l'éditeur.",
+      "failed": "La modification a échoué : rien n'a été ajouté.",
       "readers": "Votre rôle ne fait que lire : il ne peut pas modifier les paquets.",
       "protectedBranch": "Cette branche est protégée : passez sur une autre pour modifier les paquets.",
-      "allowScripts": "Autoriser son script d'installation"
+      "allowScripts": "Autoriser son script d'installation",
+      "doneNotInstalled": "Ajouté à vos changements : vous les commitez quand vous voulez. Il n'a pas encore pu être installé pour l'éditeur.",
+      "nothing": "Rien à changer : le paquet est déjà comme demandé.",
+      "cancel": "Annuler ce changement"
     },
     "usedIn_one": "Utilisé dans {{count}} fichier",
     "usedIn_other": "Utilisé dans {{count}} fichiers",

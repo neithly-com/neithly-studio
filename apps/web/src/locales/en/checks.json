@@ -10,7 +10,6 @@
     "start": "Starting the applications",
     "generate": "Migrations (drizzle-kit)",
     "lock": "Versions of the packages (pnpm)",
-    "packages": "Change of the packages (pnpm)",
     "commit": "Commit of the migrations"
   },
   "states": {

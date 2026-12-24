@@ -277,6 +277,11 @@ export function EditorWorkspace({
       (changes &&
         (drafts.data?.drafts.some((draft) => LANGUAGE_IDS[languageOf(draft.path)] !== undefined) ??
           false)),
+    undefined,
+    undefined,
+    // A package change not committed is installed in the folder of the drafts, which TypeScript
+    // reads then (ADR 0089).
+    drafts.data?.drafts.some((draft) => draft.path === "pnpm-lock.yaml") ?? false,
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
     shown: openProblems?.coded ? path : undefined,

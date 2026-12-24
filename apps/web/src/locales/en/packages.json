@@ -68,11 +68,14 @@
       "sameVersion": "Already at this version",
       "dev": "Development tool",
       "running": "Changing the package…",
-      "done": "Done: the change is committed on the branch.",
-      "failed": "The change failed: nothing was committed.",
+      "done": "Added to your changes: commit them when you choose. The package is ready in the editor.",
+      "failed": "The change failed: nothing was added.",
       "readers": "Your role only reads: it cannot change packages.",
       "protectedBranch": "This branch is protected: switch to another to change packages.",
-      "allowScripts": "Allow its install script"
+      "allowScripts": "Allow its install script",
+      "doneNotInstalled": "Added to your changes: commit them when you choose. It could not be installed for the editor yet.",
+      "nothing": "Nothing to change: the package is already as asked.",
+      "cancel": "Cancel this change"
     },
     "usedIn_one": "Used in {{count}} file",
     "usedIn_other": "Used in {{count}} files",

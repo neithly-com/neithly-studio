@@ -4,12 +4,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  getReadRepositoryFileQueryKey,
-  getReadRepositoryFilesQueryKey,
-  getReadRepositoryTreeQueryKey,
+  getListDraftsQueryKey,
+  getReadDraftQueryKey,
   searchRepository,
   useChangePackage,
-  useListJobs,
+  useDiscardDraft,
   useReadPackage,
 } from "#src/api/generated/api";
 import type { ReadPackage200 } from "#src/api/generated/api.schemas";
@@ -192,26 +191,12 @@ export function PackagePage({
     staleTime: 30_000,
   });
   const importers = usage.data ? importersOf(usage.data.files, choice.name, chosen) : [];
-  // The jobs of packages are read again while one runs: the page tells when it is committed.
-  const jobs = useListJobs(
-    projectId,
-    { branch, kind: "packages" },
-    {
-      query: {
-        refetchInterval: (query) =>
-          query.state.data?.jobs[0]?.status === "running" ||
-          query.state.data?.jobs[0]?.status === "queued"
-            ? 1500
-            : false,
-      },
-    },
-  );
-  const latest = jobs.data?.jobs[0];
-  const running = change.isPending || latest?.status === "running" || latest?.status === "queued";
+  const running = change.isPending;
+  const discard = useDiscardDraft();
+  // The drafts the change wrote: the list of the editor and the packages panel read them again.
   const refreshed = () => {
-    void queryClient.invalidateQueries({ queryKey: getReadRepositoryTreeQueryKey(projectId) });
-    void queryClient.invalidateQueries({ queryKey: getReadRepositoryFilesQueryKey(projectId) });
-    void queryClient.invalidateQueries({ queryKey: getReadRepositoryFileQueryKey(projectId) });
+    void queryClient.invalidateQueries({ queryKey: getListDraftsQueryKey(projectId) });
+    void queryClient.invalidateQueries({ queryKey: getReadDraftQueryKey(projectId) });
   };
   const run = (action: "add" | "update" | "remove", version?: string) =>
     change.mutate(
@@ -474,12 +459,36 @@ export function PackagePage({
                     ? t("page.install.running")
                     : change.isError
                       ? `${t("page.install.failed")} ${repositoryRefusal(change.error)}`
-                      : latest?.status === "failed"
-                        ? t("page.install.failed")
-                        : change.isSuccess
-                          ? t("page.install.done")
-                          : ""}
+                      : change.isSuccess
+                        ? change.data.drafts.length === 0
+                          ? t("page.install.nothing")
+                          : change.data.installed
+                            ? t("page.install.done")
+                            : t("page.install.doneNotInstalled")
+                        : ""}
                 </p>
+                {change.isSuccess && change.data.drafts[0] && (
+                  <Button
+                    variant="ghost"
+                    disabled={discard.isPending}
+                    onClick={() => {
+                      const first = change.data.drafts[0];
+                      if (!first) return;
+                      // The drafts of one change are given up together, the script's decision too.
+                      discard.mutate(
+                        { projectId, params: { branch, path: first.path } },
+                        {
+                          onSettled: () => {
+                            change.reset();
+                            refreshed();
+                          },
+                        },
+                      );
+                    }}
+                  >
+                    {t("page.install.cancel")}
+                  </Button>
+                )}
               </>
             )}
           </footer>
