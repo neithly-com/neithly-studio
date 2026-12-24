@@ -1,14 +1,11 @@
 import { Global, Module } from "@nestjs/common";
 import { nodeEnv, type RuntimeEnv } from "@repo/env";
+import { defaultExtensionsDir } from "@repo/env/tool-home";
 import { loggerEnv } from "@repo/logger";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import {
-  defaultExtensionsDir,
-  defaultToolchainsDir,
-  defaultWorkspacesDir,
-} from "#src/workspaces-dir";
+import { defaultToolchainsDir, defaultWorkspacesDir } from "#src/workspaces-dir";
 
 export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
   const secret = z

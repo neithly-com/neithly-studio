@@ -909,6 +909,9 @@ importers:
       '@repo/environment-reader':
         specifier: workspace:*
         version: link:../../packages/environment-reader
+      '@repo/extensions':
+        specifier: workspace:*
+        version: link:../../packages/extensions
       '@repo/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas

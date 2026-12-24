@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, sessionsTable } from "@repo/db";
@@ -17,12 +17,13 @@ import {
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_DAYS } from "#src/accounts/session-cookie";
 import { MAX_FAILURES_OF_ALL, SignInLimit } from "#src/accounts/sign-in-limit";
+import { tokenHash } from "#src/accounts/token-hash";
 import { DB } from "#src/database";
 import { refuse } from "#src/refusals";
 
 /** What the table keeps of a token: its SHA-256, so that a copy of the table opens nothing. */
 export function sessionIdOf(token: string) {
-  return createHash("sha256").update(token).digest("hex");
+  return tokenHash(token);
 }
 
 /** A wrong address or password: one answer for both, so that it tells no address apart. */

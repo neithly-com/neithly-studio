@@ -55,7 +55,7 @@ import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, isMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
@@ -82,9 +82,6 @@ export class RoutesNotChanged extends ConflictException {
 
 /** A branch as the editor showed it at one moment. */
 type Shown = { head: string; read: ReadShown };
-
-const isMissing = (error: unknown) =>
-  error instanceof ExecutorError && error.problem === "not_found";
 
 /**
  * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
