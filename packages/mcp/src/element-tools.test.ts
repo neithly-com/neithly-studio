@@ -405,6 +405,48 @@ export class OrdersController {
     expect(written).not.toContain("@ForKey()");
     expect(written).toContain('@ForUser({ roles: ["admin"] })');
     expect(written).toContain("@HttpCode(202)");
+    for (const bad of [
+      {
+        kind: "new-route",
+        method: "POST",
+        path: "z",
+        table: "ordersTable",
+        does: "insert",
+        roles: ["admin"],
+      },
+      {
+        kind: "new-route",
+        method: "POST",
+        path: "z",
+        table: "ordersTable",
+        does: "insert",
+        access: "key",
+        roles: ["admin"],
+      },
+      {
+        kind: "new-route",
+        method: "GET",
+        path: "z",
+        table: "ordersTable",
+        does: "list",
+        status: 202,
+      },
+      {
+        kind: "new-route",
+        method: "GET",
+        path: "z",
+        table: "ordersTable",
+        crud: true,
+        status: 202,
+      },
+    ]) {
+      const unclear = await client.callTool({
+        name: "edit_route",
+        arguments: { ...base, path, changes: [bad] },
+      });
+      expect(unclear.isError).toBe(true);
+      expect(puts).toHaveLength(1);
+    }
     const refused = await client.callTool({
       name: "edit_route",
       arguments: { ...base, path, changes: [{ kind: "remove-route", route: "GET /nothing" }] },

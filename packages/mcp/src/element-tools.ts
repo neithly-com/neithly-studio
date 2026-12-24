@@ -811,7 +811,13 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
                 .describe(
                   "Who may call it: public, key (the key of the API) or user (a signed-in user, of `roles` if given). Left out: reads are public and writes need the key. With crud, it guards the five routes.",
                 ),
-              roles: z.array(z.string().max(60)).max(20).optional(),
+              roles: z
+                .array(z.string().max(60))
+                .max(20)
+                .optional()
+                .describe(
+                  "Only with access user: the roles that may call it, any signed-in user without them.",
+                ),
               status: z
                 .number()
                 .int()
@@ -933,6 +939,21 @@ type RouteChange =
 function routeEdit(change: RouteChange): ControllerEdit {
   switch (change.kind) {
     case "new-route": {
+      // What would be taken for a protection, or for an answer, and is neither: said, not ignored.
+      if (change.roles !== undefined && change.access !== "user") {
+        throw new ApiError(
+          `roles only apply with access "user": this route would not be protected by ${change.roles.join(", ")}`,
+        );
+      }
+      const reads = change.does === "list" || change.does === "read";
+      if (
+        change.status !== undefined &&
+        (reads || change.crud === true || change.method === "GET")
+      ) {
+        throw new ApiError(
+          "status is the answer of a write: not for a read (GET, list, read) nor for the five routes of crud",
+        );
+      }
       const { kind: _kind, ...rest } = change;
       return { kind: "route-new", ...rest };
     }
