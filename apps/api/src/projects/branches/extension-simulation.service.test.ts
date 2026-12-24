@@ -1,3 +1,4 @@
+import { NotFoundException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 
 import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
@@ -70,5 +71,26 @@ describe("the simulation of an extension", () => {
       tooLong: true,
       rows: [],
     });
+  });
+
+  it("tries the next app of Dev when the first one has no simulator for this extension", async () => {
+    const simulate = vi
+      .fn()
+      .mockRejectedValueOnce(new NotFoundException("No simulator"))
+      .mockResolvedValueOnce({ rows: [row] });
+    const subject = new ExtensionSimulationService(
+      { of: async () => ({ screens: [{ extension: "perm", screen: SCREEN }] }) } as never,
+      { list: async () => ({ drafts: [] }) } as never,
+      {
+        devEnvironmentId: async () => "env",
+        deployed: async () => [
+          { type: "api", target: async () => ({ url: "http://a", key: "k" }) },
+          { type: "api", target: async () => ({ url: "http://b", key: "k" }) },
+        ],
+      } as never,
+      { meta: async () => ({ features: ["simulate"] }), simulate } as never,
+    );
+    expect((await subject.simulate("p", body)).rows).toEqual([row]);
+    expect(simulate).toHaveBeenCalledTimes(2);
   });
 });

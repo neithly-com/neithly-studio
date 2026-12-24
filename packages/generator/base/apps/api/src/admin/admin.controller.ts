@@ -40,13 +40,13 @@ import { toResponse } from "@repo/workflow/runtime";
 import { z } from "zod";
 
 import { AdminKeyGuard } from "#src/admin/admin.guard";
-// end piece:database
 import { describeApp } from "#src/admin/app-description";
 // piece:!engine
 import type { LeanAdmin } from "#src/admin/process/lean-admin";
+// end piece:!engine
 // piece:database
 import { SimulationRegistry } from "#src/admin/simulation/simulation";
-// end piece:!engine
+// end piece:database
 import { IDENTITY } from "#src/identity";
 // piece:engine
 import { WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";

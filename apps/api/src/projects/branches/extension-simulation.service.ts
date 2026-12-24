@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import {
   servesAdmin,
   type simulatedExtensionSchema,
@@ -70,12 +70,19 @@ export class ExtensionSimulationService {
       const target = await app.target();
       const meta = await this.admin.meta(target);
       if (!meta.features.includes("simulate")) continue;
-      const answer = await this.admin.simulate(
-        target,
-        body.extension,
-        { role, profiles, ...(person === undefined ? {} : { person }) },
-        appAnswer,
-      );
+      let answer: z.output<typeof appAnswer> | "too-long";
+      try {
+        answer = await this.admin.simulate(
+          target,
+          body.extension,
+          { role, profiles, ...(person === undefined ? {} : { person }) },
+          appAnswer,
+        );
+      } catch (error) {
+        // An app that simulates for another extension answers 404 for this one: try the next.
+        if (error instanceof HttpException && error.getStatus() === 404) continue;
+        throw error;
+      }
       if (answer === "too-long") {
         return { rules: "running", draftChanges, tooLong: true, rows: [] };
       }

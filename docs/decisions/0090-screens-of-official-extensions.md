@@ -115,3 +115,28 @@ settled with the owner's choice of a real database:
 - A count is bounded in time (8 s in the app, a little more in the tool): the answer says `too-long`
   or `approximate`, never holds Dev.
 - The answer is cut by a closed schema: numbers and a few words, never a row or a value.
+
+### Diagram: the simulation
+
+```mermaid
+flowchart TD
+  A["Console: a screen with a simulate component<br/>role and profiles chosen, Dev only"] --> B["Tool API: POST extension-screens/simulate<br/>official extension? screen holds a simulation?"]
+  B -->|"admin key of Dev, read only"| C["App of Dev: POST /admin/v1/simulate/:extension<br/>(revision 28, ADMIN_SIMULATION=on)"]
+  C --> D["The simulator the extension registered<br/>runs its own can() on the rows of Dev, 8 s at most"]
+  D -->|"numbers and closed words only"| E["Tool relays it, checked again by a closed schema"]
+  E --> F["Console draws visible / total, four actions,<br/>and says which rules were counted"]
+```
+
+### Diagram: before and after
+
+```mermaid
+flowchart LR
+  subgraph Before
+    X1["Extension: plans, nodes, settings"] --> X2["Tool draws only its own screens"]
+  end
+  subgraph After
+    Y1["Official extension: *.screen.json, *.document.json, locales"] -->|"signed registry, hashes recomputed"| Y2["Tool reads them from the branch and its drafts"]
+    Y2 --> Y3["Console draws them with ui@1, no extension code runs"]
+    Y3 -->|"documents as drafts of the branch, never a commit"| Y1
+  end
+```

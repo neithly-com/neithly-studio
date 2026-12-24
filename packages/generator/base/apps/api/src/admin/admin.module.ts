@@ -48,7 +48,9 @@ import {
   PROCESS_LOGS,
   PROCESS_METRICS,
 } from "#src/admin/process/process.controller";
+// piece:database
 import { SimulationModule } from "#src/admin/simulation/simulation.module";
+// end piece:database
 // piece:engine
 import { AdminTestController, TestModeGuard } from "#src/admin/test-mode/test.controller";
 import { DB } from "#src/database";

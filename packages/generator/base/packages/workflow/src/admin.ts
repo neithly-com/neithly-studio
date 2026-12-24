@@ -126,7 +126,7 @@ export const PEOPLE_FEATURES = ["people", "test.as"] as const;
 
 /**
  * Revision 28: what a role and some profiles could do, counted by the simulator an extension
- * registered (`POST /admin/v1/simulate/:extension`, ADR 0090). Listed by the app that has one.
+ * registered (`POST /admin/v1/simulate/:extension`). Listed by the app that has one.
  */
 export const SIMULATION_FEATURES = ["simulate"] as const;
 
