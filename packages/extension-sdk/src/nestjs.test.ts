@@ -391,6 +391,22 @@ describe("the routes of an extension in a NestJS app", () => {
     expect(reads).toEqual([{ seen: { name: "the store" } }, undefined]);
   });
 
+  it("gives no role, not the column of the app, when a roles provider answers nothing", async () => {
+    const lame = defineProvider({
+      kind: "roles",
+      name: "lame",
+      roleOf: () => undefined as unknown as null,
+    });
+    const nest = await app([{ ...demo(), slug: "lame", providers: [lame] }]);
+    const users = nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS);
+    expect(await users.roleOf("ada")).toBeNull();
+    // With no roles provider at all, the application keeps its own column.
+    const bare = await app([demo()]);
+    expect(
+      await bare.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada"),
+    ).toBeUndefined();
+  });
+
   it("does not start when a service that another extension declares failed to build", async () => {
     const broken = defineProvider({
       kind: "service",
