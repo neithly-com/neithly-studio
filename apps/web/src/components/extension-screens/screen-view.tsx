@@ -18,7 +18,11 @@ import {
   MenuView,
   TabsView,
 } from "#src/components/extension-screens/screen-panels";
-import { PickedProvider, useHasPicked } from "#src/components/extension-screens/screen-picked";
+import {
+  PickedProvider,
+  pickersOf,
+  useHasPicked,
+} from "#src/components/extension-screens/screen-picked";
 import { PickerView } from "#src/components/extension-screens/screen-picker";
 import { SimulateView } from "#src/components/extension-screens/screen-simulate";
 import { TableView } from "#src/components/extension-screens/screen-table";
@@ -54,7 +58,7 @@ export function ScreenBody({
   const inside = useHasOpener();
   const picked = useHasPicked();
   const opened = inside ? <>{content}</> : <OpenProvider>{content}</OpenProvider>;
-  return picked ? opened : <PickedProvider>{opened}</PickedProvider>;
+  return picked ? opened : <PickedProvider pickers={pickersOf(body)}>{opened}</PickedProvider>;
 }
 
 function Part({

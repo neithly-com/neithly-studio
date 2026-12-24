@@ -100,6 +100,7 @@
     "name": "Name",
     "table": "Table",
     "replay": "Replay",
+    "personGone": "This person no longer exists: the answers may differ for that reason.",
     "person": "person {{id}}",
     "mismatch": "{{action}} on {{table}}: expected “{{expected}}”, got “{{got}}”",
     "error": "This scenario could not be run on Dev.",

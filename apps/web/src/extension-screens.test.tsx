@@ -879,6 +879,31 @@ describe("the screens of extensions", () => {
     ]);
   });
 
+  it("says so when the person of a scenario no longer exists", async () => {
+    const kept = (id: string, person: string) => ({
+      id,
+      name: `Scenario ${id}`,
+      role: "manager",
+      profiles: [],
+      person,
+      expect: { table: "orders", read: "yes" },
+    });
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      scenarios: [kept("s1", "u2"), kept("s2", "u9")],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText(/personne u9/)).toBeVisible();
+    await expect
+      .element(screen.getByText("Cette personne n'existe plus", { exact: false }))
+      .toBeVisible();
+    // The person who is there is not flagged: the line shows once, for u9 only.
+    await expect
+      .poll(() => screen.getByText("Cette personne n'existe plus", { exact: false }).all().length)
+      .toBe(1);
+  });
+
   it("keeps the answers of a simulation as a scenario, then replays them and says what differs", async () => {
     const kept = (id: string, name: string, create: string) => ({
       id,
