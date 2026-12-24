@@ -290,7 +290,7 @@ const screens = {
             heat: {
               scale: [
                 { max: 0, tone: "neutral", label: "Nothing" },
-                { max: 50, tone: "warning", label: "Some" },
+                { max: 50, tone: "warning", label: "Some", icon: "eye" },
                 { max: 100, tone: "success", label: "All" },
               ],
             },
@@ -883,6 +883,11 @@ describe("the screens of extensions", () => {
     const screen = await renderApp("/projects/boutique/screens/hello/heat?branch=main");
     await expect.element(screen.getByRole("img", { name: "clients, Manager: All" })).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
+    // A step with an icon says itself without its colour (#1724).
+    const some = screen.getByRole("img", { name: "orders, Manager: Some" }).element();
+    expect(some.querySelector("svg.lucide-eye")).not.toBeNull();
+    const all = screen.getByRole("img", { name: "clients, Manager: All" }).element();
+    expect(all.querySelector("svg")).toBeNull();
     await page.screenshot({ path: "./.shots/extension-heat.png" });
     await screen.getByRole("searchbox").fill("ord");
     expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
