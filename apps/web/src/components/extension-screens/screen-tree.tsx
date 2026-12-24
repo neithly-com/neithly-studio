@@ -149,6 +149,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
     void replace(value);
     if (selected === id) setSelected(undefined);
   };
+  const canAdd = component.actions.includes("add") && component.add !== undefined;
   const add = (parent: string | undefined) => {
     const base = generated(component.add?.default);
     const made = typeof base === "object" && base !== null ? (base as Row) : {};
@@ -345,7 +346,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             {t("field.loadFailed")}
           </span>
         )}
-        {(component.views || (canWrite && (component.movable || component.add))) && (
+        {(component.views || (canWrite && (component.movable || canAdd))) && (
           <div className="flex items-center justify-between gap-3">
             {component.views ? (
               <div role="group" aria-label={t("tree.views")} className="flex gap-1.5">
@@ -359,34 +360,41 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             ) : (
               <span />
             )}
-            {canWrite && component.movable && (
-              <MenuRoot>
-                <Menu.Trigger
-                  render={
-                    <Button variant="outline" size="sm" disabled={selectedRow === undefined} />
-                  }
-                >
-                  {t("tree.placeUnder")}
-                </Menu.Trigger>
-                <MenuPopup className="min-w-48">
-                  <Menu.Item
-                    className={menuItem}
-                    onClick={() => selected !== undefined && move(selected, undefined)}
+            <div className="flex items-center gap-2">
+              {canWrite && component.movable && (
+                <MenuRoot>
+                  <Menu.Trigger
+                    render={
+                      <Button variant="outline" size="sm" disabled={selectedRow === undefined} />
+                    }
                   >
-                    {t("tree.topLevel")}
-                  </Menu.Item>
-                  {(selected === undefined ? [] : placesFor(selected)).map((place) => (
+                    {t("tree.placeUnder")}
+                  </Menu.Trigger>
+                  <MenuPopup className="min-w-48">
                     <Menu.Item
-                      key={idOf(place)}
                       className={menuItem}
-                      onClick={() => selected !== undefined && move(selected, idOf(place))}
+                      onClick={() => selected !== undefined && move(selected, undefined)}
                     >
-                      {text(place, component.card.title) ?? idOf(place)}
+                      {t("tree.topLevel")}
                     </Menu.Item>
-                  ))}
-                </MenuPopup>
-              </MenuRoot>
-            )}
+                    {(selected === undefined ? [] : placesFor(selected)).map((place) => (
+                      <Menu.Item
+                        key={idOf(place)}
+                        className={menuItem}
+                        onClick={() => selected !== undefined && move(selected, idOf(place))}
+                      >
+                        {text(place, component.card.title) ?? idOf(place)}
+                      </Menu.Item>
+                    ))}
+                  </MenuPopup>
+                </MenuRoot>
+              )}
+              {canWrite && canAdd && component.add && (
+                <Button variant="outline" size="sm" onClick={() => add(undefined)}>
+                  {say(component.add.label)}
+                </Button>
+              )}
+            </div>
           </div>
         )}
         <ul className="flex flex-col gap-2">

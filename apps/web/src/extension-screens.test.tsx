@@ -856,6 +856,14 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByRole("switch", { name: "Refuser sans règle" })).toBeDisabled();
   });
 
+  it("lets a writer add a first card to an empty tree, from the toolbar", async () => {
+    document = JSON.stringify({ tree: [] });
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await screen.getByRole("button", { name: "Add a role" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).tree).toHaveLength(1);
+  });
+
   it("lets a reader see the tree but neither open a menu nor change a card", async () => {
     document = JSON.stringify({ tree: [{ id: "admin", name: "Admin" }] });
     worker.use(
