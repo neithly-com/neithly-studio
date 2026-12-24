@@ -169,7 +169,9 @@ export function releaseNotes(
     ([kind, title]) => {
       const areas = kinds.get(kind);
       if (!areas) return [];
-      const { kept, omitted } = more ? firstLines(areas, more.limit) : { kept: areas, omitted: 0 };
+      // The breaking changes stay whole: they are what whoever updates must read.
+      const { kept, omitted } =
+        more && kind !== "breaking" ? firstLines(areas, more.limit) : { kept: areas, omitted: 0 };
       const rest = omitted > 0 ? `\n\n…and ${omitted} more: [all the changes](${more!.url}).` : "";
       return [`### ${title}\n\n${listed(kept)}${rest}`];
     },
@@ -347,6 +349,17 @@ export function releasedAs(
 ) {
   const marker = new RegExp(`^Promotion: #${promotion}\\s*$`, "m");
   return releases.find((release) => marker.test(release.body ?? ""))?.tag_name;
+}
+
+/**
+ * The newest promotion that a release carries, of those in `releases`: a run by hand for an older
+ * one would tag today's date over older commits.
+ */
+export function latestReleased(releases: readonly { body: string | null }[]) {
+  const numbers = releases.flatMap(({ body }) =>
+    [...(body ?? "").matchAll(/^Promotion: #(\d+)\s*$/gm)].map((one) => Number(one[1])),
+  );
+  return numbers.length > 0 ? Math.max(...numbers) : 0;
 }
 
 async function main() {

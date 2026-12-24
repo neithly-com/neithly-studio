@@ -6,6 +6,7 @@ import {
   type Commit,
   nextTag,
   pullRequestsByCommit,
+  latestReleased,
   releasedAs,
   startOf,
   releaseNotes,
@@ -295,6 +296,16 @@ describe("releaseNotesThatFit", () => {
     );
   });
 
+  it("keeps the breaking changes whole even when everything else is cut to a link", () => {
+    const changes = [
+      ...Array.from({ length: 30 }, (_, index) => ({ message: `feat(api)!: break ${index}` })),
+      ...many,
+    ];
+    const notes = releaseNotes(changes, REPOSITORY, undefined, { limit: 0, url });
+    expect(notes).toContain("break 29");
+    expect(notes).not.toContain("change number 5 ");
+  });
+
   it("never cuts the breaking changes before the other sections", () => {
     const changes = [{ message: "feat(api)!: rename the routes of the runs" }, ...many];
     const notes = releaseNotesThatFit(changes, REPOSITORY, undefined, url);
@@ -363,5 +374,18 @@ describe("startOf", () => {
   it("stops at a commit that is no promotion", async () => {
     history(["m1"], ["m1"]);
     expect(await startOf("owner/tool", "plain", [])).toEqual({ start: "plain", covered: [] });
+  });
+});
+
+describe("latestReleased", () => {
+  it("gives the newest promotion that a release carries, whatever its place in the body", () => {
+    expect(
+      latestReleased([
+        { body: "notes\n\nPromotion: #854\nPromotion: #1512" },
+        { body: "Promotion: #1400" },
+        { body: null },
+      ]),
+    ).toBe(1512);
+    expect(latestReleased([])).toBe(0);
   });
 });
