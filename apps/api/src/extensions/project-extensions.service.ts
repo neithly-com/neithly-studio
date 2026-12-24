@@ -52,7 +52,7 @@ import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
-import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository/repository.service";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
@@ -79,13 +79,10 @@ export class RoutesNotChanged extends ConflictException {
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
 
-/** The name of the branch a module is added on: free in the repository. */
-const BRANCH_PREFIX = "ext/";
-
 /**
  * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
- * then committed on a branch of its own that the person merges from the editor. The tool never
- * runs the code of the extension: it applies its plan.
+ * then written as drafts of the branch the developer indicates (ADR 0091): the tool commits
+ * nothing. It never runs the code of the extension: it applies its plan.
  */
 @Injectable()
 export class ProjectExtensionsService {
@@ -386,7 +383,7 @@ export class ProjectExtensionsService {
   }
 
   /**
-   * Changes the path, access or rate limit of routes of a module on a branch of its own: the lock
+   * Changes the path, access or rate limit of routes of a module, as drafts of the branch: the lock
    * file and the lists of its apps, never its files.
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
@@ -400,16 +397,15 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
     }
-    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}-routes`);
-    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
-    const committed = await this.repositories.commit(projectId, {
-      branch: created.name,
-      parent: created.head,
-      message: `feat: change the routes of the extension ${slug}`,
-      author: PLATFORM_AUTHOR,
-      changes: await this.formatted(projectId, body.branch, result.changes),
-    });
-    return { branch: committed.branch, commit: committed.commit };
+    const { read } = await this.drafts.shown(projectId, body.branch);
+    const changes = await this.changed(
+      projectId,
+      body.branch,
+      result.changes,
+      async (path) => (await read(path))?.content,
+    );
+    const files = await this.toDrafts(projectId, body.branch, changes);
+    return { branch: body.branch, files, extensions: [slug] };
   }
 
   /**
@@ -518,15 +514,6 @@ export class ProjectExtensionsService {
         }
       }),
     );
-  }
-
-  /** `name`, or the first of `name-2`, `name-3`… that the repository does not have. */
-  private async freeBranch(projectId: string, name: string) {
-    const { branches } = await this.executor.describeWorkspace(projectId);
-    const taken = new Set(branches.map((branch) => branch.name));
-    let free = name;
-    for (let next = 2; taken.has(free); next++) free = `${name}-${next}`;
-    return free;
   }
 
   /**

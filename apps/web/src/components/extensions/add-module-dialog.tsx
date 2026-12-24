@@ -19,6 +19,7 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { DependencySet } from "#src/components/extensions/dependency-set";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
@@ -178,6 +179,8 @@ type FormProps = {
     apps: string[];
     settings: Settings;
     tables?: Renames;
+    use?: Record<string, string>;
+    allowDeclared?: boolean;
   }) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
@@ -301,9 +304,19 @@ function Choices({
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [renames, setRenames] = useState<Renames>({});
+  // What the person gave to a capability that needs a choice, and an incompatibility passed (ADR 0091).
+  const [use, setUse] = useState<Record<string, string>>({});
+  const [allowDeclared, setAllowDeclared] = useState(false);
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
-  const asked = { branch, apps, settings, ...(tables === undefined ? {} : { tables }) };
+  const asked = {
+    branch,
+    apps,
+    settings,
+    ...(tables === undefined ? {} : { tables }),
+    ...(Object.keys(use).length > 0 ? { use } : {}),
+    ...(allowDeclared ? { allowDeclared } : {}),
+  };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
   const preview = useQuery({
@@ -319,7 +332,12 @@ function Choices({
 
   const kinds = read.kinds;
   const shown = preview.data;
-  const ready = shown !== undefined && shown.problems.length === 0 && !preview.isFetching;
+  const ready =
+    shown !== undefined &&
+    shown.problems.length === 0 &&
+    shown.choices.length === 0 &&
+    shown.set.every((step) => step.importFrom === null) &&
+    !preview.isFetching;
 
   return (
     <form
@@ -415,13 +433,22 @@ function Choices({
                 : t("add.previewing")}
             </p>
           ) : (
-            <Preview
-              preview={shown}
-              branch={branch}
-              version={extension.version}
-              renames={installed === undefined ? renames : undefined}
-              onRename={setRenames}
-            />
+            <>
+              <DependencySet
+                preview={shown}
+                use={use}
+                onUse={setUse}
+                allowDeclared={allowDeclared}
+                onAllowDeclared={setAllowDeclared}
+              />
+              <Preview
+                preview={shown}
+                branch={branch}
+                version={extension.version}
+                renames={installed === undefined ? renames : undefined}
+                onRename={setRenames}
+              />
+            </>
           )}
         </Group>
       </div>

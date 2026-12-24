@@ -631,6 +631,11 @@ describe("adding a module to a project", () => {
     providers: [{ kind: "auth", name: "basic" }],
     hooks: [],
     dependencies: [],
+    set: [],
+    choices: [],
+    satisfied: [],
+    declaredConflicts: [],
+    adaptations: [],
     problems: [],
     warnings: [],
   };
@@ -651,7 +656,7 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id", async ({ request, params }) => {
         added.push({ id: params.id, body: await request.json() });
         return HttpResponse.json(
-          { branch: "ext/basic-auth", commit: "d".repeat(40) },
+          { branch: "ext/basic-auth", files: [], extensions: ["basic-auth"] },
           { status: 201 },
         );
       }),
@@ -669,7 +674,7 @@ describe("adding a module to a project", () => {
       .toHaveAttribute("aria-disabled", "true");
     await userEvent.keyboard("{Escape}");
     await expect
-      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
       .toBeDisabled();
 
     await apps.click();
@@ -689,9 +694,9 @@ describe("adding a module to a project", () => {
         settings: { registration: false, session: "token" },
       });
 
-    await dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }).click();
+    await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
     await expect
-      .element(dialog.getByText(/est sur la nouvelle branche ext\/basic-auth/))
+      .element(dialog.getByText(/est ajouté en brouillons sur ext\/basic-auth/))
       .toBeVisible();
     expect(added).toEqual([
       {
@@ -727,7 +732,7 @@ describe("adding a module to a project", () => {
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
     // Nothing else to choose: checked, so the add is open at once.
     await expect
-      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
       .toBeEnabled();
   });
 
@@ -737,7 +742,7 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
     await expect
-      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
       .toBeDisabled();
   });
 
@@ -813,7 +818,7 @@ describe("adding a module to a project", () => {
     const field = dialog.getByRole("button", { name: /Branche/ });
     await expect.element(field).toHaveTextContent("dev");
     await expect
-      .element(dialog.getByText(/Écrit sur une nouvelle branche créée depuis dev/))
+      .element(dialog.getByText(/Les changements sont ajoutés en brouillons sur dev/))
       .toBeVisible();
 
     await field.click();
@@ -854,7 +859,7 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
         added.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json(
-          { branch: "ext/basic-auth", commit: "d".repeat(40) },
+          { branch: "ext/basic-auth", files: [], extensions: ["basic-auth"] },
           { status: 201 },
         );
       }),
@@ -876,7 +881,7 @@ describe("adding a module to a project", () => {
       .poll(() => asked.at(-1)?.tables)
       .toEqual({ basic_auth_users: { name: "members", columns: { email: "mail" } } });
 
-    await dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }).click();
+    await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
     await expect.poll(() => added.length).toBe(1);
     expect(added[0]?.tables).toEqual({
       basic_auth_users: { name: "members", columns: { email: "mail" } },
@@ -958,7 +963,7 @@ describe("adding a module to a project", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(dialog.getByText("packages/basic-auth is already taken")).toBeVisible();
     await expect
-      .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
       .toBeDisabled();
   });
 
@@ -1007,7 +1012,7 @@ describe("adding a module to a project", () => {
       .element(dialog.getByText("packages/basic-auth/src/login.route.ts", { exact: true }))
       .toBeVisible();
     await expect
-      .element(dialog.getByRole("button", { name: "Mettre à jour sur une nouvelle branche" }))
+      .element(dialog.getByRole("button", { name: "Mettre à jour en brouillons" }))
       .toBeEnabled();
     expect(asked.at(-1)).toEqual({
       branch: "main",
@@ -1048,6 +1053,8 @@ describe("adding a module to a project", () => {
             { path: "neithly-studio.extensions.json", change: "changed" },
           ],
           tables: [{ name: "basic_auth_users", kept: !deleteTables }],
+          neededBy: [],
+          removes: ["basic-auth"],
           problems: [],
           warnings: [],
         });
@@ -1055,7 +1062,7 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/removal", async ({ request }) => {
         removals.push(await request.json());
         return HttpResponse.json(
-          { branch: "ext/basic-auth-removal", commit: "e".repeat(40) },
+          { branch: "ext/basic-auth-removal", files: [], extensions: ["basic-auth"] },
           { status: 201 },
         );
       }),
@@ -1067,13 +1074,13 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Retirer de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique ?" });
     await expect.element(dialog.getByText(/Ses tables restent, avec leurs lignes/)).toBeVisible();
-    await expect.element(dialog.getByText(/2 fichiers du module partent/)).toBeVisible();
+    await expect.element(dialog.getByText(/2 fichiers partent/)).toBeVisible();
 
     await dialog
       .getByRole("checkbox", { name: "Supprimer aussi ses tables et leurs lignes" })
       .click();
     await expect.element(dialog.getByText(/La prochaine migration les supprime/)).toBeVisible();
-    const confirm = dialog.getByRole("button", { name: "Retirer sur une nouvelle branche" });
+    const confirm = dialog.getByRole("button", { name: "Retirer en brouillons" });
     await expect.element(confirm).toBeDisabled();
     await dialog
       .getByRole("textbox", { name: "Tapez basic-auth pour supprimer ses tables." })
@@ -1085,10 +1092,95 @@ describe("adding a module to a project", () => {
       .element(
         screen
           .getByRole("dialog", { name: "Retirer Basic Auth de Boutique" })
-          .getByText(/est retiré sur la branche ext\/basic-auth-removal/),
+          .getByText(/est retiré en brouillons sur ext\/basic-auth-removal/),
       )
       .toBeVisible();
-    expect(removals).toEqual([{ branch: "main", deleteTables: true, confirm: "basic-auth" }]);
+    expect(removals).toEqual([
+      { branch: "main", deleteTables: true, withDependants: false, confirm: "basic-auth" },
+    ]);
+  });
+
+  it("shows what a module brings with it, asks which extension gives a capability, and sends the choice", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const choice = {
+      capability: "auth.user@1",
+      options: [
+        {
+          id: "neithly-com/basic-auth",
+          name: "Basic Auth",
+          version: "1.2.0",
+          verified: true,
+          installed: false,
+        },
+        {
+          id: "neithly-com/github-auth",
+          name: "GitHub Auth",
+          version: "1.0.0",
+          verified: true,
+          installed: false,
+        },
+      ],
+    };
+    const step = (key: string, name: string, reason: "chosen" | "dependency") => ({
+      id: `neithly-com/${key}`,
+      key,
+      name,
+      version: "1.0.0",
+      action: "add",
+      reason,
+      requiredBy: reason === "dependency" ? ["permissions-scope"] : [],
+      verified: true,
+      importFrom: null,
+    });
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as { use?: Record<string, string> };
+        asked.push(body);
+        return HttpResponse.json(
+          body.use?.["auth.user@1"] === undefined
+            ? { ...preview, set: [], choices: [choice], files: [] }
+            : {
+                ...preview,
+                set: [
+                  step("permissions", "Permissions", "dependency"),
+                  step("permissions-scope", "Permissions scope", "chosen"),
+                ],
+              },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    // Nothing is added while a capability has no giver chosen.
+    await expect
+      .element(
+        dialog.getByText("Elle a besoin de quelque chose qui donne auth.user@1.", { exact: false }),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeDisabled();
+    await dialog.getByRole("radio", { name: /GitHub Auth 1.0.0/ }).click();
+    await expect.element(dialog.getByText("2 extensions sont ajoutées.")).toBeVisible();
+    await expect
+      .element(dialog.getByText(/Permissions 1.0.0 · demandée par Permissions scope/))
+      .toBeVisible();
+    await expect
+      .poll(() => asked.at(-1)?.use)
+      .toEqual({ "auth.user@1": "neithly-com/github-auth" });
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeEnabled();
   });
 
   it("changes the routes of a module on the branch, keeping blank what the module says", async () => {
@@ -1121,7 +1213,7 @@ describe("adding a module to a project", () => {
       http.put("*/projects/:projectId/extensions/:id/overrides", async ({ request }) => {
         saved.push(await request.json());
         return HttpResponse.json(
-          { branch: "ext/basic-auth-routes", commit: "f".repeat(40) },
+          { branch: "ext/basic-auth-routes", files: [], extensions: ["basic-auth"] },
           { status: 201 },
         );
       }),
@@ -1140,10 +1232,10 @@ describe("adding a module to a project", () => {
     await dialog
       .getByRole("textbox", { name: "Fenêtre en secondes pour POST /auth/login" })
       .fill("60");
-    await dialog.getByRole("button", { name: "Enregistrer sur une nouvelle branche" }).click();
+    await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 
     await expect
-      .element(dialog.getByText(/sont changées sur la branche ext\/basic-auth-routes/))
+      .element(dialog.getByText(/sont changées en brouillons sur ext\/basic-auth-routes/))
       .toBeVisible();
     expect(saved).toEqual([
       {

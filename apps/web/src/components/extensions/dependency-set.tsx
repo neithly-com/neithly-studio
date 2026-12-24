@@ -1,0 +1,203 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { installExtension } from "#src/api/generated/api";
+import type { ExtensionPreview } from "#src/api/generated/api.schemas";
+import { errorMessage } from "#src/components/form";
+import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
+
+/**
+ * What an extension brings with it and what stands in its way (ADR 0091): the extensions added
+ * together, dependencies first; a capability the person has to give to one of several; an
+ * incompatibility its author declared, passable when the extension is not a verified one; a
+ * version the instance has to import before its files can be written.
+ */
+export function DependencySet({
+  preview,
+  use,
+  onUse,
+  allowDeclared,
+  onAllowDeclared,
+}: {
+  preview: ExtensionPreview;
+  /** The extension chosen for each capability that needs the person to. */
+  use: Record<string, string>;
+  onUse: (use: Record<string, string>) => void;
+  allowDeclared: boolean;
+  onAllowDeclared: (allowed: boolean) => void;
+}) {
+  const { t, i18n } = useTranslation("extensions");
+  const french = i18n.language.startsWith("fr");
+  const namesByKey = new Map(preview.set.map((step) => [step.key, step.name]));
+  const hasChoice = preview.choices.length > 0;
+  const importable = preview.set.filter((step) => step.importFrom !== null);
+  const worth =
+    preview.set.length > 1 ||
+    hasChoice ||
+    preview.declaredConflicts.length > 0 ||
+    preview.satisfied.length > 0 ||
+    preview.adaptations.length > 0;
+  if (!worth) return null;
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      {preview.set.length > 1 && (
+        <div className="flex flex-col gap-1.5">
+          <p>{t("add.setCount", { count: preview.set.length })}</p>
+          <ul className="flex flex-col gap-1 rounded-lg border p-2.5">
+            {preview.set.map((step) => (
+              <li key={step.key} className="flex flex-wrap items-baseline justify-between gap-2">
+                <span>
+                  {step.reason === "dependency"
+                    ? t("add.setDependency", {
+                        name: step.name,
+                        version: step.version,
+                        by: step.requiredBy.map((key) => namesByKey.get(key) ?? key).join(", "),
+                      })
+                    : t("add.setChosen", { name: step.name, version: step.version })}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {[
+                    step.action === "keep" ? t("add.setKeep") : undefined,
+                    step.action === "update" ? t("add.setUpdate") : undefined,
+                    step.verified ? t("add.setVerified") : undefined,
+                  ]
+                    .filter((word) => word !== undefined)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {preview.choices.map((choice) => (
+        <fieldset key={choice.capability} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
+          <legend className="px-1 text-xs text-muted-foreground">
+            {t("add.chooseTitle", { name: choice.capability })}
+          </legend>
+          <p>{t("add.choose", { capability: choice.capability })}</p>
+          {choice.options.map((option) => (
+            <label key={option.id} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name={`use-${choice.capability}`}
+                className="accent-primary"
+                checked={use[choice.capability] === option.id}
+                onChange={() => onUse({ ...use, [choice.capability]: option.id })}
+              />
+              <span>
+                {option.name} {option.version}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {[
+                  option.installed ? t("add.chooseInstalled") : undefined,
+                  option.verified ? t("add.setVerified") : undefined,
+                ]
+                  .filter((word) => word !== undefined)
+                  .join(" · ")}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ))}
+
+      {preview.satisfied.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+          {preview.satisfied.map((each) => (
+            <li key={each.capability}>
+              {t("add.satisfied", {
+                capability: each.capability,
+                name: namesByKey.get(each.by) ?? each.by,
+                version: each.version,
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {preview.declaredConflicts.map((conflict) => (
+        <div
+          key={`${conflict.by}-${conflict.against}`}
+          role="alert"
+          className="flex flex-col gap-1.5 rounded-lg border border-destructive/40 p-2.5"
+        >
+          <p className="text-destructive">
+            {t("add.excludes", { by: conflict.by, against: conflict.against })}
+          </p>
+          <p>{french ? conflict.reason.fr : conflict.reason.en}</p>
+          {conflict.overridable ? (
+            <label className="flex items-center gap-2">
+              <Checkbox
+                checked={allowDeclared}
+                onChange={(event) => onAllowDeclared(event.target.checked)}
+              />
+              {t("add.excludesRead")}
+            </label>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("add.excludesBlocked")}</p>
+          )}
+        </div>
+      ))}
+
+      {preview.adaptations.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+          {preview.adaptations.map((each) => (
+            <li key={`${each.extension}-${each.to}`}>
+              {t("add.adapts", { extension: each.extension, to: each.to })}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {importable.map((step) => (
+        <ImportStep key={step.key} step={step} />
+      ))}
+    </div>
+  );
+}
+
+/** A version of the set the instance does not hold yet: imported from the registry, on a click. */
+function ImportStep({ step }: { step: ExtensionPreview["set"][number] }) {
+  const { t } = useTranslation("extensions");
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const from = step.importFrom;
+  if (from === null) return null;
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg border p-2.5">
+      <p>{t("add.importNeeded", { name: step.name, version: step.version })}</p>
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setFailure(undefined);
+            try {
+              await installExtension(from);
+              await queryClient.invalidateQueries();
+            } catch (error) {
+              setFailure(
+                t("add.importFailed", { name: step.name, reason: errorMessage(error as Error) }),
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? t("add.importing") : t("add.importAction", { name: step.name })}
+        </Button>
+      </div>
+      {failure !== undefined && (
+        <p role="alert" className="text-xs text-destructive">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -725,7 +725,7 @@ export class AWorkflow {
 });
 
 describe("overriding the routes of a module", () => {
-  it("commits the overrides on a branch of its own, and lists them", async () => {
+  it("writes the overrides as drafts of the branch, and lists them", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const project = { ...PROJECT };
@@ -737,7 +737,7 @@ describe("overriding the routes of a module", () => {
       branch: "main",
       overrides: { "GET /hello": { path: "/hi", access: "user" } },
     });
-    expect(done.branch).toBe("ext/alice--hello-routes");
+    expect(done).toMatchObject({ branch: "main", extensions: ["alice--hello"] });
     expect(routes.commits[0]!.changes.map((change) => change.path).sort()).toEqual([
       "apps/api/src/extensions.ts",
       LOCK_FILE,
