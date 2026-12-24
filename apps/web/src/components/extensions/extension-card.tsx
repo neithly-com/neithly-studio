@@ -10,6 +10,7 @@ import {
   TierBadge,
 } from "#src/components/extensions/extension-look";
 import type { listingOf } from "#src/components/extensions/listing";
+import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -97,6 +98,7 @@ export function ExtensionCard({
               {t("market.revokedChip")}
             </li>
           )}
+          <MaintenanceChips item={listing?.item} />
           {listing?.listed === false && (
             <Tooltip content={t("market.unlistedHint")}>
               <li className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground">
