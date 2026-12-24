@@ -7,6 +7,8 @@ import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
 import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
 import { usePicked } from "#src/components/extension-screens/screen-picked";
+import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
+import { usePersonRows } from "#src/components/extension-screens/use-person-rows";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -77,10 +79,34 @@ export function SimulateView({
   const [pickedPerson] = usePicked(component.personFrom);
   const person = component.personFrom ? pickedPerson : typedPerson;
   const simulate = useSimulateExtension();
-  const chosen = role || roles[0]?.value || "";
+  // A replay has its own mutation: starting one on `simulate` would clear the result on screen.
+  const replayer = useSimulateExtension();
+  // With `roleFrom` / `profilesFrom`, the role and profiles are the person's own, read on Dev.
+  const ownRole = usePersonRows(where, component.roleFrom, person);
+  const ownProfiles = usePersonRows(where, component.profilesFrom, person);
+  const ofPerson = component.roleFrom !== undefined || component.profilesFrom !== undefined;
+  const chosen = component.roleFrom ? (ownRole.values[0] ?? "") : role || roles[0]?.value || "";
+  const profilesNow = component.profilesFrom ? ownProfiles.values : picked;
   const result = simulate.data;
   // The column exists only when the extension's simulator measures a cost.
   const costed = result?.rows.some((row) => row.cost !== undefined) ?? false;
+  // Likewise « Comes from »: only where the simulator says what gives each answer.
+  const sourced = result?.rows.some((row) => row.from || row.refused?.length) ?? false;
+  const nameOf = (id: string) =>
+    id === "role"
+      ? t("simulate.from.role")
+      : (profiles.find((one) => one.value === id)?.label ?? id);
+  const ask = (who: { role: string; profiles: string[]; person?: string }) =>
+    replayer.mutateAsync({
+      projectId: where.projectId,
+      data: {
+        branch: where.branch,
+        extension: where.extension,
+        role: who.role,
+        profiles: who.profiles,
+        ...(who.person === undefined ? {} : { person: who.person }),
+      },
+    });
   return (
     <section
       aria-label={sayIn(i18n.language, component.title, where.messages)}
@@ -88,17 +114,30 @@ export function SimulateView({
     >
       <div className="flex flex-col gap-3 rounded-md border p-4">
         <h3 className="text-sm font-semibold">{t("simulate.who")}</h3>
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          {t("simulate.role")}
-          <Select value={chosen} onChange={(event) => setRole(event.target.value)}>
-            {roles.map((one) => (
-              <option key={one.value} value={one.value}>
-                {one.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {profiles.length > 0 && (
+        {ofPerson && (
+          <p className="text-sm text-muted-foreground">
+            {person === ""
+              ? t("simulate.pickPerson")
+              : ownRole.loading || ownProfiles.loading
+                ? t("simulate.reading")
+                : component.roleFrom && chosen === ""
+                  ? t("simulate.noRole")
+                  : t("simulate.ofPerson")}
+          </p>
+        )}
+        {!component.roleFrom && (
+          <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {t("simulate.role")}
+            <Select value={chosen} onChange={(event) => setRole(event.target.value)}>
+              {roles.map((one) => (
+                <option key={one.value} value={one.value}>
+                  {one.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        {profiles.length > 0 && !component.profilesFrom && (
           <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             {t("simulate.profiles")}
             <div
@@ -127,7 +166,7 @@ export function SimulateView({
           </label>
         )}
         <Button
-          disabled={chosen === "" || simulate.isPending}
+          disabled={chosen === "" || (ofPerson && person === "") || simulate.isPending}
           onClick={() =>
             simulate.mutate({
               projectId: where.projectId,
@@ -135,7 +174,7 @@ export function SimulateView({
                 branch: where.branch,
                 extension: where.extension,
                 role: chosen,
-                profiles: picked,
+                profiles: profilesNow,
                 ...(person.trim() === "" ? {} : { person: person.trim() }),
               },
             })
@@ -174,6 +213,9 @@ export function SimulateView({
                           {t(`simulate.actions.${action}`)}
                         </th>
                       ))}
+                      {sourced && (
+                        <th className="px-3 py-2 font-normal">{t("simulate.from.title")}</th>
+                      )}
                       {costed && (
                         <th className="px-3 py-2 font-normal">{t("simulate.cost.title")}</th>
                       )}
@@ -197,6 +239,29 @@ export function SimulateView({
                             )}
                           </td>
                         ))}
+                        {sourced && (
+                          <td className="px-3 py-2 text-xs">
+                            {ACTIONS.flatMap((action) => {
+                              const id = row.from?.[action];
+                              return id === undefined
+                                ? []
+                                : [
+                                    <span key={action} className="block whitespace-nowrap">
+                                      {t(`simulate.actions.${action}`)} : {nameOf(id)}
+                                    </span>,
+                                  ];
+                            })}
+                            {(row.refused?.length ?? 0) > 0 && (
+                              <span className="block whitespace-nowrap text-status-waiting">
+                                {t("simulate.from.refused", {
+                                  actions: (row.refused ?? [])
+                                    .map((action) => t(`simulate.actions.${action}`))
+                                    .join(", "),
+                                })}
+                              </span>
+                            )}
+                          </td>
+                        )}
                         {costed && (
                           <td className="px-3 py-2">{row.cost && <CostBadge cost={row.cost} />}</td>
                         )}
@@ -208,6 +273,19 @@ export function SimulateView({
             )}
             {costed && !result.tooLong && (
               <p className="text-xs text-muted-foreground">{t("simulate.cost.note")}</p>
+            )}
+            {component.scenarios && (
+              <ScenariosView
+                where={where}
+                source={component.scenarios}
+                who={{
+                  role: chosen,
+                  profiles: profilesNow,
+                  ...(person.trim() === "" ? {} : { person: person.trim() }),
+                }}
+                result={result}
+                run={ask}
+              />
             )}
             <Consequence tone={result.draftChanges > 0 ? "warning" : "note"}>
               {t("simulate.rules")}

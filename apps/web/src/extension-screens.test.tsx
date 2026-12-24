@@ -100,6 +100,7 @@ const screens = {
             title: { en: "Simulate", fr: "Simuler" },
             roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
             personFrom: "person",
+            scenarios: { document: "settings.json", path: "scenarios" },
           },
         ],
       },
@@ -511,7 +512,7 @@ const screens = {
 let written: { path: string; content: string }[];
 let simulated: unknown[];
 let counted: unknown[];
-let people: { sort: string | null; filter: { op: string }[] }[];
+let people: { sort: string | null; columns: string | null; filter: { op: string }[] }[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -551,7 +552,7 @@ const worker = mockApi(
       }[];
       if (params.table === "app_people") {
         // The people of the app: searched by name, or one by its id.
-        people.push({ sort: query.get("sort"), filter });
+        people.push({ sort: query.get("sort"), columns: query.get("columns"), filter });
         const everyone = [
           { id: "u1", name: "Camille Roche" },
           { id: "u2", name: "Alex Martin" },
@@ -877,6 +878,55 @@ describe("the screens of extensions", () => {
     ]);
   });
 
+  it("keeps the answers of a simulation as a scenario, then replays them and says what differs", async () => {
+    const kept = (id: string, name: string, create: string) => ({
+      id,
+      name,
+      role: "manager",
+      profiles: [],
+      person: "u2",
+      expect: { table: "orders", read: "yes", create, update: "yes", delete: "depends" },
+    });
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      scenarios: [
+        kept("s1", "Read orders", "no"),
+        kept("s2", "Export orders", "yes"),
+        // Not a scenario this form knows: it must survive an Add.
+        { id: "s3", note: "by hand" },
+      ],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText("128 sur 412")).toBeVisible();
+    await screen.getByRole("button", { name: "Rejouer" }).click();
+    await expect
+      .element(screen.getByText(/Créer sur orders : attendu « oui », obtenu « non »/))
+      .toBeVisible();
+    await expect.element(screen.getByRole("img", { name: "Mêmes réponses" })).toBeVisible();
+    // A scenario holds the id of a person, never their name.
+    await expect.element(screen.getByText(/personne u2/).first()).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-scenarios.png" });
+    await screen.getByLabelText("Nom").fill("Orders again");
+    await screen.getByRole("button", { name: "Ajouter" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    const saved = JSON.parse(written[0]!.content).scenarios;
+    expect(saved.map((one: { name?: string }) => one.name)).toEqual([
+      "Read orders",
+      "Export orders",
+      undefined,
+      "Orders again",
+    ]);
+    expect(saved[2]).toEqual({ id: "s3", note: "by hand" });
+    expect(JSON.parse(written[0]!.content).roles).toEqual([{ id: "manager", name: "Manager" }]);
+    expect(saved[3]).toMatchObject({
+      role: "manager",
+      profiles: [],
+      expect: { table: "orders", read: "yes", create: "no", update: "yes", delete: "depends" },
+    });
+    expect(JSON.stringify(saved[3])).not.toContain('name":"Alex');
+  });
+
   it("picks a person among the rows of a table, searched by name, and simulates for them", async () => {
     document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
     const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
@@ -892,6 +942,8 @@ describe("the screens of extensions", () => {
     expect(written).toHaveLength(0);
     // Searched by the label column the screen names, by the tool, with a sort on it.
     expect(people.some((ask) => ask.sort === "name")).toBe(true);
+    // And it asks for the two columns it uses, never the others.
+    expect(people.every((ask) => ask.columns === "id,name")).toBe(true);
     expect(people.some((ask) => ask.filter[0]?.op === "contains")).toBe(true);
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
     await expect.poll(() => simulated.length).toBe(1);

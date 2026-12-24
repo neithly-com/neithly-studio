@@ -302,6 +302,7 @@
     "eventInCode": "Cet Émettre donne son événement en code : changez-le dans la vue Code."
   },
   "database": {
+    "inRoute": "Pas encore possible dans une route : ce qu'une écriture renvoie, et ce que fait une lecture sans ligne, s'écrivent dans le code.",
     "notTable": "« {{name}} » n'est pas le nom d'une table.",
     "deleteNeedsCondition": "Une suppression commence par une condition sur une colonne de sa table.",
     "notColumn": "« {{name}} » n'est pas le nom d'une colonne.",
@@ -685,6 +686,7 @@
     "publicSecret": "Cette table a des colonnes secrètes : une route publique dessus est refusée. Ses colonnes secrètes ne sont ni lues ni écrites par la route, dans les deux cas.",
     "noReadable": "Toutes les colonnes de cette table sont secrètes : une route n'aurait rien à renvoyer.",
     "noColumn": "La table n'a pas de colonne nommée {{name}}.",
+    "secretUsed": "Une route ne lit ni n'écrit jamais une colonne secrète : la table de ce bloc en contient une.",
     "orderSecret": "La colonne {{name}} est secrète : une liste n'est pas triée par elle.",
     "tableNeedsDoes": "Donnez une table avec ce que la route en fait, ou avec les cinq routes."
   }

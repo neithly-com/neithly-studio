@@ -199,7 +199,8 @@
       "event": "Nouvel événement…",
       "function": "Nouvelle fonction…"
     },
-    "nameGiven": "Nom donné <part>{{name}}</part> <hint>· à changer dans son tiroir, ou d'un double-clic sur sa ligne</hint>"
+    "nameGiven": "Nom donné <part>{{name}}</part> <hint>· à changer dans son tiroir, ou d'un double-clic sur sa ligne</hint>",
+    "noRoute": "Une route ne contient pas cette partie : elle demande un run durable."
   },
   "choice": {
     "event": "Événement",

@@ -93,5 +93,23 @@
   "picker": {
     "placeholder": "Choose…",
     "failed": "The list could not be read."
+  },
+  "scenarios": {
+    "title": "Scenarios",
+    "none": "No scenario yet. Run the simulation, then save its answers for a table here.",
+    "add": "Add",
+    "name": "Name",
+    "table": "Table",
+    "replay": "Replay",
+    "person": "person {{id}}",
+    "mismatch": "{{action}} on {{table}}: expected “{{expected}}”, got “{{got}}”",
+    "error": "This scenario could not be run on Dev.",
+    "saveFailed": "The scenarios could not be saved.",
+    "state": {
+      "unknown": "Not replayed yet",
+      "pass": "Same answers",
+      "fail": "Different answers",
+      "error": "Could not be run"
+    }
   }
 }

@@ -112,6 +112,25 @@
         "more_other": "and {{count}} others",
         "removeAnyway": "Remove anyway"
       }
+    },
+    "versionDetail": {
+      "reading": "Reading this version…",
+      "failed": "This version could not be read.",
+      "deprecated": "Deprecated by its author: {{message}}",
+      "dependencies": "Dependencies",
+      "installedOne": "This is the version installed.",
+      "same": "Same as the installed version.",
+      "added": "added {{name}} {{to}}",
+      "removed": "removed {{name}} (was {{from}})",
+      "changed": "{{name}} {{from}} → {{to}}",
+      "script": "Install script",
+      "noScript": "None",
+      "runs": "Runs {{hooks}} when installed.",
+      "notes": "Release notes",
+      "releases": "See the releases on GitHub",
+      "noNotes": "npm gives none for this version.",
+      "brings_one": "Brings {{count}} dependency.",
+      "brings_other": "Brings {{count}} dependencies."
     }
   },
   "popular": {
