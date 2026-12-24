@@ -1152,6 +1152,26 @@ describe("the screens of extensions", () => {
       .toBeVisible();
   });
 
+  it("says why, under the extension's name, when nothing changed in the project (#1732)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/extension-screens", () =>
+        HttpResponse.json({
+          ...screens,
+          hidden: [{ extension: "wrecked", reason: "no_registry", version: "1.0.0" }],
+        }),
+      ),
+      http.get("*/api/extensions", () =>
+        HttpResponse.json({ extensions: [{ id: "wrecked", name: "Épave" }], unread: 0 }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/wrecked/hidden?branch=main");
+    await expect
+      .element(screen.getByRole("heading", { name: "Épave : écrans non affichés" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Épave (masquée)" })).toBeVisible();
+    expect(screen.getByText("non officielle").elements()).toHaveLength(0);
+  });
+
   it("says that the screen is gone when the branch no longer has it", async () => {
     const screen = await renderApp("/projects/boutique/screens/hello/nothing?branch=main");
     await expect
