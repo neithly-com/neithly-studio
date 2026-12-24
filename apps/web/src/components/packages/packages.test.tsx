@@ -282,7 +282,7 @@ it("lists the versions of the package, and updates or goes back from the list", 
     { version: "6.9.0", publishedAt: "2026-10-01T10:00:00.000Z" },
   ];
   const screen = await render(
-    page([{ target: "apps/bot", dependencies: [{ name: "necord", range: "^7.0.0", dev: false }] }]),
+    page([{ target: "apps/bot", dependencies: [dep("necord", "^7.0.0")] }]),
   );
   await screen.getByRole("tab", { name: "Versions" }).click();
   await expect.element(screen.getByText("Installée", { exact: true })).toBeVisible();
