@@ -401,3 +401,20 @@ describe("the format of the matrix", () => {
     for (const key of ["scope", "own"]) expect(said).toContain(`"${key}"`);
   });
 });
+
+describe("a condition on an extension", () => {
+  it("reads `when` on a component, a field and an option, and refuses a folder that points elsewhere", () => {
+    const part = (when: unknown) => ({ type: "callout", text: "Hi", when });
+    const ok = readScreens({
+      "a.screen.json": JSON.stringify({
+        ...valid,
+        body: [part({ extension: "profiles" })],
+      }),
+    });
+    expect(ok.problems).toEqual([]);
+    const bad = readScreens({
+      "a.screen.json": JSON.stringify({ ...valid, body: [part({ extension: "../x" })] }),
+    });
+    expect(bad.problems.length).toBeGreaterThan(0);
+  });
+});

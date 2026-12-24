@@ -73,6 +73,17 @@
         {
           "type": "object",
           "properties": {
+            "when": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                }
+              },
+              "required": ["extension"],
+              "additionalProperties": false
+            },
             "type": {
               "type": "string",
               "const": "text"
@@ -190,6 +201,17 @@
         {
           "type": "object",
           "properties": {
+            "when": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                }
+              },
+              "required": ["extension"],
+              "additionalProperties": false
+            },
             "type": {
               "type": "string",
               "const": "field"
@@ -250,6 +272,17 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "when": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      }
+                    },
+                    "required": ["extension"],
+                    "additionalProperties": false
+                  },
                   "value": {
                     "type": "string"
                   },
@@ -474,6 +507,17 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "when": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      }
+                    },
+                    "required": ["extension"],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "field"
@@ -534,6 +578,17 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "when": {
+                          "type": "object",
+                          "properties": {
+                            "extension": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]*$"
+                            }
+                          },
+                          "required": ["extension"],
+                          "additionalProperties": false
+                        },
                         "value": {
                           "type": "string"
                         },
@@ -658,6 +713,17 @@
         {
           "type": "object",
           "properties": {
+            "when": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                }
+              },
+              "required": ["extension"],
+              "additionalProperties": false
+            },
             "type": {
               "type": "string",
               "const": "choice-group"
@@ -711,6 +777,17 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "when": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      }
+                    },
+                    "required": ["extension"],
+                    "additionalProperties": false
+                  },
                   "value": {
                     "type": "string"
                   },
@@ -804,6 +881,17 @@
         {
           "type": "object",
           "properties": {
+            "when": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                }
+              },
+              "required": ["extension"],
+              "additionalProperties": false
+            },
             "type": {
               "type": "string",
               "const": "table"
@@ -1011,6 +1099,17 @@
                         "items": {
                           "type": "object",
                           "properties": {
+                            "when": {
+                              "type": "object",
+                              "properties": {
+                                "extension": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                                }
+                              },
+                              "required": ["extension"],
+                              "additionalProperties": false
+                            },
                             "type": {
                               "type": "string",
                               "const": "field"
@@ -1071,6 +1170,17 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "when": {
+                                    "type": "object",
+                                    "properties": {
+                                      "extension": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                                      }
+                                    },
+                                    "required": ["extension"],
+                                    "additionalProperties": false
+                                  },
                                   "value": {
                                     "type": "string"
                                   },
@@ -1270,6 +1380,17 @@
         {
           "type": "object",
           "properties": {
+            "when": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                }
+              },
+              "required": ["extension"],
+              "additionalProperties": false
+            },
             "type": {
               "type": "string",
               "const": "badge"
@@ -1319,6 +1440,17 @@
         {
           "type": "object",
           "properties": {
+            "when": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                }
+              },
+              "required": ["extension"],
+              "additionalProperties": false
+            },
             "type": {
               "type": "string",
               "const": "callout"
@@ -1388,6 +1520,17 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "when": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      }
+                    },
+                    "required": ["extension"],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "field"
@@ -1448,6 +1591,17 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "when": {
+                          "type": "object",
+                          "properties": {
+                            "extension": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]*$"
+                            }
+                          },
+                          "required": ["extension"],
+                          "additionalProperties": false
+                        },
                         "value": {
                           "type": "string"
                         },

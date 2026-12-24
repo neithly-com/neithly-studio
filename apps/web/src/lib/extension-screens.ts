@@ -79,3 +79,18 @@ export function writeAt(document: unknown, path: string, value: unknown): unknow
 }
 
 export type { ExtensionScreenComponent };
+
+/** Whether the extension named by a `when` is installed here: it brings a screen or a document. */
+export function isInstalled(
+  where: {
+    screens: readonly { extension: string }[];
+    documents: readonly { extension: string }[];
+  },
+  when: { extension: string } | undefined,
+) {
+  return (
+    when === undefined ||
+    where.screens.some((each) => each.extension === when.extension) ||
+    where.documents.some((each) => each.extension === when.extension)
+  );
+}

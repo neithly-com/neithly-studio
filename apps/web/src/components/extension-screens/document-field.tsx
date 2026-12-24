@@ -17,7 +17,14 @@ import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
-import { dataPath, filling, readAt, type ScreenOf, writeAt } from "#src/lib/extension-screens";
+import {
+  dataPath,
+  filling,
+  isInstalled,
+  readAt,
+  type ScreenOf,
+  writeAt,
+} from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -141,7 +148,7 @@ export function DocumentField({
     save: saveAt,
     failed,
   } = useExtensionDocument(where, component.document);
-  if (!available) return null;
+  if (!available || !isInstalled(where, component.when)) return null;
   const here = { ...vars, field: component.key ?? vars.field };
   const fieldPath = fill(component.path, here);
   const current = document.data ? readAt(document.data.value, fieldPath) : undefined;
@@ -251,13 +258,18 @@ function ChoiceIcon({
   disabled: boolean;
   onPick: (value: string) => void;
 }) {
-  const { i18n } = useTranslation("screens");
+  const { t, i18n } = useTranslation("screens");
   const write = useWriteDocument();
   const say = (words: Parameters<typeof sayIn>[1], from: Pick<Where, "messages"> = where) =>
     sayIn(i18n.language, words, from.messages);
-  const options = component.options ?? [];
+  const allOptions = component.options ?? [];
+  // An option that needs an extension is offered only where it is installed.
+  const options = allOptions.filter((each) => isInstalled(where, each.when));
+  const kept = allOptions.find((each) => each.value === current && !options.includes(each));
   const chosen =
-    options.find((each) => each.value === current) ?? options.find((each) => each.state === "none");
+    options.find((each) => each.value === current) ??
+    kept ??
+    options.find((each) => each.state === "none");
 
   // What other extensions add to this icon: a second choice each, in a document of their own.
   const groups = component.extend
@@ -295,7 +307,10 @@ function ChoiceIcon({
   const label = say(component.label);
   const said = chosen ? say(chosen.label) : "";
   const hint = chosen?.hint ? say(chosen.hint) : said;
-  const scoped = marked ? `, ${say(marked.label, groups[0]?.from)}` : "";
+  const scoped =
+    (marked ? `, ${say(marked.label, groups[0]?.from)}` : "") +
+    // A value saved while its extension was there, no longer offered: still shown, and said.
+    (kept ? `, ${t("field.notOffered")}` : "");
   return (
     <MenuRoot>
       <Menu.Trigger
@@ -337,23 +352,25 @@ function ChoiceIcon({
           <div key={`${from.extension}/${part.path}`}>
             <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
             <div className="px-2 py-1 text-xs text-muted-foreground">{say(part.label, from)}</div>
-            {part.options.map((each) => (
-              <Menu.Item
-                key={each.value}
-                className={menuItem}
-                onClick={() =>
-                  groupDocuments[at]?.data &&
-                  void write(
-                    from,
-                    part.document,
-                    writeAt(groupDocuments[at]?.data?.value, fill(part.path, vars), each.value),
-                  )
-                }
-              >
-                <span className="grow">{say(each.label, from)}</span>
-                {each.value === groupValue(at) && <Check aria-hidden className="size-3.5" />}
-              </Menu.Item>
-            ))}
+            {part.options
+              .filter((each) => isInstalled(where, each.when))
+              .map((each) => (
+                <Menu.Item
+                  key={each.value}
+                  className={menuItem}
+                  onClick={() =>
+                    groupDocuments[at]?.data &&
+                    void write(
+                      from,
+                      part.document,
+                      writeAt(groupDocuments[at]?.data?.value, fill(part.path, vars), each.value),
+                    )
+                  }
+                >
+                  <span className="grow">{say(each.label, from)}</span>
+                  {each.value === groupValue(at) && <Check aria-hidden className="size-3.5" />}
+                </Menu.Item>
+              ))}
           </div>
         ))}
       </MenuPopup>
@@ -426,19 +443,21 @@ function GroupButton({ part, from, vars }: { part: GroupPart; from: Where; vars:
       </Menu.Trigger>
       <MenuPopup className="min-w-44">
         <div className="px-2 py-1 text-xs text-muted-foreground">{label}</div>
-        {part.options.map((each) => (
-          <Menu.Item
-            key={each.value}
-            className={menuItem}
-            onClick={() =>
-              query.data &&
-              void write(from, part.document, writeAt(query.data.value, path, each.value))
-            }
-          >
-            <span className="grow">{say(each.label)}</span>
-            {each.value === value && <Check aria-hidden className="size-3.5" />}
-          </Menu.Item>
-        ))}
+        {part.options
+          .filter((each) => isInstalled(from, each.when))
+          .map((each) => (
+            <Menu.Item
+              key={each.value}
+              className={menuItem}
+              onClick={() =>
+                query.data &&
+                void write(from, part.document, writeAt(query.data.value, path, each.value))
+              }
+            >
+              <span className="grow">{say(each.label)}</span>
+              {each.value === value && <Check aria-hidden className="size-3.5" />}
+            </Menu.Item>
+          ))}
       </MenuPopup>
     </MenuRoot>
   );

@@ -224,12 +224,21 @@ export function textProblems(
 /** The folder of an extension in `packages/`: its key, like `neithly-com--permissions`. */
 const EXTENSION_FOLDER = /^[a-z0-9][a-z0-9-]*$/;
 
+/**
+ * Shown only where the extension named (its folder) is installed: a choice that needs another
+ * extension, say. Without it the option or the component is left out, and a value already saved
+ * that is no longer offered is still shown, with a warning.
+ */
+const when = z.object({ extension: z.string().regex(EXTENSION_FOLDER) }).optional();
+type When = { extension: string } | undefined;
+
 const tone = () => z.enum(["neutral", "info", "success", "warning", "danger"]);
 
 /** The icons a field of control `choice` may wear: a closed set, drawn by the console. */
 export const FIELD_ICONS = ["eye", "plus", "pencil", "trash", "check", "circle"] as const;
 
 const option = z.object({
+  when,
   value: z.string(),
   label: text,
   /** How the icon of a `choice` looks when this option is the value. */
@@ -242,6 +251,7 @@ const option = z.object({
 });
 
 const fieldComponent = z.object({
+  when,
   type: z.literal("field"),
   document: z.string().min(1),
   path: z.string().min(1).max(200),
@@ -263,6 +273,7 @@ const fieldComponent = z.object({
  * that may hold `{row}`, `{column}` and `{field}`, and its chosen option marks the icon.
  */
 const choiceGroup = z.object({
+  when,
   type: z.literal("choice-group"),
   document: z.string().min(1),
   path: z.string().min(1).max(200),
@@ -302,7 +313,7 @@ const column = z.object({
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */
 const component: z.ZodType<Component> = z.lazy(() =>
   z.discriminatedUnion("type", [
-    z.object({ type: z.literal("text"), text }),
+    z.object({ when, type: z.literal("text"), text }),
     z.object({ type: z.literal("heading"), text, level: z.int().min(1).max(3).default(2) }),
     z.object({
       type: z.literal("stack"),
@@ -314,6 +325,7 @@ const component: z.ZodType<Component> = z.lazy(() =>
     choiceGroup,
     z.object({
       // Rows and columns of a grid of fields, one cell per row and column.
+      when,
       type: z.literal("table"),
       rows: z.union([
         z.object({ tool: z.literal("tables") }),
@@ -344,8 +356,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
         .max(10)
         .optional(),
     }),
-    z.object({ type: z.literal("badge"), text, tone: tone().default("neutral") }),
-    z.object({ type: z.literal("callout"), text, tone: tone().default("info") }),
+    z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
+    z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
     z.object({
       // Rows of an array of a document: each row shows `item`, whose paths are inside the row.
       type: z.literal("list"),
@@ -365,11 +377,12 @@ const component: z.ZodType<Component> = z.lazy(() =>
 );
 
 export type Component =
-  | { type: "text"; text: Words }
+  | { type: "text"; text: Words; when?: When }
   | { type: "heading"; text: Words; level: number }
   | { type: "stack"; direction: "row" | "column"; children: Component[] }
   | {
       type: "field";
+      when?: When;
       document: string;
       path: string;
       label: Words;
@@ -383,6 +396,7 @@ export type Component =
   | z.infer<typeof choiceGroup>
   | {
       type: "table";
+      when?: When;
       rows:
         | { tool: "tables" }
         | {
@@ -396,8 +410,8 @@ export type Component =
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
     }
-  | { type: "badge"; text: Words; tone: Tone }
-  | { type: "callout"; text: Words; tone: Tone }
+  | { type: "badge"; text: Words; tone: Tone; when?: When }
+  | { type: "callout"; text: Words; tone: Tone; when?: When }
   | {
       type: "list";
       document: string;

@@ -10,7 +10,7 @@ import {
 import { TableView } from "#src/components/extension-screens/screen-table";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
-import { filling, readAt } from "#src/lib/extension-screens";
+import { filling, isInstalled, readAt } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -49,6 +49,7 @@ function Part({
 }) {
   const { t, i18n } = useTranslation("screens");
   const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, where.messages);
+  if (!isInstalled(where, "when" in component ? component.when : undefined)) return null;
   switch (component.type) {
     case "text":
       return <p className="text-sm text-muted-foreground">{say(component.text)}</p>;

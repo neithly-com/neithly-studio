@@ -16,7 +16,8 @@
   "stale": "The list of official extensions is out of date and could not be rechecked.",
   "field": {
     "saveFailed": "The change could not be saved.",
-    "loadFailed": "This value could not be read."
+    "loadFailed": "This value could not be read.",
+    "notOffered": "no longer offered"
   },
   "list": {
     "remove": "Remove"

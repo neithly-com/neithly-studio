@@ -134,6 +134,12 @@ const screens = {
                       hint: "Refused by the role",
                     },
                     { value: "allow", label: "Allowed", tone: "success" },
+                    // Needs an extension that is not installed here.
+                    {
+                      value: "review",
+                      label: "Under review",
+                      when: { extension: "hello-absent" },
+                    },
                   ],
                 })),
               },
@@ -351,7 +357,10 @@ describe("the screens of extensions", () => {
       roles: [{ id: "manager", name: "Manager" }],
       profiles: [{ id: "seller", name: "Seller", kind: "profile" }],
       rules: {
-        clients: { manager: { read: "allow", delete: "denied" }, seller: { read: "allow" } },
+        clients: {
+          manager: { read: "allow", update: "review", delete: "denied" },
+          seller: { read: "allow" },
+        },
       },
     });
     scope = JSON.stringify({ rules: { clients: { manager: { read: "group" } } } });
@@ -384,6 +393,10 @@ describe("the screens of extensions", () => {
       .element(screen.getByRole("button", { name: "Read: Allowed, Their group" }))
       .toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Delete: Refused" })).toBeVisible();
+    // A saved value whose extension is gone is still shown, and said.
+    await expect
+      .element(screen.getByRole("button", { name: "Update: Under review, n'est plus proposé" }))
+      .toBeVisible();
     await page.screenshot({ path: "./.shots/extension-table.png" });
     // Choosing "No rule" takes the action out of the list of that role, and only there.
     await screen.getByRole("button", { name: "Read: Allowed, Their group" }).click();

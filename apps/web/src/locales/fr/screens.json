@@ -16,7 +16,8 @@
   "stale": "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",
   "field": {
     "saveFailed": "Le changement n'a pas pu être enregistré.",
-    "loadFailed": "Cette valeur n'a pas pu être lue."
+    "loadFailed": "Cette valeur n'a pas pu être lue.",
+    "notOffered": "n'est plus proposé"
   },
   "list": {
     "remove": "Retirer"

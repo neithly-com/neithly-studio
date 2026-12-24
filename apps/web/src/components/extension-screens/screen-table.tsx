@@ -208,7 +208,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                       {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
                         ? column.cells.map((cell) => (
                             <DocumentField
-                              key={cell.path}
+                              key={`${cell.key ?? ""}${cell.path}`}
                               where={column.where}
                               component={cell}
                               vars={{ row: row.key, column: column.key }}

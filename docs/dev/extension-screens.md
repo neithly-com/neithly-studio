@@ -86,6 +86,9 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - A `column` may have `extend: { "at": "permissions#matrix.row@1" }`: a slot opened once per cell, before
   its icons. A screen there holds a `choice` field or a `choice-group` (the scope of the whole row),
   written in the document of the extension that brought it, its option's mark shown on its button.
+- `when: { "extension": "profiles" }` on a component, a field or an option shows it only where that
+  extension (its folder) is installed. A value already saved that is no longer offered is still
+  shown on its cell, with "no longer offered".
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.
