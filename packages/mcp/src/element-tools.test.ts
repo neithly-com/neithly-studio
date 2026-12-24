@@ -374,7 +374,25 @@ export class OrdersController {
             place: "last",
             block: { does: "list", table: "ordersTable" },
           },
-          { kind: "new-route", method: "DELETE", path: "x", table: "ordersTable", does: "delete" },
+          {
+            kind: "new-route",
+            method: "DELETE",
+            path: "x",
+            table: "ordersTable",
+            does: "delete",
+            access: "public",
+            summary: "Remove",
+          },
+          {
+            kind: "new-route",
+            method: "POST",
+            path: "y",
+            table: "ordersTable",
+            does: "insert",
+            access: "user",
+            roles: ["admin"],
+            status: 202,
+          },
         ],
       },
     });
@@ -384,6 +402,9 @@ export class OrdersController {
     expect(written).toContain('@ApiResponse({ status: 404, description: "No order" })');
     expect(written).toContain("const rows = await this.db.select().from(ordersTable);");
     expect(written).toContain("@Delete(");
+    expect(written).not.toContain("@ForKey()");
+    expect(written).toContain('@ForUser({ roles: ["admin"] })');
+    expect(written).toContain("@HttpCode(202)");
     const refused = await client.callTool({
       name: "edit_route",
       arguments: { ...base, path, changes: [{ kind: "remove-route", route: "GET /nothing" }] },

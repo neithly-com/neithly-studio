@@ -326,7 +326,9 @@ export function NewRouteDialog({
                   <option value="user">{t("flows.new.accesses.user")}</option>
                 )}
               </Select>
-              {does === "crud" && <FieldDescription>{t("flows.new.accessCrud")}</FieldDescription>}
+              {does === "crud" && access === undefined && (
+                <FieldDescription>{t("flows.new.accessCrud")}</FieldDescription>
+              )}
             </Field>
             {chosen === "user" && users && (
               <RolesField
