@@ -6848,6 +6848,39 @@ describe("the drafts of a project", () => {
       .expect(400);
   });
 
+  // Neither sees the other's draft when both check at once: both were saved, one was lost.
+  it("lets one of two first saves of a file made at the same moment through, not both", async () => {
+    const { id, head } = await started();
+    const file = await read(id, "README.md");
+    const typed = (content: string) =>
+      save(id, {
+        path: "README.md",
+        content,
+        base: head,
+        baseSha: file.sha,
+        previous: null,
+      });
+    const together = (content: string) =>
+      api()
+        .put(`/projects/${id}/repository/drafts/batch`)
+        .send({
+          branch: "main",
+          drafts: [{ path: "README.md", content, base: head, baseSha: file.sha, previous: null }],
+        });
+    for (const send of [typed, together]) {
+      for (let round = 0; round < 10; round++) {
+        const answers = await Promise.all([send("# Un\n"), send("# Deux\n")]);
+        expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
+        await api()
+          .delete(`/projects/${id}/repository/drafts`)
+          .query({ branch: "main", path: "README.md" })
+          .expect(204);
+      }
+    }
+  });
+
   // Two people on one file (ADR 0034): a save over a draft saved since is merged, not refused.
   it("merges a text typed over a draft saved since, when the page says the text it typed over", async () => {
     const { id, head } = await started();

@@ -364,6 +364,16 @@ export class DraftsService {
   }
 
   /**
+   * Makes the saves of the drafts of a branch wait for each other until the transaction ends: two
+   * that both find no draft of a file lock no row, and the later one would write over the other.
+   */
+  private async oneSaveAtATime(tx: Tx, projectId: string, branch: string) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`drafts:${projectId}:${branch}`}, 0))`,
+    );
+  }
+
+  /**
    * Refuses a text typed over a draft that is no longer the one there (`previous`, the
    * `updatedAt` the tool gave it; null, no draft): another tab, or someone else, saved it since,
    * and the last save would win over a text the editor never showed. Locks the draft until the
@@ -424,6 +434,7 @@ export class DraftsService {
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { previous, ancestor, savedBy = null, renames, ...typedDraft } = body;
     return this.db.transaction(async (tx) => {
+      await this.oneSaveAtATime(tx, projectId, typedDraft.branch);
       const merged = await this.refuseChanged(
         tx,
         projectId,
@@ -491,8 +502,8 @@ export class DraftsService {
       drafts: (Omit<z.output<typeof saveDraftsSchema>["drafts"][number], "content"> & {
         content: string | null;
       })[];
-      /** Paths whose draft is given up with the same save. */
-      remove?: readonly string[];
+      /** Drafts given up with the same save, refused when saved since (`previous`). */
+      remove?: readonly { path: string; previous: string | null }[];
     },
   ) {
     await this.repositories.existing(projectId);
@@ -519,6 +530,7 @@ export class DraftsService {
       }
     }
     return this.db.transaction(async (tx) => {
+      await this.oneSaveAtATime(tx, projectId, body.branch);
       const saved: Draft[] = [];
       for (const { previous, ...draft } of body.drafts) {
         await this.refuseChanged(tx, projectId, body.branch, draft.path, previous);
@@ -552,7 +564,8 @@ export class DraftsService {
         }
         saved.push(draftOf(row));
       }
-      for (const path of body.remove ?? []) {
+      for (const { path, previous } of body.remove ?? []) {
+        await this.refuseChanged(tx, projectId, body.branch, path, previous);
         await tx.delete(draftsTable).where(this.where(projectId, body.branch, path));
       }
       return { drafts: saved };
