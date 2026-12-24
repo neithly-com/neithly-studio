@@ -551,6 +551,20 @@ function declaredIn(code: string): Set<string> {
 const isAutoImport = (data: unknown) =>
   typeof data === "object" && data !== null && "autoImport" in data && Boolean(data.autoImport);
 
+/**
+ * The module of a name to import, when TypeScript 7 says it with the item (`data.autoImport`): the
+ * name is imported as itself, so an item that renames its export, or a default export, is not one.
+ */
+function moduleOf(item: CompletionItem): string | undefined {
+  const { data } = item;
+  if (typeof data !== "object" || data === null || !("autoImport" in data)) return undefined;
+  const given = data.autoImport as { moduleSpecifier?: unknown; exportName?: unknown } | null;
+  if (typeof given !== "object" || given === null) return undefined;
+  if (typeof given.moduleSpecifier !== "string") return undefined;
+  if (typeof given.exportName === "string" && given.exportName !== item.label) return undefined;
+  return given.moduleSpecifier;
+}
+
 /** The kinds of name an expression reads as a value: a function, a variable, a class, a constant. */
 const IMPORTED_KINDS = new Set([3, VARIABLE, CLASS, 13, 21]);
 
@@ -581,9 +595,18 @@ function importedBy(
  * Whether the pick can write the import: TypeScript gave an edit the writer can write (a named
  * import), or gives it only once asked (the item has its `data`).
  */
+/** Whether TypeScript names the module of the import with its item. */
+const hasModule = (data: unknown) =>
+  typeof data === "object" &&
+  data !== null &&
+  "autoImport" in data &&
+  typeof data.autoImport === "object" &&
+  data.autoImport !== null &&
+  "moduleSpecifier" in data.autoImport;
+
 const importable = (item: CompletionItem) =>
   !item.additionalTextEdits?.length
-    ? item.data !== undefined
+    ? item.data !== undefined && (!hasModule(item.data) || moduleOf(item) !== undefined)
     : /\{\s*[$\w]+\s*\}\s*from/.test(
         item.additionalTextEdits.map((edit) => edit.newText).join(""),
       ) ||
@@ -678,7 +701,9 @@ export function itemsOf(
       if (to >= start && to < caret) to = caret;
     }
     const kind = completionKindOf(item.kind);
-    const source = importing ? (item.labelDetails?.description ?? item.detail) : undefined;
+    const source = importing
+      ? (moduleOf(item) ?? item.labelDetails?.description ?? item.detail)
+      : undefined;
     kept.push({
       label: item.label,
       insert,
@@ -906,6 +931,9 @@ export function completerIn(document: ExpressionDocument, path: string, text: st
         // What a name to import asks of the file, said when it is picked (#1563).
         importOf: async ({ raw }) => {
           if (!raw) return undefined;
+          // Said with the item: nothing to ask TypeScript.
+          const named = moduleOf(raw);
+          if (named !== undefined) return { name: raw.label, module: named };
           const given = raw.additionalTextEdits?.length ? raw : await document.resolve(raw);
           return given?.additionalTextEdits?.length
             ? importedBy(raw, given.additionalTextEdits, copy)
