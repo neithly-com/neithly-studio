@@ -177,8 +177,18 @@ export function contextOf(
 ): ExtensionContext {
   const env = Object.fromEntries((extension.env ?? []).map((name) => [name, environment[name]]));
   const lent = (services as { [LENT]?: Record<string, unknown> })[LENT] ?? {};
+  const installed = (lent as { [INSTALLED]?: ReadonlySet<string> })[INSTALLED];
   const use = (other: string): unknown => {
-    if (!extension.uses?.includes(other)) return undefined;
+    // Not installed: nothing to read, and the caller says what it does without it.
+    if (installed !== undefined && !installed.has(other)) return undefined;
+    if (installed === undefined && !extension.uses?.includes(other)) return undefined;
+    // Installed but not declared (`requires` or `integrates`): a mistake of the project, and never
+    // to be read as "not installed", or a right that another extension narrows would open.
+    if (!extension.uses?.includes(other)) {
+      throw new Error(
+        `${extension.slug} reads ${other}, which it does not declare in requires or integrates`,
+      );
+    }
     // Declared and installed, yet not lent (it failed to build): never read as "not installed".
     if (lent[other] === undefined) throw new Error(`The service of ${other} is not available`);
     return lent[other];
@@ -198,6 +208,9 @@ function callerOfRun(): { id: string; role: string | null } | undefined {
 
 /** Where the services the extensions lend each other ride on the services of the app, out of sight. */
 export const LENT = Symbol.for("nocode.extension-lent");
+
+/** Hidden on what is lent: the keys of every extension installed, lending a service or not. */
+export const INSTALLED = Symbol.for("nocode.extension-installed");
 
 /** A user, and the extension that recognised them: an id means something for its extension only. */
 export type SignedIn = { user: AuthUser; extension: string };
@@ -260,6 +273,10 @@ export function lentServices(
   environment: Record<string, string | undefined> = process.env,
 ): Record<string, unknown> {
   const lent: Record<string, Record<string, unknown>> = {};
+  Object.defineProperty(lent, INSTALLED, {
+    value: new Set(extensions.map((extension) => extension.slug)),
+    enumerable: false,
+  });
   // The contexts given to `build` see what is lent as it fills: a service reads the others when it
   // is called, not as it is built, so the order of the extensions does not matter.
   const view = { ...services };

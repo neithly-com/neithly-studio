@@ -408,6 +408,34 @@ describe("the routes of an extension in a NestJS app", () => {
     ]);
   });
 
+  it("refuses to read an extension that is installed but not declared, never reads it as absent", async () => {
+    const reads: string[] = [];
+    const reader = defineProvider({
+      kind: "roles",
+      name: "reader",
+      roleOf: (_user, context) => {
+        reads.push(String(context.use("absent")));
+        try {
+          context.use("silent");
+        } catch (error) {
+          reads.push((error as Error).message);
+        }
+        return null;
+      },
+    });
+    const nest = await app([
+      { ...demo(), slug: "silent" },
+      { ...demo(), slug: "reader", providers: [reader] },
+    ]);
+    await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
+    // Not installed: undefined. Installed and not declared: a refusal, so a right that the
+    // extension narrows (a scope) cannot read as "no scope" and open every row.
+    expect(reads).toEqual([
+      "undefined",
+      "reader reads silent, which it does not declare in requires or integrates",
+    ]);
+  });
+
   it("gives a node the person of the workflow that calls it, and none outside one", async () => {
     const { AsyncLocalStorage } = await import("node:async_hooks");
     const seen: unknown[] = [];

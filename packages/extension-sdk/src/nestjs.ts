@@ -337,7 +337,12 @@ function lazyServices(routes: ExtensionRoutes): Record<string, unknown> {
   return new Proxy<Record<string, unknown>>(
     {},
     {
-      get: (_target, name) => (typeof name === "string" ? routes.services()[name] : undefined),
+      // The registry the extensions lend each other rides on two hidden symbols: relayed, so a Nest
+      // module that builds a context with these services reads what a block reads.
+      get: (_target, name) =>
+        typeof name === "string" || name === LENT
+          ? (routes.services() as Record<string | symbol, unknown>)[name]
+          : undefined,
       has: (_target, name) => typeof name === "string" && name in routes.services(),
       ownKeys: () => Object.keys(routes.services()),
       getOwnPropertyDescriptor: (_target, name) =>
