@@ -11,7 +11,7 @@ import {
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AddPartMenu } from "#src/components/organigram/add-part-menu";
+import { AddPartMenu, worksIn } from "#src/components/organigram/add-part-menu";
 import type { KnownTable } from "#src/components/organigram/part-values";
 import type { AddPreview } from "#src/components/organigram/use-visual-edits";
 import { columnsOf, exportOf } from "#src/components/route-dialogs";
@@ -21,11 +21,10 @@ import { columnsOf, exportOf } from "#src/components/route-dialogs";
 // out. A query of a table, or a workflow run, is a block of the route writer (it knows the
 // columns that are secret); the conditions and loops are parts written as in a workflow.
 
-type DatabaseBlock = Exclude<RouteBlock, { does: "launch" }>;
+type DatabaseBlock = Extract<RouteBlock, { table: string }>;
 
-/** The parts of a workflow that a route holds as they are: no durable run is needed. */
+/** The parts a route writes as a plain statement: conditions and loops. */
 const PLAIN = new Set(["if", "for", "while", "switch", "try"]);
-const DATABASE = new Set(["list", "read", "insert", "update", "delete", "count", "sum"]);
 
 /**
  * The module a controller imports a workflow from: `#src/…` inside one application, as the
@@ -91,7 +90,9 @@ export function RoutePartMenu({
         const found = launchable(part.workflow);
         return found && { does: "launch", ...found };
       }
-      if (part.kind !== "step" || !DATABASE.has(part.does)) return undefined;
+      if (part.kind !== "step") return undefined;
+      if (part.does === "http") return { does: "http", method: part.method, url: part.url };
+      if (part.does === "code") return { does: "code" };
       if (!("table" in part)) return undefined;
       const columns = columnsOf(tables.find((each) => exportOf(each) === part.table.local));
       return {
@@ -106,6 +107,7 @@ export function RoutePartMenu({
   );
   const editOf = useCallback(
     (part: NewPart): Edit | undefined => {
+      if (!worksIn(part, "route")) return undefined;
       const block = blockOf(part);
       if (block) return { kind: "route-block-add", route: route.name, place, block };
       return PLAIN.has(part.kind)

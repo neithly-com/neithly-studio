@@ -1006,3 +1006,39 @@ describe("the totals and the upsert of a route, written as a workflow's are", ()
     expect(code).not.toContain("passwordHash");
   });
 });
+
+describe("a call of an address and a block of code in a route", () => {
+  it("keeps the response of a call under its own name, and answers nothing of it", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "first",
+      block: { does: "http", method: "GET", url: "https://example.com/ping" },
+    }) as string;
+    expect(written).toContain(
+      'const response = await fetch("https://example.com/ping", { method: "GET" });',
+    );
+    expect(written).toContain("return [];");
+    expect(written).not.toContain("this.db");
+  });
+  it("refuses a method that is not one", () => {
+    expect(
+      editWorkflow(PATH, CONTROLLER, {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "first",
+        block: { does: "http", method: "get; evil()", url: "https://example.com" },
+      }),
+    ).toHaveProperty("refused");
+  });
+  it("writes a block of code as a statement of its own, which the chart draws", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "first",
+      block: { does: "code" },
+    }) as string;
+    expect(written).toContain("const result = null; // Write the code of this block here.");
+    expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({ kind: "code" });
+  });
+});
