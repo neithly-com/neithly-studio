@@ -40,6 +40,7 @@ import {
   unkeyed,
 } from "#src/components/organigram/outline-words";
 import { type MakeEdit, writeFailed } from "#src/components/organigram/part-settings";
+import { forgetPickedImports, withPickedImports } from "#src/components/organigram/picked-imports";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
@@ -495,13 +496,16 @@ export function useVisualEdits({
       : i18n.t("parts:edits.engineOld", { names: names.join(", ") });
   };
 
-  const write = async (asked: Edit, readIn: string | undefined): Promise<string | undefined> => {
+  const writeEdit = async (
+    asked: Edit,
+    readIn: string | undefined,
+  ): Promise<string | undefined> => {
     const handle = editor.current;
     if (!handle || readIn === undefined) return i18n.t("parts:edits.notRead");
     const text = detached.current ?? handle.text();
     const map = carry(landed.current, readIn, text);
     if (!map) return i18n.t("parts:edits.stillChanging");
-    const edit = moveEdit(asked, map);
+    const edit = withPickedImports(moveEdit(asked, map));
     if (!edit) return i18n.t("parts:edits.gone");
     let result: EditResult;
     try {
@@ -562,6 +566,15 @@ export function useVisualEdits({
       setChosenRef({ ...refOf(after, added), serial: serial.current, awaiting: next });
     }
     return undefined;
+  };
+
+  /** One write takes the imports picked before it, and only that one. */
+  const write = async (asked: Edit, readIn: string | undefined) => {
+    try {
+      return await writeEdit(asked, readIn);
+    } finally {
+      forgetPickedImports();
+    }
   };
 
   /**

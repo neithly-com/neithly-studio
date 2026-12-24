@@ -42,6 +42,8 @@ Une valeur d'un pas est de trois sortes :
 
 Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés. Un champ de l'entrée qui ne peut pas aller dans le champ demandé (un texte simple pour une colonne date, l'entrée entière pour un texte) est refusé par une phrase, qu'il soit choisi ou tapé ; un jour ou une date et heure va dans une colonne date tel quel.
 
+Dans une **Expression**, la liste propose aussi les noms d'un paquet installé dans le projet (avec son nom à côté) et de ses propres fichiers. En choisir un écrit le nom dans l'expression et sa ligne `import` en tête du fichier, avec la valeur.
+
 ## Les conditions
 
 La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.

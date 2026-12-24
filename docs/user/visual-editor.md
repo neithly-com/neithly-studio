@@ -42,6 +42,8 @@ A value of a step is one of three:
 
 In the list of references, names of another type than expected come last, greyed. A field of the input that cannot go to the field asked (a plain text for a date column, the whole input for a text) is refused with a sentence, picked or typed; a day or a date and time goes to a date column as it is.
 
+In an **Expression**, the list also offers the names of a package installed in the project (with its name beside them) and of its own files. Picking one writes the name in the expression and its `import` line at the top of the file, with the value.
+
 ## Conditions
 
 The condition of an **If** has two sides, **Form** and **As code**.

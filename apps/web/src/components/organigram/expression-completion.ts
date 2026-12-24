@@ -6,6 +6,7 @@ import {
   namesAt,
   type ScopeName,
   type ValueEdit,
+  type ValueImport,
   type ValueInput,
 } from "@repo/element-index";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -69,13 +70,21 @@ export interface ExpressionItem {
   filter: string;
   /** What it is, as TypeScript says: the list shows it as the editor does. */
   kind?: CompletionKind;
+  /** The module of a name the file does not import yet, as TypeScript says it (#1563). */
+  source?: string;
+  /** TypeScript's item, kept for a name to import: asked what to import when it is picked. */
+  raw?: CompletionItem;
 }
-/** An answer: the status of TypeScript, where the word starts, and the propositions. */
+/**
+ * An answer: the status of TypeScript, where the word starts, and the propositions. `importOf`
+ * says what a proposition of a name to import asks the file to import, once TypeScript is asked.
+ */
 export interface Answer {
   status: LanguageServerStatus;
   start: number;
   items: ExpressionItem[];
   incomplete: boolean;
+  importOf?: (item: ExpressionItem) => Promise<ValueImport | undefined>;
 }
 export type Complete = (question: Question, signal: AbortSignal) => Promise<Answer>;
 /** The completion of a value, at the first of its places the writer takes. */
@@ -542,6 +551,44 @@ function declaredIn(code: string): Set<string> {
 const isAutoImport = (data: unknown) =>
   typeof data === "object" && data !== null && "autoImport" in data && Boolean(data.autoImport);
 
+/** The kinds of name an expression reads as a value: a function, a variable, a class, a constant. */
+const IMPORTED_KINDS = new Set([3, VARIABLE, CLASS, 13, 21]);
+
+const IMPORT_LINE = /^\s*import\s*\{\s*([$\w]+)\s*\}\s*from\s*["']([^"']+)["']\s*;?\s*$/;
+const FROM = /^[^;]*?\bfrom\s*["']([^"']+)["']/s;
+
+/**
+ * What the edits TypeScript gives with an item import: a whole line (`import { name } from "m"`),
+ * or a name added to the braces of an import the file has (its module read in `copy`, after the
+ * edit). The name is the item's: an alias is not written.
+ */
+function importedBy(
+  item: CompletionItem,
+  edits: readonly { range: { end: Position }; newText: string }[],
+  copy: string,
+): ValueImport | undefined {
+  for (const edit of edits) {
+    const line = IMPORT_LINE.exec(edit.newText.trim());
+    if (line?.[1] === item.label && line[2]) return { name: item.label, module: line[2] };
+    if (copy === "" || !edit.newText.split(/[\s,]+/).includes(item.label)) continue;
+    const after = FROM.exec(copy.slice(offsetAt(copy, edit.range.end)));
+    if (after?.[1]) return { name: item.label, module: after[1] };
+  }
+  return undefined;
+}
+
+/**
+ * Whether the pick can write the import: TypeScript gave an edit the writer can write (a named
+ * import), or gives it only once asked (the item has its `data`).
+ */
+const importable = (item: CompletionItem) =>
+  !item.additionalTextEdits?.length
+    ? item.data !== undefined
+    : /\{\s*[$\w]+\s*\}\s*from/.test(
+        item.additionalTextEdits.map((edit) => edit.newText).join(""),
+      ) ||
+      item.additionalTextEdits.some((edit) => edit.newText.split(/[\s,]+/).includes(item.label));
+
 /**
  * TypeScript's order of ranks, and the label within a rank: TypeScript 7 gives the items of one
  * rank in an order that changes from one answer to the next, and ↓ Entrée must take the same.
@@ -593,7 +640,10 @@ export function itemsOf(
   for (const item of byRank(items)) {
     if (fields && item.kind !== FIELD && item.kind !== PROPERTY) continue;
     if (item.insertTextFormat === 2) continue;
-    if (isAutoImport(item.data) || (item.additionalTextEdits?.length ?? 0) > 0) continue;
+    const importing = isAutoImport(item.data) || (item.additionalTextEdits?.length ?? 0) > 0;
+    // A name to import is offered when it is a value the expression reads, from a module the
+    // import of which the writer can write: the pick writes the import with the value (#1563).
+    if (importing && (!IMPORTED_KINDS.has(item.kind ?? 0) || !importable(item))) continue;
     const insert = item.textEdit?.newText ?? item.insertText ?? item.label;
     if (insert.startsWith("this.") || insert.startsWith("super.")) continue;
     if (item.kind === KEYWORD && (item.label === "this" || item.label === "super")) continue;
@@ -628,6 +678,7 @@ export function itemsOf(
       if (to >= start && to < caret) to = caret;
     }
     const kind = completionKindOf(item.kind);
+    const source = importing ? (item.labelDetails?.description ?? item.detail) : undefined;
     kept.push({
       label: item.label,
       insert,
@@ -635,6 +686,7 @@ export function itemsOf(
       to,
       filter: item.filterText ?? item.label,
       ...(kind ? { kind } : {}),
+      ...(importing ? { raw: item, ...(source ? { source } : {}) } : {}),
     });
   }
   return { start, items: kept };
@@ -727,6 +779,17 @@ export class ExpressionDocument {
       };
     } catch {
       // Given up, failed, or closed: nothing to offer.
+      return undefined;
+    }
+  }
+
+  /** TypeScript's answer about an item (`completionItem/resolve`): what a pick writes besides. */
+  async resolve(item: CompletionItem): Promise<CompletionItem | undefined> {
+    // TypeScript 7 stops on a resolve without the data of its item.
+    if (this.client.status !== "ready" || item.data === undefined) return undefined;
+    try {
+      return await this.client.request<CompletionItem>("completionItem/resolve", item);
+    } catch {
       return undefined;
     }
   }
@@ -840,6 +903,14 @@ export function completerIn(document: ExpressionDocument, path: string, text: st
         status: "ready",
         ...itemsOf(answer.items, { copy, slot, typed, caret, closing, fields }),
         incomplete: answer.incomplete,
+        // What a name to import asks of the file, said when it is picked (#1563).
+        importOf: async ({ raw }) => {
+          if (!raw) return undefined;
+          const given = raw.additionalTextEdits?.length ? raw : await document.resolve(raw);
+          return given?.additionalTextEdits?.length
+            ? importedBy(raw, given.additionalTextEdits, copy)
+            : undefined;
+        },
       };
     };
 }
