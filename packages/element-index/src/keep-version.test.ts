@@ -143,6 +143,7 @@ describe("breakingWithoutVersion", () => {
       severity: "error",
       code: "breaking-without-version",
       ...said("problem.breaking", {
+        name: "ship-order",
         reasons: "step label removed",
         commit: "2222222",
         kept: 1,
@@ -150,7 +151,7 @@ describe("breakingWithoutVersion", () => {
         version: 2,
       }),
       message:
-        "Breaking change without a new version: step label removed since commit 2222222, where version 1 started. The runs started before would no longer find their steps: keep the old code in ship-order.v1.workflow.ts and move to version 2.",
+        "ship-order can no longer resume its runs under way: step label removed since commit 2222222, where version 1 started. Create version 2: the old code stays in ship-order.v1.workflow.ts for them.",
       reasons: [said("change.step.removed", { name: "label" })],
       path: PATH,
       at: readFile(PATH, now).elements[0]!.at,

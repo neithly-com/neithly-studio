@@ -548,7 +548,7 @@
       "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
-    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}.",
+    "breaking": "{{name}} can no longer resume its runs under way: {{reasons}} since commit {{commit}}, where version {{kept}} started. Create version {{version}}: the old code stays in {{file}} for them.",
     "loop": {
       "always": "This condition is always true: this loop never ends.",
       "alwaysCut": "This condition is always true: this loop never ends. The run would be cut at 10,000 steps.",
@@ -671,6 +671,12 @@
     "blockKept": "The rest of the route reads {{name}}: change this block in the Code view.",
     "badStatus": "The status of an answer is a number from 200 to 299.",
     "methodIs": "A route that does “{{does}}” answers to {{method}}.",
+    "noColumns": "Say the columns of the table, to know which are secret and which is its key: a route on a table does not guess them.",
+    "noFields": "This table has no column a request may write (its key and its secret columns are never written).",
+    "publicSecret": "This table holds secret columns: a public route on it is refused. Its secret columns are never read nor written by the route either way.",
+    "noReadable": "Every column of this table is secret: a route has nothing to give back.",
+    "noColumn": "The table has no column named {{name}}.",
+    "orderSecret": "The column {{name}} is secret: a list is not put in its order.",
     "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."
   }
 }

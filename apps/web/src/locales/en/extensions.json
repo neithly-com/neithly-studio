@@ -320,7 +320,21 @@
     "bringsKind": "A type of application for “New application”.",
     "bringsModule": "A module: code that it adds to the applications of a project.",
     "installedVersion": "Installed version:",
-    "backToList": "Back to the extensions"
+    "backToList": "Back to the extensions",
+    "info": {
+      "version": "Version",
+      "versionLatest": "{{version}} · latest {{latest}}",
+      "published": "Published",
+      "type": "Type",
+      "author": "Author",
+      "license": "Licence",
+      "tool": "Tool needed",
+      "toolValue": "{{version}} or newer",
+      "releases": "Releases",
+      "releasesCaption": "Versions published each month, from the registry.",
+      "releasesEmpty": "No release date known.",
+      "chartLabel": "Versions published per month, the last twelve months"
+    }
   },
   "maintenance": {
     "chip": "Unmaintained",

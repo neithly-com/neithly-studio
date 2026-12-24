@@ -108,6 +108,9 @@ export const ADMIN_FEATURES = [
   "people",
   // Revision 27: the test mode calls a route as one of these people (`as`), listed as `people` is.
   "test.as",
+  // Revision 28: what a role and some profiles could do, counted by the simulator an extension
+  // registered in the app (`POST /admin/v1/simulate/:extension`). Listed by an app that has one.
+  "simulate",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 

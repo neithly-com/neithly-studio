@@ -59,7 +59,7 @@ async function headOf(folder: string): Promise<{ gitDir: string; head: string } 
 }
 
 /** The paths the console of the platform reads from a browser: the admin API, the routes. */
-const READ_BY_THE_CONSOLE = /^\/(admin\/v1(\/|$)|(swagger|docs)-json$)/;
+const READ_BY_THE_CONSOLE = /^\/(admin\/v1(\/|$)|(swagger|docs)-json$)/i;
 
 /**
  * In development only, the console of the platform reads Local from the browser: the

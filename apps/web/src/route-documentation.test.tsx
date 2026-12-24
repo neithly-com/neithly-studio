@@ -210,3 +210,44 @@ it("guards the five routes of a table with the access asked, and hides the answe
   expect(codeOf()).toContain('@Post("orders")');
   expect(codeOf()).not.toContain("@ForKey()");
 });
+
+it("refuses a public route on a table that holds secrets, and reads without them", async () => {
+  await page.viewport(1500, 1100);
+  served.shipOrder = TEXT;
+  worker.use(
+    http.get("*/projects/:projectId/repository/index", () =>
+      indexOf([
+        ...INDEXED,
+        {
+          kind: "table",
+          path: "packages/db/src/tables/accounts.table.ts",
+          at: AT,
+          declaredAs: "accountsTable",
+          name: "accounts",
+          columns: [
+            { name: "id", type: "uuid", at: AT, primaryKey: true },
+            { name: "email", type: "text", at: AT },
+            { name: "passwordHash", type: "text", at: AT, private: true },
+          ],
+        },
+      ]),
+    ),
+  );
+  setPreferences({ editorView: "organigram" });
+  await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
+  await pause(3000);
+  await page.getByRole("button", { name: "Nouvelle route…" }).click();
+  await page.getByRole("button", { name: "Les cinq routes" }).click();
+  await page.getByLabelText("Table").click();
+  await page.getByRole("option", { name: "accounts" }).click();
+  // The key guards it unless public is chosen, and public is refused on this table.
+  await expect.element(page.getByLabelText("Accès")).toHaveValue("key");
+  await page.getByLabelText("Accès").selectOptions("Publique");
+  await page.getByRole("button", { name: "Créer" }).click();
+  await expect.element(page.getByText(/colonnes secrètes/)).toBeVisible();
+  await page.getByLabelText("Accès").selectOptions("Clé de l'API");
+  await page.getByRole("button", { name: "Créer" }).click();
+  await pause(2500);
+  expect(codeOf()).toContain("select({ id: accountsTable.id, email: accountsTable.email })");
+  expect(codeOf()).not.toContain("passwordHash");
+});

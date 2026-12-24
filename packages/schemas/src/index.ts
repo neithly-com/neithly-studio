@@ -4,7 +4,16 @@ export { APP_KINDS, familyCan, servesAdmin } from "@repo/extensions";
 export * from "./accounts";
 export * from "./admin";
 export * from "./element-index";
+export * from "./extension-screens";
 export * from "./extensions";
+export {
+  screen as extensionScreenSchema,
+  type Screen as ExtensionScreen,
+  type Component as ExtensionScreenComponent,
+  type Messages,
+  UI_VERSION as EXTENSION_UI_VERSION,
+  sayIn,
+} from "@repo/extensions/screens";
 export * from "./packages";
 export * from "./projects";
 export * from "./repository";

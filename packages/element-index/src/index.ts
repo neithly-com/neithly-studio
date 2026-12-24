@@ -216,3 +216,4 @@ export { walkOutline } from "./workflow";
 export { inEnglish, say, type Said, type SayKey, type SayValues, speakWith } from "./say";
 export { type ControllerEdit, isControllerEdit } from "./edit-controller";
 export type { BlockPlace, RouteBlock } from "./edit-route-block";
+export type { RouteColumn } from "./route-table";

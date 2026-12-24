@@ -3,6 +3,7 @@ import { type Extension, extensionSchema, slugOf } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
+import { screenProblems } from "./screens";
 
 /**
  * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
@@ -121,6 +122,8 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
   sized(present.icon, ICON, "icon");
   sized(present.banner, BANNER, "banner");
 
+  // Screens and texts (ADR 0090): a file that is wrong is named, with what to write instead.
+  problems.push(...screenProblems(files));
   problems.push(...relationProblems(extension));
 
   if (extension.kind !== "module") return problems;

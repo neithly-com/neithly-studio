@@ -539,7 +539,7 @@
       "insert": "Deux demandes de {{name}} en même temps peuvent réussir toutes les deux, et ajouter chacune une ligne dans {{table}}. Rendez {{column}} unique dans la table, pour que la base refuse la seconde."
     },
     "columnGone": "La colonne {{column}} de {{table}} n'existe plus, et la version {{version}} de {{name}} l'utilise encore : ses runs pas finis échoueraient à cette étape. Remettez la colonne, ou retirez la version {{version}} quand plus aucun run ne l'utilise.",
-    "breaking": "Changement cassant sans nouvelle version : {{reasons}} depuis le commit {{commit}}, où la version {{kept}} a commencé. Les runs démarrés avant ne retrouveraient plus leurs étapes : gardez l'ancien code dans {{file}} et passez à la version {{version}}.",
+    "breaking": "{{name}} ne peut plus reprendre ses exécutions en cours : {{reasons}} depuis le commit {{commit}}, où la version {{kept}} a commencé. Créez la version {{version}} : l'ancien code reste dans {{file}} pour elles.",
     "loop": {
       "always": "La condition est toujours vraie : cette boucle ne s'arrête jamais.",
       "alwaysCut": "La condition est toujours vraie : cette boucle ne s'arrête jamais. Le run serait coupé à 10 000 étapes.",
@@ -671,6 +671,12 @@
     "blockKept": "La suite de la route lit {{name}} : modifiez ce bloc dans la vue Code.",
     "badStatus": "Le statut d'une réponse est un nombre de 200 à 299.",
     "methodIs": "Une route qui fait « {{does}} » répond à {{method}}.",
+    "noColumns": "Donnez les colonnes de la table, pour savoir lesquelles sont secrètes et laquelle est sa clé : une route sur une table ne les devine pas.",
+    "noFields": "Cette table n'a aucune colonne qu'une requête peut écrire (sa clé et ses colonnes secrètes ne sont jamais écrites).",
+    "publicSecret": "Cette table a des colonnes secrètes : une route publique dessus est refusée. Ses colonnes secrètes ne sont ni lues ni écrites par la route, dans les deux cas.",
+    "noReadable": "Toutes les colonnes de cette table sont secrètes : une route n'aurait rien à renvoyer.",
+    "noColumn": "La table n'a pas de colonne nommée {{name}}.",
+    "orderSecret": "La colonne {{name}} est secrète : une liste n'est pas triée par elle.",
     "tableNeedsDoes": "Donnez une table avec ce que la route en fait, ou avec les cinq routes."
   }
 }

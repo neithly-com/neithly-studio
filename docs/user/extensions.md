@@ -17,6 +17,8 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 1. Open an extension to read what it asks for (tables, routes, variables, addresses).
 2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so.
 
+The page puts what it says on the left and, on the right, what the tool knows: version and date, type, author, licence, the tool it needs, links (website, repository, issues, release notes) and how many versions came out each month. On a narrow window, that column goes under the text. It never lists the projects that use the extension: the **Applications** tab does, only those you can reach.
+
 A version the registry revokes is marked on its card, and its page asks you to update it.
 
 ## An extension that is not maintained
@@ -128,3 +130,12 @@ To say that your extension is no longer maintained, add this to its `extension.j
 ```
 
 Only `status` is required. `replacedBy` is the `<owner>/<name>` of another extension. If you do not answer, the registry's maintainers can write the same block in your entry of `neithly-studio-registry`, by a public pull request; theirs wins, and it is lifted by removing it.
+
+## Screens of official extensions
+
+An official extension can bring its own pages and options.
+
+- Its pages appear in the menu of the project, in the group **Extensions**; its options appear in the page of the extension that opened a place for them, tagged "From" and its name.
+- What you change there is kept as a change of your branch, in the `data/` folder of the extension's package, like any other change: you commit it, or not. An update of the extension never overwrites that folder, and removing the extension keeps it.
+- The tool draws the screen itself from a description. No code of the extension runs in the console.
+- An extension that is not official, or whose files were edited after it was signed, shows no screen. It stays in the menu with a warning, and its page says why. If the files were edited, **Restore the official version** puts the signed files back as changes of your branch (never a commit); its screens show again once they match what was signed.

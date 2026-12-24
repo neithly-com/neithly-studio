@@ -976,8 +976,7 @@
         "public": "Public",
         "key": "API key",
         "user": "Signed-in user"
-      },
-      "accessCrud": "On the five routes. Leave it to keep the reads public and the writes keyed."
+      }
     },
     "read": {
       "open": "Read rows",
@@ -1065,5 +1064,17 @@
     "warnings_one": "{{count, number}} warning",
     "warnings_other": "{{count, number}} warnings",
     "typescript": "TypeScript errors: only for the files opened in the code or modified."
+  },
+  "breaking": {
+    "titleRuns": "{{name}} can no longer resume its runs under way.",
+    "titleNone": "No run of {{name}} is under way, but its code is no longer compatible with version {{kept}}.",
+    "titleUnknown": "The runs of {{name}} started before could no longer resume.",
+    "bodyRuns": "Since version {{kept}}: {{reasons}}. {{runs}} would be stuck.",
+    "bodyNone": "Since version {{kept}}: {{reasons}}. Create version {{version}} before the next deployment: a run started until then could not resume.",
+    "bodyUnknown": "Since version {{kept}}: {{reasons}}. The runs started before would be stuck.",
+    "runsOf_one": "{{count, number}} run started before (on {{name}})",
+    "runsOf_other": "{{count, number}} runs started before (on {{name}})",
+    "hint": "Create version {{version}} keeps the old code for them and moves the workflow to version {{version}}. Two drafts, for you to commit.",
+    "detail": "Changed since commit {{commit}}, where version {{kept}} started."
   }
 }

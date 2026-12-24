@@ -296,3 +296,24 @@ describe("the version of the tool an extension asks for", () => {
     expect(toolEngine(undefined)).toBeUndefined();
   });
 });
+
+describe("the manifest of an extension with screens", () => {
+  it("reads the version of the screen vocabulary and where the screens plug in", () => {
+    const module = {
+      manifest: 2,
+      kind: "module",
+      id: "neithly-com/screens",
+      name: "Screens",
+      version: "1.0.0",
+      targets: ["nestjs"],
+    };
+    const good = {
+      ...module,
+      engines: { ui: "1" },
+      permissions: { screens: ["ui.project-page@1", "permissions#matrix.column@1"] },
+    };
+    expect(extensionSchema.safeParse(good).success).toBe(true);
+    const bad = { ...module, permissions: { screens: ["Matrix column"] } };
+    expect(extensionSchema.safeParse(bad).success).toBe(false);
+  });
+});

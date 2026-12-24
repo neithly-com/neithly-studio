@@ -12,24 +12,19 @@ import {
   useReadPackage,
 } from "#src/api/generated/api";
 import type { ReadPackage200 } from "#src/api/generated/api.schemas";
+import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
 import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
-import { Fact } from "#src/components/ui/fact";
 import { Select } from "#src/components/ui/select";
 import { useIsAdmin } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 type Part = "readme" | "versions" | "dependencies" | "security";
 const PARTS = ["readme", "versions", "dependencies", "security"] as const satisfies Part[];
-
-/** Only a link that leaves for a page of the web: the registry's text is not trusted. */
-function safeLink(url: string | null) {
-  return url !== null && url.startsWith("https://") ? url : undefined;
-}
 
 function Link({ href, children }: { href: string; children: string }) {
   return (
@@ -239,121 +234,122 @@ export function PackagePage({
       ) : (
         <>
           <div data-scroll="" className="min-h-0 flex-1 overflow-auto">
-            <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
-              <div className="flex min-w-0 flex-col gap-4">
-                <header className="flex flex-col gap-1">
-                  <h2 className="text-xl font-semibold">
-                    {data.name}{" "}
-                    <span className="font-mono text-sm font-normal text-muted-foreground">
-                      {data.version}
-                    </span>
-                  </h2>
-                  {data.description && <p className="text-sm">{data.description}</p>}
-                  {data.deprecated && (
-                    <p className="flex items-start gap-2 text-sm text-amber-600">
-                      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                      {data.deprecated}
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {[
-                      data.types === "included" ? t("page.types.included") : t("page.types.none"),
-                      data.weeklyDownloads === null
-                        ? undefined
-                        : t("page.downloads", {
-                            count: data.weeklyDownloads.toLocaleString(i18n.language),
-                          }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+            <DetailLayout
+              className="p-6"
+              aside={
+                <InfoColumn
+                  facts={[
+                    [t("page.info.version"), data.version],
+                    [
+                      t("page.info.published"),
+                      data.publishedAt
+                        ? new Date(data.publishedAt).toLocaleDateString(i18n.language)
+                        : t("page.unknown"),
+                    ],
+                    [t("page.info.license"), data.license ?? t("page.unknown")],
+                    [t("page.info.maintainers"), data.maintainers],
+                  ]}
+                  links={[
+                    ...(safeLink(data.homepage)
+                      ? [{ kind: "site" as const, href: safeLink(data.homepage)! }]
+                      : []),
+                    ...(safeLink(data.repository)
+                      ? [{ kind: "repository" as const, href: safeLink(data.repository)! }]
+                      : []),
+                  ]}
+                />
+              }
+            >
+              <header className="flex flex-col gap-1">
+                <h2 className="text-xl font-semibold">
+                  {data.name}{" "}
+                  <span className="font-mono text-sm font-normal text-muted-foreground">
+                    {data.version}
+                  </span>
+                </h2>
+                {data.description && <p className="text-sm">{data.description}</p>}
+                {data.deprecated && (
+                  <p className="flex items-start gap-2 text-sm text-amber-600">
+                    <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    {data.deprecated}
                   </p>
-                  {here && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("page.installedIn", {
-                        where: here.target === "." ? t("page.projectRoot") : here.target,
-                      })}
-                      {usage.data && ` · ${t("page.usedIn", { count: importers.length })}`}
-                    </p>
-                  )}
-                </header>
-                <div role="tablist" aria-label={t("page.tabs")} className="flex gap-1 border-b">
-                  {PARTS.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="tab"
-                      aria-selected={part === value}
-                      className={cn(
-                        "-mb-px border-b-2 px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        part === value
-                          ? "border-primary font-medium"
-                          : "border-transparent text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => setPart(value)}
-                    >
-                      {t(`page.${value}`)}
-                    </button>
-                  ))}
-                </div>
-                {part === "readme" &&
-                  (data.readme ? (
-                    <Readme source={data.readme} repository={githubRepository(data.repository)} />
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
-                  ))}
-                {part === "versions" && (
-                  <ul className="flex flex-col gap-1 text-sm">
-                    {data.versions.map((entry) => (
-                      <li key={entry.version} className="flex gap-3">
-                        <span className="font-mono">{entry.version}</span>
-                        <span className="text-muted-foreground">
-                          {entry.publishedAt
-                            ? new Date(entry.publishedAt).toLocaleDateString(i18n.language)
-                            : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
                 )}
-                {part === "dependencies" &&
-                  (Object.keys(data.dependencies).length +
-                    Object.keys(data.peerDependencies).length ===
-                  0 ? (
-                    <p className="text-sm text-muted-foreground">{t("page.noDependencies")}</p>
-                  ) : (
-                    <div className="flex flex-col gap-4">
-                      <Dependencies
-                        title={t("page.dependenciesHeading")}
-                        entries={data.dependencies}
-                      />
-                      <Dependencies title={t("page.peerHeading")} entries={data.peerDependencies} />
-                    </div>
-                  ))}
-                {part === "security" && <Security details={data} name={data.name} />}
+                <p className="text-xs text-muted-foreground">
+                  {[
+                    data.types === "included" ? t("page.types.included") : t("page.types.none"),
+                    data.weeklyDownloads === null
+                      ? undefined
+                      : t("page.downloads", {
+                          count: data.weeklyDownloads.toLocaleString(i18n.language),
+                        }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                {here && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("page.installedIn", {
+                      where: here.target === "." ? t("page.projectRoot") : here.target,
+                    })}
+                    {usage.data && ` · ${t("page.usedIn", { count: importers.length })}`}
+                  </p>
+                )}
+              </header>
+              <div role="tablist" aria-label={t("page.tabs")} className="flex gap-1 border-b">
+                {PARTS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={part === value}
+                    className={cn(
+                      "-mb-px border-b-2 px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      part === value
+                        ? "border-primary font-medium"
+                        : "border-transparent text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() => setPart(value)}
+                  >
+                    {t(`page.${value}`)}
+                  </button>
+                ))}
               </div>
-              <aside aria-label={t("page.info.heading")}>
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-                  <Fact term={t("page.info.version")}>{data.version}</Fact>
-                  <Fact term={t("page.info.published")}>
-                    {data.publishedAt
-                      ? new Date(data.publishedAt).toLocaleDateString(i18n.language)
-                      : t("page.unknown")}
-                  </Fact>
-                  <Fact term={t("page.info.license")}>{data.license ?? t("page.unknown")}</Fact>
-                  <Fact term={t("page.info.maintainers")}>{data.maintainers}</Fact>
-                  {safeLink(data.repository) && (
-                    <Fact term={t("page.info.repository")}>
-                      <Link href={safeLink(data.repository)!}>{t("page.info.repository")}</Link>
-                    </Fact>
-                  )}
-                  {safeLink(data.homepage) && (
-                    <Fact term={t("page.info.homepage")}>
-                      <Link href={safeLink(data.homepage)!}>{t("page.info.homepage")}</Link>
-                    </Fact>
-                  )}
-                </dl>
-              </aside>
-            </div>
+              {part === "readme" &&
+                (data.readme ? (
+                  <Readme source={data.readme} repository={githubRepository(data.repository)} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
+                ))}
+              {part === "versions" && (
+                <ul className="flex flex-col gap-1 text-sm">
+                  {data.versions.map((entry) => (
+                    <li key={entry.version} className="flex gap-3">
+                      <span className="font-mono">{entry.version}</span>
+                      <span className="text-muted-foreground">
+                        {entry.publishedAt
+                          ? new Date(entry.publishedAt).toLocaleDateString(i18n.language)
+                          : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {part === "dependencies" &&
+                (Object.keys(data.dependencies).length +
+                  Object.keys(data.peerDependencies).length ===
+                0 ? (
+                  <p className="text-sm text-muted-foreground">{t("page.noDependencies")}</p>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    <Dependencies
+                      title={t("page.dependenciesHeading")}
+                      entries={data.dependencies}
+                    />
+                    <Dependencies title={t("page.peerHeading")} entries={data.peerDependencies} />
+                  </div>
+                ))}
+              {part === "security" && <Security details={data} name={data.name} />}
+            </DetailLayout>
           </div>
           <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t px-6 py-3">
             {blocked ? (

@@ -1,10 +1,12 @@
 import { declarationGaps, type Problem, readFile, turnProblems } from "@repo/element-index";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, CircleAlert, TriangleAlert, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import type { ElementIndex, Project } from "#src/api/generated/api.schemas";
+import { BreakingActions, BreakingText, useBreaking } from "#src/components/breaking-version";
 import { DiskRow, useToolDisk } from "#src/components/disk/disk-alert";
 import { drafted, useIndexWithDrafts } from "#src/components/index-with-drafts";
 import {
@@ -30,7 +32,108 @@ const listed = (problem: Problem): ListedProblem => ({
   said: saidText(problem),
   line: problem.at?.line,
   ...(problem.protect ? { action: { label: "protect", disabled: false } } : {}),
+  ...(problem.code === "breaking-without-version" ? { breaking: problem } : {}),
 });
+
+const elementOf = (elements: ElementIndex["elements"] | undefined, path: string) =>
+  elements?.find((element) => element.kind === "workflow" && element.path === path);
+
+/**
+ * A problem of the list: its place and its text, a way to it, and under the text what mends it, a
+ * button each (never at the side, where it takes the width of the text).
+ */
+function ProblemRow({
+  problem,
+  readOnly,
+  text,
+  extra,
+  onGo,
+  onRun,
+}: {
+  problem: ListedProblem;
+  readOnly: boolean;
+  /** Its text, when it says more than a sentence. */
+  text?: ReactNode;
+  /** What comes under its text, before its own action. */
+  extra?: ReactNode;
+  onGo: () => void;
+  onRun: () => void;
+}) {
+  const { t } = useTranslation("editor");
+  return (
+    <li className="flex flex-col px-3">
+      <button
+        type="button"
+        className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+        onClick={onGo}
+      >
+        {iconOf(problem.severity)}
+        <span className="flex min-w-0 flex-1 flex-col">
+          {(problem.where ?? problem.line !== undefined) && (
+            <span className="font-mono text-xs text-muted-foreground">
+              {problem.where ?? t("problems.line", { line: problem.line })}
+            </span>
+          )}
+          {text ?? <span>{problem.said}</span>}
+          {problem.action?.hint && (
+            <span className="text-xs text-muted-foreground">{problem.action.hint}</span>
+          )}
+        </span>
+        <ChevronRight aria-hidden className="size-4 flex-none text-muted-foreground" />
+      </button>
+      {(problem.action || extra) && (
+        <div className="flex flex-col items-start gap-1 pr-2 pb-2 pl-9">
+          {extra}
+          {problem.action && (
+            <Button size="xs" disabled={problem.action.disabled || readOnly} onClick={onRun}>
+              {problem.action.label === "protect" ? t("file.protect") : problem.action.label}
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A version broken without a new one: said in plain words, with its button under the text. */
+function BreakingRow({
+  problem,
+  projectId,
+  branch,
+  environments,
+  readOnly,
+  workflow,
+  onGo,
+  onRun,
+}: {
+  problem: ListedProblem & { breaking: Problem };
+  projectId: string;
+  branch: string;
+  environments: Project["environments"];
+  readOnly: boolean;
+  workflow: ElementIndex["elements"][number] | undefined;
+  onGo: () => void;
+  onRun: () => void;
+}) {
+  const breaking = useBreaking({
+    projectId,
+    branch,
+    environments,
+    problem: problem.breaking,
+    workflow,
+    readOnly,
+  });
+  return (
+    <ProblemRow
+      problem={problem}
+      readOnly={readOnly}
+      text={<BreakingText breaking={breaking} />}
+      extra={<BreakingActions breaking={breaking} />}
+      onGo={onGo}
+      onRun={onRun}
+    />
+  );
+}
 
 const iconOf = (severity: "error" | "warning", className?: string) =>
   severity === "error" ? (
@@ -51,6 +154,8 @@ export function ProblemsMenu({
   open,
   codeErrors,
   onOpen,
+  environments,
+  readOnly = false,
 }: {
   projectId: string;
   branch: string;
@@ -60,6 +165,10 @@ export function ProblemsMenu({
   /** The errors TypeScript found, by file opened as code or with a draft. */
   codeErrors: ReadonlyMap<string, CodeError[]>;
   onOpen: (path: string, at?: CodeTarget) => void;
+  /** Where the runs of a workflow are counted when its code breaks them. */
+  environments: Project["environments"];
+  /** A protected branch: what is wrong is said, nothing is written. */
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation("editor");
   const [shown, setShown] = useState(false);
@@ -268,45 +377,29 @@ export function ProblemsMenu({
                 </button>
               </h3>
               <ul hidden={folded.has(file)}>
-                {rows.map((problem) => (
-                  <li key={problem.key} className="flex items-center gap-3 px-3">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
-                      onClick={() => act(file, problem, false)}
-                    >
-                      {iconOf(problem.severity)}
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        {(problem.where ?? problem.line !== undefined) && (
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {problem.where ?? t("problems.line", { line: problem.line })}
-                          </span>
-                        )}
-                        <span>{problem.said}</span>
-                        {problem.action?.hint && (
-                          <span className="text-xs text-muted-foreground">
-                            {problem.action.hint}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronRight
-                        aria-hidden
-                        className="size-4 flex-none text-muted-foreground"
-                      />
-                    </button>
-                    {problem.action && (
-                      <Button
-                        size="xs"
-                        disabled={problem.action.disabled || (open?.locked ?? false)}
-                        onClick={() => act(file, problem, true)}
-                      >
-                        {problem.action.label === "protect"
-                          ? t("file.protect")
-                          : problem.action.label}
-                      </Button>
-                    )}
-                  </li>
-                ))}
+                {rows.map((problem) =>
+                  problem.breaking ? (
+                    <BreakingRow
+                      key={problem.key}
+                      problem={{ ...problem, breaking: problem.breaking }}
+                      projectId={projectId}
+                      branch={branch}
+                      environments={environments}
+                      readOnly={readOnly || (open?.locked ?? false)}
+                      workflow={elementOf(index.data?.elements, problem.breaking.path)}
+                      onGo={() => act(file, problem, false)}
+                      onRun={() => act(file, problem, true)}
+                    />
+                  ) : (
+                    <ProblemRow
+                      key={problem.key}
+                      problem={problem}
+                      readOnly={open?.locked ?? false}
+                      onGo={() => act(file, problem, false)}
+                      onRun={() => act(file, problem, true)}
+                    />
+                  ),
+                )}
               </ul>
             </section>
           );

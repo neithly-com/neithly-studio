@@ -25,6 +25,15 @@ export class ClientsController {
 }
 `;
 
+/** The columns the console reads of a table: a key, two plain ones, a secret one. */
+const COLS = [
+  { name: "id", primaryKey: true },
+  { name: "name" },
+  { name: "email" },
+  { name: "passwordHash", secret: true },
+];
+const DATED = [{ name: "id", primaryKey: true }, { name: "date" }];
+const PLAIN = [{ name: "id", primaryKey: true }, { name: "name" }];
 const made = (edit: ControllerEdit, text = CONTROLLER) => {
   const result = editWorkflow(PATH, text, edit);
   return "refused" in result ? { refused: result.refused } : applyChanges(text, result.changes);
@@ -75,13 +84,15 @@ describe("what a route reads", () => {
       kind: "route-read",
       route: "GET /clients",
       table: "clientsTable",
+      columns: PLAIN,
       orderBy: "name",
     }) as string;
     expect(written).toContain(
       "return this.db.select().from(clientsTable).orderBy(clientsTable.name);",
     );
-    expect(written).toContain("constructor(private readonly db: Db) {}");
-    expect(written).toContain('import { clientsTable, Db } from "@repo/db"');
+    expect(written).toContain("constructor(@Inject(DB) private readonly db: Db) {}");
+    expect(written).toContain('import { DB } from "#src/database"');
+    expect(written).toContain('import { clientsTable, type Db } from "@repo/db"');
     expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({
       kind: "step",
       database: { operation: "list" },
@@ -90,12 +101,17 @@ describe("what a route reads", () => {
 
   it("refuses a route that already does something", () => {
     expect(
-      made({ kind: "route-read", route: "GET /clients/other", table: "clientsTable" }),
+      made({
+        kind: "route-read",
+        route: "GET /clients/other",
+        table: "clientsTable",
+        columns: COLS,
+      }),
     ).toMatchObject({
       refused: expect.any(String),
     });
     expect(
-      made({ kind: "route-read", route: "GET /nowhere", table: "clientsTable" }),
+      made({ kind: "route-read", route: "GET /nowhere", table: "clientsTable", columns: COLS }),
     ).toMatchObject({
       refused: expect.any(String),
     });
@@ -123,14 +139,21 @@ describe("removing and adding routes", () => {
     });
   });
 
-  it("adds the five routes of a table, the writes behind the key of the API", () => {
+  it("adds the five routes of a table, all behind the key, reading and writing only what is safe", () => {
     const empty = `import { Controller } from "@nestjs/common";
 
 @Controller("sites")
 export class SitesController {}
 `;
     const written = made(
-      { kind: "route-new", method: "GET", path: "sites", table: "sitesTable", crud: true },
+      {
+        kind: "route-new",
+        method: "GET",
+        path: "sites",
+        table: "sitesTable",
+        columns: COLS,
+        crud: true,
+      },
       empty,
     ) as string;
     expect(
@@ -142,9 +165,19 @@ export class SitesController {}
       "PATCH /sites/sites/:id",
       "DELETE /sites/sites/:id",
     ]);
-    expect(written.match(/@ForKey\(\)/g)).toHaveLength(3);
+    expect(written.match(/@ForKey\(\)/g)).toHaveLength(5);
+    // A secret column is never read nor written, the key is never written, a stranger is refused.
+    expect(written).not.toMatch(/\.select\(\)|\.returning\(\)/);
+    expect(written).toContain(
+      "select({ id: sitesTable.id, name: sitesTable.name, email: sitesTable.email })",
+    );
+    expect(written).toContain('const accepted: string[] = ["name", "email"];');
+    expect(written).toContain('Pick<typeof sitesTable.$inferInsert, "name" | "email">');
+    expect(written).toContain("throw new BadRequestException(`Unknown field: ${unknown.join(");
+    expect(written).not.toContain("passwordHash");
+    expect(written).toContain("import {");
     expect(written).toContain('import { ForKey } from "#src/apps/api-key.guard"');
-    expect(written).toContain("constructor(private readonly db: Db) {}");
+    expect(written).toContain("constructor(@Inject(DB) private readonly db: Db) {}");
     expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({
       database: { operation: "list" },
     });
@@ -180,7 +213,7 @@ export class ClientsController {
         kind: "route-block-add",
         route: "GET /clients/:id",
         place: "first",
-        block: { does: "list", table: "clientsTable", orderBy: "name" },
+        block: { does: "list", table: "clientsTable", columns: PLAIN, orderBy: "name" },
       },
       WITH,
     ) as string;
@@ -199,7 +232,7 @@ export class ClientsController {
         kind: "route-block-add",
         route: "GET /clients/:id",
         place: "last",
-        block: { does: "read", table: "clientsTable" },
+        block: { does: "read", table: "clientsTable", columns: PLAIN },
       },
       WITH,
     ) as string;
@@ -214,7 +247,7 @@ export class ClientsController {
       kind: "route-block-add",
       route: "GET /clients",
       place: "last",
-      block: { does: "list", table: "clientsTable" },
+      block: { does: "list", table: "clientsTable", columns: PLAIN },
     }) as string;
     expect(written).toMatch(
       /const rows = await this\.db\.select\(\)\.from\(clientsTable\);\n\s+return rows;/,
@@ -229,12 +262,12 @@ export class ClientsController {
         kind: "route-block-add",
         route: "PATCH /clients/:id",
         place: "first",
-        block: { does: "update", table: "clientsTable" },
+        block: { does: "update", table: "clientsTable", columns: PLAIN },
       },
       WITH,
     ) as string;
     expect(update).toContain(
-      "await this.db.update(clientsTable).set(body).where(eq(clientsTable.id, id));",
+      "await this.db.update(clientsTable).set({ name: body.name }).where(eq(clientsTable.id, id));",
     );
     expect(
       made(
@@ -242,7 +275,7 @@ export class ClientsController {
           kind: "route-block-add",
           route: "GET /clients/:id",
           place: "first",
-          block: { does: "insert", table: "clientsTable" },
+          block: { does: "insert", table: "clientsTable", columns: PLAIN },
         },
         WITH,
       ),
@@ -273,7 +306,7 @@ export class ClientsController {
         kind: "route-block-add",
         route: "GET /clients/:id",
         place: { after: step?.at.from as number },
-        block: { does: "read", table: "ordersTable" },
+        block: { does: "read", table: "ordersTable", columns: PLAIN },
       },
       text,
     ) as string;
@@ -286,7 +319,7 @@ export class ClientsController {
           kind: "route-block-add",
           route: "GET /clients/:id",
           place: { after: end?.at.from as number },
-          block: { does: "list", table: "ordersTable" },
+          block: { does: "list", table: "ordersTable", columns: PLAIN },
         },
         text,
       ),
@@ -305,7 +338,7 @@ export class ClientsController {
         kind: "route-block-set",
         route: "GET /clients/:id",
         at,
-        block: { does: "list", table: "ordersTable", orderBy: "date" },
+        block: { does: "list", table: "ordersTable", columns: DATED, orderBy: "date" },
       },
       text,
     ) as string;
@@ -407,6 +440,7 @@ describe("a new route that does one thing to a table", () => {
       method: "PATCH",
       path: "orders",
       table: "ordersTable",
+      columns: COLS,
       does: "update",
       summary: "Modifier une commande",
     }) as string;
@@ -444,7 +478,7 @@ export class ClientsController {
           kind: "route-block-set",
           route: "GET /clients/:id",
           at,
-          block: { does, table: "ordersTable" },
+          block: { does, table: "ordersTable", columns: PLAIN },
         },
         text,
       );
@@ -461,6 +495,7 @@ describe("what a new route is asked", () => {
       method: "POST",
       path: "orders",
       table: "ordersTable",
+      columns: [{ name: "id", primaryKey: true }, { name: "label" }],
       does: "insert",
       access: "public",
       status: 200,
@@ -468,13 +503,14 @@ describe("what a new route is asked", () => {
     expect(written).toContain("@HttpCode(200)");
     expect(written).not.toContain("@ForKey()");
     expect(written).toContain(
-      'import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common"',
+      'import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post } from "@nestjs/common"',
     );
     const keyed = made({
       kind: "route-new",
       method: "GET",
       path: "orders",
       table: "ordersTable",
+      columns: COLS,
       does: "list",
       access: "key",
     }) as string;
@@ -487,6 +523,7 @@ describe("what a new route is asked", () => {
       method: "GET",
       path: "orders",
       table: "ordersTable",
+      columns: COLS,
       crud: true,
     } as const;
     const user = made({ ...base, access: "user", roles: ["admin", "staff"] }) as string;
@@ -495,11 +532,18 @@ describe("what a new route is asked", () => {
     expect(user).toContain('import { ForUser } from "#src/apps/user.guard"');
     expect((made({ ...base, access: "user" }) as string).match(/@ForUser\(\)/g)).toHaveLength(5);
     expect((made({ ...base, access: "key" }) as string).match(/@ForKey\(\)/g)).toHaveLength(5);
-    const open = made({ ...base, access: "public" }) as string;
-    expect(open).not.toContain("@ForKey()");
-    expect(open).not.toContain("@ForUser");
-    // Left alone, the reads are public and the three writes keyed.
-    expect((made(base) as string).match(/@ForKey\(\)/g)).toHaveLength(3);
+    // Public is a choice, and the editor refuses it on a table that holds secrets.
+    expect(made({ ...base, access: "public" })).toHaveProperty("refused");
+    // Left alone, the key of the API guards all five.
+    expect((made(base) as string).match(/@ForKey\(\)/g)).toHaveLength(5);
+    // A table with no secret column may be public.
+    const plain = [{ name: "id", primaryKey: true }, { name: "label" }];
+    const clear = made({ ...base, columns: plain, access: "public" }) as string;
+    expect(clear).not.toContain("@ForKey()");
+    expect(clear).toContain(".select().from(ordersTable)");
+    // A route on a table without its columns is refused, not guessed.
+    const { columns: _columns, ...blind } = base;
+    expect(made(blind)).toHaveProperty("refused");
   });
 
   it("replaces the guard of a route that has a summary, and keeps an :id of an empty route", () => {
@@ -508,18 +552,23 @@ describe("what a new route is asked", () => {
       method: "POST",
       path: "orders",
       table: "ordersTable",
+      columns: COLS,
       does: "insert",
       summary: "Add",
     } as const;
-    const open = made({ ...base, access: "public" }) as string;
+    const open = made({
+      ...base,
+      columns: [{ name: "id", primaryKey: true }, { name: "label" }],
+      access: "public",
+    }) as string;
     expect(open).toContain("@ApiOperation");
     expect(open).not.toContain("@ForKey()");
     const user = made({ ...base, access: "user" }) as string;
     expect(user).toContain("@ForUser()");
     expect(user).not.toContain("@ForKey()");
-    expect(made({ kind: "route-new", method: "GET", path: "orders/:id" }) as string).toContain(
-      '@Get("orders/:id")',
-    );
+    expect(
+      made({ kind: "route-new", method: "GET", path: "orders/:id", access: "public" }) as string,
+    ).toContain('@Get("orders/:id")');
   });
 
   it("refuses a method the work does not answer to, a table with no work, a base under another name", () => {
@@ -529,6 +578,7 @@ describe("what a new route is asked", () => {
         method: "POST",
         path: "orders",
         table: "ordersTable",
+        columns: COLS,
         does: "list",
       }),
     ).toHaveProperty("refused");
@@ -541,7 +591,14 @@ describe("what a new route is asked", () => {
     );
     expect(
       made(
-        { kind: "route-new", method: "GET", path: "orders", table: "ordersTable", does: "list" },
+        {
+          kind: "route-new",
+          method: "GET",
+          path: "orders",
+          table: "ordersTable",
+          columns: COLS,
+          does: "list",
+        },
         other,
       ),
     ).toHaveProperty("refused");
@@ -553,6 +610,7 @@ describe("what a new route is asked", () => {
       method: "DELETE",
       path: "orders/:id",
       table: "ordersTable",
+      columns: COLS,
       does: "delete",
     }) as string;
     expect(written).toContain('@Delete("orders/:id")');
@@ -560,16 +618,116 @@ describe("what a new route is asked", () => {
 });
 
 describe("a controller that imports Db as a type", () => {
-  it("adds the table beside it, and makes Db a value", () => {
+  it("adds the table beside it and keeps Db a type, as isolatedModules wants", () => {
     const typed = CONTROLLER.replace(
       /import \{[^}]*\} from "@repo\/db";/,
       'import { type Db, clientsTable } from "@repo/db";',
     );
     const written = made(
-      { kind: "route-new", method: "GET", path: "orders", table: "ordersTable", crud: true },
+      {
+        kind: "route-new",
+        method: "GET",
+        path: "orders",
+        table: "ordersTable",
+        columns: COLS,
+        crud: true,
+      },
       typed,
     ) as string;
-    expect(written).toMatch(/import \{[^}]*\bDb\b[^}]*\bordersTable\b[^}]*\} from "@repo\/db"/s);
-    expect(written).not.toContain("type Db");
+    expect(written).toMatch(
+      /import \{[^}]*\btype Db\b[^}]*\bordersTable\b[^}]*\} from "@repo\/db"/s,
+    );
+    expect(written.match(/\bDb\b/g)?.filter(Boolean).length).toBeGreaterThan(0);
+    expect(written.match(/type Db/g)).toHaveLength(1);
+  });
+});
+
+const SECRET_HOLDER = `import { Body, Controller, Patch } from "@nestjs/common";
+import { clientsTable, Db } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(private readonly db: Db) {}
+
+  @Patch(":id")
+  async change(@Body() body: object) {
+    return body;
+  }
+}
+`;
+
+describe("the blocks of a table that holds secrets", () => {
+  it("reads without them, writes field by field, and asks for the columns", () => {
+    const at = (does: "list" | "insert", text = SECRET_HOLDER) =>
+      made(
+        {
+          kind: "route-block-add",
+          route: "PATCH /clients/:id",
+          place: "first",
+          block: { does, table: "clientsTable", columns: COLS },
+        },
+        text,
+      ) as string;
+    expect(at("list")).toContain(
+      "this.db.select({ id: clientsTable.id, name: clientsTable.name, email: clientsTable.email }).from(clientsTable)",
+    );
+    expect(at("insert")).toContain("values({ name: body.name, email: body.email })");
+    expect(at("insert")).not.toContain("passwordHash");
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "PATCH /clients/:id",
+          place: "first",
+          block: { does: "list", table: "clientsTable" },
+        },
+        SECRET_HOLDER,
+      ),
+    ).toHaveProperty("refused");
+  });
+});
+
+describe("what a route on a table leaks through its order or its columns", () => {
+  const SECRETS = [
+    { name: "id", primaryKey: true },
+    { name: "email" },
+    { name: "passwordHash", secret: true },
+  ];
+  it("does not put a list in the order of a secret column, nor of one that is not there", () => {
+    const block = (orderBy: string) =>
+      made(
+        {
+          kind: "route-block-add",
+          route: "PATCH /clients/:id",
+          place: "first",
+          block: { does: "list", table: "clientsTable", columns: SECRETS, orderBy },
+        },
+        SECRET_HOLDER,
+      );
+    expect(block("passwordHash")).toHaveProperty("refused");
+    expect(block("nope")).toHaveProperty("refused");
+    expect(block("email")).toContain(".orderBy(clientsTable.email)");
+    expect(
+      made({
+        kind: "route-read",
+        route: "PATCH /clients/:id",
+        table: "clientsTable",
+        columns: SECRETS,
+        orderBy: "passwordHash",
+      }),
+    ).toHaveProperty("refused");
+  });
+
+  it("has nothing to give back when every column is secret", () => {
+    const edit = {
+      kind: "route-new",
+      method: "GET",
+      path: "vault",
+      table: "vaultTable",
+      crud: true,
+      columns: [{ name: "token", secret: true }],
+    } satisfies ControllerEdit;
+    expect(made(edit)).toHaveProperty("refused");
+    expect(made({ ...edit, crud: undefined, does: "list" })).toHaveProperty("refused");
   });
 });

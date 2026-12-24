@@ -223,6 +223,7 @@ export const BASE_OPERATIONS = new Map([
     "adminTestResetDatabase",
     "adminTestSendRequest",
   ].map((operation): [string, string] => [operation, "its test mode"]),
+  ["adminSimulate", "the simulation of an extension"],
 ]);
 
 /**

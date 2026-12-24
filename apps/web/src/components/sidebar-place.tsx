@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { OUTAGE_LOOK, useDeploying } from "#src/components/environment-outage";
+import { ExtensionPages } from "#src/components/extension-screens/extension-pages";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
 import { useWriteProject } from "#src/components/project-writes";
@@ -169,6 +170,7 @@ export function SidebarPlace({ rail }: { rail: boolean }) {
         label={t("common:nav.projectSettings")}
         rail={rail}
       />
+      <ExtensionPages project={project} rail={rail} />
       {environment && <EnvironmentGroup project={project} environment={environment} rail={rail} />}
     </div>
   );

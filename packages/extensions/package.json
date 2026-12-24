@@ -18,7 +18,10 @@
     "./build": "./src/build.ts",
     "./check": "./src/check.ts",
     "./permissions": "./src/permissions.ts",
-    "./secret-columns": "./src/secret-columns.ts"
+    "./secret-columns": "./src/secret-columns.ts",
+    "./screens": "./src/screens.ts",
+    "./signature": "./src/signature.ts",
+    "./screens-of-branch": "./src/screens-of-branch.ts"
   },
   "scripts": {
     "lint": "oxlint",

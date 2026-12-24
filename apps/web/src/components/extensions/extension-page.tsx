@@ -13,7 +13,7 @@ import {
   TriangleAlert,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -23,6 +23,13 @@ import {
   useReadMarketplaceDocs,
 } from "#src/api/generated/api";
 import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
+import {
+  BarsChart,
+  DetailLayout,
+  InfoColumn,
+  safeLink,
+  type InfoLinkItem,
+} from "#src/components/detail-layout";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-look";
@@ -80,7 +87,9 @@ export function ExtensionPage({
   const search = { ...asked, project: asked.project ?? place.project?.slug };
   const extensions = useListExtensions();
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const projects = useListProjects({ query: { enabled: search.project !== undefined } });
+  const projects = useListProjects({
+    query: { enabled: search.project !== undefined },
+  });
   const project =
     search.project === undefined
       ? undefined
@@ -201,7 +210,10 @@ function Loaded({
                 extension={extension}
                 onRemoved={() =>
                   void navigate({
-                    ...extensionsLink({ project: search.project, view: "installed" }),
+                    ...extensionsLink({
+                      project: search.project,
+                      view: "installed",
+                    }),
                   })
                 }
               />
@@ -212,7 +224,7 @@ function Loaded({
   const shown = tabs.some((tab) => tab.value === search.tab) ? search.tab! : "docs";
 
   return (
-    <>
+    <DetailLayout aside={<Info extension={extension} listed={listed} />}>
       <header className="flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 flex-wrap items-start gap-4">
           {extension ? (
@@ -226,13 +238,7 @@ function Loaded({
               <span className="font-mono text-xs text-muted-foreground">
                 {listed?.id ?? extension!.id}
               </span>
-              {extension && <span className="font-mono text-xs">{extension.version}</span>}
               {extension ? <TierBadge tier={extension.tier} /> : <ListedBadges item={listed!} />}
-              {extension && (
-                <span className="rounded-md bg-muted px-1.5 text-xs leading-5 font-medium">
-                  {t(`type.${extension.type}`)}
-                </span>
-              )}
               <MaintenanceTag item={listed ?? listing?.item} />
             </div>
           </div>
@@ -299,7 +305,94 @@ function Loaded({
         </WritersOnly>
       </header>
       <PageTabs label={t("page.tabs.label", { name })} value={shown} onChange={onTab} tabs={tabs} />
-    </>
+    </DetailLayout>
+  );
+}
+
+const GITHUB = /^[\w.-]+\/[\w.-]+$/;
+
+/** The months of the last year, oldest first, each with the versions published in it. */
+function releasesPerMonth(dates: readonly (string | null)[], now = new Date()) {
+  const counts = Array.from({ length: 12 }, () => 0);
+  for (const date of dates) {
+    if (date === null) continue;
+    const at = new Date(date);
+    const ago =
+      (now.getUTCFullYear() - at.getUTCFullYear()) * 12 + now.getUTCMonth() - at.getUTCMonth();
+    if (ago >= 0 && ago < 12) counts[11 - ago]! += 1;
+  }
+  return counts;
+}
+
+/**
+ * The info column: only what the tool already knows (the registry's listing, the manifest it
+ * installed). Nothing about the projects that use it: a person must not see projects they do not
+ * reach, and the Applications tab already says it to those who do.
+ */
+function Info({
+  extension,
+  listed,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: MarketplaceItem | undefined;
+}) {
+  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const shown = extension?.version ?? listed?.offered ?? listed?.latest;
+  const version = listed?.versions.find((each) => each.version === shown);
+  const repository = listed?.repository ?? extension?.source.repository;
+  const github = repository !== undefined && GITHUB.test(repository);
+  // `nocode` is the key of a manifest written before the tool was renamed.
+  const tool = version?.engines["neithly-studio"] ?? version?.engines.nocode;
+  const kind = extension?.type ?? listed?.kind;
+  const facts: [string, ReactNode][] = [];
+  if (shown !== undefined) {
+    facts.push([
+      t("page.info.version"),
+      extension && listed && listed.latest !== extension.version
+        ? t("page.info.versionLatest", {
+            version: extension.version,
+            latest: listed.latest,
+          })
+        : shown,
+    ]);
+  }
+  if (version?.published) {
+    facts.push([
+      t("page.info.published"),
+      new Date(version.published).toLocaleDateString(i18n.language),
+    ]);
+  }
+  if (kind !== undefined)
+    facts.push([t("page.info.type"), kind === "module" ? t("type.module") : t("type.app-kind")]);
+  if (listed?.author) facts.push([t("page.info.author"), listed.author]);
+  if (listed?.license) facts.push([t("page.info.license"), listed.license]);
+  if (tool !== undefined)
+    facts.push([t("page.info.tool"), t("page.info.toolValue", { version: tool })]);
+  const links: InfoLinkItem[] = [];
+  const site = safeLink(listed?.homepage);
+  if (site) links.push({ kind: "site", href: site });
+  if (github) {
+    const base = `https://github.com/${repository}`;
+    links.push({ kind: "repository", href: base }, { kind: "issues", href: `${base}/issues` });
+    const tag = version?.tag ?? extension?.source.ref;
+    if (tag)
+      links.push({
+        kind: "releases",
+        href: `${base}/releases/tag/${encodeURIComponent(tag)}`,
+      });
+  }
+  return (
+    <InfoColumn facts={facts} links={links}>
+      {listed && (
+        <BarsChart
+          title={t("page.info.releases")}
+          label={t("page.info.chartLabel")}
+          values={releasesPerMonth(listed.versions.map((each) => each.published))}
+          caption={t("page.info.releasesCaption")}
+          empty={t("page.info.releasesEmpty")}
+        />
+      )}
+    </InfoColumn>
   );
 }
 
@@ -320,7 +413,12 @@ function Docs({
   const docs = useReadMarketplaceDocs(
     listed?.key ?? "",
     { version: shown?.version ?? "", language: i18n.language.slice(0, 2) },
-    { query: { enabled: listed !== undefined && shown !== undefined, retry: false } },
+    {
+      query: {
+        enabled: listed !== undefined && shown !== undefined,
+        retry: false,
+      },
+    },
   );
   if (listed === undefined || shown === undefined) {
     return (
