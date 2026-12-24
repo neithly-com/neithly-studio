@@ -18,6 +18,7 @@ import {
   moduleOf,
   readLock,
 } from "./lock";
+import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { readLocales, sayIn, type Words } from "./screens";
@@ -533,7 +534,7 @@ export function planInstall(input: InstallInput): InstallResult {
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in added)) {
       problems.push(
-        `The catalog of pnpm-workspace.yaml has no ${needed}, which the extension needs`,
+        messageText({ code: "missingPackage", package: needed, extension: extension.name }),
       );
     }
   }
@@ -606,7 +607,7 @@ export function planInstall(input: InstallInput): InstallResult {
     const schemaPath = "packages/db/src/schema.ts";
     const schema = changes.get(schemaPath);
     if (schema === undefined) {
-      problems.push(`The project has no ${schemaPath}: add the database to it first`);
+      problems.push(messageText({ code: "noDatabase" }));
     } else {
       if (!schema.includes(`from "./extensions"`)) {
         const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
@@ -841,9 +842,7 @@ export function planRemove({
   // What another extension needs of it: they go first, or together (ADR 0091).
   const needers = dependantsOf(lock, slug);
   if (needers.length > 0) {
-    problems.push(
-      `${needers.join(", ")} ${needers.length === 1 ? "needs" : "need"} ${slug}: remove ${needers.length === 1 ? "it" : "them"} first, or together`,
-    );
+    problems.push(messageText({ code: "neededBy", needers, needed: slug }));
     return { changes: [], lock, problems, warnings, tables: [] };
   }
 
