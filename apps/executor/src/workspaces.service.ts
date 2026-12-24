@@ -1223,6 +1223,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const installed = await this.install(projectId, work, live, [
         "--frozen-lockfile",
         "--ignore-scripts",
+        "--ignore-pnpmfile",
         "--registry",
         this.env.NPM_REGISTRY,
       ]);
@@ -1255,6 +1256,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         "--frozen-lockfile",
         "--lockfile-only",
         "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
       ]);
       return {
         consistent: checked.exitCode === 0,

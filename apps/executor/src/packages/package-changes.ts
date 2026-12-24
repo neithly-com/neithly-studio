@@ -50,7 +50,14 @@ export function packagesChange(input: PackagesInput): PackagesChange {
  */
 export function pnpmArguments(change: PackagesChange, registry: string) {
   const where = change.target === "." ? ["--workspace-root"] : ["--filter", `./${change.target}`];
-  const common = ["--lockfile-only", "--ignore-scripts", "--registry", registry];
+  // A `.pnpmfile.cjs` of the branch is code: it does not run here.
+  const common = [
+    "--lockfile-only",
+    "--ignore-scripts",
+    "--ignore-pnpmfile",
+    "--registry",
+    registry,
+  ];
   if (change.action === "remove") return ["remove", change.name, ...where, ...common];
   return [
     "add",

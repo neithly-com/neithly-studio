@@ -60,6 +60,7 @@ describe("pnpmArguments", () => {
       "./apps/bot",
       "--lockfile-only",
       "--ignore-scripts",
+      "--ignore-pnpmfile",
       "--registry",
       registry,
     ]);

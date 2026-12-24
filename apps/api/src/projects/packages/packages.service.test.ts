@@ -15,7 +15,12 @@ function setup({ protectedBranch = false } = {}) {
   const saved: { path: string; content: string }[][] = [];
   const held: { path: string; content: string }[] = [];
   const savePackageFiles = vi.fn(
-    async (_project: string, _branch: string, files: { path: string; content: string }[]) => {
+    async (
+      _project: string,
+      _branch: string,
+      files: { path: string; content: string }[],
+      _over: unknown,
+    ) => {
       saved.push(files);
       return files.map((file) => ({ path: file.path })) as never[];
     },

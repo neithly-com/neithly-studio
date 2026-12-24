@@ -916,10 +916,10 @@ export class DraftsService {
     projectId: string,
     branch: string,
     files: readonly { path: string; content: string }[],
+    /** The drafts the change was worked out over: one saved since refuses the save (draft_changed). */
+    over: readonly { path: string; updatedAt: Date }[],
   ) {
-    const held = new Map(
-      (await this.packageDrafts(projectId, branch)).map((draft) => [draft.path, draft.updatedAt]),
-    );
+    const held = new Map(over.map((draft) => [draft.path, draft.updatedAt]));
     const status = await this.executor.status(projectId, {
       branch,
       paths: files.map((file) => file.path),

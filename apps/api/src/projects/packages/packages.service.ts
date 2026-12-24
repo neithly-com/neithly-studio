@@ -47,7 +47,7 @@ export class PackagesService {
     });
     if (preview.files.length === 0) return { drafts: [], installed: preview.installed };
     return {
-      drafts: await this.drafts.savePackageFiles(projectId, body.branch, preview.files),
+      drafts: await this.drafts.savePackageFiles(projectId, body.branch, preview.files, held),
       installed: preview.installed,
     };
   }

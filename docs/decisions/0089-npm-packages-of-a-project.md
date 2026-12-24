@@ -44,9 +44,11 @@ a source that is not the registry.
 - **Sources.** Only registry packages, named by the rules of npm and a semver version or a known
   tag. Git URLs, `file:`, `link:`, `workspace:` and tarball URLs are refused by the API and the MCP.
   The `.npmrc` of the repository is never read to search or resolve.
-- **The registry is one address for the installation**, set on the server (`NPM_REGISTRY`, the public
-  registry by default), never by a project or a user. This keeps the search from reaching an address
-  a user chose.
+- **The registry is one address for the installation**, set on the server (`NPM_REGISTRY`, http or
+  https, the public registry by default), never by a project or a user, and given to pnpm on its
+  command line. The search and the page of a package use only that address. pnpm still reads the
+  `.npmrc` of the branch, so a registry set there for a scope applies to the resolution of that
+  project, which its authors control anyway; `.pnpmfile.cjs` is ignored, as it is code.
 - **Roles.** A reader sees the packages. A developer adds, updates and removes. An admin also
   allows install scripts. The server checks it, the console only hides.
 - **Known flaws and licences.** The preview shows the advisories of the chosen version and its
@@ -68,6 +70,10 @@ a source that is not the registry.
 - **Same tools for an AI.** The MCP gets `search_packages`, `add_package`, `update_package` and
   `remove_package`, with the same checks and the same rule: drafts, committed with `commit_changes`. It cannot allow a script: it receives a refusal that says
   who can.
+- **Known limits.** Giving up a second change while the first is pending leaves the first one's
+  manifest without its lockfile: the commit then falls back to the lockfile in a commit of its own.
+  A package already blocked cannot be allowed later by an admin from the page: remove and add it
+  again. `remove` leaves the `permissions` entry of the package.
 - **Later, not in this decision.** A pnpm store shared between projects, to save disk, once the
   isolation between the system users of the projects is designed.
 
