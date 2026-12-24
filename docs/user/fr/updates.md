@@ -60,7 +60,7 @@ Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites
 Une mise à jour arrête l'outil quelques minutes :
 
 1. L'updater télécharge l'image et arrête l'outil.
-2. Il copie tout le volume, compressé, dans le dossier `backups`.
+2. Il copie le volume, compressé, dans le dossier `backups`. Les paquets des projets (leurs `node_modules` et leurs magasins) n'y sont pas : ils sont réinstallés depuis les fichiers de verrouillage à l'ouverture d'un projet.
 3. Il refait le conteneur avec les mêmes réglages (un conteneur Compose le reste).
 4. Il attend que l'outil soit en bonne santé, puis deux minutes de plus pour voir qu'il le reste.
 
