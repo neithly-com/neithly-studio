@@ -828,7 +828,9 @@
       "function": "fonction",
       "workflow": "workflow",
       "node": "nœud"
-    }
+    },
+    "wrapStep": "Mettre l'étape dans une Transaction",
+    "routeBefore": "Mettre {{route}} avant"
   },
   "bar": {
     "errors_one": "{{count, number}} erreur",
@@ -1148,5 +1150,87 @@
     "runsOf_other": "{{count, number}} exécutions commencées avant (sur {{name}})",
     "hint": "Créer la version {{version}} garde l'ancien code pour elles et passe le workflow en version {{version}}. Deux brouillons, à commiter.",
     "detail": "Changé depuis le commit {{commit}}, où la version {{kept}} a commencé."
+  },
+  "parts": {
+    "columnGone": {
+      "title": "Des exécutions de {{name}} vont échouer : la colonne {{column}} de {{table}} n'existe plus.",
+      "body": "La version {{version}} l'utilise encore, et ses exécutions pas finies seraient bloquées à cette étape.",
+      "hint": "Remettez la colonne, ou retirez la version {{version}} quand plus aucune exécution ne l'utilise.",
+      "detail": "Colonne retirée de {{table}}."
+    },
+    "insertTwice": {
+      "title": "Une coupure juste après « {{step}} » ajouterait la ligne deux fois.",
+      "body": "Au redémarrage, l'étape est refaite.",
+      "detail": "Autre voie : donner une clé unique à la ligne."
+    },
+    "changeTwice": {
+      "title": "Une coupure juste après « {{step}} » changerait la valeur deux fois.",
+      "body": "Au redémarrage, l'étape est refaite.",
+      "detail": "Dans une Transaction, l'étape est refaite en entier ou pas du tout."
+    },
+    "throwInRun": {
+      "title": "Cette erreur ne se comportera pas pareil quand l'exécution reprendra.",
+      "body": "Hors d'une étape, un throw ordinaire est refait avec le code à chaque reprise.",
+      "hint": "Mettez-le dans une étape, ou levez une WorkflowError.",
+      "detail": "Le moteur rejoue le code de run depuis le début à chaque reprise."
+    },
+    "instanceof": {
+      "title": "Ce test de type ne marchera plus après une reprise.",
+      "body": "Une erreur rejouée n'est plus une {{type}}.",
+      "hint": "Comparez error.name, ou le statut d'une WorkflowError."
+    },
+    "assignedInTransaction": {
+      "title": "{{name}} perdra sa valeur si la transaction échoue.",
+      "body": "Elle est déclarée hors de la transaction et changée dedans : un run repris ne l'a plus.",
+      "hint": "Faites-la plutôt rendre par la transaction."
+    },
+    "routeCaptured": {
+      "title": "La route {{route}} ne recevra jamais de requête.",
+      "body": "{{other}}, déclarée avant dans ce contrôleur, prend toutes les requêtes.",
+      "detail": "Les routes sont essayées dans l'ordre où le contrôleur les déclare."
+    },
+    "routeMaybeCaptured": {
+      "title": "La route {{route}} peut ne jamais recevoir de requête.",
+      "body": "{{other}}, dans {{file}}, les prend toutes si son module est déclaré avant.",
+      "hint": "Donnez-leur des chemins qui ne se recouvrent pas."
+    },
+    "readThenWrite": {
+      "insert": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux ajouter une ligne dans {{table}}.",
+        "body": "Chacune ajoute sa ligne avant de voir celle de l'autre."
+      },
+      "update": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux modifier {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit."
+      },
+      "delete": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux supprimer dans {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit."
+      }
+    },
+    "readThenWriteAdvice": {
+      "insert": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux ajouter une ligne dans {{table}}.",
+        "body": "Chacune ajoute sa ligne avant de voir celle de l'autre.",
+        "hint": "Pour faire attendre la seconde, mettez ses étapes dans un bloc Transaction qui commence par « Attendre son tour »."
+      },
+      "update": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux modifier {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit.",
+        "hint": "Pour faire attendre la seconde, mettez ses étapes dans un bloc Transaction qui commence par « Attendre son tour »."
+      },
+      "delete": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux supprimer dans {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit.",
+        "hint": "Pour faire attendre la seconde, mettez ses étapes dans un bloc Transaction qui commence par « Attendre son tour »."
+      }
+    },
+    "readThenWriteUnique": {
+      "insert": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux ajouter une ligne dans {{table}}.",
+        "body": "Chacune ajoute sa ligne avant de voir celle de l'autre.",
+        "hint": "Rendez {{column}} unique dans la table : la base refusera la seconde."
+      }
+    }
   }
 }

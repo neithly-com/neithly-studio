@@ -43,10 +43,10 @@ import {
 } from "#src/components/extensions/maintenance";
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
 import { LoadError } from "#src/components/load-state";
-import { Markdown } from "#src/components/markdown";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { githubRepository, Readme } from "#src/components/readme";
 import { useSidebarPlace } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -407,6 +407,9 @@ function Docs({
   const { t, i18n } = useTranslation(["extensions", "common"]);
   const offered = listed?.versions.find((version) => version.version === listed.offered);
   const shown = offered ?? listed?.versions.find((version) => version.version === listed.latest);
+  const repository = githubRepository(
+    extension?.source.repository ? `https://github.com/${extension.source.repository}` : undefined,
+  );
   const docs = useReadMarketplaceDocs(
     listed?.key ?? "",
     { version: shown?.version ?? "", language: i18n.language.slice(0, 2) },
@@ -457,12 +460,12 @@ function Docs({
         <p className="text-sm text-muted-foreground">{t("market.page.noReadme")}</p>
       ) : (
         <div lang={docs.data.language ?? undefined}>
-          <Markdown source={docs.data.readme} level={2} />
+          <Readme source={docs.data.readme} repository={repository} />
         </div>
       )}
       {docs.data?.changelog != null && (
         <Part title={t("market.page.changelog")} icon={History}>
-          <Markdown source={docs.data.changelog} level={3} />
+          <Readme source={docs.data.changelog} repository={repository} />
         </Part>
       )}
     </div>

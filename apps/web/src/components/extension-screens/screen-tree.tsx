@@ -4,6 +4,7 @@ import { Ellipsis, GripVertical, Trash2 } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useListEnvironmentRows, useListProjects } from "#src/api/generated/api";
 import {
   DocumentField,
   generated,
@@ -148,6 +149,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
     void replace(value);
     if (selected === id) setSelected(undefined);
   };
+  const canAdd = component.actions.includes("add") && component.add !== undefined;
   const add = (parent: string | undefined) => {
     const base = generated(component.add?.default);
     const made = typeof base === "object" && base !== null ? (base as Row) : {};
@@ -171,7 +173,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
     if (id !== "") move(id, parent);
   };
 
-  const card = (row: Row, depth: number, standsApart: boolean) => {
+  const card = (row: Row, standsApart: boolean) => {
     const id = idOf(row);
     if (id === undefined) return null;
     const title = text(row, component.card.title) ?? id;
@@ -206,7 +208,6 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             over === id && "ring-2 ring-primary",
             dragged === id && "opacity-50",
           )}
-          style={{ marginLeft: depth * 24 }}
         >
           {canWrite && component.movable && !standsApart && !locked && (
             <GripVertical aria-hidden className="size-4 text-muted-foreground" />
@@ -232,7 +233,15 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             ) : (
               <span className="text-sm font-medium">{title}</span>
             )}
-            {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
+            {(subtitle || component.card.count) && (
+              <span className="flex gap-1.5 text-xs text-muted-foreground">
+                {component.card.count && (
+                  <PeopleCount projectId={where.projectId} count={component.card.count} id={id} />
+                )}
+                {subtitle && component.card.count && <span aria-hidden>·</span>}
+                {subtitle && <span>{subtitle}</span>}
+              </span>
+            )}
           </button>
           {(component.card.badges ?? []).map(
             (badge) =>
@@ -241,6 +250,9 @@ export function TreeView({ component, where }: { component: TreeComponent; where
                   {say(badge.text)}
                 </span>
               ),
+          )}
+          {standsApart && component.apart?.badge && (
+            <span className="rounded-md border px-1.5 text-xs">{say(component.apart.badge)}</span>
           )}
           {canWrite &&
             (component.actions.length > 0 ||
@@ -315,8 +327,9 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             )}
         </div>
         {!flat && !standsApart && childrenOf(id).length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {childrenOf(id).map((child) => card(child, depth + 1, false))}
+          // The line at the left says whose cards these are.
+          <ul className="ml-4 flex flex-col gap-2 border-l pl-4">
+            {childrenOf(id).map((child) => card(child, false))}
           </ul>
         )}
       </li>
@@ -324,6 +337,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   };
 
   const index = selected === undefined ? -1 : rows.findIndex((row) => idOf(row) === selected);
+  const selectedRow = index >= 0 ? rows[index] : undefined;
   return (
     <div className="flex flex-wrap items-start gap-6">
       <div className="flex min-w-72 flex-1 flex-col gap-3">
@@ -332,31 +346,67 @@ export function TreeView({ component, where }: { component: TreeComponent; where
             {t("field.loadFailed")}
           </span>
         )}
-        {component.views && (
-          <div role="group" aria-label={t("tree.views")} className="flex gap-1.5">
-            <ToggleChip pressed={!flat} onPressedChange={() => setFlat(false)}>
-              {t("tree.viewTree")}
-            </ToggleChip>
-            <ToggleChip pressed={flat} onPressedChange={() => setFlat(true)}>
-              {t("tree.viewList")}
-            </ToggleChip>
+        {(component.views || (canWrite && (component.movable || canAdd))) && (
+          <div className="flex items-center justify-between gap-3">
+            {component.views ? (
+              <div role="group" aria-label={t("tree.views")} className="flex gap-1.5">
+                <ToggleChip pressed={flat} onPressedChange={() => setFlat(true)}>
+                  {t("tree.viewList")}
+                </ToggleChip>
+                <ToggleChip pressed={!flat} onPressedChange={() => setFlat(false)}>
+                  {t("tree.viewTree")}
+                </ToggleChip>
+              </div>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              {canWrite && component.movable && (
+                <MenuRoot>
+                  <Menu.Trigger
+                    render={
+                      <Button variant="outline" size="sm" disabled={selectedRow === undefined} />
+                    }
+                  >
+                    {t("tree.placeUnder")}
+                  </Menu.Trigger>
+                  <MenuPopup className="min-w-48">
+                    <Menu.Item
+                      className={menuItem}
+                      onClick={() => selected !== undefined && move(selected, undefined)}
+                    >
+                      {t("tree.topLevel")}
+                    </Menu.Item>
+                    {(selected === undefined ? [] : placesFor(selected)).map((place) => (
+                      <Menu.Item
+                        key={idOf(place)}
+                        className={menuItem}
+                        onClick={() => selected !== undefined && move(selected, idOf(place))}
+                      >
+                        {text(place, component.card.title) ?? idOf(place)}
+                      </Menu.Item>
+                    ))}
+                  </MenuPopup>
+                </MenuRoot>
+              )}
+              {canWrite && canAdd && component.add && (
+                <Button variant="outline" size="sm" onClick={() => add(undefined)}>
+                  {say(component.add.label)}
+                </Button>
+              )}
+            </div>
           </div>
         )}
         <ul className="flex flex-col gap-2">
           {flat
-            ? rows.filter((row) => !apart.includes(row)).map((row) => card(row, 0, false))
-            : childrenOf(undefined).map((row) => card(row, 0, false))}
+            ? rows.filter((row) => !apart.includes(row)).map((row) => card(row, false))
+            : childrenOf(undefined).map((row) => card(row, false))}
         </ul>
         {apart.length > 0 && component.apart && (
           <div className="flex flex-col gap-2 border-t pt-3">
             <span className="text-xs text-muted-foreground">{say(component.apart.label)}</span>
-            <ul className="flex flex-col gap-2">{apart.map((row) => card(row, 0, true))}</ul>
+            <ul className="flex flex-col gap-2">{apart.map((row) => card(row, true))}</ul>
           </div>
-        )}
-        {canWrite && component.actions.includes("add") && component.add && (
-          <Button className="w-fit" variant="outline" size="sm" onClick={() => add(undefined)}>
-            {say(component.add.label)}
-          </Button>
         )}
       </div>
       {component.detail && index >= 0 && (
@@ -373,6 +423,39 @@ export function TreeView({ component, where }: { component: TreeComponent; where
       )}
     </div>
   );
+}
+
+/**
+ * "9 people on Dev": the rows of a table whose column holds the id of the card, counted on Dev with
+ * a page of one row (the answer carries the total). Nothing is said while Dev cannot answer.
+ */
+function PeopleCount({
+  projectId,
+  count,
+  id,
+}: {
+  projectId: string;
+  count: { table: string; column: string };
+  id: string;
+}) {
+  const { t } = useTranslation("screens");
+  const projects = useListProjects();
+  const project = projects.data?.projects.find(
+    (one) => one.id === projectId || one.slug === projectId,
+  );
+  const dev = project?.environments.find((environment) => environment.slug === "dev")?.id;
+  const rows = useListEnvironmentRows(
+    project?.id ?? projectId,
+    dev ?? "",
+    count.table,
+    {
+      limit: 1,
+      filter: JSON.stringify([{ column: count.column, op: "eq", value: id }]),
+    },
+    { query: { enabled: dev !== undefined, retry: false } },
+  );
+  if (!rows.data) return null;
+  return <span>{t("tree.people", { count: rows.data.total })}</span>;
 }
 
 /** A copy of the document without what the path names; `*` stands for every key at its level. */

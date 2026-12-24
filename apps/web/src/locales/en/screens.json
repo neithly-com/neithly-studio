@@ -1,4 +1,5 @@
 {
+  "pill": "Extension",
   "nav": "Extensions",
   "providedBy": "From {{extension}}",
   "loading": "Opening the screen…",
@@ -33,6 +34,8 @@
     "search": "Search the rows"
   },
   "tree": {
+    "people_one": "{{count}} person on Dev",
+    "people_other": "{{count}} people on Dev",
     "menu": "Menu of {{name}}",
     "rename": "Rename",
     "placeUnder": "Place under…",
@@ -49,14 +52,13 @@
     "role": "Role",
     "profiles": "Profiles",
     "person": "Person (optional)",
-    "run": "Simulate",
+    "run": "Run the simulation",
     "failed": "The simulation could not be run: Dev must be deployed with the extension installed.",
     "rules": "Counted on the rows of Dev, with the rules that run on Dev.",
     "drafts_one": "{{count}} file of this extension changed in the branch is not deployed yet and is not counted.",
     "drafts_other": "{{count}} files of this extension changed in the branch are not deployed yet and are not counted.",
     "tooLong": "Dev took too long to count: nothing is shown. Try a role with fewer rows, or again later.",
     "table": "Table",
-    "rows": "Visible / total",
     "dependsOnPerson": "Depends on the person",
     "rowTooLong": "Too long to count",
     "actions": {
@@ -69,6 +71,16 @@
       "yes": "{{action}}: yes",
       "no": "{{action}}: no",
       "depends": "{{action}}: depends on the person"
+    },
+    "who": "Who?",
+    "devData": "Data of Dev, read only.",
+    "readOnly": "Nothing is written and no route or workflow is run.",
+    "empty": "Choose a role and run the simulation: the counts come from the data of Dev.",
+    "visibleOfTotal": "{{visible}} of {{total}}",
+    "verdict": {
+      "yes": "yes",
+      "no": "no",
+      "depends": "depends"
     }
   }
 }

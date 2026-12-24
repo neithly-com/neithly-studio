@@ -1,11 +1,15 @@
 import type { Problem } from "@repo/element-index";
 import type { SaidSummary } from "@repo/schemas";
 
+import type { SaidParts } from "#src/lib/ui/said";
+
 /** A problem of a file, as the list of the top bar shows it. */
 export interface ListedProblem {
   key: string;
   severity: "error" | "warning";
   said: string;
+  /** The message in parts, for those written so (`partsOf`). */
+  parts?: SaidParts | undefined;
   /** The node of the workflow it is in, as its card names it; else its line. */
   where?: string | undefined;
   line?: number | undefined;

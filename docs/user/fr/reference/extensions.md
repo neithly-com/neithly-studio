@@ -4,15 +4,15 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 
 ## Contributions
 
-| Fonction          | Fichier         | Ajoute                                           |
-| ----------------- | --------------- | ------------------------------------------------ |
-| `defineExtension` | `extension.ts`  | L'extension : `id`, `name`, `version`            |
-| `defineRoute`     | `*.route.ts`    | Une route                                        |
-| `defineProvider`  | `*.provider.ts` | Une façon de connecter les gens (`kind: "auth"`) |
-| `defineNode`      | `*.node.ts`     | Un nœud de l'éditeur                             |
-| `defineTable`     | `*.table.ts`    | Une table                                        |
-| `defineHook`      | `*.hook.ts`     | Du code branché sur une prise                    |
-| `privateColumn`   |                 | Une colonne que la console cache par défaut      |
+| Fonction          | Fichier         | Ajoute                                                                                                                                                    |
+| ----------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineExtension` | `extension.ts`  | L'extension : `id`, `name`, `version`                                                                                                                     |
+| `defineRoute`     | `*.route.ts`    | Une route                                                                                                                                                 |
+| `defineProvider`  | `*.provider.ts` | Une façon de connecter les gens (`kind: "auth"`), le rôle d'une personne (`kind: "roles"`), ou un service prêté aux autres extensions (`kind: "service"`) |
+| `defineNode`      | `*.node.ts`     | Un nœud de l'éditeur                                                                                                                                      |
+| `defineTable`     | `*.table.ts`    | Une table                                                                                                                                                 |
+| `defineHook`      | `*.hook.ts`     | Du code branché sur une prise                                                                                                                             |
+| `privateColumn`   |                 | Une colonne que la console cache par défaut                                                                                                               |
 
 ## Réglages demandés à l'installation
 
@@ -41,12 +41,21 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 | `middleware` | Exécutés dans l'ordre avant `handle`                        |
 | `handle`     | Répond `{ status, body, headers }`                          |
 
+## Fournisseurs, services et la personne qui appelle
+
+- `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.
+- `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
+- `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
+- `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
+
 ## Prises
 
 | `at`               | Ce que ça fait                                                                |
 | ------------------ | ----------------------------------------------------------------------------- |
 | `api.request@1`    | Une fonction avant chaque requête : elle peut répondre à la place de la route |
 | `nestjs.imports@1` | Importe un module NestJS dans l'application                                   |
+| `api.roles@1`      | Le rôle d'une personne : le fournisseur `roles` que les gardes interrogent    |
+| `api.services@1`   | Un service prêté aux autres extensions : le fournisseur `service`             |
 
 ## Tester
 

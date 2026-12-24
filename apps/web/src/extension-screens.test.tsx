@@ -18,7 +18,20 @@ const repository: Repository = {
   ...linkedRepository,
   workspace: { defaultBranch: "main", branches: [{ name: "main", head: HEAD }] },
 };
-const project: Project = fixture;
+const project: Project = {
+  ...fixture,
+  environments: [
+    ...fixture.environments,
+    {
+      ...fixture.environments[0]!,
+      id: "0d0d0d0d-0000-4000-8000-000000000001",
+      slug: "dev",
+      name: "Dev",
+      branch: "main",
+      deployedByTool: true,
+    },
+  ],
+};
 
 const screens = {
   branch: "main",
@@ -71,6 +84,7 @@ const screens = {
       screen: {
         ui: 1,
         id: "sim",
+        width: "wide",
         title: { en: "Simulation", fr: "Simulation" },
         at: "ui.project-page@1",
         rank: 70,
@@ -194,8 +208,9 @@ const screens = {
               title: "name",
               subtitle: "about",
               badges: [{ when: "system", text: "System" }],
+              count: { table: "auth_users", column: "role" },
             },
-            apart: { id: "defaultRole", label: "Outside the tree" },
+            apart: { id: "defaultRole", label: "Outside the tree", badge: "Default" },
             lock: "system",
             removeAlso: ["rules.*.{id}"],
             menu: [{ label: "Delete…", tone: "danger", opens: "delete-role" }],
@@ -488,6 +503,7 @@ const screens = {
 
 let written: { path: string; content: string }[];
 let simulated: unknown[];
+let counted: unknown[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -515,6 +531,21 @@ const worker = mockApi(
         return { size: content.length, encoding: "utf-8", content };
       })(),
     }),
+  ),
+  http.get(
+    "*/projects/:projectId/environments/:environmentId/tables/:table/rows",
+    ({ request }) => {
+      const filter = JSON.parse(new URL(request.url).searchParams.get("filter") ?? "[]") as {
+        column: string;
+        value: string;
+      }[];
+      counted.push(filter);
+      // Admin has three people, Manager one; Support has none and says "0 people".
+      const total = { admin: 3, manager: 1, support: 0 }[filter[0]?.value ?? ""];
+      return total === undefined
+        ? HttpResponse.json({ statusCode: 502, problem: "unreachable" }, { status: 502 })
+        : HttpResponse.json({ rows: [], total });
+    },
   ),
   http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
     simulated.push(await request.json());
@@ -553,6 +584,7 @@ const worker = mockApi(
 beforeEach(() => {
   written = [];
   simulated = [];
+  counted = [];
   document = JSON.stringify({ strict: false }, null, 2);
   scope = "{}";
 });
@@ -567,7 +599,9 @@ describe("the screens of extensions", () => {
     await expect.element(section.getByText("Fourni par hello-teams")).toBeVisible();
     await expect.element(section.getByLabelText("Colonne d'équipe")).toBeVisible();
     // Its page is in the menu, under a group of its own.
-    await expect.element(screen.getByRole("link", { name: "Réglages de Hello" })).toBeVisible();
+    const entry = screen.getByRole("link", { name: /Réglages de Hello/ });
+    await expect.element(entry).toBeVisible();
+    await expect.element(entry.getByText("Extension", { exact: true })).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-screen.png" });
   });
 
@@ -685,6 +719,13 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("Outside the tree")).toBeVisible();
     await expect.element(screen.getByText("System", { exact: true })).toBeVisible();
+    // The people of each role, counted on Dev: none is said for a card Dev cannot count (User).
+    await expect.element(screen.getByText("3 personnes sur Dev")).toBeVisible();
+    await expect.element(screen.getByText("1 personne sur Dev")).toBeVisible();
+    await expect.element(screen.getByText("0 personne sur Dev")).toBeVisible();
+    expect(screen.getByText(/sur Dev/).elements()).toHaveLength(3);
+    await expect.element(screen.getByText("Default", { exact: true })).toBeVisible();
+    expect(counted).toContainEqual([{ column: "role", op: "eq", value: "admin" }]);
     await page.screenshot({ path: "./.shots/extension-tree.png" });
     // The same cards as a flat list: the child shows without being nested under its parent.
     await screen.getByRole("button", { name: "Liste" }).click();
@@ -792,11 +833,13 @@ describe("the screens of extensions", () => {
   it("simulates a role on Dev, says which rules were counted and what depends on the person", async () => {
     document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
     const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
-    await screen.getByRole("button", { name: "Simuler" }).click();
-    await expect.element(screen.getByText("128 / 412")).toBeVisible();
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText("128 sur 412")).toBeVisible();
     await expect.element(screen.getByText("Dépend de la personne").first()).toBeVisible();
     await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
     await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
+    await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-simulation.png" });
     expect(simulated).toEqual([
       { branch: "main", extension: "hello", role: "manager", profiles: [] },
     ]);
@@ -811,6 +854,14 @@ describe("the screens of extensions", () => {
     const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
     await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
     await expect.element(screen.getByRole("switch", { name: "Refuser sans règle" })).toBeDisabled();
+  });
+
+  it("lets a writer add a first card to an empty tree, from the toolbar", async () => {
+    document = JSON.stringify({ tree: [] });
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await screen.getByRole("button", { name: "Add a role" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).tree).toHaveLength(1);
   });
 
   it("lets a reader see the tree but neither open a menu nor change a card", async () => {

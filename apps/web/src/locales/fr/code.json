@@ -42,6 +42,15 @@
     "resultUsed": "Le résultat de ce bloc est utilisé : modifiez-le dans la vue Code.",
     "hasCatch": "Cet Essayer a des nœuds En cas d'échec ou Toujours : sortez-les d'abord."
   },
+  "permissions": {
+    "invalidFile": "data/permissions.json est illisible, et l'application refuse de démarrer avec : {{reason}}",
+    "unknownRole": "La route {{route}} demande le rôle {{role}}, que data/permissions.json n'a pas : personne ne passe.",
+    "defaultRole": "La route {{route}} demande le rôle {{role}}, qui est le rôle par défaut : toute personne sans rôle l'a maintenant, la route s'ouvre donc à elle.",
+    "codeRoleMissing": "Le rôle {{role}} de packages/db/src/roles.ts n'est pas dans data/permissions.json : ses personnes reçoivent le rôle par défaut, qui n'ouvre rien.",
+    "scopeUnmarked": "Portée est installée mais data/permissions.json ne dit pas \"scoped\": true : son retrait ouvrirait les lignes qu'elle limite. Ajoutez la marque.",
+    "scopeGone": "data/permissions.json dit \"scoped\": true et Portée n'est pas installée : tous les droits sont fermés. Réinstallez Portée, ou retirez la marque pour l'accepter.",
+    "unknownRuleRole": "data/permissions.json a des règles pour {{role}} sur {{table}}, qui n'est pas un rôle du fichier : elles n'accordent rien, retirez-les."
+  },
   "undo": {
     "none": "Aucune étape ne défait celle-ci.",
     "scopeOf": "Une portée est celle d'un Défaire."

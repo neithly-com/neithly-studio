@@ -2783,8 +2783,11 @@ function WhereEditor({
     setAdded(undefined);
     setAdding(undefined);
   }
-  const { waiting, send } = useReadAfterEdit(items, onEdit);
-  const busy = writing || added !== undefined || waiting;
+  const { waiting, moving, send } = useReadAfterEdit(items, onEdit);
+  // What names a place waits for any edit to be read; a field, only for one that moves the places:
+  // disabled, it loses the focus, and « est dans » closed its list on each value picked.
+  const held = writing || added !== undefined || waiting;
+  const busy = writing || added !== undefined || moving;
   // An update's only condition, or the only one of its only group, stays: the writer refuses it.
   // So does a delete's.
   const writes = operation === "update" || operation === "delete";
@@ -2934,7 +2937,7 @@ function WhereEditor({
   const grip = (here: number[]) =>
     !readOnly && (
       <span
-        draggable={!(disabled || busy)}
+        draggable={!(disabled || held)}
         aria-label={t("filter.drag")}
         className="mt-1.5 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         onPointerDown={press.onPointerDown}
@@ -3067,7 +3070,7 @@ function WhereEditor({
             {!readOnly && removable && (
               <RemoveButton
                 label={t("filter.remove", { column })}
-                disabled={disabled || busy}
+                disabled={disabled || held}
                 onClick={() => void takeOff(index, path)}
               />
             )}
@@ -3279,7 +3282,7 @@ function WhereEditor({
         {!readOnly && !(writes && flatConditions(group.conditions).length === count) && (
           <RemoveButton
             label={t("filter.removeGroup")}
-            disabled={disabled || busy}
+            disabled={disabled || held}
             onClick={() => void takeOff(here.at(-1) as number, here.slice(0, -1))}
           />
         )}
@@ -3310,7 +3313,7 @@ function WhereEditor({
                   ref={path.length === 0 ? addButton : undefined}
                   variant="ghost"
                   size="sm"
-                  disabled={disabled || busy}
+                  disabled={disabled || held}
                   onClick={() => start(path)}
                 >
                   <Plus aria-hidden /> {t("filter.add")}
@@ -3320,7 +3323,7 @@ function WhereEditor({
                     variant="ghost"
                     size="sm"
                     title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[level.connective]] })}
-                    disabled={disabled || busy}
+                    disabled={disabled || held}
                     onClick={() => start(path, true)}
                   >
                     <Plus aria-hidden /> {t("filter.addGroup")}

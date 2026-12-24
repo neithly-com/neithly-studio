@@ -1615,8 +1615,15 @@ describe("adding a module to a project", () => {
 
 describe("the info column of an extension page", () => {
   it("tells what the tool knows beside the text, and names no project", async () => {
+    worker.use(
+      http.get("*/marketplace/:key/docs", () =>
+        HttpResponse.json({ readme: "Le README de FastAPI.", language: "fr", changelog: null }),
+      ),
+    );
     const screen = await renderApp("/extensions/fastapi");
     const info = screen.getByRole("complementary", { name: "Informations" });
+    // The README is asked after the column shows: left on its way, the next test received it.
+    await expect.element(screen.getByText("Le README de FastAPI.")).toBeVisible();
 
     await expect.element(info.getByText("1.1.0 · dernière 1.2.0")).toBeVisible();
     await expect.element(info.getByText("neithly-com", { exact: true })).toBeVisible();

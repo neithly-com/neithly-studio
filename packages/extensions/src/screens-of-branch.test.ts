@@ -117,6 +117,29 @@ describe("screensOfBranch", () => {
     expect(edited.hidden).toEqual([{ extension: "hello", reason: "modified", version: "1.0.0" }]);
   });
 
+  it("reads the texts of an extension that has no screen, official or not, and hides nothing", async () => {
+    const all = {
+      [LOCK_FILE]: LOCK,
+      "packages/other/locales/en.json": JSON.stringify({ "removal.warning": "Rights close." }),
+      "packages/other/locales/fr.json": "not json",
+    };
+    const result = await screensOfBranch({
+      paths: Object.keys(all),
+      read: reading(all),
+      verdict: await verdictFor({}),
+      mode: "official",
+    });
+    expect(result.hidden).toEqual([]);
+    expect(result.screens).toEqual([]);
+    expect(result.locales).toEqual([
+      { extension: "other", messages: { en: { "removal.warning": "Rights close." } } },
+    ]);
+    // A language file that cannot be read is a problem of that extension's file, said by its path.
+    expect(result.problems.map((problem) => problem.file)).toEqual([
+      "packages/other/locales/fr.json",
+    ]);
+  });
+
   it("reads the documents an extension declares, and names a wrong declaration", async () => {
     const declaration = JSON.stringify({ id: "rules", file: "rules.json", default: {} });
     const all = {
