@@ -29,6 +29,7 @@ import {
   routesToMount,
   runRoute,
   roleOf,
+  roleRefOf,
   setRoleOf,
   signedInOf,
   checked,
@@ -245,6 +246,11 @@ class ExtensionRoutes implements OnModuleInit {
     return roleOf(userId, this.extensions, this.services());
   }
 
+  /** The role of a person by its id, and whether it passes every rule; undefined when no provider says. */
+  roleRefOf(userId: string) {
+    return roleRefOf(userId, this.extensions, this.services());
+  }
+
   /** Gives a person a role through the roles provider: false when none is installed (ADR 0092). */
   setRoleOf(userId: string, role: string | null) {
     return setRoleOf(userId, role, this.extensions, this.services());
@@ -270,6 +276,13 @@ class ExtensionRoutes implements OnModuleInit {
  * by it without importing this package, which a project with no extension does not have.
  */
 export const EXTENSION_USERS = Symbol.for("nocode.extension-users");
+
+/**
+ * The token of the services of the app lent to the extensions (`{ db }` and the like), for the Nest
+ * module of an extension (`nestjs.imports@1`), which has no other way to reach them. Read as the
+ * module needs them, not as it is made: the providers of the app do not exist yet at that point.
+ */
+export const EXTENSION_SERVICES = Symbol.for("nocode.extension-services");
 
 /**
  * The hooks at `api.request@1` as one middleware. Nest registers the middleware of the modules before
@@ -307,6 +320,22 @@ const adminOnly: CanActivate = {
   },
 };
 
+/** The services of the app, looked up when they are read: the object stands for them before they exist. */
+function lazyServices(routes: ExtensionRoutes): Record<string, unknown> {
+  return new Proxy<Record<string, unknown>>(
+    {},
+    {
+      get: (_target, name) => (typeof name === "string" ? routes.services()[name] : undefined),
+      has: (_target, name) => typeof name === "string" && name in routes.services(),
+      ownKeys: () => Object.keys(routes.services()),
+      getOwnPropertyDescriptor: (_target, name) =>
+        typeof name === "string" && name in routes.services()
+          ? { enumerable: true, configurable: true, value: routes.services()[name] }
+          : undefined,
+    },
+  );
+}
+
 export class ExtensionsModule {
   static forRoot(
     extensions: readonly InstalledExtension[],
@@ -323,13 +352,18 @@ export class ExtensionsModule {
       providers: [
         ...(hooked ? [{ provide: APP_GUARD, useValue: adminOnly }] : []),
         {
+          provide: EXTENSION_SERVICES,
+          inject: [EXTENSION_USERS],
+          useFactory: (routes: ExtensionRoutes) => lazyServices(routes),
+        },
+        {
           provide: EXTENSION_USERS,
           inject: [HttpAdapterHost, ModuleRef],
           useFactory: (host: HttpAdapterHost, modules: ModuleRef) =>
             new ExtensionRoutes(extensions, options.services ?? {}, host, modules),
         },
       ],
-      exports: [EXTENSION_USERS],
+      exports: [EXTENSION_USERS, EXTENSION_SERVICES],
     };
   }
 }

@@ -31,6 +31,7 @@ import { z } from "zod";
 
 import { defineHook, defineNode, defineProvider, defineRoute } from "./index";
 import {
+  EXTENSION_SERVICES,
   EXTENSION_USERS,
   ExtensionsModule,
   type InstalledExtension,
@@ -356,6 +357,29 @@ describe("the routes of an extension in a NestJS app", () => {
 
     expect(await as("ada:admin")).toEqual({ id: "ada", roles: ["seller"] });
     expect(await as("bob:admin")).toBeNull();
+  });
+
+  it("lends the services of the app to a Nest module of an extension, read when it needs them", async () => {
+    const lent = (await app([demo()])).get<Record<string, unknown>>(EXTENSION_SERVICES);
+    expect(lent.store).toEqual({ name: "the store" });
+    expect("store" in lent).toBe(true);
+    expect(Object.keys(lent)).toEqual(["store"]);
+  });
+
+  it("gives the role by its id with the bypass, and undefined when no provider says", async () => {
+    type Ref = {
+      roleRefOf: (userId: string) => Promise<{ id: string; bypass: boolean } | null | undefined>;
+    };
+    const roles = defineProvider({
+      kind: "roles",
+      name: "core",
+      roleOf: () => "Admin",
+      roleRefOf: () => ({ id: "r_admin", bypass: true }),
+    });
+    const given = (await app([demo({ providers: [tokens, roles] })])).get<Ref>(EXTENSION_USERS);
+    expect(await given.roleRefOf("ada")).toEqual({ id: "r_admin", bypass: true });
+    const bare = (await app([demo()])).get<Ref>(EXTENSION_USERS);
+    expect(await bare.roleRefOf("ada")).toBeUndefined();
   });
 
   it("asks the roles provider which role a person has, and says none is installed when none is (ADR 0092)", async () => {

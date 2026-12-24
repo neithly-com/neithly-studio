@@ -196,6 +196,15 @@ export type RolesProviderDefinition = {
   name: string;
   roleOf: (userId: string, context: ExtensionContext) => Promise<string | null> | string | null;
   /**
+   * The role of a person as a stable reference: its id (what the rules of the other extensions
+   * name) and whether it passes every rule on data (the Admin of the application). Null when the
+   * person has none. For extensions that decide on rights, never for a screen.
+   */
+  roleRefOf?: (
+    userId: string,
+    context: ExtensionContext,
+  ) => Promise<{ id: string; bypass: boolean } | null> | { id: string; bypass: boolean } | null;
+  /**
    * Gives a person a role by its name, or takes it away with null (the person then has the default
    * role). Throws, with a sentence for the admin, when the role does not exist. The application
    * calls it from the admin API of the tool (revision 26), never from a route a person reaches.

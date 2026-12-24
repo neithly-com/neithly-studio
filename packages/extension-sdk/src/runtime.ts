@@ -227,6 +227,22 @@ export async function roleOf(
   return undefined;
 }
 
+/** The role of a person by its id, and whether it passes every rule (ADR 0092); undefined when no provider says. */
+export async function roleRefOf(
+  userId: string,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<{ id: string; bypass: boolean } | null | undefined> {
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "roles" || !provider.roleRefOf) continue;
+      return provider.roleRefOf(userId, contextOf(extension, services, environment));
+    }
+  }
+  return undefined;
+}
+
 /**
  * Gives a person a role through the roles provider (ADR 0092). False when no extension gives roles:
  * the application then writes `auth_users.role` itself.
