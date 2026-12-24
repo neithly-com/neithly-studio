@@ -1369,6 +1369,11 @@ export const branchPairSchema = z.object({
 export const branchMergeSchema = z.object({
   commit: z.string(),
   method: z.enum(["fast_forward", "merge_commit", "created"]),
+  /**
+   * What the extensions of the target contradict once merged (ADR 0091): two branches right each on
+   * its own can need what the other removed or updated. A warning, the merge is done.
+   */
+  extensionProblems: z.array(z.string()),
 });
 
 /** What a branch made of a file in conflict: `binary` is not text, or too large to show. */
