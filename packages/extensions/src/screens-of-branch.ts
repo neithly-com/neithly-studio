@@ -80,6 +80,20 @@ export async function screensOfBranch(input: {
       const text = await input.read(path);
       if (text !== undefined) texts[path.slice(`packages/${extension}/`.length)] = text;
     }
+    // An extension with only texts (no screen, no document) has nothing to verify: its language
+    // files are plain strings, which the tool says in its own words (the warning of a removal),
+    // never markup or code, so they are read whatever the registry says.
+    if (!files.some((path) => !path.includes("/locales/"))) {
+      const locales = readLocales(texts);
+      result.locales.push({ extension, messages: locales.messages });
+      result.problems.push(
+        ...locales.problems.map((problem) => ({
+          ...problem,
+          file: `packages/${extension}/${problem.file}`,
+        })),
+      );
+      continue;
+    }
     if (input.mode === "official") {
       if (!input.verdict) {
         result.hidden.push({

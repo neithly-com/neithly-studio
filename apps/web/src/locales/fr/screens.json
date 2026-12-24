@@ -1,4 +1,5 @@
 {
+  "pill": "Extension",
   "nav": "Extensions",
   "providedBy": "Fourni par {{extension}}",
   "loading": "Ouverture de l'écran…",
@@ -33,6 +34,9 @@
     "search": "Chercher dans les lignes"
   },
   "tree": {
+    "people_one": "{{count}} personne sur Dev",
+    "people_many": "{{count}} personnes sur Dev",
+    "people_other": "{{count}} personnes sur Dev",
     "menu": "Menu de {{name}}",
     "rename": "Renommer",
     "placeUnder": "Placer sous…",
@@ -49,7 +53,7 @@
     "role": "Rôle",
     "profiles": "Profils",
     "person": "Personne (facultatif)",
-    "run": "Simuler",
+    "run": "Lancer la simulation",
     "failed": "La simulation n'a pas pu être lancée : Dev doit être déployé avec l'extension installée.",
     "rules": "Compté sur les lignes de Dev, avec les règles qui tournent sur Dev.",
     "drafts_one": "{{count}} fichier de cette extension modifié dans la branche n'est pas encore déployé et n'est pas compté.",
@@ -57,7 +61,6 @@
     "drafts_other": "{{count}} fichiers de cette extension modifiés dans la branche ne sont pas encore déployés et ne sont pas comptés.",
     "tooLong": "Dev a mis trop de temps à compter : rien n'est affiché. Essayez un rôle avec moins de lignes, ou plus tard.",
     "table": "Table",
-    "rows": "Visibles / total",
     "dependsOnPerson": "Dépend de la personne",
     "rowTooLong": "Trop long à compter",
     "actions": {
@@ -70,6 +73,16 @@
       "yes": "{{action}} : oui",
       "no": "{{action}} : non",
       "depends": "{{action}} : dépend de la personne"
+    },
+    "who": "Qui ?",
+    "devData": "Base de Dev, lecture seule.",
+    "readOnly": "Rien n'est écrit, aucune route ni aucun workflow n'est lancé.",
+    "empty": "Choisissez un rôle et lancez la simulation : les nombres viennent des données de Dev.",
+    "visibleOfTotal": "{{visible}} sur {{total}}",
+    "verdict": {
+      "yes": "oui",
+      "no": "non",
+      "depends": "dépend"
     }
   }
 }

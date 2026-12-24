@@ -7,6 +7,7 @@ import { crc32, deflateSync } from "node:zlib";
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
 import { checkExtension, type ImageSize, pngSize } from "@repo/extensions/check";
+import { screenJsonSchema } from "@repo/extensions/screens";
 
 /**
  * `neithly-studio extension init | build | check` (ADR 0051): what an author of an extension runs in its
@@ -232,7 +233,8 @@ export default defineExtension({
   name: ${JSON.stringify(title)},
   version: "0.1.0",
   targets: ["nestjs"],
-  exclude: ["**/*.test.ts"],
+  // The schema is for your editor, not for the projects that install the extension.
+  exclude: ["**/*.test.ts", "screens/screen.schema.json"],
 });
 `,
   );
@@ -252,6 +254,46 @@ export default defineRoute({
   await write(
     "README.md",
     `# ${title}\n\nWhat it brings, its settings, and how it is made.\n\nReplace assets/icon.png, a grey placeholder, with your own 256 × 256 PNG, then run \`neithly-studio extension build\` and \`neithly-studio extension check\`.\n`,
+  );
+  // A screen with its document and its texts in two languages, which `check` passes: the shortest
+  // way to see what an extension can draw (ADR 0090). `screens/screen.schema.json` makes an editor
+  // complete the format and underline a mistake; it is not signed, only `*.screen.json` is.
+  await write("screens/screen.schema.json", `${JSON.stringify(screenJsonSchema(), null, 2)}\n`);
+  await write(
+    `screens/${name}.screen.json`,
+    `${JSON.stringify(
+      {
+        $schema: "./screen.schema.json",
+        ui: 1,
+        id: name,
+        title: { key: "title" },
+        at: "ui.project-page@1",
+        body: [
+          { type: "heading", text: { key: "heading" } },
+          {
+            type: "field",
+            document: "settings.json",
+            path: "greeting",
+            label: { key: "greeting.label" },
+            control: "text",
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  await write(
+    "documents/settings.document.json",
+    `${JSON.stringify({ id: "settings", file: "settings.json", default: { greeting: "Hello" } }, null, 2)}\n`,
+  );
+  await write(
+    "locales/en.json",
+    `${JSON.stringify({ title: title, heading: title, "greeting.label": "Greeting" }, null, 2)}\n`,
+  );
+  await write(
+    "locales/fr.json",
+    `${JSON.stringify({ title: title, heading: title, "greeting.label": "Salutation" }, null, 2)}\n`,
   );
   await mkdir(join(folder, "assets"), { recursive: true });
   await writeFile(join(folder, "assets", "icon.png"), placeholderIcon());

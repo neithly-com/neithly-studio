@@ -34,6 +34,7 @@ export function ExtensionPages({ project, rail }: { project: Project; rail: bool
             link={extensionScreenLink(project.slug, extension, screen.id, branch)}
             icon={<Puzzle aria-hidden />}
             label={sayIn(i18n.language, screen.title, messages)}
+            tag={t("pill")}
             rail={rail}
           />
         ))}

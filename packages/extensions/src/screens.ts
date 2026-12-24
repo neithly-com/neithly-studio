@@ -210,6 +210,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       for (const item of component.menu ?? []) take(item.label);
       for (const each of component.card.badges ?? []) take(each.text);
       take(component.apart?.label);
+      take(component.apart?.badge);
       take(component.add?.label);
       keysOf(component.detail ?? [], title, found);
     }
@@ -548,6 +549,17 @@ const component: z.ZodType<Component> = z.lazy(() =>
           .array(z.object({ when: z.string().min(1).max(100), text }))
           .max(5)
           .optional(),
+        /**
+         * How many rows of a table of the project's code have the id of the card in `column`
+         * ("3 people on Dev": the people whose role it is). Counted on Dev, read only; a card
+         * says nothing when Dev cannot answer, never a zero it does not know.
+         */
+        count: z
+          .object({
+            table: z.string().min(1).max(63),
+            column: z.string().min(1).max(63),
+          })
+          .optional(),
       }),
       /** Rows whose field `when` is true leave the tree: a card of their own, below it. */
       apart: z
@@ -557,6 +569,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
           /** ...a field of the root of the document that names the id of the card kept apart. */
           id: z.string().min(1).max(200).optional(),
           label: text,
+          /** A badge on the card kept apart ("default"). */
+          badge: text.optional(),
         })
         .refine((apart) => (apart.when === undefined) !== (apart.id === undefined), {
           message: "Name exactly one of `when` and `id`",
@@ -685,8 +699,16 @@ export type Component =
         title: string;
         subtitle?: string | undefined;
         badges?: { when: string; text: Words }[] | undefined;
+        count?: { table: string; column: string } | undefined;
       };
-      apart?: { when?: string | undefined; id?: string | undefined; label: Words } | undefined;
+      apart?:
+        | {
+            when?: string | undefined;
+            id?: string | undefined;
+            label: Words;
+            badge?: Words | undefined;
+          }
+        | undefined;
       lock?: string | undefined;
       removeAlso?: string[] | undefined;
       actions: ("rename" | "add" | "remove")[];

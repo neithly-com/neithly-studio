@@ -31,8 +31,15 @@ Write a key, and put the words in one file per language:
 - `neithly-studio extension check` fails on a key missing from `locales/en.json` and names the file
   and the key; a key missing from another language is a warning.
 - The language files are signed with the screens: change one, and the extension must be signed again.
+- The tool also says a text of an extension that brings no screen (the warning of its removal, by
+  key): its `locales/*.json` are read whatever the registry says, being plain strings and never
+  markup. A file that cannot be read is a problem of that extension, named by its path.
 
 ## In the editor
+
+`neithly-studio extension init <folder> --id <owner/name>` writes an example that passes `check`: a
+screen, the document it edits, `locales/en.json` and `fr.json` with the same keys, and
+`screens/screen.schema.json` (kept out of the plans: it is for your editor). Start from it.
 
 Start a screen with `"$schema": "../node_modules/…/screen.schema.json"` (the file
 `packages/extensions/screen.schema.json`, kept equal to the format by a test): an editor then
@@ -111,9 +118,14 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   "card": {
     "title": "name",
     "subtitle": "about",
-    "badges": [{ "when": "system", "text": { "key": "badge.system" } }]
+    "badges": [{ "when": "system", "text": { "key": "badge.system" } }],
+    "count": { "table": "auth_users", "column": "role" }
   },
-  "apart": { "when": "default", "label": { "key": "tree.apart" } },
+  "apart": {
+    "when": "default",
+    "label": { "key": "tree.apart" },
+    "badge": { "key": "badge.default" }
+  },
   "actions": ["rename", "add", "remove"],
   "add": { "label": { "key": "role.add" }, "default": { "name": "New role" } },
   "movable": true,
@@ -146,6 +158,12 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   `{id}` for the card (`"rules.*.{id}"`): its rules go with it, in the same draft.
 - `menu`: more entries in the menu of a card, each opening a `dialog` or a `drawer` of the screen
   (`{ "label", "tone", "opens" }`); the body of that dialog reaches the card with `{node}`.
+- `card.count`: "9 people on Dev" under the name of the card: the rows of a table of the project's
+  code whose `column` holds the id of the card, counted on Dev (a page of one row, read only). A
+  card says nothing while Dev cannot count, never a zero it does not know.
+- `apart.badge`: a badge on the card kept apart ("default").
+- The tree is drawn as the accepted mockup: the line at the left of the cards under another, "Place
+  under…" and the add button above it, the list switch before the tree.
 - `detail`: fields shown beside the tree for the card chosen, `{node}` being its place in the array.
 - A reader sees the tree and has no drag and no menu.
 
@@ -209,3 +227,8 @@ admin key. What comes back is cut by a closed schema: per table, a count (`exact
 not say. The app stops counting after 8 s and the tool says so; Dev is never held longer. The rules
 counted are those that run on Dev: `draftChanges` says how many files of the extension's `data/` are
 changed in the branch and not deployed yet.
+
+The screen has two columns, as its accepted mockup: who (role, profiles, person) and a note that Dev
+is read only on the left, the table on the right ("12 of 340", and yes / no / depends in words).
+Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
+table and the scenarios of that mockup are not drawn yet.
