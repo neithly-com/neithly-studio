@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,19 +7,21 @@ import {
   getReadRepositoryFileQueryKey,
   getReadRepositoryFilesQueryKey,
   getReadRepositoryTreeQueryKey,
+  searchRepository,
   useChangePackage,
   useListJobs,
   useReadPackage,
 } from "#src/api/generated/api";
 import type { ReadPackage200 } from "#src/api/generated/api.schemas";
 import { Markdown } from "#src/components/markdown";
-import { versionOf } from "#src/components/packages/manifests";
+import { importersOf, versionOf } from "#src/components/packages/manifests";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Fact } from "#src/components/ui/fact";
 import { Select } from "#src/components/ui/select";
+import { useIsAdmin } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 type Part = "readme" | "versions" | "dependencies" | "security";
@@ -87,6 +89,41 @@ function Security({ details, name }: { details: ReadPackage200; name: string }) 
           </>
         )}
       </section>
+      <section className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium">{t("page.advisories.title")}</h3>
+        {details.advisories === null ? (
+          <p className="text-sm text-muted-foreground">{t("page.advisories.unknown")}</p>
+        ) : details.advisories.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("page.advisories.none")}</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm">
+            {details.advisories.map((advisory) => (
+              <li key={advisory.id} className="flex items-start gap-2">
+                <ShieldAlert
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 size-4 shrink-0",
+                    advisory.severity === "critical" || advisory.severity === "high"
+                      ? "text-destructive"
+                      : "text-amber-500",
+                  )}
+                />
+                <span>
+                  <span className="font-medium">
+                    {t(`page.advisories.severity.${advisory.severity}`)}
+                  </span>
+                  {": "}
+                  {advisory.url ? (
+                    <Link href={advisory.url}>{advisory.title}</Link>
+                  ) : (
+                    advisory.title
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {details.flags.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("page.noFlags")}</p>
       ) : (
@@ -131,6 +168,7 @@ export function PackagePage({
     name: choice.name,
     ...(choice.version ? { version: choice.version } : {}),
   });
+  const data = details.data;
   const where = installed.flatMap((entry) => {
     const found = entry.dependencies.find((dependency) => dependency.name === choice.name);
     return found ? [{ target: entry.target, ...found }] : [];
@@ -140,7 +178,20 @@ export function PackagePage({
   const chosen = target ?? where[0]?.target ?? targets.find((entry) => entry !== ".") ?? ".";
   const here = where.find((entry) => entry.target === chosen);
   const [dev, setDev] = useState(false);
+  const admin = useIsAdmin();
+  // Only an admin allows the install script of a package (ADR 0089): the others get it blocked.
+  const [allow, setAllow] = useState(false);
+  // A confirmation the person must answer before the change runs.
+  const [asking, setAsking] = useState<"flaw" | "imports">();
   const change = useChangePackage();
+  const usage = useQuery({
+    queryKey: ["packageUsage", projectId, branch, choice.name],
+    queryFn: ({ signal }) =>
+      searchRepository(projectId, { branch, query: choice.name }, { signal }),
+    enabled: here !== undefined,
+    staleTime: 30_000,
+  });
+  const importers = usage.data ? importersOf(usage.data.files, choice.name, chosen) : [];
   // The jobs of packages are read again while one runs: the page tells when it is committed.
   const jobs = useListJobs(
     projectId,
@@ -173,11 +224,17 @@ export function PackagePage({
           target: chosen,
           ...(version ? { version } : {}),
           ...(action === "add" ? { dev } : {}),
+          ...(admin && allow && action !== "remove" ? { allowScripts: [choice.name] } : {}),
         },
       },
       { onSettled: refreshed },
     );
-  const data = details.data;
+  const criticalFlaw = data?.advisories?.find((advisory) => advisory.severity === "critical");
+  const ask = (action: "add" | "update" | "remove", version?: string) => {
+    if (action !== "remove" && criticalFlaw) return setAsking("flaw");
+    if (action === "remove" && importers.length > 0) return setAsking("imports");
+    run(action, version);
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
@@ -227,6 +284,7 @@ export function PackagePage({
                   {here && (
                     <p className="text-xs text-muted-foreground">
                       {t("page.installedIn", { where: here.target === "." ? "." : here.target })}
+                      {usage.data && ` · ${t("page.usedIn", { count: importers.length })}`}
                     </p>
                   )}
                 </header>
@@ -312,6 +370,54 @@ export function PackagePage({
           <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t px-6 py-3">
             {blocked ? (
               <p className="text-sm text-muted-foreground">{blocked}</p>
+            ) : asking ? (
+              <div
+                role="alertdialog"
+                aria-label={t(`page.confirm.${asking}.title`)}
+                className="flex w-full flex-col gap-2"
+              >
+                <p className="flex items-start gap-2 text-sm font-medium">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                  {asking === "flaw"
+                    ? t("page.confirm.flaw.title", { name: data.name, version: data.version })
+                    : t("page.confirm.imports.title", { count: importers.length, name: data.name })}
+                </p>
+                {asking === "flaw" && criticalFlaw && (
+                  <p className="text-sm text-muted-foreground">{criticalFlaw.title}</p>
+                )}
+                {asking === "imports" && (
+                  <ul className="font-mono text-xs text-muted-foreground">
+                    {importers.slice(0, 5).map((importer) => (
+                      <li key={importer.path}>
+                        {importer.path}:{importer.line}
+                      </li>
+                    ))}
+                    {importers.length > 5 && (
+                      <li>{t("page.confirm.imports.more", { count: importers.length - 5 })}</li>
+                    )}
+                  </ul>
+                )}
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setAsking(undefined)}>
+                    {t("page.confirm.cancel")}
+                  </Button>
+                  <Button
+                    variant={asking === "flaw" ? "default" : "destructive"}
+                    onClick={() => {
+                      const kind = asking;
+                      setAsking(undefined);
+                      if (kind === "imports") run("remove");
+                      else run(here ? "update" : "add", data.version);
+                    }}
+                  >
+                    {asking === "flaw"
+                      ? here
+                        ? t("page.confirm.flaw.updateAnyway")
+                        : t("page.confirm.flaw.addAnyway")
+                      : t("page.confirm.imports.removeAnyway")}
+                  </Button>
+                </div>
+              </div>
             ) : (
               <>
                 <label className="flex items-center gap-2 text-sm">
@@ -334,22 +440,32 @@ export function PackagePage({
                     {t("page.install.dev")}
                   </label>
                 )}
+                {admin && Object.keys(data.installScripts).length > 0 && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={allow}
+                      onChange={(event) => setAllow(event.target.checked)}
+                    />
+                    {t("page.install.allowScripts")}
+                  </label>
+                )}
                 {here ? (
                   <>
                     <Button
                       disabled={running || versionOf(here.range) === data.version}
-                      onClick={() => run("update", data.version)}
+                      onClick={() => ask("update", data.version)}
                     >
                       {versionOf(here.range) === data.version
                         ? t("page.install.sameVersion")
                         : t("page.install.update", { where: chosen })}
                     </Button>
-                    <Button variant="outline" disabled={running} onClick={() => run("remove")}>
+                    <Button variant="outline" disabled={running} onClick={() => ask("remove")}>
                       {t("page.install.remove")}
                     </Button>
                   </>
                 ) : (
-                  <Button disabled={running} onClick={() => run("add", data.version)}>
+                  <Button disabled={running} onClick={() => ask("add", data.version)}>
                     {t("page.install.add", { where: chosen })}
                   </Button>
                 )}

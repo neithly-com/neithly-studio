@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dependenciesOf,
+  importersOf,
   manifestsOf,
   targetOf,
   versionOf,
@@ -51,5 +52,30 @@ describe("the manifests of a monorepo (docs/test-plan: npm packages)", () => {
     expect(versionOf("^7.1.2")).toBe("7.1.2");
     expect(versionOf("~1.0.0")).toBe("1.0.0");
     expect(versionOf("workspace:*")).toBe("workspace:*");
+  });
+
+  it("finds the files that import a package, not those that only mention it", () => {
+    const at = (path: string, ...texts: string[]) => ({
+      path,
+      lines: texts.map((text, index) => ({ line: index + 1, text })),
+    });
+    const files = [
+      at("apps/bot/src/a.ts", 'import { x } from "necord";'),
+      at("apps/bot/src/b.ts", "const n = require('necord/sub');"),
+      at("apps/bot/src/c.ts", "// we used necord before", 'const s = "necord";'),
+      at("apps/bot/src/d.ts", 'const m = await import("necord");'),
+      at("apps/bot/src/e.ts", 'import x from "necord-extra";'),
+      at("apps/api/src/f.ts", 'import { x } from "necord";'),
+      at("apps/bot/package.json", '"necord": "^7"'),
+    ];
+    expect(importersOf(files, "necord", "apps/bot").map((hit) => hit.path)).toEqual([
+      "apps/bot/src/a.ts",
+      "apps/bot/src/b.ts",
+      "apps/bot/src/d.ts",
+    ]);
+    expect(importersOf(files, "necord", ".")).toHaveLength(4);
+    expect(
+      importersOf([at("apps/bot/src/g.ts", 'import x from "@a/b.c";')], "@a/b.c", "."),
+    ).toHaveLength(1);
   });
 });

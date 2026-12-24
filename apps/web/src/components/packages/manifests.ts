@@ -49,3 +49,32 @@ export function dependenciesOf(text: string): Dependency[] {
 export function versionOf(range: string) {
   return /^[\^~]?(\d[^\s]*)$/.exec(range)?.[1] ?? range;
 }
+
+export interface Importer {
+  path: string;
+  line: number;
+}
+
+const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+
+/**
+ * The files of a search for a package's name that really import it: `from "name"`, `import "name"`,
+ * `import("name")`, `require("name")`, also a path under it (`name/sub`). A mention in a comment, a
+ * string or a manifest is not one. Only the folder of the target is looked at: the root answers for
+ * the whole project.
+ */
+export function importersOf(
+  files: readonly { path: string; lines: readonly { line: number; text: string }[] }[],
+  name: string,
+  target: string,
+): Importer[] {
+  const way = new RegExp(
+    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${escaped(name)}(?:/[^"'\`]*)?["'\`]`,
+  );
+  const inside = (path: string) => target === "." || path.startsWith(`${target}/`);
+  return files.flatMap((file) => {
+    if (!inside(file.path) || file.path.endsWith("package.json")) return [];
+    const hit = file.lines.find((line) => way.test(line.text));
+    return hit ? [{ path: file.path, line: hit.line }] : [];
+  });
+}

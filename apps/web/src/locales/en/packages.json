@@ -27,7 +27,10 @@
     "noReadme": "This package has no readme.",
     "noDependencies": "This package has no dependency.",
     "installedIn": "Installed in {{where}}",
-    "types": { "included": "Types included", "none": "No types included" },
+    "types": {
+      "included": "Types included",
+      "none": "No types included"
+    },
     "downloads": "{{count}} downloads a week",
     "info": {
       "heading": "Information",
@@ -68,7 +71,37 @@
       "done": "Done: the change is committed on the branch.",
       "failed": "The change failed: nothing was committed.",
       "readers": "Your role only reads: it cannot change packages.",
-      "protectedBranch": "This branch is protected: switch to another to change packages."
+      "protectedBranch": "This branch is protected: switch to another to change packages.",
+      "allowScripts": "Allow its install script"
+    },
+    "usedIn_one": "Used in {{count}} file",
+    "usedIn_other": "Used in {{count}} files",
+    "advisories": {
+      "title": "Known vulnerabilities",
+      "none": "No known vulnerability for this version.",
+      "unknown": "The registry could not say whether this version has a known vulnerability.",
+      "severity": {
+        "info": "Info",
+        "low": "Low",
+        "moderate": "Moderate",
+        "high": "High",
+        "critical": "Critical"
+      }
+    },
+    "confirm": {
+      "cancel": "Cancel",
+      "flaw": {
+        "title": "{{name}} {{version}} has a critical known flaw.",
+        "addAnyway": "Add anyway",
+        "updateAnyway": "Update anyway"
+      },
+      "imports": {
+        "title_one": "{{count}} file still imports {{name}}.",
+        "title_other": "{{count}} files still import {{name}}.",
+        "more_one": "and {{count}} other",
+        "more_other": "and {{count}} others",
+        "removeAnyway": "Remove anyway"
+      }
     }
   }
 }

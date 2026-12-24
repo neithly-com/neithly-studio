@@ -27,7 +27,10 @@
     "noReadme": "Ce paquet n'a pas de lisez-moi.",
     "noDependencies": "Ce paquet n'a aucune dépendance.",
     "installedIn": "Installé dans {{where}}",
-    "types": { "included": "Types inclus", "none": "Pas de types inclus" },
+    "types": {
+      "included": "Types inclus",
+      "none": "Pas de types inclus"
+    },
     "downloads": "{{count}} téléchargements par semaine",
     "info": {
       "heading": "Informations",
@@ -68,7 +71,40 @@
       "done": "Fait : la modification est commitée sur la branche.",
       "failed": "La modification a échoué : rien n'a été commité.",
       "readers": "Votre rôle ne fait que lire : il ne peut pas modifier les paquets.",
-      "protectedBranch": "Cette branche est protégée : passez sur une autre pour modifier les paquets."
-    }
+      "protectedBranch": "Cette branche est protégée : passez sur une autre pour modifier les paquets.",
+      "allowScripts": "Autoriser son script d'installation"
+    },
+    "usedIn_one": "Utilisé dans {{count}} fichier",
+    "usedIn_other": "Utilisé dans {{count}} fichiers",
+    "advisories": {
+      "title": "Failles connues",
+      "none": "Aucune faille connue pour cette version.",
+      "unknown": "Le registre n'a pas pu dire si cette version a une faille connue.",
+      "severity": {
+        "info": "Info",
+        "low": "Faible",
+        "moderate": "Moyenne",
+        "high": "Haute",
+        "critical": "Critique"
+      }
+    },
+    "confirm": {
+      "cancel": "Annuler",
+      "flaw": {
+        "title": "{{name}} {{version}} a une faille critique connue.",
+        "addAnyway": "Ajouter quand même",
+        "updateAnyway": "Mettre à jour quand même"
+      },
+      "imports": {
+        "title_one": "{{count}} fichier importe encore {{name}}.",
+        "title_other": "{{count}} fichiers importent encore {{name}}.",
+        "more_one": "et {{count}} autre",
+        "more_other": "et {{count}} autres",
+        "removeAnyway": "Retirer quand même",
+        "title_many": "{{count}} fichiers importent encore {{name}}.",
+        "more_many": "et {{count}} autres"
+      }
+    },
+    "usedIn_many": "Utilisé dans {{count}} fichiers"
   }
 }

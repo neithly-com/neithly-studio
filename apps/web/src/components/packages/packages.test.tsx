@@ -31,7 +31,9 @@ const details = {
   versions: [{ version: "7.1.2", publishedAt: "2026-12-01T10:00:00.000Z" }],
   flags: ["copyleft"],
   weeklyDownloads: 1200,
+  advisories: [] as { id: string; title: string; severity: string; url: string | null }[],
 };
+let imports: string[] = [];
 
 mockApi(
   http.get(`*/projects/${PROJECT}/repository/files`, () =>
@@ -58,6 +60,21 @@ mockApi(
     });
   }),
   http.get(`*/projects/${PROJECT}/packages/details`, () => HttpResponse.json(details)),
+  http.post(`*/projects/${PROJECT}/repository/search`, () =>
+    HttpResponse.json({
+      branch: "main",
+      head: "c",
+      files: imports.map((path) => ({
+        path,
+        draft: false,
+        lines: [{ line: 3, text: 'import { x } from "necord";', offset: 0, ranges: [] }],
+      })),
+      total: imports.length,
+      truncated: false,
+      partial: false,
+      timedOut: false,
+    }),
+  ),
   http.get(`*/projects/${PROJECT}/repository/jobs`, () => HttpResponse.json({ jobs: [] })),
   http.post(`*/projects/${PROJECT}/packages`, async ({ request }) => {
     sent.push(await request.json());
@@ -137,4 +154,55 @@ it("offers nothing to change for a role that only reads", async () => {
   );
   await expect.element(screen.getByText(/ne fait que lire/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Retirer" }).elements()).toHaveLength(0);
+});
+
+const installed = [
+  { target: ".", dependencies: [] },
+  { target: "apps/bot", dependencies: [{ name: "necord", range: "^7.0.0", dev: false }] },
+];
+const page = (installedIn = installed) =>
+  withClient(
+    <PackagePage
+      projectId={PROJECT}
+      branch="main"
+      choice={{ name: "necord" }}
+      installed={installedIn}
+      blocked={undefined}
+      onClose={() => {}}
+    />,
+  );
+
+it("asks first when files still import the package being removed", async () => {
+  sent.length = 0;
+  imports = ["apps/bot/src/a.ts", "apps/bot/src/b.ts"];
+  const screen = await render(page());
+  await expect.element(screen.getByText(/Utilisé dans 2 fichiers/)).toBeVisible();
+  await screen.getByRole("button", { name: "Retirer" }).click();
+  await expect.element(screen.getByText(/2 fichiers importent encore necord/)).toBeVisible();
+  expect(sent).toEqual([]);
+  await screen.getByRole("button", { name: "Retirer quand même" }).click();
+  await expect.poll(() => sent).toHaveLength(1);
+  imports = [];
+});
+
+it("asks first for a version with a critical flaw, and only then adds it", async () => {
+  sent.length = 0;
+  details.advisories = [{ id: "1", title: "Prototype pollution", severity: "critical", url: null }];
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  await expect.element(screen.getByText(/faille critique connue/)).toBeVisible();
+  expect(sent).toEqual([]);
+  await screen.getByRole("button", { name: "Ajouter quand même" }).click();
+  await expect.poll(() => sent).toHaveLength(1);
+  details.advisories = [];
+});
+
+it("lets an admin allow the install script of the package", async () => {
+  sent.length = 0;
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("checkbox", { name: "Autoriser son script d'installation" }).click();
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual([expect.objectContaining({ action: "add", allowScripts: ["necord"] })]);
 });
