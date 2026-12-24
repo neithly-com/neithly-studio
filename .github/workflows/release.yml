@@ -57,6 +57,10 @@ jobs:
     if: needs.release.outputs.tag != ''
     permissions:
       contents: write
+      # What the called workflow asks for in any of its jobs, even one this call skips: GitHub refuses
+      # the whole run at its start otherwise (`startup_failure`), as it did for the first release.
+      # scripts/workflow-permissions.test.ts checks it.
+      actions: read
     uses: ./.github/workflows/desktop.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
