@@ -1,0 +1,66 @@
+import { Inject, Injectable } from "@nestjs/common";
+
+import { type AppEnv, ENV } from "#src/env";
+import { flagsOf, type PackageFlag, popularPackages } from "#src/packages/package-rules";
+import { type PackageManifest, Registry } from "#src/packages/registry";
+
+/** What a person reads before adding a package (ADR 0089): its manifest, its flags, its use. */
+export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
+  flags: PackageFlag[];
+  weeklyDownloads: number | null;
+};
+
+const PUBLIC_REGISTRY = "https://registry.npmjs.org";
+const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
+
+@Injectable()
+export class PackagesService {
+  private readonly registry: Registry;
+  private readonly publicRegistry: boolean;
+
+  constructor(@Inject(ENV) env: AppEnv) {
+    this.registry = new Registry(env.NPM_REGISTRY);
+    this.publicRegistry = env.NPM_REGISTRY.replace(/\/+$/, "") === PUBLIC_REGISTRY;
+  }
+
+  search(text: string) {
+    return this.registry.search(text);
+  }
+
+  /** The whole page of a package: its manifest and readme, with the flags and the downloads. */
+  async details(name: string, version?: string) {
+    const { versions, readme, ...manifest } = await this.registry.manifest(name, version);
+    const weeklyDownloads = await this.weeklyDownloads(name);
+    const flags = flagsOf(
+      {
+        name,
+        license: manifest.license,
+        deprecated: manifest.deprecated,
+        publishedAt: manifest.publishedAt ? new Date(manifest.publishedAt) : null,
+        weeklyDownloads,
+      },
+      new Date(),
+      popularPackages,
+    );
+    const preview: PackagePreview = { ...manifest, flags, weeklyDownloads };
+    return { ...preview, versions, readme };
+  }
+
+  /**
+   * The downloads of the last week, from the public service of npm: a private registry has none,
+   * and a failure only leaves the figure out, since it flags a package and blocks nothing.
+   */
+  private async weeklyDownloads(name: string) {
+    if (!this.publicRegistry) return null;
+    try {
+      const response = await fetch(`${DOWNLOADS}/${name.replace("/", "%2F")}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as { downloads?: unknown };
+      return typeof body.downloads === "number" ? body.downloads : null;
+    } catch {
+      return null;
+    }
+  }
+}

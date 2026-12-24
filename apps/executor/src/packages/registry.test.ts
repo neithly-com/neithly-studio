@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+
+import { InvalidRequest } from "#src/names";
+import { Registry, RegistryUnavailable } from "#src/packages/registry";
+import { NotFound } from "#src/repository";
+
+const PACKUMENT = {
+  description: "Discord bots using NestJS",
+  readme: "# Necord",
+  maintainers: [{ name: "a" }, { name: "b" }],
+  "dist-tags": { latest: "7.1.2", next: "8.0.0-beta.1" },
+  time: { "7.1.1": "2026-11-01T00:00:00.000Z", "7.1.2": "2026-12-23T00:00:00.000Z" },
+  versions: {
+    "7.1.1": { license: "MIT" },
+    "7.1.2": {
+      license: "MIT",
+      scripts: { postinstall: "opencollective", test: "vitest" },
+      types: "dist/index.d.ts",
+      dependencies: { "discord.js": "^14" },
+      repository: { type: "git", url: "git+https://github.com/necordjs/necord.git" },
+      homepage: "https://necord.org",
+    },
+  },
+};
+
+function registry(answer: (url: string) => Response | Promise<Response>) {
+  const asked: string[] = [];
+  const client = new Registry("https://registry.test/", async (url) => {
+    asked.push(url);
+    return answer(url);
+  });
+  return { client, asked };
+}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+describe("Registry (docs/test-plan: npm packages, dependency down and security)", () => {
+  it("reads what a package says of itself, at the version a tag points to", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    const manifest = await client.manifest("necord");
+    expect(asked).toEqual(["https://registry.test/necord"]);
+    expect(manifest).toMatchObject({
+      version: "7.1.2",
+      license: "MIT",
+      publishedAt: "2026-12-23T00:00:00.000Z",
+      installScripts: { postinstall: "opencollective" },
+      types: "included",
+      repository: "https://github.com/necordjs/necord",
+      maintainers: 2,
+      readme: "# Necord",
+    });
+    expect(manifest.versions.map((entry) => entry.version)).toEqual(["7.1.2", "7.1.1"]);
+  });
+
+  it("encodes a scoped name and resolves an exact version", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    const manifest = await client.manifest("@necord/pagination", "7.1.1");
+    expect(asked).toEqual(["https://registry.test/@necord%2Fpagination"]);
+    expect(manifest.version).toBe("7.1.1");
+    expect(manifest.installScripts).toEqual({});
+  });
+
+  it("answers not found for a missing package or version", async () => {
+    await expect(registry(() => json({}, 404)).client.manifest("nope")).rejects.toThrow(NotFound);
+    await expect(
+      registry(() => json(PACKUMENT)).client.manifest("necord", "9.9.9"),
+    ).rejects.toThrow(NotFound);
+  });
+
+  it("refuses a bad name or version before any request", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    await expect(client.manifest("git+https://x/y.git")).rejects.toThrow(InvalidRequest);
+    await expect(client.manifest("necord", "^7")).rejects.toThrow(InvalidRequest);
+    expect(asked).toEqual([]);
+  });
+
+  it("says the registry is unavailable when it is down, slow to answer wrongly or not JSON", async () => {
+    const down = new Registry("https://registry.test", async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    await expect(down.manifest("necord")).rejects.toThrow(RegistryUnavailable);
+    await expect(registry(() => json({}, 503)).client.manifest("necord")).rejects.toThrow(
+      RegistryUnavailable,
+    );
+    await expect(
+      registry(() => new Response("<html>", { status: 200 })).client.manifest("necord"),
+    ).rejects.toThrow(RegistryUnavailable);
+  });
+
+  it("gives back only an https address as a link", async () => {
+    const hostile = {
+      ...PACKUMENT,
+      versions: {
+        "7.1.2": { repository: "javascript:alert(1)", homepage: "javascript:alert(1)" },
+      },
+    };
+    const manifest = await registry(() => json(hostile)).client.manifest("necord");
+    expect(manifest.repository).toBeNull();
+  });
+
+  it("searches and drops what is not a package", async () => {
+    const { client, asked } = registry(() =>
+      json({
+        objects: [
+          { package: { name: "necord", version: "7.1.2", description: "d", date: "2026-12-23" } },
+          { package: { version: "1.0.0" } },
+          {},
+        ],
+      }),
+    );
+    expect(await client.search(" necord ")).toEqual([
+      { name: "necord", version: "7.1.2", description: "d", publishedAt: "2026-12-23" },
+    ]);
+    expect(asked).toEqual(["https://registry.test/-/v1/search?text=necord&size=20"]);
+    await expect(client.search("")).rejects.toThrow(InvalidRequest);
+  });
+});

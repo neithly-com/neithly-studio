@@ -22,6 +22,7 @@ import { CommandError } from "#src/command";
 import { DevUnavailable } from "#src/dev/dev-backends";
 import { HINT_NAME, MIGRATION_KINDS } from "#src/migrations/migration-hints";
 import { InvalidRequest } from "#src/names";
+import { RegistryUnavailable } from "#src/packages/registry";
 import { Conflict, NotFound, RemoteFailure, TooLarge } from "#src/repository";
 import { SecretGuard } from "#src/secret";
 import { WorkspacesService } from "#src/workspaces.service";
@@ -62,6 +63,9 @@ export class WorkspaceErrors implements ExceptionFilter {
       });
     }
     if (error instanceof TooLarge) return problem(413, error.message);
+    if (error instanceof RegistryUnavailable) {
+      return problem(502, error.message, { code: "registry_unavailable" });
+    }
     if (error instanceof DevUnavailable) {
       return problem(503, error.message, { code: "dev_unavailable" });
     }

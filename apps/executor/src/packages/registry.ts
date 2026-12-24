@@ -1,0 +1,196 @@
+import { InvalidRequest } from "#src/names";
+import { packageName, packageVersion } from "#src/packages/package-rules";
+import { NotFound } from "#src/repository";
+
+/** What the executor asks of npm (ADR 0089): the search, and what a package says of itself. */
+
+type Fetch = (
+  url: string,
+  init: { signal: AbortSignal; headers: Record<string, string> },
+) => Promise<Response>;
+
+/** The most of a document of the registry it reads: a package with a huge history is cut off. */
+const MAX_BYTES = 8 * 1024 * 1024;
+const TIMEOUT_MS = 10_000;
+
+export type SearchHit = {
+  name: string;
+  version: string;
+  description: string | null;
+  publishedAt: string | null;
+};
+
+export type PackageManifest = {
+  name: string;
+  /** The version the request resolved to. */
+  version: string;
+  description: string | null;
+  license: string | null;
+  deprecated: string | null;
+  publishedAt: string | null;
+  /** Install scripts by name (`preinstall`, `install`, `postinstall`), with their command. */
+  installScripts: Record<string, string>;
+  /** Whether it ships its own types, or has an `@types/` package. */
+  types: "included" | "none";
+  dependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+  repository: string | null;
+  homepage: string | null;
+  maintainers: number;
+  readme: string | null;
+  /** The other versions, the latest first, for the Versions tab. */
+  versions: { version: string; publishedAt: string | null }[];
+};
+
+/** A registry that answered something else than the document: not reachable, or refused. */
+export class RegistryUnavailable extends Error {}
+
+const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"] as const;
+
+export class Registry {
+  constructor(
+    private readonly base: string,
+    private readonly fetchImpl: Fetch = (url, init) => fetch(url, init),
+  ) {}
+
+  /** A registry address with its path separators: `@scope/name` is `@scope%2Fname`. */
+  private documentUrl(name: string) {
+    return `${this.base.replace(/\/+$/, "")}/${name.replace("/", "%2F")}`;
+  }
+
+  private async json(url: string): Promise<unknown> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { accept: "application/json" },
+      });
+    } catch {
+      throw new RegistryUnavailable("The npm registry could not be reached");
+    }
+    if (response.status === 404) throw new NotFound("This package does not exist", "no_package");
+    if (!response.ok) {
+      throw new RegistryUnavailable(`The npm registry answered ${response.status}`);
+    }
+    const length = Number(response.headers.get("content-length") ?? 0);
+    if (length > MAX_BYTES) throw new RegistryUnavailable("The package document is too large");
+    const text = await response.text();
+    if (text.length > MAX_BYTES) throw new RegistryUnavailable("The package document is too large");
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new RegistryUnavailable("The npm registry answered something that is not JSON");
+    }
+  }
+
+  async search(text: string): Promise<SearchHit[]> {
+    const query = text.trim();
+    if (query.length === 0 || query.length > 100) {
+      throw new InvalidRequest("The search must be 1 to 100 characters");
+    }
+    const body = (await this.json(
+      `${this.base.replace(/\/+$/, "")}/-/v1/search?text=${encodeURIComponent(query)}&size=20`,
+    )) as { objects?: { package?: Record<string, unknown> }[] };
+    return (body.objects ?? []).flatMap(({ package: found }) => {
+      if (!found || typeof found.name !== "string" || typeof found.version !== "string") return [];
+      return [
+        {
+          name: found.name,
+          version: found.version,
+          description: typeof found.description === "string" ? found.description : null,
+          publishedAt: typeof found.date === "string" ? found.date : null,
+        },
+      ];
+    });
+  }
+
+  async manifest(name: string, version?: string): Promise<PackageManifest> {
+    const wanted = packageVersion(version);
+    const document = (await this.json(this.documentUrl(packageName(name)))) as Packument;
+    const tags = document["dist-tags"] ?? {};
+    const resolved = /^\d/.test(wanted) ? wanted : tags[wanted];
+    const found = resolved ? document.versions?.[resolved] : undefined;
+    if (!resolved || !found) {
+      throw new NotFound("This version does not exist", "no_version");
+    }
+    const times = document.time ?? {};
+    const scripts = found.scripts ?? {};
+    const installScripts = Object.fromEntries(
+      INSTALL_SCRIPTS.filter((key) => typeof scripts[key] === "string").map((key) => [
+        key,
+        String(scripts[key]),
+      ]),
+    );
+    return {
+      name,
+      version: resolved,
+      description: found.description ?? document.description ?? null,
+      license: licenseOf(found.license ?? document.license),
+      deprecated: typeof found.deprecated === "string" ? found.deprecated : null,
+      publishedAt: times[resolved] ?? null,
+      installScripts,
+      types: found.types || found.typings || found.exports ? "included" : "none",
+      dependencies: found.dependencies ?? {},
+      peerDependencies: found.peerDependencies ?? {},
+      repository: urlOf(found.repository ?? document.repository),
+      homepage: typeof found.homepage === "string" ? found.homepage : null,
+      maintainers: document.maintainers?.length ?? 0,
+      readme: typeof document.readme === "string" ? document.readme.slice(0, 200_000) : null,
+      versions: Object.keys(document.versions ?? {})
+        .toReversed()
+        .slice(0, 50)
+        .map((key) => ({ version: key, publishedAt: times[key] ?? null })),
+    };
+  }
+}
+
+type Packument = {
+  description?: string;
+  license?: unknown;
+  repository?: unknown;
+  readme?: unknown;
+  maintainers?: unknown[];
+  time?: Record<string, string>;
+  "dist-tags"?: Record<string, string>;
+  versions?: Record<string, Version>;
+};
+
+type Version = {
+  description?: string;
+  license?: unknown;
+  deprecated?: unknown;
+  scripts?: Record<string, unknown>;
+  types?: unknown;
+  typings?: unknown;
+  exports?: unknown;
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  repository?: unknown;
+  homepage?: unknown;
+};
+
+/** The old forms of a licence field: a string, or `{ type }`. */
+function licenseOf(value: unknown) {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "type" in value) {
+    return typeof value.type === "string" ? value.type : null;
+  }
+  return null;
+}
+
+/** An https address to show, from the string or the object a manifest holds. */
+function urlOf(value: unknown) {
+  const raw =
+    typeof value === "string"
+      ? value
+      : value && typeof value === "object" && "url" in value && typeof value.url === "string"
+        ? value.url
+        : null;
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(/^git\+/, "")
+    .replace(/^git:\/\//, "https://")
+    .replace(/\.git$/, "");
+  // Only an https address is given back: a link in the console is never a script or a file.
+  return cleaned.startsWith("https://") ? cleaned : null;
+}
