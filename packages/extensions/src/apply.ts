@@ -1,3 +1,11 @@
+import {
+  PERMISSIONS_FILE,
+  PERMISSIONS_ID,
+  ROLES_FILE,
+  SCOPE_ID,
+  adoptRoles,
+  markScoped,
+} from "./adopt-roles";
 import { dependantsOf, lockProblems } from "./dependencies";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
@@ -440,8 +448,27 @@ export function planInstall(input: InstallInput): InstallResult {
           `${target} is replaced: the version installed could not be read to keep your changes`,
         );
       }
+      // The first install of Permissions keeps the roles the project already had (ADR 0092).
+      if (extension.id === PERMISSIONS_ID && !previous && path === "data/permissions.json") {
+        theirs = adoptRoles(theirs, input.projectFile(ROLES_FILE));
+      }
       changes.set(target, theirs);
     }
+  }
+  // Scope narrows the rights of Permissions: the rules file says so, so that its removal closes them.
+  const rules = changes.get(PERMISSIONS_FILE);
+  if (extension.id === SCOPE_ID && rules === undefined) {
+    warnings.push(
+      `Permissions is not installed: Scope has no rules to mark, and narrows nothing until it is`,
+    );
+  }
+  if (extension.id === SCOPE_ID && rules !== undefined) {
+    const marked = markScoped(rules);
+    if (marked === undefined) {
+      warnings.push(
+        `${PERMISSIONS_FILE} cannot be read: Scope is installed without its mark (scoped)`,
+      );
+    } else changes.set(PERMISSIONS_FILE, marked);
   }
   for (const stale of previous?.files ?? []) {
     if (files.includes(stale)) continue;
