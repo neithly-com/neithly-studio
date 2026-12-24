@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ControllerEdit } from "./edit-controller";
 import { applyChanges, type Edit, editWorkflow, readFile } from "./index";
 import type { KnownElement } from "./resolve";
+import { uses } from "./route-secrets";
 
 // What the editor writes in a controller: the documentation of a route, what it reads, its
 // removal, a new route. Each write leaves a file the reader reads again as the same routes.
@@ -869,6 +870,20 @@ export class ClientsController {
     expect(run({ kind: "kept", at, columns: ["id", "passwordHash"] } as Edit)).toEqual({
       refused: expect.stringContaining("secret column"),
     });
+    // The other ways to the same column are shut too: a join, every column of the table.
+    const joined = BLOCK.replace(
+      "this.db.select().from(clientsTable)",
+      "this.db.select().from(ordersTable).innerJoin(clientsTable, eq(ordersTable.id, clientsTable.id))",
+    );
+    expect(uses(PATH, joined, elements).length).toBeGreaterThan(0);
+    const spread = BLOCK.replace("select()", "select(getTableColumns(clientsTable))");
+    expect(uses(PATH, spread, elements).length).toBeGreaterThan(0);
+    const bare = BLOCK.replace(
+      "select().from(clientsTable)",
+      "update(ordersTable).set({}).returning()",
+    );
+    expect(uses(PATH, bare, elements).length).toBeGreaterThan(0);
+    expect(uses(PATH, BLOCK, [])).toEqual([]);
     // What does not add a use of it is not.
     expect(run({ kind: "limit", at, limit: 10 } as Edit)).toHaveProperty("changes");
     expect(run({ kind: "kept", at, columns: ["id", "name"] } as Edit)).toHaveProperty("changes");

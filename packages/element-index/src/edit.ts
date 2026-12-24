@@ -633,7 +633,19 @@ export function editWorkflow(
   elements: readonly KnownElement[] = [],
 ): EditResult {
   // A route of a controller has its own writer: no workflow in the file.
-  if (isControllerEdit(edit)) return editController(path, text, edit);
+  if (isControllerEdit(edit)) {
+    const done = editController(path, text, edit);
+    // Whatever the caller says of the columns, a block never gives a route a secret one.
+    if ("changes" in done) {
+      try {
+        checkSecrets(path, text, applyChanges(text, done.changes), elements);
+      } catch (error) {
+        if (error instanceof Refusal) return { refused: error.message };
+        throw error;
+      }
+    }
+    return done;
+  }
   // A block of a route taken off from a drawer or a menu of the parts: the writer of the routes
   // does it, which also gives back what the route returned of it; what is not a block is a part.
   if (edit.kind === "remove" && !edit.undo && CONTROLLER_FILE.test(path)) {

@@ -19,18 +19,35 @@ export function uses(path: string, text: string, elements: readonly KnownElement
       ? [{ table: element.declaredAs, names }]
       : [];
   });
-  if (secrets.length === 0) return 0;
-  let count = 0;
+  const found: string[] = [];
+  if (secrets.length === 0) return found;
+  const escaped = (name: string) => name.replaceAll("$", "\\$");
   for (const { indexed } of routeWorkflowsIn(path, sourceOf(text))) {
     const method = text.slice(indexed.at.from, indexed.at.to);
     for (const { table, names } of secrets) {
-      if (!new RegExp(`\\b${table}\\b`).test(method)) continue;
-      if (new RegExp(`\\.select\\(\\s*\\)\\s*\\.from\\(\\s*${table}\\b`).test(method)) count++;
-      for (const name of names)
-        count += method.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0;
+      const T = escaped(table);
+      if (!new RegExp(`(?<![\\w$])${T}(?![\\w$])`).test(method)) continue;
+      // A table with secrets is named only to be queried by what the writer of the blocks gives:
+      // `from(T)`, `insert(T)`, `update(T)`, `delete(T)`, one of its plain columns. A join, a spread,
+      // `getTableColumns(T)` or `query.T` names it otherwise; and a `select()` or a `returning()`
+      // with no columns, in a method that names it, may give every column.
+      const allowed = new RegExp(
+        `(?:\\b(?:from|insert|update|delete)\\(\\s*${T}\\s*\\))|(?:(?<![\\w$])${T}\\.(?!(?:${names.map(escaped).join("|")})(?![\\w$]))[\\w$]+)`,
+        "g",
+      );
+      const rest = method.replace(allowed, "");
+      for (const _ of rest.matchAll(new RegExp(`(?<![\\w$])${T}(?![\\w$])`, "g")))
+        found.push(table);
+      for (const _ of method.matchAll(/\.(?:select|returning)\(\s*\)/g))
+        found.push(`${table}:bare`);
+      for (const name of names) {
+        for (const _ of method.matchAll(new RegExp(`(?<![\\w$])${escaped(name)}(?![\\w$])`, "g"))) {
+          found.push(`${table}.${name}`);
+        }
+      }
     }
   }
-  return count;
+  return found;
 }
 
 /** Refuses a text that uses secret columns more than the one before it. */
@@ -40,7 +57,9 @@ export function checkSecrets(
   after: string,
   elements: readonly KnownElement[],
 ) {
-  if (uses(path, after, elements) > uses(path, before, elements)) {
-    refuse(say("controller.secretUsed"));
-  }
+  // By kind of use: one added counts, and one swapped for another at the same total does too.
+  const was = uses(path, before, elements);
+  const count = (list: string[], key: string) => list.filter((each) => each === key).length;
+  const now = uses(path, after, elements);
+  if (now.some((key) => count(now, key) > count(was, key))) refuse(say("controller.secretUsed"));
 }
