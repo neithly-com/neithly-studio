@@ -17,5 +17,8 @@
   "field": {
     "saveFailed": "Le changement n'a pas pu être enregistré.",
     "loadFailed": "Cette valeur n'a pas pu être lue."
+  },
+  "list": {
+    "remove": "Retirer"
   }
 }

@@ -66,6 +66,37 @@ const screens = {
         ],
       },
     },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "profiles",
+        title: "Profiles",
+        at: "ui.project-page@1",
+        rank: 60,
+        body: [
+          { type: "callout", text: "Profiles add up.", tone: "info" },
+          { type: "badge", text: "extension", tone: "info" },
+          {
+            type: "list",
+            document: "profiles.json",
+            path: "profiles",
+            item: [
+              {
+                type: "field",
+                document: "profiles.json",
+                path: "name",
+                label: "Name",
+                control: "text",
+              },
+            ],
+            add: { label: "Add a profile", default: { name: "New" } },
+            removable: true,
+            maxItems: 50,
+          },
+        ],
+      },
+    },
   ],
   hidden: [],
   problems: [],
@@ -147,6 +178,27 @@ describe("the screens of extensions", () => {
     await expect.poll(() => written.length).toBe(1);
     expect(written[0]?.path).toBe(SETTINGS);
     expect(JSON.parse(written[0]!.content)).toEqual({ strict: true });
+  });
+
+  it("draws the rows of a list, adds one and removes one, as a draft of the whole document", async () => {
+    document = JSON.stringify({ profiles: [{ name: "Seller" }, { name: "Driver" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/profiles?branch=main");
+    await expect.element(screen.getByText("Profiles add up.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Name" }).first())
+      .toHaveValue("Seller");
+    await screen.getByRole("button", { name: "Add a profile" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content)).toEqual({
+      profiles: [{ name: "Seller" }, { name: "Driver" }, { name: "New" }],
+    });
+    await expect.element(screen.getByRole("textbox", { name: "Name" }).nth(2)).toBeVisible();
+    await screen.getByRole("button", { name: "Retirer" }).first().click();
+    await expect.poll(() => written.length).toBe(2);
+    expect(JSON.parse(written[1]!.content)).toEqual({
+      profiles: [{ name: "Driver" }, { name: "New" }],
+    });
+    await page.screenshot({ path: "./.shots/extension-list.png" });
   });
 
   it("shows a reader the value and does not let them change it", async () => {

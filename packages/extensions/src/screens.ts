@@ -27,6 +27,7 @@ const text = z.union([
   z.strictObject({ key: z.string().max(100).regex(KEY) }),
   z.record(z.string().regex(/^[a-z]{2}$/), words),
 ]);
+export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type Words = string | { key: string } | Record<string, string>;
 
 /** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
@@ -141,6 +142,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
   take(title);
   for (const component of components) {
     if (component.type === "text" || component.type === "heading") take(component.text);
+    if (component.type === "badge" || component.type === "callout") take(component.text);
     if (component.type === "field") {
       take(component.label);
       for (const option of component.options ?? []) take(option.label);
@@ -176,6 +178,8 @@ export function textProblems(
   return { errors, warnings };
 }
 
+const tone = () => z.enum(["neutral", "info", "success", "warning", "danger"]);
+
 const fieldComponent = z.object({
   type: z.literal("field"),
   document: z.string().min(1),
@@ -199,6 +203,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
       children: z.array(component).max(50),
     }),
     fieldComponent,
+    z.object({ type: z.literal("badge"), text, tone: tone().default("neutral") }),
+    z.object({ type: z.literal("callout"), text, tone: tone().default("info") }),
     z.object({
       // Rows of an array of a document: each row shows `item`, whose paths are inside the row.
       type: z.literal("list"),
@@ -229,6 +235,8 @@ export type Component =
       control: "text" | "toggle" | "select" | "number";
       options?: { value: string; label: Words }[] | undefined;
     }
+  | { type: "badge"; text: Words; tone: Tone }
+  | { type: "callout"; text: Words; tone: Tone }
   | {
       type: "list";
       document: string;

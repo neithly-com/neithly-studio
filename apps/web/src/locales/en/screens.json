@@ -17,5 +17,8 @@
   "field": {
     "saveFailed": "The change could not be saved.",
     "loadFailed": "This value could not be read."
+  },
+  "list": {
+    "remove": "Remove"
   }
 }
