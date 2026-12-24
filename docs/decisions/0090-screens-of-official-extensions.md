@@ -1,0 +1,88 @@
+# 0090. Screens of official extensions, described as data
+
+Date: 24 December 2026. Status: accepted, being built (format, reading and signature first, display
+after the owner approves the mockups). Complements 0051 and 0076.
+
+## Context
+
+An extension can bring tables, routes, nodes and hooks (0051, 0076), but no screen of its own. The
+first real case is the permissions: four extensions (the base, the scope, the profiles, the named
+permissions) share one screen, where each one adds its tabs, columns and fields. Official extensions
+only for now, with a door left open to others that is not built.
+
+The console is one static SPA shared by every project and served from one origin, with the session
+of the person. Extension code runs only in the generated application, never in the tool.
+
+## Decision
+
+- **A screen is data, not code.** An extension describes its screens in files found by suffix, as
+  its tables and routes are: `*.screen.ts`, `*.document.ts`, `*.slot.ts`. The console reads them
+  from the head of the branch plus its uncommitted changes, validates them with zod, and draws them
+  with a closed, versioned vocabulary of components (`ui@1`). No extension code runs in the console.
+  `engines.ui` and `permissions.screens` are added to the manifest.
+- **Slots.** The tool offers versioned slots (`ui.project-page@1`, `ui.element-tab@1`,
+  `ui.block-panel@1`, `ui.settings@1`) and an extension can open its own in a screen
+  (`tabs.tab@1`, `matrix.column@1`, `settings.section@1`, …). A contribution says `at:
+  "<extension>#<slot>@1"` and a `rank`; a slot is `multiple` or `single`. Depth is one level. A
+  version `@1` stays available one year after `@2`. A contribution is never ignored silently.
+- **Documents.** A `*.document.ts` declares a file, its zod schema and its default, stored in
+  `packages/<key>/data/*.json`. The project owns that folder: an update never overwrites or merges
+  it, a removal keeps it. A screen writes only the documents of its own extension, at a fixed path,
+  with limits on size and depth. No `secret` type exists in a document.
+- **The screen has no right of its own.** Each action is an API call under the session and the role
+  of the person. Level 1 reads declared project metadata and writes own documents. Level 2, for
+  official extensions only, may count rows of Dev (the simulation, last to build).
+- **"Official" is checked by the tool, never claimed by the extension.** A registry of official
+  extensions is signed with Ed25519 (private key kept offline by the owner, public key in the code of
+  the tool), with a sequence number that only increases and a date of validity. It holds the SHA-256
+  of each archive and of each screen file, and a revocation list. The instance recomputes the hash of
+  the files as they are in the changes on every read, and never trusts a flag in the repository. A
+  modified official screen is hidden, with an action to restore the official version. A contribution
+  shows only if both its author and its host are official. `EXTENSION_SCREENS=official` (default) is
+  the single switch that would open the door to others.
+- **A stale registry** shows "not rechecked" and grants no new right; it never grants more.
+- **Adding an extension commits nothing**: it writes its files in the changes of the branch the
+  developer chooses (0020, 0025). The screen exists as soon as the files do and goes with them.
+- **The tool writes the code of an access condition** (`@ForUser({ when: [...] })`); an extension
+  declares only a type of condition, its value, and its evaluator in the application. A route that
+  cites a condition of a removed extension refuses everyone.
+- **The MCP and the assistant** get tools derived from the same documents and screens. They add no
+  power: what the MCP can do today (0050) stays. The tool computes the badges (MCP, MCP read-only,
+  assistant); an author cannot claim one. What stays forbidden to an AI: giving a role or changing
+  Admin, reading or writing secrets, touching Staging and Production.
+
+```mermaid
+flowchart LR
+  subgraph Project["Project repository (branch + uncommitted changes)"]
+    S["*.screen.ts / *.slot.ts / *.document.ts"]
+    D["packages/&lt;key&gt;/data/*.json"]
+  end
+  subgraph Tool["Neithly Studio"]
+    R["Reader: validate with zod"]
+    V{"Official? hash of the files<br/>vs the signed registry"}
+    C["Console draws ui@1 components"]
+    A["API: actions under the person's role"]
+  end
+  S --> R --> V
+  V -- yes --> C
+  V -- no / modified --> H["Hidden, restore offered"]
+  C -- own documents only --> A --> D
+```
+
+## Rejected
+
+- **Extension React code loaded in the console**: same origin and session as the tool, a supply-chain
+  risk, and a compiled package the project would have to hold.
+- **A page in a sandboxed frame**: the right door for others later (no `allow-same-origin`, a
+  message bridge on the same actions and rights), not built now. A separate origin does not suit
+  Cloudflare Access, which refuses ports.
+- **A hard-coded list of official repositories**: forgeable by a fork, and a change of the list is a
+  release of the tool.
+
+## Consequences
+
+- Official extensions can bring a screen without a release of the tool, and the tool never runs
+  their code. The cost is a vocabulary to keep stable (`ui@1`) and a registry to sign.
+- The real signing key is made and kept by the owner; tests and development use a test key.
+- The display in the console follows the mockups the owner approves
+  (`maquettes/ecrans-extensions/`); the simulation is built last.
