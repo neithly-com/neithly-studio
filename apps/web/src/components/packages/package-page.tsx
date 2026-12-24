@@ -16,6 +16,7 @@ import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layou
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
+import { PackageVersionDetail } from "#src/components/packages/version-detail";
 import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -330,11 +331,13 @@ export function PackagePage({
                     flaws:
                       entry.version === data.version ? (data.advisories?.length ?? 0) : undefined,
                     detail: (
-                      <p className="text-muted-foreground">
-                        {entry.publishedAt
-                          ? new Date(entry.publishedAt).toLocaleDateString(i18n.language)
-                          : t("page.unknown")}
-                      </p>
+                      <PackageVersionDetail
+                        projectId={projectId}
+                        name={choice.name}
+                        version={entry.version}
+                        installed={here === undefined ? undefined : versionOf(here.range)}
+                        repository={data.repository}
+                      />
                     ),
                   }))}
                   installed={here === undefined ? undefined : versionOf(here.range)}

@@ -48,6 +48,8 @@ const details = {
   fixedVersion: null as string | null,
 };
 let imports: string[] = [];
+/** The dependencies a version of the package asks for, when it is not those of `details`. */
+const dependenciesOf: Record<string, Record<string, string>> = {};
 
 mockApi(
   http.get(`*/projects/${PROJECT}/repository/files`, () =>
@@ -101,7 +103,14 @@ mockApi(
       ],
     });
   }),
-  http.get(`*/projects/${PROJECT}/packages/details`, () => HttpResponse.json(details)),
+  http.get(`*/projects/${PROJECT}/packages/details`, ({ request }) => {
+    const version = new URL(request.url).searchParams.get("version") ?? undefined;
+    return HttpResponse.json({
+      ...details,
+      ...(version ? { version } : {}),
+      dependencies: (version && dependenciesOf[version]) || details.dependencies,
+    });
+  }),
   http.post(`*/projects/${PROJECT}/repository/search`, () =>
     HttpResponse.json({
       branch: "main",
@@ -290,6 +299,32 @@ it("lists the versions of the package, and updates or goes back from the list", 
   await expect.poll(() => sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ action: "update", name: "necord", version: "7.1.2" });
   details.versions = before;
+});
+
+it("opens a version to see what it changes in the dependencies, and where its notes are", async () => {
+  const before = details.versions;
+  details.versions = [
+    { version: "7.1.2", publishedAt: "2026-12-01T10:00:00.000Z" },
+    { version: "7.0.0", publishedAt: "2026-11-01T10:00:00.000Z" },
+  ];
+  dependenciesOf["7.0.0"] = { discord: "^1.0.0", old: "^2.0.0" };
+  dependenciesOf["7.1.2"] = { discord: "^1.2.0", fresh: "^3.0.0" };
+  details.repository = "https://github.com/necord/necord";
+  const screen = await render(
+    page([{ target: "apps/bot", dependencies: [dep("necord", "^7.0.0")] }]),
+  );
+  await screen.getByRole("tab", { name: "Versions" }).click();
+  await screen.getByRole("button", { name: "Détail de 7.1.2" }).click();
+  await expect.element(screen.getByText("ajoute fresh ^3.0.0")).toBeVisible();
+  await expect.element(screen.getByText("retire old (était ^2.0.0)")).toBeVisible();
+  await expect.element(screen.getByText("discord ^1.0.0 → ^1.2.0")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: /releases sur GitHub/ }))
+    .toHaveAttribute("href", "https://github.com/necord/necord/releases");
+  await expect.element(screen.getByText("Lance postinstall à l'installation.")).toBeVisible();
+  details.versions = before;
+  delete dependenciesOf["7.0.0"];
+  delete dependenciesOf["7.1.2"];
 });
 
 it("asks first for a version with a critical flaw, and only then adds it", async () => {
