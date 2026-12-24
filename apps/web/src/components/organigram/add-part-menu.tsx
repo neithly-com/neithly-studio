@@ -126,6 +126,54 @@ type Kind =
   | "return"
   | "fail";
 
+/** Where a kind of part runs: in a workflow, in a route of a controller, or both. */
+export type Context = "workflow" | "route";
+
+/**
+ * Each kind of part says where it works: one catalogue serves the workflows and the routes. What a
+ * route holds is written as a statement of its method; what needs the durable engine (a pause, a
+ * wait, an event, a lock, a group, a step of a function or a node, a failure of the workflow) or
+ * rewrites the parts it holds (a transaction would need its parts to use `tx`) is for workflows.
+ */
+export const CONTEXTS: Readonly<Record<Kind, readonly Context[]>> = {
+  read: ["workflow", "route"],
+  list: ["workflow", "route"],
+  count: ["workflow", "route"],
+  sum: ["workflow", "route"],
+  insert: ["workflow", "route"],
+  upsert: ["workflow", "route"],
+  update: ["workflow", "route"],
+  delete: ["workflow", "route"],
+  if: ["workflow", "route"],
+  for: ["workflow", "route"],
+  while: ["workflow", "route"],
+  switch: ["workflow", "route"],
+  try: ["workflow", "route"],
+  http: ["workflow", "route"],
+  code: ["workflow", "route"],
+  launch: ["workflow", "route"],
+  transaction: ["workflow"],
+  group: ["workflow"],
+  sleep: ["workflow"],
+  lock: ["workflow"],
+  emit: ["workflow"],
+  wait: ["workflow"],
+  call: ["workflow"],
+  node: ["workflow"],
+  return: ["workflow"],
+  fail: ["workflow"],
+};
+
+/** The kind of a part the menu adds: the key of the catalogue. */
+export function kindOf(part: NewPart): Kind {
+  if (part.kind !== "step") return part.kind as Kind;
+  return (part.does === "insert" && part.upsert ? "upsert" : part.does) as Kind;
+}
+
+/** Whether the part may be added where `context` runs. */
+export const worksIn = (part: NewPart, context: Context) =>
+  CONTEXTS[kindOf(part)].includes(context);
+
 /** The kinds that read or write a row of a table: the menu asks which. */
 const DATABASE: ReadonlySet<Kind> = new Set([
   "read",
@@ -824,7 +872,13 @@ export function AddPartMenu({
   const catalogue = useMemo(
     () =>
       CATALOGUE.flatMap(({ id: section, kinds }) => [
-        { label: t(`add.groups.${section}`), items: kinds.map(itemOf), byName: false },
+        {
+          label: t(`add.groups.${section}`),
+          // The workflows' menu reads the same rule as the routes': what is not for a workflow
+          // is not offered here.
+          items: kinds.filter((kind) => CONTEXTS[kind].includes("workflow")).map(itemOf),
+          byName: false,
+        },
         ...(section === "calls" && workflows.length > 0
           ? [{ label: t("add.groups.workflows"), items: workflows.map(launching), byName: true }]
           : []),

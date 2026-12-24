@@ -894,11 +894,42 @@ export class ClientsController {
     expect(renamed).toContain("return clients;");
     expect(edit({ kind: "rename", at: stepAt(BLOCK), name: "no way" })).toHaveProperty("refused");
   });
-  it("says what a route cannot hold yet instead of hiding it", () => {
-    const at = stepAt(BLOCK);
-    expect(edit({ kind: "no-row", at, fail: { status: 404, message: "none" } })).toEqual({
-      refused: expect.stringContaining("route"),
+  it("throws a 404 when a read finds no row, reads it back, and takes it off", () => {
+    const ONE = `import { Controller, Get, Inject, Param } from "@nestjs/common";
+import { eq } from "drizzle-orm";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get(":id")
+  async one(@Param("id") id: string) {
+    const [row] = await this.db.select().from(clientsTable).where(eq(clientsTable.id, id)).limit(1);
+    return row;
+  }
+}
+`;
+    const at = (text: string) =>
+      readFile(PATH, text).flows?.[0]?.outline.find((node) => node.kind === "step")?.at
+        .from as number;
+    const done = editWorkflow(PATH, ONE, {
+      kind: "no-row",
+      at: at(ONE),
+      fail: { status: 404, message: "Client not found" },
     });
+    const written = "changes" in done ? applyChanges(ONE, done.changes) : done.refused;
+    expect(written).toContain('throw new WorkflowError(404, "Client not found");');
+    expect(written).toContain('import { WorkflowError } from "@repo/workflow"');
+    // The chart reads it as a setting of the block, not as a block of its own.
+    const outline = readFile(PATH, written).flows?.[0]?.outline;
+    expect(outline?.map((node) => node.kind)).toEqual(["step", "return"]);
+    expect(outline?.[0]).toMatchObject({
+      database: { noRow: { status: 404, message: "Client not found" } },
+    });
+    const back = editWorkflow(PATH, written, { kind: "no-row", at: at(written), fail: undefined });
+    expect("changes" in back && applyChanges(written, back.changes)).not.toContain("WorkflowError");
   });
 });
 
@@ -955,5 +986,200 @@ describe("what names a table with secret columns in a route", () => {
     const body =
       "const rows = await this.db.select({ id: clientsTable.id }).from(clientsTable);\nreturn rows;";
     expect(uses(PATH, wrap(body), elements)).toEqual([]);
+  });
+});
+
+describe("the totals and the upsert of a route, written as a workflow's are", () => {
+  it("counts the rows of a table and answers with the count", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "last",
+      block: { does: "count", table: "clientsTable", columns: PLAIN },
+    }) as string;
+    expect(written).toContain(
+      "const [row] = await this.db.select({ count: count() }).from(clientsTable);",
+    );
+    expect(written).toContain("return row;");
+    expect(written).toContain('import { count } from "drizzle-orm"');
+  });
+
+  it("adds up a column, and refuses a secret one", () => {
+    const sum = (column: string) =>
+      editWorkflow(PATH, CONTROLLER, {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "last",
+        block: { does: "sum", table: "clientsTable", column, columns: COLS },
+      });
+    const done = sum("name");
+    expect("changes" in done && applyChanges(CONTROLLER, done.changes)).toContain(
+      "sum(clientsTable.name).mapWith(Number)",
+    );
+    expect(sum("passwordHash")).toHaveProperty("refused");
+  });
+
+  it("upserts the row of :id with only the accepted fields", () => {
+    const text = CONTROLLER.replace(
+      "@Get()\n  async list() {",
+      '@Put(":id")\n  async save(@Param("id") id: string, @Body() body: Record<string, unknown>) {',
+    ).replace("{ Controller, Get }", "{ Body, Controller, Get, Param, Put }");
+    const run = (route: string, source: string) =>
+      editWorkflow(PATH, source, {
+        kind: "route-block-add",
+        route,
+        place: "first",
+        block: { does: "upsert", table: "clientsTable", columns: COLS },
+      });
+    const result = run("PUT /clients/:id", text);
+    const code = "changes" in result ? applyChanges(text, result.changes) : result.refused;
+    expect(code).toContain("values({ id: id, ...{ name: body.name, email: body.email } })");
+    expect(code).toContain("set: { name: body.name, email: body.email }");
+    expect(code).not.toContain("passwordHash");
+    // Without :id no row could conflict: the block is refused.
+    expect(run("GET /clients", CONTROLLER)).toHaveProperty("refused");
+  });
+  it("refuses a secret column even when the caller forgot to say it is one", () => {
+    const elements: KnownElement[] = [
+      {
+        kind: "table",
+        path: "packages/db/src/tables/clients.table.ts",
+        declaredAs: "clientsTable",
+        columns: [
+          { name: "id" },
+          { name: "name" },
+          { name: "passwordHash", private: true as const },
+        ],
+      },
+    ];
+    const forgetful = [
+      { name: "id", primaryKey: true },
+      { name: "name" },
+      { name: "passwordHash" },
+    ];
+    const sum = editWorkflow(
+      PATH,
+      CONTROLLER,
+      {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "last",
+        block: { does: "sum", table: "clientsTable", column: "passwordHash", columns: forgetful },
+      },
+      elements,
+    );
+    expect(sum).toEqual({ refused: expect.stringContaining("secret column") });
+    const list = editWorkflow(
+      PATH,
+      CONTROLLER,
+      {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "last",
+        block: { does: "list", table: "clientsTable", columns: forgetful },
+      },
+      elements,
+    );
+    expect(list).toEqual({ refused: expect.stringContaining("secret column") });
+  });
+});
+
+describe("a call of an address and a block of code in a route", () => {
+  it("keeps the response of a call under its own name, and answers nothing of it", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "first",
+      block: { does: "http", method: "GET", url: "https://example.com/ping" },
+    }) as string;
+    expect(written).toContain(
+      'const response = await fetch("https://example.com/ping", { method: "GET" });',
+    );
+    expect(written).toContain("return [];");
+    expect(written).not.toContain("this.db");
+  });
+  it("refuses a method that is not one", () => {
+    expect(
+      editWorkflow(PATH, CONTROLLER, {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "first",
+        block: { does: "http", method: "get; evil()", url: "https://example.com" },
+      }),
+    ).toHaveProperty("refused");
+  });
+  it("writes a block of code as a statement of its own, which the chart draws", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "first",
+      block: { does: "code" },
+    }) as string;
+    expect(written).toContain("const result = null; // Write the code of this block here.");
+    expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({ kind: "code" });
+  });
+});
+
+describe("the check after a query, read as a setting of its block only when it is one", () => {
+  const route = (check: string) => `import { Controller, Get, Inject, Param } from "@nestjs/common";
+import { eq } from "drizzle-orm";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get(":id")
+  async one(@Param("id") id: string) {
+    const [row] = await this.db.select().from(clientsTable).where(eq(clientsTable.id, id)).limit(1);
+    ${check}
+    return row;
+  }
+}
+`;
+  const kinds = (text: string) => readFile(PATH, text).flows?.[0]?.outline.map((node) => node.kind);
+  it("keeps a node of its own for an if that does not check the row of the query", () => {
+    // Not a check of the row: it is not folded into the block of the query, whatever it is read as.
+    for (const check of [
+      "if (id === 'x') { throw new Error('no'); }",
+      "if (!other) { throw new WorkflowError(404, 'x'); }",
+    ]) {
+      const found = kinds(route(check));
+      expect(found).toHaveLength(3);
+      expect(found?.[0]).toBe("step");
+      expect(found?.[2]).toBe("return");
+    }
+  });
+  it("folds the check of the row into its block", () => {
+    expect(kinds(route("if (!row) { throw new WorkflowError(404, 'x'); }"))).toEqual([
+      "step",
+      "return",
+    ]);
+  });
+  it("gives no row setting that would write a bare returning on a table with secrets", () => {
+    const text = route("").replace(
+      "const [row] = await this.db.select().from(clientsTable).where(eq(clientsTable.id, id)).limit(1);",
+      "await this.db.update(clientsTable).set({ name: id }).where(eq(clientsTable.id, id));",
+    );
+    const elements: KnownElement[] = [
+      {
+        kind: "table",
+        path: "packages/db/src/tables/clients.table.ts",
+        declaredAs: "clientsTable",
+        columns: [
+          { name: "id" },
+          { name: "name" },
+          { name: "passwordHash", private: true as const },
+        ],
+      },
+    ];
+    const at = readFile(PATH, text).flows?.[0]?.outline[0]?.at.from as number;
+    const edit: Edit = { kind: "no-row", at, fail: { status: 404, message: "none" } };
+    expect(editWorkflow(PATH, text, edit, elements)).toEqual({
+      refused: expect.stringContaining("secret column"),
+    });
+    // Without secrets, the same edit is written.
+    expect(editWorkflow(PATH, text, edit, [])).toHaveProperty("changes");
   });
 });
