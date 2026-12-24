@@ -28,6 +28,8 @@ import {
   ExecutorClient,
   ExecutorError,
   type ExecutorWorkspace,
+  ifMissing,
+  textIfAny,
 } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -122,14 +124,15 @@ export class DevService {
       if (read === undefined) return apis;
       const there = await Promise.all(
         apis.map(async ({ slug }) => {
-          try {
-            const file = await this.executor.file(projectId, read, `apps/${slug}/package.json`);
-            const folder = readFolder(slug, file.content ?? "", this.extensions.read().kinds);
-            return "type" in folder && servesAdmin(folder);
-          } catch (error) {
-            if (error instanceof ExecutorError && error.problem === "not_found") return false;
-            throw error;
-          }
+          const manifest = await textIfAny(
+            this.executor,
+            projectId,
+            read,
+            `apps/${slug}/package.json`,
+          );
+          if (manifest === null) return false;
+          const folder = readFolder(slug, manifest, this.extensions.read().kinds);
+          return "type" in folder && servesAdmin(folder);
         }),
       );
       return apis.filter((_, at) => there[at]);
@@ -332,12 +335,8 @@ export class DevService {
     if (branch === undefined) return;
     const head = workspace.branches.find((known) => known.name === branch)?.head;
     if (head === undefined) return;
-    let running: string | null = null;
-    try {
-      running = (await this.executor.describeDev(projectId)).commit;
-    } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
-    }
+    const dev = await this.executor.describeDev(projectId).catch(ifMissing);
+    const running = dev?.commit ?? null;
     if (running !== head) await this.redeploy(projectId);
   }
 
@@ -349,10 +348,7 @@ export class DevService {
   async state(projectId: string, environmentId: string): Promise<DevState> {
     const environment = await devEnvironmentOf(this.db, projectId, environmentId);
     const [dev, workspace, jobs, applications] = await Promise.all([
-      this.executor.describeDev(projectId).catch((error: unknown) => {
-        if (error instanceof ExecutorError && error.statusCode === 404) return null;
-        throw error;
-      }),
+      this.executor.describeDev(projectId).catch((error: unknown) => ifMissing(error) ?? null),
       this.executor.describeWorkspace(projectId),
       this.executor.jobs(projectId, undefined, "dev"),
       apisOf(this.db, projectId),
@@ -398,11 +394,7 @@ export class DevService {
 
   /** Stops the Dev of a project, and removes its database: a Dev already gone is no error. */
   async remove(projectId: string) {
-    try {
-      await this.executor.deleteDev(projectId);
-    } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
-    }
+    await this.executor.deleteDev(projectId).catch(ifMissing);
   }
 
   /** A redeploy started in the background, after the change that asks for it went through. */

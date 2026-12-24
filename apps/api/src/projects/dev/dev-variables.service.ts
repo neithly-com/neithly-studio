@@ -10,7 +10,7 @@ import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { storedNames, storedVariables } from "#src/projects/dev/stored-variables";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { apisOf, devEnvironmentOf } from "#src/projects/project-rows";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, isMissing } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 
 /** The tool's own variables that the card shows: the others are its plumbing. */
@@ -105,7 +105,7 @@ export class DevVariablesService {
       }
       return { expected: expected.flat(), generated: this.generated(lock), workflows };
     } catch (error) {
-      if (error instanceof ExecutorError && error.statusCode === 404) {
+      if (isMissing(error)) {
         return { expected: [], generated: new Set<string>(), workflows: new Map<string, string>() };
       }
       throw error;
@@ -171,7 +171,7 @@ export class DevVariablesService {
         }
       }
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
+      if (!isMissing(error)) throw error;
     }
     return new Map(
       [...found].map(([name, reader]) => [

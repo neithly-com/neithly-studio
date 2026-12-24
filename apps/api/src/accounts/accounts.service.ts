@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, sessionsTable } from "@repo/db";
 import type { firstAccountSchema, signInSchema } from "@repo/schemas";
@@ -17,7 +15,7 @@ import {
 import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_DAYS } from "#src/accounts/session-cookie";
 import { MAX_FAILURES_OF_ALL, SignInLimit } from "#src/accounts/sign-in-limit";
-import { tokenHash } from "#src/accounts/token-hash";
+import { newToken, tokenHash } from "#src/accounts/token-hash";
 import { DB } from "#src/database";
 import { refuse } from "#src/refusals";
 
@@ -68,7 +66,7 @@ export class AccountsService {
       await this.log.note({ accountId, email: who.email, kind: "sign_in_refused", userAgent });
       throw refuse.forbidden("account_disabled", "This account is disabled: ask an admin");
     }
-    const token = randomBytes(32).toString("base64url");
+    const token = newToken();
     await this.db.insert(sessionsTable).values({
       id: sessionIdOf(token),
       accountId,

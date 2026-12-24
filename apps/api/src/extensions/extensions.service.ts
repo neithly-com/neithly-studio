@@ -36,7 +36,10 @@ import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
-import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
+import {
+  planDefaultOf,
+  ProjectExtensionsService,
+} from "#src/extensions/project-extensions.service";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { refuse } from "#src/refusals";
@@ -534,13 +537,13 @@ function planSettingsOfItem(extension: Extension): ExtensionItem["planSettings"]
   return Object.entries(extension.settings ?? {}).flatMap(
     ([name, setting]): ExtensionItem["planSettings"] =>
       setting.type === "boolean"
-        ? [{ name, options: [], default: setting.default ?? false, label: setting.label ?? null }]
+        ? [{ name, options: [], default: planDefaultOf(setting), label: setting.label ?? null }]
         : setting.type === "choice"
           ? [
               {
                 name,
                 options: setting.options,
-                default: setting.default ?? setting.options[0]!,
+                default: planDefaultOf(setting),
                 label: setting.label ?? null,
               },
             ]

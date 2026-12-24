@@ -56,7 +56,7 @@ import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
-import { ExecutorClient, isMissing } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
@@ -1051,13 +1051,18 @@ export class ProjectExtensionsService {
   }
 
   private async read(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.file(projectId, branch, path)).content ?? undefined;
-    } catch (error) {
-      if (isMissing(error)) return undefined;
-      throw error;
-    }
+    const file = await this.executor.file(projectId, branch, path).catch(ifMissing);
+    return file?.content ?? undefined;
   }
+}
+
+/** What a setting that picks a plan takes when nothing is given. */
+export function planDefaultOf(
+  setting: Extract<NonNullable<Extension["settings"]>[string], { type: "boolean" | "choice" }>,
+) {
+  return setting.type === "boolean"
+    ? (setting.default ?? false)
+    : (setting.default ?? setting.options[0]!);
 }
 
 /** The values of the settings that pick a plan: those given, else their defaults. */
@@ -1066,13 +1071,13 @@ export function planSettingsOf(extension: Extension, given: Record<string, boole
   for (const [name, setting] of Object.entries(extension.settings ?? {})) {
     if (setting.type === "boolean") {
       const value = given[name];
-      settings[name] = typeof value === "boolean" ? value : (setting.default ?? false);
+      settings[name] = typeof value === "boolean" ? value : planDefaultOf(setting);
     } else if (setting.type === "choice") {
       const value = given[name];
       settings[name] =
         typeof value === "string" && setting.options.includes(value)
           ? value
-          : (setting.default ?? setting.options[0]!);
+          : planDefaultOf(setting);
     }
   }
   return settings;

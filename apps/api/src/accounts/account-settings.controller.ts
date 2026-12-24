@@ -40,16 +40,16 @@ import { AccountSettingsService } from "#src/accounts/account-settings.service";
 import { AvatarsService } from "#src/accounts/avatars.service";
 import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf, clearedSessionCookie, sessionTokenOf } from "#src/accounts/session-cookie";
-import { ForReaders, NoKeys, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import {
+  ForReaders,
+  NoKeys,
+  type SignedInRequest,
+  signedInAccount,
+} from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
 
 /** A person reads their own log whole, as before: the newest hundred. */
 const OWN_LOG_PAGE = 100;
-
-function ownerOf(request: SignedInRequest) {
-  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
-  return request.account;
-}
 
 /**
  * What a person does to their own account (ADR 0061), whatever their role: it is theirs. None of
@@ -72,7 +72,7 @@ export class AccountSettingsController {
     @Body({ schema: profileSchema }) { name }: z.output<typeof profileSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.settings.rename(ownerOf(request), name, agentOf(request));
+    return this.settings.rename(signedInAccount(request), name, agentOf(request));
   }
 
   /** The other sessions are closed: someone else who had the account is out. */
@@ -88,7 +88,7 @@ export class AccountSettingsController {
     @Req() request: SignedInRequest,
   ) {
     await this.settings.changePassword(
-      ownerOf(request),
+      signedInAccount(request),
       sessionTokenOf(request),
       body,
       agentOf(request),
@@ -105,7 +105,7 @@ export class AccountSettingsController {
     @Body({ schema: changeEmailSchema }) body: z.output<typeof changeEmailSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.settings.changeEmail(ownerOf(request), body, agentOf(request));
+    return this.settings.changeEmail(signedInAccount(request), body, agentOf(request));
   }
 
   @Get("account/sessions")
@@ -114,7 +114,9 @@ export class AccountSettingsController {
   @SerializeOptions({ schema: sessionsSchema })
   @ApiOkResponse({ standardSchema: sessionsSchema.meta({ id: "OpenSessions" }) })
   async listOpenSessions(@Req() request: SignedInRequest) {
-    return { sessions: await this.settings.sessions(ownerOf(request), sessionTokenOf(request)) };
+    return {
+      sessions: await this.settings.sessions(signedInAccount(request), sessionTokenOf(request)),
+    };
   }
 
   /** Signs out every device, this one too. */
@@ -127,7 +129,7 @@ export class AccountSettingsController {
     @Req() request: SignedInRequest,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    await this.settings.closeAllSessions(ownerOf(request), agentOf(request));
+    await this.settings.closeAllSessions(signedInAccount(request), agentOf(request));
     response.setHeader("Set-Cookie", clearedSessionCookie(request));
   }
 
@@ -141,7 +143,9 @@ export class AccountSettingsController {
     @Param({ schema: sessionInfoParams }) { sessionId }: z.output<typeof sessionInfoParams>,
     @Req() request: SignedInRequest,
   ) {
-    if (!(await this.settings.closeSession(ownerOf(request), sessionId, agentOf(request)))) {
+    if (
+      !(await this.settings.closeSession(signedInAccount(request), sessionId, agentOf(request)))
+    ) {
       throw refuse.notFound("no_such_session", "No such session");
     }
   }
@@ -151,7 +155,7 @@ export class AccountSettingsController {
   @SerializeOptions({ schema: securityLogSchema })
   @ApiOkResponse({ standardSchema: securityLogSchema.meta({ id: "SecurityLog" }) })
   async readOwnSecurityLog(@Req() request: SignedInRequest) {
-    return this.log.read(ownerOf(request).id, {}, OWN_LOG_PAGE);
+    return this.log.read(signedInAccount(request).id, {}, OWN_LOG_PAGE);
   }
 
   @Delete("account")
@@ -165,7 +169,7 @@ export class AccountSettingsController {
     @Req() request: SignedInRequest,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    await this.settings.remove(ownerOf(request), body);
+    await this.settings.remove(signedInAccount(request), body);
     response.setHeader("Set-Cookie", clearedSessionCookie(request));
   }
 
@@ -178,7 +182,7 @@ export class AccountSettingsController {
     @Body({ schema: avatarSchema }) body: z.output<typeof avatarSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.avatars.set(ownerOf(request).id, body);
+    return this.avatars.set(signedInAccount(request).id, body);
   }
 
   @Delete("account/avatar")
@@ -187,7 +191,7 @@ export class AccountSettingsController {
   @SerializeOptions({ schema: accountSchema })
   @ApiOkResponse({ standardSchema: accountSchema })
   removeAvatar(@Req() request: SignedInRequest) {
-    return this.avatars.remove(ownerOf(request).id);
+    return this.avatars.remove(signedInAccount(request).id);
   }
 
   /** An image, to an `<img>`: whoever is signed in sees everyone's, as the people list does. */

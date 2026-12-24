@@ -53,6 +53,7 @@ import {
   type ExecutorResolution,
   type ExecutorToolCodeUpdate,
   type ExecutorWorkspace,
+  ifMissing,
 } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
 import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
@@ -940,13 +941,8 @@ export class RepositoryService {
 
   /** Whether a folder is on a branch. */
   private async has(projectId: string, branch: string, folder: string) {
-    try {
-      await this.executor.tree(projectId, branch, folder);
-      return true;
-    } catch (error) {
-      if (error instanceof ExecutorError && error.statusCode === 404) return false;
-      throw error;
-    }
+    const tree = await this.executor.tree(projectId, branch, folder).catch(ifMissing);
+    return tree !== undefined;
   }
 
   private startFirstMigration(projectId: string, branch: string, token: string | undefined) {
