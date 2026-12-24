@@ -709,6 +709,46 @@ describe("the extensions an extension may ask a service of (ADR 0091)", () => {
   });
 });
 
+describe("the removal message of an extension (ADR 0091)", () => {
+  const lockedRemoval = (extension: unknown, files: Record<string, string> = {}) => {
+    const { changes } = install(PROJECT, {
+      extension: extensionSchema.parse(extension),
+      extensionFile: (path) => EXTENSION_FILES[path] ?? files[path],
+    });
+    const lock = changes.find((change) => change.path === LOCK_FILE)!;
+    return Object.values(readLock(lock.content!).extensions)[0]!.removal;
+  };
+  const base = { ...basicAuth, manifest: 2 };
+
+  it("copies a direct text to the lock, the same in each language", () => {
+    expect(
+      lockedRemoval({ ...base, removal: { title: "Rights close", text: "Nothing opens." } }),
+    ).toEqual({
+      title: { en: "Rights close", fr: "Rights close" },
+      text: { en: "Nothing opens.", fr: "Nothing opens." },
+    });
+  });
+
+  it("reads a key in the language files of the extension, English where the console's language lacks it", () => {
+    expect(
+      lockedRemoval(
+        { ...base, removal: { title: { key: "removal.title" }, text: { en: "E", fr: "F" } } },
+        {
+          "locales/en.json": JSON.stringify({ removal: { title: "Rights close" } }),
+          "locales/fr.json": JSON.stringify({ other: "x" }),
+        },
+      ),
+    ).toEqual({
+      title: { en: "Rights close", fr: "Rights close" },
+      text: { en: "E", fr: "F" },
+    });
+  });
+
+  it("writes nothing when the extension says none", () => {
+    expect(lockedRemoval(base)).toBeUndefined();
+  });
+});
+
 describe("the runtime of the extensions in a project (ADR 0068)", () => {
   const SDK = "packages/extension-sdk";
   /** A project an older tool wrote the runtime of, with a file of its own formatting. */

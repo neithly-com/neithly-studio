@@ -358,6 +358,10 @@ export class ProjectExtensionsService {
       tables: result.tables,
       problems: result.problems,
       warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
+      notices: removes.flatMap((key) => {
+        const removal = lock.extensions[key]?.removal;
+        return removal ? [{ key, name: this.nameOf(key), ...removal }] : [];
+      }),
     };
   }
 

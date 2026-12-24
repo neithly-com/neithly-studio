@@ -638,6 +638,33 @@ describe("removing a module from a project", () => {
     ]);
   });
 
+  it("gives what an extension says of its removal, from the lock (ADR 0091)", async () => {
+    const project = await withHello();
+    const lock = readLock(project[LOCK_FILE]);
+    lock.extensions["alice--hello"]!.removal = {
+      title: { en: "Hello closes", fr: "Hello ferme" },
+      text: { en: "Nothing says hello.", fr: "Plus rien ne dit bonjour." },
+    };
+    project[LOCK_FILE] = `${JSON.stringify(lock, null, 2)}\n`;
+    const body = { branch: "main", deleteTables: false, withDependants: false };
+
+    const said = await service(project).extensions.previewRemoval("p", "alice--hello", body);
+    expect(said.notices).toEqual([
+      {
+        key: "alice--hello",
+        name: expect.any(String),
+        title: { en: "Hello closes", fr: "Hello ferme" },
+        text: { en: "Nothing says hello.", fr: "Plus rien ne dit bonjour." },
+      },
+    ]);
+    const silent = await service(await withHello()).extensions.previewRemoval(
+      "p",
+      "alice--hello",
+      body,
+    );
+    expect(silent.notices).toEqual([]);
+  });
+
   it("shows what goes, then commits it on a branch of its own", async () => {
     const { extensions, commits, branches } = service(await withHello());
     const preview = await extensions.previewRemoval("p", "alice--hello", {

@@ -1348,6 +1348,14 @@ describe("adding a module to a project", () => {
           removes: ["basic-auth"],
           problems: [],
           warnings: [],
+          notices: [
+            {
+              key: "basic-auth",
+              name: "Basic Auth",
+              title: { en: "Sign-ins stop", fr: "Les connexions s'arrêtent" },
+              text: { en: "Nobody can sign in.", fr: "Plus personne ne peut se connecter." },
+            },
+          ],
         });
       }),
       http.post("*/projects/:projectId/extensions/:id/removal", async ({ request }) => {
@@ -1366,6 +1374,9 @@ describe("adding a module to a project", () => {
     const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique ?" });
     await expect.element(dialog.getByText(/Ses tables restent, avec leurs lignes/)).toBeVisible();
     await expect.element(dialog.getByText(/2 fichiers partent/)).toBeVisible();
+    // What the extension says of its own removal, in the language of the console.
+    await expect.element(dialog.getByText("Les connexions s'arrêtent")).toBeVisible();
+    await expect.element(dialog.getByText("Plus personne ne peut se connecter.")).toBeVisible();
 
     await dialog
       .getByRole("checkbox", { name: "Supprimer aussi ses tables et leurs lignes" })

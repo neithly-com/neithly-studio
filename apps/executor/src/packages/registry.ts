@@ -19,6 +19,8 @@ type Fetch = (
 const MAX_BYTES = 8 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 
+export type PopularHit = SearchHit & { weeklyDownloads: number | null };
+
 export type SearchHit = {
   name: string;
   version: string;
@@ -229,6 +231,30 @@ export class Registry {
           version: found.version,
           description: typeof found.description === "string" ? found.description : null,
           publishedAt: typeof found.date === "string" ? found.date : null,
+        },
+      ];
+    });
+  }
+
+  /**
+   * The packages of a framework in the order npm gives its own popularity score (the search of the
+   * registry weighted for popularity alone), with the downloads of the last week it reports. npm has
+   * no list of the most popular packages as a whole, only one per keyword. The keyword is a name of
+   * a framework, never anything of a project.
+   */
+  async popular(framework: string): Promise<PopularHit[]> {
+    const body = (await this.json(
+      `${this.base.replace(/\/+$/, "")}/-/v1/search?text=${encodeURIComponent(`keywords:${framework}`)}&popularity=1.0&quality=0&maintenance=0&size=20`,
+    )) as { objects?: { package?: Record<string, unknown>; downloads?: { weekly?: unknown } }[] };
+    return (body.objects ?? []).flatMap(({ package: found, downloads }) => {
+      if (!found || typeof found.name !== "string" || typeof found.version !== "string") return [];
+      return [
+        {
+          name: found.name,
+          version: found.version,
+          description: typeof found.description === "string" ? found.description : null,
+          publishedAt: typeof found.date === "string" ? found.date : null,
+          weeklyDownloads: typeof downloads?.weekly === "number" ? downloads.weekly : null,
         },
       ];
     });

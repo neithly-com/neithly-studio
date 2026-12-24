@@ -27,6 +27,17 @@ const text = z.union([
   z.strictObject({ key: z.string().max(100).regex(KEY) }),
   z.record(z.string().regex(/^[a-z]{2}$/), words),
 ]);
+/**
+ * The message an extension says when it is removed (ADR 0091): words as above, longer, since it
+ * says what closes or stops working. Read once at install, into the lock.
+ */
+const longWords = z.union([
+  z.string().min(1).max(600),
+  z.strictObject({ key: z.string().max(100).regex(KEY) }),
+  z.record(z.string().regex(/^[a-z]{2}$/), z.string().min(1).max(600)),
+]);
+export const removalMessageSchema = z.strictObject({ title: text, text: longWords });
+
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type ColumnComponent = {
   type: "column";

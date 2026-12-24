@@ -1086,6 +1086,8 @@
       "hint": "Put the column back, or retire version {{version}} once no run uses it.",
       "detail": "Column removed from {{table}}."
     },
+    "columnGoneRuns": "Under way on this version: {{runs}}.",
+    "columnGoneNone": "No run is under way on version {{version}}: you can retire it.",
     "insertTwice": {
       "title": "A stop just after “{{step}}” would add the row twice.",
       "body": "On restart, the step runs again.",

@@ -24,7 +24,7 @@ import {
   type startLockfileSchema,
   type startMigrationsSchema,
 } from "@repo/schemas";
-import { newlyAllowed } from "@repo/schemas/builds";
+import { scriptRuleRefusal } from "@repo/schemas/builds";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -1002,14 +1002,14 @@ export class DraftsService {
   ) {
     const row = rows.find((one) => one.path === "pnpm-workspace.yaml");
     if (admin || row === undefined || row.content === null || row.encoding !== "utf-8") return;
-    const allowed = newlyAllowed(
+    const reason = scriptRuleRefusal(
       await this.textOnBranch(projectId, branch, "pnpm-workspace.yaml"),
       row.content,
     );
-    if (allowed.length > 0) {
+    if (reason !== undefined) {
       throw refuse.forbidden(
         "admin_only",
-        `Only an admin allows the install script of a package (${allowed.join(", ")}): take it out of pnpm-workspace.yaml, or ask an admin`,
+        `Only an admin allows the install script of a package, and pnpm-workspace.yaml cannot be checked otherwise (${reason}): change it back, or ask an admin`,
       );
     }
   }

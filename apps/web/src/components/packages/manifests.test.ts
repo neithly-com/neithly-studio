@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  catalogOf,
   dependenciesOf,
   importersOf,
+  lockOf,
   manifestsOf,
+  resolveDependency,
   targetOf,
   versionOf,
 } from "#src/components/packages/manifests";
@@ -77,5 +80,81 @@ describe("the manifests of a monorepo (docs/test-plan: npm packages)", () => {
     expect(
       importersOf([at("apps/bot/src/g.ts", 'import x from "@a/b.c";')], "@a/b.c", "."),
     ).toHaveLength(1);
+  });
+});
+
+const LOCK = `lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:packages/tsconfig
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.2
+
+  apps/api:
+    dependencies:
+      '@nestjs/common':
+        specifier: catalog:'
+        version: 12.0.1(reflect-metadata@0.2.2)
+      pino:
+        specifier: ^9.5.0
+        version: 9.5.3
+
+packages:
+
+  pino@9.5.3:
+    resolution: {integrity: x}
+`;
+
+describe("the versions a project really stands on (docs/test-plan: npm packages)", () => {
+  it("reads the catalog of the workspace, names quoted or not", () => {
+    expect(
+      catalogOf(
+        "packages:\n  - apps/*\ncatalog:\n  '@types/node': ^26.6.6  # node\n  zod: 4.0.0\ncatalogs:\n  legacy:\n    zod: 3.0.0\n",
+      ),
+    ).toEqual(
+      new Map([
+        ["@types/node", "^26.6.6"],
+        ["zod", "4.0.0"],
+      ]),
+    );
+  });
+
+  it("reads what the lockfile resolved for each importer, without peer suffixes or links", () => {
+    const lock = lockOf(LOCK);
+    expect(lock.get(".\0typescript")).toBe("6.0.2");
+    expect(lock.get("apps/api\0@nestjs/common")).toBe("12.0.1");
+    expect(lock.get("apps/api\0pino")).toBe("9.5.3");
+    expect(lock.has(".\0@repo/tsconfig")).toBe(false);
+    expect(lock.has("pino")).toBe(false);
+  });
+
+  it("shows the locked version, and says what was asked and where", () => {
+    const lock = lockOf(LOCK);
+    const catalog = new Map([["typescript", "^6.0.0"]]);
+    const workspace = new Map([["@repo/tsconfig", "0.0.0"]]);
+    const of = (name: string, range: string, file: string) =>
+      resolveDependency({ name, range, dev: false }, file, catalog, workspace, lock);
+    expect(of("typescript", "catalog:", "package.json")).toEqual({
+      version: "6.0.2",
+      origin: { kind: "catalog", range: "^6.0.0", file: "package.json", locked: true },
+    });
+    expect(of("pino", "^9.5.0", "apps/api/package.json")).toEqual({
+      version: "9.5.3",
+      origin: { kind: "manifest", range: "^9.5.0", file: "apps/api/package.json", locked: true },
+    });
+    expect(of("@repo/tsconfig", "workspace:*", "package.json").version).toBe("0.0.0");
+    // A package added and not yet in the lockfile: the range's own version, said not to be locked.
+    expect(of("zod", "^4.1.0", "package.json")).toEqual({
+      version: "4.1.0",
+      origin: { kind: "manifest", range: "^4.1.0", file: "package.json", locked: false },
+    });
+    // A catalog the console does not read: the range as it is, not a guess.
+    expect(of("left-pad", "catalog:", "package.json").origin.kind).toBe("unknown");
   });
 });

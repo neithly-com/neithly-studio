@@ -46,6 +46,13 @@ const lockedRelations = {
     )
     .optional(),
   integrates: z.array(z.object({ extension: z.string(), range: z.string().optional() })).optional(),
+  /**
+   * What it says on its removal, read once at install in each language of the console (its
+   * `locales/` files are not kept): the console shows its own language, else English.
+   */
+  removal: z
+    .object({ title: z.record(z.string(), z.string()), text: z.record(z.string(), z.string()) })
+    .optional(),
 };
 
 const lockedExtension = z.object({
@@ -127,6 +134,7 @@ export function readLock(text: string | undefined): Lock {
 /** Whether an extension of the lock says how it knows others, or was brought by one (ADR 0091). */
 export const hasRelations = (locked: LockedExtension) =>
   locked.reason === "dependency" ||
+  locked.removal !== undefined ||
   [locked.provides, locked.requires, locked.conflicts, locked.integrates].some(
     (list) => (list ?? []).length > 0,
   );
