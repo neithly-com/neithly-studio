@@ -63,15 +63,25 @@ ext4, in a container of the image's Node:
   without it (checked).
 - **Existing projects, going back.** `node_modules` and `.pnpm-store` are caches of the lockfile. A
   project moves to the store at its next install; its old store goes after a first install from the
-  shared one, and its `node_modules` is replaced (a task of #1688). Going back is `SHARED_PACKAGES=off`
+  shared one, and its `node_modules` is replaced (#1690). Going back is `SHARED_PACKAGES=off`
   and a reinstall; the shared store is then only disk space.
 - **Backup.** The links are relative to the project and absolute to the store: a folder of a
   project copied alone is broken (tested), a restored `/data` holds. The packages are rebuilt from the
   lockfiles, so the backup of the volume leaves out the store, the views and every `node_modules`
   (done in #1691: the updater filters the tar stream of Docker's archive call, which cannot exclude).
-- **Cleanup.** `pnpm store prune` removes nothing of `links/` for projects that are gone (tested):
-  the executor reads the lockfiles of the live branches and removes the folders none of them
-  reaches (a task of #1688).
+- **Cleanup** (done in #1690). `pnpm store prune` removes nothing of `links/` for projects that are
+  gone (tested), so once a day, after the inactive branches are swept, the executor reads what the
+  projects hold: the links of their `node_modules`, then the links between the packages of the
+  store. It removes the folders of `links/` nobody reaches and that are older than a day (a fill
+  may have made one that no project linked yet), then the files only the store held (link count 1:
+  the folders of `links/` hold the other names of the same files). This differs from the first plan,
+  which read the lockfiles: the folder of a package is named by a hash that pnpm computes, not
+  by anything a lockfile says. The index is left alone: a package it lists whose files are gone is
+  fetched again by the next fill (tried with pnpm 12.16). Installs run together; the cleaning waits
+  for them and holds the next ones back, so that it never removes what a fill has just reused.
+- **Existing projects** (done in #1690). A project with a `node_modules` made by its own store is
+  switched by the next install through the store: pnpm replaces the folder with no question (tried).
+  After that install, the project's `.pnpm-store` is removed.
 
 ## Open risks
 

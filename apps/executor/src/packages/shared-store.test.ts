@@ -176,4 +176,29 @@ describe("the files a project hands to the user of the store", () => {
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.every((command) => command.account === account)).toBe(true);
   });
+
+  it("cleans only when no install runs, and holds the next installs while it does", async () => {
+    const store = new SharedStore(join(root, "store-lock"), "http://registry.test", host);
+    await store.prepare();
+    const order: string[] = [];
+    let release: () => void = () => undefined;
+    const running = store.installing(async () => {
+      order.push("install 1 starts");
+      await new Promise<void>((resolve) => (release = resolve));
+      order.push("install 1 ends");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const cleaning = store.clean([], 0).then(() => order.push("cleaned"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const next = store.installing(async () => void order.push("install 2"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(order).toEqual(["install 1 starts"]);
+    release();
+    await Promise.all([running, cleaning, next]);
+    expect(order).toEqual(["install 1 starts", "install 1 ends", "cleaned", "install 2"]);
+    // One cleaning at a time.
+    const first = store.clean([], 0);
+    expect(await store.clean([], 0)).toBeUndefined();
+    await first;
+  });
 });

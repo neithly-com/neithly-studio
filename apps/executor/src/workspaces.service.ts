@@ -565,8 +565,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.sweepInactive().catch((error: Error) =>
         this.logger.warn(`The inactive branches were not swept: ${error.message}`),
       );
-    void sweep();
-    this.sweeper = setInterval(() => void sweep(), 24 * 60 * 60_000);
+    const clean = () =>
+      this.cleanSharedStore().catch((error: Error) =>
+        this.logger.warn(`The shared packages were not cleaned: ${error.message}`),
+      );
+    const sweepAndClean = () => sweep().then(clean);
+    void sweepAndClean();
+    this.sweeper = setInterval(() => void sweepAndClean(), 24 * 60 * 60_000);
     this.sweeper.unref();
   }
 
@@ -622,6 +627,28 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.logger.log(`Dependencies of ${removed.length} inactive branches removed`);
     }
     return { removed };
+  }
+
+  /**
+   * Removes from the shared store the packages no project holds any more, after the branches
+   * nobody uses are swept (their node_modules were what kept them). A day of grace keeps what a
+   * fill made and no project linked yet.
+   */
+  async cleanSharedStore() {
+    const store = this.sharedStore;
+    if (!store) return;
+    const homes: string[] = [];
+    for (const entry of await readdir(this.root).catch(() => [] as string[])) {
+      try {
+        homes.push(this.home(entry));
+      } catch {
+        // Not a project folder (the store, the Dev folders): nothing to read.
+      }
+    }
+    const done = await store.clean(homes, 24 * 60 * 60_000);
+    if (done && done.packages > 0) {
+      this.logger.log(`${done.packages} packages of the shared store removed, ${done.kept} kept`);
+    }
   }
 
   /** Removes from the store of a project the packages no folder of it holds any more. */
@@ -1160,16 +1187,25 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const signal = this.abortSignal(projectId);
       const home = this.home(projectId);
       const account = await this.isolation.account(projectId, home);
-      if (!(await store.fill(folder, { account }, signal))) return undefined;
-      const view = await store.view(home, account);
-      const linked = await this.pnpm(
-        projectId,
-        folder,
-        ["install", ...options, ...SharedStore.linkOptions(view)],
-        {},
-        live,
-      );
-      return linked.exitCode === 0 ? linked : undefined;
+      return await store.installing(async () => {
+        if (!(await store.fill(folder, { account }, signal))) return undefined;
+        const view = await store.view(home, account);
+        const linked = await this.pnpm(
+          projectId,
+          folder,
+          ["install", ...options, ...SharedStore.linkOptions(view)],
+          {},
+          live,
+        );
+        if (linked.exitCode !== 0) return undefined;
+        // What the project's own store held is a cache of what the shared one has now: a branch
+        // still on it keeps its node_modules (hard links), and only a later install without the
+        // shared store would fetch again.
+        await this.isolation
+          .remove([join(home, ".pnpm-store")], home, account)
+          .catch(() => undefined);
+        return linked;
+      });
     } catch (error) {
       this.logger.warn(
         `The shared packages were not used for ${projectId}: ${error instanceof Error ? error.message : String(error)}`,
