@@ -4,7 +4,6 @@ import {
   type IndexedTable,
   type IndexedWorkflow,
   type NewPart,
-  type OutlineNode,
   type PartPlace,
   type RouteBlock,
   type BlockPlace,
@@ -151,21 +150,4 @@ export function RoutePartMenu({
       }}
     />
   );
-}
-
-/** The block a node of a route is, when the editor can change it: a query of one table. */
-export function blockOfNode(node: OutlineNode): DatabaseBlock | undefined {
-  if (node.kind !== "step" || !node.database) return undefined;
-  const { operation, table, order } = node.database;
-  if (
-    operation !== "list" &&
-    operation !== "read" &&
-    operation !== "insert" &&
-    operation !== "update" &&
-    operation !== "delete"
-  ) {
-    return undefined;
-  }
-  const column = order && /\.(\w+)\)?$/.exec(order.code)?.[1];
-  return { does: operation, table: table.local, ...(column ? { orderBy: column } : {}) };
 }

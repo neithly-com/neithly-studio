@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ControllerEdit } from "./edit-controller";
 import { applyChanges, type Edit, editWorkflow, readFile } from "./index";
+import type { KnownElement } from "./resolve";
 
 // What the editor writes in a controller: the documentation of a route, what it reads, its
 // removal, a new route. Each write leaves a file the reader reads again as the same routes.
@@ -843,12 +844,34 @@ export class ClientsController {
     const result = editWorkflow(PATH, BLOCK, change);
     return "refused" in result ? { refused: result.refused } : applyChanges(BLOCK, result.changes);
   };
-  it("changes the limit, the condition and the order where they are written", () => {
+  it("changes the limit and the kept columns where they are written", () => {
     const at = stepAt(BLOCK);
-    const limited = edit({ kind: "limit", at, limit: 10 } as Edit) as string;
-    expect(limited).toContain(".limit(10)");
+    expect(edit({ kind: "limit", at, limit: 10 } as Edit)).toContain(".limit(10)");
     const kept = edit({ kind: "kept", at, columns: ["id", "name"] } as Edit);
-    expect(kept).toContain("select({");
+    expect(kept).toMatch(/select\(\{\s+id: clientsTable\.id,\s+name: clientsTable\.name,\s+\}\)/);
+  });
+  it("never lets an edit of the query read or write a secret column of its table", () => {
+    const elements: KnownElement[] = [
+      {
+        kind: "table",
+        path: "packages/db/src/tables/clients.table.ts",
+        declaredAs: "clientsTable",
+        columns: [
+          { name: "id" },
+          { name: "name" },
+          { name: "passwordHash", private: true as const },
+        ],
+      },
+    ];
+    const at = stepAt(BLOCK);
+    const run = (change: Edit) => editWorkflow(PATH, BLOCK, change, elements);
+    // Reading the secret column, or going back to every column, is refused.
+    expect(run({ kind: "kept", at, columns: ["id", "passwordHash"] } as Edit)).toEqual({
+      refused: expect.stringContaining("secret column"),
+    });
+    // What does not add a use of it is not.
+    expect(run({ kind: "limit", at, limit: 10 } as Edit)).toHaveProperty("changes");
+    expect(run({ kind: "kept", at, columns: ["id", "name"] } as Edit)).toHaveProperty("changes");
   });
   it("renames the variable a query keeps its rows in, with what reads it", () => {
     const renamed = edit({ kind: "rename", at: stepAt(BLOCK), name: "clients" }) as string;
@@ -858,7 +881,9 @@ export class ClientsController {
   });
   it("says what a route cannot hold yet instead of hiding it", () => {
     const at = stepAt(BLOCK);
-    expect(edit({ kind: "no-row", at, throws: true } as unknown as Edit)).toHaveProperty("refused");
+    expect(edit({ kind: "no-row", at, fail: { status: 404, message: "none" } })).toEqual({
+      refused: expect.stringContaining("route"),
+    });
   });
 });
 

@@ -20,6 +20,7 @@ import { editValue } from "./edit-values";
 import { editWorkflowSetting } from "./edit-workflow";
 import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
+import { checkSecrets } from "./route-secrets";
 import { CONTROLLER_FILE, routeWorkflowsIn } from "./routes";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
@@ -654,7 +655,10 @@ export function editWorkflow(
     make(writer, edit);
     writePasses(writer);
     const made = guarded(text, writer.changes, writer.source);
-    if ("refused" in made || !CHANGES_STEPS.has(edit.kind)) return made;
+    if ("refused" in made) return made;
+    if (CONTROLLER_FILE.test(path))
+      checkSecrets(path, text, applyChanges(text, made.changes), elements);
+    if (!CHANGES_STEPS.has(edit.kind)) return made;
     const own = writer.changes.length;
     try {
       syncDeclared(writer, applyChanges(text, made.changes), elements);

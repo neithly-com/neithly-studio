@@ -141,7 +141,7 @@ export function FlowCharts({
   /** What the values of a block can refer to, as the drawer of a workflow knows it. */
   values?: React.ComponentProps<typeof StepDrawer>["values"];
   /** The tables as the add menu of the workflows knows them. */
-  known?: React.ComponentProps<typeof RoutePartMenu>["known"];
+  known: React.ComponentProps<typeof RoutePartMenu>["known"];
 }) {
   const { t } = useTranslation("editor");
   const [shown, setShown] = useState<"steps" | "documentation">("steps");
@@ -387,7 +387,7 @@ export function FlowCharts({
           route={{ name: flow.name, at: flow.at.from }}
           place={adding.place}
           tables={tables ?? []}
-          known={known ?? []}
+          known={known}
           workflows={workflows ?? []}
           onAdd={onEdit}
         />

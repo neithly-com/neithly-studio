@@ -677,6 +677,7 @@
     "publicSecret": "This table holds secret columns: a public route on it is refused. Its secret columns are never read nor written by the route either way.",
     "noReadable": "Every column of this table is secret: a route has nothing to give back.",
     "noColumn": "The table has no column named {{name}}.",
+    "secretUsed": "A route never reads nor writes a secret column: the table of this block holds one.",
     "orderSecret": "The column {{name}} is secret: a list is not put in its order.",
     "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."
   }
