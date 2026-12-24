@@ -6,8 +6,6 @@ import type { Problem } from "./types";
 
 /** Where an installed Permissions keeps its rules: the folder of the extension, by its key (ADR 0051). */
 export const PERMISSIONS_PATH = "packages/neithly-com--permissions/data/permissions.json";
-/** And Scope its own: its presence says that the rules are narrowed. */
-export const SCOPE_PATH = "packages/neithly-com--scope/data/scope.json";
 
 export interface RoleAsked {
   /** The controller file, and the route as the page of the console names it. */

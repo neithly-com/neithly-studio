@@ -2,14 +2,9 @@ import { callerless } from "./caller-checks";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
-import {
-  PERMISSIONS_PATH,
-  SCOPE_PATH,
-  permissionsProblems,
-  type RoleAsked,
-} from "./permissions-problems";
+import { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
 import { placeOf, withoutExtension } from "./places";
-import { readFile } from "./read-file";
+import { EXTENSIONS_FILE, readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
 import { rolesOf, ROLES_PATH } from "./roles";
 import { routeRolesOf } from "./route-access";
@@ -64,10 +59,20 @@ export function indexProject(files: { path: string; text: string }[]): ProjectIn
       file: rules.text,
       asked,
       codeRoles,
-      scopeInstalled: files.some((file) => file.path === SCOPE_PATH),
+      scopeInstalled: scopeInstalledIn(files),
     }),
   );
   return index;
+}
+
+/**
+ * Whether Scope is installed, from the list of the extensions the tool wrote for each application
+ * (`src/extensions.ts`): the lock is the truth, not a file of Scope. Undefined when no list was read.
+ */
+function scopeInstalledIn(files: { path: string; text: string }[]): boolean | undefined {
+  const lists = files.filter((file) => EXTENSIONS_FILE.test(file.path));
+  if (lists.length === 0) return undefined;
+  return lists.some((file) => file.text.includes('slug: "neithly-com--scope"'));
 }
 
 /** What the decorator of a workflow says it does, against what its code does. */

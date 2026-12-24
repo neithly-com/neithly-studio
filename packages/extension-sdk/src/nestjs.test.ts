@@ -521,6 +521,13 @@ describe("the routes of an extension in a NestJS app", () => {
 
     const bare = (await app([demo()])).get<Gives>(EXTENSION_USERS);
     expect(await bare.setRoleOf("ada", "Manager")).toBe(false);
+
+    // A roles provider with no way to give one: refused, never "done" with the column nobody reads.
+    const readOnly = defineProvider({ kind: "roles", name: "ro", roleOf: () => null });
+    const stuck = (await app([demo({ providers: [tokens, readOnly] })])).get<Gives>(
+      EXTENSION_USERS,
+    );
+    await expect(stuck.setRoleOf("ada", "Manager")).rejects.toThrow(/cannot be given from here/);
   });
 });
 

@@ -73,6 +73,11 @@ export class AdminPeopleController {
       .from(authUsersTable)
       .where(eq(authUsersTable.id, id));
     if (!known) throw new NotFoundException("No such person");
+    // Blocking comes first when both change: the core and the table cannot be written in one
+    // transaction, and a person blocked with the old role is the half that closes.
+    if (blocked !== undefined && role !== undefined) {
+      await this.db.update(authUsersTable).set({ blocked }).where(eq(authUsersTable.id, id));
+    }
     // With the Permissions core, the roles are its own (ADR 0092): the column is no longer read.
     let viaCore = false;
     if (role !== undefined) {

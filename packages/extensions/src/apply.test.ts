@@ -1055,6 +1055,22 @@ describe("the install of Permissions and of Scope", () => {
     ]);
   });
 
+  it("does not adopt again on an update: the file the project holds is kept", () => {
+    const project = {
+      ...PROJECT,
+      "packages/db/src/roles.ts": `export const ROLES = ["Shop Manager"] as const;\n`,
+      [RULES]: SHIPPED,
+    };
+    const first = installWith(core, project, { "data/permissions.json": SHIPPED });
+    const lock = first.changes.find((change) => change.path === LOCK_FILE)?.content;
+    const updated = installWith(
+      core,
+      { ...project, ...(lock ? { [LOCK_FILE]: lock } : {}) },
+      { "data/permissions.json": SHIPPED },
+    );
+    expect(updated.changes.find((change) => change.path === RULES)).toBeUndefined();
+  });
+
   it("writes the file as shipped when the project had no role", () => {
     const result = installWith(core, PROJECT, { "data/permissions.json": SHIPPED });
     expect(result.changes.find((change) => change.path === RULES)?.content).toBe(SHIPPED);
@@ -1065,6 +1081,11 @@ describe("the install of Permissions and of Scope", () => {
     const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
     const marked = result.changes.find((change) => change.path === RULES)?.content;
     expect(JSON.parse(marked ?? "{}").scoped).toBe(true);
+  });
+
+  it("says so when Scope is installed and Permissions is not", () => {
+    const result = installWith(scope, PROJECT, { "data/permissions.json": "{}\n" });
+    expect(result.warnings.join("\n")).toContain("Permissions is not installed");
   });
 
   it("says so when the rules cannot be read, and does not touch them", () => {

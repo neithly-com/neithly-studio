@@ -30,8 +30,6 @@ export type InstalledExtension = {
   settings: Settings;
   /** The variables it declares, read from the environment of the process. */
   env?: readonly string[];
-  /** The extensions it declares in `requires` or `integrates`, by folder key: the ones it may `use`. */
-  uses?: readonly string[];
   routes?: readonly ExtensionRoute[];
   providers?: readonly ExtensionProvider[];
   /** Its nodes of the visual editor, by the name of their file (`hash-password`). */
@@ -197,7 +195,11 @@ export function contextOf(
       );
     }
     // Declared and installed, yet not lent (it failed to build): never read as "not installed".
-    if (lent[other] === undefined) throw new Error(`The service of ${other} is not available`);
+    if (lent[other] === undefined) {
+      throw new Error(
+        `The service of ${other} is not available: it lends none, or it failed to build (see the log)`,
+      );
+    }
     return lent[other];
   };
   return { env, settings: extension.settings, services, use, caller: callerOfRun() };
@@ -350,7 +352,11 @@ export async function setRoleOf(
 ): Promise<boolean> {
   for (const extension of extensions) {
     for (const provider of extension.providers ?? []) {
-      if (provider.kind !== "roles" || !provider.setRole) continue;
+      if (provider.kind !== "roles") continue;
+      // A roles provider that cannot give a role: the column the application would write is not
+      // read once a core answers, so writing it would say "done" and change nothing.
+      if (!provider.setRole)
+        throw new Error(`The roles of ${extension.slug} cannot be given from here`);
       await provider.setRole(userId, role, contextOf(extension, services, environment));
       return true;
     }

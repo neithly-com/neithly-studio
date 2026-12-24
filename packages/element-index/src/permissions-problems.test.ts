@@ -90,4 +90,22 @@ export class OrdersController {
     // Nothing is said when the project is not read for Scope at all.
     expect(permissionsProblems({ file: marked, asked: [] }).map((each) => each.code)).toEqual([]);
   });
+
+  it("reads that Scope is installed from the list the tool wrote, not from a file of Scope", async () => {
+    const { indexProject } = await import("./project");
+    const rules = {
+      path: "packages/neithly-com--permissions/data/permissions.json",
+      text: FILE,
+    };
+    const list = (slugs: string[]) => ({
+      path: "apps/api/src/extensions.ts",
+      text: slugs.map((slug) => `  {\n    slug: "${slug}",\n  },`).join("\n"),
+    });
+    const codes = (files: { path: string; text: string }[]) =>
+      indexProject(files).problems.map((each) => each.code);
+    expect(codes([rules, list(["neithly-com--scope"])])).toContain("scope-unmarked");
+    expect(codes([rules, list(["neithly-com--permissions"])])).not.toContain("scope-unmarked");
+    // No list read: nothing is said about Scope.
+    expect(codes([rules])).not.toContain("scope-unmarked");
+  });
 });

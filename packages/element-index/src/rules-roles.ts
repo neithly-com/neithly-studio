@@ -36,7 +36,15 @@ export function withRulesRoles(
   const roles = [...file.roles];
   const taken = new Set(roles.map((role) => role.id));
   for (const name of names) {
-    if (roles.some((role) => role.name.toLocaleLowerCase() === name.toLocaleLowerCase())) continue;
+    if (
+      roles.some(
+        (role) =>
+          typeof role.name === "string" &&
+          role.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      )
+    ) {
+      continue;
+    }
     let id = slugOf(name);
     for (let n = 2; taken.has(id) || id === "r_"; n += 1) id = `${slugOf(name)}_${n}`;
     taken.add(id);

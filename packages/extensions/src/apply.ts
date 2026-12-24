@@ -457,6 +457,11 @@ export function planInstall(input: InstallInput): InstallResult {
   }
   // Scope narrows the rights of Permissions: the rules file says so, so that its removal closes them.
   const rules = changes.get(PERMISSIONS_FILE);
+  if (extension.id === SCOPE_ID && rules === undefined) {
+    warnings.push(
+      `Permissions is not installed: Scope has no rules to mark, and narrows nothing until it is`,
+    );
+  }
   if (extension.id === SCOPE_ID && rules !== undefined) {
     const marked = markScoped(rules);
     if (marked === undefined) {
