@@ -64,7 +64,9 @@ a source that is not the registry.
   commit: one that takes `pnpm-workspace.yaml` is accepted from anyone but an admin only when the
   blocks that decide on install scripts cannot allow one, as plain booleans in plain maps; a new
   allowance, an anchor, an alias, a merge key, another shape, or a file that cannot be read is
-  refused. No account is no admin.
+  refused. No account is no admin. This holds for what is done in the tool (the packages screen, the
+  API, the MCP, a commit of the console): a push from an external Git is not checked, and a
+  developer already runs code of their own under the project's system user.
 - **Known flaws and licences.** The preview shows the advisories of the chosen version and its
   licence. Like npm, a critical flaw does not block: the console asks a confirmation and offers the
   fixed version first. A strong-copyleft licence (GPL, AGPL) or none is flagged. A name close to a
