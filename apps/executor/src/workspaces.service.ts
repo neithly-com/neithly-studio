@@ -41,6 +41,7 @@ import {
   OLD_LOCK_FILE,
   readLock,
 } from "@repo/extensions/apply";
+import { withoutDecisions } from "@repo/schemas/builds";
 
 import { baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
@@ -92,6 +93,7 @@ import {
   packagesChange,
   pnpmArguments,
   scriptDecisions,
+  staleDecisions,
 } from "#src/packages/package-changes";
 import { Registry } from "#src/packages/registry";
 import {
@@ -1332,7 +1334,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   ) {
     const registry = this.env.NPM_REGISTRY;
     const changed = await this.pnpm(projectId, work, pnpmArguments(change, registry), {}, live);
-    if (changed.exitCode !== 0 || change.action === "remove") return changed;
+    if (changed.exitCode !== 0) return changed;
+    if (change.action === "remove") {
+      await this.dropStaleDecisions(projectId, work);
+      return changed;
+    }
     const home = this.home(projectId);
     const account = await this.isolation.account(projectId, home);
     await this.isolation.readable(work, home, account);
@@ -1354,6 +1360,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     );
     if (decided === undefined) return changed;
     return { exitCode: decided.exitCode, output: tail(`${changed.output}\n${decided.output}`) };
+  }
+
+  /**
+   * Takes out of `pnpm-workspace.yaml` the decisions on packages the lockfile no longer holds,
+   * after a removal: the file names only what the project installs. Left as it is when it is not
+   * a plain file or not YAML that can be read, and when the lockfile is out of git.
+   */
+  private async dropStaleDecisions(projectId: string, work: string) {
+    const path = join(work, "pnpm-workspace.yaml");
+    try {
+      if (!(await lstat(path)).isFile()) return;
+      const [lockfile, workspace] = await Promise.all([
+        readText(join(work, LOCKFILE), "utf8"),
+        readText(path, "utf8"),
+      ]);
+      const next = withoutDecisions(workspace, staleDecisions(workspace, lockfile));
+      if (next === undefined) return;
+      await writeFile(path, next, "utf8");
+      const home = this.home(projectId);
+      await this.isolation.readable(work, home, await this.isolation.account(projectId, home));
+    } catch {
+      // No workspace file or no lockfile: nothing to tidy, and the removal itself worked.
+    }
   }
 
   /**

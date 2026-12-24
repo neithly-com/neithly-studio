@@ -9,6 +9,7 @@ import {
   packagesChange,
   pnpmArguments,
   scriptDecisions,
+  staleDecisions,
 } from "#src/packages/package-changes";
 
 const base = {
@@ -173,5 +174,19 @@ describe("the packages a project blocks", () => {
     ]);
     // Allowed already: nothing to decide again.
     expect(scriptDecisions(["gripe"], new Set(["gripe"]), ["gripe"], new Set())).toEqual([]);
+  });
+});
+
+describe("the decisions a removal leaves behind", () => {
+  const lockfile = "packages:\n\n  socle@1.0.0:\n    resolution: {integrity: x}\n";
+
+  it("names the decided packages that the lockfile no longer holds", () => {
+    const workspace =
+      "permissions:\n  socle:\n    build: false\n  gripe:\n    build: true\nallowBuilds:\n  sharp: false\n";
+    expect([...staleDecisions(workspace, lockfile)].sort()).toEqual(["gripe", "sharp"]);
+  });
+
+  it("does not take the everything-allowed switch for a package", () => {
+    expect([...staleDecisions("dangerouslyAllowAllBuilds: true\n", lockfile)]).toEqual([]);
   });
 });

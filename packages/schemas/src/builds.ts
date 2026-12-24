@@ -147,3 +147,26 @@ function guarded(text: string): { allowed: Set<string>; text: string } | string 
   }
   return { allowed, text: JSON.stringify(kept) };
 }
+
+/**
+ * The text without the decisions on the named packages, in the two blocks pnpm writes
+ * (`permissions` and `allowBuilds`); a block left empty goes too. undefined when nothing changes,
+ * or when the file is not YAML that can be read: it is then left as it is, never rewritten blind.
+ */
+export function withoutDecisions(workspace: string, names: Set<string>): string | undefined {
+  const document = parseDocument(workspace, { merge: false, uniqueKeys: false });
+  if (document.errors.length > 0 || !isMap(document.contents)) return undefined;
+  let changed = false;
+  for (const key of ["permissions", "allowBuilds"]) {
+    const block = document.get(key, true);
+    if (!isMap(block)) continue;
+    const before = block.items.length;
+    block.items = block.items.filter(
+      (entry) => !(isScalar(entry.key) && names.has(String(entry.key.value))),
+    );
+    if (block.items.length === before) continue;
+    changed = true;
+    if (block.items.length === 0) document.delete(key);
+  }
+  return changed ? document.toString() : undefined;
+}

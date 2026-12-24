@@ -98,7 +98,7 @@ a source that is not the registry.
   refuses it, and giving up a package draft again runs the work out again.
 - **Allowing a script later.** A package blocked by an earlier change may be allowed by an admin
   from its page, with the same checkbox, applied to the version in place. Only the packages the
-  admin names are decided again. `remove` leaves the `permissions` entry of the package.
+  admin names are decided again. A `remove` takes the entry of the package out of `pnpm-workspace.yaml` once the lockfile no longer holds it (`staleDecisions`).
 - **Later, not in this decision.** A pnpm store shared between projects, to save disk, once the
   isolation between the system users of the projects is designed.
 

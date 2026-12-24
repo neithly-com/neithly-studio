@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDecisions, scriptRuleRefusal } from "./builds";
+import { buildDecisions, scriptRuleRefusal, withoutDecisions } from "./builds";
 
 const forms: [string, string, [string, boolean][]][] = [
   ["a block", "permissions:\n  evil:\n    build: false\n", [["evil", false]]],
@@ -89,5 +89,33 @@ describe("the older spellings of an allowance", () => {
     expect(
       scriptRuleRefusal("onlyBuiltDependencies: [esbuild]\n", "onlyBuiltDependencies: [esbuild]\n"),
     ).toBeUndefined();
+  });
+});
+
+describe("dropping the decisions on the packages that are gone", () => {
+  it("removes the entry of the named package from the block pnpm wrote", () => {
+    const text =
+      "packages:\n  - apps/*\npermissions:\n  esbuild:\n    build: true\n  sharp:\n    build: false\n";
+    const next = withoutDecisions(text, new Set(["esbuild"]));
+    expect(next).toContain("sharp");
+    expect(next).not.toContain("esbuild");
+    expect(next).toContain("apps/*");
+  });
+
+  it("takes out a block that is left empty, in either spelling", () => {
+    expect(
+      withoutDecisions("permissions:\n  esbuild:\n    build: false\n", new Set(["esbuild"])),
+    ).toBe("{}\n");
+    expect(
+      withoutDecisions("allowBuilds:\n  esbuild: false\nname: x\n", new Set(["esbuild"])),
+    ).toBe("name: x\n");
+  });
+
+  it("leaves the text alone when nothing is named or the file cannot be read", () => {
+    expect(
+      withoutDecisions("permissions:\n  sharp:\n    build: false\n", new Set(["esbuild"])),
+    ).toBeUndefined();
+    expect(withoutDecisions("a: [", new Set(["esbuild"]))).toBeUndefined();
+    expect(withoutDecisions("- a\n- b\n", new Set(["esbuild"]))).toBeUndefined();
   });
 });
