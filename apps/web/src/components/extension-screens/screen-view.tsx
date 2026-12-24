@@ -1,33 +1,18 @@
-import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  getListDraftsQueryKey,
-  getReadExtensionScreensQueryKey,
-  writeExtensionDocument,
-} from "#src/api/generated/api";
-import { readShown } from "#src/components/new-element";
+  DocumentField,
+  useExtensionDocument,
+  type Where,
+} from "#src/components/extension-screens/document-field";
+import { TableView } from "#src/components/extension-screens/screen-table";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
-import { Switch } from "#src/components/ui/switch";
-import { dataPath, filling, readAt, type ScreenOf, writeAt } from "#src/lib/extension-screens";
+import { filling, readAt } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
-
-/** What a screen draws it with: the extension it belongs to, and where its data is read and written. */
-interface Where {
-  projectId: string;
-  branch: string;
-  extension: string;
-  /** The texts of the extension whose screen is drawn. */
-  messages: Messages;
-  screens: readonly ScreenOf[];
-}
 
 /**
  * Draws the body of a screen with the closed vocabulary `ui@1` (ADR 0090). Nothing an extension
@@ -87,6 +72,11 @@ function Part({
       );
     case "field":
       return <DocumentField component={component} where={where} />;
+    case "table":
+      return <TableView component={component} where={where} />;
+    case "column":
+      // A column is drawn by the table whose slot it fills, nowhere else.
+      return null;
     case "badge":
       return (
         <span className={cn("w-fit rounded-md border px-1.5 text-xs", TONES[component.tone])}>
@@ -212,129 +202,6 @@ function ListView({ component, where }: { component: ListComponent; where: Where
         >
           {sayIn(i18n.language, component.add.label, where.messages)}
         </Button>
-      )}
-    </div>
-  );
-}
-
-type FieldComponent = Extract<ExtensionScreenComponent, { type: "field" }>;
-
-/** The file name of a document, as a screen names it: one plain `.json` file in `data/`. */
-const DOCUMENT_FILE = /^[a-z0-9][a-z0-9-]*\.json$/;
-
-/**
- * A document of the extension, read as the editor shows the file (its draft, else the branch) and
- * written back as a draft of the branch, never as a commit. It reaches only
- * `packages/<extension>/data/`, whichever file a screen names.
- */
-function useExtensionDocument(where: Where, file: string) {
-  const client = useQueryClient();
-  const [failed, setFailed] = useState(false);
-  const path = DOCUMENT_FILE.test(file) ? dataPath(where.extension, file) : undefined;
-  const key = ["extension-document", where.projectId, where.branch, path];
-  const document = useQuery({
-    queryKey: key,
-    enabled: path !== undefined,
-    queryFn: async () => {
-      const shown = await readShown(where.projectId, where.branch, path ?? "");
-      return shown
-        ? { shown, value: JSON.parse(shown.text) as unknown }
-        : { shown: null, value: {} };
-    },
-  });
-
-  async function save(at: string, value: unknown) {
-    if (!document.data) return;
-    setFailed(false);
-    try {
-      // The tool makes the path from the extension and the file, and refuses a screen it hides.
-      await writeExtensionDocument(where.projectId, {
-        branch: where.branch,
-        extension: where.extension,
-        file,
-        value: writeAt(document.data.value, at, value) as never,
-      });
-      await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({
-          queryKey: getListDraftsQueryKey(where.projectId, { branch: where.branch }),
-        }),
-        client.invalidateQueries({
-          queryKey: getReadExtensionScreensQueryKey(where.projectId, { branch: where.branch }),
-        }),
-      ]);
-    } catch {
-      setFailed(true);
-    }
-  }
-  return { available: path !== undefined, document, save, failed };
-}
-
-function DocumentField({ component, where }: { component: FieldComponent; where: Where }) {
-  const { t, i18n } = useTranslation("screens");
-  // A reader sees the value, and cannot change it (ADR 0066).
-  const canWrite = useCanWrite();
-  const label = sayIn(i18n.language, component.label, where.messages);
-  const {
-    available,
-    document,
-    save: saveAt,
-    failed,
-  } = useExtensionDocument(where, component.document);
-  if (!available) return null;
-  const current = document.data ? readAt(document.data.value, component.path) : undefined;
-  const save = (value: unknown) => saveAt(component.path, value);
-
-  const id = `field-${where.extension}-${component.document}-${component.path}`;
-  return (
-    <div className="flex items-center justify-between gap-6">
-      <label htmlFor={id} className="text-sm">
-        {label}
-      </label>
-      {document.isError ? (
-        <span role="alert" className="text-xs text-status-failed">
-          {t("field.loadFailed")}
-        </span>
-      ) : component.control === "toggle" ? (
-        <Switch
-          id={id}
-          checked={current === true}
-          disabled={!document.data || !canWrite}
-          onCheckedChange={(checked) => void save(checked)}
-        />
-      ) : component.control === "select" ? (
-        <Select
-          id={id}
-          className="w-48"
-          disabled={!document.data || !canWrite}
-          value={typeof current === "string" ? current : ""}
-          onChange={(event) => void save(event.target.value)}
-        >
-          {(component.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {sayIn(i18n.language, option.label, where.messages)}
-            </option>
-          ))}
-        </Select>
-      ) : (
-        <Input
-          id={id}
-          className="w-48"
-          type={component.control === "number" ? "number" : "text"}
-          disabled={!document.data || !canWrite}
-          defaultValue={typeof current === "string" || typeof current === "number" ? current : ""}
-          key={String(current)}
-          onBlur={(event) =>
-            void save(
-              component.control === "number" ? Number(event.target.value) : event.target.value,
-            )
-          }
-        />
-      )}
-      {failed && (
-        <span role="alert" className="text-xs text-status-failed">
-          {t("field.saveFailed")}
-        </span>
       )}
     </div>
   );

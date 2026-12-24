@@ -97,6 +97,84 @@ const screens = {
         ],
       },
     },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "matrix",
+        title: "Rights",
+        at: "ui.project-page@1",
+        rank: 70,
+        body: [
+          {
+            type: "table",
+            rows: { tool: "tables" },
+            rowTitle: "Table",
+            columns: [
+              {
+                type: "column",
+                each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                cells: ["read", "create", "update", "delete"].map((action, at) => ({
+                  type: "field",
+                  document: "rights.json",
+                  path: `rules.{row}.{column}.${action}`,
+                  label: action[0]!.toUpperCase() + action.slice(1),
+                  control: "choice",
+                  icon: ["eye", "plus", "pencil", "trash"][at],
+                  options: [
+                    { value: "none", label: "No rule", state: "none" },
+                    {
+                      value: "denied",
+                      label: "Refused",
+                      state: "denied",
+                      hint: "Refused by the role",
+                    },
+                    { value: "all", label: "Everyone", tone: "success", mark: "dot" },
+                    { value: "group", label: "Group", tone: "warning", mark: "triangle" },
+                    { value: "own", label: "Their own", tone: "info", mark: "square" },
+                  ],
+                })),
+              },
+              { type: "slot", at: "hello#matrix.column@1", mode: "multiple" },
+            ],
+            legend: [{ text: "Dotted: no rule." }],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello-profiles",
+      screen: {
+        ui: 1,
+        id: "profile-columns",
+        title: "Profile columns",
+        at: "hello#matrix.column@1",
+        rank: 50,
+        body: [
+          {
+            type: "column",
+            each: {
+              document: "rights.json",
+              path: "profiles",
+              key: "id",
+              title: "name",
+              badge: "kind",
+            },
+            cells: [
+              {
+                type: "field",
+                document: "rights.json",
+                path: "rules.{row}.{column}.read",
+                label: "Read",
+                control: "choice",
+                icon: "eye",
+                options: [{ value: "none", label: "No rule", state: "none" }],
+              },
+            ],
+          },
+        ],
+      },
+    },
   ],
   hidden: [],
   problems: [],
@@ -199,6 +277,47 @@ describe("the screens of extensions", () => {
       profiles: [{ name: "Driver" }, { name: "New" }],
     });
     await page.screenshot({ path: "./.shots/extension-list.png" });
+  });
+
+  it("draws a grid of icons: rows from the tables, columns from a document and from another extension", async () => {
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      profiles: [{ id: "seller", name: "Seller", kind: "profile" }],
+      rules: { clients: { manager: { read: "group", delete: "denied" } } },
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: ["orders", "clients"].map((name) => ({
+            kind: "table",
+            path: `packages/db/src/tables/${name}.table.ts`,
+            at: { line: 1, column: 1 },
+            declaredAs: name,
+            name,
+            columns: [],
+          })),
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
+    await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
+    // The column of another extension, with its badge.
+    await expect.element(screen.getByText("Seller", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("profile", { exact: true })).toBeVisible();
+    // A value of the document: the group scope on `clients`, read by its icon.
+    await expect.element(screen.getByRole("button", { name: "Read: Group" }).first()).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Delete: Refused" })).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-table.png" });
+    // Choosing another option writes that one cell, in the document of the extension.
+    await screen.getByRole("button", { name: "Read: Group" }).click();
+    await screen.getByRole("menuitem", { name: "Their own" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).rules.clients.manager.read).toBe("own");
   });
 
   it("shows a reader the value and does not let them change it", async () => {

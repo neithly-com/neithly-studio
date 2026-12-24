@@ -250,3 +250,72 @@ describe("a list of rows of a document", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("a grid and a choice", () => {
+  const cell = {
+    type: "field",
+    document: "rights.json",
+    path: "rules.{row}.{column}.read",
+    label: { key: "read" },
+    control: "choice",
+    icon: "eye",
+    options: [
+      { value: "none", label: { key: "none" }, state: "none" },
+      {
+        value: "all",
+        label: { key: "all" },
+        tone: "success",
+        mark: "dot",
+        hint: { key: "all.hint" },
+      },
+    ],
+  };
+  const grid = {
+    ...valid,
+    body: [
+      {
+        type: "table",
+        rows: { tool: "tables" },
+        columns: [
+          {
+            type: "column",
+            each: { document: "r.json", path: "roles", key: "id", title: "name" },
+            cells: [cell],
+          },
+          { type: "slot", at: "permissions#matrix.column@1" },
+        ],
+      },
+    ],
+  };
+
+  it("reads rows from the tool, columns from a document and from a slot, and cells that choose", () => {
+    const { screens, problems } = readScreens({ "p.screen.json": JSON.stringify(grid) });
+    expect(problems).toEqual([]);
+    expect(screens[0]?.body[0]).toMatchObject({ type: "table" });
+  });
+
+  it("refuses a table with no column, an icon outside the set and a mark outside the set", () => {
+    const none = { ...grid, body: [{ ...grid.body[0], columns: [] }] };
+    expect(readScreens({ "p.screen.json": JSON.stringify(none) }).problems.length).toBeGreaterThan(
+      0,
+    );
+    const icon = {
+      ...grid,
+      body: [
+        {
+          ...grid.body[0],
+          columns: [{ ...grid.body[0]!.columns[0], cells: [{ ...cell, icon: "skull" }] }],
+        },
+      ],
+    };
+    expect(readScreens({ "p.screen.json": JSON.stringify(icon) }).problems.length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("asks for every key of the grid, its options and their hints", () => {
+    const files = { "p.screen.json": JSON.stringify(grid), "locales/en.json": "{}" };
+    const said = screenProblems(files).join("\\n");
+    for (const key of ["read", "none", "all", "all.hint"]) expect(said).toContain(`"${key}"`);
+  });
+});

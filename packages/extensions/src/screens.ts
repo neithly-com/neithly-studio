@@ -28,6 +28,16 @@ const text = z.union([
   z.record(z.string().regex(/^[a-z]{2}$/), words),
 ]);
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
+export type ColumnComponent = {
+  type: "column";
+  key?: string | undefined;
+  each?:
+    | { document: string; path: string; key: string; title: string; badge?: string | undefined }
+    | undefined;
+  title?: Words | undefined;
+  badge?: Words | undefined;
+  cells: z.infer<typeof fieldComponent>[];
+};
 export type Words = string | { key: string } | Record<string, string>;
 
 /** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
@@ -135,7 +145,8 @@ function flatten(
 }
 
 function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
-  const take = (said: Words) => {
+  const take = (said: Words | undefined) => {
+    if (said === undefined) return;
     const key = keyOf(said);
     if (key !== undefined) found.add(key);
   };
@@ -145,12 +156,29 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     if (component.type === "badge" || component.type === "callout") take(component.text);
     if (component.type === "field") {
       take(component.label);
-      for (const option of component.options ?? []) take(option.label);
+      for (const option of component.options ?? []) {
+        take(option.label);
+        take(option.hint);
+      }
     }
     if (component.type === "stack") keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
       if (component.add) take(component.add.label);
+    }
+    if (component.type === "column") {
+      take(component.title);
+      take(component.badge);
+      keysOf(component.cells, title, found);
+    }
+    if (component.type === "table") {
+      take(component.rowTitle);
+      for (const each of component.legend ?? []) take(each.text);
+      keysOf(
+        component.columns.filter((one): one is ColumnComponent => one.type === "column"),
+        title,
+        found,
+      );
     }
   }
   return found;
@@ -180,16 +208,51 @@ export function textProblems(
 
 const tone = () => z.enum(["neutral", "info", "success", "warning", "danger"]);
 
+/** The icons a field of control `choice` may wear: a closed set, drawn by the console. */
+export const FIELD_ICONS = ["eye", "plus", "pencil", "trash", "check", "circle"] as const;
+
+const option = z.object({
+  value: z.string(),
+  label: text,
+  /** How the icon of a `choice` looks when this option is the value. */
+  tone: tone().optional(),
+  hint: text.optional(),
+  /** A corner mark on the icon of a `choice`: the scope of a right, say. */
+  mark: z.enum(["dot", "triangle", "square"]).optional(),
+  /** `none`: dotted, nothing said; `denied`: struck through in red. */
+  state: z.enum(["none", "denied"]).optional(),
+});
+
 const fieldComponent = z.object({
   type: z.literal("field"),
   document: z.string().min(1),
   path: z.string().min(1).max(200),
   label: text,
-  control: z.enum(["text", "toggle", "select", "number"]),
-  options: z
-    .array(z.object({ value: z.string(), label: text }))
-    .max(100)
+  control: z.enum(["text", "toggle", "select", "number", "choice"]),
+  icon: z.enum(FIELD_ICONS).optional(),
+  options: z.array(option).max(100).optional(),
+});
+
+const column = z.object({
+  type: z.literal("column"),
+  /** One column named here, or one per element of an array of a document (`each`). */
+  key: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
     .optional(),
+  each: z
+    .object({
+      document: z.string().min(1),
+      path: z.string().min(1).max(200),
+      key: z.string().min(1).max(100),
+      title: z.string().min(1).max(100),
+      badge: z.string().min(1).max(100).optional(),
+    })
+    .optional(),
+  title: text.optional(),
+  badge: text.optional(),
+  /** Fields of one cell, whose paths hold `{row}` and `{column}` for the keys of the cell. */
+  cells: z.array(fieldComponent).min(1).max(8),
 });
 
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */
@@ -203,6 +266,38 @@ const component: z.ZodType<Component> = z.lazy(() =>
       children: z.array(component).max(50),
     }),
     fieldComponent,
+    column,
+    z.object({
+      // Rows and columns of a grid of fields, one cell per row and column.
+      type: z.literal("table"),
+      rows: z.union([
+        z.object({ tool: z.literal("tables") }),
+        z.object({
+          document: z.string().min(1),
+          path: z.string().min(1).max(200),
+          key: z.string().min(1).max(100),
+          title: z.string().min(1).max(100),
+        }),
+      ]),
+      rowTitle: text.optional(),
+      columns: z
+        .array(
+          z.union([
+            column,
+            z.object({
+              type: z.literal("slot"),
+              at: z.string().regex(SLOT),
+              mode: z.enum(["multiple", "single"]).default("multiple"),
+            }),
+          ]),
+        )
+        .min(1)
+        .max(50),
+      legend: z
+        .array(z.object({ text, tone: tone().optional() }))
+        .max(10)
+        .optional(),
+    }),
     z.object({ type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ type: z.literal("callout"), text, tone: tone().default("info") }),
     z.object({
@@ -232,8 +327,17 @@ export type Component =
       document: string;
       path: string;
       label: Words;
-      control: "text" | "toggle" | "select" | "number";
-      options?: { value: string; label: Words }[] | undefined;
+      control: "text" | "toggle" | "select" | "number" | "choice";
+      icon?: (typeof FIELD_ICONS)[number] | undefined;
+      options?: z.infer<typeof option>[] | undefined;
+    }
+  | ColumnComponent
+  | {
+      type: "table";
+      rows: { tool: "tables" } | { document: string; path: string; key: string; title: string };
+      rowTitle?: Words | undefined;
+      columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
+      legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
     }
   | { type: "badge"; text: Words; tone: Tone }
   | { type: "callout"; text: Words; tone: Tone }
