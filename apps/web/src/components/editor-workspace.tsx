@@ -552,8 +552,9 @@ export function EditorWorkspace({
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
             // Two badges of their own beside that of the activity push the breadcrumb out of
-            // a narrow bar: they then keep their icon, their name still said.
-            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
+            // a narrow bar: they then keep their icon, their name still said. Three or more do
+            // so up to a wider screen, in French above all.
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only max-[110rem]:[&:has(>button:not([data-activity])~button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
             <ProblemsMenu
               projectId={project.id}
