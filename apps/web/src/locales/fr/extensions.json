@@ -201,7 +201,15 @@
     "excludesRead": "J'ai lu la raison, ajouter quand même",
     "excludesBlocked": "Celle-ci ne se passe pas : rien n'est ajouté.",
     "adapts": "{{extension}} s'adapte à {{to}}.",
-    "setCount_many": "{{count}} extensions sont ajoutées."
+    "setCount_many": "{{count}} extensions sont ajoutées.",
+    "setFollows": "{{name}} {{version}} · mise à jour pour continuer avec {{by}}",
+    "changesWhatIsExpected": "Cette version change ce que {{names}} attend : elles sont mises à jour ensemble, dans un seul jeu de brouillons.",
+    "confirmMany_one": "Ajouter {{count}} extension en brouillons",
+    "confirmMany_many": "Ajouter {{count}} extensions en brouillons",
+    "confirmMany_other": "Ajouter {{count}} extensions en brouillons",
+    "confirmUpdateMany_one": "Mettre à jour {{count}} extension en brouillons",
+    "confirmUpdateMany_many": "Mettre à jour {{count}} extensions en brouillons",
+    "confirmUpdateMany_other": "Mettre à jour {{count}} extensions en brouillons"
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -311,12 +319,25 @@
       "brings": "Ce qu'elle apporte",
       "versions": "Versions",
       "uses": "Applications",
-      "source": "Source"
+      "source": "Source",
+      "dependencies": "Dépendances"
     },
     "noDocs": "La marketplace ne la liste pas, elle n'a donc pas de documentation ici : ouvrez son dépôt depuis l'onglet Source.",
     "bringsKind": "Un type d'application pour « Nouvelle application ».",
     "bringsModule": "Un module : du code qu'elle ajoute aux applications d'un projet.",
     "installedVersion": "Version installée :",
     "backToList": "Retour aux extensions"
+  },
+  "dependencies": {
+    "why": "Pourquoi est-elle là ?",
+    "because": "Demandée par {{names}}. La retirer demande de les retirer aussi.",
+    "chosen": "Ajoutée par vous.",
+    "neededBy": "Demandée par",
+    "gives": "Elle offre",
+    "needs": "Elle demande",
+    "conflicts": "Ne va pas avec",
+    "integrates": "S'adapte à",
+    "integratesHint": "Jamais exigé : elle fonctionne sans elles, et s'adapte quand elles sont là.",
+    "none": "Rien."
   }
 }

@@ -484,7 +484,15 @@ function Choices({
           {t("common:actions.cancel")}
         </Dialog.Close>
         <Button type="submit" disabled={!ready || busy}>
-          {busy ? t("add.adding") : shown?.installed ? t("add.confirmUpdate") : t("add.confirm")}
+          {busy
+            ? t("add.adding")
+            : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
+              ? t(shown.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
+                  count: shown.set.filter((step) => step.action !== "keep").length,
+                })
+              : shown?.installed
+                ? t("add.confirmUpdate")
+                : t("add.confirm")}
         </Button>
       </div>
     </form>

@@ -191,7 +191,21 @@ const market: Marketplace = {
       latest: "1.2.0",
       offered: "1.1.0",
       installed: null,
-      versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { tag: "v1.3.0" })],
+      versions: [
+        listedVersion("1.2.0"),
+        listedVersion("1.1.0", {
+          tag: "v1.3.0",
+          provides: ["auth.user@1", "auth.password@1"],
+          requires: [{ extension: "neithly-com/permissions", range: "^1.0.0" }],
+          conflicts: [
+            {
+              extension: "acme-corp/auth-express",
+              reason: { en: "Same table of users.", fr: "Même table d'utilisateurs." },
+            },
+          ],
+          integrates: [{ extension: "neithly-com/mailer" }],
+        }),
+      ],
     },
     {
       id: "neithly-com/fastapi",
@@ -360,6 +374,18 @@ describe("the page of an extension", () => {
         .querySelector("div[aria-hidden]")!.className;
     expect(band("Go")).toBe(band("FastAPI"));
     expect(band("Django")).toBe(band("FastAPI"));
+  });
+
+  it("lists what an extension gives, needs, excludes and adapts to on its Dependencies tab", async () => {
+    const screen = await renderApp(
+      "/extensions/neithly-com--basic-auth?view=discover&tab=dependencies",
+    );
+
+    await expect.element(screen.getByText("auth.user@1")).toBeVisible();
+    await expect.element(screen.getByText("neithly-com/permissions ^1.0.0")).toBeVisible();
+    await expect.element(screen.getByText("acme-corp/auth-express")).toBeVisible();
+    await expect.element(screen.getByText("Même table d'utilisateurs.")).toBeVisible();
+    await expect.element(screen.getByText("neithly-com/mailer")).toBeVisible();
   });
 
   it("offers the newer version of its repository, and installs it", async () => {
@@ -1129,6 +1155,7 @@ describe("adding a module to a project", () => {
       action: "add",
       reason,
       requiredBy: reason === "dependency" ? ["permissions-scope"] : [],
+      follows: [],
       verified: true,
       importFrom: null,
     });
@@ -1179,7 +1206,7 @@ describe("adding a module to a project", () => {
       .poll(() => asked.at(-1)?.use)
       .toEqual({ "auth.user@1": "neithly-com/github-auth" });
     await expect
-      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .element(dialog.getByRole("button", { name: "Ajouter 2 extensions en brouillons" }))
       .toBeEnabled();
   });
 

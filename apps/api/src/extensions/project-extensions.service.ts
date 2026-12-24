@@ -115,6 +115,9 @@ export class ProjectExtensionsService {
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
         providers: locked.providers.map(({ kind, name }) => ({ kind, name })),
         overrides: locked.overrides,
+        reason: locked.reason ?? "chosen",
+        provides: [...((locked.provides as readonly string[] | undefined) ?? [])],
+        requires: (locked.requires ?? []).map((each) => ({ ...each })),
       })),
     };
   }
@@ -242,6 +245,7 @@ export class ProjectExtensionsService {
       action: step.action,
       reason: step.reason,
       requiredBy: step.requiredBy,
+      follows: step.follows,
       verified: step.verified,
       importFrom: pending.find((each) => each.key === step.key)?.from ?? null,
     }));

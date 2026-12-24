@@ -193,7 +193,13 @@
     "excludes": "{{by}} says it does not go with {{against}}",
     "excludesRead": "I read the reason, add them anyway",
     "excludesBlocked": "This one cannot be passed: nothing is added.",
-    "adapts": "{{extension}} adapts to {{to}}."
+    "adapts": "{{extension}} adapts to {{to}}.",
+    "setFollows": "{{name}} {{version}} · updated to keep working with {{by}}",
+    "changesWhatIsExpected": "This version changes what {{names}} expects: they are updated together, in one set of drafts.",
+    "confirmMany_one": "Add {{count}} extension as drafts",
+    "confirmMany_other": "Add {{count}} extensions as drafts",
+    "confirmUpdateMany_one": "Update {{count}} extension as drafts",
+    "confirmUpdateMany_other": "Update {{count}} extensions as drafts"
   },
   "remove": {
     "open": "Remove from {{project}}",
@@ -301,12 +307,25 @@
       "brings": "What it brings",
       "versions": "Versions",
       "uses": "Applications",
-      "source": "Source"
+      "source": "Source",
+      "dependencies": "Dependencies"
     },
     "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
     "bringsKind": "A type of application for “New application”.",
     "bringsModule": "A module: code that it adds to the applications of a project.",
     "installedVersion": "Installed version:",
     "backToList": "Back to the extensions"
+  },
+  "dependencies": {
+    "why": "Why is it here?",
+    "because": "Needed by {{names}}. Removing it asks to remove them too.",
+    "chosen": "Added by you.",
+    "neededBy": "Needed by",
+    "gives": "It gives",
+    "needs": "It needs",
+    "conflicts": "Does not go with",
+    "integrates": "Adapts to",
+    "integratesHint": "Never required: it works without them, and adapts when they are there.",
+    "none": "Nothing."
   }
 }

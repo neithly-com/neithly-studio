@@ -80,6 +80,11 @@ export type ResolvedStep = {
   reason: "chosen" | "dependency";
   /** The extensions (keys) that need it, in this install or already in the project. */
   requiredBy: string[];
+  /**
+   * The extensions (keys) of the set whose new version this one is updated for: it was in the
+   * project, and its release in the project asks for a version of those that is going away.
+   */
+  follows: string[];
   /** The manifest to install; absent for a step that keeps what the project has. */
   extension?: Extension;
   verified: boolean;
@@ -351,26 +356,89 @@ export function resolveInstall(input: ResolveInput): Resolution {
   };
 
   // The ranges asked later may break what was settled before: go round until nothing moves.
-  for (let round = 0; round < 50; round++) {
-    let moved = false;
-    for (const node of nodes.values()) {
-      if (node.dead) continue;
-      if (!node.settled || (node.key !== rootKey && !settledAgainst(node))) {
-        if (node.key === rootKey) continue;
-        settle(node);
-        moved = true;
+  const settleAll = () => {
+    for (let round = 0; round < 50; round++) {
+      let moved = false;
+      for (const node of nodes.values()) {
+        if (node.dead) continue;
+        if (!node.settled || (node.key !== rootKey && !settledAgainst(node))) {
+          if (node.key === rootKey) continue;
+          settle(node);
+          moved = true;
+        }
+        if (!node.dead && node.settled && !node.expanded) {
+          node.expanded = true;
+          expand(node);
+          moved = true;
+        }
       }
-      if (!node.dead && node.settled && !node.expanded) {
-        node.expanded = true;
-        expand(node);
-        moved = true;
+      if (nodes.size > MAX_EXTENSIONS) {
+        problems.push(`${root.name} would bring more than ${MAX_EXTENSIONS} extensions`);
+        break;
       }
+      if (!moved) break;
     }
-    if (nodes.size > MAX_EXTENSIONS) {
-      problems.push(`${root.name} would bring more than ${MAX_EXTENSIONS} extensions`);
-      break;
+  };
+  settleAll();
+
+  // An extension of the project that needs a version going away is updated with it, when a
+  // release of it accepts the new one: the person is not left with a project that contradicts
+  // itself (ADR 0091). When none does, nothing is written and the problem says so.
+  const followed = new Map<string, string[]>();
+  for (let again = 0; again < MAX_EXTENSIONS; again++) {
+    const moved = [...nodes.values()].filter(
+      (node) => !node.dead && node.extension !== undefined && node.installed !== undefined,
+    );
+    let added = false;
+    for (const [key, locked] of Object.entries(lock.extensions)) {
+      if (nodes.has(key)) continue;
+      const broken = (locked.requires ?? []).flatMap((requirement) => {
+        if ("capability" in requirement) {
+          // What gave it is going away, and nothing else gives it.
+          if (givers(requirement.capability).size > 0) return [];
+          return moved.filter((each) =>
+            (each.installed?.provides ?? []).includes(requirement.capability),
+          );
+        }
+        if (requirement.range === undefined) return [];
+        const node = moved.find((each) => each.key === keyOfId(requirement.extension));
+        return node?.extension && !versionInRange(node.extension.version, requirement.range)
+          ? [node]
+          : [];
+      });
+      if (broken.length === 0) continue;
+      const release = catalog.versionsOf(locked.id).find((candidate) => {
+        if (candidate.revoked) return false;
+        if (!toolAccepts(toolEngine(candidate.extension.engines), toolVersion)) return false;
+        const version = parseVersion(candidate.extension.version);
+        const floor = parseVersion(locked.version);
+        if (!version || (floor && compareVersions(version, floor) < 0)) return false;
+        return (candidate.extension.requires ?? []).every((requirement) => {
+          if ("capability" in requirement) return givers(requirement.capability).size > 0;
+          if (requirement.range === undefined) return true;
+          const node = nodes.get(keyOfId(requirement.extension));
+          const version = node?.extension?.version ?? node?.installed?.version;
+          return version === undefined || versionInRange(version, requirement.range);
+        });
+      });
+      if (!release) {
+        problems.push(
+          `${nameOf(key)} ${locked.version} is in the project and needs ${broken.map((node) => nameOf(node.key)).join(", ")} in a version that is going away: no release of ${nameOf(key)} accepts the new one yet, so nothing is written`,
+        );
+        continue;
+      }
+      const node = addNode(locked.id, "dependency", key);
+      node.requiredBy.clear();
+      node.extension = release.extension;
+      node.settled = true;
+      followed.set(
+        key,
+        broken.map((each) => each.key),
+      );
+      added = true;
     }
-    if (!moved) break;
+    if (!added) break;
+    settleAll();
   }
 
   // The graph of what is needed: no cycle, and no chain longer than the limit.
@@ -478,7 +546,7 @@ export function resolveInstall(input: ResolveInput): Resolution {
   }
 
   const adaptations = adaptationsOf(final);
-  const steps = orderedSteps(nodes, rootKey, edges, catalog);
+  const steps = orderedSteps(nodes, followed, rootKey, edges, catalog);
   return {
     steps,
     choices,
@@ -492,6 +560,7 @@ export function resolveInstall(input: ResolveInput): Resolution {
 
 function orderedSteps(
   nodes: Map<string, Node>,
+  followed: ReadonlyMap<string, readonly string[]>,
   rootKey: string,
   edges: (node: Node) => string[],
   catalog: Catalog,
@@ -520,6 +589,7 @@ function orderedSteps(
       action,
       reason: key === rootKey ? "chosen" : (node.installed?.reason ?? node.reason),
       requiredBy: [...node.requiredBy].filter((by) => by !== key),
+      follows: [...(followed.get(key) ?? [])],
       ...(node.extension ? { extension: node.extension } : {}),
       verified: catalog.isVerified(node.id),
     });

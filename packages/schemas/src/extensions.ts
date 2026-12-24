@@ -335,6 +335,7 @@ export const extensionPreviewSchema = z.object({
       reason: z.enum(["chosen", "dependency"]),
       /** The keys of the extensions that need it. */
       requiredBy: z.array(z.string()),
+      follows: z.array(z.string()),
       verified: z.boolean(),
       /** Where to import it from first, when the instance does not have this version yet. */
       importFrom: z
@@ -474,6 +475,11 @@ export const projectExtensionsSchema = z.object({
       providers: z.array(z.object({ kind: z.string(), name: z.string() })),
       /** What the person changed on its routes, by `METHOD /path`. */
       overrides: z.record(z.string(), routeOverrideSchema),
+      /** Asked for by the person, or brought by another extension that needs it (ADR 0091). */
+      reason: z.enum(["chosen", "dependency"]),
+      /** The capabilities it gives, and what it needs, as the lock copied them. */
+      provides: z.array(z.string()),
+      requires: z.array(z.record(z.string(), z.string())),
     }),
   ),
 });

@@ -1,12 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Ban, GitBranch, Link2, Puzzle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { installExtension } from "#src/api/generated/api";
-import type { ExtensionPreview } from "#src/api/generated/api.schemas";
+import {
+  installExtension,
+  useGetRepository,
+  useListProjectExtensions,
+} from "#src/api/generated/api";
+import type {
+  ExtensionItem,
+  ExtensionPreview,
+  Marketplace,
+  Project,
+} from "#src/api/generated/api.schemas";
+import { Part } from "#src/components/extensions/extension-parts";
 import { errorMessage } from "#src/components/form";
+import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { startBranchOf } from "#src/lib/editor/editor-branch";
+import { cn } from "#src/lib/utils";
 
 /**
  * What an extension brings with it and what stands in its way (ADR 0091): the extensions added
@@ -44,18 +58,37 @@ export function DependencySet({
     <div className="flex flex-col gap-3 text-sm">
       {preview.set.length > 1 && (
         <div className="flex flex-col gap-1.5">
+          {preview.set.some((step) => step.follows.length > 0) && (
+            <p
+              role="status"
+              className="rounded-lg border border-amber-500/40 p-2.5 text-amber-600 dark:text-amber-400"
+            >
+              {t("add.changesWhatIsExpected", {
+                names: preview.set
+                  .filter((step) => step.follows.length > 0)
+                  .map((step) => step.name)
+                  .join(", "),
+              })}
+            </p>
+          )}
           <p>{t("add.setCount", { count: preview.set.length })}</p>
           <ul className="flex flex-col gap-1 rounded-lg border p-2.5">
             {preview.set.map((step) => (
               <li key={step.key} className="flex flex-wrap items-baseline justify-between gap-2">
                 <span>
-                  {step.reason === "dependency"
-                    ? t("add.setDependency", {
+                  {step.follows.length > 0
+                    ? t("add.setFollows", {
                         name: step.name,
                         version: step.version,
-                        by: step.requiredBy.map((key) => namesByKey.get(key) ?? key).join(", "),
+                        by: step.follows.map((key) => namesByKey.get(key) ?? key).join(", "),
                       })
-                    : t("add.setChosen", { name: step.name, version: step.version })}
+                    : step.reason === "dependency"
+                      ? t("add.setDependency", {
+                          name: step.name,
+                          version: step.version,
+                          by: step.requiredBy.map((key) => namesByKey.get(key) ?? key).join(", "),
+                        })
+                      : t("add.setChosen", { name: step.name, version: step.version })}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {[
@@ -197,6 +230,152 @@ function ImportStep({ step }: { step: ExtensionPreview["set"][number] }) {
         <p role="alert" className="text-xs text-destructive">
           {failure}
         </p>
+      )}
+    </div>
+  );
+}
+
+type Listed = Marketplace["extensions"][number];
+
+/**
+ * The tab "Dependencies" of the page of an extension (ADR 0091): why it is in the project, what it
+ * gives, what it needs, what it does not go with and what it adapts to, in one place. What the
+ * version says comes from the registry; why it is there, from the lock of the branch the editor
+ * opens on.
+ */
+export function DependenciesTab({
+  extension,
+  listed,
+  project,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: Listed | undefined;
+  project: Project | undefined;
+}) {
+  const { t, i18n } = useTranslation("extensions");
+  const french = i18n.language.startsWith("fr");
+  const version = listed?.versions.find(
+    (each) => each.version === (extension?.version ?? listed.offered ?? listed.latest),
+  );
+  const repository = useGetRepository(project?.id ?? "", {
+    query: { enabled: project !== undefined, retry: false },
+  });
+  const workspace = repository.data?.workspace ?? null;
+  const branch =
+    project !== undefined && workspace !== null ? startBranchOf(project, workspace) : undefined;
+  const there = useListProjectExtensions(
+    project?.id ?? "",
+    { branch: branch ?? "" },
+    { query: { enabled: project !== undefined && branch !== undefined, retry: false } },
+  );
+  const id = extension?.id ?? listed?.id ?? "";
+  const here = there.data?.extensions.find((each) => each.id === id);
+  const others = there.data?.extensions.filter((each) => each.id !== id) ?? [];
+  const provides = version?.provides ?? here?.provides ?? [];
+  const requires = version?.requires ?? here?.requires ?? [];
+  const conflicts = (version?.conflicts ?? []) as {
+    extension?: string;
+    capability?: string;
+    range?: string;
+    reason?: { en?: string; fr?: string };
+  }[];
+  const integrates = version?.integrates ?? [];
+  const givesOf = (provided: readonly string[]) => new Set(provided);
+  const mine = givesOf(provides);
+  // The extensions of the project that need this one, by its id or by what it gives.
+  const neededBy = others.filter((other) =>
+    other.requires.some(
+      (each) =>
+        each.extension === id || (each.capability !== undefined && mine.has(each.capability)),
+    ),
+  );
+  const label = (each: Record<string, string>) =>
+    each.extension !== undefined
+      ? `${each.extension}${each.range ? ` ${each.range}` : ""}`
+      : (each.capability ?? "");
+  const empty = <p className="text-sm text-muted-foreground">{t("dependencies.none")}</p>;
+  return (
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+      {here !== undefined && (
+        <Part title={t("dependencies.why")} icon={GitBranch}>
+          {here.reason === "dependency" ? (
+            <p className="text-sm">
+              {t("dependencies.because", { names: neededBy.map((other) => other.id).join(", ") })}
+            </p>
+          ) : (
+            <p className="text-sm">{t("dependencies.chosen")}</p>
+          )}
+        </Part>
+      )}
+      {neededBy.length > 0 && (
+        <Part title={t("dependencies.neededBy")} icon={Link2}>
+          <ul className="flex flex-col gap-1 text-sm">
+            {neededBy.map((other) => (
+              <li key={other.slug}>
+                {other.id} <span className="text-muted-foreground">{other.version}</span>
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
+      <Part title={t("dependencies.gives")} icon={Sparkles}>
+        {provides.length === 0 ? (
+          empty
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm">
+            {provides.map((capability) => (
+              <li key={capability}>
+                <code className="font-mono text-xs">{capability}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Part>
+      <Part title={t("dependencies.needs")} icon={Link2}>
+        {requires.length === 0 ? (
+          empty
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm">
+            {requires.map((each) => (
+              <li key={label(each)}>
+                <code className="font-mono text-xs">{label(each)}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Part>
+      <Part title={t("dependencies.conflicts")} icon={Ban}>
+        {conflicts.length === 0 ? (
+          empty
+        ) : (
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {conflicts.map((each) => (
+              <li key={`${each.extension ?? each.capability}`}>
+                <code className="font-mono text-xs">
+                  {each.extension ?? each.capability}
+                  {each.range ? ` ${each.range}` : ""}
+                </code>
+                {each.reason && (
+                  <p className="text-xs text-muted-foreground">
+                    {french ? each.reason.fr : each.reason.en}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Part>
+      {integrates.length > 0 && (
+        <Part title={t("dependencies.integrates")} icon={Puzzle}>
+          <ul className="flex flex-col gap-1 text-sm">
+            {integrates.map((each) => (
+              <li key={label(each)}>
+                <code className="font-mono text-xs">{label(each)}</code>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">{t("dependencies.integratesHint")}</p>
+        </Part>
       )}
     </div>
   );

@@ -578,6 +578,58 @@ describe("an extension that adapts to another", () => {
   });
 });
 
+describe("updating an extension that others in the project need", () => {
+  const catalogOfBoth = (...more: Candidate[]) =>
+    catalogOf([
+      release(basicAuth("1.2.0")),
+      release(permissions("1.0.0")),
+      release(scope("1.0.0")),
+      ...more,
+    ]);
+
+  it("updates what asks for a range the new version leaves, when a release accepts it", () => {
+    const permissions2 = module("neithly-com/permissions", "2.0.0", {
+      requires: [{ capability: "auth.user@1" }],
+    });
+    const scope2 = module("neithly-com/scope", "1.1.0", {
+      requires: [{ extension: "neithly-com/permissions", range: "^2.0.0" }],
+    });
+    const result = resolveInstall({
+      ...base,
+      root: permissions2,
+      lock: lockWith(
+        { extension: basicAuth() },
+        { extension: permissions() },
+        { extension: scope() },
+      ),
+      catalog: catalogOfBoth(release(permissions2), release(scope2)),
+    });
+    expect(result.problems).toEqual([]);
+    const step = result.steps.find((each) => each.key === "neithly-com--scope")!;
+    expect(step).toMatchObject({ action: "update", version: "1.1.0" });
+    expect(step.follows).toEqual(["neithly-com--permissions"]);
+  });
+
+  it("refuses, writing nothing, when no release of what needs it accepts the new version", () => {
+    const permissions2 = module("neithly-com/permissions", "2.0.0", {
+      requires: [{ capability: "auth.user@1" }],
+    });
+    const result = resolveInstall({
+      ...base,
+      root: permissions2,
+      lock: lockWith(
+        { extension: basicAuth() },
+        { extension: permissions() },
+        { extension: scope() },
+      ),
+      catalog: catalogOfBoth(release(permissions2)),
+    });
+    expect(result.problems.join("\n")).toContain(
+      "no release of neithly-com/scope accepts the new one",
+    );
+  });
+});
+
 describe("the lock of a project", () => {
   it("has no problem when what each extension needs is there", () => {
     const lock = lockWith(
