@@ -74,6 +74,70 @@ services of its context. The guard asks `roleOf` at each call; the admin API of 
   fill the gap.
 - A project with policies and no core refuses to start.
 
+## Where the rules live: files of the project, not the database
+
+The rules (which roles exist, what each may do on each table) are **files in `data/` of the package
+of the extension**, versioned with the project: they go from Dev to Production by a merge, are read
+again in a pull request, and are written by the screens "into the changes" of the branch. The
+database keeps only what is particular to an environment: **who has which role** (and, for the other
+extensions, which profiles, the groups and their members).
+
+`data/permissions.json` (core), validated by the core before it is written and when it is read:
+
+```json
+{
+  "version": 1,
+  "adminBypass": true,
+  "defaultRole": "User",
+  "tables": ["clients", "orders"],
+  "roles": {
+    "Admin": { "system": true },
+    "User": {},
+    "Manager": {
+      "rights": { "clients": ["read", "create", "update"], "orders": ["read"] },
+      "manage": ["roles"]
+    }
+  }
+}
+```
+
+- `tables` lists the **protected** tables: a protected table with no right for a role is refused to
+  it; a table that is not listed is not under this rule.
+- A right is one of `read`, `create`, `update`, `delete`. A scope, when Scope is installed, is not
+  here: `data/scope.json` of that extension holds it, by role **name** (ids are database rows and do
+  not travel).
+- `defaultRole` exists in `roles`, is never Admin and is never removed without another one named.
+  `Admin` always exists, even if the file leaves it out; `adminBypass: false` makes it follow the rules.
+- `manage: ["roles"]` is the right to give roles. The Admin always has it. The right to give profiles
+  is `manage: ["profiles"]`, written in the same place and declared by the Profiles extension.
+- Names of roles, never ids. Table in the database: `permissions_user_roles(user_id, role_name)`, by
+  name. There is no table of roles or of rights: the earlier tables are removed.
+- **Read at start**, after each deploy (a merge restarts the application): no reload in flight. A
+  file that is invalid, or missing while the core is installed, makes the application **refuse to
+  start**, and the check of the project says why before the merge. Nothing is ever opened by an
+  error: the right of a person who cannot be read is none.
+- **A role removed from the file** while people still hold it in an environment: they keep their row,
+  gain nothing, and, with no role of the file, have the default role.
+- **Given roles** (who has which) are written through the admin API and the screens, never by a
+  route of the application. "Give a role" refuses oneself, refuses a caller without `manage`,
+  and only an Admin gives Admin; the role strength is no longer compared.
+
+### Screen slots of the core (`permissions#…`)
+
+`tabs.tab@1` (Named permissions, Overview…), `matrix.column@1` (a column of the rights matrix: one
+cell per table and role or profile, each cell a group of four icons as in the mockups),
+`person.panel@1` (a section of the panel of a person), `roles.section@1` (a section of "Manage the
+roles"), `settings.section@1`.
+
+### One signature for the functions
+
+`scoped(table, user, action = "read"): Promise<SQL>`, `inScope(table, user, action, id):
+Promise<boolean>` and `canWrite(table, user, action, values): Promise<boolean>` are exported by the
+core only, asynchronous with or without Scope. The core computes `bypass` (Admin and `adminBypass`) and
+asks the hook `permissions.scope@1` that Scope fills, with `resolve({ userId, roleName, table,
+action, bypass }) => all | none | own(column, userId) | group(column, groups)`. They are made by
+`createPermissions(db)`.
+
 ## Blocks and functions each extension brings (planned, nothing built but the hook)
 
 A block is a `*.node.ts` of the flowchart editor; a function is exported by the package of the
