@@ -418,3 +418,39 @@ describe("a condition on an extension", () => {
     expect(bad.problems.length).toBeGreaterThan(0);
   });
 });
+
+describe("a tree of cards", () => {
+  const tree = {
+    type: "tree",
+    document: "permissions.json",
+    path: "roles",
+    card: { title: "name", badges: [{ when: "system", text: { key: "system" } }] },
+    apart: { when: "default", label: { key: "apart" } },
+    actions: ["rename", "add", "remove"],
+    add: { label: { key: "add" }, default: { name: "New" } },
+    movable: true,
+  };
+
+  it("reads a tree, with its defaults, and asks for the keys of its words", () => {
+    const files = {
+      "a.screen.json": JSON.stringify({ ...valid, body: [tree] }),
+      "locales/en.json": "{}",
+    };
+    const read = readScreens(files);
+    expect(read.problems).toEqual([]);
+    expect(read.screens[0]?.body[0]).toMatchObject({
+      id: "id",
+      parent: "parent",
+      maxItems: 100,
+    });
+    const said = screenProblems(files).join("\n");
+    for (const key of ["system", "apart", "add"]) expect(said).toContain(`"${key}"`);
+  });
+
+  it("refuses an action the tool does not do", () => {
+    const bad = { ...tree, actions: ["run-code"] };
+    expect(
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [bad] }) }).problems.length,
+    ).toBeGreaterThan(0);
+  });
+});

@@ -4,10 +4,12 @@ import { useTranslation } from "react-i18next";
 
 import {
   DocumentField,
+  generated,
   useExtensionDocument,
   type Where,
 } from "#src/components/extension-screens/document-field";
 import { TableView } from "#src/components/extension-screens/screen-table";
+import { TreeView } from "#src/components/extension-screens/screen-tree";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { filling, isInstalled, readAt } from "#src/lib/extension-screens";
@@ -95,6 +97,8 @@ function Part({
       );
     case "list":
       return <ListView component={component} where={where} />;
+    case "tree":
+      return <TreeView component={component} where={where} />;
     case "slot":
       return depth >= 1 ? null : (
         <>
@@ -126,24 +130,6 @@ function Part({
         </>
       );
   }
-}
-
-/**
- * A new row may ask for an identifier made once, when it is added: `{ "$generate": "id" }`
- * becomes a short random id that is kept for good (a role or a permission must keep its own).
- */
-function generated(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(generated);
-  if (value !== null && typeof value === "object") {
-    const object = value as Record<string, unknown>;
-    if (object.$generate === "id" && Object.keys(object).length === 1) {
-      return crypto.randomUUID().slice(0, 8);
-    }
-    return Object.fromEntries(
-      Object.entries(object).map(([key, inner]) => [key, generated(inner)]),
-    );
-  }
-  return value;
 }
 
 const TONES = {

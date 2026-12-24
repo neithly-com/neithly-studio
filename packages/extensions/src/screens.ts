@@ -181,6 +181,12 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       keysOf(component.item, title, found);
       if (component.add) take(component.add.label);
     }
+    if (component.type === "tree") {
+      for (const each of component.card.badges ?? []) take(each.text);
+      take(component.apart?.label);
+      take(component.add?.label);
+      keysOf(component.detail ?? [], title, found);
+    }
     if (component.type === "column") {
       take(component.title);
       take(component.badge);
@@ -369,6 +375,36 @@ const component: z.ZodType<Component> = z.lazy(() =>
       maxItems: z.int().min(1).max(200).default(50),
     }),
     z.object({
+      // Cards nested by a `parent` field of the rows of an array of a document (roles, profiles…).
+      type: z.literal("tree"),
+      document: z.string().min(1),
+      path: z.string().min(1).max(200),
+      /** The field of a row that names it, and the one that names its parent (empty: top). */
+      id: z.string().min(1).max(100).default("id"),
+      parent: z.string().min(1).max(100).default("parent"),
+      card: z.object({
+        title: z.string().min(1).max(100),
+        subtitle: z.string().min(1).max(100).optional(),
+        badges: z
+          .array(z.object({ when: z.string().min(1).max(100), text }))
+          .max(5)
+          .optional(),
+      }),
+      /** Rows whose field `when` is true leave the tree: a card of their own, below it. */
+      apart: z.object({ when: z.string().min(1).max(100), label: text }).optional(),
+      /** What the menu of a card offers; the tool does each one, the extension never runs code. */
+      actions: z
+        .array(z.enum(["rename", "add", "remove"]))
+        .max(3)
+        .default([]),
+      add: z.object({ label: text, default: z.json() }).optional(),
+      /** Drag a card under another, or «Place under…» from the keyboard. */
+      movable: z.boolean().default(false),
+      /** Fields of the card chosen, shown beside the tree; their paths hold `{node}`. */
+      detail: z.array(fieldComponent).max(10).optional(),
+      maxItems: z.int().min(1).max(200).default(100),
+    }),
+    z.object({
       type: z.literal("slot"),
       at: z.string().regex(SLOT),
       mode: z.enum(["multiple", "single"]).default("multiple"),
@@ -419,6 +455,24 @@ export type Component =
       item: Extract<Component, { type: "field" }>[];
       add?: { label: Words; default: unknown } | undefined;
       removable: boolean;
+      maxItems: number;
+    }
+  | {
+      type: "tree";
+      document: string;
+      path: string;
+      id: string;
+      parent: string;
+      card: {
+        title: string;
+        subtitle?: string | undefined;
+        badges?: { when: string; text: Words }[] | undefined;
+      };
+      apart?: { when: string; label: Words } | undefined;
+      actions: ("rename" | "add" | "remove")[];
+      add?: { label: Words; default: unknown } | undefined;
+      movable: boolean;
+      detail?: Extract<Component, { type: "field" }>[] | undefined;
       maxItems: number;
     }
   | { type: "slot"; at: string; mode: "multiple" | "single" };

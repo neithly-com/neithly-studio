@@ -24,5 +24,12 @@
   },
   "table": {
     "notShared": "Les colonnes viennent de {{extension}}, qui n'est pas installée ou ne les partage pas."
+  },
+  "tree": {
+    "menu": "Menu de {{name}}",
+    "rename": "Renommer",
+    "placeUnder": "Placer sous…",
+    "topLevel": "Au premier niveau",
+    "remove": "Retirer"
   }
 }

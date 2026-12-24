@@ -115,18 +115,39 @@ export function useExtensionDocument(where: Where, file: string) {
   return { available: path !== undefined, document, save, replace, failed };
 }
 
+/**
+ * A new row may ask for an identifier made once, when it is added: `{ "$generate": "id" }`
+ * becomes a short random id that is kept for good (a role or a permission must keep its own).
+ */
+export function generated(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(generated);
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    if (object.$generate === "id" && Object.keys(object).length === 1) {
+      return crypto.randomUUID().slice(0, 8);
+    }
+    return Object.fromEntries(
+      Object.entries(object).map(([key, inner]) => [key, generated(inner)]),
+    );
+  }
+  return value;
+}
+
 /** The keys a cell may use in its paths: its row, its column, and the `key` of its field. */
 export interface Vars {
   row?: string;
   column?: string;
   field?: string;
+  /** The place of the row a tree card stands for (`roles.2`). */
+  node?: string;
 }
 
 export function fill(template: string, vars: Vars) {
   return template
     .replaceAll("{row}", vars.row ?? "")
     .replaceAll("{column}", vars.column ?? "")
-    .replaceAll("{field}", vars.field ?? "");
+    .replaceAll("{field}", vars.field ?? "")
+    .replaceAll("{node}", vars.node ?? "");
 }
 
 export function DocumentField({

@@ -101,6 +101,44 @@ const screens = {
       extension: "hello",
       screen: {
         ui: 1,
+        id: "roles",
+        title: "Roles",
+        at: "ui.project-page@1",
+        rank: 80,
+        body: [
+          {
+            type: "tree",
+            document: "rights.json",
+            path: "tree",
+            id: "id",
+            parent: "parent",
+            card: {
+              title: "name",
+              subtitle: "about",
+              badges: [{ when: "system", text: "System" }],
+            },
+            apart: { when: "default", label: "Outside the tree" },
+            actions: ["rename", "add", "remove"],
+            add: { label: "Add a role", default: { name: "New role" } },
+            movable: true,
+            maxItems: 100,
+            detail: [
+              {
+                type: "field",
+                document: "rights.json",
+                path: "{node}.about",
+                label: "About",
+                control: "text",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
         id: "matrix",
         title: "Rights",
         at: "ui.project-page@1",
@@ -419,6 +457,38 @@ describe("the screens of extensions", () => {
     expect(JSON.parse(written[1]!.content).rules.clients.manager.read).toBe("own");
   });
 
+  it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {
+    document = JSON.stringify({
+      tree: [
+        { id: "admin", name: "Admin", system: true },
+        { id: "manager", name: "Manager", parent: "admin", about: "Runs a team" },
+        { id: "support", name: "Support" },
+        { id: "user", name: "User", default: true },
+      ],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Outside the tree")).toBeVisible();
+    await expect.element(screen.getByText("System", { exact: true })).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-tree.png" });
+    // "Place under…" offers only the places that are valid: never itself or what is under it.
+    await screen.getByRole("button", { name: "Menu de Admin" }).click();
+    await expect.element(screen.getByRole("menuitem", { name: "Support" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Manager" }).elements()).toHaveLength(0);
+    expect(screen.getByRole("menuitem", { name: "User" }).elements()).toHaveLength(0);
+    await screen.getByRole("menuitem", { name: "Support" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    const moved = JSON.parse(written[0]!.content).tree;
+    expect(moved.find((row: { id: string }) => row.id === "admin").parent).toBe("support");
+    // Removing a card puts what is under it one place up.
+    await screen.getByRole("button", { name: "Menu de Admin" }).click();
+    await screen.getByRole("menuitem", { name: "Retirer" }).click();
+    await expect.poll(() => written.length).toBe(2);
+    const kept = JSON.parse(written[1]!.content).tree;
+    expect(kept.map((row: { id: string }) => row.id)).toEqual(["manager", "support", "user"]);
+    expect(kept.find((row: { id: string }) => row.id === "manager").parent).toBe("support");
+  });
+
   it("shows a reader the value and does not let them change it", async () => {
     worker.use(
       http.get("*/session", () =>
@@ -428,6 +498,19 @@ describe("the screens of extensions", () => {
     const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
     await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
     await expect.element(screen.getByRole("switch", { name: "Refuser sans règle" })).toBeDisabled();
+  });
+
+  it("lets a reader see the tree but neither open a menu nor change a card", async () => {
+    document = JSON.stringify({ tree: [{ id: "admin", name: "Admin" }] });
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "reader" } }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await expect.element(screen.getByText("Admin", { exact: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Menu de Admin" }).elements()).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Add a role" }).elements()).toHaveLength(0);
   });
 
   it("says that the screen is gone when the branch no longer has it", async () => {

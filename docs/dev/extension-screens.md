@@ -94,3 +94,46 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   no columns. Every extension writes only in its own `data/`.
 - In a `list`, `add.default` may hold `{ "$generate": "id" }`: an identifier made once when the row is
   added, kept for good.
+
+## Cards nested by a parent (`tree`)
+
+```json
+{
+  "type": "tree",
+  "document": "permissions.json",
+  "path": "roles",
+  "id": "id",
+  "parent": "parent",
+  "card": {
+    "title": "name",
+    "subtitle": "about",
+    "badges": [{ "when": "system", "text": { "key": "badge.system" } }]
+  },
+  "apart": { "when": "default", "label": { "key": "tree.apart" } },
+  "actions": ["rename", "add", "remove"],
+  "add": { "label": { "key": "role.add" }, "default": { "name": "New role" } },
+  "movable": true,
+  "detail": [
+    {
+      "type": "field",
+      "path": "{node}.about",
+      "label": { "key": "about" },
+      "control": "text",
+      "document": "permissions.json"
+    }
+  ]
+}
+```
+
+- The rows of an array of a document, each one a card nested under the card its `parent` names. A
+  `parent` that names nothing puts the card at the top.
+- `movable`: drag a card (after a short press) under another, or use "Place under…" in its menu.
+  The places are the tool's: never under itself, under what is under it, or under a card kept apart.
+  A move writes the `parent` field, a draft of the branch like any other write.
+- `apart`: rows whose field `when` is `true` leave the tree and show below it under the label (the
+  default role). They cannot take a card, nor be moved.
+- `actions`: `rename` (the `title` field), `add` (a child, from `add.default`, with an identifier
+  made by the tool when it has none) and `remove` (what was under it goes up one place). The tool does
+  them; the extension runs nothing.
+- `detail`: fields shown beside the tree for the card chosen, `{node}` being its place in the array.
+- A reader sees the tree and has no drag and no menu.
