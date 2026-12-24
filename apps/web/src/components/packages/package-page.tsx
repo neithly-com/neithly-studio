@@ -12,10 +12,10 @@ import {
   useReadPackage,
 } from "#src/api/generated/api";
 import type { ReadPackage200 } from "#src/api/generated/api.schemas";
-import { Markdown } from "#src/components/markdown";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
+import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Fact } from "#src/components/ui/fact";
@@ -142,7 +142,7 @@ function Security({ details, name }: { details: ReadPackage200; name: string }) 
 /**
  * The page of a package where the code is, as VS Code shows an extension (ADR 0089): its readme and
  * what to know of it beside the « Installer dans » bar that adds, updates or removes it in one
- * commit. The readme is drawn without images: nothing of the registry loads from the page.
+ * commit. The readme is drawn as npm draws it, its HTML sanitised (components/readme.tsx).
  */
 export function PackagePage({
   projectId,
@@ -269,7 +269,9 @@ export function PackagePage({
                   </p>
                   {here && (
                     <p className="text-xs text-muted-foreground">
-                      {t("page.installedIn", { where: here.target === "." ? "." : here.target })}
+                      {t("page.installedIn", {
+                        where: here.target === "." ? t("page.projectRoot") : here.target,
+                      })}
                       {usage.data && ` · ${t("page.usedIn", { count: importers.length })}`}
                     </p>
                   )}
@@ -295,7 +297,7 @@ export function PackagePage({
                 </div>
                 {part === "readme" &&
                   (data.readme ? (
-                    <Markdown source={data.readme} level={3} />
+                    <Readme source={data.readme} repository={githubRepository(data.repository)} />
                   ) : (
                     <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
                   ))}

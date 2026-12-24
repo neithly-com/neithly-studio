@@ -135,8 +135,10 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
     ),
   );
   await expect.element(screen.getByRole("heading", { name: /necord/ })).toBeVisible();
-  // The image of the readme stays text and an unsafe link is not drawn.
-  expect(document.querySelector("img")).toBeNull();
+  // The image of the readme is drawn, over https and without a Referer (#1625); an unsafe link is not.
+  const logo = document.querySelector("img[alt=logo]") as HTMLImageElement;
+  expect(logo.src).toBe("https://example.com/logo.png");
+  expect(logo.referrerPolicy).toBe("no-referrer");
   expect(document.querySelector("a[href^='javascript']")).toBeNull();
   await screen.getByRole("tab", { name: "Sécurité" }).click();
   await expect.element(screen.getByText(/lance un script à l'installation/)).toBeVisible();

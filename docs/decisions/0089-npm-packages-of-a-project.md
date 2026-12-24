@@ -37,6 +37,11 @@ a source that is not the registry.
 - **Preview before change.** The executor resolves the version, the size, the types, the
   dependencies it adds and the install scripts of the package and of its dependencies, without
   installing anything. The console shows it on the package page, with the readme.
+  The readme is the author's text: it is drawn as npm draws it (HTML blocks, badges, tables, coloured
+  code) by a Markdown library whose HTML goes through the GitHub allow list (no script, style, frame,
+  form or event handler, no `id`), its links open in a new tab, and its images load over https only,
+  without a `Referer`. An image still shows its host the reader's address and the time; a proxy of
+  the API would hide it and is left for later (#1625).
 - **Install scripts are blocked by default.** Every script found is written as blocked in the
   `permissions` block of `pnpm-workspace.yaml`, in the same commit. Only an admin allows one, per
   package. The generated projects install with `--ignore-scripts` in their image: the preview says so
