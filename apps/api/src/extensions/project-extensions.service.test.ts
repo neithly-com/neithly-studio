@@ -280,7 +280,12 @@ function service(
       ...searched,
       files: Object.keys(project)
         .filter((path) => project[path]!.includes(query))
-        .map((path) => ({ path })),
+        .map((path) => ({
+          path,
+          lines: project[path]!.split("\n")
+            .map((text, index) => ({ line: index + 1, text }))
+            .filter((each) => each.text.includes(query)),
+        })),
     }),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
@@ -692,6 +697,27 @@ export class AWorkflow {
       "apps/api/src/a.workflow.ts, step hash, still calls Hash.hashText: it fails without the extension",
       "apps/api/src/a.workflow.ts, step dynamic, still calls runExtensionNode: it fails without the extension",
     ]);
+  });
+
+  it("takes out the packages the module brought, unless the code of the app imports them (#1562)", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
+    const project: Record<string, string> = { ...PROJECT };
+    for (const change of commits[0]!.changes) {
+      if (change.content === null) delete project[change.path];
+      else project[change.path] = change.content;
+    }
+    const manifest = () => JSON.parse(project["apps/api/package.json"]!).dependencies;
+    expect(manifest()).toHaveProperty("zod");
+    const body = { branch: "main", deleteTables: false, withDependants: false };
+
+    const free = await service(project).extensions.previewRemoval("p", "alice--hello", body);
+    expect(free.warnings).toEqual([]);
+    expect(free.files).toContainEqual({ path: "apps/api/package.json", change: "changed" });
+
+    project["apps/api/src/a.ts"] = 'import { z } from "zod";\nexport const a = z.string();\n';
+    const used = await service(project).extensions.previewRemoval("p", "alice--hello", body);
+    expect(used.warnings.join()).toMatch(/apps\/api still imports zod/);
   });
 
   it("deletes the tables only with the name typed again, and refuses a module the branch lacks", async () => {

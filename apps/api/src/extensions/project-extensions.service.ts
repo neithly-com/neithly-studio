@@ -7,6 +7,7 @@ import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@r
 import {
   type InstallInput,
   type InstallResult,
+  importsPackage,
   type LockedExtension,
   LOCK_FILES,
   lockSource,
@@ -464,6 +465,62 @@ export class ProjectExtensionsService {
       : left;
   }
 
+  /**
+   * Whether the code of an application imports a package its extensions brought (#1562): one that
+   * does stays in its `package.json`. A search cut short, or that fails, says yes for all: a
+   * package is never taken out on a guess.
+   */
+  private async importedPackages(
+    projectId: string,
+    branch: string,
+    removes: readonly string[],
+    project: ReadonlyMap<string, string>,
+  ) {
+    const names = new Set<string>();
+    for (const slug of removes) {
+      const text = project.get(`packages/${slug}/package.json`);
+      if (text === undefined) continue;
+      try {
+        const { dependencies = {} } = JSON.parse(text) as { dependencies?: Record<string, string> };
+        for (const name of Object.keys(dependencies)) {
+          if (!name.startsWith("@repo/")) names.add(name);
+        }
+      } catch {
+        // A manifest that does not read brought nothing that can be told.
+      }
+    }
+    const found = new Map<string, { path: string; text: string }[]>();
+    let sure = true;
+    await Promise.all(
+      [...names].map(async (name) => {
+        try {
+          const search = await this.executor.search(projectId, {
+            branch,
+            query: name,
+            caseSensitive: true,
+            wholeWord: false,
+            regex: false,
+            drafts: [],
+          });
+          if (search.timedOut || search.truncated) sure = false;
+          found.set(
+            name,
+            search.files.flatMap((file) =>
+              file.lines.map((line) => ({ path: file.path, text: line.text })),
+            ),
+          );
+        } catch {
+          sure = false;
+        }
+      }),
+    );
+    return (app: string, name: string) =>
+      !sure ||
+      (found.get(name) ?? []).some(
+        (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
+      );
+  }
+
   private async removal(
     projectId: string,
     slug: string,
@@ -481,6 +538,7 @@ export class ProjectExtensionsService {
       [],
       async (path) => (await read(path))?.content,
     );
+    const imported = await this.importedPackages(projectId, body.branch, removes, project);
     // The tables of the others that go with it are kept unless the person asked for them all.
     const result = planRemoveSet(
       removes.map((each) => ({
@@ -488,6 +546,7 @@ export class ProjectExtensionsService {
         deleteTables: body.deleteTables && each === slug,
         projectFile: (path: string) => project.get(path),
         sdkFiles: sdkFiles(),
+        imported,
       })),
     );
     return { result, removes };
@@ -887,6 +946,8 @@ export class ProjectExtensionsService {
       "packages/db/src/schema.ts",
       "packages/db/src/extensions.ts",
       "packages/db/package.json",
+      // Those of the others too: a package one of them needs stays in the application.
+      ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
       ...slugs.flatMap((slug) => [
         `packages/${slug}/package.json`,
         `packages/${slug}/tsconfig.json`,

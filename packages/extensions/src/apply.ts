@@ -738,6 +738,11 @@ export type RemoveInput = {
   deleteTables: boolean;
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
+  /**
+   * Whether the code of an application still imports a package: one it does is kept in its
+   * `package.json`, with a warning. Unknown means kept.
+   */
+  imported?: (app: string, name: string) => boolean;
 };
 
 export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
@@ -755,6 +760,7 @@ export function planRemove({
   deleteTables,
   projectFile,
   sdkFiles,
+  imported,
 }: RemoveInput): RemoveResult {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -815,8 +821,31 @@ export function planRemove({
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;
     const manifest = changes.get(manifestPath);
-    if (manifest !== undefined)
-      changes.set(manifestPath, withoutDependencies(manifest, [dependency]));
+    if (manifest !== undefined) {
+      // The packages it brought to the application, unless another extension of it, or the code
+      // of the application, still needs them (ADR 0089).
+      const stillNeeded = new Set(
+        Object.entries(lock.extensions).flatMap(([other, kept]) =>
+          kept.apps.includes(app) ? Object.keys(dependenciesOf(projectFile, other)) : [],
+        ),
+      );
+      const brought = Object.keys(dependenciesOf(projectFile, slug)).filter(
+        (name) => !name.startsWith("@repo/") && !stillNeeded.has(name),
+      );
+      const kept = brought.filter((name) => imported === undefined || imported(app, name));
+      for (const name of kept) {
+        warnings.push(
+          `apps/${app} still imports ${name}: it stays in its package.json, remove it there when the code no longer needs it`,
+        );
+      }
+      changes.set(
+        manifestPath,
+        withoutDependencies(manifest, [
+          dependency,
+          ...brought.filter((name) => !kept.includes(name)),
+        ]),
+      );
+    }
     const examplePath = `apps/${app}/.env.example`;
     const example = changes.get(examplePath);
     if (example !== undefined) {
@@ -848,6 +877,28 @@ export function planRemove({
     warnings,
     tables: locked.tables.map((table) => ({ name: table.name, kept: keep })),
   };
+}
+
+/**
+ * Whether a line of code imports the package `name`, or a path under it: `from "x"`,
+ * `import("x")`, `require("x")`. A mention in a comment or a string is not one.
+ */
+export function importsPackage(line: string, name: string) {
+  const way = new RegExp(
+    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
+  );
+  return way.test(line);
+}
+
+/** The dependencies of the package of an extension in the project: none when it has no manifest. */
+function dependenciesOf(projectFile: (path: string) => string | undefined, slug: string) {
+  const text = projectFile(`packages/${slug}/package.json`);
+  if (text === undefined) return {};
+  try {
+    return (JSON.parse(text) as { dependencies?: Record<string, string> }).dependencies ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** A project file as the changes so far leave it: a null change is a file that is gone. */

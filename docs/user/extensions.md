@@ -86,6 +86,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.
 - Route changes live in `neithly-studio.extensions.json`. An update keeps them, except for a route the new version no longer has.
 - Before removing, the box lists the steps that still call the module, with their files. Change them, or the branch no longer passes its checks.
+- Removing a module also takes out of each application the npm packages only that module brought. A package that another module of the application needs, or that the code of the application still imports, stays, and the box says so.
 
 ## Update or uninstall an extension
 
