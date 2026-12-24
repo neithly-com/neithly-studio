@@ -4,6 +4,7 @@ import { createContext, use } from "react";
 import { useTranslation } from "react-i18next";
 
 import { describe } from "#src/components/organigram/outline-words";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
@@ -64,29 +65,33 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
   if ("missing" in node && node.missing && worst?.severity !== "error") {
     const text = t("missingRow.mark", { name: node.missing.name });
     return (
-      <TriangleAlert
-        role="img"
-        aria-label={t("problem.warning", { text })}
-        className={cn("size-4 flex-none text-amber-500", className)}
-      >
-        <title>{text}</title>
-      </TriangleAlert>
+      <Tooltip content={text}>
+        <span
+          role="img"
+          aria-label={t("problem.warning", { text })}
+          className={cn("inline-flex size-4 flex-none text-amber-500", className)}
+        >
+          <TriangleAlert aria-hidden className="size-full" />
+        </span>
+      </Tooltip>
     );
   }
   if (!worst) return null;
   const Icon = worst.severity === "error" ? CircleAlert : TriangleAlert;
   return (
-    <Icon
-      role="img"
-      aria-label={t(`problem.${worst.severity}`, { text: saidText(worst) })}
-      className={cn(
-        "size-4 flex-none",
-        worst.severity === "error" ? "text-destructive" : "text-amber-500",
-        className,
-      )}
-    >
-      <title>{saidText(worst)}</title>
-    </Icon>
+    <Tooltip content={saidText(worst)}>
+      <span
+        role="img"
+        aria-label={t(`problem.${worst.severity}`, { text: saidText(worst) })}
+        className={cn(
+          "inline-flex size-4 flex-none",
+          worst.severity === "error" ? "text-destructive" : "text-amber-500",
+          className,
+        )}
+      >
+        <Icon aria-hidden className="size-full" />
+      </span>
+    </Tooltip>
   );
 }
 

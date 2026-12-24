@@ -94,3 +94,10 @@ test.each([group, loop])(
     await expect.element(page.getByRole("img")).not.toBeInTheDocument();
   },
 );
+
+test("a problem says itself in the console's own tooltip, not the native title", async () => {
+  const { container } = await shown(code, [problem("warning", 20)]);
+  expect(container.querySelector("title")).toBeNull();
+  await page.getByRole("img", { name: "Avertissement : A warning here" }).hover();
+  await expect.element(page.getByText("A warning here"), { timeout: 3000 }).toBeVisible();
+});
