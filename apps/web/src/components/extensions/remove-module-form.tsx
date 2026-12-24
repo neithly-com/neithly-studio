@@ -11,6 +11,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -223,11 +224,7 @@ export function RemoveModuleForm({
           />
         </div>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <ConfirmActions>
         <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>
           {t("remove.back")}

@@ -25,6 +25,7 @@ import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { AdminsOnly } from "#src/components/writers-only";
+import { fold } from "#src/lib/fold";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -34,11 +35,6 @@ type Shelf = (typeof SHELVES)[number];
 
 function shelvesOf(item: MarketplaceItem): Shelf[] {
   return item.badges.length === 0 ? ["community"] : item.badges;
-}
-
-/** Without its accents and its case: « Écrit » is found by « ecrit ». */
-function plain(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 /**
@@ -112,10 +108,10 @@ function Shelves({
   const [query, setQuery] = useState("");
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [hideUnmaintained, setHideUnmaintained] = useState(false);
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   const shown = data.extensions
     .filter((item) => {
-      const haystack = plain(
+      const haystack = fold(
         [item.name, item.id, item.description ?? "", item.author ?? "", ...item.categories].join(
           " ",
         ),

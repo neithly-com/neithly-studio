@@ -7,6 +7,7 @@ import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { readBulkRows, ROWS_PER_REQUEST, rowsLeft } from "#src/components/database/bulk-rows";
 import { sqlToCsv } from "#src/components/database/import-sql";
 import { RELATIONS_REVISION } from "#src/components/database/relations";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Textarea } from "#src/components/ui/textarea";
@@ -307,11 +308,7 @@ export function BulkRowsDialog({
           {t("bulk.outdated", { revision, needed: RELATIONS_REVISION })}
         </Dialog.Description>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
         {byPackets ? (
           <Button

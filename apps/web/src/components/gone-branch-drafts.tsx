@@ -19,6 +19,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -182,11 +183,7 @@ function GiveUpDialog({
           {t("gone.discardHint", { count: gone.files })}
         </Consequence>
       </Consequences>
-      {refusal && (
-        <p role="alert" className="text-sm text-destructive">
-          {refusal}
-        </p>
-      )}
+      <FormError message={refusal} />
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("gone.keep")}</Dialog.Close>
         <Button
@@ -303,9 +300,7 @@ export function GoneBranchDrafts({
   const id = useId();
   if (gone.data === undefined) {
     return gone.isError ? (
-      <p className="text-sm text-destructive">
-        {t("gone.unread", { reason: repositoryRefusal(gone.error) })}
-      </p>
+      <FormError message={t("gone.unread", { reason: repositoryRefusal(gone.error) })} />
     ) : null;
   }
   if (gone.data.branches.length === 0) return null;

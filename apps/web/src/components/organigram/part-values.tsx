@@ -1989,7 +1989,7 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
   return (
     <>
       {missing.length > 0 && (
-        <span className="block font-medium text-amber-800 dark:text-amber-400">
+        <span className="block font-medium text-status-waiting">
           <Trans
             t={t}
             count={missing.length}

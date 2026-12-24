@@ -1,10 +1,10 @@
-import { ArrowDownToLine, ChevronRight, Search, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ChevronRight, TriangleAlert, Undo2 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SearchField } from "#src/components/list-head";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { Input } from "#src/components/ui/input";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { cn } from "#src/lib/utils";
 import { compareVersions, jumpBetween, parseVersion } from "#src/lib/versions";
@@ -81,22 +81,7 @@ export function VersionList({
   return (
     <div className="@container flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="relative flex min-w-48 flex-1 items-center">
-          <span className="sr-only">{t("versions.search")}</span>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            value={query}
-            placeholder={t("versions.search")}
-            autoComplete="off"
-            spellCheck={false}
-            className="pl-8"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <SearchField label={t("versions.search")} value={query} onChange={setQuery} />
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={pre} onChange={(event) => setPre(event.target.checked)} />
           {t("versions.showPre")}

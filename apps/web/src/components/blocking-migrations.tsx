@@ -16,6 +16,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -155,11 +156,7 @@ export function RemoveMigrationsDialog({
           </>
         )}
       </Consequences>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {removable ? t("common:actions.cancel") : t("common:actions.close")}

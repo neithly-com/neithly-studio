@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { i18n } from "#src/i18n/i18n";
 import { SOURCE_WORDS } from "#src/i18n/source";
 // What the forms of the console say of a failure. TanStack Form is in app-form.tsx: a page that
@@ -49,7 +51,7 @@ export function errorMessage(error: Error & { status?: number; info?: unknown })
 }
 
 /** What the server refused, said next to the form. */
-export function FormError({ message }: { message: string | null | undefined }) {
+export function FormError({ message }: { message: ReactNode }) {
   return message ? (
     <p role="alert" className="text-sm text-destructive">
       {message}

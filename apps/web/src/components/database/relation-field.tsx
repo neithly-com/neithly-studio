@@ -13,6 +13,7 @@ import { Matched } from "#src/components/ui/completion";
 import { Input } from "#src/components/ui/input";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
+import { useDebounced } from "#src/lib/ui/debounced";
 import { cn } from "#src/lib/utils";
 
 /** How many rows the list of a relation shows: enough to choose, the rest by typing. */
@@ -90,11 +91,7 @@ export function RelationField({
   const [active, setActive] = useState(0);
   // The row chosen in the list, whose name is known without asking it again.
   const [chosen, setChosen] = useState<{ value: unknown; label: string | undefined }>();
-  const [asked, setAsked] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setAsked(typed ?? ""), REST_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
+  const asked = useDebounced(typed ?? "", REST_MS);
 
   const place = [ids.projectId, ids.environmentId, target.name] as const;
   const options = { placeholderData: keepPreviousData, retry: retryUnlessEnvironment };
