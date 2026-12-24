@@ -338,7 +338,8 @@ function Choices({
     shown !== undefined &&
     shown.problems.length === 0 &&
     shown.choices.length === 0 &&
-    !stay &&
+    // Staying on the version only matters while there is something to drag along to stay from.
+    !(stay && shown.set.some((step) => step.follows.length > 0)) &&
     shown.set.every((step) => step.importFrom === null) &&
     !preview.isFetching;
 

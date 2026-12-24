@@ -89,7 +89,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 
 ## Mettre à jour ou désinstaller une extension
 
-- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code.
+- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code. Quand la nouvelle version quitte ce qu'attend une autre extension du projet, la fenêtre dit quelles extensions sont mises à jour avec elle avant que rien ne soit écrit, et vous laisse rester sur la version actuelle. Quand aucune version de cette autre extension n'accepte encore la nouvelle, la mise à jour est refusée, avec la raison, et rien n'est écrit.
 - **Désinstaller** est refusé tant qu'une application s'en sert, ou qu'une branche d'un projet a encore le module (le message nomme le projet et ses branches : le retirer d'abord de là). Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
 - Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la démarre pas. Importez l'extension à nouveau.
 

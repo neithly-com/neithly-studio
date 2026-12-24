@@ -89,7 +89,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 
 ## Update or uninstall an extension
 
-- **Update** installs a newer version from its repository. Applications already made keep their code.
+- **Update** installs a newer version from its repository. Applications already made keep their code. When the new version leaves what another extension of the project expects, the box says which extensions are updated with it before anything is written, and lets you stay on the version you have. When no release of that other extension accepts the new one yet, the update is refused, with the reason, and nothing is written.
 - **Uninstall** is refused while an application uses it, or while a branch of a project still has the module (the message names the project and its branches: remove it there first). The tools it downloaded (Python, uv…) go with it, unless another extension uses them.
 - An application whose extension is not installed is named by its family only, and Dev does not start it. Import the extension again.
 

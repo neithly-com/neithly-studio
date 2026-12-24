@@ -1259,6 +1259,39 @@ describe("adding a module to a project", () => {
       .toBeDisabled();
   });
 
+  it("says an update is refused and why, and writes nothing", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          installed: "1.2.0",
+          problems: [
+            "No release of neithly-com/scope accepts the new one yet, so nothing is written",
+          ],
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(dialog.getByText(/Mise à jour refusée/)).toBeVisible();
+    await expect
+      .element(dialog.getByText(/No release of neithly-com\/scope accepts/))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Mettre à jour en brouillons" }))
+      .toBeDisabled();
+  });
+
   it("changes the routes of a module on the branch, keeping blank what the module says", async () => {
     const saved: unknown[] = [];
     worker.use(
