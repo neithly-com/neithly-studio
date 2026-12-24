@@ -457,7 +457,7 @@
     "unverified": "{{name}} est vérifiée mais a besoin de {{id}}, qui ne l'est pas : une extension vérifiée n'a besoin que d'extensions vérifiées.",
     "saysCannot": "{{name}} se déclare incompatible avec {{other}} : {{reason}}",
     "cannot": "{{name}} est incompatible avec {{other}} : {{reason}}",
-    "exclusive": "{{names}} fournissent toutes les deux {{capability}} : une seule extension peut le faire.",
+    "exclusive": "{{names}} fournissent {{capability}} : une seule extension peut le faire.",
     "missingExtension": "{{name}} a besoin de {{needed}}, qui n'est pas dans le projet. Ajoutez-la d'abord.",
     "wrongRange": "{{name}} a besoin de {{needed}} {{range}}, mais le projet a la version {{version}}.",
     "noGiver": "{{name}} a besoin de {{capability}}, qu'aucune extension du projet ne fournit.",

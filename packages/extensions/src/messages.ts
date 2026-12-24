@@ -74,7 +74,7 @@ const TEMPLATES = {
     "{{name}} is verified and needs {{id}}, which is not: a verified extension needs verified ones only",
   saysCannot: "{{name}} says it cannot live with {{other}}: {{reason}}",
   cannot: "{{name}} cannot live with {{other}}: {{reason}}",
-  exclusive: "{{names}} both give {{capability}}, which one extension at most may give",
+  exclusive: "{{names}} give {{capability}}, which one extension at most may give",
   missingExtension: "{{name}} needs {{needed}}, which is not in the project",
   wrongRange: "{{name}} needs {{needed}} {{range}}, and the project has {{version}}",
   noGiver: "{{name}} needs {{capability}}, which no extension of the project gives",

@@ -6,7 +6,10 @@ import { useExtensionName } from "#src/components/extensions/extension-names";
 /** A sentence of the server with its code, as the API gives them beside its problems (`said`). */
 type Said = ExtensionPreview["said"];
 
-const KEYS = new Set(["needed", "key", "other"]);
+/** The values that name an extension, by its key or by its `owner/name`. */
+const KEYS = new Set(["needed", "key", "other", "name", "broken"]);
+const keyOf = (value: string) =>
+  /^[\w.-]+\/[\w.-]+$/.test(value) ? value.replace("/", "--") : value;
 
 /** Why an add or a removal was refused, as the body of the error gives it. */
 type Refusal = { info?: { problems?: string[]; said?: Said } };
@@ -25,7 +28,8 @@ export function useServerMessages() {
     const values: Record<string, string> = {};
     for (const [name, value] of Object.entries(message)) {
       if (Array.isArray(value)) values[name] = list(value);
-      else values[name] = KEYS.has(name) ? nameOf(String(value)) : String(value);
+      else if (name === "names") values[name] = list(String(value).split(", ").map(keyOf));
+      else values[name] = KEYS.has(name) ? nameOf(keyOf(String(value))) : String(value);
     }
     // The server does not say which extension asks for the database: the dialog knows.
     if (message.code === "noDatabase") values["name"] = extension ?? "";
@@ -40,8 +44,12 @@ export function useServerMessages() {
   };
   /** A sentence of `problems` or `warnings`, `said` being the codes that came with them. */
   const say = (said: Said | undefined, text: string, extension?: string) => {
+    // A code this console does not know (an older one, as the desktop's) keeps the sentence.
     const known = said?.find((each) => each.text === text);
-    return known ? sayKnown(known.message, extension) : text;
+    const code = known?.message.code ?? "";
+    const translated =
+      code === "neededBy" || i18n.exists(`extensions:serverMessages.${code}` as "extensions:title");
+    return known && translated ? sayKnown(known.message, extension) : text;
   };
   return {
     nameOf,

@@ -538,7 +538,7 @@ export function resolveInstall(input: ResolveInput): Resolution {
     const giving = [...final.values()].filter((each) => each.provides.includes(capability));
     if (giving.length > 1 && giving.some((each) => changed.has(each.key))) {
       problems.push(
-        `${giving.map((each) => nameOf(each.key)).join(" and ")} both give ${capability}, which one extension at most may give`,
+        `${giving.map((each) => nameOf(each.key)).join(", ")} give ${capability}, which one extension at most may give`,
       );
     }
   }
