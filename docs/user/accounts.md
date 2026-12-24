@@ -27,6 +27,8 @@ Only an admin can:
 
 **Invite someone**: pick a role and tick the projects, then **Create the link**.
 
+![The window that invites someone](images/en/accounts-invite.webp)
+
 | About the link | Rule                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | Sending it     | You give it to the person: no email is sent                                               |

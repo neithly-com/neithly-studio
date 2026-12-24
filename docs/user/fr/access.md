@@ -8,6 +8,8 @@ Chaque workflow HTTP dit qui peut l'appeler, dans **Accès** : dans la fenêtre 
 | **Utilisateur connecté** | Une personne connectée à votre application, ou certains rôles seulement |
 | **Publique**             | Quiconque connaît l'adresse                                             |
 
+![Le réglage Accès d'une route](../images/fr/access-setting.webp)
+
 La clé est l'`API_KEY` de l'application : [qui la donne](code-reference.md#qui-peut-appeler-une-route).
 
 ## Un utilisateur connecté

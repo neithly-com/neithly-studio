@@ -6,6 +6,8 @@ An extension teaches the tool something new: another kind of application (FastAP
 
 **Extensions**, at the bottom of the sidebar, shows each one as a card; a card opens the page of the extension (documentation, versions, applications that use it, removal).
 
+![The extensions installed](images/en/extensions-installed.webp)
+
 The tool comes with none: NestJS and Vite are its own. The official extensions are in `neithly-com/neithly-studio-extensions`.
 
 ## Install from the marketplace
@@ -32,6 +34,8 @@ An extension is known by its owner and its name (`neithly-com/basic-auth`). One 
 ## Add a module to a project
 
 A module adds code to the applications of a kind (NestJS), such as routes, tables or a way to sign in.
+
+![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
 2. Pick the branch, the applications and the settings. You can rename its tables and columns here: only the names in the database change, and an update keeps yours.

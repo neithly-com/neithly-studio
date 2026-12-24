@@ -7,6 +7,8 @@ Retrouvez ce qui s'est passé dans un environnement, et agissez.
 **Runs** liste les runs d'un environnement, en direct. Filtrez par workflow, statut, version,
 période, durée, erreur, entrée ou étape, et enregistrez un ensemble de filtres comme une **vue**. `j` et `k` passent d'un run au suivant ; un clic droit sur un run ouvre son menu.
 
+![La liste des runs](../images/fr/runs-list.webp)
+
 | Statut                       | Sens                                                    |
 | ---------------------------- | ------------------------------------------------------- |
 | **En file**                  | Attend un processus libre                               |
@@ -51,6 +53,8 @@ Sa page donne une chronologie des étapes, avec leurs entrées, résultats, essa
 dans les entrées des étapes. Les autres valeurs sont montrées telles quelles : ne journalisez pas ce
 que personne ne doit lire.
 
+![La page d'un run en échec](../images/fr/understand-a-failed-run-page.webp)
+
 **Organigramme** et **Pile**, à côté de **Chronologie**, posent le run sur le code de sa propre
 version, tel que la branche de l'environnement l'a (ou le dernier commit qui l'avait, pour une
 ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte.
@@ -87,12 +91,16 @@ les plus fréquentes. Pour chaque API, il ajoute les requêtes, les temps de ré
 derniers journaux ; la page d'une API a les mêmes deux blocs dans son onglet **Monitoring**. Ces mesures sont gardées en mémoire par l'application et repartent de zéro avec
 elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](code-reference.md#journaux-et-traces).
 
+![La page Monitoring](../images/fr/runs-monitoring.webp)
+
 La console appelle aussi chaque API, pour la lire. Ses propres appels sont masqués des routes et des
 journaux (**Afficher les appels de la console** les montre à nouveau).
 
 ## La base de données
 
 **Base de données** s'ouvre sur une carte par table, avec une recherche.
+
+![La page Base de données : une carte par table](../images/fr/tables-database.webp)
 
 | Dans les lignes d'une table | Ce que cela fait                                                                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

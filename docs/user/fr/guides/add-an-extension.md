@@ -10,6 +10,8 @@ Dans **Extensions**, ouvrez **Découvrir**, choisissez-en une et **Installer**. 
 
 Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** votre projet. La fenêtre montre ce qu'elle va écrire.
 
+![La fenêtre qui ajoute un module à un projet](../../images/fr/extensions-add-module.webp)
+
 ## 3. Fusionner
 
 L'outil écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la.

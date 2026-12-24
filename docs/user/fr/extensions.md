@@ -6,6 +6,8 @@ Une extension apprend quelque chose à l'outil : un autre genre d'application (F
 
 **Extensions**, en bas de la barre latérale, montre chacune en carte ; une carte ouvre la page de l'extension (documentation, versions, applications qui l'utilisent, retrait).
 
+![Les extensions installées](../images/fr/extensions-installed.webp)
+
 L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/neithly-studio-extensions`.
 
 ## Installer depuis le catalogue
@@ -32,6 +34,8 @@ Une extension est connue par son propriétaire et son nom (`neithly-com/basic-au
 ## Ajouter un module à un projet
 
 Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
+
+![La fenêtre qui ajoute un module à un projet](../images/fr/extensions-add-module.webp)
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
 2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.

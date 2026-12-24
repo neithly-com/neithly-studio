@@ -10,6 +10,8 @@ Ouvrez **Extensions**, puis **Découvrir**, ouvrez Basic Auth et choisissez **In
 
 Le projet ouvert, ouvrez le module, choisissez **Ajouter aux applications de** votre projet, puis la branche et les applications. Relisez la nouvelle branche et fusionnez-la.
 
+![La fenêtre qui ajoute Basic Auth à un projet](../../images/fr/extensions-add-module.webp)
+
 ## 3. Protéger une route
 
 Dans l'onglet **Réglages** d'un workflow, mettez **Accès** sur **Utilisateur connecté**, et commitez.

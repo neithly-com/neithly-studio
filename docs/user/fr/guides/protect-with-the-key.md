@@ -6,6 +6,8 @@ Pour une route que seuls vos programmes appellent.
 
 Ouvrez le workflow, puis son onglet **Réglages**. Dans **Accès**, vérifiez que **Protégée par la clé** est choisie : c'est le choix par défaut d'une nouvelle route. Si vous l'aviez changé, choisissez-la et commitez.
 
+![Le réglage Accès d'une route](../../images/fr/access-setting.webp)
+
 ## 2. L'appeler
 
 Envoyez la clé de l'API dans l'en-tête `x-api-key`. Sans elle, la réponse est 401.

@@ -7,6 +7,8 @@ Vos changements restent des brouillons tant que vous ne les commitez pas. Les co
 1. Ouvrez **Changements** et cochez ce qui entre dans le commit.
 2. Dites ce que vous avez changé en quelques mots (un type comme `feat:` ou `fix:` seulement là où le projet en demande un), lisez les avertissements, puis validez.
 
+![La fenêtre de commit](../images/fr/first-project-commit.webp)
+
 > Après le commit, les vérifications tournent en arrière-plan et Dev est redéployé.
 
 Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
@@ -37,5 +39,7 @@ Le menu des branches au-dessus des fichiers crée, télécharge (en zip, tant qu
 2. Si les deux branches ont changé les mêmes fichiers, **Régler les conflits** : gardez un côté ou écrivez le texte. C'est enregistré en un commit.
 3. Si les dernières vérifications de la branche ont échoué, ou si une migration ne s'applique pas, un bloc ambre le dit et le bouton devient **Fusionner quand même** : c'est un avertissement, la fusion reste à vous.
 4. Fusionnez. Pour la branche protégée d'un environnement, tapez le nom de l'environnement.
+
+![La fenêtre de fusion, qui prévient pour une migration](../images/fr/commit-merge.webp)
 
 Avec un dépôt distant, l'outil récupère d'abord les branches et pousse le résultat. Si une branche a bougé entre-temps, la fusion est refusée et vous vérifiez de nouveau.

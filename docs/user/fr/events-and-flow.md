@@ -7,12 +7,16 @@ Voyez ce que vos workflows émettent et attendent, et comment ils s'enchaînent.
 **Événements** liste les événements d'un environnement : ce qui émet chacun, ce qu'il lance et ce qui
 l'attend. Les filtres ne gardent que les événements qui ne lancent rien, que rien n'émet ou que quelque chose attend.
 
+![La liste des événements](../images/fr/events-list.webp)
+
 ## Le flux
 
 **Flux** dessine comment les workflows d'un environnement s'enchaînent. **Graphe** les dispose de gauche à droite : ce qui lance chaque workflow (une route, un horaire, un événement extérieur), le workflow, les événements qu'il émet, et les workflows qu'ils lancent. Un trait en pointillés va d'un événement à un workflow qui l'attend.
 
 - Glissez le fond pour vous déplacer ; zoomez avec − et + (touches `-`, `+`, `0` sur le canevas). **Ajuster** montre tout le graphe, jusqu'à 50 % au plus ; un graphe plus grand se parcourt depuis son coin haut gauche.
 - **Chaînes** montre une ligne par chaîne, groupée par l'API où elle commence.
+
+![Une chaîne sur la page Flux](../images/fr/events-flow.webp)
 
 ## Variables qui manquent à l’environnement
 

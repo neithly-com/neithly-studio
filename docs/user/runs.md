@@ -7,6 +7,8 @@ Find what happened in an environment, and act on it.
 **Runs** lists the runs of an environment, live. Filter by workflow, status, version, period,
 duration, error, input or step, and save a set of filters as a **view**. `j` and `k` go from one run to the next; a right-click on a run opens its menu.
 
+![The list of runs](images/en/runs-list.webp)
+
 | Status                        | Meaning                                            |
 | ----------------------------- | -------------------------------------------------- |
 | **Queued**                    | Waiting for a free process                         |
@@ -50,6 +52,8 @@ These counts need the [code of the tool up to date](branches.md#updating-the-cod
 Its page gives a timeline of the steps, with their inputs, results, attempts and errors. The names that look like secrets (`password`, `token`, `apiKey`…) are masked in the inputs of
 the steps. Other values are shown as they are: do not log what nobody should read.
 
+![The page of a failed run](images/en/understand-a-failed-run-page.webp)
+
 **Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
 the branch of the environment has it (or the last commit that had it, for an old version): each
 step says whether it is done, in progress, failed or not reached yet. A **Transaction** block says
@@ -83,11 +87,15 @@ errors. For each API, it adds the requests, the response times, the memory and t
 measurements are kept in memory by the application and start again with it. For a longer history,
 [send them to an OpenTelemetry collector](code-reference.md#logs-and-traces).
 
+![The Monitoring page](images/en/runs-monitoring.webp)
+
 The console also calls each API, to read it. Its own calls are hidden from the routes and the logs (**Show the console's calls** brings them back).
 
 ## The database
 
 **Database** opens on a card per table, with a search.
+
+![The Database page: a card per table](images/en/tables-database.webp)
 
 | In the rows of a table | What it does                                                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |

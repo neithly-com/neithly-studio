@@ -27,6 +27,8 @@ Seul un administrateur peut :
 
 **Inviter quelqu'un** : prenez un rôle et cochez les projets, puis **Créer le lien**.
 
+![La fenêtre qui invite quelqu'un](../images/fr/accounts-invite.webp)
+
 | Le lien          | Règle                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------- |
 | L'envoyer        | Vous le donnez à la personne : aucun e-mail n'est envoyé                                          |

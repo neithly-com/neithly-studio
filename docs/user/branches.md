@@ -32,6 +32,8 @@ At the top of each page of a project, badges say whether the execution server an
 | `staging` | Staging       | A merge of `dev`            |
 | `main`    | Production    | A merge of `staging`        |
 
+![The branch menu](images/en/branches-menu.webp)
+
 This is the default. The branches are created and deleted in the editor, from its branch menu, not in the settings. Change the branch of an environment in its **Environment settings**. The branch of a **protected** environment is read-only in the editor.
 
 With a remote on GitHub or GitLab, **Project settings › Repository** also says whether the host protects each environment branch. The tool only reads it, with the token of the remote, and never changes a rule there. A branch the tool protects and the host leaves open is flagged, since the host is where a push is refused. A token that cannot read protections shows "Host: not read", with the reason.

@@ -6,6 +6,8 @@ For a route that only your programs call.
 
 Open the workflow, then its **Settings** tab. In **Access**, check that **Protected by the key** is chosen: it is the default of a new route. If you changed it, choose it again and commit.
 
+![The Access setting of a route](../images/en/access-setting.webp)
+
 ## 2. Call it
 
 Send the key of the API in the `x-api-key` header. Without it, the answer is 401.

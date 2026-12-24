@@ -12,6 +12,8 @@ A table can be made before any API; the window then says that nothing reads it y
 - A text is checked by a **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both.
 - A display name and documentation, from the book button, are kept as comments in the code.
 
+![The form of a table](images/en/tables-form.webp)
+
 ## Rename or change a column
 
 Renaming a column (or a field of an event) renames it in the code that reads it. Each file changed becomes a draft; what must be done by hand is listed with file and line. TypeScript must be ready.

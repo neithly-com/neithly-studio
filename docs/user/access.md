@@ -8,6 +8,8 @@ Each HTTP workflow says who may call it, in **Access**: in the window of a new w
 | **Signed-in user**       | A person signed in to your application, or some roles only |
 | **Public**               | Anyone who knows the address                               |
 
+![The Access setting of a route](images/en/access-setting.webp)
+
 The key is the `API_KEY` of the application: [who sets it](code-reference.md#who-can-call-a-route).
 
 ## A signed-in user
