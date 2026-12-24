@@ -11,7 +11,8 @@
     "commits_other": "{{count, number}} commits go into {{target}}.",
     "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>",
     "done": "{{source}} merged into {{target}}.",
-    "anyway": "Merge anyway"
+    "anyway": "Merge anyway",
+    "doneWithExtensions": "{{source}} merged into {{target}}, but its extensions contradict each other: {{problems}}"
   },
   "compare": {
     "loading": "Reading the two branches…",

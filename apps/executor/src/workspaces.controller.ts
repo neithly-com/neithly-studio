@@ -22,6 +22,7 @@ import { CommandError } from "#src/command";
 import { DevUnavailable } from "#src/dev/dev-backends";
 import { HINT_NAME, MIGRATION_KINDS } from "#src/migrations/migration-hints";
 import { InvalidRequest } from "#src/names";
+import { RegistryUnavailable } from "#src/packages/registry";
 import { Conflict, NotFound, RemoteFailure, TooLarge } from "#src/repository";
 import { SecretGuard } from "#src/secret";
 import { WorkspacesService } from "#src/workspaces.service";
@@ -62,6 +63,9 @@ export class WorkspaceErrors implements ExceptionFilter {
       });
     }
     if (error instanceof TooLarge) return problem(413, error.message);
+    if (error instanceof RegistryUnavailable) {
+      return problem(502, error.message, { code: "registry_unavailable" });
+    }
     if (error instanceof DevUnavailable) {
       return problem(503, error.message, { code: "dev_unavailable" });
     }
@@ -402,6 +406,25 @@ const jobSchema = z.discriminatedUnion("kind", [
     token: z.string().min(1).max(4096).optional(),
   }),
 ]);
+const draftChange = z.object({
+  path: z.string().min(1).max(1000),
+  content: z.string().max(2_100_000).nullable(),
+});
+const previewPackagesSchema = z.object({
+  branch: z.string().min(1).max(200),
+  /** The drafts of the manifests and the lockfile, which the change is worked out over. */
+  drafts: z.array(draftChange).max(500),
+  action: z.enum(["add", "update", "remove"]),
+  name: z.string().min(1).max(214),
+  version: z.string().max(64).optional(),
+  target: z.string().min(1).max(200),
+  dev: z.boolean().optional(),
+  allowScripts: z.array(z.string().min(1).max(214)).max(200).optional(),
+});
+const verifyPackagesSchema = z.object({
+  branch: z.string().min(1).max(200),
+  drafts: z.array(draftChange).max(500),
+});
 const jobsQuery = z.object({
   branch: z.string().min(1).max(200).optional(),
   kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]).optional(),
@@ -768,6 +791,36 @@ export class WorkspacesController {
       case "lockfile":
         return this.workspaces.startLockfile(projectId, body);
     }
+  }
+
+  /**
+   * The files a package change writes, as drafts (ADR 0089): the manifest, the lockfile and the
+   * decisions on install scripts, worked out over the drafts of the branch and committed by no one.
+   */
+  @Post("packages/preview")
+  previewPackages(
+    @Param("projectId") projectId: string,
+    @Body({ schema: previewPackagesSchema }) body: z.output<typeof previewPackagesSchema>,
+  ) {
+    return this.workspaces.previewPackages(projectId, body);
+  }
+
+  /** Whether the lockfile of the drafts is the one their manifests ask: a commit may carry it. */
+  @Post("packages/verify")
+  verifyPackages(
+    @Param("projectId") projectId: string,
+    @Body({ schema: verifyPackagesSchema }) body: z.output<typeof verifyPackagesSchema>,
+  ) {
+    return this.workspaces.verifyPackages(projectId, body);
+  }
+
+  /** The lockfile and the script decisions worked out again over the drafts that are left. */
+  @Post("packages/relock")
+  relockPackages(
+    @Param("projectId") projectId: string,
+    @Body({ schema: verifyPackagesSchema }) body: z.output<typeof verifyPackagesSchema>,
+  ) {
+    return this.workspaces.relockPackages(projectId, body);
   }
 
   /** The latest jobs of a project, of a branch if asked, the latest first. */

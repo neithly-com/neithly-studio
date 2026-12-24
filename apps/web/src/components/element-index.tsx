@@ -1,7 +1,7 @@
 import { KEPT_VERSION, keepVersion } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Archive, CircleX, Hourglass, TriangleAlert } from "lucide-react";
+import { Archive, ChevronDown, CircleX, Hourglass, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +17,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { projectEditorLink } from "#src/lib/links";
+import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
 import { announce } from "#src/lib/ui/announce";
 import { saidText } from "#src/lib/ui/said";
@@ -98,6 +99,8 @@ function IndexBody({
   onRetire: ((path: string) => void) | undefined;
 }) {
   const { t } = useTranslation(["editor", "common"]);
+  // The kinds folded are the ones of the Elements panel of the editor: one choice for both.
+  const folded = usePreference((preferences) => preferences.elementsFolded[project.id]) ?? [];
   const link = (path: string) => projectEditorLink(project.slug, { branch, path });
   const retiring = useRetiring(project, index).filter(
     (entry) => entry.retiring.kind === "retirable" || entry.retiring.kind === "waiting",
@@ -205,9 +208,30 @@ function IndexBody({
         return (
           <div key={kind} className="flex flex-col gap-1">
             <h3 className="text-xs font-medium text-muted-foreground">
-              {PLURALS[kind]} · {elements.length}
+              <button
+                type="button"
+                aria-expanded={!folded.includes(kind)}
+                onClick={() =>
+                  setElementsFolded(
+                    project.id,
+                    folded.includes(kind)
+                      ? folded.filter((other) => other !== kind)
+                      : [...folded, kind],
+                  )
+                }
+                className="flex w-full items-center gap-1.5 rounded text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {PLURALS[kind]} · {elements.length}
+                <ChevronDown
+                  aria-hidden
+                  className={cn(
+                    "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
+                    folded.includes(kind) && "-rotate-90",
+                  )}
+                />
+              </button>
             </h3>
-            <ul className="flex flex-col gap-1 text-sm">
+            <ul hidden={folded.includes(kind)} className="flex flex-col gap-1 text-sm">
               {elements.map((element) => (
                 <li
                   key={`${element.path}:${element.at.from}`}

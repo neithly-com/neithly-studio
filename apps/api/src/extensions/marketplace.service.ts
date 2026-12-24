@@ -40,7 +40,7 @@ const listedSchema = z.object({
     .default({ lastRelease: null, stale: false }),
   versions: z.array(marketplaceVersionSchema),
 });
-type Listed = z.infer<typeof listedSchema>;
+export type Listed = z.infer<typeof listedSchema>;
 
 const indexSchema = z.object({ index: z.literal(1), extensions: z.array(z.unknown()) });
 
@@ -98,6 +98,18 @@ export class MarketplaceService {
       this.logger.warn(`The registry is not read: ${(error as Error).message}`);
       if (kept) return { ...kept, stale: true };
       throw new MarketplaceUnavailable((error as Error).message);
+    }
+  }
+
+  /**
+   * What the registry lists, as the calculation of what an install brings reads it (ADR 0091): none
+   * when it does not answer and no earlier list is kept, so that what is in the instance still counts.
+   */
+  async entries(): Promise<readonly Listed[]> {
+    try {
+      return (await this.listed()).extensions;
+    } catch {
+      return [];
     }
   }
 

@@ -1,0 +1,110 @@
+{
+  "search": {
+    "label": "Search npm for a package",
+    "placeholder": "Search a package on npm",
+    "results": "From npm",
+    "none": "No package matches.",
+    "failed": "npm could not be searched: try again in a moment.",
+    "reading": "Searching…"
+  },
+  "installed": {
+    "heading": "Installed",
+    "root": "Project (development tools)",
+    "none": "No package installed.",
+    "reading": "Reading the manifests…",
+    "dev": "dev"
+  },
+  "page": {
+    "reading": "Reading the package…",
+    "failed": "The package could not be read.",
+    "missing": "This package does not exist.",
+    "close": "Back to the code",
+    "tabs": "Parts of the package",
+    "readme": "Readme",
+    "versions": "Versions",
+    "dependencies": "Dependencies",
+    "security": "Security",
+    "noReadme": "This package has no readme.",
+    "noDependencies": "This package has no dependency.",
+    "installedIn": "Installed in {{where}}",
+    "types": {
+      "included": "Types included",
+      "none": "No types included"
+    },
+    "downloads": "{{count}} downloads a week",
+    "info": {
+      "heading": "Information",
+      "version": "Version",
+      "published": "Published",
+      "license": "Licence",
+      "maintainers": "Maintainers",
+      "links": "Links",
+      "repository": "Repository",
+      "homepage": "Website"
+    },
+    "unknown": "unknown",
+    "dependenciesHeading": "Dependencies",
+    "peerHeading": "Peer dependencies",
+    "scripts": {
+      "title": "{{name}} runs a script when it is installed",
+      "blocked": "It stays blocked: nothing runs at install. Only an admin can allow it.",
+      "image": "A generated project installs without scripts: a package that needs its own works in Dev but not in the image.",
+      "none": "No script runs when it is installed."
+    },
+    "flags": {
+      "copyleft": "Its licence asks the code that uses it to be shared: check it fits the code you ship.",
+      "no_license": "It declares no licence: you have no right to use it unless its author says so.",
+      "deprecated": "Its author deprecated it.",
+      "recent": "Published less than a week ago.",
+      "few_downloads": "Very few people download it.",
+      "similar_name": "Its name is very close to a popular package: check it is the one you want."
+    },
+    "noFlags": "Nothing to report on this package.",
+    "install": {
+      "where": "Install in",
+      "add": "Add to {{where}}",
+      "update": "Update in {{where}}",
+      "remove": "Remove",
+      "sameVersion": "Already at this version",
+      "dev": "Development tool",
+      "running": "Changing the package…",
+      "done": "Added to your changes: commit them when you choose. The package is ready in the editor.",
+      "failed": "The change failed: nothing was added.",
+      "readers": "Your role only reads: it cannot change packages.",
+      "protectedBranch": "This branch is protected: switch to another to change packages.",
+      "allowScripts": "Allow its install script",
+      "doneNotInstalled": "Added to your changes: commit them when you choose. It could not be installed for the editor yet.",
+      "nothing": "Nothing to change: the package is already as asked.",
+      "cancel": "Cancel this change"
+    },
+    "usedIn_one": "Used in {{count}} file",
+    "usedIn_other": "Used in {{count}} files",
+    "advisories": {
+      "title": "Known vulnerabilities",
+      "none": "No known vulnerability for this version.",
+      "unknown": "The registry could not say whether this version has a known vulnerability.",
+      "severity": {
+        "info": "Info",
+        "low": "Low",
+        "moderate": "Moderate",
+        "high": "High",
+        "critical": "Critical"
+      }
+    },
+    "confirm": {
+      "cancel": "Cancel",
+      "flaw": {
+        "title": "{{name}} {{version}} has a critical known flaw.",
+        "addAnyway": "Add anyway",
+        "updateAnyway": "Update anyway"
+      },
+      "imports": {
+        "title_one": "{{count}} file still imports {{name}}.",
+        "title_other": "{{count}} files still import {{name}}.",
+        "more_one": "and {{count}} other",
+        "more_other": "and {{count}} others",
+        "removeAnyway": "Remove anyway"
+      }
+    }
+  }
+}

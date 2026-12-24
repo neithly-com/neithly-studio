@@ -36,6 +36,9 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       // runs as root on Linux, as in its image. Elsewhere (a developer's machine) they run as the
       // executor's own user.
       ISOLATE: z.enum(["auto", "on", "off"]).default("auto"),
+      // The registry the packages of the projects are searched and read in (ADR 0089): one address
+      // for the whole installation, never one a project or a user chose.
+      NPM_REGISTRY: z.url({ protocol: /^https?$/ }).default("https://registry.npmjs.org"),
       // The longest a single command may run before it is stopped.
       COMMAND_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
       // Remotes are https URLs. Tests also allow local paths, which nothing else should reach.

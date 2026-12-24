@@ -2060,6 +2060,35 @@ describe("the drafts of the editor", () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
+  // The window grew and shrank with the file shown (24 Dec): it keeps one height, and the list and
+  // the difference scroll in it.
+  it("keeps the height of Changements whichever file is shown", async () => {
+    resetDrafts();
+    serverDrafts.set("a-short.ts", { kind: "added", content: "export const a = 1;\n" });
+    serverDrafts.set("b-long.ts", {
+      kind: "added",
+      content: Array.from({ length: 120 }, (_, line) => `export const b${line} = ${line};`).join(
+        "\n",
+      ),
+    });
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 2" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    const bar = dialog.getByRole("region", { name: "Différences" });
+    await expect.element(bar.getByText("1 sur 2")).toBeVisible();
+    await expect.poll(() => dialog.element().textContent).toContain("export const a = 1;");
+    const height = () => dialog.element().getBoundingClientRect().height;
+    const short = height();
+    await bar.getByRole("button", { name: "Changement suivant" }).click();
+    await expect.element(bar.getByText("2 sur 2")).toBeVisible();
+    await expect.poll(() => dialog.element().textContent).toContain("export const b119 = 119;");
+    expect(height()).toBe(short);
+    await bar.getByRole("button", { name: "Changement précédent" }).click();
+    await expect.element(bar.getByText("1 sur 2")).toBeVisible();
+    await expect.poll(() => dialog.element().textContent).toContain("export const a = 1;");
+    expect(height()).toBe(short);
+  });
+
   // Three new tables, one left out: the checks and the migration of the commit failed, and nothing
   // had said it (test of 2026-12-15, K8).
   it("says in Changements the file left out that the others need, and adds it (K8)", async () => {

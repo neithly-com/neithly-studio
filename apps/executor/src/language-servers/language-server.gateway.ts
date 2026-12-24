@@ -117,6 +117,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
           url.searchParams.get("app") ?? undefined,
           url.searchParams.get("server") === "lint" ? "lint" : "typescript",
           INSTALL[url.searchParams.get("install") ?? ""],
+          url.searchParams.get("drafts") === "packages",
         );
       });
     });
@@ -131,6 +132,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
     app: string | undefined,
     tool: "typescript" | "lint",
     install: "auto" | "retry" | undefined,
+    drafts: boolean,
   ) {
     if (!hasSecret(request.headers.authorization, this.env.EXECUTOR_SECRET)) {
       ws.close(CLOSE.unauthorized, "unauthorized");
@@ -143,6 +145,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
         app,
         tool,
         install,
+        drafts,
       );
       if (ws.readyState !== ws.OPEN) {
         server.kill();

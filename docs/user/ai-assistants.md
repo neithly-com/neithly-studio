@@ -15,6 +15,8 @@ with the rights of the account you give it.
 | `list_runs`         | The runs of an environment, by workflow or status, a page at a time |
 | `get_run`           | One run, with its steps, what each returned, and its error          |
 | `read_logs`         | The last lines an API wrote, by level, words or run                 |
+| `search_packages`   | The npm packages that match a text                                  |
+| `get_package`       | The page of a package: licence, install scripts, flags, readme      |
 
 ## Set it up
 
@@ -123,7 +125,10 @@ key, and the test mode runs on Dev alone, never on Staging, Production or a prot
 
 `create_table` also takes `unique` on a column and `indexes` over several; `edit_table` adds a
 column, a uniqueness or an index to a table that exists, and `create_workflows` creates several
-workflows in one call.
+workflows in one call. `edit_route` changes a controller as the organigram of a route does: it adds a
+route (one that lists, reads, adds, changes or deletes a row of a table, the five of a table, or an
+empty one), documents it for Swagger, adds a block to it or removes it. A simple route answers with its
+own code; use a workflow for several steps, a pause, retries or a history of runs.
 
 `write_file` does not check types unless asked: with `check: true` it runs the checks of the branch
 with its drafts and gives their output. It also reports a workflow that reads the clock or draws a

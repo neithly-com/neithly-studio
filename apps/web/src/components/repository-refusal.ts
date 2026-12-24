@@ -11,6 +11,8 @@ export function repositoryRefusal(error: unknown) {
   switch (failed.info?.problem) {
     case "executor_unavailable":
       return i18n.t("repository:refusal.executorUnavailable");
+    case "registry_unavailable":
+      return i18n.t("repository:refusal.registryUnavailable");
     case "remote_auth":
       return i18n.t("repository:refusal.remoteAuth");
     case "remote_unreachable":

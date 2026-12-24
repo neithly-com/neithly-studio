@@ -5,7 +5,12 @@
  */
 export function isConsolePath(url: string) {
   const path = url.split("?", 1)[0]!;
-  return path === "/docs-json" || path === "/admin/v1" || path.startsWith("/admin/v1/");
+  return (
+    path === "/swagger-json" ||
+    path === "/docs-json" ||
+    path === "/admin/v1" ||
+    path.startsWith("/admin/v1/")
+  );
 }
 
 /**

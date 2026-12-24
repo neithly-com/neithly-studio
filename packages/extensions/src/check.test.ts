@@ -63,6 +63,32 @@ describe("the first level of checking an extension", () => {
     expect(checkExtension({ manifest, definition, files: withPlans(), images })).toEqual([]);
   });
 
+  it("refuses relations that contradict each other (ADR 0091)", () => {
+    const run = (relations: Record<string, unknown>) =>
+      checkExtension({
+        manifest: { ...manifest, ...relations },
+        definition,
+        files: withPlans(),
+        images,
+      });
+    const reason = { en: "No.", fr: "Non." };
+    expect(
+      run({
+        requires: [{ extension: "alice/other" }],
+        conflicts: [{ extension: "alice/other", reason }],
+      }),
+    ).toContain("extension.json: alice/other is both required and declared incompatible");
+    expect(
+      run({ requires: [{ extension: "alice/other" }], integrates: [{ extension: "alice/other" }] }),
+    ).toContain(
+      "extension.json: alice/other is required and integrated: integrates is for what is optional",
+    );
+    expect(run({ provides: ["auth.user@1"], requires: [{ capability: "auth.user@1" }] })).toContain(
+      "extension.json: it provides auth.user@1 and also requires it",
+    );
+    expect(run({ requires: [{ extension: "alice/other", range: "^1.0.0" }] })).toEqual([]);
+  });
+
   it("refuses an extension that does not present itself, or with images of the wrong size", () => {
     const { description: _d, license: _l, icon: _i, ...bare } = manifest;
     expect(

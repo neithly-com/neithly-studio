@@ -17,7 +17,7 @@ const FUNCTION = "apps/api/src/orders/functions/send-invoice.function.ts";
 const WORDS = {
   en: {
     newFunction: "New function…",
-    addAfter: "Add a node after reserveStock",
+    addAfter: "Add a block after reserveStock",
     functions: "Functions of the project",
     code: "Code",
     retries: "Failures and retries",
@@ -27,7 +27,7 @@ const WORDS = {
   },
   fr: {
     newFunction: "Nouvelle fonction…",
-    addAfter: "Ajouter un nœud après reserveStock",
+    addAfter: "Ajouter un bloc après reserveStock",
     functions: "Fonctions du projet",
     code: "Code",
     retries: "Échecs et nouveaux essais",

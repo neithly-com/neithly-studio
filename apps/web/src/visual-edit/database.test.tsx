@@ -115,6 +115,23 @@ export class ChargeOrderWorkflow {
     );
   });
 
+  // The grip was a column of its own, which pushed everything under the first line to its right
+  // (24 Dec): it sits on the first line, and the value keeps the left edge of the row.
+  it("keeps the value of a condition at the left edge of its grip", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const value = where.getByRole("group", { name: "id =", exact: true });
+    await expect.element(value).toBeVisible();
+    const grip = where.getByLabelText("Glisser pour déplacer").first().element();
+    const row = grip.closest("[data-condition]")!.getBoundingClientRect();
+    const box = value.element().getBoundingClientRect();
+    expect(Math.abs(box.left - grip.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+    // The whole inner width of the row, 8 px of padding and 1 of border each side.
+    expect(row.right - box.right).toBeLessThanOrEqual(10);
+  });
+
   it("shows a read's table and conditions, and writes a condition added and taken off, with its operators", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
@@ -1709,7 +1726,7 @@ return orderRow;`);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     await screen.getByRole("button", { name: "Ajouter après" }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
-    const field = menu.getByRole("combobox", { name: "Filtrer les nœuds" });
+    const field = menu.getByRole("combobox", { name: "Filtrer les blocs" });
     const offered = () => menu.getByRole("option").elements().map(label);
 
     // By a part of its name: what sends it. Charge-order is an HTTP workflow, which runs in the
@@ -2025,7 +2042,7 @@ return orderRow;`);
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
-    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Mettre à jour");
+    await menu.getByRole("combobox", { name: "Filtrer les blocs" }).fill("Mettre à jour");
     // The upsert matches the filter too, and comes first: point at the update itself.
     await menu.getByRole("option", { name: "Mettre à jour", exact: true }).hover();
     await expect

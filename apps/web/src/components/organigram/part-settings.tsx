@@ -366,12 +366,15 @@ export function ChoiceSelect({
   className,
   rootClassName,
   hideLabel = false,
+  compact = false,
   title,
   tone,
   labelOf,
   searchable = false,
   onChoose,
 }: {
+  /** Set in a line of text: see `Select`. */
+  compact?: boolean;
   label: string;
   /**
    * The list grows with the project (events, tables, columns, workflows): the field is a search
@@ -440,6 +443,7 @@ export function ChoiceSelect({
           value={browsed ?? choice}
           disabled={disabled}
           title={title}
+          compact={compact}
           className={tone?.(browsed ?? choice)}
           wrapperClassName={className}
           aria-describedby={error ? `${id}-error` : undefined}

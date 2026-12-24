@@ -315,6 +315,7 @@ function stopReturning(writer: Writer, step: Step) {
   if (!returning) return;
   const { binding, statement, guard } = syntax;
   const refusal = () => refuse(say("database.returnedRead"));
+  if (syntax.returned) refusal();
   if (guard) refusal();
   const returns = findAll(body, (node) => node.name === "ReturnStatement");
   if (binding) {
@@ -915,6 +916,7 @@ function setNoRow(writer: Writer, edit: Extract<DatabaseEdit, { kind: "no-row" }
   }
   const { fail } = edit;
   const { guard, binding, statement } = syntax;
+  if (syntax.returned && fail) refuse(say("database.returns"));
   if (!fail) {
     if (!guard) return;
     const lines = linesOf(writer, guard);

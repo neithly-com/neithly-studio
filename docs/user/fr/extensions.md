@@ -51,7 +51,7 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
 2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
-3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
+3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement.
 
 Avant d'écrire, la fenêtre montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
 
@@ -69,13 +69,30 @@ Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes porten
 
 Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent toujours telles quelles.
 
+## Extensions qui se demandent ou s'excluent
+
+Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et ce à quoi elle s'adapte. La fenêtre montre le résultat avant que rien ne soit écrit :
+
+| L'extension dit…                 | Ce qui se passe                                                                                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Elle **a besoin** d'une autre    | L'autre est ajoutée avec elle, dans une version qui convient aux deux. La fenêtre les liste toutes (la dépendance d'une dépendance est ajoutée aussi, sur deux niveaux)      |
+| Elle a besoin d'**une capacité** | Une capacité est un service comme `auth.user@1`. Si une extension la donne déjà sur la branche, elle est utilisée ; si plusieurs le peuvent, vous choisissez dans la fenêtre |
+| Elle **ne va pas avec** X        | Rien n'est ajouté tant que X est sur la branche. L'incompatibilité qu'un auteur déclare avec une extension officielle est refusée. Sinon, lisez la raison et cochez la case  |
+| Elle **s'adapte à** X            | Rien n'est exigé : elle fonctionne mieux quand X est là, et la fenêtre le dit                                                                                                |
+
+- Une extension n'est jamais remplacée par une version plus ancienne pour en satisfaire une autre : la fenêtre dit laquelle bloque.
+- Tout est écrit d'un bloc, tout ou rien : si une extension ne peut pas être ajoutée, aucune ne l'est.
+- Une extension que l'instance n'a pas encore s'importe d'abord depuis la fenêtre, puis on ajoute à nouveau.
+- Retirer une extension dont une autre a besoin est refusé. La fenêtre nomme celles-ci et peut les retirer ensemble.
+- Les outils d'un assistant (MCP) ne passent jamais une incompatibilité déclarée par un auteur.
+
 ## Modifier ou retirer un module
 
-| Vous voulez…                          | Comment                                                                                                                                                                                       |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mettre à jour ou changer les réglages | Rouvrez le module, sur la branche qui l'a. Vos changements sont gardés ; là où les deux ont changé les mêmes lignes, des marques de conflit restent à régler                                  |
-| Changer ses **Routes**                | Chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module |
-| **Retirer du** projet                 | Une branche `ext/<owner>--<name>-removal` enlève son paquet. Les tables restent avec leurs lignes, sauf si vous cochez la case et tapez le nom                                                |
+| Vous voulez…                          | Comment                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mettre à jour ou changer les réglages | Rouvrez le module, sur la branche qui l'a. Vos changements sont gardés ; là où les deux ont changé les mêmes lignes, des marques de conflit restent à régler                                   |
+| Changer ses **Routes**                | Chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et limite de débit, en brouillons de la branche. Un champ vide garde ce que dit le module                   |
+| **Retirer du** projet                 | Des brouillons de la branche enlèvent son paquet, avec les extensions qui en ont besoin si vous le demandez. Les tables restent avec leurs lignes, sauf si vous cochez la case et tapez le nom |
 
 - Un chemin qu'un autre module a déjà est refusé.
 - Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
@@ -84,7 +101,7 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 
 ## Mettre à jour ou désinstaller une extension
 
-- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code.
+- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code. Quand la nouvelle version quitte ce qu'attend une autre extension du projet, la fenêtre dit quelles extensions sont mises à jour avec elle avant que rien ne soit écrit, et vous laisse rester sur la version actuelle. Quand aucune version de cette autre extension n'accepte encore la nouvelle, la mise à jour est refusée, avec la raison, et rien n'est écrit.
 - **Désinstaller** est refusé tant qu'une application s'en sert, ou qu'une branche d'un projet a encore le module (le message nomme le projet et ses branches : le retirer d'abord de là). Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
 - Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la démarre pas. Importez l'extension à nouveau.
 
@@ -99,7 +116,7 @@ pnpm neithly-studio extension check <folder>
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
 
-`build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui en nomme une autre dans `dependencies` ou `requires` (les extensions ne dépendent pas les unes des autres dans cette version), est refusée à l'import. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
+`build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui utilise `dependencies` (dites `requires`), est refusée à l'import. Une extension dit ses liens dans `extension.json` : `provides` (capacités qu'elle donne), `requires` (une extension, avec une plage de versions comme `^1.2.0`, ou une capacité), `conflicts` (avec une raison en anglais et en français) et `integrates` (ce à quoi elle s'adapte, jamais exigé) ; chacun accepte dix entrées au plus. Une extension tierce peut se déclarer incompatible avec une officielle : le catalogue la relit. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
 
 Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extension.json` dans une nouvelle version (retirez-le dans une version suivante pour dire qu'elle l'est de nouveau) :
 

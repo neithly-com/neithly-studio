@@ -82,6 +82,18 @@ import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migrati
 import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
+  blockedPackages,
+  decidedPackages,
+  lockedPackages,
+  type PackagesChange,
+  type PackagesInput,
+  packagePaths,
+  packagesChange,
+  pnpmArguments,
+  scriptDecisions,
+} from "#src/packages/package-changes";
+import { Registry } from "#src/packages/registry";
+import {
   changedPaths,
   Conflict,
   type Git,
@@ -1175,6 +1187,218 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
+   * Works out a package change over the drafts of a branch (ADR 0089) and writes nothing to it:
+   * the manifest, the lockfile and the decision on each install script, as the texts a commit
+   * would hold. The person commits them when they choose, as any draft. pnpm resolves and runs no
+   * script. The packages are then installed, scripts left out, in the folder of the drafts, which
+   * the editor's TypeScript reads while the change is not committed.
+   */
+  async previewPackages(projectId: string, input: PackagesInput & { drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    const change = packagesChange(input);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      const paths = packagePaths(change);
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      await this.isolation.readable(work, home, account);
+      const before = await this.readTexts(work, paths);
+      const live: Live = () => {};
+      const done = await this.changePackages(projectId, work, change, live);
+      if (done.exitCode !== 0) throw new InvalidRequest(done.output);
+      await this.isolation.readable(work, home, account);
+      const after = await this.readTexts(work, paths);
+      const files = paths.flatMap((path) => {
+        const text = after.get(path);
+        return text !== undefined && text !== before.get(path) ? [{ path, content: text }] : [];
+      });
+      // For the autocomplete of what is not committed: failing here leaves the drafts good, only
+      // the editor lacks the package until its commit.
+      const installed = await this.install(projectId, work, live, [
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return {
+        files,
+        installed: installed.exitCode === 0,
+        output:
+          installed.exitCode === 0 ? done.output : tail(`${done.output}\n${installed.output}`),
+      };
+    });
+  }
+
+  /**
+   * Whether the lockfile among the drafts is the one their manifests ask (`pnpm install
+   * --frozen-lockfile --lockfile-only` refuses it otherwise): a commit with a lockfile that lags
+   * would leave the branch refusing every install.
+   */
+  async verifyPackages(projectId: string, input: { branch: string; drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      const checked = await this.install(projectId, work, undefined, [
+        "--frozen-lockfile",
+        "--lockfile-only",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return {
+        consistent: checked.exitCode === 0,
+        output: checked.exitCode === 0 ? "" : checked.output,
+      };
+    });
+  }
+
+  private async readTexts(work: string, paths: string[]) {
+    const found = new Map<string, string>();
+    for (const path of paths) {
+      try {
+        found.set(path, await readText(join(work, path), "utf8"));
+      } catch {
+        // Not there: a project that keeps its lockfile out of git, or has no workspace file.
+      }
+    }
+    return found;
+  }
+
+  private async changePackages(
+    projectId: string,
+    work: string,
+    change: PackagesChange,
+    live: Live,
+  ) {
+    const registry = this.env.NPM_REGISTRY;
+    const changed = await this.pnpm(projectId, work, pnpmArguments(change, registry), {}, live);
+    if (changed.exitCode !== 0 || change.action === "remove") return changed;
+    const home = this.home(projectId);
+    const account = await this.isolation.account(projectId, home);
+    await this.isolation.readable(work, home, account);
+    const [lockfile, workspace] = await Promise.all([
+      readText(join(work, LOCKFILE), "utf8").catch(() => null),
+      readText(join(work, "pnpm-workspace.yaml"), "utf8").catch(() => ""),
+    ]);
+    // A project that keeps its lockfile out of git has none to read: what pnpm said is the answer.
+    if (lockfile === null) {
+      return { exitCode: 1, output: tail(`${changed.output}\nNo ${LOCKFILE} was written`) };
+    }
+    const decided = await this.decideScripts(
+      projectId,
+      work,
+      lockfile,
+      workspace,
+      change.allowScripts,
+      live,
+    );
+    if (decided === undefined) return changed;
+    return { exitCode: decided.exitCode, output: tail(`${changed.output}\n${decided.output}`) };
+  }
+
+  /**
+   * Blocks the install scripts of the lockfile that no decision covers, and allows the ones an admin
+   * names. Nothing to decide gives nothing back.
+   */
+  private async decideScripts(
+    projectId: string,
+    work: string,
+    lockfile: string,
+    workspace: string,
+    allowed: string[],
+    live: Live,
+  ) {
+    const scripted = await new Registry(this.env.NPM_REGISTRY).withInstallScripts(
+      lockedPackages(lockfile),
+    );
+    const decisions = scriptDecisions(
+      scripted,
+      decidedPackages(workspace),
+      allowed,
+      blockedPackages(workspace),
+    );
+    if (decisions.length === 0) return undefined;
+    // pnpm writes the `permissions` block itself, as the project's user.
+    return this.pnpm(projectId, work, ["approve-builds", ...decisions], {}, live);
+  }
+
+  /**
+   * Works the lockfile and the script decisions out again over the drafts that are left, when a
+   * package change is given up while another is pending (ADR 0089): the lockfile of the first
+   * change is not the one of both. Writes nothing to the branch, as `previewPackages`.
+   */
+  async relockPackages(projectId: string, input: { branch: string; drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      const paths = [LOCKFILE, "pnpm-workspace.yaml"];
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      await this.isolation.readable(work, home, account);
+      const before = await this.readTexts(work, paths);
+      const live: Live = () => {};
+      const locked = await this.pnpm(
+        projectId,
+        work,
+        [
+          "install",
+          "--lockfile-only",
+          "--ignore-scripts",
+          "--ignore-pnpmfile",
+          "--registry",
+          this.env.NPM_REGISTRY,
+        ],
+        {},
+        live,
+      );
+      if (locked.exitCode !== 0) throw new InvalidRequest(locked.output);
+      await this.isolation.readable(work, home, account);
+      const lockfile = (await this.readTexts(work, [LOCKFILE])).get(LOCKFILE);
+      if (lockfile === undefined) throw new InvalidRequest(`No ${LOCKFILE} was written`);
+      const workspace = before.get("pnpm-workspace.yaml") ?? "";
+      const decided = await this.decideScripts(projectId, work, lockfile, workspace, [], live);
+      if (decided !== undefined && decided.exitCode !== 0) throw new InvalidRequest(decided.output);
+      await this.isolation.readable(work, home, account);
+      const after = await this.readTexts(work, paths);
+      const files = paths.flatMap((path) => {
+        const text = after.get(path);
+        return text !== undefined && text !== before.get(path) ? [{ path, content: text }] : [];
+      });
+      const installed = await this.install(projectId, work, live, [
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return { files, installed: installed.exitCode === 0 };
+    });
+  }
+
+  /**
    * Writes the migrations of a project's tables with its own drizzle-kit, as `pnpm bootstrap`
    * does on a developer's machine, and commits what it wrote on the branch: the first one after
    * the starter monorepo, which Dev needs to build, then one after each commit that changes the
@@ -1632,7 +1856,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     work: string,
     input: LockfileInput,
     written: {
-      folder: string;
+      folder: string | string[];
       /** The most files it commits. */
       files: number;
       /** What the step says when there is nothing to commit, and when `folder` has no file. */
@@ -1736,6 +1960,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     app?: string,
     tool: "typescript" | "lint" = "typescript",
     install?: "auto" | "retry",
+    /**
+     * Reads the folder of the drafts, where a package added and not committed is installed
+     * (ADR 0089), in place of the folder of the branch; the branch's when it is not there.
+     */
+    drafts = false,
   ) {
     let id: string;
     let name: string;
@@ -1753,7 +1982,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     } catch {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
-    const folder = this.workFolder(id, name);
+    const installedDrafts =
+      drafts &&
+      (await stat(join(this.draftsFolder(id, name), "node_modules")).then(
+        () => true,
+        () => false,
+      ));
+    const folder = installedDrafts ? this.draftsFolder(id, name) : this.workFolder(id, name);
     let command: ServerCommand;
     try {
       command =
@@ -1783,6 +2018,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       install !== undefined &&
       tool === "typescript" &&
       app === undefined &&
+      !installedDrafts &&
       (await this.dependenciesOutdated(id, name))
     ) {
       throw await this.installForEditor(id, name, install === "retry");

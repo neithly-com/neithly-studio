@@ -1,4 +1,12 @@
-import { ChevronRight, type LucideIcon, SquareFunction, Table, Workflow, Zap } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  type LucideIcon,
+  SquareFunction,
+  Table,
+  Workflow,
+  Zap,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +16,7 @@ import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { CutText } from "#src/components/ui/cut-text";
 import { useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
 type Element = ElementIndex["elements"][number];
@@ -22,6 +31,7 @@ const KIND_ICONS: Record<(typeof ORDER)[number], LucideIcon> = {
   table: Table,
 };
 
+const NONE: string[] = [];
 const HEIGHT_DEFAULT = 192;
 const HEIGHT_MIN = 64;
 /** How far an arrow key moves the edge. */
@@ -84,6 +94,7 @@ export function ElementsExplorer({
   const { t } = useTranslation(["editor", "common"]);
   const index = useIndexWithDrafts(projectId, branch);
   const elements = index.data?.elements;
+  const foldedKinds = usePreference((preferences) => preferences.elementsFolded[projectId]) ?? NONE;
   const size = useDrawerWidth("elements-height");
   const height = size.width ?? HEIGHT_DEFAULT;
   const body = useRef<HTMLDivElement>(null);
@@ -166,15 +177,41 @@ export function ElementsExplorer({
               .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
             const rows = rowsOf(ofKind);
             const Icon = KIND_ICONS[kind];
+            // The group of the file open stays open, whatever was folded: folding it would hide
+            // where the viewer is.
+            const folded =
+              foldedKinds.includes(kind) && !ofKind.some((element) => element.path === selected);
             return (
               rows.length > 0 && (
                 <section key={kind} aria-label={t(`elements.kinds.${kind}`)}>
-                  <h3 className="flex items-center gap-1.5 px-2 pt-2 pb-0.5 text-xs font-medium text-muted-foreground">
-                    <Icon aria-hidden className="size-3.5 shrink-0" />
-                    {t(`elements.kinds.${kind}`)}
-                    <span className="font-normal">· {rows.length}</span>
+                  <h3 className="text-xs font-medium text-muted-foreground">
+                    <button
+                      type="button"
+                      aria-expanded={!folded}
+                      onClick={() =>
+                        setElementsFolded(
+                          projectId,
+                          foldedKinds.includes(kind)
+                            ? foldedKinds.filter((other) => other !== kind)
+                            : [...foldedKinds, kind],
+                        )
+                      }
+                      className="flex w-full items-center gap-1.5 rounded px-2 pt-2 pb-0.5 text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <Icon aria-hidden className="size-3.5 shrink-0" />
+                      {t(`elements.kinds.${kind}`)}
+                      <span className="font-normal">· {rows.length}</span>
+                      {/* At the right edge of the row, as the viewer asked. */}
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
+                          folded && "-rotate-90",
+                        )}
+                      />
+                    </button>
                   </h3>
-                  <ul>
+                  <ul hidden={folded}>
                     {rows.map((row) => (
                       <ElementRow
                         key={`${row.element.path}:${row.element.at.from}`}

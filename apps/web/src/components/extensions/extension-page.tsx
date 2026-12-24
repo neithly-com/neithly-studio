@@ -24,6 +24,7 @@ import {
 } from "#src/api/generated/api";
 import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
+import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-look";
 import { Part, Row, Uninstall, Update, Uses } from "#src/components/extensions/extension-parts";
 import { Install } from "#src/components/extensions/listed-install";
@@ -169,6 +170,11 @@ function Loaded({
       value: "brings" as const,
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
+    },
+    {
+      value: "dependencies" as const,
+      label: t("page.tabs.dependencies"),
+      content: <DependenciesTab extension={extension} listed={listed} project={project} />,
     },
     {
       value: "versions" as const,

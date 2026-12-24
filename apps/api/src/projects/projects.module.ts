@@ -27,6 +27,8 @@ import { RunActionsController } from "#src/projects/environments/run-actions.con
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
 import { JobsController } from "#src/projects/jobs.controller";
+import { PackagesController } from "#src/projects/packages/packages.controller";
+import { PackagesService } from "#src/projects/packages/packages.service";
 import { ProjectsController } from "#src/projects/projects.controller";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
@@ -55,10 +57,11 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     RunActionsController,
     PeopleAccessController,
     BranchMergesController,
+    PackagesController,
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
   // executor to remove the tools of those gone.
-  exports: [ApplicationsService, ExecutorClient, RepositoryService],
+  exports: [ApplicationsService, DraftsService, ExecutorClient, RepositoryService],
   providers: [
     ProjectsService,
     ApplicationsService,
@@ -81,6 +84,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ToolCodeService,
     DraftsService,
     PiecesService,
+    PackagesService,
     DevService,
     DevVariablesService,
     LanguageServerRelay,
