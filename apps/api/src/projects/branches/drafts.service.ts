@@ -37,7 +37,12 @@ import { composeRenames } from "#src/projects/branches/column-renames";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
+import {
+  ExecutorClient,
+  ExecutorError,
+  ifUnreadable,
+  isMissing,
+} from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
@@ -1017,9 +1022,10 @@ export class DraftsService {
   ) {
     const next = rows.find((row) => row.path === LOCK_FILE);
     if (next === undefined) return;
+    const head = await this.textOnBranch(projectId, branch, LOCK_FILE);
     let before, after;
     try {
-      before = readLock(await this.textOnBranch(projectId, branch, LOCK_FILE)).extensions;
+      before = readLock(head).extensions;
       after = readLock(next.content ?? undefined).extensions;
     } catch {
       // A lock file the tool cannot read says nothing of what goes with it.
@@ -1186,6 +1192,8 @@ export class DraftsService {
           );
       }
       await tx.delete(draftsTable).where(this.where(projectId, branch, path));
+      // Alone, it asks nothing of the executor: it is given up even while it does not answer.
+      if (siblings.length === 0) return;
       const deleted = siblings.filter((sibling) => sibling.content === null);
       // A file the deletion emptied (a controller it took the last route from) was deleted with
       // it: it comes back with the file kept, with the route.
@@ -1230,28 +1238,18 @@ export class DraftsService {
     });
   }
 
-  /** The text of a file at the head of the branch; undefined when it has none. */
+  /** The text of a file at the head of the branch; undefined when it has none to read. */
   private async textOnBranch(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.file(projectId, branch, path)).content ?? undefined;
-    } catch {
-      return undefined;
-    }
+    const file = await this.executor.file(projectId, branch, path).catch(ifUnreadable);
+    return file?.content ?? undefined;
   }
 
   /** The files of the branch that stay deleted, as `afterDeletion` reads them. */
   private async stillDeleted(projectId: string, branch: string, paths: readonly string[]) {
     return Promise.all(
-      paths.map(async (path) => {
-        try {
-          return deletedFile(
-            path,
-            (await this.executor.file(projectId, branch, path)).content ?? "",
-          );
-        } catch {
-          return deletedFile(path, "");
-        }
-      }),
+      paths.map(async (path) =>
+        deletedFile(path, (await this.textOnBranch(projectId, branch, path)) ?? ""),
+      ),
     );
   }
 
@@ -1266,13 +1264,8 @@ export class DraftsService {
     path: string,
     deleted: readonly DeletedFile[],
   ) {
-    let before: string | null;
-    try {
-      before = (await this.executor.file(projectId, branch, path)).content;
-    } catch {
-      return undefined;
-    }
-    if (before === null) return undefined;
+    const before = await this.textOnBranch(projectId, branch, path);
+    if (before === undefined) return undefined;
     let text = before;
     for (const file of deleted) text = afterDeletion(path, text, file).text;
     return text === before ? undefined : text;
