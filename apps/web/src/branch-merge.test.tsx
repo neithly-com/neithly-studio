@@ -427,7 +427,12 @@ describe("merging the branch worked on from its menu", () => {
     await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
     await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
 
-    await expect.element(dialog.getByText(/ont changé les mêmes lignes/)).toBeVisible();
+    // The explanation of the panel says it too, before anything is tried: the alert is the answer
+    // of the merge, so reading it means the attempt is over and the removal did not follow.
+    await expect
+      .element(dialog.getByRole("alert").getByText(/ont changé les mêmes lignes/))
+      .toBeVisible();
+    expect(sent).toHaveLength(1);
     expect(written).toHaveLength(0);
   });
 
