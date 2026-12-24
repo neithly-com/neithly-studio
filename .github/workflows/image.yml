@@ -34,11 +34,12 @@ concurrency:
 jobs:
   meta:
     # A fork publishes nothing under this name.
-    # By name, on staging or dev only: the tag of the image is the name of the branch.
+    # By name, on staging or dev only: the tag of the image is the name of the branch. A release
+    # started by hand calls this workflow with its tag, from a run by hand on main: it publishes too.
     if: >-
       github.repository == 'neithly-com/neithly-studio' &&
       (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging' ||
-      github.ref == 'refs/heads/dev')
+      github.ref == 'refs/heads/dev' || inputs.tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

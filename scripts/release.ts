@@ -31,6 +31,13 @@ const GENERAL = "General";
 /** Past this many lines, a section folds them by area. */
 const LINES_IN_VIEW = 10;
 
+/**
+ * GitHub refuses the body of a release past 125,000 characters. A promotion that follows a long
+ * time on `staging` is past it (the first one, 2,300 commits, made 136,000), and a release that
+ * GitHub refuses holds back the image and the installers with it.
+ */
+export const BODY_LIMIT = 120_000;
+
 const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>\S.*)$/;
 
 export type Change = { message: string; pullRequest?: number };
@@ -86,11 +93,27 @@ function areaOf(scope: string | undefined) {
   return AREAS.find(([, scopes]) => scopes.includes(first))?.[0] ?? GENERAL;
 }
 
+/**
+ * The first `limit` lines of a section, in the order they are shown, and how many it leaves out.
+ */
+function firstLines(areas: ReadonlyMap<string, ReadonlySet<string>>, limit: number) {
+  let left = limit;
+  const kept = new Map<string, Set<string>>();
+  for (const name of [...AREAS.map(([one]) => one), GENERAL]) {
+    const lines = [...(areas.get(name) ?? [])];
+    if (lines.length === 0) continue;
+    kept.set(name, new Set(lines.slice(0, left)));
+    left = Math.max(0, left - lines.length);
+  }
+  const total = [...areas.values()].reduce((count, lines) => count + lines.size, 0);
+  return { kept, omitted: total - Math.min(total, limit) };
+}
+
 /** The changes of a section, by area: a line each, or folded lists when there are many. */
 function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
   const named = [...AREAS.map(([name]) => name), GENERAL].flatMap((name) => {
     const lines = areas.get(name);
-    return lines ? [{ name, lines: [...lines] }] : [];
+    return lines && lines.size > 0 ? [{ name, lines: [...lines] }] : [];
   });
   if (named.reduce((count, { lines }) => count + lines.length, 0) <= LINES_IN_VIEW) {
     return named
@@ -114,7 +137,13 @@ function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
  * per change, said once. The numbers are links written out: GitHub makes one of `#12` in a release,
  * but not in a file.
  */
-export function releaseNotes(changes: readonly Change[], repository: string, summary?: string) {
+export function releaseNotes(
+  changes: readonly Change[],
+  repository: string,
+  summary?: string,
+  /** Where the rest is read, when a section is cut to fit (`limit`). */
+  more?: { limit: number; url: string },
+) {
   const kinds = new Map<string, Map<string, Set<string>>>();
   const add = (kind: string, area: string, line: string) => {
     const areas = kinds.get(kind) ?? new Map<string, Set<string>>();
@@ -139,11 +168,39 @@ export function releaseNotes(changes: readonly Change[], repository: string, sum
   const sections = [["breaking", "⚠️ Breaking changes"] as const, ...SECTIONS].flatMap(
     ([kind, title]) => {
       const areas = kinds.get(kind);
-      return areas ? [`### ${title}\n\n${listed(areas)}`] : [];
+      if (!areas) return [];
+      // The breaking changes stay whole: they are what whoever updates must read.
+      const { kept, omitted } =
+        more && kind !== "breaking" ? firstLines(areas, more.limit) : { kept: areas, omitted: 0 };
+      const rest = omitted > 0 ? `\n\n…and ${omitted} more: [all the changes](${more!.url}).` : "";
+      return [`### ${title}\n\n${listed(kept)}${rest}`];
     },
   );
   if (sections.length === 0) sections.push("No change for the users of the tool.");
   return [...(summary ? [summary] : []), ...sections].join("\n\n");
+}
+
+/**
+ * The notes with every change if they fit in a release, else the most changes per section that do:
+ * the rest is one link away, in the commits of the promotion.
+ */
+export function releaseNotesThatFit(
+  changes: readonly Change[],
+  repository: string,
+  summary: string | undefined,
+  url: string,
+  /** What the body holds besides the notes. */
+  reserved = 0,
+) {
+  const room = BODY_LIMIT - reserved;
+  const whole = releaseNotes(changes, repository, summary);
+  if (whole.length <= room) return whole;
+  for (const limit of [400, 200, 100, 50, 25, 10, 5, 0]) {
+    const cut = releaseNotes(changes, repository, summary, { limit, url });
+    if (cut.length <= room) return cut;
+  }
+  // A summary longer than the room: the notes without it.
+  return releaseNotes(changes, repository, undefined, { limit: 0, url });
 }
 
 /**
@@ -188,10 +245,12 @@ export async function github<T>(path: string, init: RequestInit = {}) {
  * The changes that a promotion brought to `main`, read from its merge commit. The commits of its
  * pull request would not do: GitHub gives 250 of them at most.
  */
-export async function changesOf(repository: string, merge: string) {
+export async function changesOf(repository: string, merge: string, from?: string) {
   const { parents } = await github<Commit>(`repos/${repository}/commits/${merge}`);
-  const [before, head] = parents;
-  if (!before || !head) throw new Error(`${merge} is not the merge commit of a promotion`);
+  const [tip, head] = parents;
+  if (!tip || !head) throw new Error(`${merge} is not the merge commit of a promotion`);
+  // `from`: where the notes start, when earlier promotions have no release (`startOf`).
+  const before = { sha: from ?? tip.sha };
 
   const commits: Commit[] = [];
   for (let page = 1; ; page++) {
@@ -222,32 +281,145 @@ export async function changesOf(repository: string, merge: string) {
   return changes;
 }
 
+/** More promotions than this are not walked back: no release is that late. */
+const MOST_PROMOTIONS_BACK = 20;
+
+/**
+ * Where the notes of a release start: the tip of `main` before the promotion, or, when the
+ * promotions just before it were never released, the tip before the first of them. The first
+ * release of `main` failed to start; the promotion after it must bring the notes and the image of
+ * both, not those of the small fix alone. The walk stops at a promotion that has a release, and at
+ * the first one that was merged before `release.yml` was on `main`: that one was never meant to
+ * be released, or its notes would be those of the whole history.
+ */
+export async function startOf(
+  repository: string,
+  tip: string,
+  releases: readonly { tag_name: string; body: string | null }[],
+) {
+  let start = tip;
+  const covered: number[] = [];
+  for (let step = 0; step < MOST_PROMOTIONS_BACK; step++) {
+    const { parents, commit } = await github<Commit>(`repos/${repository}/commits/${start}`);
+    const number = Number(/^Merge pull request #(\d+) /.exec(commit.message)?.[1]);
+    const [before] = parents;
+    if (!number || parents.length < 2 || !before) break;
+    if (releasedAs(releases, number)) break;
+    try {
+      await github(`repos/${repository}/contents/.github/workflows/release.yml?ref=${start}`);
+    } catch (error) {
+      if (String(error).includes(": 404")) break;
+      throw error;
+    }
+    covered.unshift(number);
+    start = before.sha;
+  }
+  return { start, covered };
+}
+
+/** What a release needs of the promotion that made it. */
+export type Promotion = {
+  number: number;
+  body: string | null;
+  merged: boolean;
+  merge_commit_sha: string;
+  base: { ref: string };
+};
+
+/**
+ * The promotion to release: the pull request of the event, or, in a run by hand, the one whose
+ * number was typed (`workflow_dispatch`), read from GitHub.
+ */
+async function promotionOf(repository: string) {
+  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8")) as {
+    pull_request?: Promotion;
+  };
+  if (event.pull_request) return event.pull_request;
+  const number = Number(process.env.PROMOTION);
+  if (!Number.isInteger(number) || number <= 0) {
+    throw new Error(`"${process.env.PROMOTION}" is not the number of a pull request`);
+  }
+  return await github<Promotion>(`repos/${repository}/pulls/${number}`);
+}
+
+/** The tag of the release a promotion made already, if any: a run by hand makes no second one. */
+export function releasedAs(
+  releases: readonly { tag_name: string; body: string | null }[],
+  promotion: number,
+) {
+  const marker = new RegExp(`^Promotion: #${promotion}\\s*$`, "m");
+  return releases.find((release) => marker.test(release.body ?? ""))?.tag_name;
+}
+
+/**
+ * The newest promotion that a release carries, of those in `releases`: a run by hand for an older
+ * one would tag today's date over older commits.
+ */
+export function latestReleased(releases: readonly { body: string | null }[]) {
+  const numbers = releases.flatMap(({ body }) =>
+    [...(body ?? "").matchAll(/^Promotion: #(\d+)\s*$/gm)].map((one) => Number(one[1])),
+  );
+  return numbers.length > 0 ? Math.max(...numbers) : 0;
+}
+
+/** Throws when a release carries a promotion newer than `promotion`. */
+export function refuseOlder(releases: readonly { body: string | null }[], promotion: number) {
+  const newest = latestReleased(releases);
+  if (promotion < newest) {
+    throw new Error(`#${promotion} is older than #${newest}, which was released already`);
+  }
+}
+
 async function main() {
   const repository = process.env.GITHUB_REPOSITORY!;
-  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8")) as {
-    pull_request: {
-      number: number;
-      body: string | null;
-      merged: boolean;
-      merge_commit_sha: string;
-      base: { ref: string };
-    };
-  };
-  const promotion = event.pull_request;
-  if (!promotion.merged || promotion.base.ref !== "main") return;
+  const promotion = await promotionOf(repository);
+  if (!promotion.merged || promotion.base.ref !== "main") {
+    // An event of the workflow that is no promotion is no error; a run by hand on one is.
+    if (process.env.PROMOTION) {
+      throw new Error(`#${promotion.number} is not a pull request merged into main`);
+    }
+    return;
+  }
 
-  const changes = await changesOf(repository, promotion.merge_commit_sha);
+  const releases = await github<{ tag_name: string; body: string | null }[]>(
+    `repos/${repository}/releases?per_page=100`,
+  );
+  const already = releasedAs(releases, promotion.number);
+  if (already) {
+    if (process.env.PROMOTION) {
+      throw new Error(`#${promotion.number} was released already, as ${already}`);
+    }
+    return;
+  }
+
+  // A run by hand for a promotion older than one released already would tag today's date over
+  // older commits.
+  if (process.env.PROMOTION) refuseOlder(releases, promotion.number);
+
+  const { parents } = await github<Commit>(
+    `repos/${repository}/commits/${promotion.merge_commit_sha}`,
+  );
+  const { start, covered } = await startOf(repository, parents[0]?.sha ?? "", releases);
+  const changes = await changesOf(repository, promotion.merge_commit_sha, start);
 
   const tags = await github<{ name: string }[]>(`repos/${repository}/tags?per_page=100`);
   const tag = nextTag(new Date(), new Set(tags.map((one) => one.name)));
-  const notes = releaseNotes(changes, repository, summaryOf(promotion.body));
+  // Each promotion that this release carries, so that none is released twice.
+  const footer = `\n\n${[...covered, promotion.number].map((one) => `Promotion: #${one}`).join("\n")}`;
+  const notes = releaseNotesThatFit(
+    changes,
+    repository,
+    summaryOf(promotion.body),
+    `https://github.com/${repository}/pull/${promotion.number}/commits`,
+    footer.length,
+  );
   const release = await github<{ html_url: string }>(`repos/${repository}/releases`, {
     method: "POST",
     body: JSON.stringify({
       tag_name: tag,
       target_commitish: promotion.merge_commit_sha,
       name: tag,
-      body: `${notes}\n\nPromotion: #${promotion.number}`,
+      body: `${notes}${footer}`,
     }),
   });
   console.log(`Released ${tag}: ${release.html_url}`);
