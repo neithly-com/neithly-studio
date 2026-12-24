@@ -13,7 +13,7 @@ import {
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { RouteEdit } from "#src/components/route-dialogs";
+import { columnsOf, exportOf, type RouteEdit } from "#src/components/route-dialogs";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
@@ -38,7 +38,6 @@ const KINDS: { does: Does; group: Group; icon: LucideIcon }[] = [
 ];
 
 /** The name the code gives a table: `export const clientsTable`. */
-const exportOf = (table: IndexedTable) => table.declaredAs ?? "";
 const tableOptions = (tables: readonly IndexedTable[]) =>
   tables
     .filter((table) => exportOf(table) !== "")
@@ -138,13 +137,17 @@ function blockOf(
   order: string,
   workflow: string,
   workflows: readonly IndexedWorkflow[],
+  tables: readonly IndexedTable[],
 ): RouteBlock | undefined {
   if (does === "launch") {
     const found = workflows.find((each) => each.declaredAs === workflow);
     const from = found && moduleOf(controller, found.path);
     return from ? { does, workflow, from } : undefined;
   }
-  return table === "" ? undefined : { does, table, ...(order === "" ? {} : { orderBy: order }) };
+  const columns = columnsOf(tables.find((each) => exportOf(each) === table));
+  return table === ""
+    ? undefined
+    : { does, table, ...(columns ? { columns } : {}), ...(order === "" ? {} : { orderBy: order }) };
 }
 
 /** The menu that adds a block to a route, opened by a « + » of its chart. */
@@ -189,7 +192,7 @@ export function RouteBlockMenu({
     );
   }, [query, t]);
   const current = shown.find((kind) => kind.does === active) ?? shown[0];
-  const block = current && blockOf(current.does, path, table, order, workflow, workflows);
+  const block = current && blockOf(current.does, path, table, order, workflow, workflows, tables);
   const add = async () => {
     if (!block || busy) return;
     setBusy(true);
@@ -403,7 +406,14 @@ export function RouteBlockPanel({
                 kind: "route-block-set",
                 route,
                 at: node.at.from,
-                block: { does: block.does, table, ...(order === "" ? {} : { orderBy: order }) },
+                block: {
+                  does: block.does,
+                  table,
+                  ...(columnsOf(tables.find((each) => exportOf(each) === table))
+                    ? { columns: columnsOf(tables.find((each) => exportOf(each) === table)) }
+                    : {}),
+                  ...(order === "" ? {} : { orderBy: order }),
+                },
               })
             }
           >

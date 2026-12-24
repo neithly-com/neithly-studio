@@ -50,6 +50,24 @@ describe("the documentation of the API", () => {
     await http.get("/swagger").set("Authorization", `Bearer ${ADMIN_TEST_KEY}`).expect(200);
   });
 
+  it("closes every spelling of the case of the addresses, as the router reads them", async () => {
+    const http = await served({ NODE_ENV: "production" });
+    for (const path of [
+      "/SWAGGER",
+      "/Swagger",
+      "/Swagger/",
+      "/SWAGGER-JSON",
+      "/Swagger-Json",
+      "/SWAGGER-YAML",
+      "/DOCS",
+      "/Docs-Json",
+      "/DOCS-YAML",
+    ]) {
+      await http.get(path).expect(404);
+    }
+    await http.get("/SWAGGER-JSON").set("Authorization", `Bearer ${ADMIN_TEST_KEY}`).expect(200);
+  });
+
   it("sends the old addresses to the new ones for a version, closed as the new ones are", async () => {
     const http = await served({ NODE_ENV: "development" });
     const moved = await http.get("/docs-json?x=1").expect(308);

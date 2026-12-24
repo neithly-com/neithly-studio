@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import type { ControllerEdit, IndexedTable } from "@repo/element-index";
+import type { ControllerEdit, IndexedTable, RouteColumn } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
@@ -20,7 +20,7 @@ import {
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { Select } from "#src/components/ui/select";
@@ -32,7 +32,15 @@ export type RouteEdit = (edit: ControllerEdit) => Promise<string | undefined>;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 /** The name the code gives a table: `export const clientsTable`. */
-const exportOf = (table: IndexedTable) => table.declaredAs ?? "";
+export const exportOf = (table: IndexedTable) => table.declaredAs ?? "";
+
+/** What a route needs to know of the columns of a table: its key, its secret ones (never read nor written). */
+export const columnsOf = (table: IndexedTable | undefined): RouteColumn[] | undefined =>
+  table?.columns.map((column) => ({
+    name: column.name,
+    ...(column.primaryKey ? { primaryKey: true } : {}),
+    ...(column.private ? { secret: true } : {}),
+  }));
 
 const tableOptions = (tables: readonly IndexedTable[]) =>
   tables
@@ -119,8 +127,6 @@ export function NewRouteDialog({
   const sender = useSend(onEdit, () => onOpenChange(false));
   const { refused, reset } = sender;
   const sending = sender.sending || preparing;
-  const chosen =
-    access ?? (does === "list" || does === "read" || does === "empty" ? "public" : "key");
   const send = async (event: FormEvent, edit: ControllerEdit) => {
     if (users && edit.kind === "route-new" && edit.access === "user") {
       event.preventDefault();
@@ -157,6 +163,10 @@ export function NewRouteDialog({
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
   const needsTable = does !== "empty";
+  // Stricter by default: the key of the API guards every route. Public is a choice, and the editor
+  // refuses it on a table that holds secret columns.
+  const chosen = access ?? "key";
+  const columns = columnsOf(named);
   const said: Record<Does, string> = {
     list: t("flows.new.kinds.list"),
     read: t("flows.new.kinds.read"),
@@ -217,6 +227,7 @@ export function NewRouteDialog({
             method: does === "empty" ? method : (METHOD_OF[does] ?? "GET"),
             path: base.replace(/^\//, ""),
             ...(needsTable && table !== "" ? { table } : {}),
+            ...(needsTable && columns ? { columns } : {}),
             ...(does === "crud" ? { crud: true } : {}),
             ...(does !== "crud" && does !== "empty" ? { does } : {}),
             ...(summary.trim() === "" ? {} : { summary }),
@@ -248,7 +259,9 @@ export function NewRouteDialog({
                 id={ids.table}
                 options={tableOptions(tables)}
                 value={table}
-                onValueChange={setTable}
+                onValueChange={(next) => {
+                  setTable(next);
+                }}
               />
             </Field>
           )}
@@ -318,7 +331,9 @@ export function NewRouteDialog({
               <Select
                 id={ids.access}
                 value={chosen}
-                onChange={(event) => setAccess(event.target.value as "public" | "key" | "user")}
+                onChange={(event) => {
+                  setAccess(event.target.value as "public" | "key" | "user");
+                }}
               >
                 <option value="public">{t("flows.new.accesses.public")}</option>
                 <option value="key">{t("flows.new.accesses.key")}</option>
@@ -326,9 +341,6 @@ export function NewRouteDialog({
                   <option value="user">{t("flows.new.accesses.user")}</option>
                 )}
               </Select>
-              {does === "crud" && access === undefined && (
-                <FieldDescription>{t("flows.new.accessCrud")}</FieldDescription>
-              )}
             </Field>
             {chosen === "user" && users && (
               <RolesField
@@ -395,6 +407,7 @@ export function ReadRowsDialog({
         onSubmit={(event) =>
           void send(event, {
             kind: "route-read",
+            ...(columnsOf(chosen) ? { columns: columnsOf(chosen) } : {}),
             route,
             table,
             ...(order === "" ? {} : { orderBy: order }),
