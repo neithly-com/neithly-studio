@@ -38,7 +38,10 @@ ext4, in a container of the image's Node:
 - **The project's user links, offline, from a view.** pnpm writes in the root of the store it is
   given (temporary files, the registry of projects, the SQLite index and its WAL). A project is not
   given the shared root: it gets `<home>/.store-view/v11`, its own folder, with a private copy of
-  `index.db` and two links, `files` and `links`, to the shared packages. The install is
+  `index.db` and two links, `files` and `links`, to the shared packages. The private index is a copy of
+  `index.snapshot.db`, which the store user makes after each fill (`VACUUM INTO`, a whole copy even
+  while the index is in WAL mode; fills run one at a time), and it is made again at each install so
+  that it lists what other projects' fills added (#1698). The install is
   `--offline --config.enableGlobalVirtualStore=true --config.minimumReleaseAge=0` (pnpm asks the
   registry for publication dates even offline; the filling install already refused the versions
   younger than the delay). A package that is not in the store fails the install: nothing is
@@ -78,7 +81,7 @@ ext4, in a container of the image's Node:
   which read the lockfiles: the folder of a package is named by a hash that pnpm computes, not
   by anything a lockfile says. The index is left alone: a package it lists whose files are gone is
   fetched again by the next fill (tried with pnpm 12.16). A read that fails for any reason but a
-  missing path stops the cleaning before it removes anything. A folder removed by mistake is
+  missing path stops the cleaning before it removes anything. The links of a project go through its view, so each is resolved to its real path before the package folder is read; a link of a form the cleaning does not know, or projects installed through the store with no link into it, stop the cleaning before it removes anything and are logged. A folder removed by mistake is
   repaired by the next install: its fill makes the folder again and the link step puts the links
   back (tried, also offline when the files are still there). Installs run together; the cleaning waits
   for them and holds the next ones back, so that it never removes what a fill has just reused.
