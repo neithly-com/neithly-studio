@@ -28,18 +28,17 @@ git clone https://github.com/NachtTheFerret/nocode-platform.git
 cd nocode-platform
 docker build -t nocode .
 docker run -d --name nocode --restart unless-stopped \
-  -p 80:80 -p 443:443 -v nocode-data:/data \
-  -e SITE_ADDRESS=tool.example.com \
+  -p 127.0.0.1:8080:80 -v nocode-data:/data \
+  -e ALLOWED_HOSTS=tool.example.com \
   nocode
 ```
 
-On your own machine, without a domain, replace the `docker run` by this one, then open
-<http://localhost:8080>:
+The tool answers over http on port 8080 of the server. Send your reverse proxy (Caddy, Traefik,
+Coolify, Dokploy…) to it, and it takes care of HTTPS. `ALLOWED_HOSTS` is the domain of your proxy;
+leave it out to try the tool on your own machine at <http://localhost:8080>.
 
-```bash
-docker run -d --name nocode --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v nocode-data:/data nocode
-```
+Without a proxy, let the tool hold the domain and its HTTPS certificate itself: replace the
+published port and the variable by `-p 80:80 -p 443:443 -e SITE_ADDRESS=tool.example.com`.
 
 ### Settings
 
@@ -51,10 +50,6 @@ None is required. At its first start, the tool makes its secrets and its databas
 | `ALLOWED_HOSTS`         | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding |
 | `ENVIRONMENT_ADDRESSES` | `public`: the tool only connects to environments on the internet, never to the server or its network. `any` by default                                                  |
 | `LOG_LEVEL`             | The level of the logs: `info` by default                                                                                                                                |
-
-Behind a platform that already holds ports 80 and 443 (Coolify, Dokploy…), leave `SITE_ADDRESS` out,
-send the platform to port 80 of the container, and put the domain in `ALLOWED_HOSTS`. The platform
-takes care of HTTPS.
 
 ## 3. Check
 
