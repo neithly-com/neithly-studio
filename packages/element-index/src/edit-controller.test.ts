@@ -894,11 +894,42 @@ export class ClientsController {
     expect(renamed).toContain("return clients;");
     expect(edit({ kind: "rename", at: stepAt(BLOCK), name: "no way" })).toHaveProperty("refused");
   });
-  it("says what a route cannot hold yet instead of hiding it", () => {
-    const at = stepAt(BLOCK);
-    expect(edit({ kind: "no-row", at, fail: { status: 404, message: "none" } })).toEqual({
-      refused: expect.stringContaining("route"),
+  it("throws a 404 when a read finds no row, reads it back, and takes it off", () => {
+    const ONE = `import { Controller, Get, Inject, Param } from "@nestjs/common";
+import { eq } from "drizzle-orm";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get(":id")
+  async one(@Param("id") id: string) {
+    const [row] = await this.db.select().from(clientsTable).where(eq(clientsTable.id, id)).limit(1);
+    return row;
+  }
+}
+`;
+    const at = (text: string) =>
+      readFile(PATH, text).flows?.[0]?.outline.find((node) => node.kind === "step")?.at
+        .from as number;
+    const done = editWorkflow(PATH, ONE, {
+      kind: "no-row",
+      at: at(ONE),
+      fail: { status: 404, message: "Client not found" },
     });
+    const written = "changes" in done ? applyChanges(ONE, done.changes) : done.refused;
+    expect(written).toContain('throw new WorkflowError(404, "Client not found");');
+    expect(written).toContain('import { WorkflowError } from "@repo/workflow"');
+    // The chart reads it as a setting of the block, not as a block of its own.
+    const outline = readFile(PATH, written).flows?.[0]?.outline;
+    expect(outline?.map((node) => node.kind)).toEqual(["step", "return"]);
+    expect(outline?.[0]).toMatchObject({
+      database: { noRow: { status: 404, message: "Client not found" } },
+    });
+    const back = editWorkflow(PATH, written, { kind: "no-row", at: at(written), fail: undefined });
+    expect("changes" in back && applyChanges(written, back.changes)).not.toContain("WorkflowError");
   });
 });
 

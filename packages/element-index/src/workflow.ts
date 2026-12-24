@@ -491,8 +491,14 @@ class OutlineReader {
 
   private statements(statements: SyntaxNode[], place: Place): OutlineNode[] {
     const outline: OutlineNode[] = [];
-    for (const statement of statements) {
-      for (const item of this.statement(statement, place)) {
+    for (let index = 0; index < statements.length; index += 1) {
+      const statement = statements[index] as SyntaxNode;
+      // The check of a query after it (`if (!row) throw …`) is part of its block, as for a step.
+      this.following = statements[index + 1];
+      this.guarded = false;
+      const shown = this.statement(statement, place);
+      if (this.guarded) index += 1;
+      for (const item of shown) {
         const last = outline.at(-1);
         if (item.kind === "code" && last?.kind === "code") {
           outline[outline.length - 1] = { kind: "code", at: this.span(last.at, item.at) };
@@ -504,19 +510,28 @@ class OutlineReader {
     return outline;
   }
 
+  /** The statement after the one read, and whether the query read took it as its check. */
+  private following: SyntaxNode | undefined;
+  private guarded = false;
+
   private span(first: Location, last: Location): Location {
     return { from: first.from, to: last.to, line: first.line, endLine: last.endLine };
   }
 
   /** A query of the subset written in the method, as the step that reads or writes its table. */
   private inlineQuery(node: SyntaxNode, place: Place): OutlineNode[] | undefined {
-    const query = dbQueryOf(node, undefined, this.source, this.klass, this.imports, true);
+    const query = dbQueryOf(node, this.following, this.source, this.klass, this.imports, true);
     if (!query) return undefined;
+    this.guarded = query.guard !== undefined;
     const database = dbOperationOf(query, this.source, this.imports);
     const table = database.tableName ?? database.table.local.replace(/Table$/, "");
     return [
       {
-        ...this.keyed(place, query.binding?.name ?? table, this.source.at(node)),
+        ...this.keyed(
+          place,
+          query.binding?.name ?? table,
+          this.source.at(query.guard ?? node, node),
+        ),
         kind: "step",
         does: "code",
         database,

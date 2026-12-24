@@ -947,13 +947,14 @@ function setConflict(
  * to give its rows first; taken off, they go again when nothing else reads them.
  */
 function setNoRow(writer: Writer, edit: Extract<DatabaseEdit, { kind: "no-row" }>) {
-  const { database, syntax, body, inline } = databaseStep(
+  const { database, syntax, body } = databaseStep(
     writer,
     edit.at,
     edit.undo,
     say("database.missingOf"),
   );
-  if (inline) refuse(say("database.inRoute"));
+  // A route throws the same `WorkflowError`: the API turns it into its status, as for a workflow
+  // started by a request (`WorkflowErrorFilter`).
   if (syntax.operation === "insert") {
     refuse(say("database.insertReturnsRow"));
   }
