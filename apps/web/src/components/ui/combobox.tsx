@@ -41,6 +41,7 @@ export function Combobox({
   options,
   value,
   onValueChange,
+  onSearch,
   placeholder,
   searchLabel,
   variant = "default",
@@ -58,6 +59,11 @@ export function Combobox({
   options: readonly ComboboxOption[];
   value: string;
   onValueChange: (value: string) => void;
+  /**
+   * Told what is typed (the empty text when the search ends), by a list that is not whole: the
+   * rows of a table are asked again with it, as well as kept here by their label.
+   */
+  onSearch?: (query: string) => void;
   /** Shown while the field has no choice. */
   placeholder?: string;
   /** Said by a screen reader when the field has no label of its own. */
@@ -117,10 +123,16 @@ export function Combobox({
       isItemEqualToValue={(a, b) => a.value === b.value}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setTyped(undefined);
+        if (!next) {
+          setTyped(undefined);
+          onSearch?.("");
+        }
       }}
       onInputValueChange={(next, details) => {
-        if (details.reason === "input-change") setTyped(next);
+        if (details.reason === "input-change") {
+          setTyped(next);
+          onSearch?.(next);
+        }
       }}
       onValueChange={(next) => {
         setTyped(undefined);

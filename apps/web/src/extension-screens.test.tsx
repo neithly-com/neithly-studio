@@ -90,9 +90,16 @@ const screens = {
         rank: 70,
         body: [
           {
+            type: "picker",
+            name: "person",
+            label: { en: "Person", fr: "Personne" },
+            rows: { table: "app_people", label: "name", value: "id" },
+          },
+          {
             type: "simulate",
             title: { en: "Simulate", fr: "Simuler" },
             roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+            personFrom: "person",
           },
         ],
       },
@@ -504,6 +511,7 @@ const screens = {
 let written: { path: string; content: string }[];
 let simulated: unknown[];
 let counted: unknown[];
+let people: { sort: string | null; filter: { op: string }[] }[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -534,11 +542,29 @@ const worker = mockApi(
   ),
   http.get(
     "*/projects/:projectId/environments/:environmentId/tables/:table/rows",
-    ({ request }) => {
-      const filter = JSON.parse(new URL(request.url).searchParams.get("filter") ?? "[]") as {
+    ({ request, params }) => {
+      const query = new URL(request.url).searchParams;
+      const filter = JSON.parse(query.get("filter") ?? "[]") as {
         column: string;
+        op: string;
         value: string;
       }[];
+      if (params.table === "app_people") {
+        // The people of the app: searched by name, or one by its id.
+        people.push({ sort: query.get("sort"), filter });
+        const everyone = [
+          { id: "u1", name: "Camille Roche" },
+          { id: "u2", name: "Alex Martin" },
+        ];
+        const found = everyone.filter((row) =>
+          filter.every((each) =>
+            each.op === "contains"
+              ? row[each.column as "name"].toLowerCase().includes(each.value.toLowerCase())
+              : row[each.column as "id"] === each.value,
+          ),
+        );
+        return HttpResponse.json({ rows: found, total: found.length });
+      }
       counted.push(filter);
       // Admin has three people, Manager one; Support has none and says "0 people".
       const total = { admin: 3, manager: 1, support: 0 }[filter[0]?.value ?? ""];
@@ -585,6 +611,7 @@ beforeEach(() => {
   written = [];
   simulated = [];
   counted = [];
+  people = [];
   document = JSON.stringify({ strict: false }, null, 2);
   scope = "{}";
 });
@@ -843,6 +870,28 @@ describe("the screens of extensions", () => {
     expect(simulated).toEqual([
       { branch: "main", extension: "hello", role: "manager", profiles: [] },
     ]);
+  });
+
+  it("picks a person among the rows of a table, searched by name, and simulates for them", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    const field = screen.getByRole("combobox", { name: "Personne" });
+    await field.click();
+    await field.fill("alex");
+    // Typing asks the table again, by the label column the screen names (once typing has rested).
+    await expect.poll(() => people.some((ask) => ask.filter[0]?.op === "contains")).toBe(true);
+    await page.screenshot({ path: "./.shots/extension-picker.png" });
+    await screen.getByRole("option", { name: "Alex Martin" }).click();
+    // The person is the row's value, kept in the address, and in no document.
+    await expect.poll(() => new URL(window.location.href).searchParams.get("person")).toBe("u2");
+    expect(written).toHaveLength(0);
+    // Searched by the label column the screen names, by the tool, with a sort on it.
+    expect(people.some((ask) => ask.sort === "name")).toBe(true);
+    expect(people.some((ask) => ask.filter[0]?.op === "contains")).toBe(true);
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.poll(() => simulated.length).toBe(1);
+    expect(simulated[0]).toMatchObject({ role: "manager", person: "u2" });
+    window.history.replaceState(null, "", window.location.pathname);
   });
 
   it("shows a reader the value and does not let them change it", async () => {

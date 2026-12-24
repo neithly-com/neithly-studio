@@ -18,6 +18,8 @@ import {
   MenuView,
   TabsView,
 } from "#src/components/extension-screens/screen-panels";
+import { PickedProvider, useHasPicked } from "#src/components/extension-screens/screen-picked";
+import { PickerView } from "#src/components/extension-screens/screen-picker";
 import { SimulateView } from "#src/components/extension-screens/screen-simulate";
 import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
@@ -50,7 +52,9 @@ export function ScreenBody({
     <Part key={index} component={component} where={where} depth={depth} vars={vars} />
   ));
   const inside = useHasOpener();
-  return inside ? <>{content}</> : <OpenProvider>{content}</OpenProvider>;
+  const picked = useHasPicked();
+  const opened = inside ? <>{content}</> : <OpenProvider>{content}</OpenProvider>;
+  return picked ? opened : <PickedProvider>{opened}</PickedProvider>;
 }
 
 function Part({
@@ -122,6 +126,8 @@ function Part({
       return <ListView component={component} where={where} />;
     case "simulate":
       return <SimulateView component={component} where={where} />;
+    case "picker":
+      return <PickerView component={component} where={where} />;
     case "tabs":
       return <TabsView component={component} where={where} depth={depth} />;
     case "button":

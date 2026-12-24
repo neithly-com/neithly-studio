@@ -235,6 +235,10 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     }
     if (component.type === "button") take(component.label);
     if (component.type === "simulate") take(component.title);
+    if (component.type === "picker") {
+      take(component.label);
+      take(component.placeholder);
+    }
     if (component.type === "menu") {
       take(component.label);
       for (const item of component.items) take(item.label);
@@ -334,6 +338,10 @@ const choicesSource = z.object({
   key: z.string().min(1).max(100),
   title: z.string().min(1).max(100),
 });
+
+/** What names a picker in the address of the page, and what names a table or a column of the app. */
+const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
+const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
 
 const fieldComponent = z.object({
   when,
@@ -523,6 +531,24 @@ const component: z.ZodType<Component> = z.lazy(() =>
       profiles: choicesSource.optional(),
       /** Whether one person (their id in the app) may be given too: their own rows depend on them. */
       person: z.boolean().default(false),
+      /** The `picker` of the screen that gives the person, so that none is typed here. */
+      personFrom: pickerName.optional(),
+    }),
+    z.object({
+      // A row of a table of the app, chosen with a search (ADR 0090): a person among its users, for
+      // example. What is chosen is written in no document, a person looked at is not a setting: it
+      // is kept in the address of the page, under `name`, for the components that name it.
+      type: z.literal("picker"),
+      name: pickerName,
+      label: text,
+      placeholder: text.optional(),
+      rows: z.object({
+        table: columnName,
+        /** The column that names a row: it is searched, and it may not be secret or private. */
+        label: columnName,
+        /** The column whose value is what is chosen. */
+        value: columnName.default("id"),
+      }),
     }),
     z.object({
       type: z.literal("tabs"),
@@ -707,6 +733,14 @@ export type Component =
       roles: ChoicesSource;
       profiles?: ChoicesSource | undefined;
       person: boolean;
+      personFrom?: string | undefined;
+    }
+  | {
+      type: "picker";
+      name: string;
+      label: Words;
+      placeholder?: Words | undefined;
+      rows: { table: string; label: string; value: string };
     }
   | {
       type: "tabs";
