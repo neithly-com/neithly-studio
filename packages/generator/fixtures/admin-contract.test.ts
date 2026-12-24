@@ -402,7 +402,8 @@ describe("the admin API, as the platform reads it", () => {
     expect(meta.revision).toBe(28);
     // `people` and `test.as` too: someone signs in to the APIs of this project. It is said here, and
     // not by a test of the project: one made before revision 26 takes the people, and lists neither.
-    expect(meta.features).toEqual([...ADMIN_FEATURES]);
+    // `simulate` is listed only by an app where an extension registered a simulator: none here.
+    expect(meta.features).toEqual(ADMIN_FEATURES.filter((feature) => feature !== "simulate"));
     expect(meta.app).toEqual({ id: IDENTITY.id });
     // The project of check-project runs on a branch, or a commit checked out: never a production.
     expect(meta.branch === null || typeof meta.branch === "string").toBe(true);

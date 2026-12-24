@@ -52,7 +52,7 @@
     "run": "Simulate",
     "failed": "The simulation could not be run: Dev must be deployed with the extension installed.",
     "rules": "Counted on the rows of Dev, with the rules that run on Dev.",
-    "drafts": "{{count}} file of this extension changed in the branch is not deployed yet and is not counted.",
+    "drafts_one": "{{count}} file of this extension changed in the branch is not deployed yet and is not counted.",
     "drafts_other": "{{count}} files of this extension changed in the branch are not deployed yet and are not counted.",
     "tooLong": "Dev took too long to count: nothing is shown. Try a role with fewer rows, or again later.",
     "table": "Table",
