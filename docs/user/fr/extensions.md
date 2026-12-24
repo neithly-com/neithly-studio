@@ -29,7 +29,7 @@ Son auteur, ou le registre quand l'auteur ne répond plus, peut déclarer qu'une
 
 Rien n'est bloqué ni retiré : une extension non maintenue continue de fonctionner, et les projets qui l'utilisent ne changent pas. Elle ne reçoit simplement plus de correctif.
 
-Une petite puce en pointillé, **Aucune version depuis 14 mois** ou **Aucune version ne convient à cet outil**, est seulement un indice que l'outil voit par lui-même. Elle ne déclare rien et ne change ni l'ordre ni l'avis. L'état est lu dans le registre à chaque ouverture de la page : si le registre ne répond pas, rien n'est affiché plutôt que deviné. Auteurs : voir [Écrire la vôtre](#écrire-la-vôtre).
+Une petite puce en pointillé, **Aucune version depuis 14 mois** ou **Aucune version ne convient à cet outil**, est seulement un indice que l'outil voit par lui-même. Elle ne déclare rien et ne change ni l'ordre ni l'avis. L'état est lu dans le registre à chaque ouverture de la page : si le registre ne répond pas, rien n'est affiché plutôt que deviné. Auteurs : voir [Écrire la vôtre](extensions.md#écrire-la-vôtre).
 
 ## Importer depuis GitHub
 

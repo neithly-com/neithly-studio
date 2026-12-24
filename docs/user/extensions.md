@@ -29,7 +29,7 @@ Its author, or the registry when the author no longer answers, can say that an e
 
 Nothing is blocked or removed: an unmaintained extension keeps working, and the projects that use it do not change. It only gets no more fixes.
 
-A small dashed chip, **No release for 14 months** or **No version fits this tool**, is only a hint the tool sees by itself. It declares nothing and changes neither the order nor the notice. The state is read from the registry each time you open the page: if the registry does not answer, nothing is shown rather than guessed. Authors: see [Write your own](#write-your-own).
+A small dashed chip, **No release for 14 months** or **No version fits this tool**, is only a hint the tool sees by itself. It declares nothing and changes neither the order nor the notice. The state is read from the registry each time you open the page: if the registry does not answer, nothing is shown rather than guessed. Authors: see [Write your own](extensions.md#write-your-own).
 
 ## Import from GitHub
 
