@@ -166,3 +166,67 @@ export function questionsOf(
 export function asNew(question: { kind: MigrationKind; entity: Entity }): MigrationHint {
   return { type: "create", kind: question.kind, entity: question.entity };
 }
+
+const IDENT = String.raw`"((?:[^"]|"")+)"`;
+const OWNED = String.raw`(?:"((?:[^"]|"")+)"\.)?${IDENT}`;
+const RENAME_COLUMN = new RegExp(
+  String.raw`^\s*ALTER TABLE ${OWNED} RENAME COLUMN ${IDENT} TO ${IDENT}\s*;?\s*$`,
+  "i",
+);
+const RENAME_TABLE = new RegExp(
+  String.raw`^\s*ALTER TABLE ${OWNED} RENAME TO ${IDENT}\s*;?\s*$`,
+  "i",
+);
+const ADD_COLUMN = new RegExp(String.raw`^\s*ALTER TABLE ${OWNED} ADD COLUMN ${IDENT} `, "i");
+const CREATE_TABLE = new RegExp(String.raw`^\s*CREATE TABLE ${OWNED} `, "i");
+
+const unquoted = (name: string | undefined) => name?.replaceAll('""', '"');
+
+/**
+ * The answers a migration written before holds: what its statements rename it was told was a
+ * rename, what they add it was told was new. The migration that goes (ADR 0087: the fix removes
+ * it and drizzle-kit writes it again) has no record of the answers it was written with, and
+ * asked again, drizzle-kit asks the person what they already said. An answer about a thing the
+ * new run does not ask of is left aside by drizzle-kit; one that renames a thing no longer gone
+ * is refused, and the caller then writes with none (`refusedAnswer`). A name an answer would not
+ * take gives none.
+ */
+export function answersOf(sql: string): MigrationHint[] {
+  const hints: MigrationHint[] = [];
+  for (const statement of sql.split("--> statement-breakpoint")) {
+    const named = (...names: (string | undefined)[]) => names.map((name) => unquoted(name)!);
+    let found: RegExpExecArray | null;
+    let hint: MigrationHint | undefined;
+    if ((found = RENAME_COLUMN.exec(statement))) {
+      const [schema, table] = [unquoted(found[1]) ?? "public", unquoted(found[2])!];
+      const [from, to] = named(found[3], found[4]);
+      hint = {
+        type: "rename",
+        kind: "column",
+        from: [schema, table, from!],
+        to: [schema, table, to!],
+      };
+    } else if ((found = RENAME_TABLE.exec(statement))) {
+      const schema = unquoted(found[1]) ?? "public";
+      const [from, to] = named(found[2], found[3]);
+      hint = { type: "rename", kind: "table", from: [schema, from!], to: [schema, to!] };
+    } else if ((found = ADD_COLUMN.exec(statement))) {
+      const [table, column] = named(found[2], found[3]);
+      hint = {
+        type: "create",
+        kind: "column",
+        entity: [unquoted(found[1]) ?? "public", table!, column!],
+      };
+    } else if ((found = CREATE_TABLE.exec(statement))) {
+      hint = {
+        type: "create",
+        kind: "table",
+        entity: [unquoted(found[1]) ?? "public", unquoted(found[2])!],
+      };
+    }
+    if (!hint) continue;
+    const entities = hint.type === "rename" ? [hint.from, hint.to] : [hint.entity];
+    if (entities.every((entity) => entity.every((name) => HINT_NAME.test(name)))) hints.push(hint);
+  }
+  return hints;
+}

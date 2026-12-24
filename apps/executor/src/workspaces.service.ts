@@ -66,6 +66,7 @@ import { Locks } from "#src/locks";
 import { type Fix, FixRefused, fixStatements, literal } from "#src/migrations/migration-fix";
 import { fixTableFile } from "#src/migrations/migration-fix-tables";
 import {
+  answersOf,
   asNew,
   hintArguments,
   type MigrationHint,
@@ -1192,9 +1193,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       await this.removeMigrations(projectId, { ...input, message }, migrations);
     }
     if (input.repair) await this.repairMigrations(projectId, { ...input, ...input.repair });
-    const fills = input.fix ? await this.fixMigrations(projectId, input, input.fix) : [];
+    const { fills, answers } = input.fix
+      ? await this.fixMigrations(projectId, input, input.fix)
+      : { fills: [], answers: [] };
+    // The migration a fix removes was written with answers (rename, or new): they stay, or
+    // drizzle-kit asks them again and the person is sent round in circles.
+    const given = [...(input.hints ?? []), ...answers];
     const job = newJob(branch, "migrations");
-    if (input.hints && input.hints.length > 0) job.hints = input.hints;
+    if (given.length > 0) job.hints = given;
     // On the board first: the end of an earlier job, seeing it, leaves its record alone.
     this.board.add(projectId, job);
     // Kept as not written until it ends: a restart forgets it, and the deploy of Dev it makes
@@ -1224,7 +1230,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
               GENERATE_ENV,
               live,
             );
-          let hints = input.hints ?? [];
+          let hints = given;
           let run = await write(hints);
           if (run.exitCode !== 0 && refusedAnswer(run.output)) {
             // An answer that no longer holds (a column renamed, then changed by hand): it asks.
@@ -1373,7 +1379,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     projectId: string,
     input: LockfileInput,
     fix: NonNullable<MigrationsInput["fix"]>,
-  ): Promise<Fill[]> {
+  ): Promise<{ fills: Fill[]; answers: MigrationHint[] }> {
     const id = validProjectId(projectId);
     const changed = () =>
       new Conflict("The columns Dev refuses are not these any more", "migrations_changed");
@@ -1461,6 +1467,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       return out;
     });
     const gone = new Set(pending);
+    const { migrations } = await this.locks.read(id, async () => {
+      const { repository } = await this.repository(id);
+      return repository.migrationsOfBranch(input.branch, COMPARE_LIMITS.migrations);
+    });
+    const answers = fix.undoAll
+      ? []
+      : migrations
+          .filter((one) => gone.has(migrationName(one.path)))
+          .flatMap((one) => answersOf(one.sql ?? ""));
     try {
       await this.commitHistory(id, { ...input, message: fix.message }, head, () => [
         ...tableChanges,
@@ -1473,7 +1488,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
       throw error;
     }
-    return fills;
+    return { fills, answers };
   }
 
   /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  answersOf,
   asNew,
   hintArguments,
   type MigrationHint,
@@ -185,5 +186,31 @@ describe("the questions of drizzle-kit", () => {
     expect(hintArguments(hints)).toEqual(["--hints", JSON.stringify(hints)]);
     expect(hintArguments([])).toEqual([]);
     expect(hintArguments(undefined)).toEqual([]);
+  });
+
+  it("finds again the answers a migration was written with, to give them to its rewriting", () => {
+    const sql = [
+      'ALTER TABLE "cours" RENAME COLUMN "places" TO "places_max";',
+      'ALTER TABLE "cours" ADD COLUMN "tarif_mensuel" text NOT NULL;',
+      'ALTER TABLE "salles" RENAME TO "locaux";',
+      'CREATE TABLE "prets" (\n\t"id" uuid PRIMARY KEY\n);',
+      'ALTER TABLE "cours" DROP COLUMN "created_at";',
+    ].join("\n--> statement-breakpoint\n");
+    expect(answersOf(sql)).toEqual([
+      {
+        type: "rename",
+        kind: "column",
+        from: ["public", "cours", "places"],
+        to: ["public", "cours", "places_max"],
+      },
+      { type: "create", kind: "column", entity: ["public", "cours", "tarif_mensuel"] },
+      { type: "rename", kind: "table", from: ["public", "salles"], to: ["public", "locaux"] },
+      { type: "create", kind: "table", entity: ["public", "prets"] },
+    ]);
+  });
+
+  it("gives no answer for a name an answer would not take", () => {
+    expect(answersOf('ALTER TABLE "cours" ADD COLUMN "tarif mensuel" text;')).toEqual([]);
+    expect(answersOf("")).toEqual([]);
   });
 });
