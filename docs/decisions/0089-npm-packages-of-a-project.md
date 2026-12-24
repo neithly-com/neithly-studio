@@ -61,9 +61,14 @@ a source that is not the registry.
   within a limit as it arrives, and a redirect is followed only inside the registry's own host.
 - **Roles.** A reader sees the packages. A developer adds, updates and removes. An admin also
   allows install scripts. The server checks it, the console only hides. The same rule holds for a
-  commit: one that takes `pnpm-workspace.yaml` and allows a script it did not allow before is
-  refused to anyone but an admin, and no account is no admin. The file is read as YAML, in any
-  form it may have.
+  commit: one that takes `pnpm-workspace.yaml` is accepted from anyone but an admin only when the
+  blocks that decide on install scripts cannot allow one, as plain booleans in plain maps; a new
+  allowance, an anchor, an alias, a merge key, another shape, or a file that cannot be read is
+  refused. A file already written in a refused form therefore refuses every later commit of a
+  non-admin on it, until it is changed back or an admin commits; a softer rule needs an issue of its
+  own. No account is no admin. This holds for what is done in the tool (the packages screen, the
+  API, the MCP, a commit of the console): a push from an external Git is not checked, and a
+  developer already runs code of their own under the project's system user.
 - **Known flaws and licences.** The preview shows the advisories of the chosen version and its
   licence. Like npm, a critical flaw does not block: the console asks a confirmation and offers the
   fixed version first. A strong-copyleft licence (GPL, AGPL) or none is flagged. A name close to a
