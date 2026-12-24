@@ -464,7 +464,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
     return response.writeHead(302, { location: "/elsewhere?token=a-secret#part" }).end();
   }
   // The OpenAPI of the API: public, served whether its admin API is open or not.
-  if (url.pathname.endsWith("/docs-json")) {
+  if (url.pathname.endsWith("/swagger-json")) {
     if (mode === "no-docs") {
       return answer(404, { statusCode: 404, message: "Not Found" });
     }
@@ -1685,7 +1685,9 @@ describe("the projects of the platform and their environments", () => {
       body: { required: true, schema: { title: "CreateOrderBody" } },
     });
     // The key goes as it does to the admin API, in the header, never in the address.
-    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: `Bearer ${KEY}` }]);
+    expect(received).toEqual([
+      { path: "/swagger-json", query: "", authorization: `Bearer ${KEY}` },
+    ]);
   });
 
   // An API of production closes its documentation to whoever has no key (API_DOCS).

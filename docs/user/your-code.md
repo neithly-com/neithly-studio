@@ -20,7 +20,7 @@ migrations; run it again at any time, it keeps what exists. The other days, `pnp
 PostgreSQL uses port 5432 and Valkey 6379: run `pnpm infra:down` in one project before starting
 another.
 
-Each API serves its OpenAPI documentation at `/docs`; in production, only the admin key opens it ([environments](environments.md)).
+Each API serves its OpenAPI documentation at `/swagger`; in production, only the admin key opens it ([environments](environments.md)).
 
 ## Where things are
 
