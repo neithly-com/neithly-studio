@@ -314,6 +314,39 @@ describe("the extensions page", () => {
     expect(kind.element().querySelectorAll("ul li")).toHaveLength(1);
   });
 
+  it("tells the language, the family and the tools of a card of « Découvrir » when the index gives them", async () => {
+    const [basic, fast] = market.extensions as [
+      Marketplace["extensions"][number],
+      Marketplace["extensions"][number],
+    ];
+    const told = (version: string) =>
+      listedVersion(version, {
+        family: "api",
+        language: "python",
+        tools: [
+          { name: "python", version: "3.13.18" },
+          { name: "uv", version: "0.14.0" },
+        ],
+      });
+    worker.use(
+      http.get("*/marketplace", () =>
+        HttpResponse.json({
+          ...market,
+          extensions: [basic, { ...fast, versions: [told("1.2.0"), told("1.1.0")] }],
+        }),
+      ),
+    );
+    const screen = await renderApp("/extensions?view=discover");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(card.getByText("python", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("API", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("python, uv", { exact: true })).toBeVisible();
+    // A module of the same list, which gives none, keeps the type alone.
+    const module = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
+    expect(module.element().querySelectorAll("ul li")).toHaveLength(1);
+  });
+
   describe("an extension its author or the registry says is not maintained", () => {
     const [basic, fast] = market.extensions as [
       Marketplace["extensions"][number],
@@ -476,7 +509,11 @@ describe("the icon and the banner an author gives", () => {
 
   it("falls back to the mark of its type when the tool refuses the file", async () => {
     worker.use(
-      getListExtensionsMockHandler({ extensions: [withImages], unread: 0 }),
+      // Another address than the other tests, whose image the browser keeps and would not ask again.
+      getListExtensionsMockHandler({
+        extensions: [{ ...withImages, icon: "/extensions/fastapi/images/icon?v=refused" }],
+        unread: 0,
+      }),
       http.get("*/extensions/fastapi/images/:kind", () => new HttpResponse(null, { status: 404 })),
     );
     const screen = await renderApp("/extensions");
@@ -1906,6 +1943,44 @@ describe("the marketplace", () => {
       .toHaveTextContent(
         "La marketplace a retiré la version 1.1.0, qu'utilise 1 application : mettez-la à jour.",
       );
+  });
+
+  it("draws an extension that is not listed with a dashed outline and its tag on the line of its name", async () => {
+    const screen = await renderApp("/extensions");
+    const django = screen.getByRole("listitem").filter({ hasText: "Django" });
+    const fastapi = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(django.getByText("Non listée", { exact: true })).toBeVisible();
+
+    expect(getComputedStyle(django.element()).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(fastapi.element()).borderTopStyle).toBe("solid");
+    // The tag is in the header, at the right of the name and above the description, not among the tags below it.
+    const name = django.getByRole("link", { name: "Django" }).element().getBoundingClientRect();
+    const tag = django.getByText("Non listée", { exact: true }).element().getBoundingClientRect();
+    const description = django
+      .getByText(/A Python API with Django/)
+      .element()
+      .getBoundingClientRect();
+    expect(tag.left).toBeGreaterThan(name.right);
+    expect(tag.bottom).toBeLessThan(description.top);
+    // Under the badge that says who stands behind it, at the right of the header.
+    const badge = django
+      .getByText("Communautaire", { exact: true })
+      .element()
+      .getBoundingClientRect();
+    expect(tag.top).toBeGreaterThanOrEqual(badge.bottom);
+    expect(tag.right).toBeCloseTo(badge.right, 0);
+  });
+
+  it("says on the page of an extension that is not listed what it means, as a hover and not a paragraph", async () => {
+    const screen = await renderApp("/extensions/django");
+    const heading = screen.getByRole("heading", { level: 1, name: "Django" });
+    await expect.element(heading).toBeVisible();
+    const header = heading.element().closest("header")!;
+    await expect.element(screen.getByText("Non listée", { exact: true })).toBeVisible();
+    expect(header.textContent).not.toContain("Importée depuis son dépôt");
+
+    await screen.getByText("Non listée", { exact: true }).hover();
+    await expect.element(screen.getByText(/Importée depuis son dépôt/)).toBeVisible();
   });
 
   it("knows an extension installed under the former name of the repository as the listed one", async () => {

@@ -1,5 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { AppWindow, FolderOpen, Link2, TriangleAlert } from "lucide-react";
+import { AppWindow, FolderOpen, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
@@ -9,12 +9,12 @@ import {
   ExtensionTags,
   projectsOf,
   TierBadge,
+  UnlistedTag,
 } from "#src/components/extensions/extension-look";
 import type { listingOf } from "#src/components/extensions/listing";
 import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
-import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -44,6 +44,9 @@ export function ExtensionCard({
     <li
       className={cn(
         "relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30",
+        // Not in the marketplace: the whole card says it, darker once pointed at.
+        listing?.listed === false &&
+          "border-dashed border-foreground/25 hover:border-foreground/50",
       )}
     >
       {/* A thin band of its colour, as a project's banner, lower: an extension is no place. */}
@@ -71,7 +74,11 @@ export function ExtensionCard({
               {extension.source.repository}
             </CutText>
           </div>
-          <TierBadge tier={extension.tier} />
+          {/* Both on the line of the name; one under the other when the card has both. */}
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <TierBadge tier={extension.tier} />
+            {listing?.listed === false && <UnlistedTag />}
+          </span>
         </div>
         {/* Two lines kept even when it has none: the chips of the cards of a row stay level. */}
         <CutText
@@ -94,14 +101,6 @@ export function ExtensionCard({
             </li>
           )}
           <MaintenanceChips item={listing?.item} />
-          {listing?.listed === false && (
-            <Tooltip content={t("market.unlistedHint")}>
-              <li className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground">
-                <Link2 aria-hidden className="size-3" />
-                {t("market.unlisted")}
-              </li>
-            </Tooltip>
-          )}
         </ExtensionTags>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
           {inProject && (

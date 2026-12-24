@@ -1,5 +1,5 @@
 import type { PlaceColor } from "@repo/schemas";
-import { AppWindow, BadgeCheck, Blocks, Server, Users, Wrench } from "lucide-react";
+import { AppWindow, BadgeCheck, Blocks, Link2, Server, Users, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -142,5 +142,22 @@ export function ExtensionTags({
         </Tooltip>
       )}
     </ul>
+  );
+}
+
+/**
+ * « Non listée »: installed from its repository, not in the marketplace, so nobody checked it. A
+ * dashed pill, paler than the badges that vouch for an extension; the card around it is dashed too.
+ * What it means is its tooltip.
+ */
+export function UnlistedTag() {
+  const { t } = useTranslation("extensions");
+  return (
+    <Tooltip content={t("market.unlistedHint")}>
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed px-2 text-xs leading-5 text-muted-foreground [&_svg]:size-3">
+        <Link2 aria-hidden />
+        {t("market.unlisted")}
+      </span>
+    </Tooltip>
   );
 }

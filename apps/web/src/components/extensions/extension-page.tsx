@@ -34,7 +34,7 @@ import {
 } from "#src/components/detail-layout";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
-import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-look";
+import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
 import {
   Part,
   Row,
@@ -282,6 +282,7 @@ function Loaded({
                 {listed?.id ?? extension!.id}
               </span>
               {extension ? <TierBadge tier={extension.tier} /> : <ListedBadges item={listed!} />}
+              {listing?.listed === false && <UnlistedTag />}
               <MaintenanceTag item={listed ?? listing?.item} />
             </div>
           </div>
@@ -312,9 +313,6 @@ function Loaded({
               project={project}
             />
           </div>
-        )}
-        {listing?.listed === false && (
-          <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
         )}
         {description !== null && <p className="max-w-3xl text-sm">{description}</p>}
         <WritersOnly>

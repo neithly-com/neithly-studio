@@ -238,6 +238,10 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
   const { t } = useTranslation("extensions");
   const color = colorOf({ type: typeOf(item) });
   const unmaintained = isUnmaintained(item);
+  // What it is made in is told by the version the tool would install, else the newest.
+  const shownVersion =
+    item.versions.find((each) => each.version === item.offered) ??
+    item.versions.find((each) => each.version === item.latest);
   const update =
     item.installed !== null && item.offered !== null && item.offered !== item.installed;
   return (
@@ -284,7 +288,16 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
             {item.description}
           </CutText>
         )}
-        <ExtensionTags type={typeOf(item)}>
+        <ExtensionTags
+          type={typeOf(item)}
+          language={shownVersion?.language ?? null}
+          family={
+            shownVersion?.family === "api" || shownVersion?.family === "web"
+              ? shownVersion.family
+              : null
+          }
+          tools={shownVersion?.tools ?? []}
+        >
           <MaintenanceChips item={item} />
         </ExtensionTags>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
