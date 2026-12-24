@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import { useListMarketplace } from "#src/api/generated/api";
 import type { Marketplace, Project } from "#src/api/generated/api.schemas";
-import { colorOf } from "#src/components/extensions/extension-look";
+import { colorOf, ExtensionTags } from "#src/components/extensions/extension-look";
 import { isUnmaintained, type MarketplaceItem } from "#src/components/extensions/listing";
 import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { FacetMenu } from "#src/components/facet-menu";
@@ -238,7 +238,6 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
   const { t } = useTranslation("extensions");
   const color = colorOf({ type: typeOf(item) });
   const unmaintained = isUnmaintained(item);
-  const hasChips = unmaintained || item.signals.incompatible || item.signals.stale;
   const update =
     item.installed !== null && item.offered !== null && item.offered !== item.installed;
   return (
@@ -285,11 +284,9 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
             {item.description}
           </CutText>
         )}
-        {hasChips && (
-          <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
-            <MaintenanceChips item={item} />
-          </ul>
-        )}
+        <ExtensionTags type={typeOf(item)}>
+          <MaintenanceChips item={item} />
+        </ExtensionTags>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
           <span className="flex-1 truncate">
             {item.installed === null

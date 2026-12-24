@@ -1,11 +1,12 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { AppWindow, FolderOpen, Link2, TriangleAlert, Wrench } from "lucide-react";
+import { AppWindow, FolderOpen, Link2, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
 import {
   colorOf,
   ExtensionMark,
+  ExtensionTags,
   projectsOf,
   TierBadge,
 } from "#src/components/extensions/extension-look";
@@ -80,18 +81,12 @@ export function ExtensionCard({
         >
           {extension.description}
         </CutText>
-        <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
-          <li className={cn("rounded-md px-1.5 leading-5 font-medium", color.tint, color.text)}>
-            {t(`type.${extension.type}`)}
-          </li>
-          {extension.language !== null && (
-            <li className="rounded-md border px-1.5 leading-5">{extension.language}</li>
-          )}
-          {extension.family !== null && (
-            <li className="rounded-md border px-1.5 leading-5">
-              {t(`family.${extension.family}`)}
-            </li>
-          )}
+        <ExtensionTags
+          type={extension.type}
+          language={extension.language}
+          family={extension.family}
+          tools={extension.tools}
+        >
           {listing?.revoked && (
             <li className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-1.5 leading-5 font-medium text-destructive">
               <TriangleAlert aria-hidden className="size-3" />
@@ -107,17 +102,7 @@ export function ExtensionCard({
               </li>
             </Tooltip>
           )}
-          {extension.tools.length > 0 && (
-            <Tooltip
-              content={extension.tools.map((tool) => `${tool.name} ${tool.version}`).join(" · ")}
-            >
-              <li className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5">
-                <Wrench aria-hidden className="size-3 text-muted-foreground" />
-                {extension.tools.map((tool) => tool.name).join(", ")}
-              </li>
-            </Tooltip>
-          )}
-        </ul>
+        </ExtensionTags>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
           {inProject && (
             <span className="rounded-md bg-primary/10 px-1.5 leading-5 text-foreground">

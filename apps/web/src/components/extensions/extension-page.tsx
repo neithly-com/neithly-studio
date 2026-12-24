@@ -237,17 +237,45 @@ function Loaded({
         ]),
   ];
   const shown = tabs.some((tab) => tab.value === search.tab) ? search.tab! : "docs";
+  // The banner its author gives: the installed one's, else that of the version the registry offers.
+  const offered = listed?.versions.find((each) => each.version === listed.offered);
+  const banner =
+    extension?.banner ??
+    (offered ?? listed?.versions.find((each) => each.version === listed.latest))?.docs.banner ??
+    undefined;
+  const [bannerBroken, setBannerBroken] = useState(false);
+  const withBanner = banner !== undefined && !bannerBroken;
 
   return (
     <DetailLayout aside={<Info extension={extension} listed={listed} />}>
       <header className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 flex-wrap items-start gap-4">
+        {banner !== undefined && !bannerBroken && (
+          <img
+            src={banner}
+            alt=""
+            onError={() => setBannerBroken(true)}
+            className="aspect-[4/1] w-full rounded-lg border object-cover"
+          />
+        )}
+        <div className={cn("flex min-w-0 flex-wrap items-start gap-4", withBanner && "-mt-8")}>
           {extension ? (
-            <ExtensionMark extension={extension} className="size-14 [&_svg]:size-7" />
+            <ExtensionMark
+              extension={extension}
+              className={cn(
+                "size-14 [&_svg]:size-7",
+                withBanner && "size-16 rounded-xl border-4 border-background",
+              )}
+            />
           ) : (
-            <ListedMark item={listed!} className="size-14 [&_svg]:size-7" />
+            <ListedMark
+              item={listed!}
+              className={cn(
+                "size-14 [&_svg]:size-7",
+                withBanner && "size-16 rounded-xl border-4 border-background",
+              )}
+            />
           )}
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", withBanner && "pt-10")}>
             <PageHeading className="min-w-0 truncate">{name}</PageHeading>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs text-muted-foreground">
@@ -411,7 +439,7 @@ function Info({
   );
 }
 
-/** The documentation: banner, README in the language of the console, screenshots, changelog. */
+/** The documentation: README in the language of the console, screenshots, changelog. */
 function Docs({
   extension,
   listed,
@@ -444,13 +472,6 @@ function Docs({
   }
   return (
     <div className="flex max-w-4xl min-w-0 flex-col gap-6">
-      {shown.docs.banner && (
-        <img
-          src={shown.docs.banner}
-          alt=""
-          className="aspect-[4/1] w-full rounded-lg border object-cover"
-        />
-      )}
       {shown.docs.screenshots.length > 0 && (
         <Part title={t("market.page.screenshots")} icon={Images}>
           <ul className="flex snap-x gap-3 overflow-x-auto pb-1">

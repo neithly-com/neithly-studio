@@ -46,6 +46,8 @@ const fastapi: ExtensionItem = {
   model: true,
   targets: [],
   planSettings: [],
+  icon: null,
+  banner: null,
   tools: [
     { name: "python", version: "3.13.18" },
     { name: "uv", version: "0.14.0" },
@@ -81,6 +83,8 @@ const django: ExtensionItem = {
   model: true,
   targets: [],
   planSettings: [],
+  icon: null,
+  banner: null,
   tools: [],
   uses: [],
 };
@@ -299,6 +303,17 @@ describe("the extensions page", () => {
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
   });
 
+  it("tells the type of each card of « Découvrir » as « Installées » does, from the same component", async () => {
+    const screen = await renderApp("/extensions?view=discover");
+
+    const module = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
+    await expect.element(module.getByText("Module", { exact: true })).toBeVisible();
+    const kind = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(kind.getByText("Type d'application", { exact: true })).toBeVisible();
+    // The registry's list says no language, family nor tool: no empty tag stands for them.
+    expect(kind.element().querySelectorAll("ul li")).toHaveLength(1);
+  });
+
   describe("an extension its author or the registry says is not maintained", () => {
     const [basic, fast] = market.extensions as [
       Marketplace["extensions"][number],
@@ -421,6 +436,88 @@ describe("the extensions page", () => {
     expect(names.indexOf("Django")).toBeLessThan(names.indexOf("FastAPI"));
     expect(screen.getByText("Utilisée par ce projet").elements()).toHaveLength(1);
     expect(screen.router.state.location.search).toMatchObject({ project: "boutique" });
+  });
+});
+
+describe("the icon and the banner an author gives", () => {
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>`;
+  const withImages = {
+    ...fastapi,
+    icon: "/extensions/fastapi/images/icon?v=1.1.0",
+    banner: "/extensions/fastapi/images/banner?v=1.1.0",
+  };
+  const imageOf = (card: { element(): Element }) => card.element().querySelector("img");
+
+  it("shows the icon on its card, in place of the mark of its type", async () => {
+    worker.use(
+      getListExtensionsMockHandler({
+        extensions: [withImages, django],
+        unread: 0,
+      }),
+      http.get(
+        "*/extensions/fastapi/images/:kind",
+        () =>
+          new HttpResponse(drawing, {
+            headers: { "Content-Type": "image/svg+xml" },
+          }),
+      ),
+    );
+    const screen = await renderApp("/extensions");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect
+      .poll(() => imageOf(card)?.getAttribute("src"))
+      .toBe("/extensions/fastapi/images/icon?v=1.1.0");
+    // One that gives none keeps the mark of its type.
+    const other = screen.getByRole("listitem").filter({ hasText: "Django" });
+    expect(imageOf(other)).toBeNull();
+    expect(other.element().querySelector("svg")).not.toBeNull();
+  });
+
+  it("falls back to the mark of its type when the tool refuses the file", async () => {
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [withImages], unread: 0 }),
+      http.get("*/extensions/fastapi/images/:kind", () => new HttpResponse(null, { status: 404 })),
+    );
+    const screen = await renderApp("/extensions");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.poll(() => imageOf(card), { timeout: 5000 }).toBeNull();
+    expect(card.element().querySelector("svg")).not.toBeNull();
+  });
+
+  it("opens its page with the banner, the icon over it, and no banner when it has none", async () => {
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [withImages], unread: 0 }),
+      http.get(
+        "*/extensions/fastapi/images/:kind",
+        () =>
+          new HttpResponse(drawing, {
+            headers: { "Content-Type": "image/svg+xml" },
+          }),
+      ),
+    );
+    const screen = await renderApp("/extensions/fastapi");
+
+    const heading = screen.getByRole("heading", { level: 1, name: "FastAPI" });
+    await expect.element(heading).toBeVisible();
+    const header = heading.element().closest("header")!;
+    const sources = [...header.querySelectorAll("img")].map((image) => image.getAttribute("src"));
+    expect(sources).toEqual([
+      "/extensions/fastapi/images/banner?v=1.1.0",
+      "/extensions/fastapi/images/icon?v=1.1.0",
+    ]);
+    // The banner is above the title, which the icon overlaps.
+    const banner = header.querySelectorAll("img")[0]!.getBoundingClientRect();
+    expect(banner.bottom).toBeLessThanOrEqual(heading.element().getBoundingClientRect().top);
+  });
+
+  it("keeps the header as it was for an extension with no images", async () => {
+    const screen = await renderApp("/extensions/fastapi");
+
+    const heading = screen.getByRole("heading", { level: 1, name: "FastAPI" });
+    await expect.element(heading).toBeVisible();
+    expect(heading.element().closest("header")!.querySelector("img")).toBeNull();
   });
 });
 
