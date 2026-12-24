@@ -165,6 +165,7 @@ export {
   readRoutes,
   sameRoute,
 } from "./routes";
+export { moveRouteBefore } from "./move-route";
 export {
   columnsGoneForOldVersions,
   columnsOf,
