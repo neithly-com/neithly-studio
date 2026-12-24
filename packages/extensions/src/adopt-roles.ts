@@ -42,3 +42,21 @@ export function adoptRoles(shipped: string, rolesFile: string | undefined): stri
   }
   return `${JSON.stringify(file, null, 2)}\n`;
 }
+
+export const SCOPE_ID = "neithly-com/scope";
+export const PERMISSIONS_FILE = "packages/neithly-com--permissions/data/permissions.json";
+
+/**
+ * The rules file marked as made to be narrowed by Scope (`scoped: true`), written with the install of
+ * Scope: if Scope is gone later, every right closes, on every database, since the mark is versioned
+ * with the rules (ADR 0092). `undefined` when the file cannot be read: the check of the project says.
+ */
+export function markScoped(text: string): string | undefined {
+  try {
+    const file = JSON.parse(text) as Record<string, unknown>;
+    if (file.scoped === true) return text;
+    return `${JSON.stringify({ ...file, scoped: true }, null, 2)}\n`;
+  } catch {
+    return undefined;
+  }
+}

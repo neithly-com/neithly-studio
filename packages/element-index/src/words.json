@@ -660,6 +660,8 @@
     "unknownRole": "The route {{route}} asks for the role {{role}}, which data/permissions.json does not have: nobody passes it.",
     "defaultRole": "The route {{route}} asks for the role {{role}}, which is the default role: every person with no role now has it, so the route opens to them.",
     "codeRoleMissing": "The role {{role}} of packages/db/src/roles.ts is not in data/permissions.json: its people get the default role, which opens nothing.",
+    "scopeUnmarked": "Scope is installed but data/permissions.json does not say \"scoped\": true, so its removal would open the rows it limits. Add the mark.",
+    "scopeGone": "data/permissions.json says \"scoped\": true and Scope is not installed: every right is closed. Install Scope again, or take the mark off to accept it.",
     "unknownRuleRole": "data/permissions.json has rules for {{role}} on {{table}}, which is no role of the file: they grant nothing, remove them."
   }
 }

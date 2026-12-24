@@ -71,7 +71,23 @@ export class OrdersController {
     const files = [{ path: "apps/api/src/orders.controller.ts", text: controller }];
     const without = indexProject(files).problems.filter((each) => each.code === "unknown-role");
     expect(without).toEqual([]);
-    const withRules = indexProject([...files, { path: "data/permissions.json", text: FILE }]);
+    const withRules = indexProject([
+      ...files,
+      { path: "packages/neithly-com--permissions/data/permissions.json", text: FILE },
+    ]);
     expect(withRules.problems.filter((each) => each.code === "unknown-role")).toHaveLength(1);
+  });
+
+  it("says Scope installed without the mark, and the mark without Scope", async () => {
+    const { permissionsProblems } = await import("./permissions-problems");
+    const marked = JSON.stringify({ ...JSON.parse(FILE), scoped: true });
+    const codes = (file: string, scopeInstalled: boolean) =>
+      permissionsProblems({ file, asked: [], scopeInstalled }).map((each) => each.code);
+    expect(codes(FILE, true)).toContain("scope-unmarked");
+    expect(codes(marked, false)).toContain("scope-gone");
+    expect(codes(marked, true)).toEqual([]);
+    expect(codes(FILE, false)).toEqual([]);
+    // Nothing is said when the project is not read for Scope at all.
+    expect(permissionsProblems({ file: marked, asked: [] }).map((each) => each.code)).toEqual([]);
   });
 });

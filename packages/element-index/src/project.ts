@@ -2,7 +2,12 @@ import { callerless } from "./caller-checks";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
-import { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
+import {
+  PERMISSIONS_PATH,
+  SCOPE_PATH,
+  permissionsProblems,
+  type RoleAsked,
+} from "./permissions-problems";
 import { placeOf, withoutExtension } from "./places";
 import { readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
@@ -54,7 +59,14 @@ export function indexProject(files: { path: string; text: string }[]): ProjectIn
     }
   }
   const codeRoles = rolesOf(files.find((file) => file.path === ROLES_PATH)?.text ?? "");
-  index.problems.push(...permissionsProblems({ file: rules.text, asked, codeRoles }));
+  index.problems.push(
+    ...permissionsProblems({
+      file: rules.text,
+      asked,
+      codeRoles,
+      scopeInstalled: files.some((file) => file.path === SCOPE_PATH),
+    }),
+  );
   return index;
 }
 

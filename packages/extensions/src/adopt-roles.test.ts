@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adoptRoles, oldRoleNames } from "./adopt-roles";
+import { adoptRoles, markScoped, oldRoleNames } from "./adopt-roles";
 
 const shipped = JSON.stringify({
   version: 1,
@@ -49,5 +49,17 @@ describe("adoptRoles", () => {
       "r_a_b",
       "r_a_b_2",
     ]);
+  });
+});
+
+describe("markScoped", () => {
+  it("marks the rules file as narrowed by Scope, once", () => {
+    const marked = markScoped(shipped)!;
+    expect(JSON.parse(marked).scoped).toBe(true);
+    expect(markScoped(marked)).toBe(marked);
+  });
+
+  it("leaves a file that cannot be read to the check of the project", () => {
+    expect(markScoped("{ nope")).toBeUndefined();
   });
 });

@@ -19,7 +19,8 @@ export const isIndexSource = (path: string) =>
   CONTROLLER_FILE.test(path) ||
   EXTENSIONS_FILE.test(path) ||
   // The rules of the Permissions extension, and the roles of the code they are read against (ADR 0092).
-  path === "data/permissions.json" ||
+  path === "packages/neithly-com--permissions/data/permissions.json" ||
+  path === "packages/neithly-com--scope/data/scope.json" ||
   path === "packages/db/src/roles.ts";
 
 const METHODS = ["Get", "Post", "Put", "Patch", "Delete", "All"] as const;
