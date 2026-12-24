@@ -1080,6 +1080,13 @@ export const jobSchema = z.object({
    * was saved. None: the commit alone.
    */
   drafts: z.object({ count: z.int(), savedAt: datetime }).optional(),
+  /**
+   * A checks job: what the checks the extensions bring found (ADR 0092), each with the file of the
+   * project it speaks of. Absent when they found nothing, or did not run.
+   */
+  problems: z
+    .array(z.object({ file: z.string(), path: z.string().optional(), message: z.string() }))
+    .optional(),
   /** A migrations job: the answers drizzle-kit was given, when it was given some. */
   hints: z.array(migrationHintSchema).optional(),
   /** A migrations job drizzle-kit stopped on a rename it could not tell: what it asked. */

@@ -8,3 +8,5 @@
 | E     | A lock with a check is version 4, so that a tool from before refuses it instead of dropping the checks as it writes the file back.          | covered: `extensions/apply.test.ts`                             |
 | B     | The executor runs each check with a time limit and keeps at most a bounded number of problems (#1686).                                      | covered: `executor/extension-checks.test.ts`                    |
 | D     | A check that throws or times out is one problem of the project, not a failed list of problems (#1686).                                      | covered: `executor/extension-checks.test.ts`                    |
+| N     | The problems the checks of an extension found on the last checks of a branch are in the list of problems with the others, under their file. | covered: `web/problem-fixes.test.tsx`                           |
+| I     | What a check prints itself (a `console.log`) is not taken for its answer: the answer is on a marked line.                                   | covered: `executor/extension-checks.test.ts`                    |

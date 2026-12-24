@@ -193,6 +193,31 @@ mockApi(
       ],
     }),
   ),
+  // The last checks of the branch, which the checks of an extension failed (ADR 0092).
+  http.get("*/projects/:projectId/repository/jobs", () =>
+    HttpResponse.json({
+      jobs: [
+        {
+          id: "0198f0b2-0000-7000-8000-0000000000c2",
+          kind: "checks",
+          branch: "main",
+          commit: HEAD,
+          status: "failed",
+          createdAt: "2026-12-24T10:00:00.000Z",
+          startedAt: "2026-12-24T10:00:00.000Z",
+          endedAt: "2026-12-24T10:01:00.000Z",
+          steps: [],
+          problems: [
+            {
+              file: "packages/neithly-com--permissions/data/permissions.json",
+              path: "rules.orders.r_ghost",
+              message: "A rule names the role r_ghost, which the file does not have.",
+            },
+          ],
+        },
+      ],
+    }),
+  ),
   http.get("*/projects/:projectId/repository/tree", () =>
     HttpResponse.json({ branch: "main", path: "", entries: [] }),
   ),
@@ -245,6 +270,17 @@ describe("a route that another takes the requests of", () => {
     await expect
       .poll(() => saved.get(CONTROLLER) ?? text, SOON)
       .toMatch(/@Get\("new"\)\n\s+async form\(\) \{[^}]*\}\n\n\s+@Get\(":id"\)/);
+  });
+});
+
+describe("the problems the checks of an extension found", () => {
+  it("are in the list with the others, under their file", async () => {
+    const screen = await open(FLOW);
+    const list = await openProblems(screen);
+    await expect
+      .element(list.getByText("A rule names the role r_ghost, which the file does not have."))
+      .toBeVisible();
+    await expect.element(list.getByText("rules.orders.r_ghost")).toBeVisible();
   });
 });
 

@@ -122,6 +122,16 @@ describe("the checks an extension brings run in the executor, not in the tool (A
     expect(problems[1]!.message).toContain("list");
   });
 
+  it("is not fooled by what a check prints itself", async () => {
+    await put("neithly-studio.extensions.json", lockWith({ a: ["src/x.check.ts"] }));
+    await put(
+      "packages/a/src/x.check.ts",
+      check(`console.log("hello {not json"); return [{ file: "f", message: "m" }];`),
+    );
+    const { problems } = await runExtensionChecks(work, {});
+    expect(problems).toEqual([{ file: "f", message: "m" }]);
+  });
+
   it("keeps at most the bounded number of problems and says it cut", async () => {
     await put("neithly-studio.extensions.json", lockWith({ a: ["src/x.check.ts"] }));
     await put(
