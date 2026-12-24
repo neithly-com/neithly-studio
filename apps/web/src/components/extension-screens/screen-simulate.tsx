@@ -118,11 +118,13 @@ export function SimulateView({
           <p className="text-sm text-muted-foreground">
             {person === ""
               ? t("simulate.pickPerson")
-              : ownRole.loading || ownProfiles.loading
-                ? t("simulate.reading")
-                : component.roleFrom && chosen === ""
-                  ? t("simulate.noRole")
-                  : t("simulate.ofPerson")}
+              : ownRole.failed || ownProfiles.failed
+                ? t("simulate.readFailed")
+                : ownRole.loading || ownProfiles.loading
+                  ? t("simulate.reading")
+                  : component.roleFrom && chosen === ""
+                    ? t("simulate.noRole")
+                    : t("simulate.ofPerson")}
           </p>
         )}
         {!component.roleFrom && (
@@ -166,7 +168,15 @@ export function SimulateView({
           </label>
         )}
         <Button
-          disabled={chosen === "" || (ofPerson && person === "") || simulate.isPending}
+          disabled={
+            chosen === "" ||
+            (ofPerson && person === "") ||
+            ownRole.loading ||
+            ownProfiles.loading ||
+            ownRole.failed ||
+            ownProfiles.failed ||
+            simulate.isPending
+          }
           onClick={() =>
             simulate.mutate({
               projectId: where.projectId,
@@ -247,7 +257,10 @@ export function SimulateView({
                                 ? []
                                 : [
                                     <span key={action} className="block whitespace-nowrap">
-                                      {t(`simulate.actions.${action}`)} : {nameOf(id)}
+                                      {t("simulate.from.line", {
+                                        action: t(`simulate.actions.${action}`),
+                                        source: nameOf(id),
+                                      })}
                                     </span>,
                                   ];
                             })}

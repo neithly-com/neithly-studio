@@ -33,11 +33,18 @@ export function usePersonRows(
     },
     { query: { enabled, placeholderData: keepPreviousData, retry: retryUnlessEnvironment } },
   );
-  const values = enabled
+  // The rows of the previous person are kept on screen while the next are read (no flicker), but
+  // they are not these: until the answer is this person's, there is nothing to simulate with.
+  const settled = enabled && !read.isPlaceholderData;
+  const values = settled
     ? (read.data?.rows ?? []).flatMap((row) => {
         const found = row[spec.value];
         return typeof found === "string" || typeof found === "number" ? [String(found)] : [];
       })
     : [];
-  return { values, loading: enabled && read.isPending, failed: enabled && read.isError };
+  return {
+    values,
+    loading: enabled && (read.isPending || read.isPlaceholderData),
+    failed: settled && read.isError,
+  };
 }

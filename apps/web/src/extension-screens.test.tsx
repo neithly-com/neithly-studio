@@ -543,6 +543,7 @@ let counted: unknown[];
 let asked: { table: string; columns: string | null; filter: { column: string; value: string }[] }[];
 let people: { sort: string | null; columns: string | null; filter: { op: string }[] }[];
 let document = JSON.stringify({ strict: false }, null, 2);
+let profilesFail = false;
 // The file of another extension, read at its own path.
 let scope = "{}";
 
@@ -598,6 +599,9 @@ const worker = mockApi(
       if (params.table === "app_user_roles" || params.table === "app_user_profiles") {
         // What a person has: their one role, their profiles. Asked for one column, by user.
         asked.push({ table: params.table as string, columns: query.get("columns"), filter });
+        if (profilesFail && params.table === "app_user_profiles") {
+          return HttpResponse.json({ statusCode: 500, problem: "unreachable" }, { status: 500 });
+        }
         const user = filter.find((each) => each.column === "user_id")?.value;
         const rows =
           user !== "u2"
@@ -658,6 +662,7 @@ const worker = mockApi(
 );
 
 beforeEach(() => {
+  profilesFail = false;
   written = [];
   simulated = [];
   counted = [];
@@ -1014,6 +1019,20 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("Modifier : Vendeur")).toBeVisible();
     await expect.element(screen.getByText("Le rôle écarte : Supprimer")).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-person.png" });
+  });
+
+  it("does not simulate a person whose profiles could not be read", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    profilesFail = true;
+    window.history.replaceState(null, "", "/projects/boutique/screens/hello/who?branch=main");
+    const screen = await renderApp("/projects/boutique/screens/hello/who?branch=main");
+    await screen.getByRole("combobox", { name: "Personne" }).click();
+    await screen.getByRole("option", { name: "Alex Martin" }).click();
+    await expect.element(screen.getByText(/n'ont pas pu être lus/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Lancer la simulation" }))
+      .toBeDisabled();
+    expect(simulated).toEqual([]);
   });
 
   it("asks for a person before simulating when the role is theirs", async () => {
