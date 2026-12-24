@@ -147,8 +147,9 @@ export function useBreaking({
 }) {
   const { t } = useTranslation(["editor", "common"]);
   const { since, values } = problem;
-  const kept = Number(values?.kept);
-  const version = Number(values?.version);
+  // The server always gives both; a missing one reads as the first version rather than « NaN ».
+  const kept = Number(values?.kept ?? 1);
+  const version = Number(values?.version ?? kept + 1);
   const slug = workflow?.kind === "workflow" ? workflow.slug : undefined;
   const name = String(values?.name ?? slug ?? "");
   const readings = useEnvironmentReadings(projectId, environments, slug !== undefined);
