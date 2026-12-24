@@ -487,4 +487,43 @@ describe("the fix of the warning on the row changed itself (G28)", () => {
     const [problem] = problems.filter(({ code }) => code === "read-then-write");
     expect(problem?.protect).toMatchObject({ value: "input.id" });
   });
+
+  it("offers no fix when two texts of the input are columns of the table: the row at stake is not guessed", () => {
+    // A student and a course, both uuids, both columns of the enrolments: a lock on the student
+    // lets two requests for the last seat of a course both pass (campaign 4, the music school).
+    const text = workflow(BOOKING, {
+      input: "z.object({ id: z.uuid(), equipment_id: z.uuid(), quantity: z.int() })",
+    });
+    const tables = TABLES.replace(
+      "  equipment_id: uuid().notNull(),\n  quantity: integer().notNull(),\n});\n\nexport const clientsTable",
+      "  equipment_id: uuid().notNull(),\n  student_id: uuid(),\n  quantity: integer().notNull(),\n});\n\nexport const clientsTable",
+    );
+    const run = `
+    const equipment = await this.equipment(input.equipment_id);
+    const booked = await this.booked(input.equipment_id);
+    if (booked + 1 > equipment.quantity) {
+      throw new WorkflowError(409, "Complet");
+    }
+    await this.seat(input.student_id, input.equipment_id);`;
+    const seats = workflow(run, {
+      input: "z.object({ student_id: z.uuid(), equipment_id: z.uuid() })",
+    }).replace(
+      "  @Step()\n  async left(",
+      "  @Step({ transactional: true })\n  async seat(student: string, id: string) {\n    await this.db.insert(bookingsTable).values({ student_id: student, equipment_id: id, quantity: 1 });\n  }\n\n  @Step()\n  async left(",
+    );
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: tables },
+      { path: PATH, text: seats },
+    ]);
+    const warned = problems.find(({ code }) => code === "read-then-write");
+    expect(warned).toBeDefined();
+    expect(warned?.protect).toBeUndefined();
+    // Where one text only is a column, the button stays.
+    expect(
+      indexProject([
+        { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+        { path: PATH, text },
+      ]).problems.find(({ code }) => code === "read-then-write")?.protect,
+    ).toMatchObject({ value: "input.equipment_id" });
+  });
 });
