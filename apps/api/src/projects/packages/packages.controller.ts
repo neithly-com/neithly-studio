@@ -26,6 +26,8 @@ import {
   packageDetailsQuerySchema,
   packageDetailsSchema,
   packageSearchQuerySchema,
+  packagePopularQuerySchema,
+  packagePopularSchema,
   packageSearchSchema,
   repositoryErrorSchema,
 } from "@repo/schemas";
@@ -64,6 +66,18 @@ export class PackagesController {
     @Query({ schema: packageSearchQuerySchema }) query: z.output<typeof packageSearchQuerySchema>,
   ) {
     return this.packages.search(query.text);
+  }
+
+  /** The popular packages of the frameworks of a project, in the order of npm's own score. */
+  @Get("popular")
+  @ForReaders()
+  @SerializeOptions({ schema: packagePopularSchema })
+  @ApiOkResponse({ standardSchema: packagePopularSchema })
+  @ApiBadRequestResponse({ description: "No framework, or one not listed", standardSchema: error })
+  popularPackages(
+    @Query({ schema: packagePopularQuerySchema }) query: z.output<typeof packagePopularQuerySchema>,
+  ) {
+    return this.packages.popular(query.frameworks);
   }
 
   /** The page of a package: manifest, readme, install scripts, flags. */

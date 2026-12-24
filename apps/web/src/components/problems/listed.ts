@@ -1,6 +1,7 @@
 import type { Problem } from "@repo/element-index";
 import type { SaidSummary } from "@repo/schemas";
 
+import type { Risk } from "#src/components/problems/runs-at-risk";
 import type { SaidParts } from "#src/lib/ui/said";
 
 /** A problem of a file, as the list of the top bar shows it. */
@@ -15,6 +16,8 @@ export interface ListedProblem {
   line?: number | undefined;
   /** What mends it from the list. */
   action?: { label: string; hint?: string | undefined; disabled: boolean } | undefined;
+  /** The version whose unfinished runs it puts at risk: the count is said under its text. */
+  risk?: Risk | undefined;
   /** A version broken without a new one: the problem, said apart with what mends it (ADR 0022). */
   breaking?: Problem | undefined;
 }

@@ -5,6 +5,18 @@ import { PackagesService } from "#src/packages/packages.service";
 import { SecretGuard } from "#src/secret";
 import { WorkspaceErrors } from "#src/workspaces.controller";
 
+// Only the name of a framework goes to npm, listed here and never read from the project.
+const popularQuery = z.object({
+  frameworks: z
+    .string()
+    .transform((text) => text.split(",").filter((name) => name !== ""))
+    .pipe(
+      z
+        .array(z.enum(["nestjs", "react"]))
+        .min(1)
+        .max(2),
+    ),
+});
 const searchQuery = z.object({ text: z.string().min(1).max(100) });
 // Checked in the registry client, which refuses a bad name or version with a 400 before any request.
 const detailsQuery = z.object({
@@ -26,6 +38,11 @@ export class PackagesController {
   @Get("search")
   searchPackages(@Query({ schema: searchQuery }) query: z.output<typeof searchQuery>) {
     return this.packages.search(query.text);
+  }
+
+  @Get("popular")
+  popularPackages(@Query({ schema: popularQuery }) query: z.output<typeof popularQuery>) {
+    return this.packages.popular(query.frameworks);
   }
 
   @Get("details")

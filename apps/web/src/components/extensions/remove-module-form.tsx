@@ -34,7 +34,7 @@ export function RemoveModuleForm({
   onRemoved: (result: AddedExtension) => void;
   onBack: () => void;
 }) {
-  const { t } = useTranslation(["extensions", "common"]);
+  const { t, i18n } = useTranslation(["extensions", "common"]);
   const typed = useId();
   const [deleteTables, setDeleteTables] = useState(false);
   const [confirm, setConfirm] = useState("");
@@ -108,6 +108,16 @@ export function RemoveModuleForm({
           </Consequence>
         ) : (
           <>
+            {/* What the extension says of its own removal (ADR 0091), in the language of the console. */}
+            {shown.notices.map((notice) => (
+              <Consequence
+                key={notice.key}
+                tone="warning"
+                title={notice.title[i18n.language] ?? notice.title.en ?? ""}
+              >
+                {notice.text[i18n.language] ?? notice.text.en ?? ""}
+              </Consequence>
+            ))}
             <Consequence tone="lost" title={t("remove.leaves")}>
               {[
                 t("remove.files", { count: removed, branch }),

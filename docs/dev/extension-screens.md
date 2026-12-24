@@ -41,6 +41,18 @@ Write a key, and put the words in one file per language:
 screen, the document it edits, `locales/en.json` and `fr.json` with the same keys, and
 `screens/screen.schema.json` (kept out of the plans: it is for your editor). Start from it.
 
+## Preview on your machine
+
+`neithly-studio extension preview [<folder>]` serves the screens of a folder at `http://127.0.0.1:4300`
+(the next free port if it is taken) and redraws them within a second of a change. The page is the
+console's own `ScreenBody`, built apart (`apps/web`, `pnpm --filter @repo/web build:preview`, entry
+`preview.html`) and carried, gzipped, in the single file of the command (`packages/cli/build.ts`,
+0.85 MB). Only its network is replaced (`apps/web/src/preview/adapter.ts`): the routes the screens
+call are answered from the folder, example data and made-up counts. A route the adapter does not
+know answers 501 and the page says so; `preview.test.tsx` fails when a screen calls one it lacks.
+The server listens on 127.0.0.1 only, refuses any other `Host`, serves nothing outside the page,
+and writes nothing: what you type stays in the page.
+
 Start a screen with `"$schema": "../node_modules/…/screen.schema.json"` (the file
 `packages/extensions/screen.schema.json`, kept equal to the format by a test): an editor then
 completes and checks the file as you write it. `check` says each problem with its line and path,

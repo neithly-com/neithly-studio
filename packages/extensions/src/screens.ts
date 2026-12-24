@@ -27,6 +27,17 @@ const text = z.union([
   z.strictObject({ key: z.string().max(100).regex(KEY) }),
   z.record(z.string().regex(/^[a-z]{2}$/), words),
 ]);
+/**
+ * The message an extension says when it is removed (ADR 0091): words as above, longer, since it
+ * says what closes or stops working. Read once at install, into the lock.
+ */
+const longWords = z.union([
+  z.string().min(1).max(600),
+  z.strictObject({ key: z.string().max(100).regex(KEY) }),
+  z.record(z.string().regex(/^[a-z]{2}$/), z.string().min(1).max(600)),
+]);
+export const removalMessageSchema = z.strictObject({ title: text, text: longWords });
+
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type ColumnComponent = {
   type: "column";
@@ -100,6 +111,27 @@ export function screenWarnings(files: Record<string, string>): string[] {
   const screens = readScreens(files);
   const locales = readLocales(files);
   return textProblems(screens.screens, locales.messages).warnings;
+}
+
+/**
+ * The languages an extension has files for, each with the keys its screens use that it lacks:
+ * what the preview of an author lists. English is the reference, a language with none missing is
+ * complete.
+ */
+export function languageStatus(
+  files: Record<string, string>,
+): { code: string; missing: string[] }[] {
+  const screens = readScreens(files).screens;
+  const messages = readLocales(files).messages;
+  const used = new Set<string>();
+  for (const one of screens)
+    for (const key of keysOf(one.body as Component[], one.title)) used.add(key);
+  return Object.keys(messages)
+    .toSorted((a, b) => (a === "en" ? -1 : b === "en" ? 1 : a < b ? -1 : 1))
+    .map((code) => ({
+      code,
+      missing: [...used].filter((key) => messages[code]?.[key] === undefined).toSorted(),
+    }));
 }
 
 /** The JSON Schema of a `*.screen.json`, for the completion and the red lines of an editor. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDecisions, newlyAllowed } from "./builds";
+import { buildDecisions, scriptRuleRefusal } from "./builds";
 
 const forms: [string, string, [string, boolean][]][] = [
   ["a block", "permissions:\n  evil:\n    build: false\n", [["evil", false]]],
@@ -33,23 +33,61 @@ describe("what pnpm-workspace.yaml decides on the install scripts", () => {
     expect(buildDecisions("permissions:\n\tevil:\n\t\tbuild: true\n")).toBeUndefined();
     expect([...(buildDecisions("packages:\n  - apps/*\n") ?? [])]).toEqual([]);
   });
+});
 
-  it("lists the packages a text allows that the text before it did not", () => {
-    const before = "permissions:\n  a:\n    build: true\n  b:\n    build: false\n";
-    const after =
-      "permissions:\n  a:\n    build: true\n  b:\n    build: true # now\n  c: { build: true }\n";
-    expect(newlyAllowed(before, after)).toEqual(["b", "c"]);
-    expect(newlyAllowed(undefined, before)).toEqual(["a"]);
-    expect(newlyAllowed(before, "permissions: [unclosed")).toEqual([]);
+describe("what a commit of a non-admin may do to the blocks that decide on scripts", () => {
+  const blocked = "permissions:\n  a:\n    build: true\n  b:\n    build: false\n";
+  const refused: [string, string][] = [
+    ["an allowance", "permissions:\n  a:\n    build: true\n  b:\n    build: true\n"],
+    ["a new package allowed", "allowBuilds:\n  evil: true\n"],
+    ["flow style", "allowBuilds: { evil: true }\n"],
+    ["a merge key", "base: &b {evil: true}\nallowBuilds:\n  <<: *b\n"],
+    ["a merge key at the root", "base: &b\n  allowBuilds: {evil: true}\n<<: *b\n"],
+    ["a boolean of YAML 1.1", "allowBuilds:\n  evil: yes\n"],
+    ["on", "allowBuilds:\n  evil: on\n"],
+    ["a string", 'allowBuilds:\n  evil: "true"\n'],
+    ["an alias", "x: &t true\nallowBuilds:\n  evil: *t\n"],
+    ["an alias of the whole block", "x: &b {evil: true}\nallowBuilds: *b\n"],
+    ["an anchor in the block", "allowBuilds:\n  evil: &t false\n"],
+    ["the old list", "onlyBuiltDependencies:\n  - evil\n"],
+    ["all of them", "dangerouslyAllowAllBuilds: true\n"],
+    ["kebab-case", "allow-builds:\n  evil: true\n"],
+    ["another case", "AllowBuilds:\n  evil: true\n"],
+    ["a block that is not a map", "allowBuilds: [evil]\n"],
+    ["a file that is not YAML", "allowBuilds:\n\tevil: true\n"],
+    ["a file that is not a map", "- allowBuilds\n"],
+    ["a duplicate key", "allowBuilds:\n  evil: false\nallowBuilds:\n  evil: true\n"],
+  ];
+  it.each(refused)("refuses %s", (_name, text) => {
+    expect(scriptRuleRefusal(blocked, text)).toBeTypeOf("string");
+    expect(scriptRuleRefusal(undefined, text)).toBeTypeOf("string");
+  });
+
+  it("lets pass what cannot allow a script", () => {
+    // Nothing changed, a package added and blocked, an allowance taken back or removed.
+    expect(scriptRuleRefusal(blocked, blocked)).toBeUndefined();
+    expect(scriptRuleRefusal(blocked, `${blocked}  c:\n    build: false\n`)).toBeUndefined();
+    expect(
+      scriptRuleRefusal(blocked, "permissions:\n  a:\n    build: false\n  b:\n    build: false\n"),
+    ).toBeUndefined();
+    expect(scriptRuleRefusal(blocked, "packages:\n  - apps/*\n")).toBeUndefined();
+    expect(
+      scriptRuleRefusal(undefined, "packages:\n  - apps/*\ncatalog:\n  zod: ^4.0.0\n"),
+    ).toBeUndefined();
+    expect(
+      scriptRuleRefusal("allowBuilds: { evil: true }\n", "allowBuilds: { evil: false }\n"),
+    ).toBeUndefined();
+    // What was allowed stays allowed while the rest of the file moves.
+    expect(scriptRuleRefusal(blocked, `${blocked}catalog:\n  zod: ^4.0.0\n`)).toBeUndefined();
   });
 });
 
 describe("the older spellings of an allowance", () => {
   it("reads onlyBuiltDependencies and dangerouslyAllowAllBuilds as allowances", () => {
-    expect(newlyAllowed("", "onlyBuiltDependencies:\n  - esbuild\n")).toEqual(["esbuild"]);
-    expect(newlyAllowed("", "dangerouslyAllowAllBuilds: true\n")).toEqual(["*"]);
+    expect(scriptRuleRefusal("", "onlyBuiltDependencies:\n  - esbuild\n")).toContain("esbuild");
+    expect(scriptRuleRefusal("", "dangerouslyAllowAllBuilds: true\n")).toContain("*");
     expect(
-      newlyAllowed("onlyBuiltDependencies: [esbuild]\n", "onlyBuiltDependencies: [esbuild]\n"),
-    ).toEqual([]);
+      scriptRuleRefusal("onlyBuiltDependencies: [esbuild]\n", "onlyBuiltDependencies: [esbuild]\n"),
+    ).toBeUndefined();
   });
 });

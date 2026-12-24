@@ -27,6 +27,27 @@ export const packageHitSchema = z.object({
 
 export const packageSearchSchema = z.object({ hits: z.array(packageHitSchema) });
 
+/**
+ * The frameworks a list of popular packages is asked for: the name of the framework only, never
+ * anything of the project, since it goes to npm.
+ */
+export const POPULAR_FRAMEWORKS = ["nestjs", "react"] as const;
+
+export const packagePopularQuerySchema = z.object({
+  /** Comma separated, in the order of the applications of the project. */
+  frameworks: z
+    .string()
+    .transform((text) => text.split(",").filter((name) => name !== ""))
+    .pipe(z.array(z.enum(POPULAR_FRAMEWORKS)).min(1).max(POPULAR_FRAMEWORKS.length)),
+});
+
+/** A package of a list ordered by popularity, with the downloads npm counts for its last week. */
+export const packagePopularHitSchema = packageHitSchema.extend({
+  weeklyDownloads: z.number().nullable(),
+});
+
+export const packagePopularSchema = z.object({ hits: z.array(packagePopularHitSchema) });
+
 export const packageDetailsQuerySchema = z.object({
   name: z.string().min(1).max(214),
   version: z.string().max(64).optional(),
@@ -94,4 +115,5 @@ export const packageChangedSchema = z.object({
 
 export type PackageDetails = z.infer<typeof packageDetailsSchema>;
 export type PackageHit = z.infer<typeof packageHitSchema>;
+export type PopularPackageHit = z.infer<typeof packagePopularHitSchema>;
 export type ChangePackage = z.infer<typeof changePackageSchema>;

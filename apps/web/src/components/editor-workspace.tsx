@@ -53,6 +53,7 @@ import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import { InstalledBlock } from "#src/components/packages/installed-block";
 import { PackagePage } from "#src/components/packages/package-page";
 import { type PackageChoice, PackagesPanel } from "#src/components/packages/packages-panel";
 import { useInstalled } from "#src/components/packages/use-installed";
@@ -747,7 +748,13 @@ export function EditorWorkspace({
             tabIndex={-1}
             className="flex min-h-0 flex-1 flex-col outline-none"
           >
-            <PackagesPanel projectId={project.id} branch={branch} chosen={pkg} onChoose={setPkg} />
+            <PackagesPanel
+              projectId={project.id}
+              branch={branch}
+              project={project}
+              chosen={pkg}
+              onChoose={setPkg}
+            />
           </Tabs.Panel>
         </Tabs.Root>
         {/* The elements are of the files: Search takes the whole height. */}
@@ -758,6 +765,9 @@ export function EditorWorkspace({
             selected={path}
             onOpen={(file) => onOpen(file)}
           />
+        )}
+        {side === "packages" && (
+          <InstalledBlock projectId={project.id} branch={branch} chosen={pkg} onChoose={setPkg} />
         )}
       </nav>
       <section

@@ -11,6 +11,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "build:preview": "vite build -c vite.preview.config.ts",
     "dev": "vite",
     "generate": "tsr generate && orval",
     "lint": "oxlint",

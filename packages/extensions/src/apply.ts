@@ -20,6 +20,7 @@ import {
 } from "./lock";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
+import { readLocales, sayIn, type Words } from "./screens";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
@@ -621,6 +622,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(extension.requires?.length ? { requires: [...extension.requires] } : {}),
     ...(extension.conflicts?.length ? { conflicts: [...extension.conflicts] } : {}),
     ...(extension.integrates?.length ? { integrates: [...extension.integrates] } : {}),
+    ...removalOf(extension, input.extensionFile),
     id: extension.id,
     version: extension.version,
     settings,
@@ -1008,4 +1010,35 @@ export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
     warnings,
     tables,
   };
+}
+
+/** The languages of the console: what an extension says on its removal is written in each. */
+const MESSAGE_LANGUAGES = ["en", "fr"] as const;
+
+/**
+ * Its removal message in each language of the console (ADR 0091), a key read in its own
+ * `locales/<language>.json`: the lock keeps the sentences, not the files. Nothing when it says none.
+ */
+function removalOf(
+  extension: Extension,
+  fileOf: (path: string) => string | undefined,
+): { removal: NonNullable<LockedExtension["removal"]> } | Record<string, never> {
+  if (extension.removal === undefined) return {};
+  const messages = readLocales(
+    Object.fromEntries(
+      MESSAGE_LANGUAGES.flatMap((language) => {
+        const path = `locales/${language}.json`;
+        const content = fileOf(path);
+        return content === undefined ? [] : [[path, content] as const];
+      }),
+    ),
+  ).messages;
+  const say = (words: Words) =>
+    Object.fromEntries(
+      MESSAGE_LANGUAGES.flatMap((language) => {
+        const said = sayIn(language, words, messages);
+        return said === "" ? [] : [[language, said] as const];
+      }),
+    );
+  return { removal: { title: say(extension.removal.title), text: say(extension.removal.text) } };
 }

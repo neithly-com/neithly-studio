@@ -165,6 +165,7 @@ describe("the document of the routes of the projects", () => {
       tryMigrations: drafts("200"),
       startLockfile: drafts("202", "409"),
       searchPackages: ["200", "400", "503"],
+      popularPackages: ["200", "400", "503"],
       readPackage: ["200", "400", "404", "503"],
       changePackage: ["200", "400", "403", "404", "503"],
       startChecks: drafts("202"),

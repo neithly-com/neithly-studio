@@ -3,11 +3,17 @@ import { Package, Search } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getSearchPackagesQueryOptions } from "#src/api/generated/api";
-import { versionOf } from "#src/components/packages/manifests";
+import {
+  getPopularPackagesQueryOptions,
+  getSearchPackagesQueryOptions,
+} from "#src/api/generated/api";
+import type {
+  PopularPackages200HitsItem as PopularHit,
+  Project,
+} from "#src/api/generated/api.schemas";
+import { frameworksOf } from "#src/components/packages/popular";
 import { useInstalled } from "#src/components/packages/use-installed";
 import { Input } from "#src/components/ui/input";
-import { cn } from "#src/lib/utils";
 
 /** What the panel and the page of a package agree on: which package, read where. */
 export interface PackageChoice {
@@ -25,6 +31,46 @@ function useDebounced<T>(value: T, ms = 300) {
   return later;
 }
 
+/** « 1,2 M » for a figure of downloads, in the language of the console. */
+const compact = (value: number, language: string) =>
+  new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+
+function PopularRow({
+  hit,
+  chosen,
+  onChoose,
+}: {
+  hit: PopularHit;
+  chosen: boolean;
+  onChoose: (choice: PackageChoice) => void;
+}) {
+  const { t, i18n } = useTranslation("packages");
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={chosen}
+        className={row}
+        onClick={() => onChoose({ name: hit.name, version: hit.version })}
+      >
+        <Package aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{hit.name}</span>
+          <span className="line-clamp-3 text-xs text-muted-foreground">
+            {hit.description}
+            {hit.weeklyDownloads !== null && (
+              <span className="whitespace-nowrap">
+                {hit.description ? " · " : ""}
+                {t("popular.downloads", { amount: compact(hit.weeklyDownloads, i18n.language) })}
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 const row =
   "flex w-full items-start gap-2 px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring aria-pressed:bg-accent";
 
@@ -36,11 +82,13 @@ const row =
 export function PackagesPanel({
   projectId,
   branch,
+  project,
   chosen,
   onChoose,
 }: {
   projectId: string;
   branch: string;
+  project: Pick<Project, "applications">;
   chosen: PackageChoice | undefined;
   onChoose: (choice: PackageChoice) => void;
 }) {
@@ -54,7 +102,16 @@ export function PackagesPanel({
   });
   const installed = useInstalled(projectId, branch);
   const listId = useId();
-  const empty = installed.targets.every((entry) => entry.dependencies.length === 0);
+  const names = new Set(
+    installed.targets.flatMap((entry) => entry.dependencies.map((d) => d.name)),
+  );
+  const frameworks = frameworksOf(project.applications.map((application) => application.type));
+  const popular = useQuery({
+    ...getPopularPackagesQueryOptions(projectId, { frameworks: frameworks.join(",") }),
+    enabled: frameworks.length > 0,
+    staleTime: 3_600_000,
+  });
+  const hits = (popular.data?.hits ?? []).filter((hit) => !names.has(hit.name));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative shrink-0 p-2">
@@ -122,45 +179,39 @@ export function PackagesPanel({
             )}
           </section>
         )}
-        <section aria-label={t("installed.heading")} className="pb-2">
-          {installed.loading ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground">{t("installed.reading")}</p>
-          ) : empty ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground">{t("installed.none")}</p>
-          ) : (
-            installed.targets
-              .filter((entry) => entry.dependencies.length > 0)
-              .map((entry) => (
-                <div key={entry.target}>
-                  <h3 className="flex items-baseline gap-2 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-                    <span>{entry.target === "." ? t("installed.root") : entry.target}</span>
-                  </h3>
-                  <ul>
-                    {entry.dependencies.map((dependency) => (
-                      <li key={dependency.name}>
-                        <button
-                          type="button"
-                          aria-pressed={chosen?.name === dependency.name}
-                          className={cn(row, "items-center")}
-                          onClick={() => onChoose({ name: dependency.name })}
-                        >
-                          <span className="min-w-0 flex-1 truncate">{dependency.name}</span>
-                          {dependency.dev && (
-                            <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
-                              {t("installed.dev")}
-                            </span>
-                          )}
-                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                            {versionOf(dependency.range)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-          )}
-        </section>
+        {text.length < 2 && frameworks.length > 0 && (
+          <section aria-labelledby={`${listId}-popular`} className="pb-2">
+            <h3
+              id={`${listId}-popular`}
+              className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+            >
+              {t("popular.heading")}
+            </h3>
+            {popular.isError ? (
+              <p role="alert" className="px-3 py-2 text-sm text-destructive">
+                {t("popular.failed")}
+              </p>
+            ) : popular.data === undefined || installed.loading ? (
+              <p className="px-3 py-2 text-sm text-muted-foreground">{t("search.reading")}</p>
+            ) : (
+              <ul>
+                {hits.map((hit) => (
+                  <PopularRow
+                    key={hit.name}
+                    hit={hit}
+                    chosen={chosen?.name === hit.name}
+                    onChoose={onChoose}
+                  />
+                ))}
+              </ul>
+            )}
+            <p className="px-3 pt-1 text-xs text-muted-foreground">
+              {t("popular.note", {
+                frameworks: frameworks.map((name) => t(`popular.names.${name}`)).join(", "),
+              })}
+            </p>
+          </section>
+        )}
       </div>
     </div>
   );
