@@ -7,6 +7,7 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type {
   BranchComparison,
   Job,
+  ExtensionCheck,
   MigrationCheck,
   MigrationTrial,
   Project,
@@ -57,6 +58,7 @@ let devReads = 0;
 /** The latest checks of the branch merged, and what replaying its migrations said. */
 let checks: Job[] = [];
 let migrationCheck: MigrationCheck = { state: "none" };
+let extensionCheck: ExtensionCheck = { problems: [], conflict: false };
 
 const worker = mockApi(
   http.get("*/projects/:projectId/environments/:environmentId/dev", () => {
@@ -102,6 +104,9 @@ const worker = mockApi(
   http.get("*/projects/:projectId/branch-merges/migration-check", () =>
     HttpResponse.json(migrationCheck),
   ),
+  http.get("*/projects/:projectId/branch-merges/extension-check", () =>
+    HttpResponse.json(extensionCheck),
+  ),
   http.get("*/projects/:projectId/branch-merges/conflicts", () =>
     HttpResponse.json({
       source: { name: "dev", head: HEAD },
@@ -134,7 +139,7 @@ const worker = mockApi(
   }),
   http.post("*/projects/:projectId/branch-merges", async ({ request }) => {
     sent.push({ query: new URL(request.url).searchParams, body: await request.json() });
-    return HttpResponse.json({ commit: HEAD, method: "fast_forward", extensionProblems: [] });
+    return HttpResponse.json({ commit: HEAD, method: "fast_forward" });
   }),
 );
 
@@ -145,6 +150,7 @@ function reset(state: BranchComparison["state"], conflicts: string[] = []) {
   resolved.length = 0;
   checks = [];
   migrationCheck = { state: "none" };
+  extensionCheck = { problems: [], conflict: false };
   worker.resetHandlers();
 }
 
@@ -288,6 +294,36 @@ describe("merging the branch worked on from its menu", () => {
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
     await merge.click();
     await expect.poll(() => sent.length).toBe(1);
+  });
+
+  // ADR 0091: the two lock files are judged together before the merge, a warning after it is late.
+  it("warns, before merging, that the extensions of both branches contradict each other", async () => {
+    reset("fast_forward");
+    extensionCheck = {
+      problems: ["Permissions needs Basic Auth, which is not in the project."],
+      conflict: false,
+    };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect
+      .element(dialog.getByText("La fusion laisse dans main des extensions qui se contredisent"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/Permissions needs Basic Auth/)).toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
+      .toBeVisible();
+  });
+
+  it("warns that the lock files of the extensions conflict", async () => {
+    reset("fast_forward");
+    extensionCheck = { problems: [], conflict: true };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect
+      .element(dialog.getByText("Les fichiers de lock des extensions sont en conflit"))
+      .toBeVisible();
   });
 
   it("warns that a migration of the branch does not apply", async () => {

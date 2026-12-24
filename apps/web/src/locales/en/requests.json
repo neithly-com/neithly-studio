@@ -11,8 +11,7 @@
     "commits_other": "{{count, number}} commits go into {{target}}.",
     "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>",
     "done": "{{source}} merged into {{target}}.",
-    "anyway": "Merge anyway",
-    "doneWithExtensions": "{{source}} merged into {{target}}, but its extensions contradict each other: {{problems}}"
+    "anyway": "Merge anyway"
   },
   "compare": {
     "loading": "Reading the two branches…",
@@ -60,6 +59,9 @@
     "rowsLost": "The merge brings migrations that delete data from {{target}}",
     "rowsList": "Changes the migrations make to the rows",
     "migrationUnknown": "The migrations could not be tried",
-    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}."
+    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}.",
+    "extensions": "The merge leaves extensions of {{target}} that contradict each other",
+    "extensionsConflict": "The lock files of the extensions conflict",
+    "extensionsConflictLine": "Git could not put the lock files of both branches together: settle them in the editor, or the extensions of {{target}} may disagree."
   }
 }

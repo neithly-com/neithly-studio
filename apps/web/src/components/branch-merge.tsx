@@ -9,6 +9,7 @@ import {
   getGetRepositoryQueryKey,
   getListJobsQueryKey,
   mergeBranches,
+  useCheckBranchExtensions,
   useCheckBranchMigrations,
   useCompareBranches,
   useListJobs,
@@ -155,6 +156,14 @@ export function BranchMergeDialog({
     { query: { enabled: open && mergeable && target !== undefined } },
   );
   const migrationState = migrations.data?.state;
+  // Extensions that need what the other branch removed or updated (ADR 0091): warned too.
+  const extensions = useCheckBranchExtensions(
+    project.id,
+    { source, target: target ?? "" },
+    { query: { enabled: open && mergeable && target !== undefined } },
+  );
+  const extensionProblems = extensions.data?.problems ?? [];
+  const extensionConflict = extensions.data?.conflict === true;
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
   // merge goes into the branch Dev deploys (H4).
   const dev = project.environments.find(({ slug }) => slug === "dev");
@@ -171,6 +180,8 @@ export function BranchMergeDialog({
   const losesData = rowWarnings.some(({ kind }) => LOSSES.has(kind));
   const warned =
     checksFailed ||
+    extensionProblems.length > 0 ||
+    extensionConflict ||
     migrationState === "failed" ||
     migrationState === "unknown" ||
     !!refused ||
@@ -205,7 +216,7 @@ export function BranchMergeDialog({
           setFailure(undefined);
           setBusy(true);
           try {
-            const merged = await mergeBranches(
+            await mergeBranches(
               project.id,
               {
                 expected: { source: compared.source.head, target: compared.target.head },
@@ -219,15 +230,7 @@ export function BranchMergeDialog({
             // A Dev of the target deploys: its badge shows now, not at its next read.
             readDevAgain(queryClient, project);
             showToast("branch-merge", {
-              // What the extensions of the target contradict once merged is said with it (ADR 0091).
-              text:
-                merged.extensionProblems.length > 0
-                  ? t("merge.doneWithExtensions", {
-                      source,
-                      target,
-                      problems: merged.extensionProblems.join(" "),
-                    })
-                  : t("merge.done", { source, target }),
+              text: t("merge.done", { source, target }),
               closeLabel: t("common:actions.close"),
               onClose: () => hideToast("branch-merge"),
             });
@@ -353,6 +356,16 @@ export function BranchMergeDialog({
                   path: migrations.data?.path ?? "",
                   message: migrations.data?.message ?? "",
                 })}
+              </Consequence>
+            )}
+            {extensionProblems.length > 0 && (
+              <Consequence tone="warning" title={t("warnings.extensions", { target })}>
+                {extensionProblems}
+              </Consequence>
+            )}
+            {extensionConflict && (
+              <Consequence tone="warning" title={t("warnings.extensionsConflict")}>
+                {t("warnings.extensionsConflictLine", { target })}
               </Consequence>
             )}
             {migrationState === "unknown" && (
