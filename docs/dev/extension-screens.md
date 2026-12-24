@@ -258,6 +258,15 @@ is read only on the left, the table on the right ("12 of 340", and yes / no / de
 Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
 table of that mockup is drawn as soon as a row of the result has a `cost`.
 
+**One person.** With `personFrom`, `"roleFrom": { "table", "user", "value" }` and
+`"profilesFrom": { ... }` read the person's role (the first row) and profiles on Dev, as the rows of
+`table` whose `user` column is the person, asking for the `value` column only (the right of the
+database pages, so a secret column is refused). The role and profile selectors are then not shown and
+the simulation is the person's. A simulator can also tell, per table, `from: { read?, create?,
+update?, delete? }` (`"role"`, or the id of the profile that grants it) and `refused: [actions the role
+turns down]`: the console then draws a "Comes from" column, naming a profile by the label of its
+`profiles` list. Both fields are optional, like `cost`, and the result schema stays closed.
+
 **Scenarios.** `"scenarios": { "document": "scenarios.json", "path": "scenarios" }` on the `simulate`
 component keeps answers to replay. The document is one per extension, in `data/` and declared as any
 document; the array at `path` holds, in the order they were made, `{ "id", "name", "role",

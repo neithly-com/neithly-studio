@@ -106,6 +106,34 @@ const screens = {
       },
     },
     {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "who",
+        width: "wide",
+        title: { en: "One person", fr: "Une personne" },
+        at: "ui.project-page@1",
+        rank: 80,
+        body: [
+          {
+            type: "picker",
+            name: "person",
+            label: { en: "Person", fr: "Personne" },
+            rows: { table: "app_people", label: "name", value: "id" },
+          },
+          {
+            type: "simulate",
+            title: { en: "Rights of the person", fr: "Droits de la personne" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+            profiles: { document: "settings.json", path: "profiles", key: "id", title: "name" },
+            personFrom: "person",
+            roleFrom: { table: "app_user_roles", user: "user_id", value: "role_id" },
+            profilesFrom: { table: "app_user_profiles", user: "user_id", value: "profile_id" },
+          },
+        ],
+      },
+    },
+    {
       extension: "hello-teams",
       screen: {
         ui: 1,
@@ -512,6 +540,7 @@ const screens = {
 let written: { path: string; content: string }[];
 let simulated: unknown[];
 let counted: unknown[];
+let asked: { table: string; columns: string | null; filter: { column: string; value: string }[] }[];
 let people: { sort: string | null; columns: string | null; filter: { op: string }[] }[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
@@ -566,6 +595,18 @@ const worker = mockApi(
         );
         return HttpResponse.json({ rows: found, total: found.length });
       }
+      if (params.table === "app_user_roles" || params.table === "app_user_profiles") {
+        // What a person has: their one role, their profiles. Asked for one column, by user.
+        asked.push({ table: params.table as string, columns: query.get("columns"), filter });
+        const user = filter.find((each) => each.column === "user_id")?.value;
+        const rows =
+          user !== "u2"
+            ? []
+            : params.table === "app_user_roles"
+              ? [{ role_id: "manager" }]
+              : [{ profile_id: "seller" }, { profile_id: "accountant" }];
+        return HttpResponse.json({ rows, total: rows.length });
+      }
       counted.push(filter);
       // Admin has three people, Manager one; Support has none and says "0 people".
       const total = { admin: 3, manager: 1, support: 0 }[filter[0]?.value ?? ""];
@@ -575,7 +616,8 @@ const worker = mockApi(
     },
   ),
   http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
-    simulated.push(await request.json());
+    const body = (await request.json()) as { profiles: string[] };
+    simulated.push(body);
     return HttpResponse.json({
       rules: "running",
       draftChanges: 2,
@@ -587,6 +629,11 @@ const worker = mockApi(
           visible: 128,
           total: 412,
           cost: { index: "none", ms: 62 },
+          // Told only for a person with profiles: what gives each answer, and what the role turns down.
+          ...(body.profiles.length > 0 && {
+            from: { read: "role", update: "seller" },
+            refused: ["delete"],
+          }),
           actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
         },
         {
@@ -615,6 +662,7 @@ beforeEach(() => {
   simulated = [];
   counted = [];
   people = [];
+  asked = [];
   document = JSON.stringify({ strict: false }, null, 2);
   scope = "{}";
 });
@@ -925,6 +973,57 @@ describe("the screens of extensions", () => {
       expect: { table: "orders", read: "yes", create: "no", update: "yes", delete: "depends" },
     });
     expect(JSON.stringify(saved[3])).not.toContain('name":"Alex');
+  });
+
+  it("simulates one person with the role and profiles read on Dev, and says what each answer comes from", async () => {
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      profiles: [
+        { id: "seller", name: "Vendeur" },
+        { id: "accountant", name: "Compta" },
+      ],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/who?branch=main");
+    const field = screen.getByRole("combobox", { name: "Personne" });
+    await field.click();
+    await screen.getByRole("option", { name: "Alex Martin" }).click();
+    await expect.element(screen.getByText(/ceux de la personne choisie/)).toBeVisible();
+    // The selectors are not there: the role and profiles are the person's own.
+    await expect.element(screen.getByRole("button", { name: "Vendeur" })).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText("128 sur 412")).toBeVisible();
+    expect(simulated).toEqual([
+      {
+        branch: "main",
+        extension: "hello",
+        role: "manager",
+        profiles: ["seller", "accountant"],
+        person: "u2",
+      },
+    ]);
+    // Each read asks for one column only, for this person.
+    expect(asked.map((one) => [one.table, one.columns])).toEqual(
+      expect.arrayContaining([
+        ["app_user_roles", "role_id"],
+        ["app_user_profiles", "profile_id"],
+      ]),
+    );
+    await expect.element(screen.getByText("Vient de")).toBeVisible();
+    await expect.element(screen.getByText("Lire : Rôle")).toBeVisible();
+    await expect.element(screen.getByText("Modifier : Vendeur")).toBeVisible();
+    await expect.element(screen.getByText("Le rôle écarte : Supprimer")).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-person.png" });
+  });
+
+  it("asks for a person before simulating when the role is theirs", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    // The person of the test before stays in the address of the page: start from none.
+    window.history.replaceState(null, "", "/projects/boutique/screens/hello/who?branch=main");
+    const screen = await renderApp("/projects/boutique/screens/hello/who?branch=main");
+    await expect.element(screen.getByText(/Choisissez une personne au-dessus/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Lancer la simulation" }))
+      .toBeDisabled();
   });
 
   it("picks a person among the rows of a table, searched by name, and simulates for them", async () => {
