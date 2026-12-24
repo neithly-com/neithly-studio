@@ -48,8 +48,13 @@ const core = {
   roles: new Map<string, string | null>(),
   down: false,
   installed: false,
+  clearing: "up" as "up" | "down",
 };
 Object.assign(extensions, {
+  personCreated: async (person: { id: string }) => {
+    if (core.clearing === "down") throw new Error("The core cannot clear");
+    if (core.installed) core.roles.delete(person.id);
+  },
   setRoleOf: async (userId: string, role: string | null) => {
     if (!core.installed) return false;
     if (role === null) core.roles.delete(userId);
@@ -335,6 +340,7 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
   beforeEach(() => {
     core.roles.clear();
     core.down = false;
+    core.clearing = "up";
     core.installed = true;
   });
   afterAll(() => {
@@ -347,6 +353,20 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
     await call("anyone", ada()).expect(200, { id: id("ada"), name: null, role: SELLER });
     // Their row is deleted by hand, and the sign-in gives the same id at the next call.
     await db.delete(authUsersTable).where(eq(authUsersTable.id, id("ada")));
+    const { body } = await call("anyone", ada()).expect(200);
+    expect(body.role).toBeNull();
+    expect(core.roles.has(id("ada"))).toBe(false);
+  });
+
+  it("does not make a person whose old role could not be cleared, and tries again at the next call", async () => {
+    await call("anyone", ada()).expect(200);
+    core.roles.set(id("ada"), SELLER as string);
+    await db.delete(authUsersTable).where(eq(authUsersTable.id, id("ada")));
+    core.clearing = "down";
+    await call("anyone", ada()).expect(500);
+    // Not made: no row to let the old role back in, and the role is still there to clear.
+    expect(await personOf("ada")).toBeUndefined();
+    core.clearing = "up";
     const { body } = await call("anyone", ada()).expect(200);
     expect(body.role).toBeNull();
     expect(core.roles.has(id("ada"))).toBe(false);

@@ -280,6 +280,17 @@ flowchart LR
   end
 ```
 
+## A person made again takes nothing back
+
+The generated base never deletes an account (the page says to block), but a row can be deleted by
+hand, and the sign-in gives the same id at the next call: the person is made again. What the
+extensions kept under that id (the role, a profile, a group) would come back with it, Admin included.
+The hook point `api.person-created@1` (an extension's `defineHook({ at, run })`) is called by the
+guard when its insert really makes the row, before the call goes on. Each extension clears what it
+kept; every hook runs, and if any fails the row is taken back and the call fails, so the next call
+tries again. The Permissions core clears the role, Profiles and Scope their own rows. The core also
+counts only existing people when it keeps the last Admin.
+
 ## Removing Scope never opens a row
 
 The core cannot read the files of another extension, and a mark kept in a database would be

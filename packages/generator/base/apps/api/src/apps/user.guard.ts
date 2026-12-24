@@ -55,6 +55,11 @@ interface ExtensionUsers {
   roleOf?(userId: string): Promise<string | null | undefined>;
   /** Gives a role through the roles provider: false when none is installed. */
   setRoleOf?(userId: string, role: string | null): Promise<boolean>;
+  /**
+   * Tells the extensions a person was made (hook point `api.person-created@1`), so that they clear
+   * what they kept under that id; throws if one could not. Absent in a runtime older than the point.
+   */
+  personCreated?(person: { id: string; provider: string; name: string | null }): Promise<void>;
 }
 
 /**
@@ -178,8 +183,10 @@ export class People implements OnModuleInit {
 
   /**
    * At their first call, without a role. Two first calls at once make one row. A person made again
-   * (their row was deleted, and the sign-in gives the same id) must not take back the role the core
-   * kept under that id: the core has no hook on a deleted person, so a new row clears it.
+   * (their row was deleted, and the sign-in gives the same id) must not take back what an extension
+   * kept under that id, a role, a profile, a group: the extensions clear it as the row is made
+   * (`api.person-created@1`). If one cannot, the row is taken back and the call fails, so the next
+   * call tries again and nothing is ever taken back by a person who was never cleared.
    */
   private async add(id: string, provider: string, name: string | null) {
     const made = await this.db
@@ -189,10 +196,10 @@ export class People implements OnModuleInit {
       .returning({ id: authUsersTable.id });
     if (made.length > 0) {
       try {
-        await this.giveRole(id, null);
+        await this.extensions?.personCreated?.({ id, provider, name });
       } catch (error) {
-        // No role is what it is meant to have; if the core cannot clear, its row stays and the log says so.
-        process.stderr.write(`The role kept for ${id} could not be cleared: ${String(error)}\n`);
+        await this.db.delete(authUsersTable).where(eq(authUsersTable.id, id));
+        throw error;
       }
     }
     return this.find(id);

@@ -310,7 +310,20 @@ export type HookDefinition = {
         context: ExtensionContext,
       ) => Promise<RouteResult | void> | RouteResult | void;
     }
+  | {
+      /**
+       * Called when the application makes a person (the first call after a sign-in, or again after
+       * their row was deleted), before that call goes on: the place to clear what the extension kept
+       * under that id, a role, a profile, a group, so a person made again never takes it back. If a
+       * hook throws, the person is not made and the call fails; the next call tries again.
+       */
+      at: "api.person-created@1";
+      run: (person: CreatedPerson, context: ExtensionContext) => Promise<void> | void;
+    }
 );
+
+/** The person the application has just made: who the sign-in said they are. */
+export type CreatedPerson = { id: string; provider: string; name: string | null };
 export type ExtensionHook = HookDefinition & { kind: "hook" };
 
 export function defineHook(definition: HookDefinition): ExtensionHook {

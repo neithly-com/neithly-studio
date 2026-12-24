@@ -407,6 +407,38 @@ describe("the routes of an extension in a NestJS app", () => {
     ).toBeUndefined();
   });
 
+  it("tells every extension that a person was made, and fails once if any could not clear", async () => {
+    const seen: string[] = [];
+    const hook = (name: string, fails = false) =>
+      defineHook({
+        at: "api.person-created@1",
+        run: (person, context) => {
+          seen.push(`${name}:${person.id}:${person.provider}`);
+          void context;
+          if (fails) throw new Error("down");
+        },
+      });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const nest = await app([
+      { ...demo(), slug: "a", hooks: [hook("a")] },
+      { ...demo(), slug: "b", hooks: [hook("b", true)] },
+      { ...demo(), slug: "c", hooks: [hook("c")] },
+    ]);
+    const users = nest.get<{
+      personCreated: (person: {
+        id: string;
+        provider: string;
+        name: string | null;
+      }) => Promise<void>;
+    }>(EXTENSION_USERS);
+    await expect(users.personCreated({ id: "ada", provider: "basic", name: null })).rejects.toThrow(
+      /What b kept for the person could not be cleared/,
+    );
+    // The one after the failure still ran: a failure never leaves another extension's rows behind.
+    expect(seen).toEqual(["a:ada:basic", "b:ada:basic", "c:ada:basic"]);
+    errors.mockRestore();
+  });
+
   it("does not start when a service that another extension declares failed to build", async () => {
     const broken = defineProvider({
       kind: "service",
