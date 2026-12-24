@@ -511,7 +511,7 @@ const screens = {
 let written: { path: string; content: string }[];
 let simulated: unknown[];
 let counted: unknown[];
-let people: { sort: string | null; filter: { op: string }[] }[];
+let people: { sort: string | null; columns: string | null; filter: { op: string }[] }[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -551,7 +551,7 @@ const worker = mockApi(
       }[];
       if (params.table === "app_people") {
         // The people of the app: searched by name, or one by its id.
-        people.push({ sort: query.get("sort"), filter });
+        people.push({ sort: query.get("sort"), columns: query.get("columns"), filter });
         const everyone = [
           { id: "u1", name: "Camille Roche" },
           { id: "u2", name: "Alex Martin" },
@@ -887,6 +887,8 @@ describe("the screens of extensions", () => {
     expect(written).toHaveLength(0);
     // Searched by the label column the screen names, by the tool, with a sort on it.
     expect(people.some((ask) => ask.sort === "name")).toBe(true);
+    // And it asks for the two columns it uses, never the others.
+    expect(people.every((ask) => ask.columns === "id,name")).toBe(true);
     expect(people.some((ask) => ask.filter[0]?.op === "contains")).toBe(true);
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
     await expect.poll(() => simulated.length).toBe(1);

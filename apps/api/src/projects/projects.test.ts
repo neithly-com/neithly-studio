@@ -3299,6 +3299,23 @@ describe("the projects of the platform and their environments", () => {
       }
     });
 
+    it("gives only the columns asked for, and refuses a secret one asked for by name", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      rows.rows[0]!.status = "paid";
+      onTestFinished(() => void delete rows.rows[0]!.status);
+      const page = await api().get(`${orders}?columns=id,status`).expect(200);
+      expect(page.body.rows).toEqual([{ id: RUN, status: "paid" }]);
+      // Asked of the tool only: the application never receives it.
+      expect(JSON.stringify(received)).not.toContain("columns");
+      await api().get(`${orders}?columns=id%3B`).expect(400);
+      secrets.mockResolvedValue(new Map([["orders", new Set(["status"])]]));
+      const refused = await api().get(`${orders}?columns=id,status`).expect(403);
+      expect(refused.body.problem).toBe("private_column");
+    });
+
     it("never gives anybody what a secret column of a module holds, in a page, a write or the tables", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
