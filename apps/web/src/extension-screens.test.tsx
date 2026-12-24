@@ -48,6 +48,66 @@ const screens = {
       },
     },
     {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "layout",
+        title: { en: "Layout", fr: "Mise en page" },
+        at: "ui.project-page@1",
+        rank: 60,
+        width: "wide",
+        body: [
+          {
+            type: "tabs",
+            label: { en: "Sections", fr: "Sections" },
+            extend: { at: "hello#tabs.tab@1" },
+            tabs: [{ id: "own", label: { en: "Own", fr: "Propre" }, body: [] }],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello-teams",
+      screen: {
+        ui: 1,
+        id: "extra",
+        title: { en: "Extra tab", fr: "Onglet ajouté" },
+        at: "hello#tabs.tab@1",
+        rank: 50,
+        body: [
+          {
+            type: "stack",
+            columns: 2,
+            panel: true,
+            children: [
+              {
+                type: "field",
+                document: "settings.json",
+                path: "mode",
+                label: { en: "Mode", fr: "Mode" },
+                control: "cards",
+                options: [
+                  { value: "all", label: { en: "Everyone", fr: "Tout le monde" } },
+                  {
+                    value: "teams",
+                    label: { en: "By team", fr: "Par équipe" },
+                    hint: { en: "Groups", fr: "Groupes" },
+                  },
+                ],
+              },
+              {
+                type: "if",
+                document: "settings.json",
+                path: "mode",
+                equals: "teams",
+                children: [{ type: "text", text: { en: "Team table", fr: "Table des équipes" } }],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       extension: "hello-teams",
       screen: {
         ui: 1,
@@ -667,6 +727,18 @@ describe("the screens of extensions", () => {
     await screen.getByRole("option", { name: "Admin" }).click();
     await expect.poll(() => written.length).toBe(1);
     expect(JSON.parse(written[0]!.content).availableFor).toEqual(["support", "admin"]);
+  });
+
+  it("adds the tab another extension plugs in, picks a card and shows what depends on it", async () => {
+    document = JSON.stringify({ mode: "all" });
+    const screen = await renderApp("/projects/boutique/screens/hello/layout?branch=main");
+    await screen.getByRole("tab", { name: "Onglet ajouté" }).click();
+    await expect.element(screen.getByRole("radio", { name: /Tout le monde/ })).toBeChecked();
+    await expect.element(screen.getByText("Table des équipes")).not.toBeInTheDocument();
+    await screen.getByRole("radio", { name: /Par équipe/ }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).mode).toBe("teams");
+    await expect.element(screen.getByText("Table des équipes")).toBeVisible();
   });
 
   it("shows a reader the value and does not let them change it", async () => {

@@ -51,7 +51,7 @@ function ExtensionScreenPage() {
           <HiddenExtension projectId={project.id} branch={branch} hidden={hidden} />
         </PageBody>
       ) : read.data && found && branch ? (
-        <PageBody width="form">
+        <PageBody width={found.screen.width === "wide" ? "wide" : "form"}>
           <PageHeading>{title}</PageHeading>
           <ScreenBody
             body={found.screen.body}

@@ -12,7 +12,7 @@ import {
 } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { Input } from "#src/components/ui/input";
-import { filling, readAt } from "#src/lib/extension-screens";
+import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
 import { cn } from "#src/lib/utils";
 
 type TableComponent = Extract<ExtensionScreenComponent, { type: "table" }>;
@@ -23,6 +23,10 @@ interface Drawn {
   key: string;
   title: string;
   badge?: string | undefined;
+  /** More badges, from the flags the element holds. */
+  badges?: string[] | undefined;
+  /** A line before it: where roles end and profiles begin. */
+  startsGroup?: boolean | undefined;
   cells: ColumnComponent["cells"];
   /** A slot opened once per cell, before its icons (the scope of the row). */
   extend?: string | undefined;
@@ -123,11 +127,17 @@ export function TableView({ component, where }: { component: TableComponent; whe
     enabled: "tool" in component.rows,
   });
 
+  const extensionTables = "tool" in component.rows && component.rows.extensionTables;
   const allRows: { key: string; title: string }[] =
     "tool" in component.rows
       ? (index.data?.elements ?? [])
           .flatMap((element) =>
-            element.kind === "table" && element.name !== undefined ? [element.name] : [],
+            element.kind === "table" &&
+            element.name !== undefined &&
+            // A table an extension brings lives in its package folder, `packages/owner--name/`.
+            (extensionTables || !EXTENSION_PACKAGE.test(element.path))
+              ? [element.name]
+              : [],
           )
           .toSorted((a, b) => a.localeCompare(b))
           .map((name) => ({ key: name, title: name }))
@@ -175,6 +185,10 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 key,
                 title,
                 badge: typeof badge === "string" ? badge : undefined,
+                badges: (rule.badges ?? [])
+                  .filter((each) => readAt(element, each.when) === true)
+                  .map((each) => say(each.text, from)),
+                startsGroup: column.startsGroup,
                 cells: column.cells,
                 extend: column.extend?.at,
                 where: from,
@@ -189,6 +203,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
             key: column.key,
             title: column.title ? say(column.title, from) : column.key,
             badge: column.badge ? say(column.badge, from) : undefined,
+            startsGroup: column.startsGroup,
             cells: column.cells,
             extend: column.extend?.at,
             where: from,
@@ -228,12 +243,16 @@ export function TableView({ component, where }: { component: TableComponent; whe
               {columns.map((column) => (
                 <th
                   key={`${column.where.extension}/${column.key}`}
-                  className="px-3 py-2 font-normal"
+                  className={cn("px-3 py-2 font-normal", column.startsGroup && "border-l")}
                 >
                   <span>{column.title}</span>
-                  {column.badge && (
-                    <span className="ml-1.5 rounded-md border px-1.5 text-xs">{column.badge}</span>
-                  )}
+                  {[column.badge, ...(column.badges ?? [])]
+                    .flatMap((badge) => (badge ? [badge] : []))
+                    .map((badge) => (
+                      <span key={badge} className="ml-1.5 rounded-md border px-1.5 text-xs">
+                        {badge}
+                      </span>
+                    ))}
                 </th>
               ))}
             </tr>
@@ -245,7 +264,10 @@ export function TableView({ component, where }: { component: TableComponent; whe
                   {row.title}
                 </th>
                 {columns.map((column) => (
-                  <td key={`${column.where.extension}/${column.key}`} className="px-3 py-2">
+                  <td
+                    key={`${column.where.extension}/${column.key}`}
+                    className={cn("px-3 py-2", column.startsGroup && "border-l")}
+                  >
                     {component.heat ? (
                       (() => {
                         const step = stepOf(weightOf(row.key, column));

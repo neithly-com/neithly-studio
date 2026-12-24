@@ -518,6 +518,83 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     expect(kept.screens[0]?.body[0]).not.toHaveProperty("run");
   });
 
+  it("reads the layout asks: width, extra tabs, columns, a panel, a condition on a value", () => {
+    const source = { document: "p.json", path: "roles", key: "id", title: "name" };
+    const body = [
+      {
+        type: "tabs",
+        label: "Tabs",
+        extend: { at: "permissions#tabs.tab@1" },
+        tabs: [{ id: "one", label: "One", body: [] }],
+      },
+      {
+        type: "stack",
+        columns: 2,
+        panel: true,
+        children: [
+          {
+            type: "if",
+            document: "p.json",
+            path: "mode",
+            equals: "teams",
+            children: [
+              {
+                type: "field",
+                document: "p.json",
+                path: "mode",
+                label: "Mode",
+                control: "cards",
+                options: [{ value: "teams", label: "Teams", hint: "By group" }],
+              },
+              {
+                type: "field",
+                document: "p.json",
+                path: "table",
+                label: "Table",
+                control: "select",
+                from: { tool: "tables" },
+              },
+              {
+                type: "field",
+                document: "p.json",
+                path: "column",
+                label: "Column",
+                control: "select",
+                from: { tool: "columns", table: "table" },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: "table",
+        rows: { tool: "tables" },
+        columns: [
+          {
+            type: "column",
+            startsGroup: true,
+            each: { ...source, badges: [{ when: "system", text: "System" }] },
+            cells: [
+              { type: "field", document: "p.json", path: "x", label: "X", control: "toggle" },
+            ],
+          },
+        ],
+      },
+    ];
+    const read = readScreens({
+      "a.screen.json": JSON.stringify({ ...valid, width: "wide", body }),
+    });
+    expect(read.problems).toEqual([]);
+    const screen = read.screens[0]!;
+    expect(screen.width).toBe("wide");
+    expect(screen.body[2]).toMatchObject({ rows: { tool: "tables", extensionTables: false } });
+    expect(screen.body[1]).toMatchObject({ columns: 2, panel: true });
+    // The width has two values only.
+    expect(
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, width: "huge" }) }).problems.length,
+    ).toBeGreaterThan(0);
+  });
+
   it("refuses a confirm that runs something else than the tool's own actions", () => {
     const bad = {
       type: "dialog",

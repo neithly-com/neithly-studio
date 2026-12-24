@@ -175,3 +175,35 @@ a commit, and marks the extra signed-kind files deleted. The bytes come from the
 extension the tool holds (`EXTENSIONS_DIR`), and a file is written only if its hash is the one the
 registry signs: the registry decides what is official, the store only carries the files. Without a
 registry, a copy of that version or a matching file, it answers 404 and writes nothing.
+
+## Layout and project options
+
+- `width: "wide"` on a screen gives its page all the width of the content, for a table with many
+  columns; the default (`form`) is a narrow column.
+- `tabs.extend.at` names a slot: each screen another extension plugs there adds one tab after the
+  tabs of the component, titled by that screen's own title.
+- `stack` takes `columns` (1 to 3, a grid) and `panel` (drawn as a card). `if` shows its children
+  only where a document holds the value asked at a path (`document`, `path`, `equals`).
+- A `field` of control `cards` shows its options as cards to choose from (label and hint).
+- `rows: { "tool": "tables" }` leaves out the tables an extension brings (those whose code lives in
+  `packages/<owner>--<name>/`); `extensionTables: true` brings them back.
+- A `select` field may read its options from the project: `from: { "tool": "tables" }`, or
+  `from: { "tool": "columns", "table": "<path of the field that holds the table>" }`. A saved name
+  that the database no longer has stays in the list, so that nothing is dropped unsaid.
+- A column made by `each` may carry `badges` (shown where the element holds `true` at `when`), and
+  `startsGroup` draws a line before it, where roles end and profiles begin.
+
+## Simulation (`simulate`)
+
+`{ "type": "simulate", "title", "roles", "profiles"?, "person"? }` declares a screen that asks what
+a role and some profiles could do on Dev. The lists come from documents, as `choices` do. The tool
+never runs anything of the extension: the app of Dev does, through a simulator the extension's
+module registers (`SimulationRegistry.register(extension, simulator)`), which counts with its own
+`can()`. The route is `POST /admin/v1/simulate/:extension` (revision 28, listed as `simulate` by an
+app that has a simulator), open only where `ADMIN_SIMULATION=on` (Dev) or in development, behind the
+admin key. What comes back is cut by a closed schema: per table, a count (`exact`, `approximate`,
+`too-long`, `depends`), `visible` and `total` as numbers, and `yes`/`no`/`depends` per action.
+`depends` is for what turns on the person (their own rows, their group's): a role and profiles do
+not say. The app stops counting after 8 s and the tool says so; Dev is never held longer. The rules
+counted are those that run on Dev: `draftChanges` says how many files of the extension's `data/` are
+changed in the branch and not deployed yet.

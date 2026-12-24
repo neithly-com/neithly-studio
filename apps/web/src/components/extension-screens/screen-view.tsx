@@ -1,9 +1,11 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
+import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
   DocumentField,
+  documentQuery,
   generated,
   useExtensionDocument,
   type Vars,
@@ -76,15 +78,23 @@ function Part({
     case "stack":
       return (
         <div
-          className={
-            component.direction === "row"
-              ? "flex flex-wrap items-center gap-4"
-              : "flex flex-col gap-4"
-          }
+          className={cn(
+            component.columns > 1
+              ? [
+                  "grid items-start gap-4",
+                  component.columns === 2 ? "md:grid-cols-2" : "md:grid-cols-3",
+                ]
+              : component.direction === "row"
+                ? "flex flex-wrap items-center gap-4"
+                : "flex flex-col gap-4",
+            component.panel && "rounded-xl border bg-card p-4",
+          )}
         >
           <ScreenBody body={component.children} where={where} depth={depth} />
         </div>
       );
+    case "if":
+      return <IfView component={component} where={where} depth={depth} />;
     case "field":
       return <DocumentField component={component} where={where} vars={vars} />;
     case "table":
@@ -231,4 +241,21 @@ function ListView({ component, where }: { component: ListComponent; where: Where
       )}
     </div>
   );
+}
+
+/** Its children, only where the value of a document is the one asked: a setting that opens another. */
+function IfView({
+  component,
+  where,
+  depth,
+}: {
+  component: Extract<ExtensionScreenComponent, { type: "if" }>;
+  where: Where;
+  depth: number;
+}) {
+  const document = useQuery(documentQuery(where, component.document));
+  if (!document.data) return null;
+  const value = readAt(document.data.value, component.path);
+  if (JSON.stringify(value) !== JSON.stringify(component.equals)) return null;
+  return <ScreenBody body={component.children} where={where} depth={depth} />;
 }

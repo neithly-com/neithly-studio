@@ -94,3 +94,6 @@ export function isInstalled(
     where.documents.some((each) => each.extension === when.extension)
   );
 }
+
+/** The folder of a package an extension brought: `packages/<owner>--<name>/`. */
+export const EXTENSION_PACKAGE = /^packages\/[^/]+--[^/]+\//;

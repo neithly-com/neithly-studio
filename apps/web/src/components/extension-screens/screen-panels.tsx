@@ -12,6 +12,7 @@ import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { TabList } from "#src/components/ui/page-tabs";
+import { filling } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -36,16 +37,35 @@ export function TabsView({
   depth: number;
 }) {
   const say = useSay(where);
-  const first = component.tabs[0]?.id ?? "";
+  const { i18n } = useTranslation("screens");
+  // The screens other extensions plug into the slot of these tabs each add one, after the own ones.
+  const added = component.extend
+    ? filling(where.screens, component.extend.at, "multiple").map((each) => ({
+        id: `${each.extension}/${each.screen.id}`,
+        label: sayIn(i18n.language, each.screen.title, each.messages),
+        body: each.screen.body,
+        where: { ...where, extension: each.extension, messages: each.messages },
+      }))
+    : [];
+  const tabs = [
+    ...component.tabs.map((tab) => ({
+      id: tab.id,
+      label: say(tab.label),
+      body: tab.body,
+      where,
+    })),
+    ...added,
+  ];
+  const first = tabs[0]?.id ?? "";
   return (
     <Tabs.Root defaultValue={first} className="flex flex-col gap-4">
       <TabList
         label={say(component.label)}
-        tabs={component.tabs.map((tab) => ({ value: tab.id, label: say(tab.label) }))}
+        tabs={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
       />
-      {component.tabs.map((tab) => (
+      {tabs.map((tab) => (
         <Tabs.Panel key={tab.id} value={tab.id} className="flex flex-col gap-3 outline-none">
-          <ScreenBody body={tab.body} where={where} depth={depth} />
+          <ScreenBody body={tab.body} where={tab.where} depth={depth} />
         </Tabs.Panel>
       ))}
     </Tabs.Root>

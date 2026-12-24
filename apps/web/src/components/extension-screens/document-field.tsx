@@ -11,6 +11,7 @@ import {
   writeExtensionDocument,
 } from "#src/api/generated/api";
 import type { ExtensionScreens } from "#src/api/generated/api.schemas";
+import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { readShown } from "#src/components/new-element";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -19,6 +20,7 @@ import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import {
+  EXTENSION_PACKAGE,
   dataPath,
   filling,
   isInstalled,
@@ -157,6 +159,35 @@ export function fill(template: string, vars: Vars) {
     .replaceAll("{node}", vars.node ?? "");
 }
 
+/**
+ * The tables of the project, or the columns of the one another field holds, as the tool knows its
+ * code at the branch (changes included): the options of a `select` that names what the database has.
+ */
+function useProjectNames(
+  where: Where,
+  from: FieldComponent["from"],
+  value: unknown,
+  vars: Vars,
+): string[] {
+  const index = useIndexWithDrafts(where.projectId, where.branch, { enabled: from !== undefined });
+  if (from === undefined) return [];
+  const tables = (index.data?.elements ?? []).flatMap((element) =>
+    element.kind === "table" && element.name !== undefined
+      ? [{ ...element, name: element.name }]
+      : [],
+  );
+  if (from.tool === "tables") {
+    return tables
+      .filter((table) => from.extensionTables || !EXTENSION_PACKAGE.test(table.path))
+      .map((table) => table.name)
+      .toSorted((a, b) => a.localeCompare(b));
+  }
+  const chosen = readAt(value, fill(from.table, vars));
+  return typeof chosen === "string"
+    ? (tables.find((table) => table.name === chosen)?.columns.map((column) => column.name) ?? [])
+    : [];
+}
+
 export function DocumentField({
   component,
   where,
@@ -176,6 +207,7 @@ export function DocumentField({
     save: saveAt,
     failed,
   } = useExtensionDocument(where, component.document);
+  const fromProject = useProjectNames(where, component.from, document.data?.value, vars);
   if (!available || !isInstalled(where, component.when)) return null;
   const here = { ...vars, field: component.key ?? vars.field };
   const fieldPath = fill(component.path, here);
@@ -186,7 +218,15 @@ export function DocumentField({
   // An icon says what it is for in its own name and tooltip: no label beside it.
   const iconOnly = component.control === "choice";
   return (
-    <div className={iconOnly ? "flex items-center" : "flex items-center justify-between gap-6"}>
+    <div
+      className={
+        iconOnly
+          ? "flex items-center"
+          : component.control === "cards"
+            ? "flex flex-col gap-2"
+            : "flex items-center justify-between gap-6"
+      }
+    >
       {!iconOnly && (
         <label htmlFor={id} className="text-sm">
           {label}
@@ -221,6 +261,37 @@ export function DocumentField({
           disabled={!document.data || !canWrite}
           onChange={(value) => void save(value)}
         />
+      ) : component.control === "cards" ? (
+        <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-3">
+          {(component.options ?? [])
+            .filter((option) => isInstalled(where, option.when))
+            .map((option) => {
+              const chosen = current === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen}
+                  disabled={!document.data || !canWrite}
+                  onClick={() => void save(option.value)}
+                  className={cn(
+                    "flex w-56 flex-col gap-1 rounded-xl border p-3 text-left text-sm transition-colors disabled:opacity-60",
+                    chosen ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                  )}
+                >
+                  <span className="font-medium">
+                    {sayIn(i18n.language, option.label, where.messages)}
+                  </span>
+                  {option.hint && (
+                    <span className="text-xs text-muted-foreground">
+                      {sayIn(i18n.language, option.hint, where.messages)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+        </div>
       ) : component.control === "select" ? (
         <Select
           id={id}
@@ -234,6 +305,17 @@ export function DocumentField({
               {sayIn(i18n.language, option.label, where.messages)}
             </option>
           ))}
+          {fromProject.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+          {/* What is saved but no longer in the database stays, so that nothing is dropped unsaid. */}
+          {typeof current === "string" &&
+            current !== "" &&
+            !fromProject.includes(current) &&
+            !(component.options ?? []).some((option) => option.value === current) &&
+            component.from !== undefined && <option value={current}>{current}</option>}
         </Select>
       ) : (
         <Input

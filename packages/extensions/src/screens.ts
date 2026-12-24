@@ -39,10 +39,12 @@ export type ColumnComponent = {
         key: string;
         title: string;
         badge?: string | undefined;
+        badges?: { when: string; text: Words }[] | undefined;
       }
     | undefined;
   title?: Words | undefined;
   badge?: Words | undefined;
+  startsGroup: boolean;
   cells: z.infer<typeof fieldComponent>[];
   extend?: { at: string } | undefined;
 };
@@ -179,7 +181,8 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
         take(one.hint);
       }
     }
-    if (component.type === "stack") keysOf(component.children, title, found);
+    if (component.type === "stack" || component.type === "if")
+      keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
       if (component.add) take(component.add.label);
@@ -212,6 +215,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     if (component.type === "column") {
       take(component.title);
       take(component.badge);
+      for (const each of component.each?.badges ?? []) take(each.text);
       keysOf(component.cells, title, found);
     }
     if (component.type === "table") {
@@ -296,7 +300,7 @@ const fieldComponent = z.object({
   document: z.string().min(1),
   path: z.string().min(1).max(200),
   label: text,
-  control: z.enum(["text", "toggle", "select", "number", "choice", "multiselect"]),
+  control: z.enum(["text", "toggle", "select", "number", "choice", "multiselect", "cards"]),
   icon: z.enum(FIELD_ICONS).optional(),
   options: z.array(option).max(100).optional(),
   /**
@@ -304,6 +308,17 @@ const fieldComponent = z.object({
    * (shared, read only), and the value is the array of the chosen keys, in this field's document.
    */
   choices: choicesSource.optional(),
+  /**
+   * For `select`: options read from the database of the project, as the tool knows its code: its
+   * tables, or the columns of the table another field of the same document holds (`table` is the
+   * path of that field).
+   */
+  from: z
+    .union([
+      z.object({ tool: z.literal("tables"), extensionTables: z.boolean().default(false) }),
+      z.object({ tool: z.literal("columns"), table: z.string().min(1).max(200) }),
+    ])
+    .optional(),
   /** Names this field for `{field}` in the paths of the groups other extensions add to it. */
   key: z
     .string()
@@ -342,10 +357,17 @@ const column = z.object({
       key: z.string().min(1).max(100),
       title: z.string().min(1).max(100),
       badge: z.string().min(1).max(100).optional(),
+      /** Badges beside the title, each shown where the element holds `true` at its `when` field. */
+      badges: z
+        .array(z.object({ when: z.string().min(1).max(100), text }))
+        .max(5)
+        .optional(),
     })
     .optional(),
   title: text.optional(),
   badge: text.optional(),
+  /** A line between this column (the first of its kind) and the one before: roles, then profiles. */
+  startsGroup: z.boolean().default(false),
   /** Fields of one cell, whose paths hold `{row}` and `{column}` for the keys of the cell. */
   cells: z.array(fieldComponent).min(1).max(8),
   /**
@@ -369,6 +391,18 @@ const component: z.ZodType<Component> = z.lazy(() =>
     z.object({
       type: z.literal("stack"),
       direction: z.enum(["row", "column"]).default("column"),
+      /** Side by side in this many equal columns (a grid), instead of one after the other. */
+      columns: z.int().min(1).max(3).default(1),
+      /** Drawn as a card of its own: a bordered panel. */
+      panel: z.boolean().default(false),
+      children: z.array(component).max(50),
+    }),
+    z.object({
+      // Its children only where a value of a document is the one asked: a setting that opens another.
+      type: z.literal("if"),
+      document: z.string().min(1),
+      path: z.string().min(1).max(200),
+      equals: z.json(),
       children: z.array(component).max(50),
     }),
     fieldComponent,
@@ -379,7 +413,11 @@ const component: z.ZodType<Component> = z.lazy(() =>
       when,
       type: z.literal("table"),
       rows: z.union([
-        z.object({ tool: z.literal("tables") }),
+        z.object({
+          tool: z.literal("tables"),
+          /** Tables an extension brings (auth, permissions…) are left out unless asked for. */
+          extensionTables: z.boolean().default(false),
+        }),
         z.object({
           extension: z.string().regex(EXTENSION_FOLDER).optional(),
           document: z.string().min(1),
@@ -446,6 +484,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
     z.object({
       type: z.literal("tabs"),
       label: text,
+      /** A slot whose screens each add a tab, after these ones: titled by the screen's own title. */
+      extend: z.object({ at: z.string().regex(SLOT) }).optional(),
       tabs: z
         .array(
           z.object({
@@ -547,22 +587,25 @@ const component: z.ZodType<Component> = z.lazy(() =>
 export type Component =
   | { type: "text"; text: Words; when?: When }
   | { type: "heading"; text: Words; level: number }
-  | { type: "stack"; direction: "row" | "column"; children: Component[] }
+  | {
+      type: "stack";
+      direction: "row" | "column";
+      columns: number;
+      panel: boolean;
+      children: Component[];
+    }
+  | { type: "if"; document: string; path: string; equals: unknown; children: Component[] }
   | {
       type: "field";
       when?: When;
       document: string;
       path: string;
       label: Words;
-      control: "text" | "toggle" | "select" | "number" | "choice" | "multiselect";
-      choices?:
-        | {
-            extension?: string | undefined;
-            document: string;
-            path: string;
-            key: string;
-            title: string;
-          }
+      control: "text" | "toggle" | "select" | "number" | "choice" | "multiselect" | "cards";
+      choices?: ChoicesSource | undefined;
+      from?:
+        | { tool: "tables"; extensionTables: boolean }
+        | { tool: "columns"; table: string }
         | undefined;
       icon?: (typeof FIELD_ICONS)[number] | undefined;
       key?: string | undefined;
@@ -575,7 +618,7 @@ export type Component =
       type: "table";
       when?: When;
       rows:
-        | { tool: "tables" }
+        | { tool: "tables"; extensionTables: boolean }
         | {
             extension?: string | undefined;
             document: string;
@@ -607,7 +650,12 @@ export type Component =
       profiles?: ChoicesSource | undefined;
       person: boolean;
     }
-  | { type: "tabs"; label: Words; tabs: { id: string; label: Words; body: Component[] }[] }
+  | {
+      type: "tabs";
+      label: Words;
+      extend?: { at: string } | undefined;
+      tabs: { id: string; label: Words; body: Component[] }[];
+    }
   | { type: "button"; label: Words; tone: "neutral" | "danger"; opens: string }
   | { type: "menu"; label: Words; items: MenuItem[] }
   | {
@@ -660,6 +708,8 @@ export const screen = z.object({
   at: z.string().regex(SLOT),
   /** Lower first; the same rank is ordered by the name of the extension. */
   rank: z.int().min(0).max(100).default(50),
+  /** `wide`: the page takes all the width of the content, for a table with many columns. */
+  width: z.enum(["form", "wide"]).default("form"),
   body: z.array(component).max(50),
 });
 export type Screen = z.infer<typeof screen>;
