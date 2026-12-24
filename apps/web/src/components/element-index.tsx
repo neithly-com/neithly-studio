@@ -18,7 +18,7 @@ import { wordsOf } from "#src/i18n/words";
 import { projectEditorLink } from "#src/lib/links";
 import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
-import { saidText } from "#src/lib/ui/said";
+import { partsOf, saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 type Element = ElementIndex["elements"][number];
@@ -79,6 +79,37 @@ export function ElementIndexPanel({
         )}
       </QueryState>
     </section>
+  );
+}
+
+/**
+ * A problem as the panel says it: in parts (what happens, why, what to do, the detail and its
+ * place) for those written so, else its sentence and its place.
+ */
+function Said({
+  problem,
+  children,
+}: {
+  problem: ElementIndex["problems"][number];
+  children: ReactNode;
+}) {
+  const parts = partsOf(problem);
+  if (!parts) {
+    return (
+      <span>
+        {saidText(problem)} {children}
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="font-medium">{parts.title}</span>
+      <span>{parts.body}</span>
+      {parts.hint && <span className="text-xs text-muted-foreground">{parts.hint}</span>}
+      <span className="text-xs text-muted-foreground">
+        {parts.detail} {children}
+      </span>
+    </>
   );
 }
 
@@ -183,13 +214,12 @@ function IndexBody({
                       }
                     />
                   ) : (
-                    <span>
-                      {saidText(problem)}{" "}
+                    <Said problem={problem}>
                       <Link {...link(problem.path)} className={cn("font-mono text-xs", textLink)}>
                         {fileOf(problem.path)}
                         {problem.at ? `:${problem.at.line}` : ""}
                       </Link>
-                    </span>
+                    </Said>
                   )}
                 </span>
               </li>

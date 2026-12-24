@@ -2816,6 +2816,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // console, and its test mode is open, as in development, though it runs built.
         ADMIN_DATA_WRITES: "on",
         ADMIN_TEST_MODE: "on",
+        // The simulation of an extension counts rows by its own rules: Dev only, read only.
+        ADMIN_SIMULATION: "on",
         // The commit it runs, that its admin API says (ADR 0022).
         ...(config.commit === null ? {} : { APP_COMMIT: config.commit }),
         NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",

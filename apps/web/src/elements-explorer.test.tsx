@@ -123,10 +123,29 @@ describe("folding a group of the list of elements", () => {
       .toHaveAttribute("aria-expanded", "false");
   });
 
-  it("keeps the group of the open file unfolded", async () => {
-    resetPreferences(["elementsFolded"]);
+  // The group of the open file used to stay open whatever was clicked: the title looked dead (24 Dec).
+  it("folds the group of the open file when its title is pressed, by mouse and by keyboard", async () => {
     const screen = await explorer(`${dir}book.workflow.ts`);
-    await userEvent.click(screen.getByRole("button", { name: /Workflows/ }));
+    const title = screen.getByRole("button", { name: /Workflows/ });
+    await userEvent.click(title);
+    await expect.element(title).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText("Book appointment")).not.toBeVisible();
+    // The whole row answers: the chevron at its edge as well as its text.
+    const chevron = (title.element() as HTMLElement).querySelector("svg:last-of-type")!;
+    await userEvent.click(chevron);
+    await expect.element(title).toHaveAttribute("aria-expanded", "true");
+    (title.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(title).toHaveAttribute("aria-expanded", "false");
+    await userEvent.keyboard(" ");
+    await expect.element(title).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the group of a file that is opened, so the viewer sees where they are", async () => {
+    const first = await explorer();
+    await userEvent.click(first.getByRole("button", { name: /Workflows/ }));
+    await first.unmount();
+    const screen = await explorer(`${dir}book.workflow.ts`);
     await expect
       .element(screen.getByRole("button", { name: /Workflows/ }))
       .toHaveAttribute("aria-expanded", "true");

@@ -765,7 +765,9 @@
       "function": "function",
       "workflow": "workflow",
       "node": "node"
-    }
+    },
+    "wrapStep": "Put the step in a Transaction",
+    "routeBefore": "Put {{route}} before"
   },
   "bar": {
     "errors_one": "{{count, number}} error",
@@ -1076,5 +1078,87 @@
     "runsOf_other": "{{count, number}} runs started before (on {{name}})",
     "hint": "Create version {{version}} keeps the old code for them and moves the workflow to version {{version}}. Two drafts, for you to commit.",
     "detail": "Changed since commit {{commit}}, where version {{kept}} started."
+  },
+  "parts": {
+    "columnGone": {
+      "title": "Runs of {{name}} will fail: the column {{column}} of {{table}} no longer exists.",
+      "body": "Version {{version}} still uses it, and its unfinished runs would be stuck at that step.",
+      "hint": "Put the column back, or retire version {{version}} once no run uses it.",
+      "detail": "Column removed from {{table}}."
+    },
+    "insertTwice": {
+      "title": "A stop just after “{{step}}” would add the row twice.",
+      "body": "On restart, the step runs again.",
+      "detail": "Another way: give the row a unique key."
+    },
+    "changeTwice": {
+      "title": "A stop just after “{{step}}” would change the value twice.",
+      "body": "On restart, the step runs again.",
+      "detail": "In a Transaction, the step runs again whole or not at all."
+    },
+    "throwInRun": {
+      "title": "This error will not behave the same when the run resumes.",
+      "body": "Outside a step, a plain throw is run again with the code at each resumption.",
+      "hint": "Put it in a step, or throw a WorkflowError.",
+      "detail": "The engine replays the code of run from its start at each resumption."
+    },
+    "instanceof": {
+      "title": "This type check will stop working after a resumption.",
+      "body": "A replayed error is no longer a {{type}}.",
+      "hint": "Compare error.name, or the status of a WorkflowError."
+    },
+    "assignedInTransaction": {
+      "title": "{{name}} will lose its value if the transaction fails.",
+      "body": "It is declared outside the transaction and changed in it: a resumed run no longer has it.",
+      "hint": "Return it from the transaction instead."
+    },
+    "routeCaptured": {
+      "title": "The route {{route}} will never receive a request.",
+      "body": "{{other}}, declared before it in this controller, takes every request.",
+      "detail": "Routes are tried in the order the controller declares them."
+    },
+    "routeMaybeCaptured": {
+      "title": "The route {{route}} may never receive a request.",
+      "body": "{{other}}, in {{file}}, takes them all if its module is declared before.",
+      "hint": "Give them paths that do not overlap."
+    },
+    "readThenWrite": {
+      "insert": {
+        "title": "Two requests to {{name}} at the same time can both add a row to {{table}}.",
+        "body": "Each adds its row before seeing the other's."
+      },
+      "update": {
+        "title": "Two requests to {{name}} at the same time can both change {{table}}.",
+        "body": "Each reads before the other has written."
+      },
+      "delete": {
+        "title": "Two requests to {{name}} at the same time can both delete from {{table}}.",
+        "body": "Each reads before the other has written."
+      }
+    },
+    "readThenWriteAdvice": {
+      "insert": {
+        "title": "Two requests to {{name}} at the same time can both add a row to {{table}}.",
+        "body": "Each adds its row before seeing the other's.",
+        "hint": "To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+      },
+      "update": {
+        "title": "Two requests to {{name}} at the same time can both change {{table}}.",
+        "body": "Each reads before the other has written.",
+        "hint": "To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+      },
+      "delete": {
+        "title": "Two requests to {{name}} at the same time can both delete from {{table}}.",
+        "body": "Each reads before the other has written.",
+        "hint": "To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+      }
+    },
+    "readThenWriteUnique": {
+      "insert": {
+        "title": "Two requests to {{name}} at the same time can both add a row to {{table}}.",
+        "body": "Each adds its row before seeing the other's.",
+        "hint": "Make {{column}} unique in the table: the database will refuse the second."
+      }
+    }
   }
 }

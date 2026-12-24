@@ -48,6 +48,13 @@ interface Refused {
 interface ExtensionUsers {
   signedInOf(request: IncomingMessage): Promise<SignedIn | null>;
   checkPeople(check: (signedIn: SignedIn) => Promise<{ role: RoleOrNone } | Refused>): void;
+  /**
+   * The role a roles provider gives (hook point `api.roles@1`, ADR 0092): undefined when none is
+   * installed, or when the runtime of the project is older than the point and has no such method.
+   */
+  roleOf?(userId: string): Promise<string | null | undefined>;
+  /** Gives a role through the roles provider: false when none is installed. */
+  setRoleOf?(userId: string, role: string | null): Promise<boolean>;
 }
 
 /**
@@ -93,12 +100,34 @@ export class People implements OnModuleInit {
     return { headers: { [TEST_CALLER_HEADER]: word }, end: () => this.lent.delete(word) };
   }
 
+  /**
+   * Gives a person a role through the Permissions core when it is installed (ADR 0092): true when it
+   * did, false when the application keeps roles in `auth_users.role`. Throws the core's sentence when
+   * the role does not exist.
+   */
+  async giveRole(id: string, role: string | null) {
+    return (await this.extensions?.setRoleOf?.(id, role)) === true;
+  }
+
+  /** True when roles come from the Permissions core, so the column says nothing. */
+  async usesCore(id: string) {
+    return (await this.extensions?.roleOf?.(id).catch(() => null)) !== undefined;
+  }
+
+  /** The role a person has now, from the core when it is installed, else from the table. */
+  async roleNow(id: string): Promise<string | null> {
+    const person = await this.find(id);
+    if (!person) return null;
+    const access = await this.accessOf({ ...person, blocked: false });
+    return "refused" in access ? null : access.role;
+  }
+
   /** Who a request comes from, or why it is refused. */
   async callerOf(request: IncomingMessage): Promise<CurrentUser | Refused> {
     const lent = this.lentTo.get(request) ?? this.takeLent(request);
     if (lent !== undefined) {
       const person = await this.find(lent);
-      return person ? accessOf(person) : refuse(401, "This route needs a signed-in user");
+      return person ? this.accessOf(person) : refuse(401, "This route needs a signed-in user");
     }
     const signedIn = await this.extensions?.signedInOf(request);
     return signedIn ? this.check(signedIn) : refuse(401, "This route needs a signed-in user");
@@ -115,7 +144,21 @@ export class People implements OnModuleInit {
     if (name !== null && name !== person.name && !person.blocked) {
       await this.db.update(authUsersTable).set({ name }).where(eq(authUsersTable.id, user.id));
     }
-    return accessOf({ ...person, name: name ?? person.name });
+    return this.accessOf({ ...person, name: name ?? person.name });
+  }
+
+  /**
+   * A person as a workflow gets them, unless they are blocked. With the Permissions core the role is
+   * the one it says, read at each call; if it cannot answer, the person has none, which closes and
+   * never opens (ADR 0092). With no core, the role of `auth_users.role`, as before.
+   */
+  private async accessOf(
+    person: typeof authUsersTable.$inferSelect,
+  ): Promise<CurrentUser | Refused> {
+    if (person.blocked) return refuse(403, "This account is blocked");
+    const given = await this.extensions?.roleOf?.(person.id).catch(() => null);
+    const role = given === undefined ? known(person.role) : (given as RoleOrNone);
+    return { id: person.id, name: person.name, role };
   }
 
   /** The person whose word a request carries, which no other request can use from then on. */
@@ -145,12 +188,6 @@ const refuse = (status: 401 | 403, message: string): Refused => ({ refused: { st
 /** A role taken off the list of the project is none, whoever still has it in the table. */
 const known = (role: RoleOrNone) =>
   role !== null && (ROLES as readonly string[]).includes(role) ? role : null;
-
-/** A person as a workflow gets them, unless they are blocked. */
-const accessOf = (person: typeof authUsersTable.$inferSelect): CurrentUser | Refused =>
-  person.blocked
-    ? refuse(403, "This account is blocked")
-    : { id: person.id, name: person.name, role: known(person.role) };
 
 type RequestOfUser = IncomingMessage & { currentUser?: CurrentUser };
 

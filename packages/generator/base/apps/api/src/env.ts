@@ -59,6 +59,9 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // Whether the admin API writes the rows of the tables (/admin/v1/tables): `on` or `off`.
       // Unset, it does in development only: in production, the key would write the data.
       ADMIN_DATA_WRITES: openInDevelopment(runtimeEnv),
+      // Whether the admin API runs the simulation of an extension (/admin/v1/simulate): `on` or
+      // `off`. Unset, it does in development only: it counts rows by the rules of the extension.
+      ADMIN_SIMULATION: openInDevelopment(runtimeEnv),
       // end piece:database
       // piece:engine
       // Whether the admin API opens the test mode (/admin/v1/test): `on` or `off`. Unset, it does
@@ -97,6 +100,15 @@ export function testModeOpen(env: Pick<ApiEnv, "ADMIN_TEST_MODE" | "NODE_ENV">) 
     : env.ADMIN_TEST_MODE === "on";
 }
 // end piece:engine
+
+// piece:database
+/** Whether the simulation of an extension is open: as ADMIN_SIMULATION says, or in development only. */
+export function simulationOpen(env: Pick<ApiEnv, "ADMIN_SIMULATION" | "NODE_ENV">) {
+  return env.ADMIN_SIMULATION === undefined
+    ? env.NODE_ENV !== "production"
+    : env.ADMIN_SIMULATION === "on";
+}
+// end piece:database
 
 /** Whether the documentation of the API answers anyone: as API_DOCS says, or in development only. */
 export function docsOpen(env: Pick<ApiEnv, "API_DOCS" | "NODE_ENV">) {

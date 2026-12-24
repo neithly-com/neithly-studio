@@ -123,7 +123,7 @@ pnpm neithly-studio extension check <folder>
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
 
-`build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui utilise `dependencies` (dites `requires`), est refusée à l'import. Une extension dit ses liens dans `extension.json` : `provides` (capacités qu'elle donne), `requires` (une extension, avec une plage de versions comme `^1.2.0`, ou une capacité), `conflicts` (avec une raison en anglais et en français) et `integrates` (ce à quoi elle s'adapte, jamais exigé) ; chacun accepte dix entrées au plus. Une extension tierce peut se déclarer incompatible avec une officielle : le catalogue la relit. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
+`build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui utilise `dependencies` (dites `requires`), est refusée à l'import. Une extension dit ses liens dans `extension.json` : `provides` (capacités qu'elle donne), `requires` (une extension, avec une plage de versions comme `^1.2.0`, ou une capacité), `conflicts` (avec une raison en anglais et en français) et `integrates` (ce à quoi elle s'adapte, jamais exigé) ; chacun accepte dix entrées au plus. Une extension tierce peut se déclarer incompatible avec une officielle : le catalogue la relit. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer, et un écran d'exemple avec ses textes en anglais et en français), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
 
 Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extension.json` dans une nouvelle version (retirez-le dans une version suivante pour dire qu'elle l'est de nouveau) :
 
@@ -132,3 +132,13 @@ Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extensi
 ```
 
 Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une autre extension. Si vous ne répondez pas, les mainteneurs du registre peuvent écrire le même bloc dans votre entrée de `neithly-studio-registry`, par une pull request publique ; le leur l'emporte, et il se lève en le retirant.
+
+## Écrans des extensions officielles
+
+Une extension officielle peut apporter ses propres pages et réglages.
+
+- Ses pages apparaissent dans le menu du projet, dans le groupe **Extensions** ; ses réglages apparaissent dans la page de l'extension qui a ouvert une place pour eux, avec la mention « Fourni par » et son nom.
+- Ce que vous changez est gardé comme un changement de votre branche, dans le dossier `data/` du paquet de l'extension, comme tout autre changement : vous le commitez, ou non. Une mise à jour de l'extension n'écrase jamais ce dossier, et retirer l'extension le garde.
+- Ses pages portent la petite pastille **Extension** dans le menu. Dans l'arbre des rôles, chaque carte dit combien de personnes de Dev ont ce rôle.
+- L'outil dessine l'écran lui-même à partir d'une description. Aucun code de l'extension ne s'exécute dans la console.
+- Une extension qui n'est pas officielle, ou dont les fichiers ont été modifiés après sa signature, n'affiche aucun écran. Elle reste dans le menu avec un avertissement, et sa page dit pourquoi. Si les fichiers ont été modifiés, **Rétablir la version officielle** remet les fichiers signés dans les changements de votre branche (jamais un commit) ; ses écrans réapparaissent dès qu'ils correspondent à ce qui a été signé.

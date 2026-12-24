@@ -1,0 +1,916 @@
+// The screens extensions bring (ADR 0090), opened as the console shows them: a page of the menu,
+// a slot another extension fills, and a value written back as a draft of the branch.
+import "./styles.css";
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+
+import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { signedIn } from "#src/test-fixtures";
+import { linkedRepository, project as fixture } from "#src/test-fixtures";
+import { mockApi, renderApp } from "#src/testing";
+
+const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+const SHA = "a".repeat(40);
+const SETTINGS = "packages/hello/data/settings.json";
+
+const repository: Repository = {
+  ...linkedRepository,
+  workspace: { defaultBranch: "main", branches: [{ name: "main", head: HEAD }] },
+};
+const project: Project = {
+  ...fixture,
+  environments: [
+    ...fixture.environments,
+    {
+      ...fixture.environments[0]!,
+      id: "0d0d0d0d-0000-4000-8000-000000000001",
+      slug: "dev",
+      name: "Dev",
+      branch: "main",
+      deployedByTool: true,
+    },
+  ],
+};
+
+const screens = {
+  branch: "main",
+  screens: [
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "settings",
+        title: { key: "settings.title" },
+        at: "ui.project-page@1",
+        rank: 50,
+        body: [
+          {
+            type: "text",
+            text: { key: "settings.applies" },
+          },
+          {
+            type: "field",
+            document: "settings.json",
+            path: "strict",
+            label: { en: "Refuse when no rule", fr: "Refuser sans règle" },
+            control: "toggle",
+          },
+          { type: "slot", at: "hello#settings.section@1", mode: "multiple" },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "layout",
+        title: { en: "Layout", fr: "Mise en page" },
+        at: "ui.project-page@1",
+        rank: 60,
+        width: "wide",
+        body: [
+          {
+            type: "tabs",
+            label: { en: "Sections", fr: "Sections" },
+            extend: { at: "hello#tabs.tab@1" },
+            tabs: [{ id: "own", label: { en: "Own", fr: "Propre" }, body: [] }],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "sim",
+        width: "wide",
+        title: { en: "Simulation", fr: "Simulation" },
+        at: "ui.project-page@1",
+        rank: 70,
+        body: [
+          {
+            type: "simulate",
+            title: { en: "Simulate", fr: "Simuler" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello-teams",
+      screen: {
+        ui: 1,
+        id: "extra",
+        title: { en: "Extra tab", fr: "Onglet ajouté" },
+        at: "hello#tabs.tab@1",
+        rank: 50,
+        body: [
+          {
+            type: "stack",
+            columns: 2,
+            panel: true,
+            children: [
+              {
+                type: "field",
+                document: "settings.json",
+                path: "mode",
+                label: { en: "Mode", fr: "Mode" },
+                control: "cards",
+                options: [
+                  { value: "all", label: { en: "Everyone", fr: "Tout le monde" } },
+                  {
+                    value: "teams",
+                    label: { en: "By team", fr: "Par équipe" },
+                    hint: { en: "Groups", fr: "Groupes" },
+                  },
+                ],
+              },
+              {
+                type: "if",
+                document: "settings.json",
+                path: "mode",
+                equals: "teams",
+                children: [{ type: "text", text: { en: "Team table", fr: "Table des équipes" } }],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello-teams",
+      screen: {
+        ui: 1,
+        id: "teams",
+        title: { en: "Teams", fr: "Équipes" },
+        at: "hello#settings.section@1",
+        rank: 50,
+        body: [
+          {
+            type: "field",
+            document: "settings.json",
+            path: "team",
+            label: { en: "Team column", fr: "Colonne d'équipe" },
+            control: "text",
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "profiles",
+        title: "Profiles",
+        at: "ui.project-page@1",
+        rank: 60,
+        body: [
+          { type: "callout", text: "Profiles add up.", tone: "info" },
+          { type: "badge", text: "extension", tone: "info" },
+          {
+            type: "list",
+            document: "profiles.json",
+            path: "profiles",
+            item: [
+              {
+                type: "field",
+                document: "profiles.json",
+                path: "name",
+                label: "Name",
+                control: "text",
+              },
+            ],
+            add: { label: "Add a profile", default: { name: "New" } },
+            removable: true,
+            maxItems: 50,
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "roles",
+        title: "Roles",
+        at: "ui.project-page@1",
+        rank: 80,
+        body: [
+          {
+            type: "tree",
+            views: true,
+            document: "rights.json",
+            path: "tree",
+            id: "id",
+            parent: "parent",
+            card: {
+              title: "name",
+              subtitle: "about",
+              badges: [{ when: "system", text: "System" }],
+              count: { table: "auth_users", column: "role" },
+            },
+            apart: { id: "defaultRole", label: "Outside the tree", badge: "Default" },
+            lock: "system",
+            removeAlso: ["rules.*.{id}"],
+            menu: [{ label: "Delete…", tone: "danger", opens: "delete-role" }],
+            actions: ["rename", "add"],
+            add: { label: "Add a role", default: { name: "New role" } },
+            movable: true,
+            maxItems: 100,
+            detail: [
+              {
+                type: "field",
+                document: "rights.json",
+                path: "{node}.about",
+                label: "About",
+                control: "text",
+              },
+            ],
+          },
+          {
+            type: "dialog",
+            id: "delete-role",
+            title: "Delete this role?",
+            body: [{ type: "text", text: "Its rules are removed with it." }],
+            confirm: { label: "Delete the role", tone: "danger", does: "remove-node" },
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "heat",
+        title: "Heat",
+        at: "ui.project-page@1",
+        rank: 90,
+        body: [
+          {
+            type: "table",
+            rows: { tool: "tables" },
+            search: true,
+            heat: {
+              scale: [
+                { max: 0, tone: "neutral", label: "Nothing" },
+                { max: 50, tone: "warning", label: "Some" },
+                { max: 100, tone: "success", label: "All" },
+              ],
+            },
+            columns: [
+              {
+                type: "column",
+                key: "manager",
+                title: "Manager",
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}.{field}",
+                    key: "read",
+                    label: "Read",
+                    control: "choice",
+                    options: [
+                      { value: "none", label: "No rule", weight: 0 },
+                      { value: "allow", label: "Allowed", weight: 50 },
+                      { value: "all", label: "Everything", weight: 100 },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "tabs",
+        title: "Tabs",
+        at: "ui.project-page@1",
+        rank: 85,
+        body: [
+          {
+            type: "tabs",
+            label: "Parts",
+            tabs: [
+              {
+                id: "first",
+                label: "First",
+                body: [
+                  { type: "text", text: "Body of the first tab" },
+                  { type: "button", label: "Choose profiles", opens: "pick" },
+                  { type: "menu", label: "More", items: [{ label: "Details", opens: "side" }] },
+                ],
+              },
+              {
+                id: "second",
+                label: "Second",
+                body: [{ type: "text", text: "Body of the second" }],
+              },
+            ],
+          },
+          {
+            type: "drawer",
+            id: "side",
+            title: "Details",
+            body: [{ type: "text", text: "Seen from the side" }],
+          },
+          {
+            type: "dialog",
+            id: "pick",
+            title: "Available for",
+            body: [
+              {
+                type: "field",
+                document: "rights.json",
+                path: "availableFor",
+                label: "Roles",
+                control: "multiselect",
+                choices: { document: "rights.json", path: "tree", key: "id", title: "name" },
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "matrix",
+        title: "Rights",
+        at: "ui.project-page@1",
+        rank: 70,
+        body: [
+          {
+            type: "table",
+            rows: { tool: "tables" },
+            rowTitle: "Table",
+            columns: [
+              {
+                type: "column",
+                each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                extend: { at: "hello#matrix.row@1" },
+                // The rights of a role are a list of actions per table, in the role itself.
+                cells: ["read", "create", "update", "delete"].map((action, at) => ({
+                  type: "field",
+                  document: "rights.json",
+                  path: "rules.{row}.{column}.{field}",
+                  key: action,
+                  label: action[0]!.toUpperCase() + action.slice(1),
+                  control: "choice",
+                  icon: ["eye", "plus", "pencil", "trash"][at],
+                  extend: { at: "hello#matrix.cell@1" },
+                  options: [
+                    { value: "none", label: "No rule", state: "none" },
+                    {
+                      value: "denied",
+                      label: "Refused",
+                      state: "denied",
+                      hint: "Refused by the role",
+                    },
+                    { value: "allow", label: "Allowed", tone: "success" },
+                    // Needs an extension that is not installed here.
+                    {
+                      value: "review",
+                      label: "Under review",
+                      when: { extension: "hello-absent" },
+                    },
+                  ],
+                })),
+              },
+              { type: "slot", at: "hello#matrix.column@1", mode: "multiple" },
+            ],
+            legend: [{ text: "Dotted: no rule." }],
+          },
+        ],
+      },
+    },
+    {
+      // The scope: another extension adds a second choice to each icon, in its own document.
+      extension: "hello-scope",
+      screen: {
+        ui: 1,
+        id: "scope-choice",
+        title: "Scope",
+        at: "hello#matrix.cell@1",
+        rank: 50,
+        body: [
+          {
+            type: "choice-group",
+            document: "scope.json",
+            path: "rules.{row}.{column}.{field}",
+            label: "Scope",
+            options: [
+              { value: "all", label: "Everyone", mark: "dot" },
+              { value: "group", label: "Their group", mark: "triangle" },
+              { value: "own", label: "Their own rows", mark: "square" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // The scope of a whole row of icons, once per table and role.
+      extension: "hello-scope",
+      screen: {
+        ui: 1,
+        id: "row-scope",
+        title: "Row scope",
+        at: "hello#matrix.row@1",
+        rank: 50,
+        body: [
+          {
+            type: "choice-group",
+            document: "scope.json",
+            path: "rows.{row}.{column}",
+            label: "Row scope",
+            options: [
+              { value: "all", label: "Everyone", mark: "dot" },
+              { value: "own", label: "Their own rows", mark: "square" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello-profiles",
+      screen: {
+        ui: 1,
+        id: "profile-columns",
+        title: "Profile columns",
+        at: "hello#matrix.column@1",
+        rank: 50,
+        body: [
+          {
+            type: "column",
+            each: {
+              document: "rights.json",
+              path: "profiles",
+              key: "id",
+              title: "name",
+              badge: "kind",
+            },
+            cells: [
+              {
+                type: "field",
+                document: "rights.json",
+                path: "rules.{row}.{column}.{field}",
+                key: "read",
+                label: "Read",
+                control: "choice",
+                icon: "eye",
+                options: [
+                  { value: "none", label: "No rule", state: "none" },
+                  { value: "allow", label: "Allowed", tone: "success" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+  hidden: [],
+  problems: [],
+  // One file per language, keys in the screens: "hello-teams" still writes `{ en, fr }`.
+  documents: [
+    {
+      extension: "hello-profiles",
+      declarations: [
+        { id: "rights", file: "rights.json", maxBytes: 100000, shared: true, default: {} },
+      ],
+    },
+  ],
+  locales: [
+    {
+      extension: "hello",
+      messages: {
+        en: { "settings.title": "Hello settings", "settings.applies": "Applies to every table." },
+        fr: {
+          "settings.title": "Réglages de Hello",
+          "settings.applies": "S'applique à toutes les tables.",
+        },
+      },
+    },
+  ],
+  stale: false,
+};
+
+let written: { path: string; content: string }[];
+let simulated: unknown[];
+let counted: unknown[];
+let document = JSON.stringify({ strict: false }, null, 2);
+// The file of another extension, read at its own path.
+let scope = "{}";
+
+const worker = mockApi(
+  http.get("*/projects", () => HttpResponse.json({ projects: [project] })),
+  http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
+  http.get("*/projects/:projectId/extension-screens", () => HttpResponse.json(screens)),
+  http.get("*/projects/:projectId/repository/drafts/file", () =>
+    HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 }),
+  ),
+  http.get("*/projects/:projectId/repository/drafts", () =>
+    HttpResponse.json({ branch: "main", head: HEAD, drafts: [] }),
+  ),
+  http.get("*/projects/:projectId/repository/file", ({ request }) =>
+    HttpResponse.json({
+      branch: "main",
+      path: new URL(request.url).searchParams.get("path"),
+      sha: SHA,
+      commit: HEAD,
+      ...(() => {
+        const content = new URL(request.url).searchParams.get("path")?.endsWith("/scope.json")
+          ? scope
+          : document;
+        return { size: content.length, encoding: "utf-8", content };
+      })(),
+    }),
+  ),
+  http.get(
+    "*/projects/:projectId/environments/:environmentId/tables/:table/rows",
+    ({ request }) => {
+      const filter = JSON.parse(new URL(request.url).searchParams.get("filter") ?? "[]") as {
+        column: string;
+        value: string;
+      }[];
+      counted.push(filter);
+      // Admin has three people, Manager one; Support has none and says "0 people".
+      const total = { admin: 3, manager: 1, support: 0 }[filter[0]?.value ?? ""];
+      return total === undefined
+        ? HttpResponse.json({ statusCode: 502, problem: "unreachable" }, { status: 502 })
+        : HttpResponse.json({ rows: [], total });
+    },
+  ),
+  http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
+    simulated.push(await request.json());
+    return HttpResponse.json({
+      rules: "running",
+      draftChanges: 2,
+      tooLong: false,
+      rows: [
+        {
+          table: "orders",
+          count: "exact",
+          visible: 128,
+          total: 412,
+          actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
+        },
+        {
+          table: "clients",
+          count: "depends",
+          visible: null,
+          total: null,
+          actions: { read: "depends", create: "no", update: "no", delete: "no" },
+        },
+      ],
+    });
+  }),
+  http.put("*/projects/:projectId/extension-screens/documents", async ({ request }) => {
+    const body = (await request.json()) as { extension: string; file: string; value: unknown };
+    const path = `packages/${body.extension}/data/${body.file}`;
+    written.push({ path, content: JSON.stringify(body.value) });
+    if (body.file === "scope.json") scope = JSON.stringify(body.value, null, 2);
+    else document = JSON.stringify(body.value, null, 2);
+    return HttpResponse.json({ path, updatedAt: "2026-12-24T07:00:00.000Z" });
+  }),
+);
+
+beforeEach(() => {
+  written = [];
+  simulated = [];
+  counted = [];
+  document = JSON.stringify({ strict: false }, null, 2);
+  scope = "{}";
+});
+
+describe("the screens of extensions", () => {
+  it("shows a page of the menu, with what another extension adds to it", async () => {
+    const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
+    await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
+    await expect.element(screen.getByText("S'applique à toutes les tables.")).toBeVisible();
+    // What the other extension fills in, named for what it comes from.
+    const section = screen.getByRole("region", { name: "Équipes" });
+    await expect.element(section.getByText("Fourni par hello-teams")).toBeVisible();
+    await expect.element(section.getByLabelText("Colonne d'équipe")).toBeVisible();
+    // Its page is in the menu, under a group of its own.
+    const entry = screen.getByRole("link", { name: /Réglages de Hello/ });
+    await expect.element(entry).toBeVisible();
+    await expect.element(entry.getByText("Extension", { exact: true })).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-screen.png" });
+  });
+
+  it("writes a value as a draft of the branch, in the data of its own extension", async () => {
+    const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
+    const toggle = screen.getByRole("switch", { name: "Refuser sans règle" });
+    // It waits for the value it changes.
+    await expect.element(toggle).toBeEnabled();
+    await toggle.click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(written[0]?.path).toBe(SETTINGS);
+    expect(JSON.parse(written[0]!.content)).toEqual({ strict: true });
+  });
+
+  it("draws the rows of a list, adds one and removes one, as a draft of the whole document", async () => {
+    document = JSON.stringify({ profiles: [{ name: "Seller" }, { name: "Driver" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/profiles?branch=main");
+    await expect.element(screen.getByText("Profiles add up.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Name" }).first())
+      .toHaveValue("Seller");
+    await screen.getByRole("button", { name: "Add a profile" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content)).toEqual({
+      profiles: [{ name: "Seller" }, { name: "Driver" }, { name: "New" }],
+    });
+    await expect.element(screen.getByRole("textbox", { name: "Name" }).nth(2)).toBeVisible();
+    await screen.getByRole("button", { name: "Retirer" }).first().click();
+    await expect.poll(() => written.length).toBe(2);
+    expect(JSON.parse(written[1]!.content)).toEqual({
+      profiles: [{ name: "Driver" }, { name: "New" }],
+    });
+    await page.screenshot({ path: "./.shots/extension-list.png" });
+  });
+
+  it("draws a grid of icons: rows from the tables, columns from a document and from another extension", async () => {
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      profiles: [{ id: "seller", name: "Seller", kind: "profile" }],
+      rules: {
+        clients: {
+          manager: { read: "allow", update: "review", delete: "denied" },
+          seller: { read: "allow" },
+        },
+      },
+    });
+    scope = JSON.stringify({ rules: { clients: { manager: { read: "group" } } } });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: ["orders", "clients"].map((name) => ({
+            kind: "table",
+            path: `packages/db/src/tables/${name}.table.ts`,
+            at: { line: 1, column: 1 },
+            declaredAs: name,
+            name,
+            columns: [],
+          })),
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
+    await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
+    // The column of another extension, with its badge.
+    await expect.element(screen.getByText("Seller", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("profile", { exact: true })).toBeVisible();
+    // The right is in the list of the role, and its scope comes from the other extension's file.
+    await expect
+      .element(screen.getByRole("button", { name: "Read: Allowed, Their group" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Delete: Refused" })).toBeVisible();
+    // A saved value whose extension is gone is still shown, and said.
+    await expect
+      .element(screen.getByRole("button", { name: "Update: Under review, n'est plus proposé" }))
+      .toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-table.png" });
+    // Choosing "No rule" takes the action out of the list of that role, and only there.
+    await screen.getByRole("button", { name: "Read: Allowed, Their group" }).click();
+    await screen.getByRole("menuitem", { name: "No rule" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).rules.clients.manager.read).toBe("none");
+    expect(written[0]!.path).toBe("packages/hello/data/rights.json");
+    // Choosing a scope writes in the file of the extension that brought it.
+    const taken = screen.getByRole("button", { name: "Read: No rule, Their group" });
+    await expect.element(taken).toBeVisible();
+    await taken.click();
+    await screen.getByRole("menuitem", { name: "Their own rows" }).click();
+    await expect.poll(() => written.length).toBe(2);
+    expect(written[1]!.path).toBe("packages/hello-scope/data/scope.json");
+    // The scope of the whole row sits before the icons and is written in the same file.
+    await screen.getByRole("button", { name: "Row scope" }).first().click();
+    await screen.getByRole("menuitem", { name: "Everyone" }).click();
+    await expect.poll(() => written.length).toBe(3);
+    expect(JSON.parse(written[2]!.content).rows.clients.manager).toBe("all");
+    expect(JSON.parse(written[1]!.content).rules.clients.manager.read).toBe("own");
+  });
+
+  it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {
+    document = JSON.stringify({
+      defaultRole: "user",
+      tree: [
+        { id: "admin", name: "Admin", system: true },
+        { id: "manager", name: "Manager", parent: "admin", about: "Runs a team" },
+        { id: "support", name: "Support" },
+        { id: "user", name: "User" },
+      ],
+      rules: { clients: { manager: { read: "allow" }, support: { read: "allow" } } },
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Outside the tree")).toBeVisible();
+    await expect.element(screen.getByText("System", { exact: true })).toBeVisible();
+    // The people of each role, counted on Dev: none is said for a card Dev cannot count (User).
+    await expect.element(screen.getByText("3 personnes sur Dev")).toBeVisible();
+    await expect.element(screen.getByText("1 personne sur Dev")).toBeVisible();
+    await expect.element(screen.getByText("0 personne sur Dev")).toBeVisible();
+    expect(screen.getByText(/sur Dev/).elements()).toHaveLength(3);
+    await expect.element(screen.getByText("Default", { exact: true })).toBeVisible();
+    expect(counted).toContainEqual([{ column: "role", op: "eq", value: "admin" }]);
+    await page.screenshot({ path: "./.shots/extension-tree.png" });
+    // The same cards as a flat list: the child shows without being nested under its parent.
+    await screen.getByRole("button", { name: "Liste" }).click();
+    await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
+    await screen.getByRole("button", { name: "Arbre" }).click();
+    // A locked card (Admin) has no place to take and no removal; the one apart has neither.
+    await screen.getByRole("button", { name: "Menu de Admin" }).click();
+    expect(screen.getByRole("menuitem", { name: "Support" }).elements()).toHaveLength(0);
+    await screen.getByRole("menuitem", { name: "Delete…" }).click();
+    await screen.getByRole("button", { name: "Delete the role" }).click();
+    // The tool refuses to remove a locked card, whatever the dialog says.
+    expect(written).toHaveLength(0);
+    // "Place under…" offers only the places that are valid: never itself or what is under it.
+    await screen.getByRole("button", { name: "Menu de Manager" }).click();
+    await expect.element(screen.getByRole("menuitem", { name: "Support" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "User" }).elements()).toHaveLength(0);
+    await screen.getByRole("menuitem", { name: "Support" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    const moved = JSON.parse(written[0]!.content).tree;
+    expect(moved.find((row: { id: string }) => row.id === "manager").parent).toBe("support");
+    // Removing a card, once the dialog is confirmed, takes its rules with it and lifts its children.
+    await screen.getByRole("button", { name: "Menu de Support" }).click();
+    await screen.getByRole("menuitem", { name: "Delete…" }).click();
+    await expect.element(screen.getByText("Its rules are removed with it.")).toBeVisible();
+    await screen.getByRole("button", { name: "Delete the role" }).click();
+    await expect.poll(() => written.length).toBe(2);
+    const kept = JSON.parse(written[1]!.content);
+    expect(kept.tree.map((row: { id: string }) => row.id)).toEqual(["admin", "manager", "user"]);
+    expect(kept.tree.find((row: { id: string }) => row.id === "manager").parent).toBeUndefined();
+    expect(kept.rules.clients).toEqual({ manager: { read: "allow" } });
+  });
+
+  it("draws a heat map by the strongest weight, and searches the rows", async () => {
+    document = JSON.stringify({
+      rules: { clients: { manager: { read: "all" } }, orders: { manager: { read: "allow" } } },
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: ["orders", "clients"].map((name) => ({
+            kind: "table",
+            path: `packages/db/src/tables/${name}.table.ts`,
+            at: { line: 1, column: 1 },
+            declaredAs: name,
+            name,
+            columns: [],
+          })),
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/heat?branch=main");
+    await expect.element(screen.getByRole("img", { name: "clients, Manager: All" })).toBeVisible();
+    await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-heat.png" });
+    await screen.getByRole("searchbox").fill("ord");
+    expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
+    await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
+  });
+
+  it("draws tabs, opens a dialog with a button and picks several among another list", async () => {
+    document = JSON.stringify({
+      tree: [
+        { id: "admin", name: "Admin" },
+        { id: "support", name: "Support" },
+      ],
+      availableFor: ["support"],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/tabs?branch=main");
+    await expect.element(screen.getByText("Body of the first tab")).toBeVisible();
+    await screen.getByRole("tab", { name: "Second" }).click();
+    await expect.element(screen.getByText("Body of the second")).toBeVisible();
+    await screen.getByRole("tab", { name: "First" }).click();
+    await screen.getByRole("button", { name: "More" }).click();
+    await screen.getByRole("menuitem", { name: "Details" }).click();
+    await expect.element(screen.getByText("Seen from the side")).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-drawer.png" });
+    await screen.getByRole("button", { name: "Fermer" }).click();
+    await screen.getByRole("button", { name: "Choose profiles" }).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-dialog.png" });
+    // The options are the elements of another list; what is saved is the array of their keys.
+    await screen.getByRole("combobox").click();
+    await screen.getByRole("option", { name: "Admin" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).availableFor).toEqual(["support", "admin"]);
+  });
+
+  it("adds the tab another extension plugs in, picks a card and shows what depends on it", async () => {
+    document = JSON.stringify({ mode: "all" });
+    const screen = await renderApp("/projects/boutique/screens/hello/layout?branch=main");
+    await screen.getByRole("tab", { name: "Onglet ajouté" }).click();
+    await expect.element(screen.getByRole("radio", { name: /Tout le monde/ })).toBeChecked();
+    await expect.element(screen.getByText("Table des équipes")).not.toBeInTheDocument();
+    await screen.getByRole("radio", { name: /Par équipe/ }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).mode).toBe("teams");
+    await expect.element(screen.getByText("Table des équipes")).toBeVisible();
+  });
+
+  it("simulates a role on Dev, says which rules were counted and what depends on the person", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText("128 sur 412")).toBeVisible();
+    await expect.element(screen.getByText("Dépend de la personne").first()).toBeVisible();
+    await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
+    await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
+    await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-simulation.png" });
+    expect(simulated).toEqual([
+      { branch: "main", extension: "hello", role: "manager", profiles: [] },
+    ]);
+  });
+
+  it("shows a reader the value and does not let them change it", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "reader" } }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
+    await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
+    await expect.element(screen.getByRole("switch", { name: "Refuser sans règle" })).toBeDisabled();
+  });
+
+  it("lets a writer add a first card to an empty tree, from the toolbar", async () => {
+    document = JSON.stringify({ tree: [] });
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await screen.getByRole("button", { name: "Add a role" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).tree).toHaveLength(1);
+  });
+
+  it("lets a reader see the tree but neither open a menu nor change a card", async () => {
+    document = JSON.stringify({ tree: [{ id: "admin", name: "Admin" }] });
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "reader" } }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
+    await expect.element(screen.getByText("Admin", { exact: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Menu de Admin" }).elements()).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Add a role" }).elements()).toHaveLength(0);
+  });
+
+  it("says why an extension is hidden and puts its official version back as changes", async () => {
+    const restored: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/extension-screens", () =>
+        HttpResponse.json({
+          ...screens,
+          hidden: [{ extension: "wrecked", reason: "modified", version: "1.0.0" }],
+        }),
+      ),
+      http.post("*/projects/:projectId/extension-screens/restore", async ({ request }) => {
+        restored.push(await request.json());
+        return HttpResponse.json({
+          written: ["packages/wrecked/screens/a.screen.json"],
+          deleted: [],
+        });
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/screens/wrecked/hidden?branch=main");
+    await expect
+      .element(screen.getByText(/ne correspondent plus à la version officielle 1\.0\.0/))
+      .toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-hidden.png" });
+    await screen.getByRole("button", { name: "Rétablir la version officielle" }).click();
+    await expect.poll(() => restored.length).toBe(1);
+    expect(restored[0]).toEqual({ branch: "main", extension: "wrecked" });
+    await expect
+      .element(screen.getByText(/Les fichiers officiels sont dans les changements/))
+      .toBeVisible();
+  });
+
+  it("says that the screen is gone when the branch no longer has it", async () => {
+    const screen = await renderApp("/projects/boutique/screens/hello/nothing?branch=main");
+    await expect
+      .element(screen.getByText(/Cet écran n'existe pas sur la branche main/))
+      .toBeVisible();
+  });
+});

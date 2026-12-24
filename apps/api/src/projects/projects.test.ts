@@ -12465,6 +12465,19 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       theirs: lock(filler(1), filler(2), filler(3)),
     });
     expect(body.conflict).toBe(false);
+    // What the dialog may offer: Basic Auth, removed on dev, is what Permissions lacks.
+    expect(body.fixes).toEqual([
+      {
+        broken: { key: "neithly-com--permissions", name: "neithly-com/permissions" },
+        lacks: "auth.user@1",
+        keep: {
+          id: "neithly-com/basic-auth",
+          slug: "basic-auth",
+          name: "neithly-com/basic-auth",
+          apps: ["api"],
+        },
+      },
+    ]);
     expect(body.problems.join()).toMatch(
       /needs auth.user@1, which no extension of the project gives/,
     );

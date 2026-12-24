@@ -9,6 +9,7 @@ import {
   type IndexedWorkflow,
   KEPT_VERSION,
   keyBefore,
+  moveRouteBefore,
   kindOfPath,
   namesAt,
   rowNames,
@@ -19,6 +20,7 @@ import {
   toolNames,
   turnProblems,
   type Problem,
+  walkOutline,
 } from "@repo/element-index";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
@@ -190,7 +192,7 @@ import { hideToast, showToast, useToast } from "#src/lib/toasts";
 import { copyText } from "#src/lib/ui/clipboard";
 import { handOffFocus } from "#src/lib/ui/focus";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
-import { saidText } from "#src/lib/ui/said";
+import { partsOf, saidText } from "#src/lib/ui/said";
 import { TAB_ID } from "#src/lib/ui/tab-id";
 import { cn } from "#src/lib/utils";
 
@@ -881,11 +883,62 @@ export function FilePane({
   useEffect(() => {
     showCodeNow.current = showCode;
   });
+  const refusedToast = (refused: string) => {
+    const key = `fix:${path}`;
+    showToast(key, {
+      text: refused,
+      tone: "error",
+      closeLabel: t("problems.close"),
+      onClose: () => hideToast(key),
+    });
+  };
+  // A write that a restart would do twice: the step in a Transaction, which is done whole or not at
+  // all. Only for a step the outline knows by its name.
+  const wrapStep = (problem: Problem) => {
+    if (problem.code !== "db-write-not-transactional" || workflow?.kind !== "workflow") {
+      return undefined;
+    }
+    let at: number | undefined;
+    walkOutline(workflow.outline, (node) => {
+      if (node.kind === "step" && node.key === problem.values?.step) at ??= node.at.from;
+    });
+    if (at === undefined) return undefined;
+    const part = at;
+    return {
+      label: t("file.wrapStep"),
+      hint: undefined as string | undefined,
+      run: () =>
+        void visual
+          .edit({
+            kind: "wrap",
+            at: part,
+            in: "transaction",
+            key: `${String(problem.values?.step)}-transaction`,
+          })
+          .then((refused) => refused !== undefined && refusedToast(refused)),
+    };
+  };
+  // A route that another takes the requests of: declared before it, since Express takes the first.
+  const routeBefore = (problem: { key: string; values?: Record<string, string | number> }) => {
+    if (problem.key !== "problem.routeCaptured") return undefined;
+    const [route, other] = [String(problem.values?.route), String(problem.values?.other)];
+    return {
+      label: t("file.routeBefore", { route }),
+      hint: undefined as string | undefined,
+      run: () => {
+        const text = handle.current?.text();
+        if (text === undefined) return;
+        const moved = moveRouteBefore({ path, text, route, before: other });
+        if ("refused" in moved) refusedToast(moved.refused);
+        else handle.current?.replace(moved.text);
+      },
+    };
+  };
   // The problems of the file go to the list of the top bar, with what the pane does for each.
   const found = [
     ...[...(elementFile?.problems ?? []), ...hidden].map((problem) => ({
       problem,
-      action: undefined,
+      action: wrapStep(problem),
     })),
     ...gaps.map(({ problem, missing }) => ({
       problem,
@@ -939,7 +992,7 @@ export function FilePane({
             : undefined,
       };
     }),
-    ...ofProject.map((problem) => ({ problem: problem as Problem, action: undefined })),
+    ...ofProject.map((problem) => ({ problem: problem as Problem, action: routeBefore(problem) })),
   ].map(({ problem, action }) => {
     const part = outline && partHolding(outline.nodes, problem.at);
     return {
@@ -950,6 +1003,7 @@ export function FilePane({
         key: problemKey(problem),
         severity: problem.severity,
         said: saidText(problem),
+        parts: partsOf(problem),
         where: part && partName(part),
         line: problem.at?.line,
         ...(action

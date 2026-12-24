@@ -37,7 +37,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 27;
+export const ADMIN_REVISION = 28;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -123,6 +123,12 @@ export const ADMIN_FEATURES = [
  * listed, only where the project has such people.
  */
 export const PEOPLE_FEATURES = ["people", "test.as"] as const;
+
+/**
+ * Revision 28: what a role and some profiles could do, counted by the simulator an extension
+ * registered (`POST /admin/v1/simulate/:extension`). Listed by the app that has one.
+ */
+export const SIMULATION_FEATURES = ["simulate"] as const;
 
 /** Revision 8: the sizes of the buckets the statistics count in, in seconds. */
 export const STAT_BUCKETS = { "5m": 300, "1h": 3600, "1d": 86_400 } as const;

@@ -58,7 +58,31 @@ let devReads = 0;
 /** The latest checks of the branch merged, and what replaying its migrations said. */
 let checks: Job[] = [];
 let migrationCheck: MigrationCheck = { state: "none" };
-let extensionCheck: ExtensionCheck = { problems: [], conflict: false };
+/** What the buttons of the extensions wrote, and whether the merge of the target into the source conflicts. */
+const written: { what: "add" | "remove"; slug: string; body: unknown }[] = [];
+let mergeConflicts = false;
+const previewOf = () => ({
+  plan: "",
+  settings: {},
+  installed: null,
+  conflicts: [],
+  files: [],
+  tables: [],
+  renamable: [],
+  routes: [],
+  env: [],
+  providers: [],
+  hooks: [],
+  dependencies: [],
+  set: [],
+  choices: [],
+  satisfied: [],
+  declaredConflicts: [],
+  adaptations: [],
+  problems: [],
+  warnings: [],
+});
+let extensionCheck: ExtensionCheck = { problems: [], conflict: false, fixes: [] };
 
 const worker = mockApi(
   http.get("*/projects/:projectId/environments/:environmentId/dev", () => {
@@ -139,18 +163,41 @@ const worker = mockApi(
   }),
   http.post("*/projects/:projectId/branch-merges", async ({ request }) => {
     sent.push({ query: new URL(request.url).searchParams, body: await request.json() });
+    if (mergeConflicts) {
+      return HttpResponse.json({ problem: "merge_conflict" }, { status: 409 });
+    }
     return HttpResponse.json({ commit: HEAD, method: "fast_forward" });
   }),
+  http.post("*/projects/:projectId/extensions/:extensionId/preview", () =>
+    HttpResponse.json(previewOf()),
+  ),
+  http.post("*/projects/:projectId/extensions/:extensionId", async ({ params, request }) => {
+    written.push({ what: "add", slug: String(params.extensionId), body: await request.json() });
+    return HttpResponse.json({ branch: "dev", files: [], extensions: [] }, { status: 201 });
+  }),
+  http.post(
+    "*/projects/:projectId/extensions/:extensionId/removal",
+    async ({ params, request }) => {
+      written.push({
+        what: "remove",
+        slug: String(params.extensionId),
+        body: await request.json(),
+      });
+      return HttpResponse.json({ branch: "dev", files: [], extensions: [] }, { status: 201 });
+    },
+  ),
 );
 
 function reset(state: BranchComparison["state"], conflicts: string[] = []) {
   compared = comparison(state, conflicts);
   asked.length = 0;
   sent.length = 0;
+  written.length = 0;
+  mergeConflicts = false;
   resolved.length = 0;
   checks = [];
   migrationCheck = { state: "none" };
-  extensionCheck = { problems: [], conflict: false };
+  extensionCheck = { problems: [], conflict: false, fixes: [] };
   worker.resetHandlers();
 }
 
@@ -302,6 +349,7 @@ describe("merging the branch worked on from its menu", () => {
     extensionCheck = {
       problems: ["Permissions needs Basic Auth, which is not in the project."],
       conflict: false,
+      fixes: [],
     };
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
@@ -315,9 +363,77 @@ describe("merging the branch worked on from its menu", () => {
       .toBeVisible();
   });
 
+  // Mockup 7 of ADR 0091: what settles a requirement the merge would break, as drafts of the source.
+  const permissionsLacksAuth = {
+    broken: { key: "neithly-com--permissions", name: "neithly-com/permissions" },
+    lacks: "auth.user@1",
+    keep: {
+      id: "neithly-com/basic-auth",
+      slug: "basic-auth",
+      name: "neithly-com/basic-auth",
+      apps: ["api"],
+    },
+  };
+
+  it("puts the removed extension back as drafts of the source branch", async () => {
+    reset("fast_forward");
+    extensionCheck = {
+      problems: ["Permissions needs auth.user@1, which no extension gives."],
+      conflict: false,
+      fixes: [permissionsLacksAuth],
+    };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await dialog.getByRole("button", { name: "Remettre Basic Auth" }).click();
+
+    await expect.poll(() => written.length).toBe(1);
+    expect(written[0]).toMatchObject({
+      what: "add",
+      slug: "basic-auth",
+      body: { branch: "dev", apps: ["api"] },
+    });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("brings the target into the source, then writes the removal as drafts of the source", async () => {
+    reset("fast_forward");
+    extensionCheck = { problems: ["x"], conflict: false, fixes: [permissionsLacksAuth] };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
+    await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
+
+    await expect.poll(() => written.length).toBe(1);
+    // The merge goes the other way round: the target is the source of it, so nothing lands on it.
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.query.get("source")).toBe("main");
+    expect(sent[0]!.query.get("target")).toBe("dev");
+    expect(written[0]).toMatchObject({
+      what: "remove",
+      slug: "permissions",
+      body: { branch: "dev" },
+    });
+  });
+
+  it("stops without writing when bringing the target in conflicts", async () => {
+    reset("fast_forward");
+    mergeConflicts = true;
+    extensionCheck = { problems: ["x"], conflict: false, fixes: [permissionsLacksAuth] };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
+    await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
+
+    await expect.element(dialog.getByText(/ont changé les mêmes lignes/)).toBeVisible();
+    expect(written).toHaveLength(0);
+  });
+
   it("warns that the lock files of the extensions conflict", async () => {
     reset("fast_forward");
-    extensionCheck = { problems: [], conflict: true };
+    extensionCheck = { problems: [], conflict: true, fixes: [] };
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 

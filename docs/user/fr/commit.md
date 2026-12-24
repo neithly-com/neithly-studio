@@ -38,6 +38,7 @@ Le menu des branches au-dessus des fichiers crée, télécharge (en zip, tant qu
 1. Dans le menu des branches, choisissez **Fusionner dans une autre branche…** puis la cible. La fenêtre propose la branche de Dev ; depuis celle-ci, celle de Staging ; sinon la branche par défaut.
 2. Si les deux branches ont changé les mêmes fichiers, **Régler les conflits** : gardez un côté ou écrivez le texte. C'est enregistré en un commit.
 3. Si les dernières vérifications de la branche ont échoué, ou si une migration ne s'applique pas, un bloc ambre le dit et le bouton devient **Fusionner quand même** : c'est un avertissement, la fusion reste à vous.
+   Si les deux branches sont justes seules mais se contredisent une fois fusionnées (une extension qui en a besoin d'une que l'autre branche a retirée), un autre bloc ambre le dit, avec deux boutons : **Remettre** l'extension retirée, ou **Retirer aussi …**, qui amène d'abord la branche cible dans la vôtre, puis écrit le retrait. Les deux écrivent des brouillons sur votre branche : relisez-les dans l'éditeur et commitez-les. Si les deux branches ont changé les mêmes lignes, rien n'est écrit et vous réglez d'abord les conflits.
 4. Fusionnez. Pour la branche protégée d'un environnement, tapez le nom de l'environnement.
 
 ![La fenêtre de fusion, qui prévient pour une migration](../images/fr/commit-merge.webp)

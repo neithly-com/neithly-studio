@@ -43,7 +43,7 @@ La documentation de votre projet, c'est son `README.md` et les fichiers Markdown
 
 ## Paquets
 
-L'onglet **Paquets** de l'explorateur liste ce qu'installent chaque application, chaque paquet partagé et la racine du projet, et cherche sur npm. Cliquez sur un paquet pour le lire là où se trouve le code : son lisez-moi, ses versions, ses dépendances et ce qu'il faut surveiller (une licence qui demande de partager le code qui l'utilise, une version très récente ou dépréciée, un nom proche d'un paquet populaire).
+L'onglet **Paquets** de l'explorateur liste ce qu'installent chaque application, chaque paquet partagé et la racine du projet, et cherche sur npm. Cliquez sur un paquet pour le lire là où se trouve le code : son lisez-moi, ses versions, ses dépendances et ce qu'il faut surveiller (une licence qui demande de partager le code qui l'utilise, une version très récente ou dépréciée, un nom proche d'un paquet populaire). Le Lisez-moi s'affiche comme sur npm, avec ses badges et ses logos ; les images viennent de leur propre site et se chargent sans lui dire quelle page les demande.
 
 Son onglet **Versions** est une liste groupée par version majeure, avec une recherche et une case pour voir les préversions. Chaque ligne dit sa date et l'ampleur du saut, et marque la version installée. La ligne d'une version propose **Passer à** elle, ou **Revenir à** elle si elle est plus ancienne (après une question) ; comme les boutons du bas, elle n'ajoute qu'un brouillon à vos **Changements**.
 

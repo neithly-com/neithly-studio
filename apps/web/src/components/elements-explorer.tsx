@@ -7,7 +7,7 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ElementIndex } from "#src/api/generated/api.schemas";
@@ -95,6 +95,19 @@ export function ElementsExplorer({
   const index = useIndexWithDrafts(projectId, branch);
   const elements = index.data?.elements;
   const foldedKinds = usePreference((preferences) => preferences.elementsFolded[projectId]) ?? NONE;
+  // Opening a file opens its group, so the viewer sees where they are. Only then: pressing the
+  // title of that group folds it, as any other (it did nothing while a file of it was open).
+  const kindOfSelected = elements?.find((element) => element.path === selected)?.kind;
+  useEffect(() => {
+    if (kindOfSelected !== undefined && foldedKinds.includes(kindOfSelected)) {
+      setElementsFolded(
+        projectId,
+        foldedKinds.filter((other) => other !== kindOfSelected),
+      );
+    }
+    // Only when the open file or its kind changes, never when the viewer folds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, kindOfSelected, projectId]);
   const size = useDrawerWidth("elements-height");
   const height = size.width ?? HEIGHT_DEFAULT;
   const body = useRef<HTMLDivElement>(null);
@@ -177,10 +190,7 @@ export function ElementsExplorer({
               .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
             const rows = rowsOf(ofKind);
             const Icon = KIND_ICONS[kind];
-            // The group of the file open stays open, whatever was folded: folding it would hide
-            // where the viewer is.
-            const folded =
-              foldedKinds.includes(kind) && !ofKind.some((element) => element.path === selected);
+            const folded = foldedKinds.includes(kind);
             return (
               rows.length > 0 && (
                 <section key={kind} aria-label={t(`elements.kinds.${kind}`)}>
@@ -216,7 +226,6 @@ export function ElementsExplorer({
                       <ElementRow
                         key={`${row.element.path}:${row.element.at.from}`}
                         row={row}
-                        icon={Icon}
                         selected={selected}
                         onOpen={onOpen}
                       />
@@ -236,12 +245,10 @@ const VERSION_CHIP = "shrink-0 rounded-md border px-1.5 font-mono text-xs text-m
 
 function ElementRow({
   row,
-  icon: Icon,
   selected,
   onOpen,
 }: {
   row: Row;
-  icon: LucideIcon;
   selected: string | undefined;
   onOpen: (path: string) => void;
 }) {
@@ -251,7 +258,9 @@ function ElementRow({
   // The version being edited stays in view, whatever the toggle says.
   const shown = open || older.some((other) => other.path === selected);
   const tag = extensionOfPath(element.path);
-  const versionRow = (item: Element, indented: boolean) => (
+  // The names line up with the title of their group, after its icon (pl-7); a row with the
+  // toggle of its versions has it in that space, an older version sits further in.
+  const versionRow = (item: Element, place: "plain" | "toggled" | "older") => (
     <CutText
       as="button"
       title={item.path}
@@ -259,11 +268,12 @@ function ElementRow({
       aria-current={item.path === selected || undefined}
       onClick={() => onOpen(item.path)}
       className={cn(
-        "flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent",
-        indented ? "ml-5 w-[calc(100%-1.25rem)]" : "min-w-0 flex-1",
+        "flex items-center gap-2 rounded-md py-1 pr-2 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent",
+        place === "older" ? "ml-9 w-[calc(100%-2.25rem)] pl-0" : "min-w-0 flex-1",
+        place === "plain" && "pl-7",
+        place === "toggled" && "pl-0",
       )}
     >
-      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{nameOf(item)}</span>
       {item.kind === "workflow" && older.length > 0 && (
         <span
@@ -283,7 +293,7 @@ function ElementRow({
   return (
     <li>
       {older.length === 0 ? (
-        <div className="flex">{versionRow(element, false)}</div>
+        <div className="flex">{versionRow(element, "plain")}</div>
       ) : (
         <div className="flex items-center">
           <button
@@ -293,20 +303,20 @@ function ElementRow({
               name: nameOf(element),
             })}
             onClick={() => setOpen(!shown)}
-            className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
+            className="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
           >
             <ChevronRight
               aria-hidden
               className={cn("size-3.5 transition-transform duration-fast", shown && "rotate-90")}
             />
           </button>
-          {versionRow(element, false)}
+          {versionRow(element, "toggled")}
         </div>
       )}
       {shown && older.length > 0 && (
         <ul>
           {older.map((item) => (
-            <li key={`${item.path}:${item.at.from}`}>{versionRow(item, true)}</li>
+            <li key={`${item.path}:${item.at.from}`}>{versionRow(item, "older")}</li>
           ))}
         </ul>
       )}

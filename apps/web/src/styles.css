@@ -675,3 +675,39 @@ input::-webkit-calendar-picker-indicator:hover {
     @apply font-heading text-xl font-semibold;
   }
 }
+
+/* The colours of the code in a readme (components/readme.tsx), from the colours of the tool. */
+.readme .hljs-comment,
+.readme .hljs-quote {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.readme .hljs-keyword,
+.readme .hljs-selector-tag,
+.readme .hljs-literal,
+.readme .hljs-doctag {
+  color: var(--primary);
+}
+.readme .hljs-string,
+.readme .hljs-regexp,
+.readme .hljs-addition,
+.readme .hljs-attribute {
+  color: oklch(0.62 0.13 150);
+}
+.readme .hljs-number,
+.readme .hljs-built_in,
+.readme .hljs-type,
+.readme .hljs-symbol,
+.readme .hljs-bullet {
+  color: oklch(0.65 0.14 60);
+}
+.readme .hljs-title,
+.readme .hljs-section,
+.readme .hljs-name,
+.readme .hljs-selector-id,
+.readme .hljs-selector-class {
+  color: oklch(0.62 0.12 250);
+}
+.readme .hljs-deletion {
+  color: oklch(0.6 0.2 25);
+}

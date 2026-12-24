@@ -1,0 +1,227 @@
+import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useSimulateExtension } from "#src/api/generated/api";
+import { Consequence } from "#src/components/confirmation";
+import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
+import { Button } from "#src/components/ui/button";
+import { Input } from "#src/components/ui/input";
+import { Select } from "#src/components/ui/select";
+import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { readAt } from "#src/lib/extension-screens";
+
+type Source = NonNullable<Extract<ExtensionScreenComponent, { type: "simulate" }>["profiles"]>;
+type Answer = "yes" | "no" | "depends";
+const ACTIONS = ["read", "create", "update", "delete"] as const;
+
+/** The elements of a list of a document, possibly another extension's (only if it shares it). */
+function useChoices(where: Where, source: Source | undefined) {
+  const from = { ...where, extension: source?.extension ?? where.extension };
+  const shared =
+    source?.extension === undefined ||
+    source.extension === where.extension ||
+    where.documents
+      .find((one) => one.extension === source.extension)
+      ?.declarations.some((one) => one.file === source.document && one.shared);
+  const read = useQuery({
+    ...documentQuery(from, source?.document ?? ""),
+    enabled: source !== undefined && shared === true,
+  });
+  const found = source && shared ? readAt(read.data?.value, source.path) : undefined;
+  return (Array.isArray(found) ? found : []).flatMap((element) => {
+    const value = source ? readAt(element, source.key) : undefined;
+    const label = source ? readAt(element, source.title) : undefined;
+    return typeof value === "string" && typeof label === "string" ? [{ value, label }] : [];
+  });
+}
+
+function Verdict({ answer, label }: { answer: Answer; label: string }) {
+  const { t } = useTranslation("screens");
+  return (
+    <span
+      aria-label={label}
+      className={
+        answer === "no"
+          ? "text-muted-foreground"
+          : answer === "depends"
+            ? "text-status-waiting"
+            : ""
+      }
+    >
+      {t(`simulate.verdict.${answer}`)}
+    </span>
+  );
+}
+
+/**
+ * What a role and some profiles could do on Dev, counted there by the code of the extension
+ * (ADR 0090): numbers only. It says which rules were counted, and gives up when Dev takes too long.
+ */
+export function SimulateView({
+  component,
+  where,
+}: {
+  component: Extract<ExtensionScreenComponent, { type: "simulate" }>;
+  where: Where;
+}) {
+  const { t, i18n } = useTranslation("screens");
+  const roles = useChoices(where, component.roles);
+  const profiles = useChoices(where, component.profiles);
+  const [role, setRole] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [person, setPerson] = useState("");
+  const simulate = useSimulateExtension();
+  const chosen = role || roles[0]?.value || "";
+  const result = simulate.data;
+  return (
+    <section
+      aria-label={sayIn(i18n.language, component.title, where.messages)}
+      className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]"
+    >
+      <div className="flex flex-col gap-3 rounded-md border p-4">
+        <h3 className="text-sm font-semibold">{t("simulate.who")}</h3>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {t("simulate.role")}
+          <Select value={chosen} onChange={(event) => setRole(event.target.value)}>
+            {roles.map((one) => (
+              <option key={one.value} value={one.value}>
+                {one.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        {profiles.length > 0 && (
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {t("simulate.profiles")}
+            <div
+              role="group"
+              aria-label={t("simulate.profiles")}
+              className="flex flex-wrap gap-1.5"
+            >
+              {profiles.map((one) => (
+                <ToggleChip
+                  key={one.value}
+                  pressed={picked.includes(one.value)}
+                  onPressedChange={(on) =>
+                    setPicked(on ? [...picked, one.value] : picked.filter((x) => x !== one.value))
+                  }
+                >
+                  {one.label}
+                </ToggleChip>
+              ))}
+            </div>
+          </div>
+        )}
+        {component.person && (
+          <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {t("simulate.person")}
+            <Input value={person} onChange={(e) => setPerson(e.target.value)} />
+          </label>
+        )}
+        <Button
+          disabled={chosen === "" || simulate.isPending}
+          onClick={() =>
+            simulate.mutate({
+              projectId: where.projectId,
+              data: {
+                branch: where.branch,
+                extension: where.extension,
+                role: chosen,
+                profiles: picked,
+                ...(person.trim() === "" ? {} : { person: person.trim() }),
+              },
+            })
+          }
+        >
+          {t("simulate.run")}
+        </Button>
+        <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+          <strong className="font-semibold text-foreground">{t("simulate.devData")}</strong>{" "}
+          {t("simulate.readOnly")}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-3">
+        {simulate.isError && (
+          <p role="alert" className="text-sm text-status-failed">
+            {t("simulate.failed")}
+          </p>
+        )}
+        {!result && !simulate.isError && (
+          <p className="rounded-md border p-4 text-sm text-muted-foreground">
+            {t("simulate.empty")}
+          </p>
+        )}
+        {result && (
+          <>
+            {result.tooLong ? (
+              <Consequence tone="warning">{t("simulate.tooLong")}</Consequence>
+            ) : (
+              <div className="overflow-x-auto rounded-md border">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-normal">{t("simulate.table")}</th>
+                      {ACTIONS.map((action) => (
+                        <th key={action} className="px-3 py-2 font-normal">
+                          {t(`simulate.actions.${action}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.rows.map((row) => (
+                      <tr key={row.table} className="border-t">
+                        <td className="px-3 py-2 font-mono">{row.table}</td>
+                        {ACTIONS.map((action) => (
+                          <td key={action} className="px-3 py-2">
+                            {action === "read" ? (
+                              <Reading row={row} />
+                            ) : (
+                              <Verdict
+                                answer={row.actions[action]}
+                                label={t(`simulate.answers.${row.actions[action]}`, {
+                                  action: t(`simulate.actions.${action}`),
+                                })}
+                              />
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <Consequence tone={result.draftChanges > 0 ? "warning" : "note"}>
+              {t("simulate.rules")}
+              {result.draftChanges > 0 &&
+                ` ${t("simulate.drafts", { count: result.draftChanges })}`}
+            </Consequence>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** « 12 sur 340 », and the words for a count the person decides or Dev could not finish. */
+function Reading({
+  row,
+}: {
+  row: {
+    count: "exact" | "approximate" | "too-long" | "depends";
+    visible: number | null;
+    total: number | null;
+    actions: { read: Answer };
+  };
+}) {
+  const { t } = useTranslation("screens");
+  if (row.count === "depends") return <span>{t("simulate.dependsOnPerson")}</span>;
+  if (row.count === "too-long") return <span>{t("simulate.rowTooLong")}</span>;
+  const said = t("simulate.visibleOfTotal", { visible: row.visible, total: row.total });
+  return (
+    <span className="whitespace-nowrap">{row.count === "approximate" ? `≈ ${said}` : said}</span>
+  );
+}

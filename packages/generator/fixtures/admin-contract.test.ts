@@ -50,6 +50,7 @@ import {
   adminWorkflowEnabledSchema,
   adminWorkflowsSchema,
 } from "#src/admin/contract";
+import { SimulationRegistry } from "#src/admin/simulation/simulation";
 import { Caller, type CurrentUser, ForUser } from "#src/apps/user.guard";
 import { DB } from "#src/database";
 import { IDENTITY } from "#src/identity";
@@ -399,10 +400,11 @@ describe("the admin API, as the platform reads it", () => {
     const engine = adminEngineSchema.parse((await get("/admin/v1/engine")).body);
     const run = adminRunSchema.parse((await get(`/admin/v1/runs/${runId}`)).body);
 
-    expect(meta.revision).toBe(27);
+    expect(meta.revision).toBe(28);
     // `people` and `test.as` too: someone signs in to the APIs of this project. It is said here, and
     // not by a test of the project: one made before revision 26 takes the people, and lists neither.
-    expect(meta.features).toEqual([...ADMIN_FEATURES]);
+    // `simulate` is listed only by an app where an extension registered a simulator: none here.
+    expect(meta.features).toEqual(ADMIN_FEATURES.filter((feature) => feature !== "simulate"));
     expect(meta.app).toEqual({ id: IDENTITY.id });
     // The project of check-project runs on a branch, or a commit checked out: never a production.
     expect(meta.branch === null || typeof meta.branch === "string").toBe(true);
@@ -564,5 +566,14 @@ describe("the admin API, as the platform reads it", () => {
     );
     expect(cut).toEqual({ slug: "contract-probe", enabled: false });
     await send("put", "/admin/v1/workflows/contract-probe/enabled", { enabled: true }).expect(200);
+  });
+
+  // Last: a simulator stays registered for the rest of the file.
+  it("lists `simulate` once an extension registered a simulator, and not before (revision 28)", async () => {
+    const before = adminMetaSchema.parse((await get("/admin/v1/meta")).body);
+    expect(before.features).not.toContain("simulate");
+    app.get(SimulationRegistry).register("contract-probe", async () => ({ rows: [] }));
+    const after = adminMetaSchema.parse((await get("/admin/v1/meta")).body);
+    expect(after.features).toEqual([...before.features, "simulate"]);
   });
 });

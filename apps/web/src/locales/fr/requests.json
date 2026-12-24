@@ -65,6 +65,26 @@
     "extensions": "La fusion laisse dans {{target}} des extensions qui se contredisent",
     "extensionsConflict": "Les fichiers de lock des extensions sont en conflit",
     "extensionsConflictLine": "Git n'a pas pu réunir les fichiers de lock des deux branches : réglez-les dans l'éditeur, sinon les extensions de {{target}} peuvent se contredire.",
-    "extensionsWhy": "Chaque branche est valide seule, pas ensemble. Avant de fusionner, réglez-le sur {{source}} : remettez l'extension qu'une branche a retirée, ou retirez celle qui en a besoin. Les deux façons de le faire depuis cette fenêtre sont prévues."
+    "extensionsWhy": "Chaque branche est valide seule, pas ensemble. Avant de fusionner, réglez-le sur {{source}} : remettez l'extension qu'une branche a retirée, ou retirez celle qui en a besoin."
+  },
+  "fix": {
+    "lacks": "{{name}} a besoin de {{lacks}}, que {{source}} n'a plus.",
+    "keepTitle": "Garder {{name}}",
+    "keepBody": "La remet en brouillons sur {{source}}. Vous relisez, commitez, puis fusionnez.",
+    "keepAction": "Remettre {{name}}",
+    "removeTitle": "Retirer aussi {{name}}",
+    "removeBody": "Amène d'abord {{target}} dans {{source}}, puis écrit le retrait en brouillons sur {{source}}. {{target}} n'est jamais cassée.",
+    "removeAction": "Retirer aussi {{name}}",
+    "step1": "Amener {{target}} dans {{source}} : un commit de fusion sur {{source}}.",
+    "step2": "Écrire le retrait de {{name}} en brouillons sur {{source}}, à relire dans l'éditeur.",
+    "stopsOnConflict": "Si les deux branches ont changé les mêmes lignes, la première étape s'arrête et rien n'est écrit : vous réglez d'abord les conflits.",
+    "conflicts": "{{target}} et {{source}} ont changé les mêmes lignes. Rien n'est écrit encore : réglez-les, le retrait suit.",
+    "cancel": "Annuler",
+    "bringAndRemove": "Amener {{target}} dans {{source}}, puis retirer",
+    "keptDone": "{{name}} est remise en brouillons sur {{source}}. Relisez-les dans l'éditeur et commitez-les, puis fusionnez.",
+    "removedDone": "Le retrait de {{name}} est écrit en brouillons sur {{source}}. Relisez-le dans l'éditeur et commitez-le, puis fusionnez.",
+    "keepNeedsChoice": "Remettre {{name}} demande un choix : ajoutez-la depuis la page des extensions.",
+    "failed": "L'écriture a échoué : rien n'a été changé.",
+    "failedAfterMerge": "{{target}} est déjà amenée dans {{source}} (un commit de fusion), mais le retrait n'a pas pu être écrit. Réessayez le retrait."
   }
 }

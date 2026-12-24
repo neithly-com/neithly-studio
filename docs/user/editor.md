@@ -43,7 +43,7 @@ The documentation of your project is its `README.md` and the Markdown files of `
 
 ## Packages
 
-The **Packages** tab of the explorer lists what each application, shared package and the project root install, and searches npm. Click a package to read it where the code is: its readme, its versions, its dependencies and what to watch for (a licence that asks the code using it to be shared, a very recent or deprecated release, a name close to a popular one).
+The **Packages** tab of the explorer lists what each application, shared package and the project root install, and searches npm. Click a package to read it where the code is: its readme, its versions, its dependencies and what to watch for (a licence that asks the code using it to be shared, a very recent or deprecated release, a name close to a popular one). The readme is drawn as npm draws it, with its badges and logos; images come from their own site and are loaded without telling it which page asks.
 
 Its **Versions** tab is a list grouped by major version, with a search and a box to show the pre-releases. Each row says its date and how big a jump it is, and marks the installed one. The row of a version offers **Switch to** it, or **Go back to** it when it is older (after a question); like the buttons at the bottom, it only adds a draft to your **Changes**.
 

@@ -1,4 +1,4 @@
-import type { INestApplication } from "@nestjs/common";
+import { Global, type INestApplication, Module } from "@nestjs/common";
 import { authUsersTable, type Db } from "@repo/db";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,5 +94,79 @@ describe("the access of a person through the admin API (revision 26)", () => {
       .expect(401);
 
     expect(await personOf("lea")).toMatchObject({ role: null });
+  });
+});
+
+describe("with the Permissions core, the roles are its own (ADR 0092)", () => {
+  /** What the core holds: a role by person, and the roles that exist. */
+  const held = new Map<string, string>();
+  const exist = ["Manager", "User"];
+
+  @Global()
+  @Module({
+    providers: [
+      {
+        provide: Symbol.for("nocode.extension-users"),
+        useValue: {
+          signedInOf: async () => null,
+          checkPeople: () => {},
+          roleOf: async (userId: string) => held.get(userId) ?? "User",
+          setRoleOf: async (userId: string, role: string | null) => {
+            if (role !== null && !exist.includes(role)) throw new Error(`No role ${role}`);
+            if (role === null) held.delete(userId);
+            else held.set(userId, role);
+            return true;
+          },
+        },
+      },
+    ],
+    exports: [Symbol.for("nocode.extension-users")],
+  })
+  class CoreModule {}
+
+  let withCore: INestApplication;
+  beforeAll(async () => {
+    withCore = await startApp({
+      env: { ADMIN_API_KEY: ADMIN_TEST_KEY, ADMIN_DATA_WRITES: "off" },
+      imports: [CoreModule],
+    });
+  });
+  beforeEach(() => held.clear());
+  afterAll(() => withCore.close());
+
+  it("gives the role to the core and leaves the column alone", async () => {
+    const { body } = await asAdmin(withCore, "patch", PATH)
+      .send({ id: id("lea"), role: "Manager" })
+      .expect(200);
+    expect(body).toEqual({ id: id("lea"), role: "Manager", blocked: false });
+    expect(held.get(id("lea"))).toBe("Manager");
+    expect(await personOf("lea")).toMatchObject({ role: null });
+  });
+
+  it("answers the role of the core when only blocked changes", async () => {
+    held.set(id("lea"), "Manager");
+    const { body } = await asAdmin(withCore, "patch", PATH)
+      .send({ id: id("lea"), blocked: true })
+      .expect(200);
+    expect(body).toEqual({ id: id("lea"), role: "Manager", blocked: true });
+  });
+
+  it("refuses a role the core does not have, with its sentence, and 404 for no one", async () => {
+    const refused = await asAdmin(withCore, "patch", PATH)
+      .send({ id: id("lea"), role: "Nope" })
+      .expect(400);
+    expect(refused.body.message).toBe("No role Nope");
+    await asAdmin(withCore, "patch", PATH)
+      .send({ id: id("nobody"), role: "Manager" })
+      .expect(404);
+    expect(held.size).toBe(0);
+  });
+
+  it("takes the role away with null: the person has the default role again", async () => {
+    held.set(id("lea"), "Manager");
+    const { body } = await asAdmin(withCore, "patch", PATH)
+      .send({ id: id("lea"), role: null })
+      .expect(200);
+    expect(body.role).toBe("User");
   });
 });
