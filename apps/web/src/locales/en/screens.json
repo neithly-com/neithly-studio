@@ -82,5 +82,9 @@
       "no": "no",
       "depends": "depends"
     }
+  },
+  "picker": {
+    "placeholder": "Choose…",
+    "failed": "The list could not be read."
   }
 }

@@ -213,6 +213,18 @@ registry, a copy of that version or a matching file, it answers 404 and writes n
 
 - A `tree` with `views: true` offers a switch between the tree and a flat list of the same cards.
 
+## Choosing a row (`picker`)
+
+`{ "type": "picker", "name", "label", "placeholder"?, "rows": { "table", "label", "value"? } }` is a
+search among the rows of a table of the app (a person among its users), read on Dev as the database
+pages read them: the same right, and a column that is secret or private can neither name the rows
+nor be searched (the tool refuses it, as `private_column`). What is chosen (the `value` column,
+`id` by default) is written in **no document**: a person looked at is not a setting. It is kept in
+the address of the page, `?<name>=<value>`, and read by the components that name the picker:
+`simulate` takes its person from it with `"personFrom": "<name>"`. The rows come as the database
+route gives them, so the tool does not cut the columns to the two used: that is the same data a
+person who may open the table already reads.
+
 ## Simulation (`simulate`)
 
 `{ "type": "simulate", "title", "roles", "profiles"?, "person"? }` declares a screen that asks what

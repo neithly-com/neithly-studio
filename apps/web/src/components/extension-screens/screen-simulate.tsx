@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
 import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
+import { usePicked } from "#src/components/extension-screens/screen-picked";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -71,7 +72,10 @@ export function SimulateView({
   const profiles = useChoices(where, component.profiles);
   const [role, setRole] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [person, setPerson] = useState("");
+  const [typedPerson, setPerson] = useState("");
+  // The person is the one the screen's picker holds, else the one typed here.
+  const [pickedPerson] = usePicked(component.personFrom);
+  const person = component.personFrom ? pickedPerson : typedPerson;
   const simulate = useSimulateExtension();
   const chosen = role || roles[0]?.value || "";
   const result = simulate.data;
@@ -114,7 +118,7 @@ export function SimulateView({
             </div>
           </div>
         )}
-        {component.person && (
+        {component.person && !component.personFrom && (
           <label className="flex flex-col gap-1 text-sm text-muted-foreground">
             {t("simulate.person")}
             <Input value={person} onChange={(e) => setPerson(e.target.value)} />

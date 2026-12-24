@@ -84,5 +84,9 @@
       "no": "non",
       "depends": "dépend"
     }
+  },
+  "picker": {
+    "placeholder": "Choisir…",
+    "failed": "La liste n'a pas pu être lue."
   }
 }

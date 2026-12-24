@@ -140,3 +140,16 @@ flowchart LR
     Y3 -->|"documents as drafts of the branch, never a commit"| Y1
   end
 ```
+
+## Choosing a row, and the scenarios
+
+Two choices made on 24 Dec 2026, with the coordinator for the owner:
+
+- A `picker` gives a screen a row of a table of the app (a person). Its value lives in the address
+  of the page, never in a document, so a look at a person leaves no draft on the branch; the console
+  reads the rows on Dev with the right of the database pages, and a secret or private column can
+  neither label nor search. Rejected: a `select` field that writes the person into a draft.
+- Scenarios of a simulation will be one `scenarios.json` per extension, in its `data/` folder, with a
+  stable order and an id per scenario so that a diff stays readable; it holds the id of a person,
+  never a name or an e-mail, and says when that person no longer exists. Rejected: one file per
+  scenario. Not built yet (issue #1631).
