@@ -35,6 +35,7 @@
   },
   "tree": {
     "people_one": "{{count}} personne sur Dev",
+    "people_many": "{{count}} personnes sur Dev",
     "people_other": "{{count}} personnes sur Dev",
     "menu": "Menu de {{name}}",
     "rename": "Renommer",
