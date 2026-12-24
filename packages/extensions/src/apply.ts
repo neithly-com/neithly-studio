@@ -853,7 +853,10 @@ export function planRemove({
   // from before may not have). A file that cannot be read stops the removal: closing is not possible.
   if (locked.id === SCOPE_ID) {
     const rules = changes.get(PERMISSIONS_FILE);
-    if (rules === undefined && lock.extensions[PERMISSIONS_ID.replace("/", "--")] !== undefined) {
+    // Only where Permissions ships the file: a project whose lock has it without the file is told by
+    // its own check, and an install that wrote no rules has none to mark.
+    const core = lock.extensions[PERMISSIONS_ID.replace("/", "--")];
+    if (rules === undefined && core?.files.includes("data/permissions.json")) {
       problems.push(
         `${PERMISSIONS_FILE} is not there to read: removing Scope would open the rights it limited`,
       );
