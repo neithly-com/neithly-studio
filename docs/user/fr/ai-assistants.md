@@ -126,7 +126,11 @@ environnement protégé. `call_route` et `send_event` agissent pour de bon sur l
 
 `create_table` accepte aussi `unique` sur une colonne et des `indexes` sur plusieurs ; `edit_table`
 ajoute une colonne, une unicité ou un index à une table qui existe, et `create_workflows` crée
-plusieurs workflows en un appel.
+plusieurs workflows en un appel. `edit_route` modifie un contrôleur comme l'organigramme d'une route :
+il ajoute une route (qui liste, lit, ajoute, modifie ou supprime une ligne d'une table, les cinq d'une
+table, ou une route vide), la documente pour Swagger, lui ajoute un bloc ou la retire. Une route simple
+répond avec son propre code ; utilisez un workflow pour plusieurs étapes, une pause, des nouvelles
+tentatives ou un historique des runs.
 
 `write_file` ne vérifie les types que sur demande : avec `check: true`, il lance les vérifications de
 la branche avec ses brouillons et rend leur sortie. Il signale aussi un workflow qui lit l'heure ou

@@ -123,7 +123,10 @@ key, and the test mode runs on Dev alone, never on Staging, Production or a prot
 
 `create_table` also takes `unique` on a column and `indexes` over several; `edit_table` adds a
 column, a uniqueness or an index to a table that exists, and `create_workflows` creates several
-workflows in one call.
+workflows in one call. `edit_route` changes a controller as the organigram of a route does: it adds a
+route (one that lists, reads, adds, changes or deletes a row of a table, the five of a table, or an
+empty one), documents it for Swagger, adds a block to it or removes it. A simple route answers with its
+own code; use a workflow for several steps, a pause, retries or a history of runs.
 
 `write_file` does not check types unless asked: with `check: true` it runs the checks of the branch
 with its drafts and gives their output. It also reports a workflow that reads the clock or draws a

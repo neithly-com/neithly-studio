@@ -14,6 +14,7 @@ import {
   createTable,
   createWorkflow,
   decoratorPathOf,
+  type ControllerEdit,
   editWorkflow,
   ENGINE_REGISTRY_PATH,
   guardPathOf,
@@ -782,4 +783,168 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       return save(project, name, [file], new Map([[found.path, shown]]));
     },
   );
+  define(
+    "edit_route",
+    'Changes the routes of a controller, as the organigram of a route does in the console: add a route (`new-route`: one that does one thing to a table with `does` list|read|insert|update|delete, the five with `crud`, or an empty one), document it for Swagger (`document` a summary and a description, `document-input` a query or a path parameter, `document-response` a status), add a block to its method (`add-block` first or last: a `list`, `read`, `insert`, `update` or `delete` of a table, written as a developer would), or remove it. `table` is the name the code gives it (`ordersTable`). A simple route answers with its own code: use a workflow instead for several steps, a pause, a retry or the history of runs. All the changes or none. Example: {projectId, branch, path: "apps/api/src/orders/orders.controller.ts", changes: [{kind: "new-route", method: "GET", path: "orders", table: "ordersTable", does: "list", summary: "List the orders"}, {kind: "document-response", route: "GET /orders", status: 404, description: "No order"}]}.',
+    {
+      projectId,
+      branch,
+      path: z
+        .string()
+        .min(1)
+        .max(500)
+        .describe("The controller file: apps/api/src/orders/orders.controller.ts"),
+      changes: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({
+              kind: z.literal("new-route"),
+              method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+              path: z.string().min(1).max(200),
+              table: z.string().max(100).optional(),
+              does: z.enum(["list", "read", "insert", "update", "delete"]).optional(),
+              crud: z.boolean().optional(),
+              summary: z.string().max(200).optional(),
+            }),
+            z.object({
+              kind: z.literal("document"),
+              route: z.string().describe("The route as the index names it: GET /orders/:id"),
+              summary: z.string().max(200).optional(),
+              description: z.string().max(2000).optional(),
+            }),
+            z.object({
+              kind: z.literal("document-input"),
+              route: z.string(),
+              name: z.string().max(100),
+              in: z.enum(["query", "path"]),
+              description: z.string().max(500).optional(),
+              remove: z.boolean().optional(),
+            }),
+            z.object({
+              kind: z.literal("document-response"),
+              route: z.string(),
+              status: z.number().int().min(100).max(599),
+              description: z.string().max(500).optional(),
+              remove: z.boolean().optional(),
+            }),
+            z.object({
+              kind: z.literal("add-block"),
+              route: z.string(),
+              place: z.enum(["first", "last"]),
+              block: z.object({
+                does: z.enum(["list", "read", "insert", "update", "delete"]),
+                table: z.string().max(100),
+                orderBy: z.string().max(100).optional(),
+              }),
+            }),
+            z.object({ kind: z.literal("remove-route"), route: z.string() }),
+          ]),
+        )
+        .min(1)
+        .max(50),
+    },
+    async ({
+      projectId: project,
+      branch: name,
+      path,
+      changes,
+    }: {
+      projectId: string;
+      branch: string;
+      path: string;
+      changes: RouteChange[];
+    }) => {
+      const shown = await readShown(api, project, name, path);
+      if (!shown || !path.endsWith(".controller.ts")) {
+        throw new ApiError(`${path} is not a controller file (*.controller.ts) the tool can read`);
+      }
+      let text = shown.text;
+      for (const change of changes) {
+        const result = editWorkflow(path, text, routeEdit(change));
+        if ("refused" in result) throw new ApiError(result.refused);
+        text = applyChanges(text, result.changes);
+      }
+      return save(project, name, [{ path, text, added: false }], new Map([[path, shown]]));
+    },
+  );
+}
+
+type RouteChange =
+  | {
+      kind: "new-route";
+      method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+      path: string;
+      table?: string;
+      does?: "list" | "read" | "insert" | "update" | "delete";
+      crud?: boolean;
+      summary?: string;
+    }
+  | { kind: "document"; route: string; summary?: string; description?: string }
+  | {
+      kind: "document-input";
+      route: string;
+      name: string;
+      in: "query" | "path";
+      description?: string;
+      remove?: boolean;
+    }
+  | {
+      kind: "document-response";
+      route: string;
+      status: number;
+      description?: string;
+      remove?: boolean;
+    }
+  | {
+      kind: "add-block";
+      route: string;
+      place: "first" | "last";
+      block: {
+        does: "list" | "read" | "insert" | "update" | "delete";
+        table: string;
+        orderBy?: string;
+      };
+    }
+  | { kind: "remove-route"; route: string };
+
+/** The edit of the editor that a change of `edit_route` is. */
+function routeEdit(change: RouteChange): ControllerEdit {
+  switch (change.kind) {
+    case "new-route": {
+      const { kind: _kind, ...rest } = change;
+      return { kind: "route-new", ...rest };
+    }
+    case "document":
+      return {
+        kind: "route-doc",
+        route: change.route,
+        summary: change.summary,
+        description: change.description,
+      };
+    case "document-input":
+      return {
+        kind: "route-doc-item",
+        route: change.route,
+        input: { name: change.name, in: change.in },
+        ...(change.description === undefined ? {} : { description: change.description }),
+        ...(change.remove ? { remove: true as const } : {}),
+      };
+    case "document-response":
+      return {
+        kind: "route-doc-item",
+        route: change.route,
+        response: change.status,
+        ...(change.description === undefined ? {} : { description: change.description }),
+        ...(change.remove ? { remove: true as const } : {}),
+      };
+    case "add-block":
+      return {
+        kind: "route-block-add",
+        route: change.route,
+        place: change.place,
+        block: change.block,
+      };
+    case "remove-route":
+      return { kind: "route-remove", route: change.route };
+  }
 }
