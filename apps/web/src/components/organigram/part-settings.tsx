@@ -874,7 +874,7 @@ function SwitchCases({
   const { t } = useTranslation("parts");
   const [error, setError] = useState<string>();
   // The cases are named by their place: not touched again before the code is read with the last edit.
-  const { waiting, send } = useReadAfterEdit(node.cases, onEdit);
+  const { waiting, moving, send } = useReadAfterEdit(node.cases, onEdit);
   return (
     <ParameterGroup group="cases" title={t("groups.cases")}>
       <ul className="flex flex-col gap-3">
@@ -891,7 +891,7 @@ function SwitchCases({
                   }
                   value={label}
                   mono
-                  disabled={disabled || waiting}
+                  disabled={disabled || moving}
                   onCommit={(text) =>
                     send({ kind: "case-label", ...part, case: index, label: at, text })
                   }

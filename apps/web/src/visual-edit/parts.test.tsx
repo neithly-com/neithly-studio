@@ -219,13 +219,24 @@ describe("adding, removing and renaming parts", () => {
     await expect.element(drawer.getByRole("textbox", { name: "Ajouter un cas" })).toHaveValue("");
 
     await drawer.getByRole("textbox", { name: "Cas 1" }).fill('"shipped"');
+    // A value changed moves no case: its field keeps the focus while the code is read again, it was
+    // disabled for that moment.
+    const renamed = drawer.getByRole("textbox", { name: "Cas 1" }).element();
+    let disabled = false;
+    const seen = new MutationObserver(() => {
+      disabled ||= renamed.matches(":disabled");
+    });
+    seen.observe(renamed, { attributes: true });
+    onTestFinished(() => seen.disconnect());
     await userEvent.keyboard("{Enter}");
     await expect.poll(code, SOON).toContain('case "shipped":');
+    await expect.element(drawer.getByRole("textbox", { name: "Cas 1" })).toHaveValue('"shipped"');
 
     // A twin is refused, and says why.
     await drawer.getByRole("textbox", { name: "Ajouter un cas" }).fill('"shipped"');
     await userEvent.keyboard("{Enter}");
     await expect.element(drawer.getByText(/déjà un cas pour cette valeur/)).toBeVisible();
+    expect(disabled).toBe(false);
     await userEvent.keyboard("{Escape}");
 
     await drawer.getByRole("button", { name: "Retirer le cas 1" }).click();
