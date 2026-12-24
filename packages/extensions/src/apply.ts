@@ -1,3 +1,4 @@
+import { dependantsOf, lockProblems } from "./dependencies";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
@@ -77,6 +78,16 @@ export type InstallInput = {
    * their files on a first install. On an update the file already holds them, and the merge keeps them.
    */
   renames?: Record<string, TableRename>;
+  /**
+   * Why it is installed: asked for, or brought by an extension that needs it (ADR 0091). An update
+   * keeps what the lock says.
+   */
+  reason?: "chosen" | "dependency";
+  /**
+   * Whether the lock as it would be is judged as a whole: what each extension needs is there and
+   * none refuses another. `planInstallSet` turns it off for each step and judges the last.
+   */
+  checkRelations?: boolean;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
@@ -576,7 +587,13 @@ export function planInstall(input: InstallInput): InstallResult {
       ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
       : [],
   );
+  const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
+    ...(reason === "dependency" ? { reason } : {}),
+    ...(extension.provides?.length ? { provides: [...extension.provides] } : {}),
+    ...(extension.requires?.length ? { requires: [...extension.requires] } : {}),
+    ...(extension.conflicts?.length ? { conflicts: [...extension.conflicts] } : {}),
+    ...(extension.integrates?.length ? { integrates: [...extension.integrates] } : {}),
     id: extension.id,
     version: extension.version,
     settings,
@@ -607,6 +624,7 @@ export function planInstall(input: InstallInput): InstallResult {
   };
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
+  if (input.checkRelations !== false) problems.push(...lockProblems(lock));
   saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
@@ -749,6 +767,15 @@ export function planRemove({
   }
   const folder = `packages/${slug}`;
 
+  // What another extension needs of it: they go first, or together (ADR 0091).
+  const needers = dependantsOf(lock, slug);
+  if (needers.length > 0) {
+    problems.push(
+      `${needers.join(", ")} ${needers.length === 1 ? "needs" : "need"} ${slug}: remove ${needers.length === 1 ? "it" : "them"} first, or together`,
+    );
+    return { changes: [], lock, problems, warnings, tables: [] };
+  }
+
   // Its tables, kept unless asked: the declaration first, before the package goes.
   const keep = !deleteTables && locked.tables.length > 0;
   if (keep) {
@@ -820,5 +847,87 @@ export function planRemove({
     problems,
     warnings,
     tables: locked.tables.map((table) => ({ name: table.name, kept: keep })),
+  };
+}
+
+/** A project file as the changes so far leave it: a null change is a file that is gone. */
+function overlay(
+  projectFile: (path: string) => string | undefined,
+  changes: ReadonlyMap<string, string | null>,
+) {
+  return (path: string) =>
+    changes.has(path) ? (changes.get(path) ?? undefined) : projectFile(path);
+}
+
+/**
+ * What installing several extensions together writes (ADR 0091): one plan, one set of changes, all
+ * or nothing. Each is applied over what the one before wrote, dependencies first, and the lock as
+ * the last one leaves it is judged once. The registries and the lock are written from that final
+ * state, so no step leaves a file that names an extension not yet there.
+ */
+export function planInstallSet(
+  inputs: readonly InstallInput[],
+  options: { allowDeclared?: boolean } = {},
+): InstallResult {
+  const done = new Map<string, string | null>();
+  const merges: FileMerge[] = [];
+  const tables: InstallResult["tables"] = [];
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  for (const input of inputs) {
+    const result = planInstall({
+      ...input,
+      projectFile: overlay(input.projectFile, done),
+      checkRelations: false,
+    });
+    problems.push(...result.problems);
+    warnings.push(...result.warnings);
+    if (result.problems.length > 0) break;
+    for (const change of result.changes) done.set(change.path, change.content);
+    merges.push(...result.merges);
+    tables.push(...result.tables);
+    lock = result.lock;
+  }
+  if (problems.length === 0) {
+    problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
+  }
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+  return {
+    changes: [...done].map(([path, content]) => ({ path, content })),
+    lock,
+    problems,
+    warnings,
+    merges,
+    tables,
+  };
+}
+
+/**
+ * What removing several extensions together writes: those that need another first, in the order
+ * `removalSet` gives. A removal that leaves something needing what went is refused.
+ */
+export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
+  const done = new Map<string, string | null>();
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const tables: RemoveResult["tables"] = [];
+  let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  for (const input of inputs) {
+    const result = planRemove({ ...input, projectFile: overlay(input.projectFile, done) });
+    problems.push(...result.problems);
+    warnings.push(...result.warnings);
+    if (result.problems.length > 0) break;
+    for (const change of result.changes) done.set(change.path, change.content);
+    tables.push(...result.tables);
+    lock = result.lock;
+  }
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, tables: [] };
+  return {
+    changes: [...done].map(([path, content]) => ({ path, content })),
+    lock,
+    problems,
+    warnings,
+    tables,
   };
 }

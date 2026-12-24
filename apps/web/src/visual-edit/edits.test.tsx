@@ -123,7 +123,7 @@ describe("a protected branch", () => {
     expect(drawer.getByRole("button", { name: "Ajouter après" }).query()).toBeNull();
     // No « + » in the pile, between its rows or in an empty branch.
     expect(
-      screen.getByRole("button", { name: "Ajouter un nœud", includeHidden: true }).query(),
+      screen.getByRole("button", { name: "Ajouter un bloc", includeHidden: true }).query(),
     ).toBeNull();
     expect(screen.getByRole("button", { name: "Ajouter dans Sinon" }).query()).toBeNull();
     // Nor a name to change from its row.

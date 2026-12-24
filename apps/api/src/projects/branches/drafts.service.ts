@@ -32,6 +32,7 @@ import { DB } from "#src/database";
 import { inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
+import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
@@ -92,6 +93,20 @@ export class DraftsService {
     @Inject(DevService) private readonly dev: DevService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
   ) {}
+
+  /**
+   * A branch as the editor shows it: its head, and a reader of its files, the drafts over the head.
+   * What an extension is written over, so that a draft already there is kept and merged, not lost.
+   */
+  async shown(projectId: string, branch: string): Promise<{ head: string; read: ReadShown }> {
+    await this.repositories.existing(projectId);
+    const { branches } = await this.executor.describeWorkspace(projectId);
+    const head = branches.find((known) => known.name === branch)?.head;
+    if (head === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${branch} with a commit`);
+    }
+    return { head, read: await shownFiles(this.db, this.executor, { projectId, branch, head }) };
+  }
 
   private where(projectId: string, branch: string, path: string) {
     return and(

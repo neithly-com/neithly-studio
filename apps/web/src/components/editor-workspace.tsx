@@ -803,6 +803,7 @@ export function EditorWorkspace({
               at={at}
               onArrived={onArrived}
               onOpen={onOpen}
+              onNewWorkflow={() => setCreating("workflow")}
               onErrors={countErrors}
               installDue={moduleDue}
               silent={path !== undefined && silentFor(path)}

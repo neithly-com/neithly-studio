@@ -1,6 +1,7 @@
 import type { NewTrigger } from "./create-workflow";
 import { editCase } from "./edit-case";
 import { replaceCode, replaceMethod } from "./edit-code";
+import { type ControllerEdit, editController, isControllerEdit } from "./edit-controller";
 import { editDatabase, setColumn } from "./edit-database";
 import { syncDeclared } from "./edit-declared";
 import { setStepDoc } from "./edit-doc";
@@ -152,6 +153,7 @@ export interface PartAt {
 
 /** An edit of a part of a workflow: its settings, its name, its removal, or a new part. */
 export type Edit =
+  | ControllerEdit
   | ({ kind: "attempts"; attempts: number | undefined } & PartAt)
   | ({ kind: "backoff"; backoff: string | undefined } & PartAt)
   /**
@@ -626,6 +628,8 @@ export function editWorkflow(
   edit: Edit,
   elements: readonly KnownElement[] = [],
 ): EditResult {
+  // A route of a controller has its own writer: no workflow in the file.
+  if (isControllerEdit(edit)) return editController(path, text, edit);
   try {
     const writer = new Writer(path, text);
     make(writer, edit);

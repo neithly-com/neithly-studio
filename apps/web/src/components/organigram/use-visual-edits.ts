@@ -3,6 +3,7 @@ import {
   type Edit,
   type EditResult,
   editWorkflow,
+  isControllerEdit,
   ENGINE_INDEX_PATH,
   freeNamed,
   type KnownElement,
@@ -259,6 +260,8 @@ export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
   // its table and its name).
   if (
     "workflow" in edit ||
+    // A route of a controller is named by its method and its path.
+    isControllerEdit(edit) ||
     edit.kind === "field-add" ||
     edit.kind === "column-add" ||
     edit.kind === "column-constraints" ||

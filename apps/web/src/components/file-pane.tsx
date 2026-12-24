@@ -69,6 +69,7 @@ import {
   saveDraft,
   useReadDraft,
   useReadRepositoryFile,
+  getReadApplicationDocumentationUrl,
 } from "#src/api/generated/api";
 import type { DraftsDraftsItem, Project } from "#src/api/generated/api.schemas";
 import { BinaryFile, DownloadFile } from "#src/components/binary-file";
@@ -289,6 +290,7 @@ export function FilePane({
   at,
   onArrived,
   onOpen,
+  onNewWorkflow,
   onErrors,
   installDue = false,
   silent = false,
@@ -316,6 +318,8 @@ export function FilePane({
   onArrived?: (() => void) | undefined;
   /** Opens another file of the branch: the event that starts a workflow, a definition. */
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
+  /** Opens the creation of a workflow, for the route that needs one. */
+  onNewWorkflow?: (() => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
   /** An install is due: a module not found is not counted in the status bar (H1). */
@@ -536,6 +540,22 @@ export function FilePane({
       ),
     [index.data],
   );
+  const allTables = useMemo(
+    () =>
+      (index.data?.elements ?? []).filter(
+        (element): element is IndexedTable => element.kind === "table",
+      ),
+    [index.data],
+  );
+  // The Swagger page of the application of this controller, as Dev serves it.
+  const swaggerUrl = useMemo(() => {
+    const slug = /^apps\/([^/]+)\//.exec(path)?.[1];
+    const application = project.applications.find((each) => each.slug === slug);
+    const dev = project.environments.find((environment) => environment.slug === "dev");
+    return application && dev
+      ? getReadApplicationDocumentationUrl(project.id, dev.id, application.id)
+      : undefined;
+  }, [path, project]);
   const flowView =
     flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
@@ -562,7 +582,7 @@ export function FilePane({
   // The part whose drawer is open, the part being added, and the edits they write (ADR 0019).
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
-  const formed = event !== undefined || tablesHere.length > 0;
+  const formed = event !== undefined || tablesHere.length > 0 || flows.length > 0;
   const edited = useMemo(
     () => outline ?? (elementFile && formed ? { text: elementFile.text, nodes: [] } : undefined),
     [outline, elementFile, formed],
@@ -2250,6 +2270,18 @@ export function FilePane({
               flows={flows}
               view={flowView}
               workflows={allWorkflows}
+              tables={allTables}
+              {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
+              {...(onNewWorkflow && { onNewWorkflow })}
+              swaggerUrl={swaggerUrl}
+              {...(index.drafts && {
+                users: {
+                  project: { id: project.id, slug: project.slug },
+                  branch,
+                  folder: folderOf(path),
+                  drafts: index.drafts,
+                },
+              })}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
             />

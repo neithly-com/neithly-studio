@@ -321,6 +321,7 @@
     "tableOf": "A table is that of a database step.",
     "tableLacks": "The table {{table}} does not have the column {{column}}: first remove it from the step.",
     "gone": "This step is no longer a database operation: its code has changed since.",
+    "returns": "This step gives its rows with a return that holds the query: change that in the Code view.",
     "operator": "{{operator}} is not a comparison of the editor.",
     "emptyNoValue": "“Is empty” and “is not empty” take no value.",
     "conditionValue": "The condition on {{column}} needs its value.",
@@ -654,5 +655,22 @@
     "item": "{{name}} from its {{key}}",
     "event": "{{name}} from its events",
     "route": "the route {{name}}"
+  },
+  "controller": {
+    "gone": "This route is no longer in the controller: it has changed since.",
+    "noController": "This file has no controller to add a route to.",
+    "docInCode": "The documentation of this route holds more than a summary and a description: change it in the Code view.",
+    "bodyNotEmpty": "This route already does something: change what it answers in the Code view.",
+    "notIdentifier": "{{name}} is not a name of the code.",
+    "taken": "The controller already has the route {{route}}.",
+    "badPath": "A path is made of letters, digits, dashes, slashes and :parameters.",
+    "noDb": "This controller already has a constructor whose parameters the editor does not read: add the database there in the Code view.",
+    "noWorkflows": "This controller does not hold the workflows: add them in the Code view.",
+    "needs": "This route needs {{what}} for that block: add it in the Code view.",
+    "blockGone": "This block is no longer in the route, or it is inside another one: change it in the Code view.",
+    "blockKept": "The rest of the route reads {{name}}: change this block in the Code view.",
+    "badStatus": "The status of an answer is a number from 200 to 299.",
+    "methodIs": "A route that does “{{does}}” answers to {{method}}.",
+    "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."
   }
 }
