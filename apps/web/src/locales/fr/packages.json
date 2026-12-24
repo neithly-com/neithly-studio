@@ -119,7 +119,7 @@
   "popular": {
     "heading": "Populaires sur npm",
     "note": "Dans l'ordre de popularité de npm pour {{frameworks}} : chercher pour trouver autre chose. Téléchargements de la dernière semaine.",
-    "downloads": "{{count}} / sem.",
+    "downloads": "{{amount}} / sem.",
     "failed": "npm n'a pas pu être interrogé : réessayez dans un instant.",
     "names": {
       "nestjs": "NestJS",

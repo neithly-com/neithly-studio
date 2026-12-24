@@ -61,7 +61,7 @@ function PopularRow({
             {hit.weeklyDownloads !== null && (
               <span className="whitespace-nowrap">
                 {hit.description ? " · " : ""}
-                {t("popular.downloads", { count: compact(hit.weeklyDownloads, i18n.language) })}
+                {t("popular.downloads", { amount: compact(hit.weeklyDownloads, i18n.language) })}
               </span>
             )}
           </span>
