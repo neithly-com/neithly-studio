@@ -330,11 +330,11 @@ export function resolveInstall(input: ResolveInput): Resolution {
     );
     if (!release) {
       node.dead = true;
-      const wanted = [...asked, ...node.needs];
+      const wanted = [...asked, ...[...node.needs].map((capability) => `gives ${capability}`)];
       problems.push(
         installed
-          ? `${nameOf(node.key)} ${installed.version} is in the project, and ${wanted.join(", ")} is asked: no release this tool takes goes that way, and it never goes back to an older one`
-          : `No release of ${node.id} that this version of the tool takes is ${wanted.length > 0 ? wanted.join(", ") : "listed"}`,
+          ? `${nameOf(node.key)} ${installed.version} is in the project, and ${wanted.join(" and ")} is asked: no release this tool takes goes that way, and it never goes back to an older one`
+          : `No release of ${node.id} that this version of the tool takes is ${wanted.length > 0 ? wanted.join(" and ") : "listed"}`,
       );
       return;
     }

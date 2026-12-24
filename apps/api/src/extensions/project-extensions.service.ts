@@ -187,14 +187,6 @@ export class ProjectExtensionsService {
     if (!result) {
       // The person has to choose, or something stands in the way, or a release has to be imported:
       // no file is known yet.
-      const warnings = [
-        ...resolution.warnings,
-        ...(work.pending.length > 0
-          ? [
-              `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
-            ]
-          : []),
-      ];
       return {
         plan: key,
         settings,
@@ -212,8 +204,15 @@ export class ProjectExtensionsService {
         dependencies: [],
         ...shared,
         problems: resolution.problems,
-        said: saidOf([...resolution.problems, ...warnings]),
-        warnings,
+        said: saidOf(resolution.problems),
+        warnings: [
+          ...resolution.warnings,
+          ...(work.pending.length > 0
+            ? [
+                `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
+              ]
+            : []),
+        ],
       };
     }
     const before = new Set(
@@ -256,7 +255,7 @@ export class ProjectExtensionsService {
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
-      said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
+      said: saidOf([...result.problems, ...result.warnings]),
     };
   }
 
@@ -378,7 +377,6 @@ export class ProjectExtensionsService {
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
-    const warnings = [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))];
     return {
       neededBy,
       removes,
@@ -389,8 +387,8 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings,
-      said: saidOf([...result.problems, ...warnings]),
+      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
+      said: saidOf(result.problems),
       notices: await Promise.all(
         removes.flatMap((key) => {
           const removal = lock.extensions[key]?.removal;
