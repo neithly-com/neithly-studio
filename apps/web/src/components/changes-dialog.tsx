@@ -585,7 +585,7 @@ export function ChangesDialog({
       onOpenChange={(next) => {
         if (!sending) onOpenChange(next);
       }}
-      className="flex max-h-[min(calc(100dvh-2rem),52rem)] w-[min(calc(100vw-2rem),72rem)] max-w-none flex-col gap-4 p-5"
+      className="flex h-[min(calc(100dvh-2rem),52rem)] w-[min(calc(100vw-2rem),72rem)] max-w-none flex-col gap-4 p-5"
     >
       <div className="flex flex-col gap-1">
         <Dialog.Title className="text-base font-semibold">
