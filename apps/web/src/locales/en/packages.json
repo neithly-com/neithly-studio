@@ -33,14 +33,10 @@
     },
     "downloads": "{{count}} downloads a week",
     "info": {
-      "heading": "Information",
       "version": "Version",
       "published": "Published",
       "license": "Licence",
-      "maintainers": "Maintainers",
-      "links": "Links",
-      "repository": "Repository",
-      "homepage": "Website"
+      "maintainers": "Maintainers"
     },
     "unknown": "unknown",
     "dependenciesHeading": "Dependencies",

@@ -321,6 +321,7 @@ function Info({
   const version = listed?.versions.find((each) => each.version === shown);
   const repository = listed?.repository ?? extension?.source.repository;
   const github = repository !== undefined && GITHUB.test(repository);
+  // `nocode` is the key of a manifest written before the tool was renamed.
   const tool = version?.engines["neithly-studio"] ?? version?.engines.nocode;
   const kind = extension?.type ?? listed?.kind;
   const facts: [string, ReactNode][] = [];
