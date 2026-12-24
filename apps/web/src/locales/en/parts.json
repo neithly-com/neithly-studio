@@ -199,7 +199,8 @@
       "event": "New event…",
       "function": "New function…"
     },
-    "nameGiven": "Name given <part>{{name}}</part> <hint>· to change in its drawer, or with a double-click on its row</hint>"
+    "nameGiven": "Name given <part>{{name}}</part> <hint>· to change in its drawer, or with a double-click on its row</hint>",
+    "noRoute": "A route does not hold this part: it needs a run that lasts."
   },
   "choice": {
     "event": "Event",

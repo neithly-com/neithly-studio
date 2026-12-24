@@ -47,7 +47,6 @@ import {
   Workflow,
 } from "lucide-react";
 import {
-  Activity,
   lazy,
   type ReactNode,
   Suspense,
@@ -99,7 +98,8 @@ import {
   type KnownFunctionStep,
   type KnownWorkflow,
 } from "#src/components/organigram/add-part-menu";
-import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
+import { ChartPane } from "#src/components/organigram/chart-pane";
+import { useConstants } from "#src/components/organigram/constants";
 import {
   completerIn,
   diagnoserIn,
@@ -108,19 +108,16 @@ import {
   valueStart,
 } from "#src/components/organigram/expression-completion";
 import { routesOf } from "#src/components/organigram/http-routes";
-import { MovableParts } from "#src/components/organigram/moving/movable-parts";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
-import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
-import { Organigram } from "#src/components/organigram/organigram";
+import { type OpenFor } from "#src/components/organigram/node-menu";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
 import type {
   KnownApplication,
   KnownTable,
   ValuesContext,
 } from "#src/components/organigram/part-values";
-import { Pile } from "#src/components/organigram/pile";
-import { partHolding, partName, ProblemsContext } from "#src/components/organigram/problem-mark";
+import { partHolding, partName } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
 import { RouteField } from "#src/components/organigram/route-field";
 import { StartField } from "#src/components/organigram/start-field";
@@ -586,9 +583,14 @@ export function FilePane({
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
   const formed = event !== undefined || tablesHere.length > 0 || flows.length > 0;
+  // The route shown: its parts are the ones the drawer and the moves read, as those of a workflow.
+  const [flowAt, setFlowAt] = useState(0);
+  const flow = flowView ? flows[Math.min(flowAt, flows.length - 1)] : undefined;
   const edited = useMemo(
-    () => outline ?? (elementFile && formed ? { text: elementFile.text, nodes: [] } : undefined),
-    [outline, elementFile, formed],
+    () =>
+      outline ??
+      (elementFile && formed ? { text: elementFile.text, nodes: flow?.outline ?? [] } : undefined),
+    [outline, elementFile, formed, flow],
   );
   const visual = useVisualEdits({
     projectId: project.id,
@@ -673,15 +675,20 @@ export function FilePane({
       : { text: commands.notice, closeLabel: closeNotice, onClose: commands.clearNotice },
   );
   const moves = useChosenParts({
-    outline: outline?.nodes,
+    outline: outline?.nodes ?? flow?.outline,
     chosen,
     onClose: visual.close,
     onEdit: visual.edit,
     onCheck: visual.check,
     closeNotice,
+    route: flow?.trigger.type === "http" ? flow.at.from : undefined,
   });
   useUndoKeys(
-    codeHidden && !stepsHidden && workflow !== undefined && readOnly === undefined && !mergeLocked,
+    codeHidden &&
+      !stepsHidden &&
+      (workflow !== undefined || flow?.trigger.type === "http") &&
+      readOnly === undefined &&
+      !mergeLocked,
     () => handle.current?.undo(),
     () => handle.current?.redo(),
   );
@@ -1289,8 +1296,15 @@ export function FilePane({
   // What the values of a part can refer to: the names of the file where it is, the fields of the
   // input and of the event it emits or waits for (V3-valeur); what TypeScript proposes in an
   // expression, for the text the outline was read in, and where a value is in it.
+  // The parts the drawer reads values of: those of the workflow, or of the route shown.
+  const valued = useMemo(
+    () =>
+      outline ??
+      (elementFile && flow ? { text: elementFile.text, nodes: flow.outline } : undefined),
+    [outline, elementFile, flow],
+  );
   const values = useMemo<ValuesContext | undefined>(() => {
-    if (!outline) return undefined;
+    if (!valued) return undefined;
     // By its name, as the index resolved it from its import: two events of the application
     // exported under the same local name are told apart.
     const eventOf = (event?: string) => events.find((known) => known.name === event);
@@ -1335,7 +1349,7 @@ export function FilePane({
     // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
     const text = wordsOf("text");
     const userFields = { id: text, name: text, role: "Role" };
-    const tools = toolNames(outline.text);
+    const tools = toolNames(valued.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
     const kinds = new Map(
@@ -1348,7 +1362,7 @@ export function FilePane({
       return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
     };
     // A row read has the columns of its table, without TypeScript to say so.
-    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const rows = rowNames(valued.nodes, valued.text);
     const withColumns = (name: ScopeName) => {
       // A parameter given that row: its type names the step it comes from.
       const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
@@ -1381,7 +1395,7 @@ export function FilePane({
     };
     return {
       namesAt: (offset, call) =>
-        namesAt(outline.text, offset, call)
+        namesAt(valued.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
           .map((name) =>
             name.origin === "user"
@@ -1465,21 +1479,21 @@ export function FilePane({
           table?.kind === "table" ? table.columns.find((each) => each.name === name) : undefined;
         return column && columnValueType(column);
       },
-      completeAt: expressions ? completerIn(expressions, path, outline.text) : undefined,
-      diagnoseAt: diagnoserIn(expressions, path, outline.text),
+      completeAt: expressions ? completerIn(expressions, path, valued.text) : undefined,
+      diagnoseAt: diagnoserIn(expressions, path, valued.text),
       // Found when it is asked for: the writer runs on the file once per click, not per render.
       showAt:
         (...places) =>
         () => {
           const { line, character } = positionAt(
-            outline.text,
-            valueStart(path, outline.text, places),
+            valued.text,
+            valueStart(path, valued.text, places),
           );
           showCodeNow.current(line + 1, character);
         },
     };
   }, [
-    outline,
+    valued,
     events,
     workflows,
     started,
@@ -2327,6 +2341,7 @@ export function FilePane({
               view={flowView}
               workflows={allWorkflows}
               tables={allTables}
+              known={tables}
               {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
               {...(onNewWorkflow && { onNewWorkflow })}
               swaggerUrl={swaggerUrl}
@@ -2340,65 +2355,50 @@ export function FilePane({
               })}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
+              at={flowAt}
+              onAt={setFlowAt}
+              visual={visual}
+              moves={moves}
+              nodes={nodes}
+              problems={elementFile?.problems ?? []}
+              constants={named}
+              mergeLocked={mergeLocked}
+              values={values}
             />
           </KnownNodes>
         </div>
       )}
-      {codeHidden && chart && (
-        <KnownNodes nodes={nodes}>
-          <div className="relative min-h-0 flex-1">
-            {/* Behind another tab, the chart waits: each write of a setting or of the documentation
-              moves the whole outline, which it would draw again for nobody to see. */}
-            <Activity mode={stepsHidden ? "hidden" : "visible"}>
-              <ProblemsContext value={elementFile?.problems ?? []}>
-                <ConstantsContext value={named}>
-                  <NodeMenu
-                    outline={chart.workflow.outline}
-                    writes={readOnly === undefined}
-                    locked={mergeLocked}
-                    moves={moves}
-                    isUndo={(node) => undoesStep(chart.workflow.outline, node)}
-                    onOpen={(node, why) => {
-                      const serial = visual.open(node);
-                      setOpenFor(why && { serial, why });
-                    }}
-                    onRemove={(node) => void visual.remove(node)}
-                    onShowCode={showCode}
-                  >
-                    <div className="h-full">
-                      <MovableParts
-                        outline={chart.workflow.outline}
-                        moves={moves}
-                        disabled={readOnly !== undefined || mergeLocked}
-                      >
-                        {organigram ? (
-                          <Organigram
-                            {...chart}
-                            {...(visual.addInRun && {
-                              adds: { near: visual.add, inRun: visual.addInRun },
-                              onGiveBack: giveBack,
-                            })}
-                            locked={mergeLocked}
-                          />
-                        ) : (
-                          <Pile
-                            {...chart}
-                            {...(visual.addInRun && {
-                              adds: { near: visual.add, inRun: visual.addInRun },
-                              onGiveBack: giveBack,
-                              onRename: (node: OutlineNode, name: string) =>
-                                visual.edit({ kind: "rename", at: node.at.from, name }),
-                            })}
-                            locked={mergeLocked}
-                          />
-                        )}
-                      </MovableParts>
-                    </div>
-                  </NodeMenu>
-                </ConstantsContext>
-              </ProblemsContext>
-            </Activity>
-            {visual.adding && (
+      {codeHidden && chart && workflow && (
+        <ChartPane
+          workflow={workflow}
+          view={organigram ? "organigram" : "pile"}
+          nodes={nodes}
+          problems={elementFile?.problems ?? []}
+          constants={named}
+          moves={moves}
+          writes={readOnly === undefined}
+          locked={mergeLocked}
+          hidden={stepsHidden}
+          chart={{
+            ...chart,
+            ...(visual.addInRun && {
+              adds: { near: visual.add, inRun: visual.addInRun },
+              onGiveBack: giveBack,
+            }),
+          }}
+          onOpen={(node, why) => {
+            const serial = visual.open(node);
+            setOpenFor(why && { serial, why });
+          }}
+          onRemove={(node) => void visual.remove(node)}
+          onShowCode={showCode}
+          {...(visual.addInRun &&
+            !organigram && {
+              onRename: (node: OutlineNode, name: string) =>
+                visual.edit({ kind: "rename", at: node.at.from, name }),
+            })}
+          menu={
+            visual.adding && (
               <AddPartMenu
                 open={visual.adding.open}
                 onOpenChange={(open) => {
@@ -2420,8 +2420,10 @@ export function FilePane({
                 preview={visual.previewAdd}
                 onAdd={visual.submitAdd}
               />
-            )}
-            {chosen && workflow && (
+            )
+          }
+          drawer={
+            chosen && (
               <StepDrawer
                 key={visual.serial}
                 node={chosen}
@@ -2440,9 +2442,9 @@ export function FilePane({
                 action={visual.action}
                 openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
               />
-            )}
-          </div>
-        </KnownNodes>
+            )
+          }
+        />
       )}
       <div
         className={cn(

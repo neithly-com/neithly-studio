@@ -333,7 +333,7 @@ export function useVisualEdits({
   readOnly,
   locked,
   saveDetached,
-  elements = NO_ELEMENTS,
+  elements,
 }: {
   projectId: string;
   branch: string;
@@ -510,6 +510,10 @@ export function useVisualEdits({
     if (!map) return i18n.t("parts:edits.stillChanging");
     const edit = withPickedImports(moveEdit(asked, map));
     if (!edit) return i18n.t("parts:edits.gone");
+    // A route is guarded by the columns of the tables the index knows: without the index, no edit.
+    if (path.endsWith(".controller.ts") && latest.current.elements === undefined) {
+      return i18n.t("parts:edits.notRead");
+    }
     let result: EditResult;
     try {
       // A new part takes the name of its kind, numbered when the code already has it.
@@ -517,7 +521,7 @@ export function useVisualEdits({
         edit.kind === "insert"
           ? { ...edit, part: freeNamed(path, text, edit.place, edit.part) }
           : edit;
-      result = editWorkflow(path, text, named, latest.current.elements);
+      result = editWorkflow(path, text, named, latest.current.elements ?? NO_ELEMENTS);
     } catch (error) {
       console.error(error);
       return writeFailed();

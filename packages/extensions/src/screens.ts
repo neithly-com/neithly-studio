@@ -533,6 +533,14 @@ const component: z.ZodType<Component> = z.lazy(() =>
       person: z.boolean().default(false),
       /** The `picker` of the screen that gives the person, so that none is typed here. */
       personFrom: pickerName.optional(),
+      /**
+       * Answers the author kept to replay: an array of a document of the extension, one scenario per
+       * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
+       * Only the id of a person is kept, never their name or e-mail.
+       */
+      scenarios: z
+        .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
+        .optional(),
     }),
     z.object({
       // A row of a table of the app, chosen with a search (ADR 0090): a person among its users, for
@@ -734,6 +742,7 @@ export type Component =
       profiles?: ChoicesSource | undefined;
       person: boolean;
       personFrom?: string | undefined;
+      scenarios?: { document: string; path: string } | undefined;
     }
   | {
       type: "picker";

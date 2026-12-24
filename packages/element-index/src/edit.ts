@@ -20,6 +20,8 @@ import { editValue } from "./edit-values";
 import { editWorkflowSetting } from "./edit-workflow";
 import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
+import { checkSecrets } from "./route-secrets";
+import { CONTROLLER_FILE, routeWorkflowsIn } from "./routes";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
 import type { DbConnective, DbOperator, Reference, SchemaField } from "./types";
@@ -132,8 +134,10 @@ export type NewPart =
  */
 export type PartPlace =
   | { after: number; undo?: true }
-  | { first: "run" }
-  | { last: "run" }
+  // In a controller, `route` is where the route starts (`at.from` of its flow): the `run` of a
+  // route is its method. Left out, the first `run` of the file.
+  | { first: "run"; route?: number }
+  | { last: "run"; route?: number }
   | {
       first: number;
       /** `case:2` is the third case of a switch. */
@@ -629,13 +633,44 @@ export function editWorkflow(
   elements: readonly KnownElement[] = [],
 ): EditResult {
   // A route of a controller has its own writer: no workflow in the file.
-  if (isControllerEdit(edit)) return editController(path, text, edit);
+  if (isControllerEdit(edit)) {
+    const done = editController(path, text, edit);
+    // Whatever the caller says of the columns, a block never gives a route a secret one.
+    if ("changes" in done) {
+      try {
+        checkSecrets(path, text, applyChanges(text, done.changes), elements);
+      } catch (error) {
+        if (error instanceof Refusal) return { refused: error.message };
+        throw error;
+      }
+    }
+    return done;
+  }
+  // A block of a route taken off from a drawer or a menu of the parts: the writer of the routes
+  // does it, which also gives back what the route returned of it; what is not a block is a part.
+  if (edit.kind === "remove" && !edit.undo && CONTROLLER_FILE.test(path)) {
+    const route = routeWorkflowsIn(path, sourceOf(text)).find((each) =>
+      each.indexed.outline.some((node) => node.at.from === edit.at),
+    );
+    const trigger = route?.indexed.trigger;
+    if (trigger?.type === "http" && trigger.method) {
+      const done = editController(path, text, {
+        kind: "route-block-remove",
+        route: `${trigger.method} ${trigger.path}`,
+        at: edit.at,
+      });
+      if (!("refused" in done)) return done;
+    }
+  }
   try {
     const writer = new Writer(path, text);
     make(writer, edit);
     writePasses(writer);
     const made = guarded(text, writer.changes, writer.source);
-    if ("refused" in made || !CHANGES_STEPS.has(edit.kind)) return made;
+    if ("refused" in made) return made;
+    if (CONTROLLER_FILE.test(path))
+      checkSecrets(path, text, applyChanges(text, made.changes), elements);
+    if (!CHANGES_STEPS.has(edit.kind)) return made;
     const own = writer.changes.length;
     try {
       syncDeclared(writer, applyChanges(text, made.changes), elements);

@@ -100,6 +100,7 @@ const screens = {
             title: { en: "Simulate", fr: "Simuler" },
             roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
             personFrom: "person",
+            scenarios: { document: "settings.json", path: "scenarios" },
           },
         ],
       },
@@ -585,6 +586,7 @@ const worker = mockApi(
           count: "exact",
           visible: 128,
           total: 412,
+          cost: { index: "none", ms: 62 },
           actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
         },
         {
@@ -592,6 +594,7 @@ const worker = mockApi(
           count: "depends",
           visible: null,
           total: null,
+          cost: { index: "used", ms: 0.4 },
           actions: { read: "depends", create: "no", update: "no", delete: "no" },
         },
       ],
@@ -628,7 +631,8 @@ describe("the screens of extensions", () => {
     // Its page is in the menu, under a group of its own.
     const entry = screen.getByRole("link", { name: /Réglages de Hello/ });
     await expect.element(entry).toBeVisible();
-    await expect.element(entry.getByText("Extension", { exact: true })).toBeVisible();
+    // The group's title says it is an extension: no pill is repeated on each line.
+    await expect.element(entry.getByText("Extension", { exact: true })).not.toBeInTheDocument();
     await page.screenshot({ path: "./.shots/extension-screen.png" });
   });
 
@@ -866,10 +870,62 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
     await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
     await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
+    // The cost of each count: an index that serves it, or a warning where none can, with the time.
+    await expect.element(screen.getByText("sans index ⚠ 62 ms")).toBeVisible();
+    await expect.element(screen.getByText("index ✓ 0,4 ms")).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-simulation.png" });
     expect(simulated).toEqual([
       { branch: "main", extension: "hello", role: "manager", profiles: [] },
     ]);
+  });
+
+  it("keeps the answers of a simulation as a scenario, then replays them and says what differs", async () => {
+    const kept = (id: string, name: string, create: string) => ({
+      id,
+      name,
+      role: "manager",
+      profiles: [],
+      person: "u2",
+      expect: { table: "orders", read: "yes", create, update: "yes", delete: "depends" },
+    });
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      scenarios: [
+        kept("s1", "Read orders", "no"),
+        kept("s2", "Export orders", "yes"),
+        // Not a scenario this form knows: it must survive an Add.
+        { id: "s3", note: "by hand" },
+      ],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText("128 sur 412")).toBeVisible();
+    await screen.getByRole("button", { name: "Rejouer" }).click();
+    await expect
+      .element(screen.getByText(/Créer sur orders : attendu « oui », obtenu « non »/))
+      .toBeVisible();
+    await expect.element(screen.getByRole("img", { name: "Mêmes réponses" })).toBeVisible();
+    // A scenario holds the id of a person, never their name.
+    await expect.element(screen.getByText(/personne u2/).first()).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-scenarios.png" });
+    await screen.getByLabelText("Nom").fill("Orders again");
+    await screen.getByRole("button", { name: "Ajouter" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    const saved = JSON.parse(written[0]!.content).scenarios;
+    expect(saved.map((one: { name?: string }) => one.name)).toEqual([
+      "Read orders",
+      "Export orders",
+      undefined,
+      "Orders again",
+    ]);
+    expect(saved[2]).toEqual({ id: "s3", note: "by hand" });
+    expect(JSON.parse(written[0]!.content).roles).toEqual([{ id: "manager", name: "Manager" }]);
+    expect(saved[3]).toMatchObject({
+      role: "manager",
+      profiles: [],
+      expect: { table: "orders", read: "yes", create: "no", update: "yes", delete: "depends" },
+    });
+    expect(JSON.stringify(saved[3])).not.toContain('name":"Alex');
   });
 
   it("picks a person among the rows of a table, searched by name, and simulates for them", async () => {

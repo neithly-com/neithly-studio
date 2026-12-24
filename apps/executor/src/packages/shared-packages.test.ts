@@ -1,0 +1,202 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdtemp, readdir, readlink, rm } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+
+import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { AppModule } from "#src/app.module";
+import { configureApp } from "#src/app.setup";
+import { appEnv, ENV } from "#src/env";
+import { repositoryPnpm } from "#src/test-pnpm";
+
+const SECRET = "ef".repeat(32);
+const author = { name: "Ada", email: "ada@example.com" };
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+
+/** The package.json of a package, packed as a registry serves it. */
+function packed(manifest: object) {
+  const content = Buffer.from(json(manifest));
+  const header = Buffer.alloc(512);
+  header.write("package/package.json", 0);
+  header.write("0000644\0", 100);
+  header.write("0000000\0", 108);
+  header.write("0000000\0", 116);
+  header.write(`${content.length.toString(8).padStart(11, "0")}\0`, 124);
+  header.write("00000000000\0", 136);
+  // The checksum is that of the header with spaces in its own place.
+  header.write("        ", 148);
+  header.write("0", 156);
+  header.write("ustar\u000000", 257);
+  const sum = header.reduce((total, byte) => total + byte, 0);
+  header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148);
+  const padding = Buffer.alloc((512 - (content.length % 512)) % 512);
+  return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]));
+}
+
+/** The libraries of the registry of the tests: the one a project starts with, and one to add. */
+const LIBRARIES = Object.fromEntries(
+  [
+    { name: "socle", version: "1.0.0" },
+    { name: "marque", version: "1.2.0" },
+    // A package that runs a script when installed (what the registry calls hasInstallScript).
+    { name: "gripe", version: "2.0.0", scripts: { postinstall: "node -e 0" } },
+  ].map((manifest) => {
+    const tarball = packed(manifest);
+    const integrity = `sha512-${createHash("sha512").update(tarball).digest("base64")}`;
+    return [manifest.name, { ...manifest, tarball, integrity }];
+  }),
+);
+
+/** A registry on this machine: the tests reach no other. */
+function registry() {
+  const server = createServer((req, res) => {
+    const [, name = "", file] = (req.url ?? "").split("/");
+    const library = LIBRARIES[name];
+    if (library === undefined) {
+      res.statusCode = 404;
+      res.setHeader("Content-Type", "application/json");
+      res.end('{"error":"Not found"}');
+      return;
+    }
+    if (file !== undefined) {
+      res.end(library.tarball);
+      return;
+    }
+    const { version, integrity } = library;
+    const tarball = `http://${req.headers.host}/${name}/-/${name}-${version}.tgz`;
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        name,
+        "dist-tags": { latest: version },
+        // Old enough for pnpm, which refuses what was published today.
+        time: { created: "2020-01-01T00:00:00.000Z", [version]: "2020-01-01T00:00:00.000Z" },
+        versions: {
+          [version]: {
+            name,
+            version,
+            dist: { tarball, integrity },
+            ...(library.scripts ? { scripts: library.scripts, hasInstallScript: true } : {}),
+          },
+        },
+      }),
+    );
+  });
+  return new Promise<Server>((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+/** A monorepo as the tool makes one, with an application to add packages to. */
+const MONOREPO = {
+  "package.json": json({ name: "essai", private: true, scripts: { check: "node --version" } }),
+  // As the tool's own projects have it: a `permissions` block, where pnpm puts the decisions.
+  "pnpm-workspace.yaml":
+    "packages:\n  - apps/*\n  - packages/*\n\npermissions:\n  esbuild:\n    build: false\n",
+  "apps/livraison/package.json": json({ name: "livraison", private: true, version: "1.0.0" }),
+};
+
+describe(
+  "the packages of a project, linked from the store the projects share (ADR 0095)",
+  { timeout: 90_000 },
+  () => {
+    let app: INestApplication;
+    let root: string;
+    let packages: Server;
+
+    const call = (method: "get" | "post" | "put", path: string) =>
+      request(app.getHttpServer())[method](path).set("Authorization", `Bearer ${SECRET}`);
+
+    beforeAll(async () => {
+      root = await mkdtemp(join(tmpdir(), "executor-packages-"));
+      packages = await registry();
+      const { port } = packages.address() as AddressInfo;
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(ENV)
+        .useValue(
+          appEnv({
+            LOG_LEVEL: "silent",
+            ISOLATE: "off",
+            SHARED_PACKAGES: "on",
+            EXECUTOR_SECRET: SECRET,
+            WORKSPACES_DIR: root,
+            PNPM: repositoryPnpm(),
+            NPM_REGISTRY: `http://127.0.0.1:${port}`,
+          }),
+        )
+        .compile();
+      app = configureApp(
+        moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true }),
+      );
+      await app.init();
+    });
+
+    afterAll(async () => {
+      await app?.close();
+      await new Promise((resolve) => packages.close(resolve));
+      await rm(root, { recursive: true, force: true });
+    });
+
+    async function project(extra: Record<string, string> = {}) {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "main" }).expect(201);
+      await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: null,
+          message: "chore: start",
+          author,
+          changes: Object.entries({ ...MONOREPO, ...extra }).map(([path, content]) => ({
+            path,
+            content,
+          })),
+        })
+        .expect(201);
+      return id;
+    }
+
+    type Draft = { path: string; content: string };
+    type Preview = { files: Draft[]; installed: boolean };
+
+    /** What the change writes, over the drafts given: nothing is committed. */
+    async function change(id: string, body: Record<string, unknown>, drafts: Draft[] = []) {
+      const { body: preview } = await call("post", `/v1/projects/${id}/packages/preview`)
+        .send({ branch: "main", target: "apps/livraison", drafts, ...body })
+        .expect(201);
+      return preview as Preview;
+    }
+
+    it("links the node_modules of the editor into the store, and keeps nothing of the project in it", async () => {
+      const id = await project();
+      const preview = await change(id, { action: "add", name: "marque" });
+      expect(preview.installed).toBe(true);
+
+      const drafts = join(root, id, "work-drafts", "main");
+      const modules = join(drafts, "apps", "livraison", "node_modules");
+      const target = await readlink(join(modules, "marque"));
+      expect(join(modules, target)).toContain(join(id, ".store-view", "v11", "links"));
+      expect(await readlink(join(root, id, ".store-view", "v11", "links"))).toBe(
+        join(root, ".shared-store", "packages", "v11", "links"),
+      );
+      // The scratch folder the store was filled from is gone.
+      expect(await readdir(join(root, ".shared-store", "scratch"))).toEqual([]);
+
+      // A second project finds the package already in the store: the same folder, one copy.
+      const other = await project();
+      await change(other, { action: "add", name: "marque" });
+      const again = await readlink(
+        join(root, other, "work-drafts", "main", "apps", "livraison", "node_modules", "marque"),
+      );
+      expect(again.split("/").slice(-6)).toEqual(target.split("/").slice(-6));
+    });
+  },
+);

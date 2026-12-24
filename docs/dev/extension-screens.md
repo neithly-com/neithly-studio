@@ -256,4 +256,22 @@ changed in the branch and not deployed yet.
 The screen has two columns, as its accepted mockup: who (role, profiles, person) and a note that Dev
 is read only on the left, the table on the right ("12 of 340", and yes / no / depends in words).
 Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
-table and the scenarios of that mockup are not drawn yet.
+table of that mockup is drawn as soon as a row of the result has a `cost`.
+
+**Scenarios.** `"scenarios": { "document": "scenarios.json", "path": "scenarios" }` on the `simulate`
+component keeps answers to replay. The document is one per extension, in `data/` and declared as any
+document; the array at `path` holds, in the order they were made, `{ "id", "name", "role",
+"profiles": [], "person"?, "expect": { "table", "read"?, "create"?, "update"?, "delete"? } }`, each
+answer `yes`, `no` or `depends`. A person is kept by their id only, never their name or e-mail
+(a document is versioned in the project). "Add" keeps the role, profiles and person now chosen and the
+answers of the table picked; "Replay" runs each scenario on Dev, one after the other, and says for each
+action `expected "yes", got "no"`. Nothing is written by a replay, and the list is written as a draft.
+
+**Cost.** A simulator that measures it gives each row `cost: { index: "used" | "none" | "unknown", ms }`
+(the generated app's `withCost(db, query, count)`, `admin/simulation/cost.ts`): `ms` is how long
+the count took, and `index` whether an index can serve the filtered query, told with `explain`
+(which runs nothing; a plan with no index is planned again with whole-table reads off, for the
+transaction only, because Postgres reads a small table whole even where an index exists). A simulator
+that does not call it leaves `cost` out, and the console draws no "Cost" column. The field is optional:
+an app of revision 28 without it still answers, and a tool older than this field refuses an app that
+sends it (the result schema is closed).
