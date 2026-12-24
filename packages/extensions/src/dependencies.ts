@@ -275,10 +275,8 @@ export function resolveInstall(input: ResolveInput): Resolution {
       }
       if (!choices.some((choice) => choice.capability === capability)) {
         const ids = new Set<string>(catalog.providersOf(capability));
-        // An extension of the project that predates the capability: offered, to be updated.
-        for (const locked of Object.values(lock.extensions)) {
-          if (locked.provides === undefined && ids.has(locked.id)) ids.add(locked.id);
-        }
+        // An extension of the project that predates the capability is offered too, to be updated:
+        // the catalog names it as a giver once a release of it says `provides`.
         const options = [...ids].flatMap((id) => {
           const release = pickRelease(
             catalog,

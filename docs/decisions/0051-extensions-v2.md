@@ -4,7 +4,7 @@ Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (
 ADR 0032 (kinds of application); supersedes the idea of #659. How a workflow calls a node, and
 how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part). ADR 0069
 checks the user and the role of a route against the table of the people of the project. ADR 0076
-names the points where an extension plugs in, and replaces the shape of the `hook` operation.
+names the points where an extension plugs in, and replaces the shape of the `hook` operation. ADR 0091 replaces "no dependencies between extensions in v1": an extension may now need, exclude or adapt to others.
 
 ## Context
 
@@ -100,7 +100,7 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 - **Removing keeps the tables and their rows** by default: their declaration moves to
   `packages/db/src/kept/<name>/`, so drizzle-kit generates no `DROP`. "Delete everything" removes
   them, after the person types the name of the extension.
-- **No dependencies between extensions in v1.** Two modules meet through a contract of the base
+- **No dependencies between extensions in v1 (replaced by ADR 0091).** Two modules meet through a contract of the base
   (a provider kind), never through each other.
 
 ### The SDK

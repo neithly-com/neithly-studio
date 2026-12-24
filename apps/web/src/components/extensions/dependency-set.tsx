@@ -349,8 +349,8 @@ export function DependenciesTab({
           empty
         ) : (
           <ul className="flex flex-col gap-1.5 text-sm">
-            {conflicts.map((each) => (
-              <li key={`${each.extension ?? each.capability}`}>
+            {conflicts.map((each, index) => (
+              <li key={`${index}-${each.extension ?? each.capability}`}>
                 <code className="font-mono text-xs">
                   {each.extension ?? each.capability}
                   {each.range ? ` ${each.range}` : ""}

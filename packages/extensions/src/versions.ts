@@ -30,7 +30,22 @@ export function compareVersions(a: Version, b: Version) {
   if (a.pre === b.pre) return 0;
   if (a.pre === null) return 1;
   if (b.pre === null) return -1;
-  return a.pre < b.pre ? -1 : 1;
+  // Identifiers go one by one, numbers as numbers (`beta.2` before `beta.10`), as SemVer says.
+  const left = a.pre.split(".");
+  const right = b.pre.split(".");
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const x = left[index];
+    const y = right[index];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const numbers = /^\d+$/.test(x) && /^\d+$/.test(y);
+    if (numbers) return Number(x) - Number(y);
+    if (/^\d+$/.test(x)) return -1;
+    if (/^\d+$/.test(y)) return 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
 }
 
 type Comparator = { op: ">=" | ">" | "<=" | "<" | "="; version: Version };

@@ -10,7 +10,7 @@ import {
 } from "./dependencies";
 import { type Extension, extensionSchema, issuesOf } from "./extension";
 import { emptyLock, type Lock, lockText, readLock } from "./lock";
-import { parseRange, parseVersion, satisfies, versionInRange } from "./versions";
+import { compareVersions, parseRange, parseVersion, satisfies, versionInRange } from "./versions";
 
 type Relations = Partial<
   Pick<Extension, "provides" | "requires" | "conflicts" | "integrates" | "engines" | "targets">
@@ -100,6 +100,16 @@ function lockWith(...entries: { extension: Extension; reason?: "chosen" | "depen
 
 const apps = [{ folder: "api", kind: "nestjs" }];
 const base = { toolVersion: "v2026.12.27", apps };
+
+describe("comparing pre-releases", () => {
+  it("compares their identifiers one by one, numbers as numbers", () => {
+    const at = (text: string) => parseVersion(text)!;
+    expect(compareVersions(at("1.0.0-beta.2"), at("1.0.0-beta.10"))).toBeLessThan(0);
+    expect(compareVersions(at("1.0.0-alpha"), at("1.0.0-beta"))).toBeLessThan(0);
+    expect(compareVersions(at("1.0.0-beta"), at("1.0.0-beta.1"))).toBeLessThan(0);
+    expect(compareVersions(at("1.0.0-rc.1"), at("1.0.0"))).toBeLessThan(0);
+  });
+});
 
 describe("a version range", () => {
   it("reads an exact version, ^, ~ and comparators, and nothing else", () => {
