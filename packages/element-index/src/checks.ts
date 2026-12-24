@@ -506,7 +506,9 @@ function repeatedWrite(
   }
   const text = source.of(chain);
   if (method === "insert") return /\.onConflict/.test(text) ? undefined : "insert";
-  return /\bsql\b/.test(text) ? "change" : undefined;
+  // Only what `.set(…)` gives counts: a `sql` in `.where(…)` still sets a value.
+  const set = /\.set\(([\s\S]*?)(?:\)\s*\.where\(|$)/.exec(text)?.[1] ?? "";
+  return /\bsql\b/.test(set) ? "change" : undefined;
 }
 
 /** The steps written as methods: what each one calls, writes, and what undoes it. */

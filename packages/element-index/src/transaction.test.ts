@@ -249,6 +249,9 @@ export class ValidateInvoiceWorkflow {
     );
     expect(warned('await this.db.update(sitesTable).set({ status: "closed" });')).toEqual([]);
     expect(
+      warned('await this.db.update(sitesTable).set({ status: "closed" }).where(sql`id = 1`);'),
+    ).toEqual([]);
+    expect(
       warned("await this.db.insert(invoicesTable).values({ id: 1 }).onConflictDoNothing();"),
     ).toEqual([]);
   });
