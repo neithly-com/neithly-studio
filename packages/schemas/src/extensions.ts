@@ -327,6 +327,22 @@ export const addExtensionSchema = z.object({
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
 
+/**
+ * The code and values of the sentences of `problems` and `warnings` that the console says in its
+ * own words (`@repo/extensions/messages`).
+ */
+const saidSchema = z.array(
+  z.object({
+    text: z.string(),
+    message: z.discriminatedUnion("code", [
+      z.object({ code: z.literal("neededBy"), needers: z.array(z.string()), needed: z.string() }),
+      z.object({ code: z.literal("brokenPlan"), extension: z.string() }),
+      z.object({ code: z.literal("missingPackage"), package: z.string(), extension: z.string() }),
+      z.object({ code: z.literal("noDatabase") }),
+    ]),
+  }),
+);
+
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
   /** The key of the plan the settings pick. */
@@ -421,6 +437,7 @@ export const extensionPreviewSchema = z.object({
   problems: z.array(z.string()),
   /** What to know, which does not stop it. */
   warnings: z.array(z.string()),
+  said: saidSchema,
 });
 export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
 
@@ -451,6 +468,7 @@ export const extensionRemovalSchema = z.object({
   tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
   problems: z.array(z.string()),
   warnings: z.array(z.string()),
+  said: saidSchema,
   /**
    * What the extensions that go say of their removal (ADR 0091), each in the languages of the
    * console: the dialog shows its own language, else English.

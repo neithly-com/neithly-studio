@@ -135,6 +135,8 @@ it("adds a block to a route from the menu of its « + », then takes it off", as
   await expect.element(page.getByRole("option", { name: "Si", exact: true })).toBeVisible();
   expect(page.getByRole("option", { name: "Attendre un événement" }).query()).toBeNull();
   expect(page.getByRole("option", { name: "Pause" }).query()).toBeNull();
+  // A call of an address and a block of code run in a route, as in a workflow.
+  await expect.element(page.getByRole("option", { name: /Appel HTTP/ })).toBeVisible();
   await page.getByRole("option", { name: "Lire des lignes" }).click();
   await pause(2500);
   expect(codeOf()).toMatch(/const rows = await this\.db\.select\(\)\.from\(\w+\);/);

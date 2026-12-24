@@ -398,5 +398,14 @@
     "none": "Rien.",
     "present": "Présente",
     "missing": "Manque"
+  },
+  "serverMessages": {
+    "neededBy_one": "{{needers}} a besoin de {{needed}} : retirez {{needers}} d'abord, ou les deux ensemble.",
+    "neededBy_many": "{{needers}} ont besoin de {{needed}} : retirez-les d'abord, ou tous ensemble.",
+    "neededBy_other": "{{needers}} ont besoin de {{needed}} : retirez-les d'abord, ou tous ensemble.",
+    "brokenPlan": "{{name}} ne peut pas être ajoutée avec ces réglages : l'extension est mal construite. Signalez-le à son auteur.",
+    "missingPackage": "Le projet n'a pas le paquet {{package}}, dont {{name}} a besoin. Ajoutez-le depuis l'onglet Paquets.",
+    "noDatabase": "{{name}} a besoin d'une base de données : ajoutez-en une au projet d'abord.",
+    "details": "Détails"
   }
 }

@@ -546,7 +546,7 @@ describe("an extension that hooks into its application (ADR 0076)", () => {
       { at: "nestjs.imports@1", file: "src/audit.hook.ts" },
     ]);
     expect(hooked(PROJECT, "audit").problems).toEqual([
-      "The catalog of pnpm-workspace.yaml has no @nestjs/core, which the extension needs",
+      "The catalog of pnpm-workspace.yaml has no @nestjs/core, which audit needs",
     ]);
   });
 
