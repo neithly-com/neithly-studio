@@ -286,9 +286,10 @@ The generated base never deletes an account (the page says to block), but a row 
 hand, and the sign-in gives the same id at the next call: the person is made again. What the
 extensions kept under that id (the role, a profile, a group) would come back with it, Admin included.
 The hook point `api.person-created@1` (an extension's `defineHook({ at, run })`) is called by the
-guard when its insert really makes the row, before the call goes on. Each extension clears what it
-kept; every hook runs, and if any fails the row is taken back and the call fails, so the next call
-tries again. The Permissions core clears the role, Profiles and Scope their own rows. The core also
+guard for a person with no row, BEFORE it makes the row: no call can find the row while the old
+rights are still there, and a crash between the two leaves no row to let them back in. Clearing is
+idempotent, so two first calls at once both clear. Each extension clears what it kept; every hook
+runs, and if any fails there is no row and the call fails, so the next call tries again. The Permissions core clears the role, Profiles and Scope their own rows. The core also
 counts only existing people when it keeps the last Admin.
 
 ## Removing Scope never opens a row

@@ -184,24 +184,14 @@ export class People implements OnModuleInit {
   /**
    * At their first call, without a role. Two first calls at once make one row. A person made again
    * (their row was deleted, and the sign-in gives the same id) must not take back what an extension
-   * kept under that id, a role, a profile, a group: the extensions clear it as the row is made
-   * (`api.person-created@1`). If one cannot, the row is taken back and the call fails, so the next
-   * call tries again and nothing is ever taken back by a person who was never cleared.
+   * kept under that id, a role, a profile, a group: the extensions clear it (`api.person-created@1`)
+   * BEFORE the row is made, so that no call ever finds the row while the old rights are still there,
+   * and a crash between the two leaves no row to let them back in. Clearing is idempotent: two
+   * first calls at once both clear. If an extension cannot, the call fails and the next one tries again.
    */
   private async add(id: string, provider: string, name: string | null) {
-    const made = await this.db
-      .insert(authUsersTable)
-      .values({ id, provider, name })
-      .onConflictDoNothing()
-      .returning({ id: authUsersTable.id });
-    if (made.length > 0) {
-      try {
-        await this.extensions?.personCreated?.({ id, provider, name });
-      } catch (error) {
-        await this.db.delete(authUsersTable).where(eq(authUsersTable.id, id));
-        throw error;
-      }
-    }
+    await this.extensions?.personCreated?.({ id, provider, name });
+    await this.db.insert(authUsersTable).values({ id, provider, name }).onConflictDoNothing();
     return this.find(id);
   }
 }

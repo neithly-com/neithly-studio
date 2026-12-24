@@ -49,9 +49,12 @@ const core = {
   down: false,
   installed: false,
   clearing: "up" as "up" | "down",
+  /** How long the core takes to clear, so that two calls at once overlap. */
+  clearMs: 0,
 };
 Object.assign(extensions, {
   personCreated: async (person: { id: string }) => {
+    if (core.clearMs > 0) await new Promise((resolve) => setTimeout(resolve, core.clearMs));
     if (core.clearing === "down") throw new Error("The core cannot clear");
     if (core.installed) core.roles.delete(person.id);
   },
@@ -341,6 +344,7 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
     core.roles.clear();
     core.down = false;
     core.clearing = "up";
+    core.clearMs = 0;
     core.installed = true;
   });
   afterAll(() => {
@@ -369,6 +373,16 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
     core.clearing = "up";
     const { body } = await call("anyone", ada()).expect(200);
     expect(body.role).toBeNull();
+    expect(core.roles.has(id("ada"))).toBe(false);
+  });
+
+  it("lets no call of a person made again see the old role while it is cleared", async () => {
+    await call("anyone", ada()).expect(200);
+    core.roles.set(id("ada"), SELLER as string);
+    await db.delete(authUsersTable).where(eq(authUsersTable.id, id("ada")));
+    core.clearMs = 40;
+    const answers = await Promise.all([call("anyone", ada()), call("anyone", ada())]);
+    for (const answer of answers) expect(answer.body.role).toBeNull();
     expect(core.roles.has(id("ada"))).toBe(false);
   });
 
