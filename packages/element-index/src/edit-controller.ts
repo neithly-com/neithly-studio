@@ -77,7 +77,6 @@ export type ControllerEdit =
        */
       columns?: RouteColumn[] | undefined;
       /** Said to make public a route on a table that holds secret columns. */
-      confirmPublic?: boolean | undefined;
       /** The status of its answer, when it is not the one Nest gives (`@HttpCode`). */
       status?: number | undefined;
     };
@@ -323,7 +322,7 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   const columns = edit.columns ?? [];
   // Stricter by default: the key of the API guards every route, the reads included. Public is a choice.
   const access = edit.access ?? "key";
-  if (access === "public" && holdsSecrets(columns) && edit.confirmPublic !== true) {
+  if (access === "public" && holdsSecrets(columns)) {
     refuse(say("controller.publicSecret"));
   }
   const whole =

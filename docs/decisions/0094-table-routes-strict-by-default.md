@@ -1,4 +1,4 @@
-# 0090. The routes the editor writes on a table are strict by default
+# 0094. The routes the editor writes on a table are strict by default
 
 Date: 24 December 2026. Status: accepted, built.
 
@@ -13,8 +13,8 @@ request must not choose.
 ## Decision
 
 - **Access**: a new route is guarded by the key of the API, reads included. Public is a choice, and
-  on a table that holds secret columns a confirmed one (a checkbox in the console, `confirmPublic`
-  for the tool of the AI).
+  the editor refuses it on a table that holds secret columns (a confirmation can come later, as its
+  own change).
 - **Reading**: a route never gives back a secret column (`select({ … })` and `returning({ … })` list
   the other ones), and a list is not put in the order of a secret column.
 - **Writing**: a route accepts a listed set of columns, which leaves out the key and the secret
@@ -35,7 +35,7 @@ flowchart LR
     A -->|writes: key| C[values / set of the whole body]
   end
   subgraph After
-    D[request] -->|key, or a confirmed public| E[select the readable columns]
+    D[request] -->|key, public refused on secret tables| E[select the readable columns]
     D -->|key| F[accepted columns only, others refused]
   end
 ```

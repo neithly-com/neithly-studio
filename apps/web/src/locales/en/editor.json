@@ -976,8 +976,7 @@
         "public": "Public",
         "key": "API key",
         "user": "Signed-in user"
-      },
-      "confirmPublic": "Make it public anyway: this table holds secret columns. They are never read nor written by the route, but its other columns will be open to anyone."
+      }
     },
     "read": {
       "open": "Read rows",

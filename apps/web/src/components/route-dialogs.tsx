@@ -18,7 +18,6 @@ import {
   useRouteAccesses,
 } from "#src/components/signed-in-users";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
@@ -164,15 +163,10 @@ export function NewRouteDialog({
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
   const needsTable = does !== "empty";
-  // Stricter by default: the key of the API guards every route. Public is a choice, and on a table
-  // that holds secret columns a confirmed one.
+  // Stricter by default: the key of the API guards every route. Public is a choice, and the editor
+  // refuses it on a table that holds secret columns.
   const chosen = access ?? "key";
   const columns = columnsOf(named);
-  const holdsSecrets = columns?.some((column) => column.secret) === true;
-  // A yes holds for the table and the access it was given for, not for the next ones.
-  const [confirmedFor, setConfirmedFor] = useState<string>();
-  const confirmed = confirmedFor === `${table}|${chosen}`;
-  const needsConfirm = chosen === "public" && holdsSecrets && needsTable;
   const said: Record<Does, string> = {
     list: t("flows.new.kinds.list"),
     read: t("flows.new.kinds.read"),
@@ -234,7 +228,6 @@ export function NewRouteDialog({
             path: base.replace(/^\//, ""),
             ...(needsTable && table !== "" ? { table } : {}),
             ...(needsTable && columns ? { columns } : {}),
-            ...(needsConfirm ? { confirmPublic: true } : {}),
             ...(does === "crud" ? { crud: true } : {}),
             ...(does !== "crud" && does !== "empty" ? { does } : {}),
             ...(summary.trim() === "" ? {} : { summary }),
@@ -268,7 +261,6 @@ export function NewRouteDialog({
                 value={table}
                 onValueChange={(next) => {
                   setTable(next);
-                  setConfirmedFor(undefined);
                 }}
               />
             </Field>
@@ -341,7 +333,6 @@ export function NewRouteDialog({
                 value={chosen}
                 onChange={(event) => {
                   setAccess(event.target.value as "public" | "key" | "user");
-                  setConfirmedFor(undefined);
                 }}
               >
                 <option value="public">{t("flows.new.accesses.public")}</option>
@@ -361,18 +352,6 @@ export function NewRouteDialog({
             )}
           </div>
         </div>
-        {needsConfirm && (
-          <label className="flex items-start gap-2 rounded-lg border border-status-waiting/30 bg-status-waiting/10 p-3 text-sm">
-            <Checkbox
-              checked={confirmed}
-              onChange={(event) =>
-                setConfirmedFor(event.target.checked ? `${table}|${chosen}` : undefined)
-              }
-              className="mt-0.5"
-            />
-            <span>{t("flows.new.confirmPublic")}</span>
-          </label>
-        )}
         {chosen === "user" && users && (
           <NoSignInNotice project={users.project} branch={users.branch} folder={users.folder} />
         )}
@@ -381,12 +360,7 @@ export function NewRouteDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("flows.new.cancel")}
           </Button>
-          <Button
-            type="submit"
-            disabled={
-              sending || base === "" || (needsTable && table === "") || (needsConfirm && !confirmed)
-            }
-          >
+          <Button type="submit" disabled={sending || base === "" || (needsTable && table === "")}>
             {t("flows.new.create")}
           </Button>
         </DialogActions>

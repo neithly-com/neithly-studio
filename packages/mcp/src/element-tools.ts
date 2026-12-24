@@ -818,7 +818,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
                 .enum(["public", "key", "user"])
                 .optional()
                 .describe(
-                  "Who may call it: public, key (the key of the API) or user (a signed-in user, of `roles` if given). Left out: the key of the API guards the route, reads included. With crud, it guards the five routes. Public on a table with secret columns needs confirmPublic.",
+                  "Who may call it: public, key (the key of the API) or user (a signed-in user, of `roles` if given). Left out: the key of the API guards the route, reads included. With crud, it guards the five routes. Public on a table with secret columns is refused.",
                 ),
               roles: z
                 .array(z.string().max(60))
@@ -826,12 +826,6 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
                 .optional()
                 .describe(
                   "Only with access user: the roles that may call it, any signed-in user without them.",
-                ),
-              confirmPublic: z
-                .boolean()
-                .optional()
-                .describe(
-                  "Required with access public on a table that holds secret columns: they are never read nor written by the route, but the other columns are open to anyone.",
                 ),
               status: z
                 .number()
@@ -961,7 +955,6 @@ type RouteChange =
       access?: "public" | "key" | "user";
       roles?: string[];
       status?: number;
-      confirmPublic?: boolean;
       columns?: { name: string; primaryKey?: boolean; secret?: boolean }[];
     }
   | { kind: "document"; route: string; summary?: string; description?: string }

@@ -673,7 +673,7 @@
     "methodIs": "Une route qui fait « {{does}} » répond à {{method}}.",
     "noColumns": "Donnez les colonnes de la table, pour savoir lesquelles sont secrètes et laquelle est sa clé : une route sur une table ne les devine pas.",
     "noFields": "Cette table n'a aucune colonne qu'une requête peut écrire (sa clé et ses colonnes secrètes ne sont jamais écrites).",
-    "publicSecret": "Cette table a des colonnes secrètes : une route publique dessus doit être confirmée. Ses colonnes secrètes ne sont ni lues ni écrites par la route, dans les deux cas.",
+    "publicSecret": "Cette table a des colonnes secrètes : une route publique dessus est refusée. Ses colonnes secrètes ne sont ni lues ni écrites par la route, dans les deux cas.",
     "noReadable": "Toutes les colonnes de cette table sont secrètes : une route n'aurait rien à renvoyer.",
     "noColumn": "La table n'a pas de colonne nommée {{name}}.",
     "orderSecret": "La colonne {{name}} est secrète : une liste n'est pas triée par elle.",

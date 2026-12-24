@@ -492,11 +492,7 @@ export class OrdersController {
     const before = puts.length;
     const safe = await client.callTool({
       name: "edit_route",
-      arguments: {
-        ...base,
-        path,
-        changes: [{ ...accounts, access: "public", confirmPublic: true }],
-      },
+      arguments: { ...base, path, changes: [{ ...accounts, access: "key" }] },
     });
     expect(safe.isError).toBeFalsy();
     const accountsCode = puts[before]!.drafts[0]!.content;

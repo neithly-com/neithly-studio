@@ -211,7 +211,7 @@ it("guards the five routes of a table with the access asked, and hides the answe
   expect(codeOf()).not.toContain("@ForKey()");
 });
 
-it("asks to confirm a public route on a table that holds secrets, and reads without them", async () => {
+it("refuses a public route on a table that holds secrets, and reads without them", async () => {
   await page.viewport(1500, 1100);
   served.shipOrder = TEXT;
   worker.use(
@@ -240,19 +240,14 @@ it("asks to confirm a public route on a table that holds secrets, and reads with
   await page.getByRole("button", { name: "Les cinq routes" }).click();
   await page.getByLabelText("Table").click();
   await page.getByRole("option", { name: "accounts" }).click();
-  // The key guards it unless public is chosen, and public needs a yes.
+  // The key guards it unless public is chosen, and public is refused on this table.
   await expect.element(page.getByLabelText("Accès")).toHaveValue("key");
   await page.getByLabelText("Accès").selectOptions("Publique");
-  await expect.element(page.getByRole("button", { name: "Créer" })).toBeDisabled();
-  await page.getByRole("checkbox").click();
-  // The yes is for this access: going back and again to public asks again.
+  await page.getByRole("button", { name: "Créer" }).click();
+  await expect.element(page.getByText(/colonnes secrètes/)).toBeVisible();
   await page.getByLabelText("Accès").selectOptions("Clé de l'API");
-  await page.getByLabelText("Accès").selectOptions("Publique");
-  await expect.element(page.getByRole("checkbox")).not.toBeChecked();
-  await page.getByRole("checkbox").click();
   await page.getByRole("button", { name: "Créer" }).click();
   await pause(2500);
   expect(codeOf()).toContain("select({ id: accountsTable.id, email: accountsTable.email })");
   expect(codeOf()).not.toContain("passwordHash");
-  expect(codeOf()).not.toContain("@ForKey()");
 });

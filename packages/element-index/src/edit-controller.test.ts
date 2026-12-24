@@ -495,10 +495,9 @@ describe("what a new route is asked", () => {
       method: "POST",
       path: "orders",
       table: "ordersTable",
-      columns: COLS,
+      columns: [{ name: "id", primaryKey: true }, { name: "label" }],
       does: "insert",
       access: "public",
-      confirmPublic: true,
       status: 200,
     }) as string;
     expect(written).toContain("@HttpCode(200)");
@@ -533,14 +532,11 @@ describe("what a new route is asked", () => {
     expect(user).toContain('import { ForUser } from "#src/apps/user.guard"');
     expect((made({ ...base, access: "user" }) as string).match(/@ForUser\(\)/g)).toHaveLength(5);
     expect((made({ ...base, access: "key" }) as string).match(/@ForKey\(\)/g)).toHaveLength(5);
-    // Public is a choice, and on a table that holds secrets a confirmed one.
+    // Public is a choice, and the editor refuses it on a table that holds secrets.
     expect(made({ ...base, access: "public" })).toHaveProperty("refused");
-    const open = made({ ...base, access: "public", confirmPublic: true }) as string;
-    expect(open).not.toContain("@ForKey()");
-    expect(open).not.toContain("@ForUser");
     // Left alone, the key of the API guards all five.
     expect((made(base) as string).match(/@ForKey\(\)/g)).toHaveLength(5);
-    // A table with no secret column needs no confirmation.
+    // A table with no secret column may be public.
     const plain = [{ name: "id", primaryKey: true }, { name: "label" }];
     const clear = made({ ...base, columns: plain, access: "public" }) as string;
     expect(clear).not.toContain("@ForKey()");
@@ -560,7 +556,11 @@ describe("what a new route is asked", () => {
       does: "insert",
       summary: "Add",
     } as const;
-    const open = made({ ...base, access: "public", confirmPublic: true }) as string;
+    const open = made({
+      ...base,
+      columns: [{ name: "id", primaryKey: true }, { name: "label" }],
+      access: "public",
+    }) as string;
     expect(open).toContain("@ApiOperation");
     expect(open).not.toContain("@ForKey()");
     const user = made({ ...base, access: "user" }) as string;
