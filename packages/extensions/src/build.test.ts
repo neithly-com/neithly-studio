@@ -124,6 +124,20 @@ describe("building the plans of a module", () => {
     ]);
   });
 
+  it("plans a check for each file ending .check.ts", () => {
+    const { plans, problems } = buildPlans(
+      { id: "alice/rules" },
+      {
+        "src/rules.check.ts": `export default defineCheck({ name: "rules", run: () => [] });\n`,
+        "src/helper.ts": `export const x = 1;\n`,
+      },
+    );
+    expect(plans[0]!.plan.operations.slice(1)).toEqual([
+      { op: "check", file: "src/rules.check.ts" },
+    ]);
+    expect(problems).toEqual([]);
+  });
+
   it("says what it cannot read without running the code, and an include that names nothing", () => {
     const built = buildPlans(
       { id: "a/b", include: { "src/gone.ts": () => true } },

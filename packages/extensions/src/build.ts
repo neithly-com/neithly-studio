@@ -201,6 +201,7 @@ export function buildPlans(
         operations.push({ op: "route", method: method as "GET", path, file });
       }
     }
+    for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {
       const text = ownKeys(files[file]!, "defineHook(");
       const at = given(text, "at");
