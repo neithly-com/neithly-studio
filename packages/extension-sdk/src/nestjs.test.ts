@@ -29,7 +29,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 
-import { defineHook, defineNode, defineProvider, defineRoute } from "./index";
+import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "./index";
 import {
   EXTENSION_SERVICES,
   EXTENSION_USERS,
@@ -880,5 +880,23 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
       "The hook api.request@1 of one failed",
     );
     await request(server).get("/orders").expect(200, "own");
+  });
+});
+
+describe("a check of an extension (ADR 0092)", () => {
+  it("is given back as a check, and reads the project it is given", async () => {
+    const check = defineCheck({
+      name: "rules",
+      run: async (project) => {
+        const text = await project.read("data/rules.json");
+        return text === undefined ? [{ file: "data/rules.json", message: "There is no file" }] : [];
+      },
+    });
+    expect(check.kind).toBe("check");
+    const none = { read: async () => undefined, list: async () => [] };
+    expect(await check.run(none)).toEqual([
+      { file: "data/rules.json", message: "There is no file" },
+    ]);
+    expect(await check.run({ ...none, read: async () => "{}" })).toEqual([]);
   });
 });
