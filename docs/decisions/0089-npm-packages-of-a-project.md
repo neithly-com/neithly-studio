@@ -43,14 +43,19 @@ a source that is not the registry.
   for a package that needs its script.
 - **Sources.** Only registry packages, named by the rules of npm and a semver version or a known
   tag. Git URLs, `file:`, `link:`, `workspace:` and tarball URLs are refused by the API and the MCP.
-  The `.npmrc` of the repository is never read to search or resolve.
+  The `.npmrc` of the repository is not read when a change is worked out.
 - **The registry is one address for the installation**, set on the server (`NPM_REGISTRY`, http or
-  https, the public registry by default), never by a project or a user, and given to pnpm on its
-  command line. The search and the page of a package use only that address. pnpm still reads the
-  `.npmrc` of the branch, so a registry set there for a scope applies to the resolution of that
-  project, which its authors control anyway; `.pnpmfile.cjs` is ignored, as it is code.
+  https, the public registry by default), never by a project or a user. The search, the page of a
+  package and the work out of a change use only that address: the `.npmrc` of the branch is
+  replaced, in the scratch folder of the drafts, by the one line that names it, so a registry or a
+  token written there for a scope is neither used nor sent; `.pnpmfile.cjs` is ignored, as it is
+  code. A package of a registry of its own is added by hand. What the registry answers is read
+  within a limit as it arrives, and a redirect is followed only inside the registry's own host.
 - **Roles.** A reader sees the packages. A developer adds, updates and removes. An admin also
-  allows install scripts. The server checks it, the console only hides.
+  allows install scripts. The server checks it, the console only hides. The same rule holds for a
+  commit: one that takes `pnpm-workspace.yaml` and allows a script it did not allow before is
+  refused to anyone but an admin, and no account is no admin. The file is read as YAML, in any
+  form it may have.
 - **Known flaws and licences.** The preview shows the advisories of the chosen version and its
   licence. Like npm, a critical flaw does not block: the console asks a confirmation and offers the
   fixed version first. A strong-copyleft licence (GPL, AGPL) or none is flagged. A name close to a

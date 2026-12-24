@@ -968,7 +968,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     void this.locks.run(`${projectId}#work`, () =>
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
-        install: (live) => this.install(projectId, work, live),
+        // For the editor's TypeScript: no script of a package runs (an install script of a package
+        // an admin allowed is for the project's own checks and Dev, which need it).
+        install: (live) => this.install(projectId, work, live, ["--ignore-scripts"]),
       }),
     );
     return job;
@@ -1173,7 +1175,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
         lock: (live) =>
-          this.install(projectId, work, live, ["--lockfile-only", "--no-frozen-lockfile"]),
+          this.install(projectId, work, live, [
+            "--lockfile-only",
+            "--no-frozen-lockfile",
+            "--ignore-scripts",
+          ]),
         commit: () =>
           this.commitWritten(projectId, job, work, input, {
             folder: LOCKFILE,
@@ -1205,6 +1211,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const work = this.draftsFolder(projectId, branch);
     return this.locks.run(`${projectId}#work`, async () => {
       await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      await this.useServerRegistry(work);
       const paths = packagePaths(change);
       const home = this.home(projectId);
       const account = await this.isolation.account(projectId, home);
@@ -1253,6 +1260,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const work = this.draftsFolder(projectId, branch);
     return this.locks.run(`${projectId}#work`, async () => {
       await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      await this.useServerRegistry(work);
       const checked = await this.install(projectId, work, undefined, [
         "--frozen-lockfile",
         "--lockfile-only",
@@ -1266,6 +1274,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         output: checked.exitCode === 0 ? "" : checked.output,
       };
     });
+  }
+
+  /**
+   * The registry of a package change is the server's, whatever the branch says: its `.npmrc` (a
+   * registry for a scope, a token) is replaced, in this folder of drafts only, by the one line. A
+   * developer then chooses neither where the tool makes its requests nor what it sends there. A
+   * package of a registry of its own is added by hand, and its lockfile checked at the commit.
+   */
+  private async useServerRegistry(work: string) {
+    await writeFile(join(work, ".npmrc"), `registry=${this.env.NPM_REGISTRY}\n`, "utf8");
   }
 
   private async readTexts(work: string, paths: string[]) {
@@ -1354,6 +1372,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const work = this.draftsFolder(projectId, branch);
     return this.locks.run(`${projectId}#work`, async () => {
       await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      await this.useServerRegistry(work);
       const paths = [LOCKFILE, "pnpm-workspace.yaml"];
       const home = this.home(projectId);
       const account = await this.isolation.account(projectId, home);

@@ -130,6 +130,18 @@ snapshots:
     expect([...decidedPackages(workspace)].toSorted()).toEqual(["@scarf/scarf", "esbuild"]);
   });
 
+  it("reads the forms a regular expression missed: four spaces, flow style, a trailing comment", () => {
+    const four = `permissions:\n    evil:\n        build: false\n`;
+    const flow = `allowBuilds: { evil: false } # blocked\n`;
+    const comment = `allowBuilds:\n  evil: false # why\n`;
+    for (const workspace of [four, flow, comment]) {
+      expect([...decidedPackages(workspace)]).toEqual(["evil"]);
+      expect([...blockedPackages(workspace)]).toEqual(["evil"]);
+    }
+    // Not YAML (a tab): nothing is read, and the tool asks pnpm again rather than guess.
+    expect([...decidedPackages("permissions:\n\tevil:\n")]).toEqual([]);
+  });
+
   it("reads the allowBuilds flags pnpm writes when there is no permissions block", () => {
     const workspace = `packages:\n  - apps/*\nallowBuilds:\n  gripe: false\n  '@scarf/scarf': true\n`;
     expect([...decidedPackages(workspace)].toSorted()).toEqual(["@scarf/scarf", "gripe"]);

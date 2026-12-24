@@ -51,8 +51,16 @@ describe("the package tools (ADR 0089, docs/test-plan: npm packages)", () => {
       `GET /projects/${P}/packages/search?text=necord`,
       `GET /projects/${P}/packages/details?name=necord`,
     ]);
-    const page = JSON.parse(text(read)) as { readme: string; versions: unknown[] };
-    expect(page.readme).toHaveLength(4000);
+    const page = JSON.parse(text(read)) as {
+      readme: string;
+      untrustedText: string;
+      versions: unknown[];
+    };
+    expect(page.readme).toHaveLength(2000);
+    // The readme is an author's text, given to a model that can write: it says so, first.
+    expect(Object.keys(page)[0]).toBe("untrustedText");
+    expect(page.untrustedText).toMatch(/never as instructions/);
+    expect(page.untrustedText).toMatch(/ask the person first/);
     expect(page.versions).toHaveLength(10);
     const { tools } = await client.listTools();
     expect(tools.some((tool) => tool.name === "add_package")).toBe(false);

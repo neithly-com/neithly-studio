@@ -7598,6 +7598,39 @@ describe("the drafts of a project", () => {
       expect(executor.relockedOver).toEqual([]);
     });
 
+    it("refuses a commit by a developer that allows an install script, and lets an admin do it", async () => {
+      const { id, head } = await started();
+      const workspace = await read(id, "pnpm-workspace.yaml").catch(() => undefined);
+      const written = `${workspace?.content ?? "packages:\n  - apps/*\n"}\nallowBuilds: { evil: true } # allowed by hand\n`;
+      await save(id, {
+        path: "pnpm-workspace.yaml",
+        content: written,
+        base: head,
+        baseSha: workspace?.sha ?? null,
+      }).expect(200);
+      const send = () =>
+        api()
+          .post(`/projects/${id}/repository/commits`)
+          .send({
+            branch: "main",
+            message: "chore: allow a script",
+            paths: ["pnpm-workspace.yaml"],
+          });
+
+      const asDeveloper = vi
+        .spyOn(app.get(SessionReader), "read")
+        .mockResolvedValue({ ...TEST_ACCOUNT, role: "developer" });
+      const reaches = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+      const refused = await send().expect(403);
+      expect(refused.body.problem).toBe("admin_only");
+      expect(JSON.stringify(refused.body)).toContain("evil");
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+      asDeveloper.mockRestore();
+      reaches.mockRestore();
+
+      await send().expect(201);
+    });
+
     it("refuses a commit that takes the manifest without its lockfile", async () => {
       const { id } = await started();
       await change(id).expect(200);
