@@ -360,3 +360,86 @@ function ChoiceIcon({
     </MenuRoot>
   );
 }
+
+/**
+ * What other extensions add before the icons of a cell, once per (row, column): a `choice` or a
+ * `choice-group`, each written in the document of the extension that brought it. The mark of the
+ * option chosen shows on its button.
+ */
+export function RowExtension({ at, where, vars }: { at: string; where: Where; vars: Vars }) {
+  const parts = filling(where.screens, at, "multiple").flatMap((contribution) =>
+    contribution.screen.body.map((part) => ({
+      part,
+      from: { ...where, extension: contribution.extension, messages: contribution.messages },
+    })),
+  );
+  return (
+    <>
+      {parts.map(({ part, from }) =>
+        part.type === "field" ? (
+          <DocumentField
+            key={`${from.extension}/${part.path}`}
+            where={from}
+            component={part}
+            vars={vars}
+          />
+        ) : part.type === "choice-group" ? (
+          <GroupButton key={`${from.extension}/${part.path}`} part={part} from={from} vars={vars} />
+        ) : null,
+      )}
+    </>
+  );
+}
+
+type GroupPart = Extract<ExtensionScreenComponent, { type: "choice-group" }>;
+
+function GroupButton({ part, from, vars }: { part: GroupPart; from: Where; vars: Vars }) {
+  const { i18n } = useTranslation();
+  const disabled = !useCanWrite();
+  const write = useWriteDocument();
+  const query = useQuery(documentQuery(from, part.document));
+  const path = fill(part.path, vars);
+  const value = readAt(query.data?.value, path);
+  const chosen = part.options.find((each) => each.value === value);
+  const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, from.messages);
+  const label = say(part.label);
+  return (
+    <MenuRoot>
+      <Menu.Trigger
+        disabled={disabled}
+        render={
+          <IconButton
+            label={chosen ? `${label}: ${say(chosen.label)}` : label}
+            title={chosen ? `${label} : ${say(chosen.label)}` : label}
+            variant="outline"
+            className={cn("relative", !chosen && "border-dashed text-muted-foreground/60")}
+          />
+        }
+      >
+        <Circle aria-hidden />
+        {chosen?.mark && (
+          <span
+            aria-hidden
+            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[chosen.mark])}
+          />
+        )}
+      </Menu.Trigger>
+      <MenuPopup className="min-w-44">
+        <div className="px-2 py-1 text-xs text-muted-foreground">{label}</div>
+        {part.options.map((each) => (
+          <Menu.Item
+            key={each.value}
+            className={menuItem}
+            onClick={() =>
+              query.data &&
+              void write(from, part.document, writeAt(query.data.value, path, each.value))
+            }
+          >
+            <span className="grow">{say(each.label)}</span>
+            {each.value === value && <Check aria-hidden className="size-3.5" />}
+          </Menu.Item>
+        ))}
+      </MenuPopup>
+    </MenuRoot>
+  );
+}

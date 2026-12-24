@@ -44,6 +44,7 @@ export type ColumnComponent = {
   title?: Words | undefined;
   badge?: Words | undefined;
   cells: z.infer<typeof fieldComponent>[];
+  extend?: { at: string } | undefined;
 };
 export type Words = string | { key: string } | Record<string, string>;
 
@@ -291,6 +292,11 @@ const column = z.object({
   badge: text.optional(),
   /** Fields of one cell, whose paths hold `{row}` and `{column}` for the keys of the cell. */
   cells: z.array(fieldComponent).min(1).max(8),
+  /**
+   * A slot opened once per cell, before its fields: another extension adds a `choice` or a
+   * `choice-group` there, written in its own document (the scope of a whole row of icons).
+   */
+  extend: z.object({ at: z.string().regex(SLOT) }).optional(),
 });
 
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */

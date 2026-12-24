@@ -639,6 +639,17 @@
                 "required": ["type", "document", "path", "label", "control"],
                 "additionalProperties": false
               }
+            },
+            "extend": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$"
+                }
+              },
+              "required": ["at"],
+              "additionalProperties": false
             }
           },
           "required": ["type", "cells"],
@@ -1165,6 +1176,17 @@
                           "required": ["type", "document", "path", "label", "control"],
                           "additionalProperties": false
                         }
+                      },
+                      "extend": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "pattern": "^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$"
+                          }
+                        },
+                        "required": ["at"],
+                        "additionalProperties": false
                       }
                     },
                     "required": ["type", "cells"],

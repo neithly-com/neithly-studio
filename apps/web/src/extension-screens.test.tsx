@@ -114,6 +114,7 @@ const screens = {
               {
                 type: "column",
                 each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                extend: { at: "hello#matrix.row@1" },
                 // The rights of a role are a list of actions per table, in the role itself.
                 cells: ["read", "create", "update", "delete"].map((action, at) => ({
                   type: "field",
@@ -161,6 +162,29 @@ const screens = {
             options: [
               { value: "all", label: "Everyone", mark: "dot" },
               { value: "group", label: "Their group", mark: "triangle" },
+              { value: "own", label: "Their own rows", mark: "square" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // The scope of a whole row of icons, once per table and role.
+      extension: "hello-scope",
+      screen: {
+        ui: 1,
+        id: "row-scope",
+        title: "Row scope",
+        at: "hello#matrix.row@1",
+        rank: 50,
+        body: [
+          {
+            type: "choice-group",
+            document: "scope.json",
+            path: "rows.{row}.{column}",
+            label: "Row scope",
+            options: [
+              { value: "all", label: "Everyone", mark: "dot" },
               { value: "own", label: "Their own rows", mark: "square" },
             ],
           },
@@ -374,6 +398,11 @@ describe("the screens of extensions", () => {
     await screen.getByRole("menuitem", { name: "Their own rows" }).click();
     await expect.poll(() => written.length).toBe(2);
     expect(written[1]!.path).toBe("packages/hello-scope/data/scope.json");
+    // The scope of the whole row sits before the icons and is written in the same file.
+    await screen.getByRole("button", { name: "Row scope" }).first().click();
+    await screen.getByRole("menuitem", { name: "Everyone" }).click();
+    await expect.poll(() => written.length).toBe(3);
+    expect(JSON.parse(written[2]!.content).rows.clients.manager).toBe("all");
     expect(JSON.parse(written[1]!.content).rules.clients.manager.read).toBe("own");
   });
 

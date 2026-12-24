@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import {
   DocumentField,
   documentQuery,
+  RowExtension,
   type Where,
 } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
@@ -19,6 +20,8 @@ interface Drawn {
   title: string;
   badge?: string | undefined;
   cells: ColumnComponent["cells"];
+  /** A slot opened once per cell, before its icons (the scope of the row). */
+  extend?: string | undefined;
   where: Where;
 }
 
@@ -133,6 +136,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 title,
                 badge: typeof badge === "string" ? badge : undefined,
                 cells: column.cells,
+                extend: column.extend?.at,
                 where: from,
               },
             ]
@@ -146,6 +150,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
             title: column.title ? say(column.title, from) : column.key,
             badge: column.badge ? say(column.badge, from) : undefined,
             cells: column.cells,
+            extend: column.extend?.at,
             where: from,
           },
         ]
@@ -193,6 +198,13 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 {columns.map((column) => (
                   <td key={`${column.where.extension}/${column.key}`} className="px-3 py-2">
                     <div className="flex items-center gap-1">
+                      {column.extend && SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key) && (
+                        <RowExtension
+                          at={column.extend}
+                          where={column.where}
+                          vars={{ row: row.key, column: column.key }}
+                        />
+                      )}
                       {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
                         ? column.cells.map((cell) => (
                             <DocumentField
