@@ -11,6 +11,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { useServerMessages } from "#src/components/extensions/server-messages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -37,6 +38,7 @@ export function RemoveModuleForm({
 }) {
   const { t, i18n } = useTranslation(["extensions", "common"]);
   const typed = useId();
+  const { say } = useServerMessages(extension.name);
   const [deleteTables, setDeleteTables] = useState(false);
   const [confirm, setConfirm] = useState("");
   // The extensions that need it go with it when the person says so (ADR 0091).
@@ -105,7 +107,7 @@ export function RemoveModuleForm({
           </p>
         ) : shown.problems.length > 0 ? (
           <Consequence tone="lost" alert label={t("remove.problems")}>
-            {shown.problems}
+            {shown.problems.map(say)}
           </Consequence>
         ) : (
           <>
@@ -170,7 +172,7 @@ export function RemoveModuleForm({
             )}
             {shown.warnings.length > 0 && (
               <Consequence tone="note" label={t("remove.warnings")}>
-                {shown.warnings}
+                {shown.warnings.map(say)}
               </Consequence>
             )}
           </>

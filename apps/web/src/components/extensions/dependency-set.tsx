@@ -18,6 +18,7 @@ import type {
 import { DependencyList } from "#src/components/dependency-list";
 import { Part } from "#src/components/extensions/extension-parts";
 import { UnmaintainedMark, useListedById } from "#src/components/extensions/maintenance";
+import { useServerMessages } from "#src/components/extensions/server-messages";
 import { errorMessage, FormError } from "#src/components/form";
 import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
@@ -54,6 +55,8 @@ export function DependencySet({
   const { t, i18n } = useTranslation("extensions");
   const french = i18n.language.startsWith("fr");
   const namesByKey = new Map(preview.set.map((step) => [step.key, step.name]));
+  const { nameOf: importedName } = useServerMessages("");
+  const nameOf = (key: string) => namesByKey.get(key) ?? importedName(key);
   const hasChoice = preview.choices.length > 0;
   const importable = preview.set.filter((step) => step.importFrom !== null);
   const followers = preview.set.filter((step) => step.follows.length > 0);
@@ -234,7 +237,7 @@ export function DependencySet({
         <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
           {preview.adaptations.map((each) => (
             <li key={`${each.extension}-${each.to}`}>
-              {t("add.adapts", { extension: each.extension, to: each.to })}
+              {t("add.adapts", { extension: nameOf(each.extension), to: nameOf(each.to) })}
             </li>
           ))}
         </ul>

@@ -25,6 +25,11 @@ import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
+import {
+  BrokenExtension,
+  isBrokenExtension,
+  useServerMessages,
+} from "#src/components/extensions/server-messages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -447,7 +452,9 @@ function Choices({
         {/* The field of the applications asks for one itself while none is picked. */}
         {apps.length > 0 && (
           <Group title={t("add.preview")}>
-            {shown === undefined ? (
+            {preview.isError && isBrokenExtension(preview.error) ? (
+              <BrokenExtension error={preview.error} />
+            ) : shown === undefined ? (
               <p
                 className="text-sm text-muted-foreground"
                 role={preview.isError ? "alert" : undefined}
@@ -468,6 +475,7 @@ function Choices({
                   onStay={setStay}
                 />
                 <Preview
+                  extensionName={extension.name}
                   preview={shown}
                   branch={branch}
                   version={extension.version}
@@ -544,12 +552,14 @@ function Choices({
 
 /** What the plan would write: its problems first, which stop it, then its warnings and its parts. */
 function Preview({
+  extensionName,
   preview,
   branch,
   version,
   renames,
   onRename,
 }: {
+  extensionName: string;
   preview: ExtensionPreview;
   branch: string;
   version: string;
@@ -558,6 +568,7 @@ function Preview({
   onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
+  const { say } = useServerMessages(extensionName);
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the
   // last list the plan gave is kept, with the problems below it.
   const [known, setKnown] = useState(preview.renamable);
@@ -571,7 +582,7 @@ function Preview({
         )}
         <ul role="alert" className="flex flex-col gap-1 text-destructive">
           {preview.problems.map((problem) => (
-            <li key={problem}>{problem}</li>
+            <li key={problem}>{say(problem)}</li>
           ))}
         </ul>
       </div>
@@ -640,7 +651,7 @@ function Preview({
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {preview.warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
+            <li key={warning}>{say(warning)}</li>
           ))}
         </ul>
       )}

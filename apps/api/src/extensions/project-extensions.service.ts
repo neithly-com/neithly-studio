@@ -30,6 +30,7 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
+import { messageText } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { closedRows } from "@repo/extensions/removal-list";
@@ -715,13 +716,13 @@ export class ProjectExtensionsService {
     const key = planKey(settings);
     const raw = readPlan(installed, key);
     if (raw === undefined) {
-      throw new ExtensionNotAdded(`${extension.name} has no plan for ${key}`, [
+      throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
         `plans/${key}.json is not in the extension`,
       ]);
     }
     const read = planSchema.safeParse(raw);
     if (!read.success) {
-      throw new ExtensionNotAdded(`The plan ${key} of ${extension.name} is not valid`, [
+      throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
         read.error.message,
       ]);
     }
@@ -732,7 +733,7 @@ export class ProjectExtensionsService {
     ];
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
-        `The plan ${key} of ${extension.name} is not valid`,
+        messageText({ code: "brokenPlan", extension: extension.name }),
         planProblems,
       );
     }

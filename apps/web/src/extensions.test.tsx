@@ -1594,6 +1594,86 @@ describe("adding a module to a project", () => {
       .toBeDisabled();
   });
 
+  it("says in the console's language why an add or a removal is refused (#1730)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          problems: [
+            "basic-auth needs sessions: remove it first, or together",
+            "The project has no packages/db/src/schema.ts: add the database to it first",
+            "The catalog of pnpm-workspace.yaml has no drizzle-orm, which the extension needs",
+          ],
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(
+        dialog.getByText(
+          "Basic Auth a besoin de sessions : retirez Basic Auth d'abord, ou les deux ensemble.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        dialog.getByText(
+          "Basic Auth a besoin d'une base de données : ajoutez-en une au projet d'abord.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Basic Auth/))
+      .toBeVisible();
+  });
+
+  it("says that the extension is broken, its technical reason folded (#1730)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "extension_not_added",
+            message: "The plan of Basic Auth is not valid",
+            problems: ["plans/default.json: unknown operation"],
+          },
+          { status: 409 },
+        ),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(dialog.getByText(/Basic Auth ne peut pas être ajoutée avec ces réglages/))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("plans/default.json: unknown operation"))
+      .not.toBeVisible();
+    await dialog.getByText("Détails").click();
+    await expect.element(dialog.getByText("plans/default.json: unknown operation")).toBeVisible();
+  });
+
   it("changes the routes of a module on the branch, keeping blank what the module says", async () => {
     const saved: unknown[] = [];
     worker.use(
