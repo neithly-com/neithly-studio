@@ -12,7 +12,15 @@
     "root": "Projet (outils de développement)",
     "none": "Aucun paquet installé.",
     "reading": "Lecture des manifestes…",
-    "dev": "dev"
+    "dev": "dev",
+    "origin": {
+      "lockedManifest": "Version du verrou (pnpm-lock.yaml). Demandée dans {{file}} : {{range}}",
+      "lockedCatalog": "Version du verrou (pnpm-lock.yaml). Demandée par le catalogue de pnpm-workspace.yaml : {{range}}",
+      "askedManifest": "Pas encore dans le verrou. Demandée dans {{file}} : {{range}}",
+      "askedCatalog": "Pas encore dans le verrou. Demandée par le catalogue de pnpm-workspace.yaml : {{range}}",
+      "workspace": "Paquet du dépôt ({{range}})",
+      "unknown": "Version non résolue : {{range}}"
+    }
   },
   "page": {
     "reading": "Lecture du paquet…",
@@ -108,5 +116,15 @@
       }
     },
     "usedIn_many": "Utilisé dans {{count}} fichiers"
+  },
+  "popular": {
+    "heading": "Populaires sur npm",
+    "note": "Dans l'ordre de popularité de npm pour {{frameworks}} : chercher pour trouver autre chose. Téléchargements de la dernière semaine.",
+    "downloads": "{{amount}} / sem.",
+    "failed": "npm n'a pas pu être interrogé : réessayez dans un instant.",
+    "names": {
+      "nestjs": "NestJS",
+      "react": "React"
+    }
   }
 }

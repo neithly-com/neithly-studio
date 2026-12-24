@@ -14,6 +14,7 @@ import {
   type ChangePackage,
   type PackageDetails,
   type PackageHit,
+  type PopularPackageHit,
   type ElementIndex,
   FAILED_DEPENDENCY,
   type Job,
@@ -661,6 +662,13 @@ export class ExecutorClient {
   /** The packages of the installation's registry that match a text (ADR 0089). */
   searchPackages(text: string) {
     return this.request<PackageHit[]>("GET", "packages/search", { query: { text } });
+  }
+
+  /** The popular packages of some frameworks, in npm's order (cached an hour by the executor). */
+  popularPackages(frameworks: readonly string[]) {
+    return this.request<PopularPackageHit[]>("GET", "packages/popular", {
+      query: { frameworks: frameworks.join(",") },
+    });
   }
 
   /** The page of a package: its manifest, readme and flags. */

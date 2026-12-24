@@ -16,6 +16,7 @@ import {
   type MigrationTrial,
   type PackageDetails,
   type PackageHit,
+  type PopularPackageHit,
   type RepositorySearch,
   type VersionHistory,
 } from "@repo/schemas";
@@ -1274,6 +1275,15 @@ export class FakeExecutor implements Public<ExecutorClient> {
     hits: [],
     details: {},
   };
+
+  /** The popular packages npm answers the tests, and the frameworks it was asked for. */
+  readonly popularOfRegistry: PopularPackageHit[] = [];
+  readonly popularAsked: (readonly string[])[] = [];
+
+  async popularPackages(frameworks: readonly string[]) {
+    this.popularAsked.push(frameworks);
+    return this.popularOfRegistry;
+  }
 
   /** The package changes asked, in order, with the drafts they were worked out over. */
   readonly packageChanges: (ChangePackage & {

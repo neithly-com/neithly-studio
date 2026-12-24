@@ -118,6 +118,46 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     await expect(client.search("")).rejects.toThrow(InvalidRequest);
   });
 
+  it("lists the popular packages of a framework in npm's order, with their weekly downloads", async () => {
+    const { client, asked } = registry(() =>
+      json({
+        objects: [
+          {
+            package: {
+              name: "@nestjs/common",
+              version: "12.0.1",
+              description: "d",
+              date: "2026-12-01",
+            },
+            downloads: { weekly: 27_000_000 },
+          },
+          { package: { name: "@nestjs/core", version: "12.0.1" } },
+          { package: { version: "1.0.0" } },
+        ],
+      }),
+    );
+    expect(await client.popular("nestjs")).toEqual([
+      {
+        name: "@nestjs/common",
+        version: "12.0.1",
+        description: "d",
+        publishedAt: "2026-12-01",
+        weeklyDownloads: 27_000_000,
+      },
+      {
+        name: "@nestjs/core",
+        version: "12.0.1",
+        description: null,
+        publishedAt: null,
+        weeklyDownloads: null,
+      },
+    ]);
+    // npm's score weighted for popularity alone, on one keyword: the only ranking npm offers.
+    expect(asked).toEqual([
+      "https://registry.test/-/v1/search?text=keywords%3Anestjs&popularity=1.0&quality=0&maintenance=0&size=20",
+    ]);
+  });
+
   it("tells which packages run a script, and counts one it cannot read as having one", async () => {
     const { client, asked } = registry((url) => {
       if (url.endsWith("/esbuild"))

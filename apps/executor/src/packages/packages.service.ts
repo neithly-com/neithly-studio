@@ -7,7 +7,12 @@ import {
   type PackageFlag,
   popularPackages,
 } from "#src/packages/package-rules";
-import { type Advisory, type PackageManifest, Registry } from "#src/packages/registry";
+import {
+  type Advisory,
+  type PackageManifest,
+  type PopularHit,
+  Registry,
+} from "#src/packages/registry";
 
 /** What a person reads before adding a package (ADR 0089): its manifest, its flags, its use. */
 export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
@@ -34,6 +39,37 @@ export class PackagesService {
 
   search(text: string) {
     return this.registry.search(text);
+  }
+
+  /** What npm says is popular for a framework, kept an hour: the figures move slowly. */
+  private readonly popularKept = new Map<string, { at: number; hits: PopularHit[] }>();
+
+  /**
+   * The popular packages of the frameworks asked for, in npm's order: one list per framework, taken
+   * in turn so that each framework is represented, a package of two lists once.
+   */
+  async popular(frameworks: readonly string[]) {
+    const lists = await Promise.all(frameworks.map((framework) => this.popularOf(framework)));
+    const seen = new Set<string>();
+    const merged: PopularHit[] = [];
+    for (let rank = 0; rank < Math.max(...lists.map((list) => list.length)); rank += 1) {
+      for (const list of lists) {
+        const hit = list[rank];
+        if (hit && !seen.has(hit.name)) {
+          seen.add(hit.name);
+          merged.push(hit);
+        }
+      }
+    }
+    return merged;
+  }
+
+  private async popularOf(framework: string) {
+    const kept = this.popularKept.get(framework);
+    if (kept && Date.now() - kept.at < 3_600_000) return kept.hits;
+    const hits = await this.registry.popular(framework);
+    this.popularKept.set(framework, { at: Date.now(), hits });
+    return hits;
   }
 
   /** The whole page of a package: its manifest and readme, with the flags and the downloads. */
