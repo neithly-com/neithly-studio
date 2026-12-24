@@ -78,7 +78,7 @@ export function MergeFixes({
     }
   }
 
-  async function removeAlso(fix: Fix) {
+  async function removeAlso(fix: Fix, merged = false) {
     setBusy(true);
     setFailure(undefined);
     try {
@@ -92,7 +92,7 @@ export function MergeFixes({
       setConflicts(false);
       onChanged();
     } catch {
-      setFailure(t("fix.failed"));
+      setFailure(t(merged ? "fix.failedAfterMerge" : "fix.failed", { target, source }));
     } finally {
       setBusy(false);
     }
@@ -115,7 +115,9 @@ export function MergeFixes({
       return;
     }
     setBusy(false);
-    await removeAlso(fix);
+    // The merge commit is written: the checks are read again whatever the removal says.
+    onChanged();
+    await removeAlso(fix, true);
   }
 
   if (said !== undefined) {

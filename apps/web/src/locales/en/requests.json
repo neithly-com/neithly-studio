@@ -63,7 +63,7 @@
     "extensions": "The merge leaves extensions of {{target}} that contradict each other",
     "extensionsConflict": "The lock files of the extensions conflict",
     "extensionsConflictLine": "Git could not put the lock files of both branches together: settle them in the editor, or the extensions of {{target}} may disagree.",
-    "extensionsWhy": "Each branch is valid on its own, not together. Before merging, settle it on {{source}}: put back the extension that one branch removed, or remove the one that needs it. The two ways to do it from this window are planned."
+    "extensionsWhy": "Each branch is valid on its own, not together. Before merging, settle it on {{source}}: put back the extension that one branch removed, or remove the one that needs it."
   },
   "fix": {
     "lacks": "{{name}} needs {{lacks}}, which {{source}} no longer has.",
@@ -82,6 +82,7 @@
     "keptDone": "{{name}} is back as drafts of {{source}}. Read them in the editor and commit them, then merge.",
     "removedDone": "The removal of {{name}} is written as drafts of {{source}}. Read them in the editor and commit them, then merge.",
     "keepNeedsChoice": "Putting {{name}} back needs a choice: add it from the extensions page.",
-    "failed": "It could not be written: nothing was changed."
+    "failed": "It could not be written: nothing was changed.",
+    "failedAfterMerge": "{{target}} is already brought into {{source}} (a merge commit), but the removal could not be written. Try the removal again."
   }
 }

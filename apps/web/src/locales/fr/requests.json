@@ -65,7 +65,7 @@
     "extensions": "La fusion laisse dans {{target}} des extensions qui se contredisent",
     "extensionsConflict": "Les fichiers de lock des extensions sont en conflit",
     "extensionsConflictLine": "Git n'a pas pu réunir les fichiers de lock des deux branches : réglez-les dans l'éditeur, sinon les extensions de {{target}} peuvent se contredire.",
-    "extensionsWhy": "Chaque branche est valide seule, pas ensemble. Avant de fusionner, réglez-le sur {{source}} : remettez l'extension qu'une branche a retirée, ou retirez celle qui en a besoin. Les deux façons de le faire depuis cette fenêtre sont prévues."
+    "extensionsWhy": "Chaque branche est valide seule, pas ensemble. Avant de fusionner, réglez-le sur {{source}} : remettez l'extension qu'une branche a retirée, ou retirez celle qui en a besoin."
   },
   "fix": {
     "lacks": "{{name}} a besoin de {{lacks}}, que {{source}} n'a plus.",
@@ -84,6 +84,7 @@
     "keptDone": "{{name}} est remise en brouillons sur {{source}}. Relisez-les dans l'éditeur et commitez-les, puis fusionnez.",
     "removedDone": "Le retrait de {{name}} est écrit en brouillons sur {{source}}. Relisez-le dans l'éditeur et commitez-le, puis fusionnez.",
     "keepNeedsChoice": "Remettre {{name}} demande un choix : ajoutez-la depuis la page des extensions.",
-    "failed": "L'écriture a échoué : rien n'a été changé."
+    "failed": "L'écriture a échoué : rien n'a été changé.",
+    "failedAfterMerge": "{{target}} est déjà amenée dans {{source}} (un commit de fusion), mais le retrait n'a pas pu être écrit. Réessayez le retrait."
   }
 }
