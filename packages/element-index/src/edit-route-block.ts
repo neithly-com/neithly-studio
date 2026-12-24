@@ -79,7 +79,7 @@ function expressionOf(
   }
   if (block.does === "http") {
     if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].includes(block.method))
-      refuse(say("controller.notIdentifier", { name: block.method }));
+      refuse(say("controller.notMethod", { name: block.method }));
     return {
       code: `fetch(${quoted(block.url)}, { method: ${quoted(block.method)} })`,
       needs: [],

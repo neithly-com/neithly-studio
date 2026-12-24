@@ -686,6 +686,7 @@
     "publicSecret": "Cette table a des colonnes secrètes : une route publique dessus est refusée. Ses colonnes secrètes ne sont ni lues ni écrites par la route, dans les deux cas.",
     "noReadable": "Toutes les colonnes de cette table sont secrètes : une route n'aurait rien à renvoyer.",
     "noColumn": "La table n'a pas de colonne nommée {{name}}.",
+    "notMethod": "{{name}} n'est pas une méthode HTTP que l'appel d'une route peut utiliser (GET, POST, PUT, PATCH, DELETE, HEAD).",
     "secretUsed": "Une route ne lit ni n'écrit jamais une colonne secrète : la table de ce bloc en contient une.",
     "orderSecret": "La colonne {{name}} est secrète : une liste n'est pas triée par elle.",
     "tableNeedsDoes": "Donnez une table avec ce que la route en fait, ou avec les cinq routes."

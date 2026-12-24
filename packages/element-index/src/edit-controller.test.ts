@@ -1119,3 +1119,67 @@ describe("a call of an address and a block of code in a route", () => {
     expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({ kind: "code" });
   });
 });
+
+describe("the check after a query, read as a setting of its block only when it is one", () => {
+  const route = (check: string) => `import { Controller, Get, Inject, Param } from "@nestjs/common";
+import { eq } from "drizzle-orm";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get(":id")
+  async one(@Param("id") id: string) {
+    const [row] = await this.db.select().from(clientsTable).where(eq(clientsTable.id, id)).limit(1);
+    ${check}
+    return row;
+  }
+}
+`;
+  const kinds = (text: string) => readFile(PATH, text).flows?.[0]?.outline.map((node) => node.kind);
+  it("keeps a node of its own for an if that does not check the row of the query", () => {
+    expect(kinds(route("if (id === 'x') { throw new Error('no'); }"))).toEqual([
+      "step",
+      "code",
+      "return",
+    ]);
+    expect(kinds(route("if (!other) { throw new WorkflowError(404, 'x'); }"))).toEqual([
+      "step",
+      "code",
+      "return",
+    ]);
+  });
+  it("folds the check of the row into its block", () => {
+    expect(kinds(route("if (!row) { throw new WorkflowError(404, 'x'); }"))).toEqual([
+      "step",
+      "return",
+    ]);
+  });
+  it("gives no row setting that would write a bare returning on a table with secrets", () => {
+    const text = route("").replace(
+      "const [row] = await this.db.select().from(clientsTable).where(eq(clientsTable.id, id)).limit(1);",
+      "await this.db.update(clientsTable).set({ name: id }).where(eq(clientsTable.id, id));",
+    );
+    const elements: KnownElement[] = [
+      {
+        kind: "table",
+        path: "packages/db/src/tables/clients.table.ts",
+        declaredAs: "clientsTable",
+        columns: [
+          { name: "id" },
+          { name: "name" },
+          { name: "passwordHash", private: true as const },
+        ],
+      },
+    ];
+    const at = readFile(PATH, text).flows?.[0]?.outline[0]?.at.from as number;
+    const edit: Edit = { kind: "no-row", at, fail: { status: 404, message: "none" } };
+    expect(editWorkflow(PATH, text, edit, elements)).toEqual({
+      refused: expect.stringContaining("secret column"),
+    });
+    // Without secrets, the same edit is written.
+    expect(editWorkflow(PATH, text, edit, [])).toHaveProperty("changes");
+  });
+});
