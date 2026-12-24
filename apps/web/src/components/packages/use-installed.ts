@@ -37,8 +37,15 @@ export interface InstalledTarget {
 /**
  * What each manifest of a branch holds, with its draft over it: a package added and not committed
  * is listed (ADR 0089). The same reads as the files of the editor, so that they are shared with it.
+ * `enabled: false` reads nothing but that list: the manifests, the catalog and the lockfile (251 KB
+ * with 32 packages) are read once the Packages side is open, not when the editor opens.
  */
-export function useInstalled(projectId: string, branch: string) {
+export function useInstalled(
+  projectId: string,
+  branch: string,
+  options: { enabled?: boolean } = {},
+) {
+  const enabled = options.enabled ?? true;
   const files = useQuery(getReadRepositoryFilesQueryOptions(projectId, { branch }));
   const drafts = useListDrafts(projectId, { branch }, { query: { staleTime: 10_000 } });
   const drafted = new Set(
@@ -54,11 +61,11 @@ export function useInstalled(projectId: string, branch: string) {
   const reads = useQueries({
     queries: paths.map((path) =>
       drafted.has(path)
-        ? getReadDraftQueryOptions(projectId, { branch, path })
+        ? getReadDraftQueryOptions(projectId, { branch, path }, { query: { enabled } })
         : getReadRepositoryFileQueryOptions(
             projectId,
             { branch, path },
-            { query: { staleTime: 30_000 } },
+            { query: { staleTime: 30_000, enabled } },
           ),
     ),
   }) as { data?: { content: string | null }; isPending: boolean; isError: boolean }[];

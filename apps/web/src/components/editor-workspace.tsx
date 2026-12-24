@@ -4,8 +4,10 @@ import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsDownUp, FilePlus, GitCommitHorizontal, Plus } from "lucide-react";
 import {
+  lazy,
   type ReactNode,
   type RefObject,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -55,7 +57,6 @@ import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
 import { InstalledBlock } from "#src/components/packages/installed-block";
-import { PackagePage } from "#src/components/packages/package-page";
 import { type PackageChoice, PackagesPanel } from "#src/components/packages/packages-panel";
 import { useInstalled } from "#src/components/packages/use-installed";
 import type { CodeError, OpenProblems } from "#src/components/problems/listed";
@@ -113,6 +114,16 @@ function PaneLife({
 }
 
 /** The narrowest the explorer gets: its own width at the least, 14 rem. */
+/**
+ * The page of a package comes after the editor: its code (the readme drawn as npm draws it, the
+ * version list) is 154 KB compressed, which the editor does not need until a package is opened. It
+ * is fetched as the Packages side opens, so that it is there by the time one is chosen.
+ */
+const loadPackagePage = () => import("#src/components/packages/package-page");
+const PackagePage = lazy(() =>
+  loadPackagePage().then((module) => ({ default: module.PackagePage })),
+);
+
 const EXPLORER_MIN = 224;
 
 type Side = "files" | "search" | "packages";
@@ -226,7 +237,10 @@ export function EditorWorkspace({
   const [side, setSide] = useState<Side>("files");
   // The package whose page shows where the code is (ADR 0089); a file opened replaces it.
   const [pkg, setPkg] = useState<PackageChoice>();
-  const installedPackages = useInstalled(project.id, branch);
+  const installedPackages = useInstalled(project.id, branch, { enabled: side === "packages" });
+  useEffect(() => {
+    if (side === "packages") void loadPackagePage();
+  }, [side]);
   // The test mode starts on the workflow of the file open, an event from its schema (J40).
   const testIndex = useIndexWithDrafts(project.id, branch, { enabled: test });
   const testElements = testIndex.data?.elements ?? [];
@@ -777,24 +791,26 @@ export function EditorWorkspace({
         {test ? (
           <TestMode project={project} source={testSource} />
         ) : pkg && side === "packages" ? (
-          <PackagePage
-            key={`${branch}\u0000${pkg.name}\u0000${pkg.version ?? ""}`}
-            projectId={project.id}
-            branch={branch}
-            choice={pkg}
-            installed={installedPackages.targets}
-            blocked={
-              !canWrite
-                ? t("packages:page.install.readers")
-                : protectedBy
-                  ? t("packages:page.install.protectedBranch")
-                  : undefined
-            }
-            onClose={() => setPkg(undefined)}
-            from={pkg.back?.name}
-            onBack={() => setPkg(pkg.back)}
-            onOpenPackage={(name) => setPkg({ name, back: pkg })}
-          />
+          <Suspense fallback={null}>
+            <PackagePage
+              key={`${branch}\u0000${pkg.name}\u0000${pkg.version ?? ""}`}
+              projectId={project.id}
+              branch={branch}
+              choice={pkg}
+              installed={installedPackages.targets}
+              blocked={
+                !canWrite
+                  ? t("packages:page.install.readers")
+                  : protectedBy
+                    ? t("packages:page.install.protectedBranch")
+                    : undefined
+              }
+              onClose={() => setPkg(undefined)}
+              from={pkg.back?.name}
+              onBack={() => setPkg(pkg.back)}
+              onOpenPackage={(name) => setPkg({ name, back: pkg })}
+            />
+          </Suspense>
         ) : path && drafts.data ? (
           <PaneLife key={JSON.stringify([branch, path])} waiting={paneGone}>
             <FilePane
