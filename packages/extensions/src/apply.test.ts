@@ -1254,6 +1254,25 @@ describe("the install of Permissions and of Scope", () => {
     expect(JSON.parse(marked ?? "{}").scoped).toBe(true);
   });
 
+  it("keeps the mark when Scope is removed: what it narrowed stays closed", () => {
+    const project = { ...PROJECT, [RULES]: SHIPPED };
+    const added = installWith(scope, project, { "data/permissions.json": "{}\n" });
+    const after: Record<string, string> = {
+      ...project,
+      ...Object.fromEntries(added.changes.map(({ path, content }) => [path, content ?? ""])),
+    };
+    const [slug] = Object.keys(added.lock.extensions);
+    const removed = planRemove({
+      slug: slug!,
+      deleteTables: false,
+      projectFile: (path) => after[path],
+      sdkFiles: SDK_FILES,
+    });
+    expect(removed.problems).toEqual([]);
+    expect(removed.changes.find((change) => change.path === RULES)).toBeUndefined();
+    expect(JSON.parse(after[RULES] ?? "{}").scoped).toBe(true);
+  });
+
   it("says so when Scope is installed and Permissions is not", () => {
     const result = installWith(scope, PROJECT, { "data/permissions.json": "{}\n" });
     expect(result.warnings.join("\n")).toContain("Permissions is not installed");
