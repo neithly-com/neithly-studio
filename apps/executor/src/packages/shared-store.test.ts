@@ -226,4 +226,51 @@ describe("the files a project hands to the user of the store", () => {
     await store.view(home, undefined);
     expect(await readFile(join(home, ".store-view", "v11", "index.db"), "utf8")).toBe("two");
   });
+
+  it("fills one at a time, so that the snapshot of the index is never torn by a second fill", async () => {
+    let running = 0;
+    let most = 0;
+    const slow: StoreHost = {
+      ...host,
+      pnpm: async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        running -= 1;
+        return { exitCode: 0, output: "" };
+      },
+    };
+    const store = new SharedStore(join(root, "store-serial"), "http://registry.test", slow);
+    const folders = await Promise.all(
+      [1, 2, 3].map(() =>
+        work({ "package.json": "{}", "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" }),
+      ),
+    );
+    const done = await Promise.all(
+      folders.map((folder) => store.fill(folder, { account: undefined })),
+    );
+    expect(done).toEqual([true, true, true]);
+    expect(most).toBe(1);
+  });
+
+  it("fails a fill whose snapshot fails, and lets the next one run", async () => {
+    let failing = true;
+    const broken: StoreHost = {
+      ...host,
+      command: async (bin, args, cwd, account) => {
+        if (failing && args.includes("-e") && args.some((arg) => arg.includes("VACUUM"))) {
+          throw new Error("snapshot failed");
+        }
+        return host.command(bin, args, cwd, account);
+      },
+    };
+    const store = new SharedStore(join(root, "store-broken"), "http://registry.test", broken);
+    const folder = await work({
+      "package.json": "{}",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+    });
+    await expect(store.fill(folder, { account: undefined })).rejects.toThrow("snapshot failed");
+    failing = false;
+    expect(await store.fill(folder, { account: undefined })).toBe(true);
+  });
 });
