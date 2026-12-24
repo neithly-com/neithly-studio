@@ -446,6 +446,45 @@ describe("the hook points of an application (ADR 0076)", () => {
   });
 });
 
+describe("an extension that brings a check of its own rules (ADR 0092)", () => {
+  const checked = (on: Record<string, string>) =>
+    install(on, {
+      extension: extensionSchema.parse({
+        manifest: 2,
+        kind: "module",
+        id: "alice/rules",
+        name: "Rules",
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+      plan: planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/rules.check.ts"] },
+          { op: "check", file: "src/rules.check.ts" },
+        ],
+      }),
+      settings: {},
+      apps: [{ folder: "api", kind: "nestjs" }],
+      extensionFile: () => "export default 1;\n",
+    });
+
+  it("keeps its checks in the lock, which an older tool then refuses, and wires nothing", () => {
+    const result = checked(PROJECT);
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(after["packages/alice--rules/src/rules.check.ts"]).toBe("export default 1;\n");
+    const lock = JSON.parse(after[LOCK_FILE]!);
+    expect(lock.version).toBe(4);
+    expect(readLock(after[LOCK_FILE]).extensions["alice--rules"]!.checks).toEqual([
+      { file: "src/rules.check.ts" },
+    ]);
+    // The tool never imports a check into the application: the executor runs it.
+    expect(after["apps/api/src/extensions.ts"] ?? "").not.toContain("rules.check");
+  });
+});
+
 describe("an extension that hooks into its application (ADR 0076)", () => {
   const project = {
     ...PROJECT,

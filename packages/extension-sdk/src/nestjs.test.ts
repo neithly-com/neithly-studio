@@ -29,7 +29,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 
-import { defineHook, defineNode, defineProvider, defineRoute } from "./index";
+import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "./index";
 import {
   EXTENSION_SERVICES,
   EXTENSION_USERS,
@@ -389,6 +389,54 @@ describe("the routes of an extension in a NestJS app", () => {
     await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
     // `lender` is read; `other` is not installed: undefined.
     expect(reads).toEqual([{ seen: { name: "the store" } }, undefined]);
+  });
+
+  it("gives no role, not the column of the app, when a roles provider answers nothing", async () => {
+    const lame = defineProvider({
+      kind: "roles",
+      name: "lame",
+      roleOf: () => undefined as unknown as null,
+    });
+    const nest = await app([{ ...demo(), slug: "lame", providers: [lame] }]);
+    const users = nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS);
+    expect(await users.roleOf("ada")).toBeNull();
+    // With no roles provider at all, the application keeps its own column.
+    const bare = await app([demo()]);
+    expect(
+      await bare.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada"),
+    ).toBeUndefined();
+  });
+
+  it("tells every extension that a person was made, and fails once if any could not clear", async () => {
+    const seen: string[] = [];
+    const hook = (name: string, fails = false) =>
+      defineHook({
+        at: "api.person-created@1",
+        run: (person, context) => {
+          seen.push(`${name}:${person.id}:${person.provider}`);
+          void context;
+          if (fails) throw new Error("down");
+        },
+      });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const nest = await app([
+      { ...demo(), slug: "a", hooks: [hook("a")] },
+      { ...demo(), slug: "b", hooks: [hook("b", true)] },
+      { ...demo(), slug: "c", hooks: [hook("c")] },
+    ]);
+    const users = nest.get<{
+      personCreated: (person: {
+        id: string;
+        provider: string;
+        name: string | null;
+      }) => Promise<void>;
+    }>(EXTENSION_USERS);
+    await expect(users.personCreated({ id: "ada", provider: "basic", name: null })).rejects.toThrow(
+      /What b kept for the person could not be cleared/,
+    );
+    // The one after the failure still ran: a failure never leaves another extension's rows behind.
+    expect(seen).toEqual(["a:ada:basic", "b:ada:basic", "c:ada:basic"]);
+    errors.mockRestore();
   });
 
   it("does not start when a service that another extension declares failed to build", async () => {
@@ -880,5 +928,23 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
       "The hook api.request@1 of one failed",
     );
     await request(server).get("/orders").expect(200, "own");
+  });
+});
+
+describe("a check of an extension (ADR 0092)", () => {
+  it("is given back as a check, and reads the project it is given", async () => {
+    const check = defineCheck({
+      name: "rules",
+      run: async (project) => {
+        const text = await project.read("data/rules.json");
+        return text === undefined ? [{ file: "data/rules.json", message: "There is no file" }] : [];
+      },
+    });
+    expect(check.kind).toBe("check");
+    const none = { read: async () => undefined, list: async () => [] };
+    expect(await check.run(none)).toEqual([
+      { file: "data/rules.json", message: "There is no file" },
+    ]);
+    expect(await check.run({ ...none, read: async () => "{}" })).toEqual([]);
   });
 });

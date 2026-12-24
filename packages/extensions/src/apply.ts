@@ -615,6 +615,9 @@ export function planInstall(input: InstallInput): InstallResult {
       ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
       : [],
   );
+  const checks = plan.operations.flatMap((each) =>
+    each.op === "check" ? [{ file: each.file }] : [],
+  );
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -649,6 +652,7 @@ export function planInstall(input: InstallInput): InstallResult {
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
     ...(hooks.length > 0 ? { hooks } : {}),
+    ...(checks.length > 0 ? { checks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));

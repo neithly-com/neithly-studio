@@ -65,7 +65,10 @@ services of its context. The guard asks `roleOf` at each call; the admin API of 
    by hand.
 3. A person who had no role has the default role (User at the start, never Admin). A person who had
    the role named Admin keeps it, as the system Admin; no one else becomes Admin. A project with no
-   Admin after this says so in its log, and the project check says it in the preview.
+   Admin after this says so in its log, and the project check says it in the preview. A person whose
+   old role is not among the roles of the file keeps a row under an id the file lacks: they have no
+   role, which closes, and the log says it, until someone gives them one. The default role is for a
+   person with no role, never for one whose role is missing.
 4. One case opens a door: a route that already asked for the role named like the default one. The
    project check flags it (A4) before the core is added.
 5. Removing the core is refused while tables are protected; its tables stay (`kept/`). The column is
@@ -155,7 +158,8 @@ Every role has a **stable id**, made once and never changed, and a name that can
   start**, and the check of the project says why before the merge. Nothing is ever opened by an
   error: the right of a person who cannot be read is none.
 - **A role removed from the file** while people still hold it in an environment: they keep their row,
-  gain nothing, and, with no role of the file, have the default role.
+  gain nothing, and, with no role of the file, have no role at all (closed, said in the log): the
+  default role is for a person with no row, never a fallback for a missing role.
 
 ### Screen slots of the core (`permissions#…`)
 
@@ -253,6 +257,40 @@ The editor and the MCP keep the same « Roles » fields: only their source chang
 check an extension brings runs with the checks of the project, in the executor, where the code of
 the project already runs, and returns problems (file, path, message) that the tool shows with the
 others. Any extension may bring one.
+
+The contract (built in the plan; the executor and the console come after, in their own tasks): a
+`*.check.ts` file exports `defineCheck({ name, run })`, where `run` reads the project (`read`,
+`list`, nothing written) and returns `{ file, path?, message }` problems. The plan has an
+`{ op: "check", file }` for each, the lock keeps them in `checks` and becomes version 4 (a tool from
+before refuses it, as for the hooks), and no application imports them: they link nothing. The
+diagram below was approved by the owner on 24 December.
+
+```mermaid
+flowchart LR
+  subgraph before[Before]
+    A1[Project check, API] --> E1[element-index: reads files, runs no code]
+    E1 --> P1[Problems of the tool only]
+  end
+  subgraph after[After]
+    X[Extension: *.check.ts] -->|installed in the project, op check| L[Lock: checks]
+    A2[Project check, API] -->|asks| EX[Executor: the code of the project, time limit]
+    L --> EX
+    EX -->|"{ file, path, message }"| A2
+    A2 --> P2[One list of problems]
+  end
+```
+
+## A person made again takes nothing back
+
+The generated base never deletes an account (the page says to block), but a row can be deleted by
+hand, and the sign-in gives the same id at the next call: the person is made again. What the
+extensions kept under that id (the role, a profile, a group) would come back with it, Admin included.
+The hook point `api.person-created@1` (an extension's `defineHook({ at, run })`) is called by the
+guard for a person with no row, BEFORE it makes the row: no call can find the row while the old
+rights are still there, and a crash between the two leaves no row to let them back in. Clearing is
+idempotent, so two first calls at once both clear. Each extension clears what it kept; every hook
+runs, and if any fails there is no row and the call fails, so the next call tries again. The Permissions core clears the role, Profiles and Scope their own rows. The core also
+counts only existing people when it keeps the last Admin.
 
 ## Removing Scope never opens a row
 

@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
-import type { ExtensionRequest, RouteResult } from "./index";
+import type { CreatedPerson, ExtensionRequest, RouteResult } from "./index";
 import { openApiPathsOf } from "./openapi";
 import {
   answerBefore,
@@ -33,6 +33,7 @@ import {
   LENT,
   servicesMissing,
   lentServices,
+  personCreated,
   setRoleOf,
   signedInOf,
   checked,
@@ -273,6 +274,11 @@ class ExtensionRoutes implements OnModuleInit {
   /** Gives a person a role through the roles provider: false when none is installed (ADR 0092). */
   setRoleOf(userId: string, role: string | null) {
     return setRoleOf(userId, role, this.extensions, this.services());
+  }
+
+  /** Tells the extensions the application has made a person; throws if one could not clear (ADR 0092). */
+  personCreated(person: CreatedPerson) {
+    return personCreated(person, this.extensions, this.services());
   }
 
   /**
