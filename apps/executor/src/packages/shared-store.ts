@@ -98,6 +98,20 @@ const WORKSPACE_KEYS = [
   "peersSuffixMaxLength",
 ];
 
+/** The arguments of Node that run COPY_SCRIPT from a folder into another. */
+function copyArguments(from: string, to: string) {
+  return [
+    "-e",
+    COPY_SCRIPT,
+    from,
+    to,
+    String(MAX_FILES),
+    String(MAX_BYTES),
+    String(MAX_DEPTH),
+    ...SKIPPED,
+  ];
+}
+
 export interface StoreRun {
   exitCode: number;
   output: string;
@@ -192,6 +206,7 @@ export class SharedStore {
   async fill(work: string, project: { account: Account }, signal?: AbortSignal): Promise<boolean> {
     const account = await this.prepare();
     const scratch = join(this.dir, "scratch", randomBytes(8).toString("hex"));
+    const clean = `${scratch}-clean`;
     try {
       // The project's user copies the files, then the store user takes the folder: what the
       // project's code does with its own folder reaches the store user's files by no link.
@@ -200,16 +215,7 @@ export class SharedStore {
       try {
         await this.host.command(
           process.execPath,
-          [
-            "-e",
-            COPY_SCRIPT,
-            work,
-            scratch,
-            String(MAX_FILES),
-            String(MAX_BYTES),
-            String(MAX_DEPTH),
-            ...SKIPPED,
-          ],
+          copyArguments(work, scratch),
           work,
           project.account,
         );
@@ -217,11 +223,17 @@ export class SharedStore {
         return false;
       }
       await this.host.own(scratch, account);
-      if (!(await this.keepWorkspaceSettings(scratch))) return false;
-      await writeFile(join(scratch, ".npmrc"), `registry=${this.registry}\n`, { flag: "wx" });
-      await this.host.own(scratch, account);
+      // The project's code may hold a file of the scratch folder open for writing, and a handle
+      // outlives a change of owner. The store user therefore copies everything again into a
+      // folder that was never the project's, and installs from that one.
+      await mkdir(clean);
+      await this.host.own(clean, account);
+      await this.host.command(process.execPath, copyArguments(scratch, clean), clean, account);
+      if (!(await this.keepWorkspaceSettings(clean))) return false;
+      await writeFile(join(clean, ".npmrc"), `registry=${this.registry}\n`, { flag: "wx" });
+      await this.host.own(clean, account);
       const done = await this.host.pnpm(
-        scratch,
+        clean,
         account,
         this.dir,
         [
@@ -239,8 +251,9 @@ export class SharedStore {
       );
       return done.exitCode === 0;
     } finally {
-      await this.host.remove([scratch], this.dir, account).catch(() => undefined);
+      await this.host.remove([scratch, clean], this.dir, account).catch(() => undefined);
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+      await rm(clean, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
