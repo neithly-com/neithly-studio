@@ -1,0 +1,21 @@
+{
+  "nav": "Extensions",
+  "providedBy": "Fourni par {{extension}}",
+  "loading": "Ouverture de l'écran…",
+  "loadFailed": "Les écrans des extensions n'ont pas pu être lus.",
+  "notFound": "Cet écran n'existe pas sur la branche {{branch}}. L'extension a peut-être été retirée ou ses changements annulés.",
+  "hidden": {
+    "title": "Non affiché",
+    "unknown": "{{extension}} n'est pas une extension officielle, ou sa version n'est pas dans le registre.",
+    "revoked": "{{extension}} a été retirée des extensions officielles.",
+    "modified": "{{extension}} a été modifiée après sa signature : ses écrans sont masqués. Rétablissez la version officielle pour les voir.",
+    "extra_file": "{{extension}} contient un fichier d'écran que la version officielle n'a pas : ses écrans sont masqués.",
+    "no_registry": "Cette instance n'a pas de registre d'extensions officielles : aucun écran d'extension n'est affiché."
+  },
+  "problem": "{{file}} n'est pas un écran valide : {{message}}",
+  "stale": "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",
+  "field": {
+    "saveFailed": "Le changement n'a pas pu être enregistré.",
+    "loadFailed": "Cette valeur n'a pas pu être lue."
+  }
+}

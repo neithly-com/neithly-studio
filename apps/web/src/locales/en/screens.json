@@ -1,0 +1,21 @@
+{
+  "nav": "Extensions",
+  "providedBy": "From {{extension}}",
+  "loading": "Opening the screen…",
+  "loadFailed": "The screens of the extensions could not be read.",
+  "notFound": "This screen does not exist on branch {{branch}}. The extension may have been removed or its changes discarded.",
+  "hidden": {
+    "title": "Not shown",
+    "unknown": "{{extension}} is not an official extension, or its version is not in the registry.",
+    "revoked": "{{extension}} was withdrawn from the official extensions.",
+    "modified": "{{extension}} was changed after it was signed, so its screens are hidden. Restore the official version to see them.",
+    "extra_file": "{{extension}} holds a screen file that the official version does not have, so its screens are hidden.",
+    "no_registry": "This instance has no registry of official extensions, so no screen of an extension is shown."
+  },
+  "problem": "{{file}} is not a valid screen: {{message}}",
+  "stale": "The list of official extensions is out of date and could not be rechecked.",
+  "field": {
+    "saveFailed": "The change could not be saved.",
+    "loadFailed": "This value could not be read."
+  }
+}

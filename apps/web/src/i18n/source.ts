@@ -24,6 +24,7 @@ import requests from "../locales/en/requests.json";
 import routes from "../locales/en/routes.json";
 import run from "../locales/en/run.json";
 import runs from "../locales/en/runs.json";
+import screens from "../locales/en/screens.json";
 import search from "../locales/en/search.json";
 import settings from "../locales/en/settings.json";
 import shell from "../locales/en/shell.json";
@@ -59,6 +60,7 @@ export const SOURCE_WORDS = {
   routes,
   run,
   runs,
+  screens,
   search,
   settings,
   shell,
