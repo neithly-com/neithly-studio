@@ -56,6 +56,8 @@ export function PickerView({
     {
       limit: LISTED,
       sort: label,
+      // The tool gives these two columns and no other: a picker does not carry the rest.
+      columns: `${key},${label}`,
       ...(asked !== "" && {
         filter: JSON.stringify([{ column: label, op: "contains", value: asked }]),
       }),
@@ -67,7 +69,11 @@ export function PickerView({
     project?.id ?? where.projectId,
     dev ?? "",
     table,
-    { limit: 1, filter: JSON.stringify([{ column: key, op: "eq", value }]) },
+    {
+      limit: 1,
+      columns: `${key},${label}`,
+      filter: JSON.stringify([{ column: key, op: "eq", value }]),
+    },
     { query: { retry: retryUnlessEnvironment, enabled: dev !== undefined && value !== "" } },
   );
   const rows = found.data?.rows ?? [];
