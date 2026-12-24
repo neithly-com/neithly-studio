@@ -27,6 +27,7 @@ import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
+import { answeredProblem } from "#src/lib/api-error";
 
 /**
  * « Régler les conflits » (K27): the two versions of each file both branches changed, and what to
@@ -159,7 +160,7 @@ function Conflicts({
       );
       onSettled();
     } catch (error) {
-      const problem = (error as { info?: { problem?: string } }).info?.problem;
+      const problem = answeredProblem(error);
       setFailure(
         problem === "branch_moved" || problem === "remote_moved" || problem === "up_to_date"
           ? t("conflicts.moved")

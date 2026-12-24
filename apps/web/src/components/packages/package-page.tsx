@@ -25,6 +25,7 @@ import { Checkbox } from "#src/components/ui/checkbox";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { Select } from "#src/components/ui/select";
 import { VersionList } from "#src/components/version-list";
+import { statusOf } from "#src/lib/api-error";
 import { usePreference } from "#src/lib/preferences";
 import { useIsAdmin } from "#src/lib/rights";
 import { day } from "#src/lib/time";
@@ -140,7 +141,7 @@ export function PackagePage({
       {data === undefined ? (
         <p role={details.isError ? "alert" : "status"} className="p-6 text-sm">
           {details.isError
-            ? (details.error as { status?: number }).status === 404
+            ? statusOf(details.error) === 404
               ? t("page.missing")
               : `${t("page.failed")} ${repositoryRefusal(details.error)}`
             : t("page.reading")}

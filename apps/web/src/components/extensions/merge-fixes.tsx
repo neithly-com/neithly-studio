@@ -11,6 +11,7 @@ import type { ExtensionCheck, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
+import { answeredProblem } from "#src/lib/api-error";
 
 type Fix = ExtensionCheck["fixes"][number];
 
@@ -20,9 +21,6 @@ const nameOf = (id: string) =>
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
-
-const problemOf = (error: unknown) =>
-  (error as { info?: { problem?: string } } | null)?.info?.problem;
 
 /**
  * What settles a requirement that a missing extension breaks once two branches are merged
@@ -111,7 +109,7 @@ export function MergeFixes({
       );
     } catch (error) {
       setBusy(false);
-      if (problemOf(error) === "merge_conflict") setConflicts(true);
+      if (answeredProblem(error) === "merge_conflict") setConflicts(true);
       else setFailure(t("fix.failed"));
       return;
     }

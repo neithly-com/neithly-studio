@@ -17,9 +17,9 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
+import { statusOf } from "#src/lib/api-error";
 import { writeFailure } from "#src/lib/data/data-writes";
 import type { EnvironmentPlace } from "#src/lib/links";
-import { statusOf } from "#src/lib/runs/runs";
 
 /** The table of the people who sign in to the applications of a project (ADR 0069). */
 const PEOPLE_TABLE = "auth_users";

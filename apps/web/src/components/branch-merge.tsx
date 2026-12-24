@@ -33,6 +33,7 @@ import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { answeredProblem, answeredSaid } from "#src/lib/api-error";
 import { readApplicationsAgain } from "#src/lib/applications-read";
 import { fixMigrationLink } from "#src/lib/links";
 import { hideToast, showToast } from "#src/lib/toasts";
@@ -48,22 +49,19 @@ const LOSSES = new Set(["drop_column", "drop_table", "drop_schema"]);
 
 const MERGEABLE = new Set<BranchComparison["state"]>(["fast_forward", "merge", "absent"]);
 
-const problemOf = (error: unknown) =>
-  (error as { info?: { problem?: string } } | null)?.info?.problem;
-
 /** The protected environment whose branch is merged into, if it is one's. */
 const protectedTarget = (project: Project, target: string) =>
   project.environments.find((candidate) => candidate.protected && candidate.branch === target);
 
 /** Why a merge was refused, in the words of the page. */
 function refusal(error: unknown) {
-  switch (problemOf(error)) {
+  switch (answeredProblem(error)) {
     case "branch_moved":
       return i18n.t("requests:refused.branchMoved");
     case "remote_moved":
       return i18n.t("requests:refused.remoteMoved");
     case "remote_refused": {
-      const said = (error as { info?: { said?: string } }).info?.said;
+      const said = answeredSaid(error);
       return said
         ? i18n.t("requests:refused.remoteRefusedSaying", { said })
         : i18n.t("requests:refused.remoteRefused");

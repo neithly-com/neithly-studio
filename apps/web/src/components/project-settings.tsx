@@ -32,6 +32,7 @@ import { Textarea } from "#src/components/ui/textarea";
 import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
 import { WritersOnly } from "#src/components/writers-only";
 import { type ProjectSettingsTab } from "#src/lib/address/tabs";
+import { statusOf } from "#src/lib/api-error";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
@@ -137,7 +138,7 @@ export function ProjectSettings({
               onDelete={async () => {
                 // Already gone (another tab): deleted all the same.
                 await deleteProject(project.id).catch((error: unknown) => {
-                  if ((error as { status?: number }).status !== 404) {
+                  if (statusOf(error) !== 404) {
                     throw error;
                   }
                 });

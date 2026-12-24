@@ -1,3 +1,5 @@
+import { escapeRegExp } from "#src/lib/reg-exp";
+
 /**
  * The manifests of a project's monorepo that hold packages (ADR 0089): the root, each application
  * and each shared package. Read as the editor reads any file, drafts aside: a package is added to
@@ -55,8 +57,6 @@ export interface Importer {
   line: number;
 }
 
-const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
-
 /**
  * The files of a search for a package's name that really import it: `from "name"`, `import "name"`,
  * `import("name")`, `require("name")`, also a path under it (`name/sub`). A mention in a comment, a
@@ -69,7 +69,7 @@ export function importersOf(
   target: string,
 ): Importer[] {
   const way = new RegExp(
-    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${escaped(name)}(?:/[^"'\`]*)?["'\`]`,
+    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${escapeRegExp(name)}(?:/[^"'\`]*)?["'\`]`,
   );
   const inside = (path: string) => target === "." || path.startsWith(`${target}/`);
   return files.flatMap((file) => {

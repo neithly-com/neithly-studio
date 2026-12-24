@@ -26,6 +26,7 @@ import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 
 /** The red of a destructive button on a dialog, as the other deletions have it. */
 const onDialog = "dark:bg-destructive/15 dark:hover:bg-destructive/25";
@@ -34,7 +35,7 @@ type Gone = GoneDraftBranchesBranchesItem;
 
 /** Why a move was refused, said for this move: the server's words are for the logs. */
 function refusalOf(error: unknown, to: string) {
-  const problem = (error as { info?: { problem?: string } }).info?.problem;
+  const problem = answeredProblem(error);
   if (problem === "file_exists") {
     return i18n.t("editor:gone.taken", { branch: to });
   }
