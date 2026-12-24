@@ -37,7 +37,7 @@ import { composeRenames } from "#src/projects/branches/column-renames";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
@@ -1367,7 +1367,7 @@ export class DraftsService {
       try {
         text = (await this.executor.file(projectId, branch, ".gitignore")).content;
       } catch (error) {
-        if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+        if (!isMissing(error)) throw error;
       }
     }
     const patterns = (text ?? "")
@@ -1578,7 +1578,7 @@ export class DraftsService {
         heldBy: await this.migrationsElsewhere(projectId, branch, found.pending),
       };
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      if (!isMissing(error)) throw error;
       return { pending: [], heldBy: null, trial: { state: "none" } };
     }
   }
@@ -1596,7 +1596,7 @@ export class DraftsService {
         heldBy: await this.migrationsElsewhere(projectId, branch, blocking.migrations),
       };
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      if (!isMissing(error)) throw error;
       return { failed: null, migrations: [], heldBy: null };
     }
   }
@@ -1631,7 +1631,7 @@ export class DraftsService {
         if (files.some((file) => file.sha !== null)) return environment.name;
       } catch (error) {
         // Its branch is not there yet: it runs nothing of this repository.
-        if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+        if (!isMissing(error)) throw error;
       }
     }
     return null;
