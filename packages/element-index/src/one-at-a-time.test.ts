@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { applyChanges, editWorkflow } from "./edit";
 import { indexProject, turnFields } from "./index";
 import type { IndexedWorkflow } from "./types";
 
@@ -44,6 +45,18 @@ const STEPS = `
   async booked(id: string) {
     const [bookedRow] = await this.db.select({ total: sum(bookingsTable.quantity).mapWith(Number) }).from(bookingsTable).where(eq(bookingsTable.equipment_id, id));
     return bookedRow?.total ?? 0;
+  }
+
+  @Step()
+  async overlapping(id: string, quantity: number) {
+    const [overlapRow] = await this.db.select().from(bookingsTable).where(and(eq(bookingsTable.equipment_id, id), gt(bookingsTable.quantity, quantity))).limit(1);
+    return overlapRow ?? null;
+  }
+
+  @Step()
+  async eitherClient(email: string, name: string) {
+    const [eitherRow] = await this.db.select().from(clientsTable).where(and(eq(clientsTable.name, name), or(eq(clientsTable.email, email), eq(clientsTable.name, "Ada")))).limit(1);
+    return eitherRow ?? null;
   }
 
   @Step()
@@ -120,7 +133,7 @@ const workflow = (
 import { bookingsTable, clientsTable, type Db, equipmentTable } from "@repo/db";
 import { Step, WorkflowError } from "@repo/workflow";
 import { httpRequest } from "@repo/workflow/runtime";
-import { and, eq, sum } from "drizzle-orm";
+import { and, eq, gt, or, sum } from "drizzle-orm";
 import { z } from "zod";
 
 import { Workflow } from "#src/workflows/workflow.decorator";
@@ -165,12 +178,12 @@ const BOOKING = `
     await this.book(input.id, input.quantity);`;
 
 describe("a workflow that reads a table, decides, then writes it", () => {
-  it("is warned about, with the setting that mends it (K19)", () => {
+  it("is warned about, with how to mend it in the code (K19)", () => {
     expect(saidOf(BOOKING)).toEqual([
       {
         code: "read-then-write",
         message:
-          "book reads bookings, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
+          "Two requests to book at the same time can both succeed, and each add a row to bookings. To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”.",
       },
     ]);
     // The place is the query that writes.
@@ -185,6 +198,73 @@ describe("a workflow that reads a table, decides, then writes it", () => {
       expect(codesOf(BOOKING, { settings }), settings).toEqual([]);
     }
     expect(codesOf(BOOKING, { settings: "oneAtATime: false," })).toEqual(["read-then-write"]);
+  });
+
+  it("is not, once it waits for its turn on the value that decides, in a transaction (ADR 0078)", () => {
+    const locked = `
+    await transaction("book", async () => {
+      await lock("equipment", input.id);
+      ${BOOKING.trim()}
+    });`;
+    expect(codesOf(BOOKING)).toEqual(["read-then-write"]);
+    expect(codesOf(locked)).toEqual([]);
+  });
+
+  it("offers to mend it: its parts in a block that waits for its turn on the field of the table", () => {
+    const text = workflow(BOOKING, {
+      input: "z.object({ id: z.uuid(), equipment_id: z.uuid(), quantity: z.int() })",
+    });
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+      { path: PATH, text },
+    ]);
+    const fix = problems.find(({ code }) => code === "read-then-write")?.protect;
+    // `id` is the key of a row of bookings, not what two requests have in common.
+    expect(fix).toMatchObject({ scope: "equipments", value: "input.equipment_id" });
+    // It starts at the first part of `run` and ends at the one that writes.
+    expect(text.slice(fix?.at).startsWith("this.equipment(")).toBe(true);
+    expect(text.slice(fix?.last).startsWith("this.book(")).toBe(true);
+    // Applied, it wraps them and waits first, and the warning is gone.
+    const result = editWorkflow(PATH, text, {
+      kind: "wrap",
+      at: fix?.at ?? 0,
+      last: fix?.last,
+      in: "transaction",
+      key: "save",
+      lock: { scope: fix?.scope ?? "", value: fix?.value ?? "" },
+    });
+    if ("refused" in result) throw new Error(result.refused);
+    const mended = applyChanges(text, result.changes);
+    expect(mended).toContain('await transaction("save", async () => {');
+    expect(mended).toContain('await lock("equipments", input.equipment_id);');
+    expect(mended).toContain(
+      'import { lock, Step, transaction, WorkflowError } from "@repo/workflow";',
+    );
+    expect(
+      indexProject([
+        { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+        { path: PATH, text: mended },
+      ]).problems.filter(({ code }) => code === "read-then-write"),
+    ).toEqual([]);
+  });
+
+  it("offers no fix to one already in a transaction block: a block holds no other", () => {
+    const inBlock = `
+    await transaction("book", async () => {
+      ${BOOKING.trim()}
+    });`;
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+      {
+        path: PATH,
+        text: workflow(inBlock, {
+          input: "z.object({ id: z.uuid(), equipment_id: z.uuid(), quantity: z.int() })",
+        }),
+      },
+    ]);
+    // The reader may not warn of it at all; if it does, it offers no wrap that the writer refuses.
+    const warned = problems.filter(({ code }) => code === "read-then-write");
+    expect(warned.every(({ protect }) => protect === undefined)).toBe(true);
   });
 
   it("is, whatever way its decision is written", () => {
@@ -252,8 +332,28 @@ describe("a workflow that reads a table, decides, then writes it", () => {
 
     expect(saidOf(register("client(input.email)"))).toEqual([]);
     expect(saidOf(register('named("Ada")'))[0]?.message).toMatch(
-      /choose “One at a time”, or make name unique in the table\.$/,
+      /Make name unique in the table, so that the database refuses the second\.$/,
     );
+  });
+
+  it("does not advise a unique column when the row is looked for by more than equality", () => {
+    // A booking is refused if another overlaps it: an item is booked many times, so its id is not
+    // unique, and no single column would let the database refuse the second.
+    const book = `
+      const overlap = await this.overlapping(input.id, input.quantity);
+      if (overlap) { throw new WorkflowError(409, "Déjà réservé"); }
+      await this.book(input.id, input.quantity);`;
+    const [said] = saidOf(book);
+    expect(said?.code).toBe("read-then-write");
+    expect(said?.message).toContain("Wait for its turn");
+    expect(said?.message).not.toContain("unique");
+    // A group inside the `and` is not equality alone either: the unique email in it does not
+    // answer the read, which is still told.
+    const grouped = saidOf(`
+      const client = await this.eitherClient(input.email, "Ada");
+      if (client) { throw new WorkflowError(409, "Déjà client"); }
+      await this.register(input.email, "Ada");`);
+    expect(grouped.map(({ code }) => code)).toEqual(["read-then-write"]);
   });
 
   it("is not when an event starts it, nor in the old code kept for its runs", () => {
@@ -288,5 +388,142 @@ describe("a workflow whose runs go one at a time", () => {
 
     expect(turnFields(found?.input)).toEqual(["id", "email", "quantity", "order.id"]);
     expect(turnFields(undefined)).toEqual([]);
+  });
+});
+
+describe("a workflow that locks a row before it decides", () => {
+  /** A booking that locks its item, then counts what is booked, in the step that adds it. */
+  const step = (body: string, settings = "{ transactional: true }") => `
+  @Step(${settings})
+  async bookLocked(id: string, quantity: number) {
+${body}
+  }
+`;
+  const LOCK = `    const [item] = await this.db.select().from(equipmentTable).where(eq(equipmentTable.id, id)).for("update");`;
+  const COUNT = `    const rows = await this.db.select().from(bookingsTable).where(eq(bookingsTable.equipment_id, id));`;
+  const DECIDE = `    if (rows.length >= 3) { throw new WorkflowError(409, "Complet"); }`;
+  const ADD = `    await this.db.insert(bookingsTable).values({ equipment_id: id, quantity });`;
+
+  const codesWith = (
+    body: string,
+    settings?: string,
+    run = "await this.bookLocked(input.id, 1);",
+  ) => {
+    const text = workflow(run).replace(
+      "export class BookWorkflow {",
+      () => `export class BookWorkflow {${step(body, settings)}`,
+    );
+    return indexProject([
+      { path: PATH, text },
+      { path: "packages/db/src/schema.table.ts", text: TABLES },
+    ])
+      .problems.map(({ code }) => code)
+      .filter((code) => code === "read-then-write");
+  };
+  const lines = (...each: string[]) => each.join("\n");
+
+  it("is not told when the lock, the decision and the write are one transaction", () => {
+    expect(codesWith(lines(LOCK, COUNT, DECIDE, ADD))).toEqual([]);
+    expect(
+      codesWith(lines(LOCK.replace('"update"', '"no key update"'), COUNT, DECIDE, ADD)),
+    ).toEqual([]);
+    // In a block of `run`, its steps are one transaction.
+    expect(
+      codesWith(
+        lines(LOCK, COUNT, DECIDE, ADD),
+        "",
+        'await transaction("save", async () => { await this.bookLocked(input.id, 1); });',
+      ),
+    ).toEqual([]);
+  });
+
+  it("is still told when the lock keeps no second run waiting", () => {
+    const told = ["read-then-write"];
+    expect(codesWith(lines(COUNT, DECIDE, ADD))).toEqual(told);
+    // Without a transaction, the lock is let go with its query.
+    expect(codesWith(lines(LOCK, COUNT, DECIDE, ADD), "")).toEqual(told);
+    // A shared lock lets the second read too.
+    expect(codesWith(lines(LOCK.replace('"update"', '"share"'), COUNT, DECIDE, ADD))).toEqual(told);
+    // Taken after the decision, or before nothing is decided again.
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, ADD))).toEqual(told);
+    // The rows of the table added to: the one that is not there yet cannot be locked.
+    const sameTable = LOCK.replaceAll("equipmentTable.id", "bookingsTable.equipment_id").replace(
+      "from(equipmentTable)",
+      "from(bookingsTable)",
+    );
+    expect(codesWith(lines(sameTable, COUNT, DECIDE, ADD))).toEqual(told);
+  });
+
+  it("is still told when what is decided was read before the lock, or a held row is skipped", () => {
+    const told = ["read-then-write"];
+    const unrelated = `    if (!item) { throw new WorkflowError(404, "Matériel inconnu"); }`;
+    expect(codesWith(lines(COUNT, LOCK, DECIDE, ADD))).toEqual(told);
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, unrelated, ADD))).toEqual(told);
+    // A second read under the lock does not take back what was decided on the first.
+    const again = `    const same = await this.db.select().from(bookingsTable).where(eq(bookingsTable.id, id));`;
+    const twice = `    if (same.length > 0) { throw new WorkflowError(409, "Déjà réservé"); }`;
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, again, twice, ADD))).toEqual(told);
+    const skipping = LOCK.replace('.for("update")', '.for("update", { skipLocked: true })');
+    expect(codesWith(lines(skipping, COUNT, DECIDE, ADD))).toEqual(told);
+    // A value worked out of what is read under the lock is decided on just the same.
+    const total = "    const booked = rows.length;";
+    const full = `    if (booked >= 3) { throw new WorkflowError(409, "Complet"); }`;
+    expect(codesWith(lines(LOCK, COUNT, total, full, ADD))).toEqual([]);
+  });
+});
+
+describe("the fix of the warning on the row changed itself (G28)", () => {
+  it("waits on `equipment_id` or `id` of the input when no column of the table is in it", () => {
+    const run = `
+    const equipment = await this.equipment(input.id);
+    if (equipment.quantity < 1) {
+      throw new WorkflowError(409, "Plus assez de matériel");
+    }
+    await this.rent(input.id);`;
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+      { path: PATH, text: workflow(run) },
+    ]);
+    const [problem] = problems.filter(({ code }) => code === "read-then-write");
+    expect(problem?.protect).toMatchObject({ value: "input.id" });
+  });
+
+  it("offers no fix when two texts of the input are columns of the table: the row at stake is not guessed", () => {
+    // A student and a course, both uuids, both columns of the enrolments: a lock on the student
+    // lets two requests for the last seat of a course both pass (campaign 4, the music school).
+    const text = workflow(BOOKING, {
+      input: "z.object({ id: z.uuid(), equipment_id: z.uuid(), quantity: z.int() })",
+    });
+    const tables = TABLES.replace(
+      "  equipment_id: uuid().notNull(),\n  quantity: integer().notNull(),\n});\n\nexport const clientsTable",
+      "  equipment_id: uuid().notNull(),\n  student_id: uuid(),\n  quantity: integer().notNull(),\n});\n\nexport const clientsTable",
+    );
+    const run = `
+    const equipment = await this.equipment(input.equipment_id);
+    const booked = await this.booked(input.equipment_id);
+    if (booked + 1 > equipment.quantity) {
+      throw new WorkflowError(409, "Complet");
+    }
+    await this.seat(input.student_id, input.equipment_id);`;
+    const seats = workflow(run, {
+      input: "z.object({ student_id: z.uuid(), equipment_id: z.uuid() })",
+    }).replace(
+      "  @Step()\n  async left(",
+      "  @Step({ transactional: true })\n  async seat(student: string, id: string) {\n    await this.db.insert(bookingsTable).values({ student_id: student, equipment_id: id, quantity: 1 });\n  }\n\n  @Step()\n  async left(",
+    );
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: tables },
+      { path: PATH, text: seats },
+    ]);
+    const warned = problems.find(({ code }) => code === "read-then-write");
+    expect(warned).toBeDefined();
+    expect(warned?.protect).toBeUndefined();
+    // Where one text only is a column, the button stays.
+    expect(
+      indexProject([
+        { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+        { path: PATH, text },
+      ]).problems.find(({ code }) => code === "read-then-write")?.protect,
+    ).toMatchObject({ value: "input.equipment_id" });
   });
 });

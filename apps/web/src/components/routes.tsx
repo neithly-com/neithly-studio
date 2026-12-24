@@ -6,11 +6,20 @@ import type {
   ApplicationRoutes,
   ApplicationRoutesRoutesItem,
 } from "#src/api/generated/api.schemas";
+import { CodeTokens } from "#src/components/code-text";
 import { CopyButton } from "#src/components/copy-button";
+import {
+  ExtensionTag,
+  routeKey,
+  useExtensionRoutes,
+} from "#src/components/extensions/extension-tag";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
+import { CutText } from "#src/components/ui/cut-text";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { filedBy } from "#src/lib/application-groups";
@@ -20,9 +29,9 @@ import {
   type JsonSchema,
   type SchemaField,
   typeOf,
-} from "#src/lib/json-schema";
+} from "#src/lib/data/json-schema";
 import { type EnvironmentPlace, workflowLink } from "#src/lib/links";
-import { problemOf } from "#src/lib/runs";
+import { problemOf } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 export type Route = ApplicationRoutesRoutesItem;
@@ -150,12 +159,16 @@ function Fields({ fields, label }: { fields: SchemaField[]; label: string }) {
               <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap">
                 {field.path}
                 {field.required && (
-                  <span className="ml-1 font-sans text-destructive" title={t("fields.required")}>
-                    *<span className="sr-only"> {t("fields.requiredAside")}</span>
-                  </span>
+                  <Tooltip content={t("fields.required")}>
+                    <span className="ml-1 font-sans text-destructive">
+                      *<span className="sr-only"> {t("fields.requiredAside")}</span>
+                    </span>
+                  </Tooltip>
                 )}
               </td>
-              <td className="px-3 py-1.5 text-xs whitespace-nowrap">{field.type}</td>
+              <td className="px-3 py-1.5 text-xs whitespace-nowrap">
+                <TypeBadge type={field.type} />
+              </td>
               <td className="px-3 py-1.5 text-xs text-muted-foreground">
                 {[field.description, ...field.rules].filter(Boolean).join(" · ") || "—"}
               </td>
@@ -178,7 +191,8 @@ function Shape({ schema, label }: { schema: JsonSchema; label: string }) {
 
 /**
  * How to call a route: its documentation, its parameters, the fields of its body, what it answers,
- * and a call with curl at the address of the environment. The workflow it starts, when one does.
+ * and a call with curl at the address of the environment, when it has one. The workflow it starts,
+ * when one does.
  */
 export function RouteDoc({
   route,
@@ -188,8 +202,8 @@ export function RouteDoc({
   described = true,
 }: {
   route: Route;
-  /** The address of the API in the environment. */
-  base: string;
+  /** Where the API is called from outside: none on Dev, and so no example. */
+  base: string | undefined;
   /** The slug of the workflow it starts. */
   workflow?: string | undefined;
   place: EnvironmentPlace;
@@ -199,7 +213,7 @@ export function RouteDoc({
   const { t } = useTranslation("routes");
   const id = `${route.method}-${route.path}`.replace(/[^\w-]/g, "-");
   const called = `${route.method} ${route.path}`;
-  const curl = curlOf(route, base);
+  const curl = base === undefined ? undefined : curlOf(route, base);
   return (
     <div className="flex flex-col gap-4">
       {described && route.description && <Markdown source={route.description} level={4} />}
@@ -281,22 +295,26 @@ export function RouteDoc({
           </ul>
         </section>
       )}
-      <section aria-labelledby={`${id}-example`} className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id={`${id}-example`} className="text-sm font-semibold">
-            {t("example.title")}
-          </h3>
-          <CopyButton value={curl} label={t("copyCall", { route: called })} />
-        </div>
-        <pre
-          tabIndex={0}
-          aria-label={t("callOf", { route: called })}
-          className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-scroll=""
-        >
-          {curl}
-        </pre>
-      </section>
+      {curl !== undefined && (
+        <section aria-labelledby={`${id}-example`} className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id={`${id}-example`} className="text-sm font-semibold">
+              {t("example.title")}
+            </h3>
+            <CopyButton value={curl} label={t("copyCall", { route: called })} />
+          </div>
+          <pre
+            tabIndex={0}
+            aria-label={t("callOf", { route: called })}
+            className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-scroll=""
+          >
+            <code>
+              <CodeTokens code={curl} language="shell" />
+            </code>
+          </pre>
+        </section>
+      )}
     </div>
   );
 }
@@ -318,14 +336,18 @@ export function RoutesSection({
   base,
   workflowOf,
   place,
+  branch,
 }: {
   routes: RoutesRead;
-  base: string;
+  base: string | undefined;
+  /** The branch the environment follows: where the extensions that brought routes are read. */
+  branch?: string | null | undefined;
   /** The workflow a route starts, by its method and path. */
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
 }) {
   const { t } = useTranslation("routes");
+  const fromExtensions = useExtensionRoutes(place.projectId, branch);
   return (
     <section aria-labelledby="its-routes" className="flex flex-col gap-2">
       {/* The tab says it: the heading is for a screen reader, which lists them. */}
@@ -340,6 +362,7 @@ export function RoutesSection({
             base={base}
             workflowOf={workflowOf}
             place={place}
+            fromExtensions={fromExtensions}
           />
         </>
       ) : routes.isError ? (
@@ -367,17 +390,26 @@ function RouteList({
   base,
   workflowOf,
   place,
+  fromExtensions,
 }: {
   routes: Route[];
-  base: string;
+  base: string | undefined;
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
+  fromExtensions: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation("routes");
   const own = routes.filter((route) => !route.system);
   const system = routes.filter((route) => route.system);
   const items = (filed: Route[], label?: string) => (
-    <RouteItems routes={filed} label={label} base={base} workflowOf={workflowOf} place={place} />
+    <RouteItems
+      routes={filed}
+      label={label}
+      base={base}
+      workflowOf={workflowOf}
+      place={place}
+      fromExtensions={fromExtensions}
+    />
   );
   return (
     <div className="flex flex-col gap-4">
@@ -412,13 +444,16 @@ function RouteItems({
   base,
   workflowOf,
   place,
+  fromExtensions,
 }: {
   routes: Route[];
   label?: string | undefined;
-  base: string;
+  base: string | undefined;
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
+  fromExtensions: ReadonlyMap<string, string>;
 }) {
+  const extensionOf = (route: Route) => fromExtensions.get(routeKey(route.method, route.path));
   return (
     <ul aria-label={label} className="flex flex-col divide-y rounded-xl border">
       {routes.map((route) => (
@@ -431,13 +466,14 @@ function RouteItems({
               />
               <MethodBadge method={route.method} />
               <span className="min-w-0 font-mono text-[0.8rem] wrap-anywhere">{route.path}</span>
+              {extensionOf(route) !== undefined && <ExtensionTag id={extensionOf(route)!} />}
               {route.summary && (
-                <span
+                <CutText
                   className="ml-auto truncate text-xs text-muted-foreground"
                   title={route.summary}
                 >
                   {route.summary}
-                </span>
+                </CutText>
               )}
             </summary>
             <div className="border-t px-3 py-3">

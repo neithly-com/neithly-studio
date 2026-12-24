@@ -13,8 +13,7 @@
     "label": "Filter the chains",
     "hint": "Filter by workflow or event",
     "allApplications": "All",
-    "none": "No chain matches.",
-    "clear": "Show all"
+    "none": "No chain matches."
   },
   "group": {
     "unread": "{{problem}}: the flow shows it as it described itself when it was last read (<date/>).",
@@ -77,12 +76,33 @@
     "comesFromOutside": "comes from outside",
     "unread": "Not read in the database of the environment.",
     "lastFailure": "Last failure",
-    "seeRuns": "See the runs"
+    "seeRuns": "See the runs",
+    "refusals_one": "{{count, number}} refused",
+    "refusals_other": "{{count, number}} refused"
   },
-  "noApplication": "No application is deployed in {{name}}.",
-  "noApi": "No API is deployed in {{name}}: the flow follows the workflows of the APIs.",
   "unfoldAll": "Expand all",
   "foldAll": "Collapse all",
   "loadFailed": "The flow could not be loaded.",
-  "stale": "The state of the environment could not be refreshed: the flow is shown as it was."
+  "stale": "The state of the environment could not be refreshed: the flow is shown as it was.",
+  "views": {
+    "label": "View",
+    "graph": "Graph",
+    "chains": "Chains"
+  },
+  "graph": {
+    "label": "Graph of the flow: the arrows say what starts what",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Back to 100 %",
+    "fit": "Fit",
+    "fitLabel": "Fit the graph to its frame",
+    "unblocks": "unblocks the wait",
+    "start": "{{start}}, starts {{name}}",
+    "found_one": "{{count, number}} workflow or event matches.",
+    "found_other": "{{count, number}} workflows or events match.",
+    "legendStarts": "starts or emits",
+    "legendUnblocks": "unblocks a wait",
+    "hint": "Drag the background to move around, + and − to zoom. A click on a workflow or an event opens its detail.",
+    "filter": "Filter the graph"
+  }
 }

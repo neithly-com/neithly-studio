@@ -1,5 +1,5 @@
 import { pathParametersOf, type SchemaField } from "@repo/element-index";
-import { Ban } from "lucide-react";
+import { Ban, Plus, X } from "lucide-react";
 import { type ReactNode, type SetStateAction, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -8,20 +8,25 @@ import {
   sendTestRequest,
   setWorkflowEnabled,
   startTestRun,
+  useListEnvironmentRows,
   useReadApplicationRoutes,
 } from "#src/api/generated/api";
 import type { TestAnswer } from "#src/api/generated/api.schemas";
+import { CodeTokens } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { routeOf } from "#src/components/routes";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
-import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/json-schema";
-import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/test-mode";
+import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
+import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/runs/test-mode";
 import { cn } from "#src/lib/utils";
 
 /** A workflow of the environment tested, as the description of its app gives it: what starts it. */
@@ -125,9 +130,11 @@ function JsonField({
 function RouteAnswer({ answer, before }: { answer: TestAnswer; before: boolean }) {
   const { t } = useTranslation("testMode");
   let body = answer.body;
+  let language: "json" | undefined;
   if (answer.contentType?.includes("json")) {
     try {
       body = pretty(JSON.parse(answer.body));
+      language = "json";
     } catch {
       // Shown as it came.
     }
@@ -158,11 +165,11 @@ function RouteAnswer({ answer, before }: { answer: TestAnswer; before: boolean }
       {body !== "" ? (
         <pre
           className={cn(
-            "max-h-60 overflow-auto rounded-lg border bg-muted/30 p-2.5 font-mono text-xs leading-relaxed",
+            "max-h-60 overflow-auto rounded-lg border bg-muted/30 p-2.5 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap",
             before && "text-muted-foreground",
           )}
         >
-          {body}
+          {language ? <CodeTokens code={body} language={language} /> : body}
         </pre>
       ) : (
         <p className="text-muted-foreground">{t("answer.empty")}</p>
@@ -305,9 +312,156 @@ function PathParameter({
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldDescription id={`${id}-description`}>
-        {schema ? t("path.hintTyped", { name, type: typeOf(schema) }) : t("path.hint", { name })}
+        {schema ? (
+          <Trans
+            t={t}
+            i18nKey="path.hintTyped"
+            values={{ name }}
+            components={{ type: <TypeBadge inline type={typeOf(schema)} /> }}
+          />
+        ) : (
+          t("path.hint", { name })
+        )}
       </FieldDescription>
       {missing && <FieldError errors={[{ message: t("path.missing", { name }) }]} />}
+    </Field>
+  );
+}
+
+interface Header {
+  id: number;
+  name: string;
+  value: string;
+}
+
+/** As the tool takes them (`testRequestSchema`). */
+const HEADER_NAME = /^[A-Za-z0-9-]+$/;
+/** Set by the request itself: the app drops them without a word (`OWN_HEADERS`, its admin API). */
+const OWN_HEADERS = new Set([
+  "host",
+  "content-length",
+  "connection",
+  "transfer-encoding",
+  "keep-alive",
+  "upgrade",
+  "expect",
+]);
+const isOwn = (name: string) => OWN_HEADERS.has(name.toLowerCase());
+
+/** The headers of a request: a link until one is added, then a row each. */
+function RequestHeaders({
+  headers,
+  onChange,
+  badName,
+  own,
+}: {
+  headers: Header[];
+  onChange: (headers: Header[]) => void;
+  badName: boolean;
+  /** The name typed of a header the request sets itself. */
+  own: string | undefined;
+}) {
+  const { t } = useTranslation("testMode");
+  const change = (id: number, part: Partial<Header>) =>
+    onChange(headers.map((header) => (header.id === id ? { ...header, ...part } : header)));
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      {headers.length > 0 && <span className="text-sm font-medium">{t("headers.title")}</span>}
+      {headers.map((header, at) => (
+        <div
+          key={header.id}
+          className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2"
+        >
+          <Input
+            aria-label={t("headers.name", { number: at + 1 })}
+            aria-invalid={
+              header.name !== "" && (!HEADER_NAME.test(header.name) || isOwn(header.name))
+            }
+            value={header.name}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono"
+            onChange={(event) => change(header.id, { name: event.target.value })}
+          />
+          <Input
+            aria-label={t("headers.value", { number: at + 1 })}
+            value={header.value}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono"
+            onChange={(event) => change(header.id, { value: event.target.value })}
+          />
+          <IconButton
+            label={t("headers.remove", { number: at + 1 })}
+            onClick={() => onChange(headers.filter((other) => other.id !== header.id))}
+          >
+            <X aria-hidden />
+          </IconButton>
+        </div>
+      ))}
+      {badName && <FieldError errors={[{ message: t("headers.badName") }]} />}
+      {own !== undefined && <FieldError errors={[{ message: t("headers.own", { name: own }) }]} />}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ml-2 text-muted-foreground"
+        onClick={() =>
+          onChange([...headers, { id: (headers.at(-1)?.id ?? 0) + 1, name: "", value: "" }])
+        }
+      >
+        <Plus aria-hidden /> {t("headers.add")}
+      </Button>
+    </div>
+  );
+}
+
+/** The table of the people who sign in to the applications of a project (ADR 0069). */
+const PEOPLE_TABLE = "auth_users";
+/** As many people as the list offers: a page of rows, those who came last. */
+const LISTED = 100;
+
+/**
+ * « En tant que »: the person a route is called as, among those who signed in to the environment.
+ * No one, at first: the route then refuses the request, as it does anyone who is not signed in.
+ */
+function CallerField({
+  tested,
+  value,
+  onChange,
+}: {
+  tested: TestedEnvironment;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const { t } = useTranslation("testMode");
+  const id = useId();
+  const people = useListEnvironmentRows(
+    tested.projectId,
+    tested.environmentId,
+    PEOPLE_TABLE,
+    { limit: LISTED, sort: "created_at", order: "desc" },
+    { query: { retry: false } },
+  );
+  const rows = people.data?.rows ?? [];
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t("request.as")}</FieldLabel>
+      <Combobox
+        id={id}
+        value={value}
+        options={[
+          { value: "", label: t("request.asNoOne") },
+          ...rows.map((row) => ({
+            value: String(row.id),
+            label: String(row.name ?? row.id),
+            ...(typeof row.role === "string" && { hint: row.role }),
+          })),
+        ]}
+        onValueChange={onChange}
+      />
+      {people.isError && !people.data && (
+        <FieldError errors={[{ message: t("request.asFailed") }]} />
+      )}
     </Field>
   );
 }
@@ -356,18 +510,27 @@ function RequestLaunch({
       return name === undefined ? segment : encodeURIComponent(values[name] ?? "");
     })
     .join("/");
+  const [headers, setHeaders] = useKept<Header[]>(kept, `${keep}:headers`, () => []);
+  // A row left without a name is not sent.
+  const named = headers.filter((header) => header.name !== "");
+  const badName = named.some((header) => !HEADER_NAME.test(header.name));
+  const own = named.find((header) => isOwn(header.name))?.name;
+  const badHeader = badName || own !== undefined;
+  const sentHeaders = Object.fromEntries(named.map((header) => [header.name, header.value]));
   const example = route?.body?.schema ? exampleOf(route.body.schema as JsonSchema) : undefined;
   // Typed, the body stays; until then, the example of the route as it comes.
   const [typed, setTyped] = useKept<string | undefined>(kept, `${keep}:body`, () => undefined);
   const text = typed ?? (example === undefined ? "" : pretty(example));
+  const [caller, setCaller] = useKept(kept, `${keep}:as`, () => "");
+  const as = route?.signedIn ? caller : "";
   const request = useTestAction(tested, t("launch.failed"));
   const json = parsed(text);
   const withBody = method !== "GET" && method !== "DELETE";
   // What the request is now, to tell whether the answer shown is its own.
-  const asked = `${method} ${sentPath}${withBody ? ` ${text}` : ""}`;
+  const asked = `${as} ${method} ${sentPath} ${JSON.stringify(sentHeaders)}${withBody ? ` ${text}` : ""}`;
   const [answer, setAnswer] = useState<{ asked: string; is: TestAnswer }>();
   const send = () => {
-    if (withBody && !json.ok) return;
+    if ((withBody && !json.ok) || badHeader) return;
     if (empty.length > 0) {
       setAskedValues(true);
       return;
@@ -381,7 +544,9 @@ function RequestLaunch({
         {
           method,
           path: sentPath,
+          ...(named.length > 0 && { headers: sentHeaders }),
           ...(withBody && json.ok && json.value !== undefined ? { body: json.value } : {}),
+          ...(as !== "" && { as }),
         },
       );
       setAnswer({ asked, is });
@@ -395,14 +560,14 @@ function RequestLaunch({
           <Trans
             t={t}
             i18nKey="request.inRequest"
-            values={{ workflow: workflow.slug }}
+            values={{ workflow: workflow.name }}
             components={{ code: <code className="font-mono" /> }}
           />
         ) : (
           <Trans
             t={t}
             i18nKey="request.leavesRun"
-            values={{ workflow: workflow.slug }}
+            values={{ workflow: workflow.name }}
             components={{ code: <code className="font-mono" /> }}
           />
         )}
@@ -451,6 +616,8 @@ function RequestLaunch({
           ))}
         </div>
       )}
+      {route?.signedIn && <CallerField tested={tested} value={caller} onChange={setCaller} />}
+      <RequestHeaders headers={headers} onChange={setHeaders} badName={badName} own={own} />
       {withBody && (
         <JsonField
           label={t("request.body")}
@@ -461,7 +628,7 @@ function RequestLaunch({
         />
       )}
       <div>
-        <Button disabled={request.busy || (withBody && !json.ok)} onClick={send}>
+        <Button disabled={request.busy || (withBody && !json.ok) || badHeader} onClick={send}>
           {t("request.send")}
         </Button>
       </div>
@@ -494,7 +661,7 @@ function CutWorkflow({
           <Trans
             t={t}
             i18nKey="disabled.hint"
-            values={{ workflow: workflow.slug, environment: tested.name }}
+            values={{ workflow: workflow.name, environment: tested.name }}
             components={{ code: <code className="font-mono" /> }}
           />
         </span>
@@ -540,7 +707,10 @@ export function LaunchTab({
   pending = 0,
   kept,
   eventFields,
+  running,
 }: {
+  /** The code the environment runs, above the workflow. */
+  running?: ReactNode;
   tested: TestedEnvironment;
   workflows: TestWorkflow[];
   /** What was typed to launch each workflow: kept by the test mode while another is chosen. */
@@ -572,6 +742,7 @@ export function LaunchTab({
   if (!workflow) {
     return (
       <div className="flex flex-col gap-3">
+        {running}
         <p className="text-sm text-muted-foreground">
           {t("launch.none", { environment: tested.name })}
         </p>
@@ -585,21 +756,20 @@ export function LaunchTab({
   const keep = `${tested.environmentId}\u0000${workflow.slug}`;
   return (
     <div className="flex flex-col gap-4">
+      {running}
       {uncommitted}
       <Field>
         <FieldLabel htmlFor={id}>{t("common:words.workflow")}</FieldLabel>
-        <Select
+        <Combobox
           id={id}
           value={workflow.slug}
-          className="font-mono"
-          onChange={(change) => onChoose(change.target.value)}
-        >
-          {workflows.map((candidate) => (
-            <option key={candidate.slug} value={candidate.slug}>
-              {candidate.slug} · {candidate.api.name}
-            </option>
-          ))}
-        </Select>
+          options={workflows.map((candidate) => ({
+            value: candidate.slug,
+            label: candidate.name,
+            hint: candidate.api.name,
+          }))}
+          onValueChange={onChoose}
+        />
       </Field>
       {workflow.cut && (
         <CutWorkflow
@@ -619,7 +789,7 @@ export function LaunchTab({
             <Trans
               t={t}
               i18nKey="emit.intro"
-              values={{ workflow: workflow.slug }}
+              values={{ workflow: workflow.name }}
               components={{ code: <code className="font-mono" /> }}
             />
           }
@@ -658,7 +828,7 @@ export function LaunchTab({
             <Trans
               t={t}
               i18nKey="launch.intro"
-              values={{ workflow: workflow.slug }}
+              values={{ workflow: workflow.name }}
               components={{ code: <code className="font-mono" /> }}
             />
           }

@@ -9,7 +9,7 @@ import type { Project } from "#src/api/generated/api.schemas";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { upOf } from "#src/lib/environment";
 import { listOf } from "#src/lib/format";
-import { type EnvironmentReading, type RunsLeft } from "#src/lib/retiring";
+import { type EnvironmentReading, type RunsLeft } from "#src/lib/runs/retiring";
 
 /**
  * Every environment of a project read for its unfinished runs by version (ADR 0022): its check,

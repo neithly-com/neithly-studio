@@ -125,25 +125,44 @@ test("an emission whose key holds # and : opens from the timeline, its key encod
     .toContain(`200 /runs/${RUN.emitted}/steps/${encodeURIComponent(EMISSION)}`);
 });
 
+// Each with what the card of its overview says, then what the home page says.
 const PROBLEMS = [
-  ["production", "Clé refusée : vérifiez la clé ADMIN_API_KEY"],
-  ["closed", "API d'administration fermée : pas de clé ADMIN_API_KEY dans son .env"],
-  ["garbage", "Réponse illisible : le projet suit une autre version de l'API d'administration"],
-  ["unreachable", "Injoignable : pas de réponse"],
+  [
+    "production",
+    "La clé d'administration est refusée.",
+    "Clé refusée : vérifiez la clé ADMIN_API_KEY",
+  ],
+  [
+    "closed",
+    "API d'administration fermée : pas de clé ADMIN_API_KEY dans son .env",
+    "API d'administration fermée : pas de clé ADMIN_API_KEY dans son .env",
+  ],
+  [
+    "garbage",
+    "Réponse illisible : le projet suit une autre version de l'API d'administration",
+    "Réponse illisible : le projet suit une autre version de l'API d'administration",
+  ],
+  ["unreachable", "L'outil n'arrive pas à joindre l'application.", "Injoignable : pas de réponse"],
 ] as const;
 
-for (const [name, problem] of PROBLEMS) {
+for (const [name, onCard, problem] of PROBLEMS) {
   test(`an environment ${SHOP.environments[name].name.toLowerCase()} says its problem, on its overview and on the home page`, async ({
     page,
     paths,
     openConsole,
   }) => {
     await openConsole(paths.environment(name));
-    await expect(page.getByRole("main").getByRole("alert")).toContainText(problem);
-    await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(onCard);
+    // Only an application that does not answer may answer on a retry.
+    await expect(page.getByRole("button", { name: "Réessayer" })).toHaveCount(
+      name === "unreachable" ? 1 : 0,
+    );
     // Where a key or an address is mended.
     await expect(
-      page.getByRole("main").getByRole("alert").getByRole("link", { name: "Ouvrir les réglages" }),
+      page
+        .getByRole("main")
+        .getByRole("alert")
+        .getByRole("link", { name: "Réglages de l'environnement" }),
     ).toBeVisible();
     // No way to runs that could only fail to load.
     await expect(page.getByRole("link", { name: "Tous les runs" })).toHaveCount(0);
@@ -173,10 +192,6 @@ test("an environment of revision 0 says what it does not give, and shows its run
   await openConsole(paths.database("old"));
   await expect(page.getByRole("tabpanel", { name: "Données" })).toContainText(
     "Le projet ne donne pas ses tables : il sert la révision 0 de l'API d'administration.",
-  );
-  await openConsole(`${paths.database("old")}?tab=engine`);
-  await expect(page.getByRole("region", { name: "Moteur" })).toContainText(
-    "il sert la révision 0 de l'API d'administration",
   );
   await openConsole(paths.runs({}, "old"));
   await expect(page.locator("[data-run]").first()).toBeVisible();
@@ -274,9 +289,11 @@ test("reads the rows of a table of revision 6 page by page, and draws the tables
   openConsole,
 }) => {
   await openConsole(paths.fluxDatabase());
-  // The first table by name, then the orders.
+  // The home, a card per table: the first table by name, then the orders.
+  await page.getByRole("button", { name: /^categories/ }).click();
   await expect(page.getByRole("table", { name: "Lignes de categories" })).toContainText("Maison");
-  await page.getByRole("combobox", { name: "Table" }).selectOption("orders");
+  await page.getByRole("button", { name: "Toutes les tables" }).click();
+  await page.getByRole("button", { name: /^orders/ }).click();
   const pages = page.getByRole("navigation", { name: "Pages de lignes" });
   await expect(pages).toContainText(/^120 lignes · page 1 sur 3/);
   await pages.getByRole("button", { name: "Page suivante" }).click();
@@ -320,6 +337,8 @@ test("adds, changes and deletes rows through the platform, each write sent once 
   await changed.getByLabel("status", { exact: true }).fill("shipped");
   await changed.getByRole("button", { name: "Enregistrer" }).click();
   await expect(changed.getByRole("status")).toHaveText("Ligne enregistrée.");
+  // The panel is on the right, over the toolbar once the button of the views widens it.
+  await changed.getByRole("button", { name: "Fermer" }).click();
 
   await page.getByRole("checkbox", { name: `Choisir la ligne ${orderId(2)}` }).check();
   await page.getByRole("button", { name: "Supprimer 1 ligne" }).click();

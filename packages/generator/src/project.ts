@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import type { Documents } from "@repo/definition";
 import { format, type FormatConfig, type FormatOptions, type OxfmtConfig } from "oxfmt";
 
+import { atMost } from "./at-most";
 import type { GeneratedFile, Versions } from "./generate";
 import { type BaseOptions, generateMonorepo } from "./monorepo";
 import { compareText } from "./names";
@@ -94,7 +95,7 @@ function write(project: string, path: string, content: string) {
  * the project left as it was generated takes the new generation; a file it changed by hand gets
  * both changes, with conflict markers where they touch the same lines. A file the project removed
  * stays removed, and one no longer generated goes, unless the project changed it. Files the
- * generation never wrote are left alone. The rules of `pnpm features update` of the template.
+ * generation never wrote are left alone.
  */
 export function mergeGeneration(
   project: string,
@@ -224,7 +225,7 @@ type Unsorted = Exclude<
   NamedKeys<OxfmtConfig> | NamedKeys<FormatOptions>,
   (typeof FORMAT_OPTIONS)[number] | LeftOut
 >;
-const _everySettingSorted: [Unsorted] extends [never] ? true : Unsorted = true;
+true satisfies [Unsorted] extends [never] ? true : Unsorted;
 
 /**
  * The options of `format()` from the text of a project's `.oxfmtrc.json`, or none without one:
@@ -242,6 +243,10 @@ export function formatOptionsOf(configText: string | undefined): FormatConfig {
   ) as FormatConfig;
 }
 
+// oxfmt allocates native memory for each file it formats at the same time, and keeps it: every file
+// of a project at once left the API at 1 GB after a few repositories, at the same speed.
+const inTurn = atMost(4);
+
 /**
  * The files as the project's formatter leaves them, with the project's own configuration: the
  * project needs nothing installed for that. Code that does not parse, such as an expression of the
@@ -254,7 +259,7 @@ export async function formatFiles(files: GeneratedFile[]): Promise<GeneratedFile
       if (!FORMATTED.test(file.path)) {
         return file;
       }
-      const { code, errors } = await format(file.path, file.content, options);
+      const { code, errors } = await inTurn(() => format(file.path, file.content, options));
       if (errors.length > 0) {
         throw new Error(`${file.path} cannot be formatted: ${JSON.stringify(errors[0])}`);
       }

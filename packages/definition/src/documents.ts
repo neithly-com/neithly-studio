@@ -50,6 +50,15 @@ export const tableSchema = z.strictObject({
   columns: z.record(identifier, columnSchema),
 });
 
+/** `types/<id>.json` (ADR 0047): a shape defined once, that the fields of several apps refer to. */
+export const typeSchema = z.strictObject({
+  id: slug,
+  version,
+  label,
+  module,
+  fields: fieldsSchema,
+});
+
 /** `events/<id>.json`. */
 export const eventSchema = z.strictObject({
   id: eventName,
@@ -57,17 +66,28 @@ export const eventSchema = z.strictObject({
   label,
   module,
   payload: fieldsSchema,
+  /** The shared types whose fields join the payload (ADR 0047). */
+  uses: z.array(slug).optional(),
 });
+
+// Whole segments, each a literal or a :parameter. Express throws on much else (`?`, `+`, `(`,
+// a lone `:`), and the generated API would then not start.
+const routePath = z
+  .string()
+  .regex(/^\/((?:[\w.~-]+|:[a-z][a-z0-9_]*)(?:\/|$))*$/, "Expected a path such as /orders/:id");
+
+/**
+ * Who may call a route (ADR 0041): `key` wants the key of the app in `x-api-key`, `public` answers
+ * anyone. Left out, `public`: documents written before the access existed keep working.
+ */
+const routeAccess = z.enum(["key", "public"]);
 
 const triggerSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("http"),
     method: httpMethod,
-    // Whole segments, each a literal or a :parameter. Express throws on much else (`?`, `+`, `(`,
-    // a lone `:`), and the generated API would then not start.
-    path: z
-      .string()
-      .regex(/^\/((?:[\w.~-]+|:[a-z][a-z0-9_]*)(?:\/|$))*$/, "Expected a path such as /orders/:id"),
+    path: routePath,
+    access: routeAccess.optional(),
   }),
   z.strictObject({ type: z.literal("event"), event: eventName }),
 ]);
@@ -88,8 +108,32 @@ export const workflowSchema = z.strictObject({
   module,
   trigger: triggerSchema,
   input: fieldsSchema.optional(),
+  /** The shared types whose fields join the input (ADR 0047). */
+  uses: z.array(slug).optional(),
   rollback_on_failure: z.boolean().optional(),
   steps: stepsSchema,
+  response: valueSchema.optional(),
+});
+
+/**
+ * `routes/<id>.json` (ADR 0045): an API route made of actions, without a workflow. Its actions are
+ * the steps of a request: nothing in it is durable, so nothing waits, retries, undoes or loops.
+ */
+export const routeSchema = z.strictObject({
+  id: slug,
+  version,
+  label,
+  /** Its documentation, in Markdown, given to its route in the OpenAPI of the API. */
+  description: z.string().max(MAX_DESCRIPTION).optional(),
+  module,
+  method: httpMethod,
+  path: routePath,
+  access: routeAccess.optional(),
+  /** What the path, the query and the body bring, as the input of a workflow route does. */
+  input: fieldsSchema.optional(),
+  /** The shared types whose fields join the input (ADR 0047). */
+  uses: z.array(slug).optional(),
+  actions: stepsSchema,
   response: valueSchema.optional(),
 });
 
@@ -113,5 +157,7 @@ export type Project = z.infer<typeof projectSchema>;
 export type App = z.infer<typeof appSchema>;
 export type Table = z.infer<typeof tableSchema>;
 export type Event = z.infer<typeof eventSchema>;
+export type SharedType = z.infer<typeof typeSchema>;
 export type Workflow = z.infer<typeof workflowSchema>;
+export type Route = z.infer<typeof routeSchema>;
 export type Block = z.infer<typeof blockSchema>;

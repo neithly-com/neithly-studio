@@ -6,6 +6,7 @@ import {
   type Event,
   type Issue,
   parseDefinition,
+  routeAsWorkflow,
   servingApp,
   type Workflow,
 } from "@repo/definition";
@@ -20,11 +21,12 @@ import {
   schemaSource,
 } from "./assembly";
 import { compareEvents, compareWorkflows } from "./compare";
-import { controllerSource, eventSource } from "./controller";
+import { controllerSource, eventSource, typeSource } from "./controller";
 import { tableSource } from "./fields";
 import {
   blockFile,
   eventFile,
+  typeFile,
   type Folder,
   moduleFile,
   packageFolder,
@@ -45,8 +47,10 @@ import {
   workflowClass,
   workflowFile as fileName,
 } from "./names";
+import { ALL_PIECES, type Piece } from "./pieces";
 import { forEachStep } from "./steps";
 import { type CodePaths, workflowSource } from "./workflow";
+import { moduleTestSource, workflowTestSource } from "./workflow-test";
 
 export interface GeneratedFile {
   /** From the root of the project, with `/`. */
@@ -150,7 +154,12 @@ function usesOf(workflow: Workflow) {
     if (step.op === "custom") {
       blocks.add(step.block);
     }
-    if (step.op === "db.get" || step.op === "db.insert" || step.op === "db.update") {
+    if (
+      step.op === "db.get" ||
+      step.op === "db.insert" ||
+      step.op === "db.update" ||
+      step.op === "db.delete"
+    ) {
       tables.add(step.table);
     }
   });
@@ -184,6 +193,7 @@ interface ToWrite {
 export function generate(
   documents: Documents,
   previous: Versions = { workflows: {}, events: {} },
+  pieces: ReadonlySet<Piece> = ALL_PIECES,
 ): Generation {
   const { issues, definition: parsed } = parseDefinition(documents);
   if (!parsed) {
@@ -192,8 +202,10 @@ export function generate(
   const apps = parsed.apps.toSorted(byId);
   const tables = parsed.tables.toSorted(byId);
   const events = parsed.events.toSorted(byId);
-  const workflows = parsed.workflows.toSorted(byId);
+  // A route is written as the HTTP workflow it reads as, until the generator writes its own (ADR 0045).
+  const workflows = [...parsed.workflows, ...parsed.routes.map(routeAsWorkflow)].toSorted(byId);
   const blocks = parsed.blocks.toSorted(byId);
+  const types = parsed.types.toSorted(byId);
 
   const refused = [
     ...refuseSameVariable(
@@ -308,6 +320,16 @@ export function generate(
   for (const block of blocks) {
     use(`blocks/${block.id}`, appOf(block.module));
   }
+  // A shared type lives with its module's app, or in the package of its module when other apps use it.
+  for (const type of types) {
+    use(`types/${type.id}`, appOf(type.module));
+  }
+  for (const { workflow, app } of toWrite) {
+    workflow.uses?.forEach((id) => use(`types/${id}`, app));
+  }
+  for (const event of events) {
+    event.uses?.forEach((id) => use(`types/${id}`, appOf(event.module)));
+  }
   for (const { workflow, app } of toWrite) {
     const uses = usesOf(workflow);
     uses.events.forEach((id) => use(`events/${id}`, app));
@@ -323,6 +345,7 @@ export function generate(
   const shared = [
     ...events.map((event) => ({ document: `events/${event.id}`, module: event.module })),
     ...blocks.map((block) => ({ document: `blocks/${block.id}`, module: block.module })),
+    ...types.map((type) => ({ document: `types/${type.id}`, module: type.module })),
   ].filter(({ document }) => isShared(document));
   const packageRefusals = refusePackages(shared);
   if (packageRefusals.length > 0) {
@@ -343,7 +366,18 @@ export function generate(
       path: `${TABLES}/${table.id}.table.ts`,
       content: tableSource(table),
     })),
-    { path: SCHEMA, content: schemaSource(tables.map((table) => table.id)) },
+    {
+      path: SCHEMA,
+      content: schemaSource(
+        tables.map((table) => table.id),
+        pieces.has("engine"),
+        pieces.has("users"),
+      ),
+    },
+    ...types.map((type) => ({
+      path: typeFile(folderOf(`types/${type.id}`, type.module), type.id).path,
+      content: typeSource(type),
+    })),
     ...events.map((event) => ({
       path: eventFile(folderOf(`events/${event.id}`, event.module), event.id).path,
       content: eventSource(event),
@@ -387,6 +421,13 @@ export function generate(
     for (const { workflow, version, kept } of mine) {
       const file = workflowFile(place(workflow.module), fileName(workflow.id, kept));
       appFiles.push({ path: file.path, content: workflowSource(workflow, version, paths, kept) });
+      // Its test, for the current version only: a kept one is replayed, not changed.
+      if (kept === undefined) {
+        appFiles.push({
+          path: file.path.replace(/\.ts$/, ".test.ts"),
+          content: workflowTestSource(place(workflow.module), workflow),
+        });
+      }
       const module = workflow.module ?? "";
       providers.set(module, [
         ...(providers.get(module) ?? []),
@@ -403,6 +444,13 @@ export function generate(
         path: moduleFile(at, "controller").path,
         content: controllerSource(at, list, catalog),
       });
+      const moduleTest = moduleTestSource(at, list);
+      if (moduleTest !== undefined) {
+        appFiles.push({
+          path: moduleFile(at, "module").path.replace(/\.ts$/, ".test.ts"),
+          content: moduleTest,
+        });
+      }
       controllers.set(module, {
         name: `${at.className}Controller`,
         from: moduleFile(at, "controller").alias,
@@ -453,7 +501,7 @@ export function generate(
     }
     appFiles.push({
       path: moduleFile(place(undefined), "module").path,
-      content: appModuleSource(partsOf("")),
+      content: appModuleSource(partsOf(""), pieces),
     });
     const document = apps.find((item) => item.id === app)!;
     appFiles.push({

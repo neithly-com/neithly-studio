@@ -1,16 +1,13 @@
 {
   "summary": {
-    "noApi": "No API deployed",
     "quiet": "Nothing running, nothing failed"
   },
   "overall": {
     "notChecked": "Not checked",
     "checkingNow": "Checking…",
     "checking": "Checking",
-    "noAnswer": "No application is responding",
     "up": "Responding",
     "some": "{{up}} of {{total}} responding",
-    "noApi": "No API",
     "withFailures_one": "{{state}}, {{count, number}} failure in {{hours}} h",
     "withFailures_other": "{{state}}, {{count, number}} failures in {{hours}} h"
   },
@@ -35,6 +32,7 @@
     "keyOnItsWay": "{{name}} does not have the key the tool keeps for it yet: it takes it as it restarts. If this lasts, redeploy it"
   },
   "uncounted": {
+    "noRuns": "It runs no workflow: it has no runs to count.",
     "notNow": "Its runs cannot be read right now.",
     "notInDatabase": "Its runs are not counted here: it declares workflows that the environment database does not know.",
     "outdated": "Its runs are not counted separately: it does not describe its workflows. Update the code of the tool, in the settings of the project, to get revision 2 of the admin API.",
@@ -94,11 +92,17 @@
     "byBrowser": "This browser reads each application on your machine, with the key it keeps.",
     "noneDeployed": "No application deployed.",
     "allUp": "Every application responds.",
-    "slugHint": "The identifier does not change: it is part of the addresses.",
+    "sections": {
+      "identity": "Identity",
+      "appearance": "Appearance",
+      "branch": "Branch"
+    },
     "branch": "Repository branch",
     "branchHint": "The one it runs: dev for Local and Dev, staging, the main branch for Production.",
+    "branchNone": "No branch",
+    "branchMissing": "{{branch}} (not in the repository)",
     "protected": "Protected",
-    "protectedHint": "Its branch opens read-only in the editor, and the tool does not commit to it. An action on its runs or its workflows, or a merge into its branch, asks you to type its name. For Staging and Production.",
+    "protectedHint": "Read-only in the editor; a sensitive action asks you to type the name.",
     "addressesLocal": "address of each on your machine",
     "addressesIn": "address of each in {{where}}",
     "notDeployedByTool": "not deployed by the tool yet",
@@ -111,8 +115,12 @@
     "saveAnywayTitle": "Save anyway?",
     "backToForm": "Back to the form",
     "saveAnyway": "Save anyway",
-    "title": "Edit environment {{name}}",
-    "titleHint": "Each connection is tested before saving."
+    "title": "{{name}} environment settings",
+    "titleHint": "Each connection is tested before saving.",
+    "notConnected": "not connected: not tested",
+    "noneConnected": "No application connected: nothing to test.",
+    "protectedAdmin": "Read only in the editor. Only an admin lifts the protection or changes its branch.",
+    "productionAdmin": "Only an admin changes the addresses and the key of Production."
   },
   "test": {
     "up": "Responding · revision {{revision}} · {{ms}} ms",
@@ -124,7 +132,9 @@
     "impossible": "Failed: the test could not run",
     "failedShort": "Failed: {{problem}}",
     "responds": "responding",
-    "failedAs": "Failed: presents itself as {{self}}"
+    "failedAs": "Failed: presents itself as {{self}}",
+    "certificate": "The certificate of {{url}} is not trusted",
+    "certificateHint": "It is self-signed or has expired. Fix the application's certificate; the tool does not skip the check."
   },
   "key": {
     "sealed": "Key saved<hint> · sealed on {{day}}: it can no longer be read</hint>",
@@ -146,13 +156,56 @@
     "test": "Test the connection",
     "testing": "Testing…",
     "keyFirst": "The environment key first",
-    "none": "Not deployed: the tool has no address for it in {{where}}."
+    "none": "Not deployed: the tool has no address for it in {{where}}.",
+    "connected": "<hidden>{{name}}: </hidden>Connected to the tool",
+    "connectedHint": "The tool reads it through its admin API: its console shows here.",
+    "notConnectedHint": "The tool sends it nothing: it may run on any server, with no public address. It has no console, only its facts in the navigation bar.",
+    "deployedHint": "Turned off, the tool has no address for it in {{where}}.",
+    "sameAs": "This address is also that of {{other}}",
+    "sameAsHint": "{{where}} and {{other}} would read the same data. Give each environment its own instance."
+  },
+  "variables": {
+    "toolName": "The tool sets this variable itself: what you give is ignored.",
+    "title": "Variables",
+    "hint": "read by the applications of Dev as they start",
+    "loading": "Reading the variables…",
+    "loadError": "The variables could not be read.",
+    "state": {
+      "missing": "missing",
+      "defined": "set",
+      "tool": "made by the tool"
+    },
+    "apiKey": "Secret: the tool never shows it. The test mode adds it to your requests.",
+    "database": "The database of Dev, apart from those of Staging and Production.",
+    "generated": "Secret: the tool makes it and never shows it.",
+    "kept": "Value saved: it is no longer shown.",
+    "removed": "Removed when you save.",
+    "value": "Value of {{name}}",
+    "valuePlaceholder": "Value",
+    "namePlaceholder": "NAME",
+    "newName": "Name of new variable {{number}}",
+    "newValue": "Value of new variable {{number}}",
+    "drop": "Do not add variable {{number}}",
+    "replace": "Replace",
+    "replaceNamed": "Replace the value of {{name}}",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}",
+    "keep": "Cancel",
+    "undo": "Undo",
+    "undoNamed": "Keep {{name}}",
+    "add": "Add a variable",
+    "restarts": "Dev restarts when you save.",
+    "readByNone": "The code of the branch does not read it.",
+    "readByCode_one": "Read by the code ({{count}} place).",
+    "readByCode_other": "Read by the code ({{count}} places).",
+    "readByWorkflow_one": "Read by the workflow “{{names}}” ({{count}} place in the code).",
+    "readByWorkflow_other": "Read by the workflow “{{names}}” ({{count}} places in the code)."
   },
   "dev": {
     "status": {
-      "running": "running",
-      "restarting": "restarting",
-      "stopped": "stopped"
+      "running": "Running",
+      "restarting": "Restarting",
+      "stopped": "Stopped"
     },
     "logs": {
       "of": "Logs of {{name}}",
@@ -174,7 +227,8 @@
     "checksOf": "Checks of <code>{{commit}}</code>",
     "deploying": "Deploying: {{step}}",
     "deployAnyway": "Deploy anyway",
-    "held": "Deployment put on hold <when/>: the database migration could not be written, and this code would read columns the database does not have. Dev runs the previous code; the new one starts as soon as the migration is written. <to>See the migration in the editor</to>",
+    "migrationFailed": "In the editor, <to>the migration</to> can be fixed, or removed from the branch.",
+    "held": "Deployment put on hold <when/>: the database migration is not written (its writing failed, or the installation before it did: the editor says which), and this code would read columns the database does not have. Dev runs the previous code; the new one starts as soon as the migration is written. <to>See the migration in the editor</to>",
     "succeeded": "Last deployment succeeded <when/>",
     "failed": "Last deployment failed.",
     "failedAt": "Last deployment failed: {{step}}.",
@@ -182,37 +236,121 @@
     "details": "See the details",
     "deployOf": "Deployment of <code>{{branch}}</code>",
     "noApi": "The project has no API to run yet.",
+    "overMemory": "· last stopped for taking more than 1 GB of memory",
     "restarts_one": "· restarted {{count, number}} time",
     "restarts_other": "· restarted {{count, number}} times",
     "started": "· started <when/>"
   },
   "local": {
-    "keyInvalid": "The ADMIN_API_KEY key from the .env of an application: at least 32 characters, without spaces",
-    "notKept": "This browser keeps nothing: allow storage for this site, then try again.",
-    "title": "Link your local project",
-    "hint": "Local is the project that runs on your machine. This browser reads it directly on <code>localhost</code>: its data does not go through the tool's server.",
-    "steps": {
-      "getAndStart": "1. Put the project on your machine, then start it",
-      "start": "1. Start your project on your machine",
-      "allow": "2. Allow this site to read your machine",
-      "key": "3. Paste the local admin key"
-    },
-    "withoutRemote": "Its code is only on the tool's execution server: your machine cannot get it as is. Download it, or link it to a remote repository (GitHub, GitLab…) and clone that repository on your machine. Then, in its folder:",
-    "download": "Download the code of {{branch}} (.zip)",
-    "linkRemote": "Link a remote repository",
-    "archiveHint": "The archive holds the committed code of {{branch}}, without the changes not committed yet.",
-    "onPort": "{{name}} on port {{port}}",
-    "allowHint": "Your browser will ask you once for access to the local network: accept it.",
-    "link": "Link",
-    "keyHint": "<code>ADMIN_API_KEY</code>, in the <code>.env</code> of your applications. It stays in this browser: the tool's server never sees it.",
+    "title": "Start your local project",
+    "hint": "Local is the project that runs on your computer. The desktop app starts it and reads it directly on localhost: its data does not go through the tool's server.",
     "yours": "Your local project",
     "readAtHint": "Local is read by this browser at {{addresses}}",
     "readAt": "On your machine · read by this browser at <addresses/>",
-    "forgetHint": "Forget the local admin key kept in this browser: you will have to paste it again",
-    "forget": "Forget the key of this browser",
     "silent": "Your local project is not responding",
-    "silentHint": "Nothing responds at <addresses/>. Run <code>pnpm dev</code>, then Try again.",
+    "silentHint": "Nothing responds at <addresses/>. Start Local above, then Try again.",
     "tried": "Tried <when/>.",
-    "firstTime": "The first time, run <code>pnpm install</code> and <code>pnpm bootstrap</code> before it."
+    "illustration": "Your machine, linked to this browser by its local admin key",
+    "unlinked": {
+      "title": "Start your local project",
+      "hint": "Local is not started yet. Start it from its dashboard, then this page reads it.",
+      "action": "Start it from the dashboard"
+    },
+    "desktop": {
+      "title": "Start Local from this app",
+      "hint": "The app runs the clone of your project on this computer (pnpm install, pnpm bootstrap, then pnpm dev) and links it for you. It stops with the app.",
+      "states": {
+        "stopped": "Stopped",
+        "preparing": "Preparing the project…",
+        "running": "Running",
+        "failed": "Failed"
+      },
+      "start": "Start Local",
+      "stop": "Stop Local",
+      "change": "Choose another folder",
+      "folder": "Folder:",
+      "output": "What it wrote",
+      "problems": {
+        "folder": "This folder is not a project: it has no package.json.",
+        "docker": "Docker does not answer. Start Docker, then try again.",
+        "key": "The project wrote no admin key. Run pnpm bootstrap in its folder, then try again.",
+        "exit": "A command failed. Its last lines are below."
+      }
+    },
+    "desktopOnly": {
+      "title": "Local runs in the desktop app",
+      "hint": "Local is the project on your computer. It is only available in the desktop application, which starts it and links it for you.",
+      "action": "Get the desktop app",
+      "switch": "Local is available in the desktop app"
+    }
+  },
+  "state": {
+    "deploying": "Deploying",
+    "offline": "Offline",
+    "unreadable": "Unreadable",
+    "none": "No application"
+  },
+  "stateDetail": {
+    "deploying": "The code of the last commit is starting",
+    "offline": "The application does not answer",
+    "refused": "Key refused by the application",
+    "none": "No application connected"
+  },
+  "outage": {
+    "deploying": {
+      "heading": "{{name}} is deploying",
+      "body": "The pages will fill as soon as the application answers."
+    },
+    "offline": {
+      "heading": "{{name}} does not answer",
+      "body": "The tool cannot reach the application."
+    },
+    "unreadable": {
+      "heading": "{{name}} answers, but the tool cannot read the application",
+      "refused": "The admin key is refused."
+    },
+    "none": {
+      "heading": "No application in {{name}}",
+      "body": "Its workflows and runs will show here once an application is deployed.",
+      "hosted": "Host it yourself, then connect its address and admin key."
+    },
+    "seeDeployment": "See the deployment",
+    "guide": "Guide",
+    "settings": "Environment settings",
+    "openEditor": "Open the editor",
+    "noApi": {
+      "heading": "No API in {{name}}",
+      "body": "This page reads the APIs, and a website has none."
+    }
+  },
+  "typed": {
+    "label": "Type <code>{{name}}</code> to confirm"
+  },
+  "removal": {
+    "title": "Remove {{names}} from {{where}}?",
+    "changes": "What changes",
+    "lost_one": "The tool will no longer read this application in {{where}}: its workflows, runs and tables will not show there.",
+    "lost_other": "The tool will no longer read these applications in {{where}}: their workflows, runs and tables will not show there.",
+    "kept_one": "The application keeps running at your host, and its data with it.",
+    "kept_other": "The applications keep running at your host, and their data with them.",
+    "confirm": "Remove from {{where}}"
+  },
+  "reset": {
+    "title": "Database of {{where}}",
+    "hint": "Erases the rows, runs and events of {{where}}.",
+    "protected": "Protected environment: lift the protection to reset it.",
+    "done": "Database reset.",
+    "open": "Reset…",
+    "question": "Reset the database of {{where}}?",
+    "lost": "What is erased",
+    "rows": "Every row of the {{tables}} of {{where}} ({{rows}})",
+    "rowsUncounted": "Every row of the tables of {{where}}",
+    "tables_one": "{{count, number}} table",
+    "tables_other": "{{count, number}} tables",
+    "rowCount_one": "{{count, number}} row",
+    "rowCount_other": "{{count, number}} rows",
+    "runs": "The runs and events of {{where}}",
+    "kept": "Tables and code do not change, and the test data of the project is written again. Staging and Production are not touched.",
+    "confirm": "Reset"
   }
 }

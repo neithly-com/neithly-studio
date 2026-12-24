@@ -12,6 +12,7 @@
     "30j": "over the last 30 days"
   },
   "notCounted": "The project does not count its runs over time: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
+  "callsOnlyInCharts": "The charts count the calls of the routes run in the request, but the tiles and the cards beside them count runs only: the project serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}} and the same figures everywhere.",
   "launches": {
     "started_one": "{{count, number}} started",
     "started_other": "{{count, number}} started",
@@ -22,11 +23,14 @@
       "completed": "Completed",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "unfinished": "In progress or waiting"
+      "unfinished": "In progress or waiting",
+      "refused": "Refused"
     },
     "title": "Runs started",
     "stale": "The runs started could not be refreshed: they are shown as they were.",
-    "loading": "Reading the runs started…"
+    "loading": "Reading the runs started…",
+    "summaryWithCalls_one": "Runs and calls started {{period}}: {{count, number}}, of which {{statuses}}. Busiest: {{busiest}}.",
+    "summaryWithCalls_other": "Runs and calls started {{period}}: {{count, number}}, of which {{statuses}}. Busiest: {{busiest}}."
   },
   "durations": {
     "noneInBucket": "no completed runs",
@@ -84,7 +88,9 @@
     "last": "Latest",
     "seeRuns": "See these runs",
     "countCut_one": "{{runs}} in {{groups}}: the most frequent one.",
-    "countCut_other": "{{runs}} in {{groups}}: the {{count, number}} most frequent."
+    "countCut_other": "{{runs}} in {{groups}}: the {{count, number}} most frequent.",
+    "calls_one": "<calls>{{count, number}} route call</calls> failed in {{hours}} h: it leaves no run, so it is not grouped here.",
+    "calls_other": "<calls>{{count, number}} route calls</calls> failed in {{hours}} h: they leave no run, so they are not grouped here."
   },
   "application": {
     "runs": "Runs of {{name}}",
@@ -95,7 +101,9 @@
       "started_one": "started",
       "started_other": "started",
       "failed_one": "failure",
-      "failed_other": "failures"
+      "failed_other": "failures",
+      "refused_one": "refused",
+      "refused_other": "refused"
     },
     "links": {
       "active_one": "{{count, number}} in progress, runs of {{name}}",
@@ -103,26 +111,13 @@
       "started_one": "{{count, number}} started in {{hours}} h, runs of {{name}}",
       "started_other": "{{count, number}} started in {{hours}} h, runs of {{name}}",
       "failed_one": "{{count, number}} failure in {{hours}} h of {{name}}",
-      "failed_other": "{{count, number}} failures in {{hours}} h of {{name}}"
+      "failed_other": "{{count, number}} failures in {{hours}} h of {{name}}",
+      "refused_one": "{{count, number}} call refused in {{hours}} h by {{name}}",
+      "refused_other": "{{count, number}} calls refused in {{hours}} h by {{name}}"
     },
     "unread": "Its runs per hour could not be read.",
-    "lastFailure": "Last failure"
-  },
-  "engine": {
-    "outdated": "The project does not give the state of its engine: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
-    "oldest": "the oldest {{ago}}",
-    "lateWakeUps": "Late wake-ups (more than {{seconds}} s)",
-    "due": "due {{ago}}",
-    "expired_one": "{{count, number}} expired",
-    "expired_other": "{{count, number}} expired",
-    "title": "Engine",
-    "stale": "The engine could not be refreshed: it is shown as it was.",
-    "loading": "Reading the engine…",
-    "outbox": "Emissions to deliver",
-    "late": "late",
-    "leases": "Current leases",
-    "openWaits": "Open waits",
-    "workers": "Workers holding a run"
+    "lastFailure": "Last failure",
+    "byHourWithCalls": "Runs and calls of {{name}} per hour over 24 h: {{completed}}, {{refused}}, {{failed}}."
   },
   "tiles": {
     "dormantHint": "{{waiting}} waiting, {{sleeping}} sleeping",
@@ -136,7 +131,9 @@
     "pausedOrBlocked": "Paused or blocked",
     "paused": "Paused",
     "failed": "Failed, since the start",
-    "completed": "Completed, since the start"
+    "completed": "Completed, since the start",
+    "refusedIn": "Refused in {{hours}} h",
+    "refusedHint": "route calls"
   },
   "recent": {
     "atStep": ", at step",
@@ -171,7 +168,6 @@
     "oldestShouldResume": "the oldest should have resumed <when/>",
     "pendingEvents_one": "{{count, number}} pending event",
     "pendingEvents_other": "{{count, number}} pending events",
-    "database": "The database",
     "oldestSince": "the oldest, emitted <when/>",
     "nothingLate": "nothing late"
   },
@@ -208,5 +204,13 @@
     "runsUnread": "The runs cannot be read",
     "whatIsARun": "A run is one execution of a workflow.",
     "allRuns": "All runs"
+  },
+  "variables": {
+    "title": "Variables",
+    "intro_one": "One application has no value for variables its code expects.",
+    "intro_other": "{{count, number}} applications have no value for variables their code expects.",
+    "hint": "Only the names are shown, never a value: set them where this environment is hosted.",
+    "hintByTool": "Only the names are shown, never a value: give them in the <to>settings of Dev</to>.",
+    "missing": "{{application}} has no value for {{names}}."
   }
 }

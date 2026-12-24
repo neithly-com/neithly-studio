@@ -1,5 +1,6 @@
 import "./styles.css";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { page as browser } from "vitest/browser";
 
 import {
   getListProjectsMockHandler,
@@ -72,6 +73,20 @@ describe("the icon and the colour of a project and of an environment", () => {
     expect(headerOf().className).not.toContain("inset_0_3px");
   });
 
+  it("cuts the colours into rows of 6 and 5 on a phone, never one left alone (#1275)", async () => {
+    await browser.viewport(390, 844);
+    onTestFinished(() => browser.viewport(1280, 800));
+    const screen = await renderApp("/projects/boutique/environments/local/settings");
+    const colours = screen.getByRole("group", { name: "Couleur de l'environnement" });
+    await expect.element(colours.getByRole("radio", { name: "Ciel" })).toBeChecked();
+
+    const rows = Map.groupBy(
+      colours.getByRole("radio").elements(),
+      (radio) => radio.getBoundingClientRect().top,
+    );
+    expect([...rows.values()].map((row) => row.length)).toEqual([6, 5]);
+  });
+
   it("chooses them in the settings of an environment, and sends them, none taken away", async () => {
     const sent: unknown[] = [];
     worker.use(
@@ -134,7 +149,7 @@ describe("the icon and the colour of a project and of an environment", () => {
       }),
     );
     const screen = await renderApp("/projects/boutique/settings");
-    const colours = screen.getByRole("group", { name: "Couleur du projet" });
+    const colours = screen.getByRole("group", { name: "Couleur de l'icône" });
     await expect.element(colours.getByRole("radio", { name: "Sarcelle" })).toBeChecked();
     await expect.element(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
 

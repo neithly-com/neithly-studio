@@ -131,7 +131,9 @@ function lossOf(former: TableColumn, column: TableColumn): TypeLoss | undefined 
   }
   const fails = text ? { fails: true as const } : {};
   if (type === "date" || type === "time") {
-    return text || former.type === "timestamp" ? { to: type, ...fails } : undefined;
+    // A text loses no time or date: it either converts or fails, which the plain « changes type »
+    // already says. Only a timestamp is cut.
+    return former.type === "timestamp" ? { to: type } : undefined;
   }
   const to = digitsOf(column);
   const from = text ? { digits: Infinity, decimals: Infinity } : digitsOf(former);
@@ -216,7 +218,10 @@ function changesOf(before: IndexedTable, after: IndexedTable, table: string): Ta
       }
     }
     if (holdsNull(former) && !holdsNull(column)) add("set_not_null", column.name);
-    if (column.unique && !former.unique) add("add_unique", column.name);
+    // Ignoring letter case asks more too: rows that differ by it only are the same from then on.
+    if (column.unique && (!former.unique || (column.ignoreCase && !former.ignoreCase))) {
+      add("add_unique", column.name);
+    }
     const rules = rulesOf(former);
     if ([...rulesOf(column)].some((rule) => !rules.has(rule))) add("add_check", column.name);
   }

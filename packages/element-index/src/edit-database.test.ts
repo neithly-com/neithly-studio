@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { applyChanges, type Edit, editWorkflow, methodCode, type NewPart, readFile } from "./index";
+import type { WhereLayout } from "./edit";
+import {
+  applyChanges,
+  type Edit,
+  editWorkflow,
+  methodCode,
+  namesAt,
+  type NewPart,
+  readFile,
+} from "./index";
 import type { IndexedWorkflow, OutlineNode } from "./types";
 import { walkOutline } from "./workflow";
 
@@ -80,12 +89,20 @@ const applied = (key: string, edit: (at: number) => Edit, text = STOCK) => {
 const where =
   (index: number, condition?: Extract<Edit, { kind: "where" }>["condition"]) => (at: number) =>
     ({ kind: "where", at, index, condition }) as const;
+/** A condition of the group at `path` among the groups; `newGroup` starts a group in that level. */
 const inGroup =
-  (group: number, index: number, condition?: Extract<Edit, { kind: "where" }>["condition"]) =>
+  (
+    path: number[],
+    index: number,
+    condition?: Extract<Edit, { kind: "where" }>["condition"],
+    newGroup?: true,
+  ) =>
   (at: number) =>
-    ({ kind: "where", at, group, index, condition }) as const;
-const holding = (connective: "and" | "or", group?: number) => (at: number) =>
-  ({ kind: "connective", at, connective, ...(group === undefined ? {} : { group }) }) as const;
+    ({ kind: "where", at, path, index, condition, ...(newGroup && { newGroup }) }) as const;
+const holding = (connective: "and" | "or", path?: number[]) => (at: number) =>
+  ({ kind: "connective", at, connective, ...(path === undefined ? {} : { path }) }) as const;
+const arranged = (layout: WhereLayout) => (at: number) =>
+  ({ kind: "arrange", at, layout }) as const;
 const column = (name: string, value?: { reference: string } | { fixed: string }) => (at: number) =>
   ({ kind: "field", in: "values", at, name, value }) as const;
 const noRow = (fail?: { status?: number; message?: string }) => (at: number) =>
@@ -346,12 +363,12 @@ describe("the groups of conditions the writer writes", () => {
   );
 
   it("starts a group the other way, writes its conditions, and changes how each holds", () => {
-    const started = applied("order", inGroup(1, 0, paid));
+    const started = applied("order", inGroup([], 0, paid, true));
     expect(lineWith(started, ".where(")).toBe(
       '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"))))',
     );
     expect(lineWith(started, "drizzle-orm")).toBe('import { and, eq, or } from "drizzle-orm";');
-    const two = applied("order", inGroup(1, 1, few), started);
+    const two = applied("order", inGroup([1], 1, few), started);
     expect(lineWith(two, ".where(")).toBe(lineWith(GROUPED, ".where("));
     expect(lineWith(two, "drizzle-orm")).toBe('import { and, eq, lt, or } from "drizzle-orm";');
     expect(databaseOf(two, "order")?.where).toEqual({
@@ -368,12 +385,12 @@ describe("the groups of conditions the writer writes", () => {
       ],
     });
 
-    const set = applied("order", inGroup(1, 0, { ...paid, operator: "ne" }), GROUPED);
+    const set = applied("order", inGroup([1], 0, { ...paid, operator: "ne" }), GROUPED);
     expect(lineWith(set, ".where(")).toContain('or(ne(ordersTable.status, "paid"), lt(');
     // `eq` stays: the first condition and the update read it.
     expect(lineWith(set, "drizzle-orm")).toBe('import { and, eq, lt, ne, or } from "drizzle-orm";');
 
-    const both = applied("order", holding("and", 1), GROUPED);
+    const both = applied("order", holding("and", [1]), GROUPED);
     expect(lineWith(both, ".where(")).toContain(', and(eq(ordersTable.status, "paid"), lt(');
     expect(lineWith(both, "drizzle-orm")).toBe('import { and, eq, lt } from "drizzle-orm";');
     const either = applied("order", holding("or"), GROUPED);
@@ -387,11 +404,11 @@ describe("the groups of conditions the writer writes", () => {
   });
 
   it("takes a group's conditions off, and the group with its last", () => {
-    const one = applied("order", inGroup(1, 0), GROUPED);
+    const one = applied("order", inGroup([1], 0), GROUPED);
     expect(lineWith(one, ".where(")).toBe(
       ".where(and(eq(ordersTable.id, orderId), or(lt(ordersTable.total_cents, 3))))",
     );
-    const none = applied("order", inGroup(1, 0), one);
+    const none = applied("order", inGroup([1], 0), one);
     expect(lineWith(none, ".where(")).toBe(".where(eq(ordersTable.id, orderId))");
     expect(lineWith(none, "drizzle-orm")).toBe('import { eq } from "drizzle-orm";');
     // A whole group by its place among the conditions; the first, and the group holds them all.
@@ -410,16 +427,16 @@ describe("the groups of conditions the writer writes", () => {
 
   it("refuses a group alone, a group changed as one condition, and what is not there", () => {
     const bare = STOCK.replace("\n      .where(eq(ordersTable.id, orderId))", "");
-    expect(apply("order", inGroup(0, 0, paid), bare)).toEqual({
+    expect(apply("order", inGroup([], 0, paid, true), bare)).toEqual({
       refused: "A group goes among other conditions: add one first.",
     });
     expect(apply("order", where(1, paid), GROUPED)).toEqual({
       refused: "The conditions of a group are changed one by one.",
     });
-    expect(apply("order", inGroup(0, 0, paid), GROUPED)).toEqual({
+    expect(apply("order", inGroup([0], 0, paid), GROUPED)).toEqual({
       refused: "This step does not have this group.",
     });
-    expect(apply("order", inGroup(1, 3, paid), GROUPED)).toEqual({
+    expect(apply("order", inGroup([1], 3, paid), GROUPED)).toEqual({
       refused: "This step does not have this condition.",
     });
     expect(apply("order", holding("or"))).toEqual({
@@ -438,9 +455,130 @@ describe("the groups of conditions the writer writes", () => {
       ".where(eq(productsTable.id, orderId))",
       ".where(and(or(eq(productsTable.id, orderId))))",
     );
-    expect(apply("mark", inGroup(0, 0), kept)).toEqual({
+    expect(apply("mark", inGroup([0], 0), kept)).toEqual({
       refused:
         "An update keeps at least one condition: without it, it would change every row of its table.",
+    });
+  });
+});
+
+describe("the groups in groups, and the conditions moved among them", () => {
+  const few = { column: "total_cents", operator: "lt", value: { fixed: 3 } } as const;
+  const ABC = STOCK.replace(
+    'import { eq } from "drizzle-orm";',
+    'import { and, eq, lt, or } from "drizzle-orm";',
+  ).replace(
+    ".where(eq(ordersTable.id, orderId))",
+    '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))',
+  );
+  const id = { from: [0] };
+  const paid = { from: [1, 0] };
+  const total = { from: [1, 1] };
+
+  it("starts a group in a group, no deeper than three, and reads it again", () => {
+    const deeper = applied("order", inGroup([1], 0, few, true), ABC);
+    expect(lineWith(deeper, ".where(")).toBe(
+      '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3), and(lt(ordersTable.total_cents, 3)))))',
+    );
+    expect(databaseOf(deeper, "order")?.where).toMatchObject({
+      conditions: [{}, { connective: "or", conditions: [{}, {}, { connective: "and" }] }],
+    });
+    const edited = applied("order", inGroup([1, 2], 0, { ...few, operator: "gt" }), deeper);
+    expect(lineWith(edited, ".where(")).toContain("and(gt(ordersTable.total_cents, 3))");
+    const flipped = applied("order", holding("or", [1, 2]), deeper);
+    expect(lineWith(flipped, ".where(")).toContain("or(lt(ordersTable.total_cents, 3))))");
+    const third = applied("order", inGroup([1, 2], 0, few, true), deeper);
+    expect(databaseOf(third, "order")?.where).toMatchObject({
+      conditions: [
+        {},
+        { conditions: [{}, {}, { connective: "and", conditions: [{}, { connective: "or" }] }] },
+      ],
+    });
+    expect(apply("order", inGroup([1, 2, 1], 0, few, true), third)).toEqual({
+      refused: "A group goes no deeper than 3 levels.",
+    });
+    // Taken off, the last condition of a nested group takes the group with it.
+    expect(lineWith(applied("order", inGroup([1, 2], 0), deeper), ".where(")).toBe(
+      lineWith(ABC, ".where("),
+    );
+  });
+
+  it("moves conditions among the groups as written, and drops the group left empty", () => {
+    const out = applied(
+      "order",
+      arranged({ connective: "and", items: [id, paid, { connective: "or", items: [total] }] }),
+      ABC,
+    );
+    expect(lineWith(out, ".where(")).toBe(
+      '.where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "paid"), or(lt(ordersTable.total_cents, 3))))',
+    );
+    const emptied = applied(
+      "order",
+      arranged({
+        connective: "and",
+        items: [id, { connective: "or", items: [] }, { connective: "or", items: [paid, total] }],
+      }),
+      ABC,
+    );
+    expect(lineWith(emptied, ".where(")).toBe(lineWith(ABC, ".where("));
+    const nested = applied(
+      "order",
+      arranged({
+        connective: "or",
+        items: [{ connective: "and", items: [id, { connective: "or", items: [paid, total] }] }],
+      }),
+      ABC,
+    );
+    // A group alone is the `where`.
+    expect(lineWith(nested, ".where(")).toBe(lineWith(ABC, ".where("));
+    const single = applied(
+      "order",
+      arranged({ connective: "and", items: [{ connective: "or", items: [id, paid, total] }] }),
+      ABC,
+    );
+    expect(lineWith(single, ".where(")).toBe(
+      '.where(or(eq(ordersTable.id, orderId), eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3)))',
+    );
+    expect(lineWith(single, "drizzle-orm")).toBe('import { eq, lt, or } from "drizzle-orm";');
+  });
+
+  it("writes a single condition as the where itself, whatever its level's connective", () => {
+    const one = applied(
+      "order",
+      arranged({ connective: "or", items: [id, { connective: "or", items: [] }] }),
+      applied("order", where(1), ABC),
+    );
+    expect(lineWith(one, ".where(")).toBe(".where(eq(ordersTable.id, orderId))");
+  });
+
+  it("refuses a layout that loses or repeats a condition, or nests too deep", () => {
+    const refusal = {
+      refused: "The conditions do not match what the step has: change them again.",
+    };
+    expect(apply("order", arranged({ connective: "and", items: [id, paid] }), ABC)).toEqual(
+      refusal,
+    );
+    expect(
+      apply("order", arranged({ connective: "and", items: [id, paid, paid, total] }), ABC),
+    ).toEqual(refusal);
+    const four: WhereLayout = {
+      connective: "and",
+      items: [
+        id,
+        {
+          connective: "or",
+          items: [
+            paid,
+            {
+              connective: "and",
+              items: [{ connective: "or", items: [{ connective: "and", items: [total] }] }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(apply("order", arranged(four), ABC)).toEqual({
+      refused: "A group goes no deeper than 3 levels.",
     });
   });
 });
@@ -617,6 +755,59 @@ describe("the failure the writer writes when no row comes back", () => {
   });
 });
 
+describe("a column a read computes (#519)", () => {
+  const added =
+    (name: string, expression: string, columns = ["id", "total_cents", "status"]) =>
+    (at: number) =>
+      ({ kind: "virtual-add", at, name, expression, columns }) as const;
+
+  it("adds one to a read of all the columns, listing them, with its import, and reads it back", () => {
+    const text = applied("order", added("label", "status || ' #' || id"));
+    expect(text).toContain(
+      `      .select({
+        id: ordersTable.id,
+        total_cents: ordersTable.total_cents,
+        status: ordersTable.status,
+        label: sql<string>\`\${ordersTable.status} || ' #' || \${ordersTable.id}\`,
+      })
+      .from(ordersTable)
+`,
+    );
+    expect(text).toContain('import { eq, sql } from "drizzle-orm";');
+    expect(databaseOf(text, "order")).toMatchObject({
+      kept: ["id", "total_cents", "status"],
+      virtual: [{ name: "label", expression: "status || ' #' || id" }],
+    });
+  });
+
+  it("keeps the computed columns when the plain ones change, and takes one off", () => {
+    const text = applied("order", added("double", "total_cents * 2"));
+    const fewer = applied("order", (at) => ({ kind: "kept", at, columns: ["id"] }) as const, text);
+    expect(databaseOf(fewer, "order")).toMatchObject({
+      kept: ["id"],
+      virtual: [{ name: "double" }],
+    });
+    const gone = applied(
+      "order",
+      (at) => ({ kind: "virtual-remove", at, name: "double" }) as const,
+      fewer,
+    );
+    expect(lineWith(gone, ".select(")).toBe(".select({ id: ordersTable.id })");
+  });
+
+  it("refuses a column it does not know, a name taken and what SQL would not read the same", () => {
+    expect(apply("order", added("x", "price * 2"))).toEqual({
+      refused: expect.stringContaining("« price »"),
+    });
+    expect(apply("order", added("id", "total_cents * 2"))).toEqual({
+      refused: "A column of this read is already named id.",
+    });
+    expect(apply("order", added("x", "total_cents * Math.PI"))).toEqual({
+      refused: expect.stringContaining("« Math »"),
+    });
+  });
+});
+
 describe("the columns a read keeps (« Champs gardés »)", () => {
   const kept = (columns: readonly string[] | undefined) => (at: number) =>
     ({ kind: "kept", at, columns }) as const;
@@ -663,14 +854,24 @@ describe("the columns a read keeps (« Champs gardés »)", () => {
     });
   });
 
-  it("refuses a read that keeps nothing, a column that is no name, and a step that is no read", () => {
+  it("renames the step with its table when asked, and still changes the table when it cannot", () => {
+    const table = (rename?: string) => (at: number) =>
+      ({ kind: "table", at, table: { local: "cartsTable", from: "@repo/db" }, rename }) as const;
+    const renamed = applied("order", table("cart"));
+    expect(renamed).toContain("const cart = await this.cart(input.order_id);");
+    expect(renamed).toContain("async cart(orderId: string)");
+    expect(renamed).toContain("cart.total_cents");
+    expect(renamed).toContain(".from(cartsTable)");
+    // A name another step has: the table changes, the step keeps its name.
+    const taken = applied("order", table("mark"));
+    expect(taken).toContain(".from(cartsTable)");
+    expect(taken).toContain("async order(orderId: string)");
+  });
+
+  it("refuses a read that keeps nothing, and a column that is no name", () => {
     expect(apply("order", kept([]))).toEqual({ refused: "A read keeps at least one field." });
     expect(apply("order", kept(["total cents"]))).toEqual({
       refused: "“total cents” is not the name of a column.",
-    });
-    expect(apply("mark", kept(["id"]))).toEqual({
-      refused:
-        "The fields kept are those of a read, or of a write that returns its rows (returning).",
     });
   });
 });
@@ -705,13 +906,61 @@ describe("the columns a write gives back (« Champs rendus », returning)", () =
     expect(databaseOf(all, "mark")?.returned).toBe("all");
   });
 
-  it("refuses a write that gives nothing back, and one that would give no column", () => {
-    expect(apply("mark", kept(["id"]))).toEqual({
-      refused:
-        "The fields kept are those of a read, or of a write that returns its rows (returning).",
+  it("makes a write that gave nothing back return its rows, and keeps them under its name", () => {
+    const given = applied("mark", kept(["id"]));
+    expect(given).toContain("const rows = await this.db");
+    expect(given).toContain(".returning({ id: productsTable.id })");
+    expect(given).toContain("return rows;");
+    expect(given).toContain('const mark = await this.mark(order.id, "paid");');
+    expect(databaseOf(given, "mark")).toMatchObject({ operation: "update", returned: ["id"] });
+  });
+
+  it("gives back the one row of an insert, or null", () => {
+    const given = applied("save", kept(undefined));
+    expect(given).toContain("const [row] = await this.db.insert(ordersTable)");
+    expect(given).toContain("return row ?? null;");
+    expect(given).toContain("const save = await this.save(input.email, order.total_cents);");
+    expect(databaseOf(given, "save")).toMatchObject({ operation: "insert", returned: "all" });
+  });
+
+  it("takes it all off again for no column", () => {
+    const given = applied("mark", kept(["id"]));
+    expect(applied("mark", kept([]), given)).toBe(STOCK);
+  });
+
+  it("refuses to take off rows a call reads without naming them", () => {
+    const given = applied("mark", kept(undefined));
+    const call = 'const mark = await this.mark(order.id, "paid");';
+    for (const used of [
+      'return await this.mark(order.id, "paid");',
+      'if (await this.mark(order.id, "paid")) return;',
+    ]) {
+      expect(apply("mark", kept([]), given.replace(call, used))).toEqual({
+        refused: "What this step returns is read elsewhere: take that off first.",
+      });
+    }
+  });
+
+  it("names each call of a step called twice apart", () => {
+    const call = 'await this.mark(order.id, "paid");';
+    const given = applied("mark", kept(undefined), STOCK.replace(call, `${call}\n    ${call}`));
+    expect(given).toContain('const mark = await this.mark(order.id, "paid");');
+    expect(given).toContain('const mark2 = await this.mark(order.id, "paid");');
+  });
+
+  it("refuses to give rows to a step that returns something of its own", () => {
+    const set = ".where(eq(productsTable.id, orderId));";
+    const own = STOCK.replace(set, `${set}\n    return { ok: true };`);
+    expect(apply("mark", kept(undefined), own)).toEqual({
+      refused: "This step returns something of its own: change it in the code.",
     });
-    expect(apply("mark", kept([]), RETURNED)).toEqual({
-      refused: "A write returns at least one field.",
+  });
+
+  it("refuses to take off rows something else reads", () => {
+    const given = applied("mark", kept(undefined));
+    const read = given.replace("if (order.total_cents > 100)", "if (mark.length > 1)");
+    expect(apply("mark", kept([]), read)).toEqual({
+      refused: "What this step returns is read elsewhere: take that off first.",
     });
   });
 });
@@ -778,7 +1027,7 @@ return orderRow;`);
       if (node.kind === "if") check = node.at.from;
     });
     expect(editWorkflow(PATH, STOCK, method("return 1;")(check))).toEqual({
-      refused: "This part is not a step.",
+      refused: "This node is not a step.",
     });
   });
 });
@@ -1037,6 +1286,72 @@ export class SaisirDesHeuresWorkflow implements WorkflowRun<Input> {
     expect(global).toContain("  async heures() {\n");
   });
 
+  it("offers the item of a loop, typed by the list it goes over, and passes it (test of 2026-12-23)", () => {
+    const loop = (list: string, item: string) =>
+      HOURS.replace(
+        "heures: z.number() }",
+        "heures: z.number(), lignes: z.array(z.number()) }",
+      ).replace(
+        "  async run() {\n    const jardinier = await this.jardinier();\n    await this.heures();\n",
+        `  async run(input: Input) {\n    const jardinier = await this.jardinier();\n    for (const ${item} of ${list}) {\n      await this.heures();\n    }\n`,
+      );
+    const names = (text: string) =>
+      namesAt(text, text.indexOf("async heures(") + 20, text.indexOf("this.heures("));
+    // A list that is a field of the input.
+    const fromInput = loop("input.lignes", "ligne");
+    expect(names(fromInput).find(({ name }) => name === "ligne")).toMatchObject({
+      origin: "loop",
+      passed: true,
+    });
+    const read = edited("heures", column("ligne", { reference: "ligne" }), fromInput);
+    expect(read).toContain("      await this.heures(ligne);\n");
+    expect(read).toContain('  async heures(ligne: Input["lignes"][number]) {\n');
+    // A list a step gave.
+    const fromStep = loop("jardinier", "autre");
+    expect(names(fromStep).find(({ name }) => name === "autre")).toMatchObject({
+      origin: "loop",
+      passed: true,
+    });
+    const typed = edited("heures", column("autre", { reference: "autre" }), fromStep);
+    expect(typed).toContain(`  async heures(autre: ${RESULT}[number]) {\n`);
+    // Outside the loop, its item is not there.
+    const outside = HOURS.replace(
+      "    await this.heures();\n",
+      "    for (const x of []) {}\n    await this.heures();\n",
+    );
+    expect(
+      namesAt(outside, outside.indexOf("async heures(") + 20, outside.indexOf("this.heures(")).map(
+        ({ name }) => name,
+      ),
+    ).not.toContain("x");
+  });
+
+  it("offers the signed-in user its class can take, and gives it to run after the input", () => {
+    const taking = HOURS.replace("WorkflowRun<Input>", "WorkflowRun<Input, unknown, CurrentUser>");
+    const heures = at(taking, "heures");
+    const call = taking.indexOf("this.heures(");
+
+    expect(namesAt(HOURS, heures, call).map(({ name }) => name)).not.toContain("currentUser");
+    expect(namesAt(taking, heures, call)).toContainEqual({
+      name: "currentUser",
+      origin: "user",
+      type: "CurrentUser",
+      passed: true,
+    });
+
+    const read = edited("heures", column("saisi_par", { reference: "currentUser.id" }), taking);
+    // The input comes first, though nothing reads it yet.
+    expect(read).toContain("  async run(input: Input, currentUser: CurrentUser) {\n");
+    expect(read).toContain("    await this.heures(currentUser);\n");
+    expect(read).toContain("  async heures(currentUser: CurrentUser) {\n");
+    expect(namesAt(read, read.indexOf("const jardinier"))).toContainEqual({
+      name: "currentUser",
+      origin: "user",
+      type: "CurrentUser",
+    });
+    expect(namesAt(read, read.indexOf("const jardinier")).filter((one) => one.passed)).toEqual([]);
+  });
+
   it("refuses a name it cannot pass: untyped, one the method declares, a step called twice", () => {
     const untyped = HOURS.replace(
       "    await this.heures();",
@@ -1158,6 +1473,25 @@ describe("rows read together, and rows deleted, as the writer writes them (test 
     });
     expect(apply("removeOrders", column("status", { fixed: "paid" }), DELETING)).toEqual({
       refused: "A deletion writes no column.",
+    });
+  });
+
+  it("skips rows in a read of rows, after its limit, for the next page, and takes it off (#522)", () => {
+    const skipping = (count: number | undefined) => (at: number) =>
+      ({ kind: "offset", at, offset: count }) as const;
+    const second = applied("hours", skipping(100), LISTED);
+    expect(lineWith(second, "const rows =")).toBe(
+      "const rows = await this.db.select().from(ordersTable).limit(100).offset(100);",
+    );
+    expect(databaseOf(second, "hours")).toMatchObject({ limit: 100, offset: 100 });
+    const third = applied("hours", skipping(200), second);
+    expect(lineWith(third, "const rows =")).toContain(".offset(200);");
+    const first = applied("hours", skipping(undefined), third);
+    expect(lineWith(first, "const rows =")).toBe(
+      "const rows = await this.db.select().from(ordersTable).limit(100);",
+    );
+    expect(apply("hours", skipping(0), LISTED)).toEqual({
+      refused: "The number of rows to skip is a whole number, 1 or more.",
     });
   });
 
@@ -1312,6 +1646,30 @@ describe("rows counted, and a column totalled, as the writer writes them (test o
     expect(products).toContain(".select({ total: sum(productsTable.quantity).mapWith(Number) })");
   });
 
+  it("calculates a column another way: the function and its import follow (#527)", () => {
+    const aggregate = (fn: "sum" | "avg" | "min" | "max") => (at: number) =>
+      ({ kind: "aggregate", at, function: fn }) as const;
+    const average = applied("total", aggregate("avg"), TOTALLED);
+    expect(average).toContain(".select({ total: avg(ordersTable.total_cents).mapWith(Number) })");
+    expect(lineWith(average, '"drizzle-orm"')).toBe('import { avg, eq } from "drizzle-orm";');
+    expect(databaseOf(average, "total")).toMatchObject({
+      operation: "sum",
+      summed: "total_cents",
+      aggregate: "avg",
+    });
+    const largest = applied("total", aggregate("max"), average);
+    expect(largest).toContain("max(ordersTable.total_cents).mapWith(Number)");
+    expect(lineWith(largest, '"drizzle-orm"')).toBe('import { eq, max } from "drizzle-orm";');
+    expect(databaseOf(largest, "total")).toMatchObject({ aggregate: "max" });
+    const smallest = applied("total", aggregate("min"), largest);
+    expect(databaseOf(smallest, "total")).toMatchObject({ aggregate: "min" });
+    const back = applied("total", aggregate("sum"), smallest);
+    expect(back).toBe(TOTALLED);
+    expect(apply("countRows", aggregate("avg"), COUNTED)).toEqual({
+      refused: "A column added up is that of a total.",
+    });
+  });
+
   it("refuses a total with no column or one that is no name, a column to total of a count, and what a count does not do", () => {
     expect(add({ kind: "step", name: "total", does: "sum", table: orders, column: "" })).toEqual({
       refused: "A total adds up a column of its table.",
@@ -1336,6 +1694,140 @@ describe("rows counted, and a column totalled, as the writer writes them (test o
     expect(apply("total", (at) => ({ kind: "kept", at, columns: ["id"] }), TOTALLED)).toEqual({
       refused:
         "The fields kept are those of a read, or of a write that returns its rows (returning).",
+    });
+  });
+});
+
+describe("an insert that updates the row already there (#921)", () => {
+  const UPSERT = STOCK.replace(
+    "await this.db.insert(ordersTable).values({ customer_email: email, total_cents: total });",
+    "await this.db\n      .insert(ordersTable)\n      .values({ customer_email: email, total_cents: total })\n      .onConflictDoUpdate({ target: ordersTable.customer_email, set: { total_cents: total } });",
+  );
+
+  it("is read as an insert with its conflict clause as code", () => {
+    expect(databaseOf(UPSERT, "save")).toMatchObject({
+      operation: "insert",
+      values: { fields: [{ name: "customer_email" }, { name: "total_cents" }] },
+      conflict: { code: "{ target: ordersTable.customer_email, set: { total_cents: total } }" },
+    });
+    expect(databaseOf(STOCK, "save")).not.toHaveProperty("conflict");
+  });
+
+  it("changes the clause as typed, and refuses it on a step that does not update", () => {
+    const text = applied(
+      "save",
+      (at) => ({
+        kind: "conflict",
+        at,
+        code: "{ target: ordersTable.id, set: { total_cents: total } }",
+      }),
+      UPSERT,
+    );
+    expect(text).toContain(
+      "onConflictDoUpdate({ target: ordersTable.id, set: { total_cents: total } })",
+    );
+    expect(databaseOf(text, "save")?.operation).toBe("insert");
+    expect(apply("save", (at) => ({ kind: "conflict", at, code: "{ a: 1 }" }), STOCK)).toEqual({
+      refused: "This step does not update a row that exists.",
+    });
+    expect(apply("save", (at) => ({ kind: "conflict", at, code: "a, b" }), UPSERT)).toMatchObject({
+      refused: expect.stringContaining("What to do when the row exists"),
+    });
+  });
+
+  it("keeps its clause when its columns change", () => {
+    const columns = applied("save", column("status", { reference: "email" }), UPSERT);
+    expect(columns).toContain("onConflictDoUpdate(");
+    expect(databaseOf(columns, "save")?.conflict).toBeDefined();
+  });
+
+  it("is added with a clause that changes nothing and runs, as a form the drawer reads", () => {
+    const part: NewPart = {
+      kind: "step",
+      name: "saveOrder",
+      does: "insert",
+      table: { local: "ordersTable", from: "@repo/db" },
+      upsert: true,
+    };
+    const result = editWorkflow(PATH, STOCK, { kind: "insert", place: { first: "run" }, part });
+    if ("refused" in result) throw new Error(result.refused);
+    const text = applyChanges(STOCK, result.changes);
+    expect(text).toContain(
+      "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: { id: ordersTable.id } });",
+    );
+    expect(databaseOf(text, "saveOrder")?.conflict).toEqual({
+      code: "{ target: ordersTable.id, set: { id: ordersTable.id } }",
+      key: "id",
+      columns: [],
+    });
+  });
+
+  describe("its form", () => {
+    const form = (key: string, columns: string[], known?: string[]) => (at: number) =>
+      ({ kind: "conflict-form", at, key, columns, ...(known ? { known } : {}) }) as Edit;
+
+    it("reads the key and the columns of a clause in its shape, else only the code", () => {
+      // The columns `values` writes, each with its own value.
+      expect(databaseOf(UPSERT, "save")?.conflict).toMatchObject({
+        key: "customer_email",
+        columns: ["total_cents"],
+      });
+      const other = UPSERT.replace("set: { total_cents: total }", "set: { total_cents: 0 }");
+      expect(databaseOf(other, "save")?.conflict).not.toHaveProperty("key");
+      const more = UPSERT.replace(
+        "set: { total_cents: total }",
+        "set: { total_cents: total }, where: x",
+      );
+      expect(databaseOf(more, "save")?.conflict).not.toHaveProperty("key");
+    });
+
+    it("writes the key and the columns, each given what values gives it", () => {
+      const both = applied("save", form("id", ["customer_email", "total_cents"]), UPSERT);
+      expect(both).toContain(
+        "onConflictDoUpdate({ target: ordersTable.id, set: { customer_email: email, total_cents: total } })",
+      );
+      expect(databaseOf(both, "save")?.conflict).toMatchObject({
+        key: "id",
+        columns: ["customer_email", "total_cents"],
+      });
+      const none = applied("save", form("customer_email", []), UPSERT);
+      expect(none).toContain(
+        "{ target: ordersTable.customer_email, set: { customer_email: ordersTable.customer_email } }",
+      );
+      expect(databaseOf(none, "save")?.conflict).toMatchObject({ columns: [] });
+    });
+
+    it("follows the value of an updated column when it changes or goes, as the form reads it", () => {
+      const ticked = applied("save", form("id", ["total_cents"]), UPSERT);
+      const changed = applied("save", column("total_cents", { fixed: "0" }), ticked);
+      expect(changed).toContain('.values({ customer_email: email, total_cents: "0" })');
+      expect(changed).toContain('set: { total_cents: "0" } }');
+      expect(databaseOf(changed, "save")?.conflict).toMatchObject({
+        key: "id",
+        columns: ["total_cents"],
+      });
+      // Taken off, the column is no longer updated: the key alone stays, which changes nothing.
+      const taken = applied("save", column("total_cents"), ticked);
+      expect(taken).toContain("set: { id: ordersTable.id } }");
+      expect(databaseOf(taken, "save")?.conflict).toMatchObject({ key: "id", columns: [] });
+      // A column the clause does not update leaves it alone.
+      const other = applied("save", column("customer_email", { fixed: "a" }), ticked);
+      expect(other).toContain("set: { total_cents: total } }");
+    });
+
+    it("refuses a column the step does not write, a key that is none, and a step with no clause", () => {
+      expect(apply("save", form("id", ["status"]), UPSERT)).toMatchObject({
+        refused: expect.stringContaining("status"),
+      });
+      expect(apply("save", form("nope", [], ["id"]), UPSERT)).toMatchObject({
+        refused: expect.stringContaining("nope"),
+      });
+      expect(apply("save", form("a b", []), UPSERT)).toMatchObject({
+        refused: expect.stringContaining("a b"),
+      });
+      expect(apply("save", form("id", []), STOCK)).toEqual({
+        refused: "This step does not update a row that exists.",
+      });
     });
   });
 });

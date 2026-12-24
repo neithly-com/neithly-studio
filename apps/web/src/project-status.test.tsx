@@ -24,16 +24,59 @@ describe("the state of a project, in the header of its pages", () => {
     const screen = await renderApp("/projects/boutique");
     const status = statusOf(screen);
 
-    const server = status.getByRole("link", { name: "Serveur d'exécution : prêt" });
+    const server = status.getByRole("button", { name: "Serveur d'exécution : prêt" });
     await expect.element(server).toBeVisible();
-    await expect.element(server).toHaveAttribute("href", SETTINGS);
-    await expect.element(server).toHaveAttribute("title", "Serveur d'exécution : prêt");
+    // Its tooltip is the console's own, never the native `title`, which cannot be styled (R38).
+    await expect.element(server).not.toHaveAttribute("title");
+    await server.hover();
+    await expect
+      .element(screen.getByText("Serveur d'exécution : prêt", { exact: true }), { timeout: 3000 })
+      .toBeVisible();
     const remote = status.getByRole("link", {
       name: /^Dépôt distant : https:\/\/github\.com\/equipe\/boutique\.git, relu /,
     });
     await expect.element(remote).toBeVisible();
     // All is well: no word beside the icons.
     expect(status.element().textContent).toBe("");
+  });
+
+  it("puts the help of the page at the right of its crumbs, apart from the badges (R1)", async () => {
+    repositoryOf(linkedRepository);
+    const screen = await renderApp("/projects/boutique");
+    const status = statusOf(screen);
+    await expect.element(status).toBeVisible();
+
+    const help = screen.getByRole("link", { name: "Ouvrir l'aide de cette page" }).element();
+    const crumbs = screen.getByRole("navigation", { name: "Fil d'Ariane" }).element();
+    const box = (element: Element) => element.getBoundingClientRect();
+    // Against the last crumb, on its line; the badges come after it, and it is in none of them.
+    expect(box(help).left).toBeGreaterThanOrEqual(box(crumbs).right);
+    expect(box(help).right).toBeLessThanOrEqual(box(status.element()).left);
+    expect(
+      Math.abs(box(help).top + box(help).height / 2 - (box(crumbs).top + box(crumbs).height / 2)),
+    ).toBeLessThan(4);
+    expect(status.element().contains(help)).toBe(false);
+  });
+
+  it("opens what the execution server holds of the project, and where it is set (#492)", async () => {
+    repositoryOf(linkedRepository);
+    const screen = await renderApp("/projects/boutique");
+    await statusOf(screen).getByRole("button", { name: "Serveur d'exécution : prêt" }).click();
+    const facts = screen.getByRole("dialog", { name: "Serveur d'exécution : prêt" });
+    await expect.element(facts).toBeVisible();
+    const rows = [...facts.element().querySelectorAll("dt")].map((term) => [
+      term.textContent,
+      term.nextElementSibling?.textContent,
+    ]);
+    expect(rows.slice(0, 3)).toEqual([
+      ["Branche par défaut", "main"],
+      ["Branches", "1 branche"],
+      ["Dépôt distant", "https://github.com/equipe/boutique.git"],
+    ]);
+    expect(rows[3]?.[0]).toBe("Dernière lecture");
+    await expect
+      .element(facts.getByRole("link", { name: "Réglages du dépôt" }))
+      .toHaveAttribute("href", SETTINGS);
   });
 
   it("says a project has no repository yet, a word beside its icon", async () => {
@@ -80,7 +123,9 @@ describe("the state of a project, in the header of its pages", () => {
 
     // The settings of the tool: a page of no project.
     await screen.router.navigate({ to: "/settings" });
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("group", { name: "État du projet" }))
       .not.toBeInTheDocument();

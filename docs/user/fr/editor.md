@@ -1,0 +1,44 @@
+# L'éditeur
+
+L'éditeur travaille sur une branche du projet. Vos changements sont des brouillons, gardés sur le serveur, jusqu'à ce que vous [commitiez](commit.md).
+
+## S'y retrouver
+
+L'explorateur montre le projet par ses **éléments** ou par ses fichiers. La fin du nom d'un fichier en fait un élément :
+
+| Fichier        | Élément                                   | Vues                                     |
+| -------------- | ----------------------------------------- | ---------------------------------------- |
+| `.workflow.ts` | Workflow                                  | Organigramme, Pile, Code                 |
+| `.function.ts` | Fonction partagée par plusieurs workflows | Organigramme, Pile (lecture seule), Code |
+| `.event.ts`    | Événement                                 | Formulaire, Code                         |
+| `.table.ts`    | Table de la base de données               | Formulaire, Code                         |
+
+Clic droit sur un dossier ou un fichier pour créer, renommer, déplacer ou supprimer. Le nom d'une fonction devient `comme-ceci`. **Éléments**, sous les fichiers, les liste avec les brouillons ; un workflow à plusieurs versions est une ligne, la dernière.
+
+TypeScript a besoin des paquets de la branche. L'éditeur les installe de lui-même quand vous ouvrez une branche qui n'en a pas : la barre d'état dit « Installation de la branche en cours… », et TypeScript démarre dès qu'elle est finie. Si l'installation échoue, la barre propose **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut que lire ne lance jamais d'installation. Les paquets d'une branche que personne n'a ouverte depuis deux semaines sont retirés, et réinstallés quand on l'ouvre. Tant que la branche n'est pas installée, ou qu'un fichier non commité ajoute un paquet, l'import d'un paquet que TypeScript ne trouve pas n'est pas compté comme une erreur : les vérifications tranchent une fois les paquets là. Il en va de même pour un projet ou une application neufs avant leur premier commit : TypeScript lit le `tsconfig.json` commité, donc tant qu'il n'est qu'un brouillon, aucune erreur de ses fichiers n'est comptée ni soulignée. Le premier commit apporte les deux, et dès lors toutes les erreurs s'affichent.
+
+## Dossiers
+
+Supprimer un dossier supprime ses fichiers (200 au plus) dans vos changements : rien ne quitte la branche avant le commit. La fenêtre dit ce qu'il retire d'autres fichiers, ce qui s'en sert encore, et quelle application part avec lui. Un dossier qui contient des migrations ne peut pas être supprimé.
+
+L'outil reconnaît une application au `package.json` de son dossier : supprimez ce fichier, et l'application n'est plus construite ni déployée depuis cette branche.
+
+Git ne garde pas de dossier vide : l'outil ajoute un `.gitkeep` vide quand un commit supprime le dernier fichier d'un dossier, et le retire quand un fichier revient.
+
+## Plusieurs personnes sur un fichier
+
+Les brouillons d'une branche sont partagés par toutes les personnes qui modifient le projet.
+
+- Votre prochain enregistrement n'écrase pas le sien : l'outil fusionne les deux textes, comme git.
+- Seules les lignes changées par les deux sont des conflits, marqués dans le fichier. Réglez-les avant le commit.
+- Si quelqu'un enregistre après votre dernier enregistrement, l'éditeur dit qui et quand. **Fusionner les deux** réunit les textes, et **Reprendre son brouillon** affiche le sien. **Garder mon texte…** montre d'abord les lignes qui disparaîtraient du sien, puis le remplace.
+
+## Documentation
+
+La documentation de votre projet, c'est son `README.md` et les fichiers Markdown de `docs/`.
+
+**Nouvelle page**, à l'accueil de l'éditeur, en crée une dans `docs/`. Dans l'aperçu, un lien vers une autre page (`[Installer](setup.md)`) l'ouvre dans l'éditeur.
+
+## Abandonner un brouillon
+
+**Abandonner le brouillon** (dans le panneau, ou **Abandonner ce changement** dans Changements) remet un fichier comme la branche l'a. Pour un fichier que seuls vos brouillons ajoutent, comme un workflow que vous venez de créer, cela retire aussi des autres fichiers ce que sa création y a écrit : son import, sa route, sa place dans un module. Ce que vous y avez écrit vous-même reste.

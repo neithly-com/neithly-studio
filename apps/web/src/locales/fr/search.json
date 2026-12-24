@@ -9,7 +9,7 @@
   "workflowStates": {
     "failing": "avec-échecs",
     "late": "en-retard",
-    "disabled": "désactivé"
+    "disabled": "suspendu"
   },
   "runKeys": {
     "status": "statut",

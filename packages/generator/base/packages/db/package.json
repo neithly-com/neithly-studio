@@ -3,14 +3,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./private-column": "./src/private-column.ts"
   },
   "scripts": {
     "db:generate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate",
     "db:migrate:test": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate --config drizzle.test.config.ts",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed.mjs",
     "lint": "oxlint",
-    "test": "vitest run",
+    "test": "vitest run --no-file-parallelism",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -22,7 +22,7 @@ import type {
   AdminStepStats,
 } from "#src/api/generated/api.schemas";
 import { healthFrom, project, run, runs, up, workflows } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, pick, renderApp } from "#src/testing";
 
 const HOUR = 3_600_000;
 const FROM = "2026-11-09T13:00:00.000Z";
@@ -209,15 +209,20 @@ describe("the charts of an environment", () => {
     await expect.element(charts.getByRole("img", { name: /^Lancements/ })).toBeVisible();
 
     await charts.getByRole("button", { name: "7 j" }).click();
-    await expect.poll(() => of("runs").at(-1)?.searchParams.get("bucket")).toBe("1d");
     // From midnight, six days back: the day now falls in is the last of seven.
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     midnight.setDate(midnight.getDate() - 6);
-    expect(of("runs").at(-1)!.searchParams.get("from")).toBe(midnight.toISOString());
-    expect(of("steps").at(-1)!.searchParams.get("from")).toBe(midnight.toISOString());
+    // The bucket and the start change in one render but are read in two requests: wait for each
+    // route to ask the new period, not for the first one that carries the new bucket.
+    await expect.poll(() => of("runs").at(-1)?.searchParams.get("bucket")).toBe("1d");
+    for (const route of ["runs", "steps"]) {
+      await expect
+        .poll(() => of(route).at(-1)?.searchParams.get("from"), { message: route })
+        .toBe(midnight.toISOString());
+    }
 
-    await charts.getByRole("combobox", { name: "Workflow" }).selectOptions("ship-order");
+    await pick(charts.getByRole("combobox", { name: "Workflow" }), "ship-order");
     await expect.poll(() => of("errors").at(-1)?.searchParams.get("workflow")).toBe("ship-order");
     for (const route of ["runs", "durations", "steps"]) {
       await expect
@@ -256,7 +261,7 @@ describe("the charts of an environment", () => {
       ),
     ).toBe(true);
 
-    await charts.getByRole("combobox", { name: "Workflow" }).selectOptions("fulfill-order");
+    await pick(charts.getByRole("combobox", { name: "Workflow" }), "fulfill-order");
     await expect.poll(() => of("runs").at(-1)?.searchParams.get("workflow")).toBe("fulfill-order");
     expect(charts.getByText(/masqué des statistiques/).elements()).toEqual([]);
     // Every chart read for it before the test ends: none lands in the next one.
@@ -415,6 +420,13 @@ describe("the charts of an environment", () => {
       .element(charts.getByText("Aucun run échoué sur les dernières 24 h."))
       .toBeVisible();
     expect(charts.getByRole("img").elements()).toHaveLength(0);
+    // Nothing to count either way: no switch, and the two panels side by side say it at the
+    // same height.
+    expect(charts.getByText("Durée comptée").elements()).toHaveLength(0);
+    const top = (text: string) => charts.getByText(text).element().getBoundingClientRect().top;
+    expect(top("Aucun run terminé sur les dernières 24 h.")).toBe(
+      top("Aucune étape de code n'a tourné sur les dernières 24 h."),
+    );
   });
 
   it("keeps the failure of one read inside its panel", async () => {

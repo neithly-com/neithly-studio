@@ -4,7 +4,7 @@
 // the type it should.
 
 import { i18n } from "#src/i18n/i18n";
-import { postgresRefusal } from "#src/lib/postgres-words";
+import { postgresRefusal } from "#src/lib/data/postgres-words";
 
 /** A cause of an error: its name, its code when it has one (`ENOTFOUND`, `23503`), its message. */
 export interface Cause {
@@ -121,11 +121,12 @@ function postgresWords(cause: Cause): string | undefined {
   if (cause.code === "23505" && columns) {
     return i18n.t("errors:postgres.taken", { columns, table });
   }
-  if (cause.code === "23503" && other) {
+  // 23001: what `on delete restrict` answers since Postgres 18, always a row others point to.
+  if ((cause.code === "23503" || cause.code === "23001") && other) {
     // A row deleted that others point to: pg gives as its table the one that points, and names
     // the deleted row's in its message only.
     const pointed = /^update or delete on table "([^"]+)"/.exec(cause.message)?.[1];
-    return cause.detail?.includes("is still referenced")
+    return cause.code === "23001" || cause.detail?.includes("is still referenced")
       ? i18n.t("errors:postgres.stillPointed", {
           other,
           table: pointed ?? i18n.t("errors:postgres.theTable"),

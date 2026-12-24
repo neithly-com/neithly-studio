@@ -171,7 +171,6 @@ describe("what a change of the tables does to the rows there", () => {
       ["timestamp()", "time()", { to: "time" }],
       // A text may be no number and no date at all, besides.
       ["text()", "numeric({ precision: 12, scale: 2 })", { to: "decimals", size: 2, fails: true }],
-      ["text()", "date()", { to: "date", fails: true }],
     ])("from %s to %s", (before, after, loss) => {
       expect(retyped(before, after)).toEqual(loss);
     });
@@ -185,6 +184,9 @@ describe("what a change of the tables does to the rows there", () => {
       ["uuid()", "varchar({ length: 36 })"],
       ["rayonEnum()", "varchar({ length: 7 })"],
       ["date()", "timestamp()"],
+      // No time is cut from a text: it converts or fails, which « changes type » says (R7).
+      ["text()", "date()"],
+      ["text()", "time()"],
       // Refused, never changed: « 3.5 » is no integer, and a large number has no room left.
       ["text()", "integer()"],
       ['bigint({ mode: "number" })', "integer()"],

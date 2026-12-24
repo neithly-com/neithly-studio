@@ -5,7 +5,7 @@ import {
   type SchemaField,
   type SchemaShape,
 } from "@repo/element-index";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,14 +23,15 @@ import {
 } from "#src/components/organigram/part-settings";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { CutText } from "#src/components/ui/cut-text";
 import { FieldError } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf as wordsByKey } from "#src/i18n/words";
+import { wordsOf } from "#src/lib/data/type-words";
 import { formatCount } from "#src/lib/format";
-import { wordsOf } from "#src/lib/type-words";
 import { cn } from "#src/lib/utils";
 
 // The fields of a schema as a table (G3 of the big test: one system wherever there are fields):
@@ -140,14 +141,15 @@ export function Chips({ chips }: { chips: readonly Chip[] }) {
   return (
     <ul className="flex flex-wrap gap-1">
       {chips.map((chip, index) => (
-        <li
+        <CutText
+          as="li"
           // oxlint-disable-next-line react/no-array-index-key -- two rules may share a method
           key={index}
           title={chip.title}
           className="inline-flex h-5 max-w-56 items-center truncate rounded-md border bg-muted px-1.5 font-mono text-[11px] text-foreground/85"
         >
           {chip.label}
-        </li>
+        </CutText>
       ))}
     </ul>
   );
@@ -188,10 +190,11 @@ function kindWords(kind: FieldKind, field: SchemaField) {
  * The name a new field takes: `field`, numbered from 2 when the schema, or the object it goes in
  * (`parent`), has it (P7).
  */
-function freeName(shape: SchemaShape, parent?: string) {
+function freeName(shape: SchemaShape, parent?: string, handedOut?: ReadonlySet<string>) {
   const taken = new Set(
     shape.fields.filter((field) => field.parent === parent).map((field) => field.name),
   );
+  for (const name of handedOut ?? []) taken.add(name);
   for (let number = 1; ; number++) {
     const name = number === 1 ? "field" : `field${number}`;
     if (!taken.has(name)) return name;
@@ -255,9 +258,13 @@ function TypeWords({ field, type }: { field: SchemaField; type: string | undefin
   return (
     type ?? (
       // What the reader does not read: its zod says what it is.
-      <code title={field.code} className="block max-w-36 truncate font-mono text-muted-foreground">
+      <CutText
+        as="code"
+        title={field.code}
+        className="block max-w-36 truncate font-mono text-muted-foreground"
+      >
         {field.code}
-      </code>
+      </CutText>
     )
   );
 }
@@ -362,7 +369,8 @@ function EditRow({
     current: field.name,
     disabled,
     onCommit: (next) => onEdit({ kind: "field-name", ...where, name: next }),
-    onSync: () => setDraft(field.name),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now.trim()) ? now : field.name)),
   });
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -457,12 +465,12 @@ function EditRow({
           {/* As wide in each row: the path of a field of an object takes from its name field. */}
           <span className="flex w-40 items-center gap-0.5">
             {path && (
-              <span
+              <CutText
                 title={path}
                 className="max-w-20 shrink-0 truncate font-mono text-muted-foreground"
               >
                 {path}
-              </span>
+              </CutText>
             )}
             <Input
               ref={nameInput}
@@ -618,15 +626,13 @@ function EditRow({
         </td>
         <td className={cn(cell, "px-1")}>
           <div className="flex h-7 items-center">
-            <IconButton
+            <RemoveButton
               label={t("field.remove", { name })}
-              className="size-6"
+              className="size-6 [&_svg]:size-3.5"
               disabled={disabled || removing}
               aria-describedby={described(removeError)}
               onClick={() => void remove()}
-            >
-              <Trash2 className="size-3.5" />
-            </IconButton>
+            />
           </div>
         </td>
       </tr>
@@ -687,11 +693,24 @@ export function FieldTable({
   const documentation = onEdit !== undefined || shape.fields.some(documented);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string>();
+  // The names given to additions still on their way (G18): a click lands before the render that
+  // shows the field of the one before, so the shape alone gave both the same name, and the second
+  // was refused. A name leaves the set once the shape shows it, or when its addition is refused.
+  const handedOut = useRef(new Set<string>());
+  useEffect(() => {
+    for (const name of handedOut.current) {
+      if (shape.fields.some((field) => field.parent === undefined && field.name === name)) {
+        handedOut.current.delete(name);
+      }
+    }
+  });
   const add = async () => {
     if (!onAdd) return;
-    const name = freeName(shape);
+    const name = freeName(shape, undefined, handedOut.current);
+    handedOut.current.add(name);
     setAdding(true);
     const why = await onAdd(name);
+    if (why !== undefined) handedOut.current.delete(name);
     setAdding(false);
     setAddError(why);
     if (why === undefined) setAdded({ name });
@@ -791,6 +810,10 @@ export function FieldTable({
         }
         addLabel={t("rules.addOnAll")}
         newLabel={t("rules.newOnAll")}
+        members={shape.fields
+          .filter((field) => field.parent === undefined)
+          .map((field) => field.name)}
+        placeholder="value.end >= value.start"
         rules={shape.rules}
         disabled={disabled}
         onRule={onRule}

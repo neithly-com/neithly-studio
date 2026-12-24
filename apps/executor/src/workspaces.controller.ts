@@ -19,8 +19,8 @@ import {
 import { z } from "zod";
 
 import { CommandError } from "#src/command";
-import { DevUnavailable } from "#src/dev-backends";
-import { HINT_NAME, MIGRATION_KINDS } from "#src/migration-hints";
+import { DevUnavailable } from "#src/dev/dev-backends";
+import { HINT_NAME, MIGRATION_KINDS } from "#src/migrations/migration-hints";
 import { InvalidRequest } from "#src/names";
 import { Conflict, NotFound, RemoteFailure, TooLarge } from "#src/repository";
 import { SecretGuard } from "#src/secret";
@@ -66,7 +66,10 @@ export class WorkspaceErrors implements ExceptionFilter {
       return problem(503, error.message, { code: "dev_unavailable" });
     }
     if (error instanceof RemoteFailure)
-      return problem(502, error.message, { reason: error.reason });
+      return problem(502, error.message, {
+        reason: error.reason,
+        ...(error.said ? { said: error.said } : {}),
+      });
     if (error instanceof CommandError && error.reason === "timeout")
       return problem(504, error.message);
     this.logger.error(error);
@@ -76,6 +79,11 @@ export class WorkspaceErrors implements ExceptionFilter {
 
 const remoteSchema = z.object({
   url: z.string().min(1).max(2048),
+  token: z.string().min(1).max(4096).optional(),
+});
+
+const recoverSchema = z.object({
+  head: z.string().regex(/^[0-9a-f]{40}$/),
   token: z.string().min(1).max(4096).optional(),
 });
 
@@ -114,6 +122,20 @@ const fileSchema = readSchema.extend({
 
 const indexSchema = z.object({ branch: z.string().min(1).max(200) });
 
+/** At most 20 shas, full or abbreviated, separated by commas. */
+const commitDatesSchema = z.object({
+  shas: z
+    .string()
+    .max(20 * 41)
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(
+      z
+        .array(z.string().regex(/^[0-9a-f]{7,40}$/))
+        .min(1)
+        .max(20),
+    ),
+});
+
 const versionHistorySchema = indexSchema.extend({ slug: z.string().min(1).max(200) });
 
 const versionSourceSchema = indexSchema.extend({
@@ -143,6 +165,11 @@ const commitSchema = z.object({
   token: z.string().min(1).max(4096).optional(),
 });
 
+/** The remote to link, and a commit to push with it on the main branch. */
+const linkSchema = remoteSchema.extend({
+  commit: commitSchema.pick({ message: true, author: true, changes: true }).optional(),
+});
+
 const searchSchema = z.object({
   branch: z.string().min(1).max(200),
   query: z.string().min(1).max(200),
@@ -168,6 +195,18 @@ const statusSchema = z.object({
   paths: z.array(z.string().min(1).max(1024)).max(1000),
 });
 
+const columnName = z.string().min(1).max(63);
+const fixSchema = z.discriminatedUnion("action", [
+  z.object({
+    table: columnName,
+    column: columnName,
+    action: z.literal("value"),
+    value: z.string().max(10_000),
+  }),
+  z.object({ table: columnName, column: columnName, action: z.literal("optional") }),
+  z.object({ table: columnName, column: columnName, action: z.literal("undo") }),
+]);
+
 const entitySchema = z.array(z.string().regex(HINT_NAME)).min(1).max(3);
 const hintSchema = z.discriminatedUnion("type", [
   z.object({
@@ -184,6 +223,13 @@ const mergeSchema = z.object({
   path: z.string().min(1).max(1024),
   base: z.string().length(40),
   content: z.string().max(2 * 1024 * 1024),
+});
+
+const MAX_TEXT = 2 * 1024 * 1024;
+const mergeTextsSchema = z.object({
+  ours: z.string().max(MAX_TEXT),
+  ancestor: z.string().max(MAX_TEXT),
+  theirs: z.string().max(MAX_TEXT),
 });
 
 const commitId = z.string().regex(/^[0-9a-f]{40}$/);
@@ -262,6 +308,15 @@ const toolMarksSchema = indexSchema.extend({
   subjects: z.array(z.string().min(1).max(200)).min(1).max(10),
 });
 
+/** What the tool adds to a branch, as it wrote it, with how its commits of code are known. */
+const toolAdditionsSchema = toolMarksSchema.extend({
+  author: branchMergeSchema.shape.author,
+  files: z
+    .array(toolFilesSchema.element.extend({ before: z.string().optional() }))
+    .min(1)
+    .max(5000),
+});
+
 /** What the tool writes today for a project, over the last commit of its code (K2). */
 const toolCodeSchema = z.object({
   branch: z.string().min(1).max(200),
@@ -299,6 +354,8 @@ const jobSchema = z.discriminatedUnion("kind", [
       .object({ savedAt: z.iso.datetime(), changes: z.array(changeSchema).min(1).max(1000) })
       .optional(),
   }),
+  // The tests of the branch, run as a CI would run them.
+  z.object({ kind: z.literal("tests"), branch: z.string().min(1).max(200) }),
   // The migrations drizzle-kit writes, committed on the branch by the author given.
   z.object({
     kind: z.literal("migrations"),
@@ -324,6 +381,14 @@ const jobSchema = z.discriminatedUnion("kind", [
         migrations: z.array(z.string().min(1).max(255)).min(1).max(1000),
       })
       .optional(),
+    // Corrects the columns Dev would refuse, one fix each (ADR 0087), in a commit of its own.
+    fix: z
+      .object({
+        message: z.string().trim().min(1).max(10_000),
+        fixes: z.array(fixSchema).max(500),
+        undoAll: z.boolean().optional(),
+      })
+      .optional(),
   }),
   // pnpm-lock.yaml written again from the manifests of the branch, committed by the author given.
   z.object({
@@ -339,7 +404,7 @@ const jobSchema = z.discriminatedUnion("kind", [
 ]);
 const jobsQuery = z.object({
   branch: z.string().min(1).max(200).optional(),
-  kind: z.enum(["checks", "dev", "migrations", "lockfile"]).optional(),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]).optional(),
 });
 
 const devSchema = z.object({
@@ -357,6 +422,10 @@ const devSchema = z.object({
       }),
     )
     .max(12),
+  // What a person gave Dev (ADR 0084): those the tool sets win over them.
+  variables: z
+    .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,199}$/), z.string().max(8192))
+    .default({}),
 });
 
 const tokenSchema = z.object({ token: z.string().min(1).max(4096).optional() });
@@ -398,6 +467,16 @@ export class WorkspacesController {
     @Body({ schema: branchSchema }) body: z.output<typeof branchSchema>,
   ) {
     return this.workspaces.createBranch(projectId, body);
+  }
+
+  /** Brings a history kept by a fetch (a rewritten remote) back as a branch. */
+  @Post("rewritten/recover")
+  @HttpCode(201)
+  recoverRewritten(
+    @Param("projectId") projectId: string,
+    @Body({ schema: recoverSchema }) body: z.output<typeof recoverSchema>,
+  ) {
+    return this.workspaces.recoverRewritten(projectId, body);
   }
 
   /** The commits a branch has and no other does: what its deletion would lose. */
@@ -457,6 +536,15 @@ export class WorkspacesController {
     @Query({ schema: versionSourceSchema }) query: z.output<typeof versionSourceSchema>,
   ) {
     return this.workspaces.versionSource(projectId, query.branch, query.slug, query.version);
+  }
+
+  /** When the commits given were made, by full sha; those the repository lacks left out. */
+  @Get("commit-dates")
+  readCommitDates(
+    @Param("projectId") projectId: string,
+    @Query({ schema: commitDatesSchema }) query: z.output<typeof commitDatesSchema>,
+  ) {
+    return this.workspaces.commitDates(projectId, query.shas);
   }
 
   @Get("file")
@@ -524,6 +612,16 @@ export class WorkspacesController {
     return this.workspaces.merge(projectId, body);
   }
 
+  /** Two texts typed over the same one, merged as git does, conflicts marked (ADR 0034). */
+  @Post("merges/texts")
+  @HttpCode(200)
+  mergeTexts(
+    @Param("projectId") projectId: string,
+    @Body({ schema: mergeTextsSchema }) body: z.output<typeof mergeTextsSchema>,
+  ) {
+    return this.workspaces.mergeTexts(projectId, body);
+  }
+
   /**
    * What merging a branch into another would do, and the commits, files and migrations it would
    * bring: what a merge request shows before it merges (ADR 0029), and after, at its commits.
@@ -543,6 +641,15 @@ export class WorkspacesController {
     @Query({ schema: indexSchema }) query: z.output<typeof indexSchema>,
   ) {
     return this.workspaces.blockingMigrations(projectId, query.branch);
+  }
+
+  /** What Dev would refuse of the migrations it has not applied: tried on its rows, undone. */
+  @Get("migrations/trial")
+  tryMigrations(
+    @Param("projectId") projectId: string,
+    @Query({ schema: indexSchema }) query: z.output<typeof indexSchema>,
+  ) {
+    return this.workspaces.tryPendingMigrations(projectId, query.branch);
   }
 
   /** Whether the migrations apply once merged: replayed on an empty database. */
@@ -590,6 +697,16 @@ export class WorkspacesController {
     @Body({ schema: toolMarksSchema }) body: z.output<typeof toolMarksSchema>,
   ) {
     return this.workspaces.toolCode(projectId, body);
+  }
+
+  /** What the tool adds to a branch, kept for the next update of its code. */
+  @Post("tool-code/additions")
+  @HttpCode(204)
+  async recordToolAdditions(
+    @Param("projectId") projectId: string,
+    @Body({ schema: toolAdditionsSchema }) body: z.output<typeof toolAdditionsSchema>,
+  ) {
+    await this.workspaces.recordToolAdditions(projectId, body);
   }
 
   /** What bringing it up to date would change, and what would conflict: no branch moves. */
@@ -644,6 +761,8 @@ export class WorkspacesController {
     switch (body.kind) {
       case "checks":
         return this.workspaces.startChecks(projectId, body);
+      case "tests":
+        return this.workspaces.startTests(projectId, body);
       case "migrations":
         return this.workspaces.startMigrations(projectId, body);
       case "lockfile":
@@ -699,11 +818,36 @@ export class WorkspacesController {
     return this.workspaces.fetch(projectId, body.token);
   }
 
+  /** Answers 204 when the remote answers with the token, a remote failure otherwise. */
+  @Post("remote/check")
+  @HttpCode(204)
+  async checkRemote(
+    @Param("projectId") projectId: string,
+    @Body({ schema: tokenSchema }) body: z.output<typeof tokenSchema>,
+  ) {
+    await this.workspaces.checkRemote(projectId, body.token);
+  }
+
+  /** The commits the remote has that the project does not, by branch; nothing is moved. */
+  @Post("remote/ahead")
+  @HttpCode(200)
+  remoteAhead(
+    @Param("projectId") projectId: string,
+    @Body({ schema: tokenSchema }) body: z.output<typeof tokenSchema>,
+  ) {
+    return this.workspaces.remoteAhead(projectId, body.token);
+  }
+
   @Put("remote")
   linkRemote(
     @Param("projectId") projectId: string,
-    @Body({ schema: remoteSchema }) body: z.output<typeof remoteSchema>,
+    @Body({ schema: linkSchema }) body: z.output<typeof linkSchema>,
   ) {
     return this.workspaces.linkRemote(projectId, body);
+  }
+
+  @Delete("remote")
+  unlinkRemote(@Param("projectId") projectId: string) {
+    return this.workspaces.unlinkRemote(projectId);
   }
 }

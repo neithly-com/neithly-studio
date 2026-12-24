@@ -1,0 +1,57 @@
+name: Install the browsers
+description: The browsers of Playwright and the system libraries they need, past a slow apt mirror.
+inputs:
+  workspace:
+    description: The workspace whose Playwright runs, as @repo/web.
+    required: true
+  cli:
+    description: The path of the command line of that Playwright, from the root.
+    required: true
+  browsers:
+    description: The browsers to install, separated by spaces.
+    required: true
+  first-try:
+    description: How long the mirror of the runner has before the public one takes over.
+    default: 5m
+
+runs:
+  using: composite
+  steps:
+    # The runner lists Microsoft's apt repository, which answered 403 to apt-get update from
+    # 21 Dec 2026 and so failed the install before any test. No dependency of a browser comes
+    # from it: drop it. Remove this step once that repository answers again.
+    - name: Drop the Microsoft apt source
+      shell: bash
+      run: |
+        { grep -rslZ packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d || true; } |
+          xargs -0r sudo rm -f
+
+    # Some runners get the packages from Azure's Ubuntu mirror at 90 kB/s: 25 minutes for 140 MB,
+    # past the limit of the job (22 Dec 2026), while others take seconds. apt changes mirror on an
+    # error only, never on slowness, so this does. What was downloaded is kept.
+    # timeout runs under sudo, to stop apt-get and its downloads, which are root's.
+    - name: Install the system libraries of the browsers
+      shell: bash
+      env:
+        CLI: ${{ inputs.cli }}
+        BROWSERS: ${{ inputs.browsers }}
+        FIRST_TRY: ${{ inputs.first-try }}
+      run: |
+        read -ra browsers <<< "$BROWSERS"
+        install() { sudo timeout "$1" "$(command -v node)" "$CLI" install-deps "${browsers[@]}"; }
+        install "$FIRST_TRY" && exit 0
+        echo "::warning::The libraries did not install from the mirror of the runner: archive.ubuntu.com instead."
+        { grep -rslZ azure.archive.ubuntu.com /etc/apt || true; } |
+          xargs -0r sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g'
+        sudo dpkg --configure -a
+        install 15m
+
+    # From Playwright's own servers, or from the cache of the job.
+    - name: Install the browsers
+      shell: bash
+      env:
+        WORKSPACE: ${{ inputs.workspace }}
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        read -ra browsers <<< "$BROWSERS"
+        pnpm --filter "$WORKSPACE" exec playwright install "${browsers[@]}"

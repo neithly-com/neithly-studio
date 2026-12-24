@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import {
   getListProjectsQueryKey,
   getReadApplicationsQueryKey,
+  useListAppKinds,
   useReadApplications,
 } from "#src/api/generated/api";
 import type { Environment, ProjectApplicationsItem } from "#src/api/generated/api.schemas";
@@ -48,4 +49,24 @@ export function awaitsTheTool(
 ) {
   if (!environment?.deployedByTool) return undefined;
   return i18n.t(`common:application.byTool.${type}`, { environment: environment.name });
+}
+
+/**
+ * The kinds of application the tool knows, built in and from its extensions (ADR 0032): read once,
+ * they change only as the tool restarts.
+ */
+export const useAppKinds = () => useListAppKinds({ query: { staleTime: Infinity, retry: false } });
+
+/**
+ * The name of the framework of each application of a project, as its code says it (« NestJS »,
+ * « FastAPI », « Vite »): undefined until a read found its folder, or for a kind the tool does not
+ * know (an extension removed).
+ */
+export function useFrameworkOf(projectId: string) {
+  const read = useApplicationsRead(projectId).data;
+  const kinds = useAppKinds().data?.kinds;
+  return (applicationId: string) => {
+    const kind = read?.kinds[applicationId];
+    return kinds?.find((candidate) => candidate.id === kind)?.label;
+  };
 }

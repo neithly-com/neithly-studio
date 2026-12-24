@@ -8,14 +8,14 @@ import {
   getReadEnvironmentPlanMockHandler,
 } from "#src/api/generated/api.msw";
 import type { AdminMeta, Project } from "#src/api/generated/api.schemas";
+import type { DesktopLocalStatus } from "#src/lib/desktop";
+import { keepLocalKey } from "#src/lib/local/key";
 import { forgetLocal, forgetLocalHealth, localAnswer } from "#src/lib/local/relay";
 import { createQueryClient } from "#src/query-client";
 import {
   engine,
   health,
-  linkedRepository,
   LOCAL,
-  localRepository,
   MAIN_API,
   meta,
   ORDER,
@@ -39,7 +39,14 @@ const boutique: Project = {
       ? {
           ...environment,
           readByBrowser: true,
-          deployments: [{ applicationId: MAIN_API, url: "http://localhost:3000", keySetAt: null }],
+          deployments: [
+            {
+              applicationId: MAIN_API,
+              url: "http://localhost:3000",
+              connected: true,
+              keySetAt: null,
+            },
+          ],
         }
       : environment,
   ),
@@ -69,7 +76,7 @@ const withSite: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            { applicationId: SITE, url: PAGE, keySetAt: null },
+            { applicationId: SITE, url: PAGE, connected: true, keySetAt: null },
           ],
         }
       : environment,
@@ -116,7 +123,41 @@ const worker = mockApi(
 
 const page = "/projects/boutique/environments/local";
 
+const stub = (window as { desktop?: unknown }).desktop;
+
+/** The door of the desktop application, whose Local starts, when asked, with the key of the clone. */
+function desktop() {
+  const listeners = new Set<(id: string, status: DesktopLocalStatus) => void>();
+  const running: DesktopLocalStatus = {
+    state: "running",
+    folder: "/home/me/boutique",
+    key: KEY,
+    log: [],
+    problem: null,
+  };
+  const calls: string[] = [];
+  (window as { desktop?: unknown }).desktop = {
+    local: {
+      folder: async () => running.folder,
+      choose: async () => running.folder,
+      status: async () => undefined,
+      start: async (id: string) => {
+        calls.push("start");
+        for (const listener of listeners) listener(id, running);
+        return running;
+      },
+      stop: async () => undefined,
+      onStatus: (listener: (id: string, status: DesktopLocalStatus) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    },
+  };
+  return calls;
+}
+
 beforeEach(() => {
+  (window as { desktop?: unknown }).desktop = stub;
   toTool = [];
   toLocal = [];
   localStorage.clear();
@@ -124,81 +165,141 @@ beforeEach(() => {
 });
 
 describe("Local, read by this browser", () => {
-  it("links the project on this machine with its key, kept in this browser only", async () => {
+  it("shows its pages, until it is started, as the setup alone, which asks nothing of Local", async () => {
+    const screen = await renderApp(`${page}/runs`);
+    await expect
+      .element(screen.getByRole("heading", { name: "Démarrez votre projet local" }))
+      .toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 }).query()).toBeNull();
+    // The page says no error of its own (the sidebar keeps the state of each application).
+    expect(
+      screen
+        .getByRole("main")
+        .getByText(/Clé refusée/)
+        .query(),
+    ).toBeNull();
+    expect(toLocal).toEqual([]);
+    expect(toTool).toEqual([]);
+
+    await screen.getByRole("link", { name: "Le démarrer depuis le tableau de bord" }).click();
+    const calls = desktop();
+    const card = screen.getByRole("region", { name: "Démarrer votre projet local" });
+    await card.getByRole("button", { name: "Démarrer Local" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
+      .toBeVisible();
+    expect(calls).toEqual(["start"]);
+  });
+
+  // Its settings hold no key: the desktop application gives it, on the dashboard.
+  it("leads a refused key to the dashboard, where Local is linked, not to the settings", async () => {
+    desktop();
+    keepLocalKey(PROJECT, LOCAL, "an-old-key-the-clone-no-longer-has-xxxx");
+    const screen = await renderApp(`${page}/workflows`);
+
+    await expect.element(screen.getByText("La clé d'administration est refusée.")).toBeVisible();
+    const card = screen.getByRole("alert");
+    await expect.element(card.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    await expect.element(card.getByRole("link")).toHaveAttribute("href", page);
+  });
+
+  it("shows how to start Local, centred, with no key to paste", async () => {
     const screen = await renderApp(page);
-    const card = screen.getByRole("region", { name: "Relier votre projet local" });
-    await expect.element(card.getByText("API principale sur le port 3000.")).toBeVisible();
+    const card = screen.getByRole("region", { name: "Démarrer votre projet local" });
+    await expect
+      .element(
+        card.getByRole("img", {
+          name: "Votre machine, reliée à ce navigateur par sa clé d'administration locale",
+        }),
+      )
+      .toBeVisible();
+    await expect.element(card.getByRole("button", { name: "Démarrer Local" })).toBeVisible();
+    expect(card.getByRole("textbox").query()).toBeNull();
+    expect(card.getByRole("listitem").query()).toBeNull();
+    // Until it is started, the page is the card alone: no heading, the card in its middle.
+    expect(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }).query()).toBeNull();
+    const box = card.element().getBoundingClientRect();
+    const main = document.querySelector("main")!.getBoundingClientRect();
+    expect(Math.abs(box.left + box.width / 2 - (main.left + main.width / 2))).toBeLessThan(2);
+  });
 
-    const field = card.getByLabelText("3. Collez la clé d'administration locale");
-    await field.fill("trop courte");
-    await card.getByRole("button", { name: "Relier" }).click();
-    await expect.element(card.getByText(/32 caractères au moins/)).toBeVisible();
-
-    await field.fill(KEY);
-    await card.getByRole("button", { name: "Relier" }).click();
+  it("links the project when the application starts it, the key kept in this browser only", async () => {
+    const calls = desktop();
+    const screen = await renderApp(page);
+    const card = screen.getByRole("region", { name: "Démarrer votre projet local" });
+    await card.getByRole("button", { name: "Démarrer Local" }).click();
     await expect
       .element(screen.getByText(/Sur votre machine · lu par ce navigateur sur/))
       .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
+      .toBeVisible();
     await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
 
-    expect(localStorage.getItem(`nocode.local-key.${PROJECT}.${LOCAL}`)).toBe(KEY);
+    expect(calls).toEqual(["start"]);
+    expect(localStorage.getItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`)).toBe(KEY);
     expect(toLocal.map((call) => call.path)).toContain("/admin/v1/meta");
     expect(toLocal.every((call) => call.authorization === `Bearer ${KEY}`)).toBe(true);
     // Neither its data nor its key went through the tool.
     expect(toTool).toEqual([]);
   });
 
-  // First pass of the staging test of 2026-12-13: a project with no remote was asked to run
-  // `pnpm dev` on this machine, where its code cannot be: it lives on the execution server only.
-  it("says to link a remote and clone it first when the project has none", async () => {
-    worker.use(
-      http.get("*/projects/:projectId/repository", () => HttpResponse.json(localRepository)),
-    );
+  it("says nothing of an address when the project has no application to read", async () => {
+    const empty: Project = {
+      ...boutique,
+      environments: boutique.environments.map((environment) =>
+        environment.id === LOCAL ? { ...environment, deployments: [] } : environment,
+      ),
+    };
+    worker.use(getListProjectsMockHandler({ projects: [empty] }));
+    desktop();
     const screen = await renderApp(page);
-    const card = screen.getByRole("region", { name: "Relier votre projet local" });
-
-    await expect
-      .element(card.getByText("1. Mettez le projet sur votre machine, puis lancez-le"))
-      .toBeVisible();
-    await expect
-      .element(card.getByText(/Son code n'est que sur le serveur d'exécution/))
-      .toBeVisible();
-    await expect
-      .element(card.getByRole("link", { name: "Relier un dépôt distant" }))
-      .toHaveAttribute("href", "/projects/boutique/settings?tab=repository");
-    await expect
-      .element(card.getByText(/^pnpm install\s+pnpm bootstrap\s+pnpm dev$/))
-      .toBeVisible();
-    // Or its code at once, as it is committed: Local has no branch here, the main one is taken
-    // (owner's yes of 2026-12-14).
-    const download = card.getByRole("link", { name: "Télécharger le code de main (.zip)" });
-    await expect
-      .element(download)
-      .toHaveAttribute("href", `/api/projects/${PROJECT}/repository/archive?branch=main`);
-    await expect.element(download).toHaveAttribute("download");
-    await expect.element(card.getByText(/sans les changements pas encore commités/)).toBeVisible();
-    // The other steps keep their place.
-    await expect
-      .element(card.getByLabelText("3. Collez la clé d'administration locale"))
-      .toBeVisible();
+    const card = screen.getByRole("region", { name: "Démarrer votre projet local" });
+    await card.getByRole("button", { name: "Démarrer Local" }).click();
+    await expect.element(screen.getByRole("region", { name: "Votre projet local" })).toBeVisible();
+    // No empty "read at …", no "nothing responds at …" with a blank where the address goes.
+    expect(screen.getByText(/lu par ce navigateur sur/).query()).toBeNull();
+    expect(screen.getByText(/Rien ne répond sur/).query()).toBeNull();
   });
 
-  it("asks only to run the project when it has a remote", async () => {
-    worker.use(
-      http.get("*/projects/:projectId/repository", () => HttpResponse.json(linkedRepository)),
-    );
+  it("says why Local did not start, and what it wrote", async () => {
+    const failed: DesktopLocalStatus = {
+      state: "failed",
+      folder: "/home/me/boutique",
+      key: null,
+      log: ["$ pnpm infra:up", "Cannot connect to the Docker daemon"],
+      problem: "docker",
+    };
+    (window as { desktop?: unknown }).desktop = {
+      local: { ...(stub as { local: object }).local, status: async () => failed },
+    };
     const screen = await renderApp(page);
-    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+    await expect.element(screen.getByText(/Docker ne répond pas/)).toBeVisible();
+    await expect.element(screen.getByText("/home/me/boutique")).toBeVisible();
+    await screen.getByText("Ce qu'il a écrit").click();
+    await expect.element(screen.getByText(/Cannot connect to the Docker daemon/)).toBeVisible();
+  });
 
-    await expect.element(card.getByText("1. Lancez votre projet sur votre machine")).toBeVisible();
-    await expect.element(card.getByText("pnpm dev", { exact: true })).toBeVisible();
-    expect(card.getByRole("link", { name: "Relier un dépôt distant" }).query()).toBeNull();
-    expect(card.getByRole("link", { name: /^Télécharger le code/ }).query()).toBeNull();
+  it("leaves Local to the desktop application: in a browser it is a link to it, and reads nothing", async () => {
+    delete (window as { desktop?: unknown }).desktop;
+    // A key an earlier version kept in this browser links nothing.
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("heading", { name: "Local tourne dans l'app de bureau" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Obtenir l'app de bureau" }))
+      .toHaveAttribute("href", expect.stringContaining("/releases"));
+    expect(screen.getByRole("button", { name: "Démarrer Local" }).query()).toBeNull();
+    expect(toLocal).toEqual([]);
+    expect(toTool).toEqual([]);
   });
 
   it("reads Local as up as soon as its key is linked, never with what it read without it", async () => {
+    desktop();
     const screen = await renderApp(page);
-    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+    const card = screen.getByRole("region", { name: "Démarrer votre projet local" });
     await expect.element(card).toBeVisible();
     // Read without its key: refused, as the health of the page was, and shared a few seconds.
     const before = await localAnswer(`/projects/${PROJECT}/environments/${LOCAL}/health`, {});
@@ -213,8 +314,7 @@ describe("Local, read by this browser", () => {
     observer.observe(main, { childList: true, subtree: true, characterData: true });
     onTestFinished(() => observer.disconnect());
 
-    await card.getByLabelText("3. Collez la clé d'administration locale").fill(KEY);
-    await card.getByRole("button", { name: "Relier" }).click();
+    await card.getByRole("button", { name: "Démarrer Local" }).click();
 
     const applications = screen.getByRole("region", { name: "Applications" });
     await expect.element(applications.getByText("Répond")).toBeVisible();
@@ -230,7 +330,7 @@ describe("Local, read by this browser", () => {
 
     // Another tab keeps the key: this one hears of it by the storage event, within the 5 s the
     // health read without it is shared.
-    const name = `nocode.local-key.${PROJECT}.${LOCAL}`;
+    const name = `neithly-studio.local-key.${PROJECT}.${LOCAL}`;
     localStorage.setItem(name, KEY);
     window.dispatchEvent(new StorageEvent("storage", { key: name, newValue: KEY }));
     const after = await (await localAnswer(health, {}))!.json();
@@ -247,7 +347,7 @@ describe("Local, read by this browser", () => {
         () => new HttpResponse("<!doctype html>", { headers: { "content-type": "text/html" } }),
       ),
     );
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     await renderApp(page);
     const health = `/projects/${PROJECT}/environments/${LOCAL}/health`;
     await expect.poll(() => localAnswer(health, {})).toBeDefined();
@@ -271,20 +371,9 @@ describe("Local, read by this browser", () => {
     expect(toTool).toEqual([]);
   });
 
-  it("forgets the key of this browser, and asks it again", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
-    const screen = await renderApp(page);
-    await screen.getByRole("button", { name: "Oublier la clé de ce navigateur" }).click();
-
-    await expect
-      .element(screen.getByRole("region", { name: "Relier votre projet local" }))
-      .toBeVisible();
-    expect(localStorage.getItem(`nocode.local-key.${PROJECT}.${LOCAL}`)).toBeNull();
-  });
-
   it("shows its last values, greyed, while nothing answers on this machine", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
-    localStorage.setItem(`nocode.local-health.${LOCAL}`, JSON.stringify(health));
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-health.${LOCAL}`, JSON.stringify(health));
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp(page);
 
@@ -310,7 +399,7 @@ describe("Local, read by this browser", () => {
     expect(refused.status).toBe(424);
     expect(await refused.json()).toMatchObject({ problem: "refused" });
 
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const answered = (await localAnswer(`/projects/${PROJECT}/environments/${LOCAL}/meta`, {}))!;
     expect(answered.status).toBe(200);
     expect(await answered.json()).toMatchObject({ revision: 4, app: { id: "api" } });
@@ -346,7 +435,7 @@ describe("Local, read by this browser", () => {
 
   it("reads the tables of Local and a page of their rows, the query checked before Local is asked", async () => {
     createQueryClient().setQueryData(getListProjectsQueryKey(), { projects: [boutique] });
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const asked: string[] = [];
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
@@ -384,7 +473,7 @@ describe("Local, read by this browser", () => {
 
   it("reads the statistics of Local, the window checked before Local is asked and its refusal relayed", async () => {
     createQueryClient().setQueryData(getListProjectsQueryKey(), { projects: [boutique] });
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const asked: string[] = [];
     const from = "2026-11-10T09:00:00.000Z";
     const runStats = {
@@ -435,7 +524,7 @@ describe("Local, read by this browser", () => {
 
   it("reads the measures and the log of an API of Local, the query checked before it is asked", async () => {
     createQueryClient().setQueryData(getListProjectsQueryKey(), { projects: [boutique] });
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const asked: string[] = [];
     const logs = {
       instance: { id: "instance-1" },
@@ -488,7 +577,7 @@ describe("Local, read by this browser", () => {
         },
       ],
     });
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const sent: unknown[] = [];
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
@@ -656,7 +745,7 @@ describe("Local, read by this browser", () => {
   /** Local in development, its test mode open unless `open` says otherwise; what it was asked. */
   function testableLocal({ open = true } = {}) {
     createQueryClient().setQueryData(getListProjectsQueryKey(), { projects: [boutique] });
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const sent: unknown[] = [];
     worker.use(
       http.get(`${ADMIN}/meta`, () =>
@@ -754,7 +843,7 @@ describe("Local, read by this browser", () => {
 
   it("sends the actions on a run of Local as the tool sends the others': each once, what it sends checked first", async () => {
     createQueryClient().setQueryData(getListProjectsQueryKey(), { projects: [boutique] });
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     let revision = 10;
     const sent: unknown[] = [];
     worker.use(

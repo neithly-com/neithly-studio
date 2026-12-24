@@ -1,4 +1,6 @@
 {
+  "readOnly": "Read only",
+  "readOnlyHint": "Your role, Reader, sees all of this project and changes nothing in it.",
   "productHome": "{{name}}, home page",
   "nav": {
     "label": "Navigation",
@@ -11,10 +13,13 @@
     "shortcutsWithKey": "Shortcuts ({{key}})",
     "shortcuts": "Shortcuts",
     "open": "Open navigation",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "newVersion": "New version",
+    "newVersionNamed": "New version {{version}} of the tool"
   },
   "place": {
     "switchProject": "Switch project",
+    "chooseProject": "Choose a project",
     "currentProject": "Current project",
     "allProjects": "All projects",
     "newProject": "New project",
@@ -34,7 +39,16 @@
     "upcomingHint": "Coming soon: its code is waiting for a commit or a merge",
     "failures_one": "{{state}} in {{environment}}, {{count, number}} failure in 24 h",
     "failures_other": "{{state}} in {{environment}}, {{count, number}} failures in 24 h",
-    "stateIn": "{{state}} in {{environment}}"
+    "stateIn": "{{state}} in {{environment}}",
+    "notConnectedIn": "Not connected to the tool in {{environment}}",
+    "notConnectedHint": "Not connected: it runs where the tool does not reach it, so it has no console.",
+    "facts": {
+      "kind": "Kind",
+      "address": "Address",
+      "branch": "Branch",
+      "noBranch": "none set",
+      "environment": "Environment"
+    }
   },
   "palette": {
     "actions": {
@@ -49,12 +63,11 @@
       "file": "File",
       "page": "Page",
       "project": "Project",
-      "overview": "Overview",
       "openRun": "Open this run here",
       "noEnvironment": "Open an environment first"
     },
     "placeholderWithRun": "Project, action, run ID…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Elements",
@@ -78,7 +91,7 @@
   "shortcuts": {
     "then": "then",
     "title": "Keyboard shortcuts",
-    "off": "Single-key shortcuts are turned off in <to>settings</to>.",
+    "off": "Single-key shortcuts are turned off in <to>preferences</to>.",
     "failed": "The shortcuts could not be loaded.",
     "groups": {
       "everywhere": "Everywhere",
@@ -92,9 +105,13 @@
       "home": "Go to the home page",
       "overview": "Go to the environment dashboard",
       "flux": "Go to the environment flow",
+      "monitoring": "Go to the monitoring",
+      "database": "Go to the database",
+      "events": "Go to the events of the environment",
       "workflows": "Go to the environment workflows",
       "runs": "Go to the environment runs",
-      "settings": "Go to settings",
+      "settings": "Go to preferences",
+      "account": "Go to the account",
       "next": "Next run in the list",
       "previous": "Previous run in the list",
       "open": "Open the selected run as a full page",
@@ -114,7 +131,8 @@
       "rename": "Rename the symbol",
       "cut": "Cut",
       "copyCode": "Copy",
-      "paste": "Paste"
+      "paste": "Paste",
+      "guideSearch": "Search the guide, on one of its pages"
     }
   },
   "keys": {
@@ -147,12 +165,101 @@
       "field": "Application name"
     }
   },
+  "confirmation": {
+    "lost": "What is lost",
+    "warning": "To check",
+    "kept": "What stays"
+  },
   "breadcrumb": "Breadcrumb",
   "help": {
     "title": "Help",
     "versions": {
-      "name": "Versions",
       "title": "How versions work"
+    },
+    "open": "Open the help of this page",
+    "home": "Home",
+    "contents": "Contents of the guide",
+    "onThisPage": "On this page",
+    "previous": "← Previous",
+    "next": "Next →",
+    "groups": {
+      "start": "Get started",
+      "build": "Build",
+      "run": "Run",
+      "more": "Go further",
+      "guideStart": "Get started",
+      "guideWorkflows": "Workflows",
+      "guideData": "Routes and data",
+      "guideProduction": "In production",
+      "guideExtend": "Extend"
+    },
+    "search": {
+      "button": "Search…",
+      "label": "Search the guide",
+      "placeholder": "Search the guide…",
+      "none": "No section of the guide holds these words.",
+      "top": "Top of the page",
+      "found_one": "{{count}} passage in {{pages}} page",
+      "found_other": "{{count}} passages in {{pages}} pages",
+      "found_one_one": "{{count}} passage in {{pages}} page",
+      "found_one_other": "{{count}} passages in {{pages}} page"
+    },
+    "parts": {
+      "label": "Parts of the guide",
+      "docs": "Documentation",
+      "guides": "Guides",
+      "reference": "Reference"
+    },
+    "image": {
+      "enlarge": "Enlarge the image: {{alt}}",
+      "close": "Close the image"
     }
+  },
+  "account": {
+    "unreadable": "The tool cannot say whether you are signed in.",
+    "name": "Name",
+    "email": "Email address",
+    "password": "Password",
+    "first": {
+      "title": "Create the first account",
+      "hint": "This tool has no account yet. This one will be its admin: then everyone signs in.",
+      "passwordHint": "{{min}} characters at least.",
+      "create": "Create the account"
+    },
+    "signIn": {
+      "title": "Sign in",
+      "hint": "Sign in to the tool with your account.",
+      "submit": "Sign in",
+      "wrong": "Wrong email address or password.",
+      "tooMany": "Too many failed attempts for this address: try again in 15 minutes.",
+      "passkey": "Sign in with a passkey",
+      "passkeyCancelled": "The passkey was not used.",
+      "passkeyUnknown": "No passkey of this tool answered. Sign in with your password.",
+      "passkeyFailed": "The passkey could not be used.",
+      "github": "Sign in with GitHub",
+      "forgot": "Forgot your password? Ask an admin for a reset link."
+    },
+    "signOutShort": "Sign out",
+    "signOutFailed": "Signing out failed: try again.",
+    "githubResults": {
+      "unknown": "No account is linked to this GitHub account. Sign in with your password, then link GitHub in your account.",
+      "refused": "GitHub sign-in did not complete. Try again, or sign in with your password.",
+      "disabled": "This account is disabled. Ask an admin."
+    }
+  },
+  "desktop": {
+    "download": "Download the desktop app",
+    "short": "Desktop app"
+  },
+  "disk": {
+    "server": "Server",
+    "lowRow": "The disk of the server is almost full: {{free}} GB left of {{total}} GB.",
+    "open": "Errors and warnings: the disk of the server is almost full",
+    "title": "Errors and warnings",
+    "close": "Close",
+    "scope": "Click to see how to fix the problem",
+    "fullTitle": "The disk of the server is full",
+    "fullText": "The tool can no longer save: what you type now may be lost. Free some space on the server.",
+    "how": "How to free space"
   }
 }

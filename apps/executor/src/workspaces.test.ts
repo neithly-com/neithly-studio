@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,18 +11,19 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { indexProject } from "@repo/element-index";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { CommandError, runCommand } from "#src/command";
 import { appEnv, ENV } from "#src/env";
 import { Isolation } from "#src/isolation";
-import { CLOSE } from "#src/language-server";
+import { CLOSE } from "#src/language-servers/language-server";
 import { InvalidRequest } from "#src/names";
 import { RemoteFailure } from "#src/repository";
+import { repositoryDir } from "#src/repository-home";
 import { alive } from "#src/test-processes";
-import { WorkspacesService } from "#src/workspaces.service";
+import { exePathScript, WorkspacesService } from "#src/workspaces.service";
 
 // The indexings of a branch, counted.
 vi.mock(import("@repo/element-index"), async (importOriginal) => {
@@ -158,6 +159,20 @@ describe("a workspace without a remote", () => {
     await api("get", `/v1/projects/${id}/workspace`).expect(404);
     const missing = await api("get", `/v1/projects/${randomUUID()}/workspace`).expect(404);
     expect(missing.body.code).toBe("no_workspace");
+  });
+
+  it("makes no workspace over a repository that was not moved, and keeps it", async () => {
+    const id = randomUUID();
+    const before = join(root, "workspaces", id, "repo.git");
+    await mkdir(before, { recursive: true });
+    await writeFile(join(before, "HEAD"), "nothing\n");
+
+    const response = await api("put", `/v1/projects/${id}/workspace`)
+      .send({ defaultBranch: "main" })
+      .expect(409);
+
+    expect(response.body.code).toBe("workspace_exists");
+    expect(await readFile(join(before, "HEAD"), "utf8")).toBe("nothing\n");
   });
 
   it("makes no user for a project without a workspace", async () => {
@@ -893,9 +908,11 @@ describe("a workspace with a remote", () => {
     await server.asked();
     await look();
     await server.answer("refused");
-    let over = false;
-    void settled.then(() => (over = true));
-    while (!over) await look();
+    // Read until the three actions settle. The flag lives in an object because
+    // no-unmodified-loop-condition cannot see the .then callback set a local.
+    const state = { over: false };
+    void settled.then(() => (state.over = true));
+    while (!state.over) await look();
     expect((await settled).map((result) => result.status)).toEqual(Array(3).fill("rejected"));
     await look();
     expect([...seen]).toEqual([`main ${start}`]);
@@ -914,7 +931,7 @@ describe("a workspace with a remote", () => {
     await new Promise<void>((resolve) => slow.listen(0, "127.0.0.1", resolve));
     try {
       const url = `http://127.0.0.1:${(slow.address() as AddressInfo).port}/shop.git`;
-      const repository = join(root, "workspaces", id, "repo.git");
+      const repository = repositoryDir(join(root, "workspaces"), id);
       await git(root, `--git-dir=${repository}`, "remote", "set-url", "origin", url);
       const service = app.get(WorkspacesService);
       const fetched = service.fetch(id, undefined).catch((error: unknown) => error);
@@ -1006,7 +1023,7 @@ describe("a workspace with a remote", () => {
 
   it("keeps its askpass script in a folder of its own, gone with the executor", async () => {
     // Where an older executor wrote it, a name anyone could take first: a folder there.
-    const old = join(tmpdir(), `nocode-askpass-${process.pid}.sh`);
+    const old = join(tmpdir(), `neithly-studio-askpass-${process.pid}.sh`);
     await rm(old, { recursive: true, force: true });
     await mkdir(old);
     try {
@@ -1095,6 +1112,33 @@ describe("the drafts of a branch", () => {
     expect(body.content).toContain(
       "<<<<<<< Your draft\nDeux\n=======\nTWO\n>>>>>>> The repository",
     );
+  });
+
+  it("merges two texts typed over the same one, marking the lines both changed (ADR 0034)", async () => {
+    const { id } = await started();
+    const ancestor = "one\ntwo\nthree\nfour\nfive\n";
+    const clean = await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({
+        ours: "ONE\ntwo\nthree\nfour\nfive\n",
+        ancestor,
+        theirs: "one\ntwo\nthree\nfour\nFIVE\n",
+      })
+      .expect(200);
+    expect(clean.body).toEqual({ content: "ONE\ntwo\nthree\nfour\nFIVE\n", conflicts: 0 });
+    const both = await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({
+        ours: "one\nDeux\nthree\nfour\nfive\n",
+        ancestor,
+        theirs: "one\nTWO\nthree\nfour\nfive\n",
+      })
+      .expect(200);
+    expect(both.body.conflicts).toBe(1);
+    expect(both.body.content).toContain(
+      "<<<<<<< Your draft\nDeux\n=======\nTWO\n>>>>>>> Saved by someone else",
+    );
+    await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({ ours: "a", ancestor: "b" })
+      .expect(400);
   });
 
   it("merges a new file the branch added too, and says a file the branch deleted", async () => {
@@ -1231,9 +1275,104 @@ describe("linking a remote", () => {
     expect(workspace.body.remote).toBeNull();
   });
 
+  it("says why the server turns down the first push of a link", async () => {
+    const { origin } = await remote("link-refused");
+    const hook = "#!/bin/sh\necho 'workflow files need their own right'\nexit 1\n";
+    await writeFile(join(origin, "hooks", "pre-receive"), hook, { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
+    expect(refused.body).toMatchObject({ reason: "refused" });
+    expect(refused.body.title).toContain("workflow files need their own right");
+    // The server's words alone, for the console to show as they are.
+    expect(refused.body.said).toBe("workflow files need their own right");
+  });
+
+  it("adds the commit asked with a link, and drops it if the push is refused", async () => {
+    const { origin } = await remote("link-commit");
+    const hook = join(origin, "hooks", "pre-receive");
+    await writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const body = {
+      url: origin,
+      commit: {
+        message: "ci: check the code of the project",
+        author: { name: "Tool", email: "tool@localhost" },
+        changes: [{ path: "ci.yml", content: "on: push" }],
+      },
+    };
+    const head = async () =>
+      (await api("get", `/v1/projects/${id}/workspace`).expect(200)).body.branches[0].head;
+    const before = await head();
+    await api("put", `/v1/projects/${id}/remote`).send(body).expect(502);
+    expect(await head()).toBe(before);
+    await rm(hook);
+    await api("put", `/v1/projects/${id}/remote`).send(body).expect(200);
+    const pushed = await git(root, `--git-dir=${origin}`, "show", "main:ci.yml");
+    expect(pushed).toContain("on: push");
+  });
+
+  it("pushes no branch of a link when the remote refuses one of them", async () => {
+    const { origin } = await remote("link-one-refused");
+    const hook =
+      '#!/bin/sh\ntest "$1" != refs/heads/main || { echo "main is closed" >&2; exit 1; }\n';
+    await writeFile(join(origin, "hooks", "update"), hook, { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    await api("post", `/v1/projects/${id}/branches`)
+      .send({ name: "dev", from: "main" })
+      .expect(201);
+    const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
+    expect(refused.body.title).toContain("hook declined");
+    expect(refused.body.title).toContain("main is closed");
+    expect(await git(root, `--git-dir=${origin}`, "for-each-ref")).toBe("");
+  });
+
+  it("unlinks the remote: the branches stay, and nothing changes there", async () => {
+    const { origin } = await remote("unlink", { "a.ts": "1" });
+    const id = await newWorkspace(origin);
+    const before = await git(root, `--git-dir=${origin}`, "show-ref");
+    const unlinked = await api("delete", `/v1/projects/${id}/remote`).expect(200);
+    expect(unlinked.body.branches.map((branch: { name: string }) => branch.name)).toEqual(["main"]);
+    await api("post", `/v1/projects/${id}/fetch`).send({}).expect(409);
+    expect(await git(root, `--git-dir=${origin}`, "show-ref")).toEqual(before);
+    // Asked again after an answer that was lost.
+    await api("delete", `/v1/projects/${id}/remote`).expect(200);
+  });
+
+  it("says when the commits it has were made, and leaves out the others", async () => {
+    const id = await newWorkspace();
+    const made = await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const sha = made.body.commit as string;
+    const { body } = await api(
+      "get",
+      `/v1/projects/${id}/commit-dates?shas=${sha.slice(0, 7)},${"f".repeat(40)}`,
+    ).expect(200);
+    expect(Object.keys(body.dates)).toEqual([sha]);
+    expect(Date.parse(body.dates[sha])).toBeGreaterThan(Date.now() - 60_000);
+    await api("get", `/v1/projects/${id}/commit-dates?shas=not-a-sha`).expect(400);
+  });
+
   it("has nothing to fetch without a remote", async () => {
     const id = await newWorkspace();
     await api("post", `/v1/projects/${id}/fetch`).send({}).expect(409);
+  });
+
+  it("says whether the remote answers, and keeps nothing of it", async () => {
+    const { origin } = await remote("check", { "a.ts": "1" });
+    const id = await newWorkspace(origin);
+    await git(root, `--git-dir=${origin}`, "branch", "other", "main");
+    await api("post", `/v1/projects/${id}/remote/check`).send({}).expect(204);
+    const workspace = await api("get", `/v1/projects/${id}/workspace`).expect(200);
+    expect(workspace.body.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "main",
+    ]);
+    await rename(origin, `${origin}.gone`);
+    const gone = await api("post", `/v1/projects/${id}/remote/check`).send({}).expect(502);
+    expect(gone.body.reason).toBe("unreachable");
+    const none = await newWorkspace();
+    await api("post", `/v1/projects/${none}/remote/check`).send({}).expect(409);
   });
 });
 
@@ -1289,6 +1428,7 @@ describe("the checks of a branch", () => {
       // The pnpm that runs these tests: an executable of its own, on Windows too.
       PNPM: process.env.npm_execpath ?? "pnpm",
       CHECK_ARGS: "run check",
+      TEST_ARGS: "run test",
     });
   });
 
@@ -1317,6 +1457,300 @@ describe("the checks of a branch", () => {
     expect(existsSync(join(work, "check.mjs"))).toBe(true);
     expect(existsSync(join(work, "node_modules"))).toBe(true);
   }, 120_000);
+
+  it("fails the checks of a project whose CI would fail on its format, and still runs the others", async () => {
+    // The project's own CI runs `format:check` first: "Checks passed" must not hide it (G15).
+    const { id } = await project({
+      ...PROJECT,
+      "package.json": JSON.stringify({
+        name: "essai",
+        private: true,
+        scripts: {
+          check: "node check.mjs",
+          "format:check":
+            "node -e \"console.error('Format issues found in: flow.ts');process.exit(1)\"",
+        },
+      }),
+    });
+    const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+      .send({ kind: "checks", branch: "main" })
+      .expect(202);
+    const job = await ended(id, started.id);
+    expect(job.status).toBe("failed");
+    const step = job.steps.find((one: { name: string }) => one.name === "checks");
+    expect(step.status).toBe("failed");
+    // The format says which file, and the other checks ran all the same.
+    expect(step.output).toContain("flow.ts");
+    expect(step.output).toContain("Tout va bien");
+  }, 120_000);
+
+  describe("for the editor", () => {
+    const ask = (id: string, install?: "auto" | "retry") =>
+      checks
+        .get(WorkspacesService)
+        .startLanguageServer(id, "main", undefined, "typescript", install)
+        .then(
+          () => undefined,
+          (error: unknown) => error as { code: number; reason: string },
+        );
+    const installs = async (id: string) =>
+      (await call("get", `/v1/projects/${id}/jobs?kind=install`).expect(200)).body.jobs as {
+        id: string;
+        status: string;
+        steps: { name: string; status: string }[];
+      }[];
+
+    /** Waits for the latest install of a project: a test must not end under a job that runs. */
+    const settle = async (id: string) => {
+      const [latest] = await installs(id);
+      if (latest) await ended(id, latest.id);
+    };
+
+    it("installs a branch that has no dependencies when the editor asks, and only once", async () => {
+      const { id } = await project();
+      // A reader, or an editor that does not ask: nothing is installed.
+      expect(await ask(id)).toMatchObject({ code: CLOSE.notInstalled });
+      expect(await installs(id)).toHaveLength(0);
+
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing, reason: "installing" });
+      // The editor connects again while it runs: the same job, not another.
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      const [job] = await installs(id);
+      expect(await installs(id)).toHaveLength(1);
+      const ran = await ended(id, job!.id);
+      expect(ran.status).toBe("passed");
+      expect(ran.steps.map((step: { name: string }) => step.name)).toEqual(["checkout", "install"]);
+      expect(existsSync(join(root, "checks", id, "work", "main", "node_modules"))).toBe(true);
+
+      // Installed, and the project has no TypeScript: another install would change nothing.
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.notInstalled });
+      expect(await installs(id)).toHaveLength(1);
+    }, 120_000);
+
+    it("installs again when a manifest changed since the last install, even where TypeScript is there", async () => {
+      const { id, head } = await project();
+      const service = checks.get(WorkspacesService);
+      onTestFinished(() => void vi.restoreAllMocks());
+      // TypeScript starts from the root of the branch: the stub stands for it, and refuses to run.
+      vi.spyOn(
+        service as unknown as { typescriptServer: () => Promise<unknown> },
+        "typescriptServer",
+      ).mockResolvedValue({
+        start: () => Promise.reject(new Error("stub")),
+      });
+      expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(0);
+
+      // Installed once, then a package asked of a manifest: the second install is the editor's.
+      await call("post", `/v1/projects/${id}/jobs`)
+        .send({ kind: "checks", branch: "main" })
+        .expect(202);
+      const [first] = (await call("get", `/v1/projects/${id}/jobs`).expect(200)).body.jobs as {
+        id: string;
+      }[];
+      await ended(id, first!.id);
+      expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(0);
+      const added = await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: head,
+          message: "Add a package",
+          author,
+          changes: [
+            { path: "packages/db/package.json", content: '{"name":"db","private":true}\n' },
+          ],
+        })
+        .expect(201);
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      await settle(id);
+      expect(await installs(id)).toHaveLength(1);
+      // Installed at the head: nothing more, however often it asks.
+      expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(1);
+
+      // A manifest changes again and the checks install, then fail: that install counts, the
+      // editor does not install a third time.
+      const before = (await installs(id)).map((job) => job.id);
+      await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: added.body.commit,
+          message: "Break the check",
+          author,
+          changes: [
+            { path: "packages/db/package.json", content: '{"name":"db","private":true,"x":1}\n' },
+            { path: "state.txt", content: "broken\n" },
+          ],
+        })
+        .expect(201);
+      const run = await call("post", `/v1/projects/${id}/jobs`)
+        .send({ kind: "checks", branch: "main" })
+        .expect(202);
+      expect((await ended(id, run.body.id)).status).toBe("failed");
+      const answer = await ask(id, "auto");
+      // Neither « installing » nor « not installed »: the branch is installed, TypeScript starts.
+      expect(answer).not.toMatchObject({ code: CLOSE.installing });
+      expect(answer).not.toMatchObject({ code: CLOSE.notInstalled });
+      expect((await installs(id)).map((job) => job.id)).toEqual(before);
+    }, 120_000);
+
+    it("does not install again a branch whose install failed, until the editor retries", async () => {
+      const { id } = await project({
+        "package.json": JSON.stringify({
+          name: "essai",
+          private: true,
+          dependencies: { missing: "file:./nowhere" },
+        }),
+      });
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      const [first] = await installs(id);
+      expect((await ended(id, first!.id)).status).toBe("failed");
+
+      // Asked again and again, by every tab: it says so, and starts nothing.
+      expect(await ask(id, "auto")).toMatchObject({
+        code: CLOSE.installFailed,
+        reason: "install_failed",
+      });
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installFailed });
+      expect(await installs(id)).toHaveLength(1);
+
+      // The person asks: one more try.
+      expect(await ask(id, "retry")).toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(2);
+      await settle(id);
+    }, 120_000);
+
+    it("does not start an install again when its checkout failed, until the editor retries", async () => {
+      const { id } = await project();
+      const service = checks.get(WorkspacesService);
+      // The checkout fails (the repository does not answer): the install step is skipped.
+      const checkout = vi
+        .spyOn(
+          service as unknown as { checkout: (...args: unknown[]) => Promise<unknown> },
+          "checkout",
+        )
+        .mockRejectedValue(new Error("the remote does not answer"));
+      try {
+        expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+        const [first] = await installs(id);
+        const ran = await ended(id, first!.id);
+        expect(ran.status).toBe("failed");
+        expect(ran.steps.map((step: { status: string }) => step.status)).toEqual([
+          "failed",
+          "skipped",
+        ]);
+        // Every connection says it failed, and none starts a job.
+        expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installFailed });
+        expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installFailed });
+        expect(await installs(id)).toHaveLength(1);
+        expect(await ask(id, "retry")).toMatchObject({ code: CLOSE.installing });
+        expect(await installs(id)).toHaveLength(2);
+        await settle(id);
+      } finally {
+        checkout.mockRestore();
+      }
+    }, 120_000);
+
+    it("leaves the dependencies of a project that has an editor open", async () => {
+      const { id } = await project();
+      await ask(id, "auto");
+      const [job] = await installs(id);
+      await ended(id, job!.id);
+      const service = checks.get(WorkspacesService);
+      const slots = (service as unknown as { languageServers: Map<string, Set<object>> })
+        .languageServers;
+      slots.set(id, new Set([{ server: undefined }]));
+      try {
+        const { removed } = await service.sweepInactive(Date.now() + 15 * 24 * 60 * 60_000);
+        expect(removed).not.toContain(`${id}/work/main`);
+        expect(existsSync(join(root, "checks", id, "work", "main", "node_modules"))).toBe(true);
+      } finally {
+        slots.delete(id);
+      }
+    }, 120_000);
+
+    it("does not install while a job of the branch runs, and installs a branch that is gone no more", async () => {
+      const { id } = await project();
+      const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+        .send({ kind: "checks", branch: "main" })
+        .expect(202);
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(0);
+      await ended(id, started.id);
+      expect(await ask(randomUUID(), "auto")).toMatchObject({ code: CLOSE.notFound });
+    }, 120_000);
+
+    it("removes the dependencies of the branches nobody used for two weeks, and keeps the others", async () => {
+      const used = await project();
+      const old = await project();
+      for (const { id } of [used, old]) {
+        await ask(id, "auto");
+        const [job] = await installs(id);
+        await ended(id, job!.id);
+      }
+      const folder = (id: string) => join(root, "checks", id, "work", "main");
+      // Fifteen days later for the one nobody opened: the other was used a day before.
+      const later = Date.now() + 15 * 24 * 60 * 60_000;
+      const day = new Date(later - 24 * 60 * 60_000);
+      await utimes(join(folder(used.id), "node_modules"), day, day);
+      const { removed } = await checks.get(WorkspacesService).sweepInactive(later);
+      expect(removed).toContain(`${old.id}/work/main`);
+      expect(removed).not.toContain(`${used.id}/work/main`);
+      expect(existsSync(folder(old.id))).toBe(false);
+      expect(existsSync(join(folder(used.id), "node_modules"))).toBe(true);
+
+      // Opened again: installed again, as the first time.
+      expect(await ask(old.id, "auto")).toMatchObject({ code: CLOSE.installing });
+      await settle(old.id);
+    }, 120_000);
+  });
+
+  it("runs the tests of a branch as a job of its own, and keeps what they wrote", async () => {
+    const files = {
+      ...PROJECT,
+      "package.json": JSON.stringify({
+        name: "essai",
+        private: true,
+        scripts: { check: "node check.mjs", test: "node test.mjs" },
+      }),
+      "test.mjs": 'console.log("2 tests passés");\n',
+    };
+    const { id, head } = await project(files);
+    const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+      .send({ kind: "tests", branch: "main" })
+      .expect(202);
+    expect(started).toMatchObject({ kind: "tests", branch: "main" });
+
+    const job = await ended(id, started.id);
+    expect(job).toMatchObject({ status: "passed", commit: head });
+    expect(job.steps.map((step: { name: string }) => step.name)).toEqual([
+      "checkout",
+      "install",
+      "tests",
+    ]);
+    expect(job.steps[2].output).toContain("2 tests passés");
+
+    // Told apart from the checks when listed.
+    const { body: listed } = await call("get", `/v1/projects/${id}/jobs?kind=tests`).expect(200);
+    expect(listed.jobs.map((item: { id: string }) => item.id)).toEqual([started.id]);
+
+    const failing = await project({
+      ...files,
+      "test.mjs": "console.error('1 test en échec');\nprocess.exit(1);\n",
+    });
+    const { body: second } = await call("post", `/v1/projects/${failing.id}/jobs`)
+      .send({ kind: "tests", branch: "main" })
+      .expect(202);
+    const failed = await ended(failing.id, second.id);
+    expect(failed.status).toBe("failed");
+    expect(failed.steps[2]).toMatchObject({ status: "failed", exitCode: 1 });
+    expect(failed.steps[2].output).toContain("1 test en échec");
+
+    await call("post", `/v1/projects/${id}/jobs`)
+      .send({ kind: "tests", branch: "nope" })
+      .expect(404);
+  }, 180_000);
 
   it("says why the checks failed", async () => {
     const { id } = await project({ ...PROJECT, "state.txt": "cassé\n" });
@@ -1720,4 +2154,44 @@ describe("the end of the executor", () => {
       "Stopped: The command was asked to stop",
     );
   }, 120_000);
+});
+
+// The program that finds the binary of the project's TypeScript (« TypeScript is not responding »
+// on a branch installed with 7.1, whose getExePath takes the Node modules it needs).
+describe("the binary of the project's TypeScript", () => {
+  const run = async (lib: string) => {
+    const { execFile } = await import("node:child_process");
+    const { pathToFileURL } = await import("node:url");
+    return new Promise<string>((resolve, reject) => {
+      execFile(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          exePathScript(pathToFileURL(join(lib, "getExePath.js")).href),
+        ],
+        (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
+      );
+    });
+  };
+  const fake = async (source: string) => {
+    const lib = join(root, `exe-${randomUUID()}`, "lib");
+    await mkdir(lib, { recursive: true });
+    await writeFile(join(lib, "getExePath.js"), source);
+    return lib;
+  };
+
+  it("is found by a getExePath that takes no argument (TypeScript 7.0)", async () => {
+    const lib = await fake('export default function getExePath() { return "/bin/tsc-7.0"; }\n');
+    await expect(run(lib)).resolves.toBe("/bin/tsc-7.0");
+  });
+
+  it("is found by a getExePath that takes the Node modules it needs (TypeScript 7.1)", async () => {
+    const lib = await fake(
+      "export default function getExePath({ fs, module, path, url }) {\n" +
+        '  return [typeof fs.existsSync, typeof module.createRequire, typeof path.join, typeof url.fileURLToPath].join(",");\n' +
+        "}\n",
+    );
+    await expect(run(lib)).resolves.toBe("function,function,function,function");
+  });
 });

@@ -3,15 +3,17 @@ import { useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
-import { type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
+import { titleOf } from "#src/components/runs/run-columns";
+import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
 import { RunStatusIcon, statusClass } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
-import type { Change } from "#src/lib/changes";
-import { runElement } from "#src/lib/focus";
+import { CutText } from "#src/components/ui/cut-text";
+import type { Change } from "#src/lib/editor/changes";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
-import { keepFocus } from "#src/lib/row-focus";
-import { runStatus } from "#src/lib/runs";
+import { runStatus } from "#src/lib/runs/runs";
+import { runElement } from "#src/lib/ui/focus";
+import { keepFocus } from "#src/lib/ui/row-focus";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -46,6 +48,7 @@ export function RunCards({
   stale,
   menu,
   ids,
+  names,
 }: {
   runs: AdminRunsRunsItem[];
   selected: string | undefined;
@@ -53,6 +56,8 @@ export function RunCards({
   stale: boolean;
   menu: RowMenuHandle;
   ids: EnvironmentPlace;
+  /** The name of each workflow, by its slug. */
+  names: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation(["runs", "common"]);
   useRevealed(selected);
@@ -69,7 +74,7 @@ export function RunCards({
       {runs.map((run) => {
         const asleep = (run.status === "sleeping" || run.status === "waiting") && run.wakeAt;
         return (
-          <li key={run.id} ref={keepFocus} className="relative">
+          <li key={run.id} ref={keepFocus} className="relative" onContextMenu={openRowMenu}>
             <Link
               {...runLink({ ...ids, runId: run.id })}
               data-run={run.id}
@@ -86,12 +91,13 @@ export function RunCards({
             >
               <span className="flex items-center gap-2">
                 <RunStatusIcon status={run.status} />
-                <span
-                  title={run.workflow}
-                  className="min-w-0 truncate font-mono text-[0.8rem] font-medium"
+                {/* Its name and its slug whole in its tooltip, which a narrow card cuts. */}
+                <CutText
+                  title={titleOf(run.workflow, names)}
+                  className="min-w-0 truncate text-[0.8rem] font-medium"
                 >
-                  {run.workflow}
-                </span>
+                  {names.get(run.workflow) ?? run.workflow}
+                </CutText>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   v{run.version}
                 </span>

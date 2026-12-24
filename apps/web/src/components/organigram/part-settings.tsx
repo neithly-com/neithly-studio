@@ -1,14 +1,18 @@
 import type { Edit, OutlineNode } from "@repo/element-index";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
+import { useReadAfterEdit } from "#src/components/organigram/use-read-after-edit";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { cn } from "#src/lib/utils";
 
@@ -87,7 +91,9 @@ interface Write<T> {
  * How a field of the drawer writes what is typed in it: once at a time, not twice the same, nor
  * what the code already says. A value given while a write is on its way is written after it, the
  * last one only. When the code says something new, `onSync` puts the drafts back to it, and the
- * error goes; `putBack` does the same on Échap.
+ * error goes; `putBack` does the same on Échap. The code is read again a moment after a write ends,
+ * the field writable meanwhile: `onSync` is given `typedSince`, which says whether a draft was typed
+ * in that moment and is to be kept.
  */
 export function useCommit<T>({
   current,
@@ -100,7 +106,8 @@ export function useCommit<T>({
   disabled: boolean;
   onCommit: (next: T) => Promise<string | undefined>;
   /** Puts the drafts back to what the code says. */
-  onSync: () => void;
+  /** `reading`: the code was read again, not given up by the person (Échap). */
+  onSync: (reading: boolean, typedSince: (draft: string | undefined) => boolean) => void;
 }) {
   const [shown, setShown] = useState(current);
   const [error, setError] = useState<string>();
@@ -111,11 +118,24 @@ export function useCommit<T>({
   // other, and the value on its way given again meanwhile is not written twice.
   const flying = useRef<string | undefined>(undefined);
   const queued = useRef<Write<T> | undefined>(undefined);
+  // The key written last, kept after the code is read again with it, unlike `sent`.
+  const [lastKey, setLastKey] = useState<string>();
+  // The key of the write that failed, until another is written: what was typed stays in the field
+  // with the reason under it, and is not put back when the code is read again, for the person to
+  // correct it or write it once more (a rename that TypeScript refused lost the name typed).
+  const [failedKey, setFailedKey] = useState<string>();
+  // Neither what the field was written with, nor what the code said before.
+  const typedSince = (draft: string | undefined) =>
+    draft !== undefined &&
+    ((lastKey !== undefined && draft !== lastKey && draft !== shown) ||
+      (failedKey !== undefined && draft === failedKey));
   if (current !== shown) {
     setShown(current);
-    setError(undefined);
+    if (failedKey === undefined) setError(undefined);
     setSent(undefined);
-    onSync();
+    onSync(true, typedSince);
+    // That write is read: a later change comes from elsewhere. Not while another is on its way.
+    if (flying.current === undefined) setLastKey(undefined);
   }
   const write = async (first: Write<T>) => {
     flying.current = first.key;
@@ -124,16 +144,21 @@ export function useCommit<T>({
     let written: string | undefined;
     try {
       while (now !== undefined) {
+        setLastKey(now.key);
+        setFailedKey(undefined);
         try {
           const why = await now.onCommit(now.next);
           setError(why);
           if (why === undefined) {
             setSent(now.key);
             written = now.key;
+          } else {
+            setFailedKey(now.key);
           }
         } catch (failure) {
           console.error(failure);
           setError(writeFailed());
+          setFailedKey(now.key);
         }
         const after: Write<T> | undefined = queued.current;
         queued.current = undefined;
@@ -167,7 +192,8 @@ export function useCommit<T>({
   const putBack = () => {
     queued.current = undefined;
     setError(undefined);
-    onSync();
+    setFailedKey(undefined);
+    onSync(false, typedSince);
   };
   /** What says the state of the field to whoever is in it. */
   const fieldProps = (id: string, hasHint: boolean) => {
@@ -338,22 +364,34 @@ export function ChoiceSelect({
   options,
   disabled,
   className,
+  rootClassName,
   hideLabel = false,
   title,
   tone,
+  labelOf,
+  searchable = false,
   onChoose,
 }: {
   label: string;
+  /**
+   * The list grows with the project (events, tables, columns, workflows): the field is a search
+   * bar (#942), written once a choice is picked.
+   */
+  searchable?: boolean;
   /** What the code says; undefined when it says nothing. */
   value: string | undefined;
   options: readonly string[];
   disabled: boolean;
   className?: string;
+  /** The classes of its whole box, label and error included: what a row gives it to take the room left. */
+  rootClassName?: string;
   /** Its label for a screen reader only: the select says enough where it stands. */
   hideLabel?: boolean;
   title?: string;
   /** The classes of the text of a choice: a method in its colour (P15). */
   tone?: (choice: string) => string | undefined;
+  /** What a choice reads as, when its words are not those of the code (`avg`: Moyenne). */
+  labelOf?: (choice: string) => string;
   onChoose: (next: string) => Promise<string | undefined>;
 }) {
   const id = useId();
@@ -369,29 +407,53 @@ export function ChoiceSelect({
     if (next !== "") choose(next);
   });
   return (
-    <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
+    <div
+      className={cn("flex flex-col gap-1", rootClassName)}
+      data-invalid={error ? true : undefined}
+    >
       <label
         htmlFor={id}
         className={cn("text-xs font-medium text-muted-foreground", hideLabel && "sr-only")}
       >
         {label}
       </label>
-      <Select
-        id={id}
-        value={browsed ?? choice}
-        disabled={disabled}
-        title={title}
-        className={tone?.(browsed ?? choice)}
-        wrapperClassName={className}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...select}
-      >
-        {value === undefined && <option value="">—</option>}
-        {value !== undefined && !options.includes(value) && <option>{value}</option>}
-        {options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </Select>
+      {searchable ? (
+        <Combobox
+          id={id}
+          value={choice}
+          mono={tone?.(choice)?.includes("font-mono") ?? false}
+          disabled={disabled}
+          placeholder="—"
+          wrapperClassName={className}
+          aria-describedby={error ? `${id}-error` : undefined}
+          options={[
+            ...(value !== undefined && !options.includes(value) ? [{ value }] : []),
+            ...options.map((option) => ({ value: option, label: labelOf?.(option) ?? option })),
+          ]}
+          onValueChange={(next) => {
+            if (next !== "") choose(next);
+          }}
+        />
+      ) : (
+        <Select
+          id={id}
+          value={browsed ?? choice}
+          disabled={disabled}
+          title={title}
+          className={tone?.(browsed ?? choice)}
+          wrapperClassName={className}
+          aria-describedby={error ? `${id}-error` : undefined}
+          {...select}
+        >
+          {value === undefined && <option value="">—</option>}
+          {value !== undefined && !options.includes(value) && <option>{value}</option>}
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {labelOf?.(option) ?? option}
+            </option>
+          ))}
+        </Select>
+      )}
       <FieldError id={`${id}-error`} className="text-xs">
         {error}
       </FieldError>
@@ -406,6 +468,7 @@ export function ChoiceSelect({
  */
 export function SettingField({
   label,
+  hideLabel = false,
   value,
   asCode,
   placeholder,
@@ -414,9 +477,12 @@ export function SettingField({
   inputMode,
   stepper,
   disabled,
+  focused = false,
   onCommit,
 }: {
   label: string;
+  /** Its label for a screen reader only: a title above says what the row is. */
+  hideLabel?: boolean;
   /** What the code says, as the drawer reads it; undefined when it is not said that way. */
   value: string | undefined;
   /**
@@ -435,19 +501,41 @@ export function SettingField({
    */
   stepper?: { min: number; less: string; more: string };
   disabled: boolean;
+  /** Takes the focus, its text selected, when it shows: the drawer was opened to rename. */
+  focused?: boolean;
   onCommit: (next: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    field.current?.focus();
+    field.current?.select();
+  }, [focused]);
   const written = value === undefined ? asCode : undefined;
   // A setting written as code starts empty: what is typed is a value of its own.
   const current = value ?? "";
   const [draft, setDraft] = useState(current);
+  // What the code said before: a draft that is no longer that is being typed. The code read again
+  // after our own write must not give it back to what it says (a slow reading came after the
+  // field was emptied, and put the old text back).
+  const [said, setSaid] = useState(current);
+  // What was written last: the code read back says it in its own form, which the field takes.
+  const sentLast = useRef<string>(undefined);
   const { error, setError, commit, putBack, fieldProps } = useCommit<string>({
     current: current.trim(),
     disabled,
-    onCommit,
-    onSync: () => setDraft(current),
+    onCommit: (next) => {
+      sentLast.current = next;
+      return onCommit(next);
+    },
+    onSync: (reading) => {
+      setDraft((now) =>
+        reading && now !== said && now.trim() !== sentLast.current ? now : current,
+      );
+      setSaid(current);
+    },
   });
   const hasHint = written !== undefined || hint !== undefined;
   // What − and + start from: the count typed, else the one that applies when the code says none.
@@ -465,6 +553,7 @@ export function SettingField({
   };
   const input = (
     <Input
+      ref={field}
       id={id}
       value={draft}
       placeholder={value === undefined && asCode === undefined ? placeholder : undefined}
@@ -492,30 +581,37 @@ export function SettingField({
   );
   return (
     <Field data-invalid={error ? true : undefined} className="gap-1">
-      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+      <FieldLabel
+        htmlFor={id}
+        className={cn("text-xs text-muted-foreground", hideLabel && "sr-only")}
+      >
         {label}
       </FieldLabel>
       {stepper ? (
         <div className="flex items-center gap-1">
-          <IconButton
-            label={stepper.less}
-            variant="outline"
-            size="icon"
-            disabled={disabled || !Number.isInteger(counted) || counted - 1 < stepper.min}
-            onClick={() => step(-1)}
-          >
-            <Minus />
-          </IconButton>
+          <WritersOnly>
+            <IconButton
+              label={stepper.less}
+              variant="outline"
+              size="icon"
+              disabled={disabled || !Number.isInteger(counted) || counted - 1 < stepper.min}
+              onClick={() => step(-1)}
+            >
+              <Minus />
+            </IconButton>
+          </WritersOnly>
           {input}
-          <IconButton
-            label={stepper.more}
-            variant="outline"
-            size="icon"
-            disabled={disabled || !Number.isInteger(counted)}
-            onClick={() => step(1)}
-          >
-            <Plus />
-          </IconButton>
+          <WritersOnly>
+            <IconButton
+              label={stepper.more}
+              variant="outline"
+              size="icon"
+              disabled={disabled || !Number.isInteger(counted)}
+              onClick={() => step(1)}
+            >
+              <Plus />
+            </IconButton>
+          </WritersOnly>
         </div>
       ) : (
         input
@@ -575,7 +671,8 @@ function NumberAndUnit({
     current,
     disabled,
     onCommit,
-    onSync: () => setDrafts(read()),
+    onSync: (reading, typedSince) =>
+      setDrafts((now) => (reading && typedSince(durationOf(now.number, now.unit)) ? now : read())),
   });
   const write = (next: { number: string; unit: string }) => {
     const duration = durationOf(next.number, next.unit);
@@ -682,19 +779,19 @@ export function SettingChoice<Value extends string>({
   const id = useId();
   const { choice, error, choose } = usePendingChoice(value, onChange);
   return (
-    // Not a Field: it stretches what it holds, and the choice keeps the width of its options.
     <div data-invalid={error ? true : undefined} className="flex flex-col gap-1">
       <span aria-hidden className="text-xs font-medium text-muted-foreground">
         {label}
       </span>
+      {/* The width of the drawer, its options sharing it, as Form / Code above (PDF p. 18). */}
       <Segmented
         label={label}
         size="sm"
+        fill
         value={choice}
         options={options}
         disabled={disabled}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="self-start"
         onChange={choose}
       />
       <FieldError id={`${id}-error`} className="text-xs">
@@ -715,12 +812,18 @@ export function PartSettings({
   node,
   part,
   disabled,
+  naming = false,
+  documentation,
   onEdit,
 }: {
   node: OutlineNode;
   /** How its edits name it. */
   part: PartAt;
   disabled: boolean;
+  /** Its name takes the focus: the drawer was opened to rename it. */
+  naming?: boolean;
+  /** The field of its documentation, a step's: in the group of its name. */
+  documentation?: ReactNode;
   onEdit: MakeEdit;
 }) {
   const { t } = useTranslation("parts");
@@ -728,17 +831,147 @@ export function PartSettings({
   return (
     <>
       <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
-      {named && (
-        <SettingField
-          label={t("settings.identifier")}
-          value={node.key}
-          mono
-          hint={t("settings.identifierHint")}
-          disabled={disabled}
-          onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
-        />
+      {(named || documentation) && (
+        // Held open when the drawer was opened to rename it: its field takes the focus.
+        <ParameterGroup group="naming" title={t("groups.naming")} open={naming}>
+          {named && (
+            <SettingField
+              label={t("settings.identifier")}
+              value={node.key}
+              mono
+              hint={t("settings.identifierHint")}
+              disabled={disabled}
+              focused={naming}
+              onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
+            />
+          )}
+          {documentation}
+        </ParameterGroup>
       )}
     </>
+  );
+}
+
+/**
+ * The cases of a switch (#920): the value each matches, written in its field, a trash can that
+ * takes one out (only one with no part in it), and a field that adds one before the default.
+ */
+function SwitchCases({
+  node,
+  part,
+  disabled,
+  onEdit,
+}: {
+  node: Extract<OutlineNode, { kind: "switch" }>;
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const [error, setError] = useState<string>();
+  // The cases are named by their place: not touched again before the code is read with the last edit.
+  const { waiting, send } = useReadAfterEdit(node.cases, onEdit);
+  return (
+    <ParameterGroup group="cases" title={t("groups.cases")}>
+      <ul className="flex flex-col gap-3">
+        {node.cases.map((one, index) => (
+          <li key={one.at.from} className="flex items-end gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              {one.labels.map((label, at) => (
+                <SettingField
+                  key={at}
+                  label={
+                    one.labels.length === 1
+                      ? t("cases.one", { case: index + 1 })
+                      : t("cases.several", { case: index + 1, value: at + 1 })
+                  }
+                  value={label}
+                  mono
+                  disabled={disabled || waiting}
+                  onCommit={(text) =>
+                    send({ kind: "case-label", ...part, case: index, label: at, text })
+                  }
+                />
+              ))}
+              {one.isDefault && (
+                <p className="text-sm text-muted-foreground">
+                  {t("cases.default", { case: index + 1 })}
+                </p>
+              )}
+            </div>
+            <WritersOnly>
+              <IconButton
+                label={t("cases.remove", { case: index + 1 })}
+                disabled={disabled || waiting || one.body.length > 0}
+                onClick={async () => {
+                  setError(await send({ kind: "case-remove", ...part, case: index }));
+                }}
+              >
+                <Trash2 aria-hidden className="text-destructive" />
+              </IconButton>
+            </WritersOnly>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <WritersOnly>
+        {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
+        <SettingField
+          key={node.cases.length}
+          label={t("cases.add")}
+          value=""
+          mono
+          hint={t("cases.addHint")}
+          disabled={disabled || waiting}
+          onCommit={(label) =>
+            label.trim() === ""
+              ? Promise.resolve(undefined)
+              : send({ kind: "case-add", ...part, label })
+          }
+        />
+      </WritersOnly>
+    </ParameterGroup>
+  );
+}
+
+/** The numbers of tries the list offers; another one the code has stays in it. */
+const TRIES = [1, 2, 3, 5, 10];
+
+/**
+ * How many times an HTTP call is tried (G30), and when: the engine tries it again only when the
+ * service did not answer or says it failed itself.
+ */
+function RetryChoice({
+  attempts,
+  disabled,
+  onChoose,
+}: {
+  attempts: number;
+  disabled: boolean;
+  onChoose: (attempts: number) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation("parts");
+  const tries = [...new Set([...TRIES, attempts])].toSorted((a, b) => a - b);
+  const labelOf = (count: number) =>
+    count === 1 ? t("settings.noRetry") : t("settings.tries", { count });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <ChoiceSelect
+        label={t("settings.retry")}
+        value={labelOf(attempts)}
+        options={tries.map(labelOf)}
+        disabled={disabled}
+        rootClassName="w-full"
+        className="w-full"
+        onChoose={async (label) => {
+          const next = tries.find((each) => labelOf(each) === label);
+          return next === undefined ? undefined : onChoose(next);
+        }}
+      />
+      <p className="text-xs text-muted-foreground">
+        {attempts === 1 ? t("settings.noRetryHint") : t("settings.retryHint", { count: attempts })}
+      </p>
+    </div>
   );
 }
 
@@ -762,24 +995,38 @@ function Settings({
       }
       const skips = node.skipWith !== undefined;
       return (
-        <div className="flex flex-col gap-4">
-          <SettingField
-            label={t("settings.attempts")}
-            value={node.attempts === undefined ? undefined : String(node.attempts)}
-            asCode={node.asCode?.attempts}
-            placeholder="1"
-            inputMode="numeric"
-            stepper={{ min: 1, less: t("settings.fewer"), more: t("settings.more") }}
-            hint={t("settings.attemptsHint")}
-            disabled={disabled}
-            onCommit={(next) =>
-              onEdit({
-                kind: "attempts",
-                ...part,
-                attempts: next === "" ? undefined : integer(next),
-              })
-            }
-          />
+        <ParameterGroup group="retries" title={t("groups.retries")}>
+          {node.does === "http" && node.asCode?.attempts === undefined ? (
+            <RetryChoice
+              attempts={node.attempts ?? 1}
+              disabled={disabled}
+              onChoose={(attempts) =>
+                onEdit({
+                  kind: "attempts",
+                  ...part,
+                  attempts: attempts === 1 ? undefined : attempts,
+                })
+              }
+            />
+          ) : (
+            <SettingField
+              label={t("settings.attempts")}
+              value={node.attempts === undefined ? undefined : String(node.attempts)}
+              asCode={node.asCode?.attempts}
+              placeholder="1"
+              inputMode="numeric"
+              stepper={{ min: 1, less: t("settings.fewer"), more: t("settings.more") }}
+              hint={t("settings.attemptsHint")}
+              disabled={disabled}
+              onCommit={(next) =>
+                onEdit({
+                  kind: "attempts",
+                  ...part,
+                  attempts: next === "" ? undefined : integer(next),
+                })
+              }
+            />
+          )}
           <DurationField
             label={t("settings.backoff")}
             value={node.backoff}
@@ -817,9 +1064,20 @@ function Settings({
               onCommit={(next) => onEdit({ kind: "on-failure", ...part, skipWith: next })}
             />
           )}
-        </div>
+        </ParameterGroup>
       );
     }
+    case "lock":
+      return (
+        <SettingField
+          label={t("lock.scope")}
+          value={node.scope}
+          mono
+          hint={t("lock.scopeHint")}
+          disabled={disabled}
+          onCommit={(next) => onEdit({ kind: "lock-scope", ...part, scope: next })}
+        />
+      );
     case "sleep":
       return (
         <DurationField
@@ -846,6 +1104,8 @@ function Settings({
         />
       );
     }
+    case "switch":
+      return <SwitchCases node={node} part={part} disabled={disabled} onEdit={onEdit} />;
     case "fail":
       return (
         <div className="flex flex-col gap-4">

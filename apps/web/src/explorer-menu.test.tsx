@@ -5,11 +5,12 @@
 // undoes it. The imports that name it are named again at its new place.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
+import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -107,6 +108,12 @@ const draftBody = (path: string, draft: Saved) => ({
   path,
   ...draft,
   updatedAt: "2026-12-07T10:00:00.000Z",
+});
+
+// Playwright's drag presses and moves at once: no press time, as a drag by a script. The press
+// a drag waits for (#474) has its own tests, in explorer-menu.test.tsx.
+beforeEach(() => {
+  pressToDrag.delay = 0;
 });
 
 const worker = mockApi(
@@ -387,15 +394,15 @@ describe("the menu of the explorer", () => {
         "Nouvelle fonction…",
         "Nouvel événement…",
         "Nouvelle table…",
-        "Nouveau fichier",
-        "Nouveau dossier",
+        "Nouveau fichier…",
+        "Nouveau dossier…",
         "En faire un module…",
         "Renommer",
         "Déplacer vers…",
         "Copier le chemin",
         "Supprimer…",
       ]);
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
 
     // A field under the folder, the first of its rows, with the focus.
     const field = screen.getByRole("textbox", {
@@ -419,6 +426,20 @@ describe("the menu of the explorer", () => {
     expect(batches).toEqual([
       [{ path: "apps/api/src/billing/invoice-pdf.ts", content: "", base: HEAD, baseSha: null }],
     ]);
+  });
+
+  it("folds every folder of the tree with « Tout replier » (#496)", async () => {
+    const screen = await renderApp(editor);
+    const tree = screen.getByRole("tree");
+    const apps = tree.getByRole("treeitem", { name: "apps", exact: true });
+    await expect.element(apps, SOON).toHaveAttribute("aria-expanded", "true");
+    const fold = screen.getByRole("button", { name: "Tout replier" });
+
+    await fold.click();
+
+    await expect.element(apps).toHaveAttribute("aria-expanded", "false");
+    // Nothing left to fold: the button rests.
+    await expect.element(fold).toBeDisabled();
   });
 
   // Over the tree, « + » made a workflow only: a file was behind a right click (test of 2026-12-15,
@@ -448,7 +469,7 @@ describe("the menu of the explorer", () => {
   it("puts the new file in the folder of a file, or at the root under the rows", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "label-order.ts");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     await expect
       .element(
         screen.getByRole("textbox", { name: "Nom du nouveau fichier dans apps/api/src/billing" }),
@@ -480,7 +501,7 @@ describe("the menu of the explorer", () => {
     await expect
       .element(root.getByRole("menuitem", { name: "Copier le chemin" }))
       .toHaveAttribute("aria-disabled", "true");
-    await root.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await root.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     await expect
       .element(
         screen.getByRole("textbox", {
@@ -498,7 +519,7 @@ describe("the menu of the explorer", () => {
   it("says a name its folder has, or one the repository refuses, and creates nothing", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau fichier dans apps/api/src/billing",
     });
@@ -533,7 +554,7 @@ describe("the menu of the explorer", () => {
   it("gives the field up with Escape, the focus back on its folder, or when left empty", async () => {
     const screen = await renderApp(editor);
     let menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau fichier dans apps/api/src/billing",
     });
@@ -548,7 +569,7 @@ describe("the menu of the explorer", () => {
       .toHaveFocus();
 
     menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     await expect.element(field).toHaveFocus();
     await screen.getByRole("treeitem", { name: "app.module.ts", exact: true }).click();
     await expect.element(field).not.toBeInTheDocument();
@@ -559,7 +580,7 @@ describe("the menu of the explorer", () => {
     fileExists = true;
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau fichier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau fichier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau fichier dans apps/api/src/billing",
     });
@@ -592,7 +613,7 @@ describe("the menu of the explorer", () => {
   it("makes a new folder, held by a .gitkeep, open in the tree with the focus", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "billing");
-    await menu.getByRole("menuitem", { name: "Nouveau dossier" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau dossier…" }).click();
     const field = screen.getByRole("textbox", {
       name: "Nom du nouveau dossier dans apps/api/src/billing",
     });
@@ -657,8 +678,47 @@ describe("the menu of the explorer", () => {
     const menu = await menuOf(screen, "pdf");
     await menu.getByRole("menuitem", { name: "Nouveau workflow…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect.element(dialog.getByText("apps/api/src/billing/pdf/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/billing/pdf/");
     await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toHaveFocus();
+  });
+
+  // Greyed without a word, and a table offered among the migrations (test of 2026-12-15).
+  it("says why an entry is not renamed, moved or deleted, and offers no table among the migrations", async () => {
+    const snapshot = "packages/db/migrations/1_a/snapshot.json";
+    drafts.set(snapshot, { content: "{}\n", base: HEAD, baseSha: null });
+    const screen = await renderApp(editor);
+    const menu = await menuOf(screen, "snapshot.json, lecture seule, ajouté", [
+      "packages",
+      "db",
+      "migrations",
+      "1_a",
+    ]);
+    const why = menu.getByText(/drizzle-kit/);
+    await expect.element(why).toBeVisible();
+    for (const name of ["Renommer", "Déplacer vers…", "Supprimer…"]) {
+      const item = menu.getByRole("menuitem", { name });
+      await expect.element(item).toHaveAttribute("aria-disabled", "true");
+      await expect.element(item).toHaveAccessibleDescription(/drizzle-kit/);
+    }
+    await expect.element(menu.getByRole("menuitem", { name: "Nouveau fichier…" })).toBeVisible();
+    await expect
+      .element(menu.getByRole("menuitem", { name: "Nouvelle table…" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("says that a folder is neither renamed nor moved", async () => {
+    const screen = await renderApp(editor);
+    const menu = await menuOf(screen, "billing");
+    await expect
+      .element(menu.getByRole("menuitem", { name: "Renommer" }))
+      .toHaveAccessibleDescription(
+        "Un dossier ne se renomme pas et ne se déplace pas : déplacez ses fichiers.",
+      );
+    await expect
+      .element(menu.getByRole("menuitem", { name: "Supprimer…" }))
+      .not.toHaveAttribute("aria-disabled");
   });
 
   // Offered in the package of the database, where they had no place (test of 2026-12-13, J41).
@@ -703,8 +763,8 @@ describe("the menu of the explorer", () => {
       "Nouvelle fonction…",
       "Nouvel événement…",
       "Nouvelle table…",
-      "Nouveau fichier",
-      "Nouveau dossier",
+      "Nouveau fichier…",
+      "Nouveau dossier…",
       "En faire un module…",
     ]) {
       await expect
@@ -800,6 +860,116 @@ describe("« Supprimer » in the menu of the explorer", () => {
     await expect.element(row(screen, "billing"), SOON).toHaveFocus();
   });
 
+  // A workflow created, then its draft given up from the pane, left its import in the module and
+  // broke the next build (the owner's test of 2026-12-23).
+  describe("giving up the draft of a file only a draft adds", () => {
+    const MODULE = "apps/api/src/app.module.ts";
+    const module = `import { Module } from "@nestjs/common";
+
+import { LabelOrder } from "./billing/label-order";
+import { LabelPrint } from "./billing/label-print";
+
+@Module({
+  providers: [
+    LabelOrder,
+    LabelPrint,
+  ],
+})
+export class AppModule {}
+`;
+    const without = `import { Module } from "@nestjs/common";
+
+import { LabelOrder } from "./billing/label-order";
+
+@Module({
+  providers: [
+    LabelOrder,
+  ],
+})
+export class AppModule {}
+`;
+    const added = { content: "export class LabelPrint {}\n", base: HEAD, baseSha: null };
+    const giveUp = async (screen: Screen) => {
+      await expect
+        .element(screen.getByRole("heading", { level: 1, name: "label-print.ts" }), SOON)
+        .toBeVisible();
+      await screen.getByRole("button", { name: "Abandonner le brouillon" }).click();
+      await screen
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Abandonner le brouillon" })
+        .click();
+    };
+
+    it("takes out of the module what creating the file wrote there, from the pane", async () => {
+      texts.set(MODULE, module);
+      drafts.set(ADDED, added);
+      const screen = await renderApp(`${editor}?path=${ADDED}`);
+      await giveUp(screen);
+
+      await expect
+        .poll(() => deletions, SOON)
+        .toEqual([
+          {
+            branch: "main",
+            path: ADDED,
+            rewrites: [{ path: MODULE, content: without, base: HEAD, baseSha: SHA }],
+          },
+        ]);
+      expect(drafts.has(ADDED)).toBe(false);
+      expect(drafts.get(MODULE)?.content).toBe(without);
+      expect(discards).toEqual([]);
+    });
+
+    it("keeps what the person wrote in the module themselves", async () => {
+      // A line of their own, saved as a draft of the module before.
+      const own = module.replace("export class AppModule {}", "export class AppModule {}\n// mine");
+      texts.set(MODULE, module);
+      drafts.set(MODULE, { content: own, base: HEAD, baseSha: SHA });
+      drafts.set(ADDED, added);
+      const screen = await renderApp(`${editor}?path=${ADDED}`);
+      await giveUp(screen);
+
+      await expect.poll(() => deletions.length, SOON).toBe(1);
+      expect(drafts.get(MODULE)?.content).toBe(without.replace("{}\n", "{}\n// mine\n"));
+    });
+
+    it("does the same from Changements, whichever file is open", async () => {
+      texts.set(MODULE, module);
+      drafts.set(ADDED, added);
+      const screen = await renderApp(editor);
+      await screen.getByRole("button", { name: /^Changements/ }).click();
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+      await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
+      await screen
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Abandonner le brouillon" })
+        .click();
+
+      await expect
+        .poll(() => deletions, SOON)
+        .toEqual([
+          {
+            branch: "main",
+            path: ADDED,
+            rewrites: [{ path: MODULE, content: without, base: HEAD, baseSha: SHA }],
+          },
+        ]);
+      expect(discards).toEqual([]);
+    });
+
+    it("gives up a draft that only moves a file as it is, its imports being the move's", async () => {
+      texts.set(MODULE, module);
+      drafts.set(ADDED, added);
+      // The old path deleted by the same call: a rename.
+      drafts.set(ORDER, { content: null, base: HEAD, baseSha: SHA });
+      const screen = await renderApp(`${editor}?path=${ADDED}`);
+      await giveUp(screen);
+
+      await expect.poll(() => discards, SOON).toEqual([ADDED]);
+      expect(deletions).toEqual([]);
+    });
+  });
+
   it("says a file modified loses its changes, and keeps it when cancelled", async () => {
     drafts.set(ORDER, { content: "changed\n", base: HEAD, baseSha: SHA });
     const screen = await renderApp(editor);
@@ -830,15 +1000,10 @@ describe("« Supprimer » in the menu of the explorer", () => {
     await expect.element(dialog.getByRole("button", { name: "Supprimer" })).toBeEnabled();
   });
 
-  it("deletes no folder, and no file deleted already", async () => {
+  it("deletes no file deleted already", async () => {
     drafts.set(ORDER, { content: null, base: HEAD, baseSha: SHA });
     const screen = await renderApp(editor);
-    let menu = await menuOf(screen, "pdf");
-    await expect
-      .element(menu.getByRole("menuitem", { name: "Supprimer…" }))
-      .toHaveAttribute("aria-disabled", "true");
-    await userEvent.keyboard("{Escape}");
-    menu = await menuOf(screen, "label-order.ts, supprimé");
+    const menu = await menuOf(screen, "label-order.ts, supprimé");
     await expect
       .element(menu.getByRole("menuitem", { name: "Supprimer…" }))
       .toHaveAttribute("aria-disabled", "true");
@@ -864,6 +1029,133 @@ describe("« Supprimer » in the menu of the explorer", () => {
     await expect
       .element(menu.getByRole("menuitem", { name: "Supprimer…" }))
       .toHaveAttribute("aria-disabled", "true");
+  });
+
+  // An application made by mistake had to go file by file, 58 of them (test of 2026-12-15, L15).
+  describe("on a folder (L15)", () => {
+    const MODULE = "apps/api/src/app.module.ts";
+    const INVOICE = "apps/api/src/billing/invoice.ts";
+    /** The files of the branch, as Ctrl K lists them: the drafts are not among them. */
+    const listed = (paths: string[], truncated = false) =>
+      worker.use(
+        http.get("*/projects/:projectId/repository/files", () =>
+          HttpResponse.json({ branch: "main", paths, truncated }),
+        ),
+      );
+    const folderDialog = async (screen: Screen, name: string, folders?: string[]) => {
+      const menu = await menuOf(screen, name, folders);
+      await menu.getByRole("menuitem", { name: "Supprimer…" }).click();
+      return screen.getByRole("alertdialog", { name: `Supprimer le dossier ${name} ?` });
+    };
+
+    it("deletes all its files as drafts, and takes them out of what lists them", async () => {
+      listed(["README.md", MODULE, ORDER, INVOICE, "apps/api/src/billing-old/kept.ts"]);
+      drafts.set(ADDED, { content: "export class LabelPrint {}\n", base: HEAD, baseSha: null });
+      texts.set(ORDER, "export class LabelOrder {}\n");
+      texts.set(
+        MODULE,
+        `import { LabelOrder } from "./billing/label-order";
+import { LabelPrint } from "./billing/label-print";
+
+@Module({ providers: [LabelOrder, LabelPrint] })
+export class AppModule {}
+`,
+      );
+      const screen = await renderApp(editor);
+      const dialog = await folderDialog(screen, "billing");
+      await expect
+        .element(dialog.getByText(/^Ses 3 fichiers seront supprimés de main/), SOON)
+        .toBeVisible();
+      await expect
+        .element(dialog.getByText(/^1 fichier a des changements pas commités/))
+        .toBeVisible();
+      await expect
+        .element(
+          dialog.getByRole("region", { name: "Retiré avec lui" }).getByRole("listitem"),
+          SOON,
+        )
+        .toHaveTextContent(`${MODULE} : LabelOrder de ses providers, LabelPrint de ses providers`);
+      // One search for the three, not one each.
+      expect(searches).toHaveLength(1);
+      expect(deletions).toEqual([]);
+
+      await dialog.getByRole("button", { name: "Supprimer" }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(deletions).toEqual([
+        {
+          branch: "main",
+          path: INVOICE,
+          deletes: [ORDER, ADDED],
+          rewrites: [expect.objectContaining({ path: MODULE })],
+        },
+      ]);
+      expect(deletions[0]!.rewrites[0]!.content).not.toMatch(/Label/);
+      expect(drafts.get(ORDER)?.content).toBeNull();
+      expect(drafts.has(ADDED)).toBe(false);
+    });
+
+    it("closes the file open in it", async () => {
+      listed([ORDER]);
+      const screen = await renderApp(`${editor}?path=${ORDER}`);
+      await expect
+        .element(screen.getByRole("heading", { level: 1, name: "label-order.ts" }), SOON)
+        .toBeVisible();
+      const dialog = await folderDialog(screen, "billing");
+      await dialog.getByRole("button", { name: "Supprimer" }).click();
+      await expect.poll(() => screen.router.state.location.search).not.toHaveProperty("path");
+      await expect.poll(() => drafts.get(ORDER)?.content, SOON).toBeNull();
+    });
+
+    it("says that an application goes with its folder", async () => {
+      listed(["apps/api/package.json", MODULE, ORDER]);
+      const screen = await renderApp(editor);
+      const dialog = await folderDialog(screen, "api", []);
+      await expect
+        .element(dialog.getByText(/^L'application API principale part avec lui/), SOON)
+        .toBeVisible();
+      // It is said before the search ends, which would else land in the next test.
+      await expect.element(dialog.getByRole("button", { name: "Supprimer" }), SOON).toBeEnabled();
+    });
+
+    it.each([
+      ["holds migrations", [SHIPMENTS, "packages/db/migrations/1_a/migration.sql"], /migrations/],
+      ["has too many files", Array.from({ length: 201 }, (_, n) => `packages/db/${n}.ts`), /200/],
+    ])("refuses a folder that %s, and says why", async (_, paths, why) => {
+      listed(paths);
+      const screen = await renderApp(editor);
+      const dialog = await folderDialog(screen, "db", ["packages"]);
+      await expect.element(dialog.getByRole("alert"), SOON).toMatchTextContent(why);
+      await expect.element(dialog.getByRole("button", { name: "Supprimer" })).toBeDisabled();
+      expect(searches).toEqual([]);
+    });
+
+    it("says that its files are deleted already, and that they could not be listed", async () => {
+      listed([ORDER]);
+      drafts.set(ORDER, { content: null, base: HEAD, baseSha: SHA });
+      const screen = await renderApp(editor);
+      const dialog = await folderDialog(screen, "billing");
+      await expect
+        .element(dialog.getByText(/^Vos changements suppriment déjà tous ses fichiers/), SOON)
+        .toBeVisible();
+      await expect.element(dialog.getByRole("button", { name: "Supprimer" })).toBeDisabled();
+      await dialog.getByRole("button", { name: "Annuler" }).click();
+
+      worker.use(
+        http.get("*/projects/:projectId/repository/files", () =>
+          HttpResponse.json(
+            { statusCode: 503, problem: "executor_unavailable", message: "down" },
+            { status: 503 },
+          ),
+        ),
+      );
+      const again = await folderDialog(screen, "billing");
+      await expect
+        .element(again.getByText(/^Les fichiers de ce dossier n'ont pas pu être lus/), {
+          timeout: 10_000,
+        })
+        .toBeVisible();
+      await expect.element(again.getByRole("button", { name: "Supprimer" })).toBeDisabled();
+    });
   });
 
   describe("with the files that list it", () => {
@@ -1435,6 +1727,34 @@ describe("« Renommer » and « Déplacer vers… » in the explorer", () => {
     await expect.element(row(screen, "label-order.ts, ajouté"), SOON).toHaveFocus();
   });
 
+  it("starts a drag only after a press of 200 ms: a click that slips moves nothing (#474)", async () => {
+    pressToDrag.delay = 200;
+    const screen = await renderApp(editor);
+    await openBilling(screen);
+    const file = row(screen, "label-order.ts").element();
+    const press = () => file.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    const drag = () => {
+      const event = new DragEvent("dragstart", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: new DataTransfer(),
+      });
+      file.dispatchEvent(event);
+      return event;
+    };
+
+    press();
+    expect(drag().defaultPrevented).toBe(true);
+    await expect.element(row(screen, "label-order.ts")).not.toHaveClass(/opacity-60/);
+
+    press();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(drag().defaultPrevented).toBe(false);
+    await expect.element(row(screen, "label-order.ts")).toHaveClass(/opacity-60/);
+    file.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+    expect(moves).toEqual([]);
+  });
+
   it("moves a file dropped on a folder, or under the rows to the root", async () => {
     const screen = await renderApp(editor);
     await openBilling(screen);
@@ -1455,6 +1775,34 @@ describe("« Renommer » and « Déplacer vers… » in the explorer", () => {
     await expect
       .element(screen.getByText("app.module.ts déplacé dans la racine de la branche."))
       .toBeVisible();
+  });
+
+  it("moves a file dropped as the tree moves another folder under the pointer", async () => {
+    const screen = await renderApp(editor);
+    await openBilling(screen);
+    const tree = screen.getByRole("tree").element() as HTMLElement;
+    const pdf = row(screen, "pdf").element();
+
+    // As the pointer enters the row of pdf, the tree moves down by one row: the drop comes on the
+    // row above, that of billing, which the pointer enters without a move.
+    const entered: (string | undefined)[] = [];
+    tree.addEventListener("dragenter", ({ target }) => {
+      const over = (target as Element).closest<HTMLElement>("[data-path]");
+      if (over === pdf) tree.style.paddingTop = `${pdf.getBoundingClientRect().height}px`;
+      entered.push(over?.dataset.path);
+    });
+    await userEvent.dragAndDrop(row(screen, "app.module.ts"), row(screen, "pdf"));
+
+    await expect
+      .poll(() => moves, SOON)
+      .toEqual([
+        {
+          branch: "main",
+          from: "apps/api/src/app.module.ts",
+          to: "apps/api/src/billing/app.module.ts",
+        },
+      ]);
+    expect(entered).toEqual(["apps/api/src/billing/pdf", "apps/api/src/billing"]);
   });
 
   it("says why a file dropped is not moved", async () => {
@@ -1606,6 +1954,42 @@ describe("« Renommer » and « Déplacer vers… » in the explorer", () => {
       });
       await expect.poll(() => drafts.size, SOON).toBe(0);
       await expect.element(row(screen, "app.module.ts"), SOON).toBeVisible();
+    });
+
+    it("lists it in the module of its new folder when another module listed it (R20)", async () => {
+      const PDF_MODULE = "apps/api/src/billing/pdf/pdf.module.ts";
+      texts.set(
+        MODULE,
+        [
+          'import { Module } from "@nestjs/common";',
+          'import { LabelOrder } from "./billing/label-order";',
+          "",
+          "@Module({ providers: [LabelOrder] })",
+          "export class AppModule {}",
+          "",
+        ].join("\n"),
+      );
+      texts.set(
+        PDF_MODULE,
+        'import { Module } from "@nestjs/common";\n\n@Module({})\nexport class PdfModule {}\n',
+      );
+      texts.set(ORDER, imports.order);
+      // A module the branch has in the folder it goes to; the tree is put back by the test.
+      onTestFinished(() => {
+        trees["apps/api/src/billing/pdf"] = [];
+      });
+      trees["apps/api/src/billing/pdf"] = [file(PDF_MODULE)];
+      const screen = await renderApp(editor);
+      await openBilling(screen);
+      await userEvent.dragAndDrop(row(screen, "label-order.ts"), row(screen, "pdf"));
+
+      await expect.poll(() => moves, SOON).toHaveLength(1);
+      const saved = new Map(moves[0]!.rewrites!.map((rewrite) => [rewrite.path, rewrite.content]));
+      expect(saved.get(MODULE)).not.toContain("LabelOrder");
+      expect(saved.get(PDF_MODULE)).toContain("providers: [LabelOrder]");
+      expect(saved.get(PDF_MODULE)).toContain(
+        'import { LabelOrder } from "#src/billing/pdf/label-order";',
+      );
     });
 
     it("closes the file open that imports it, what was typed in it named again, and opens it again", async () => {

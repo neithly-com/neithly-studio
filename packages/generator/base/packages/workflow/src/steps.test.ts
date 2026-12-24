@@ -430,7 +430,7 @@ describe("the primitives imported", () => {
     expect(await engine.execute(runId)).toBe("completed");
 
     expect((await t.runOf(runId)).output).toEqual({ order: 1 });
-    expect(await keysOf(runId)).toContain("wait:order.delivered");
+    expect(await keysOf(runId)).toContain("wait:order_delivered");
   });
 
   it("refuse to run outside of a workflow", () => {

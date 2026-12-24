@@ -1,18 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { List, SearchX } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { List, ListX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { LongValue } from "#src/components/copy-button";
 import { usePlace } from "#src/components/environment-state";
 import {
-  BackLink,
   Loading,
   MissingEnvironment,
   PageLoadError,
   PageState,
   StaleNotice,
+  missingPlace,
 } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import {
   environmentCrumbs,
@@ -31,23 +32,32 @@ import {
   StoppingNotice,
   useOperatorActions,
 } from "#src/components/run/run-actions";
+import { RunCode, type RunView } from "#src/components/run/run-code";
 import { RunFacts } from "#src/components/run/run-facts";
 import { RunValues } from "#src/components/run/run-values";
 import { PLACEHOLDER, StepDetail } from "#src/components/run/step-detail";
 import { useRunVersion } from "#src/components/run/use-run-version";
 import { RunStatusPill } from "#src/components/status";
+import { buttonVariants } from "#src/components/ui/button";
+import { Segmented } from "#src/components/ui/segmented";
+import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { shortId } from "#src/lib/format";
-import { type EnvironmentPlace, runLink, runsLink } from "#src/lib/links";
-import { useRun } from "#src/lib/run-queries";
-import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs";
+import { type EnvironmentPlace, runLink, runsLink, workflowLink } from "#src/lib/links";
+import { useRun } from "#src/lib/runs/run-queries";
+import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs/runs";
 import { useEngineNow } from "#src/lib/time";
+import { cn } from "#src/lib/utils";
 
 // In `$runId/index.tsx` and not `$runId.tsx`: a route file whose name starts with `$` reloads the
 // page of a browser test as it renders.
 export const Route = createFileRoute("/projects/$project/environments/$environment/runs/$runId/")({
-  validateSearch: z.object({ step: z.string().optional().catch(undefined) }),
-  component: RunPage,
+  validateSearch: z.object({
+    step: z.string().optional().catch(undefined),
+    // The timeline when none: a view of the code is asked for by the link (#559).
+    view: z.enum(["organigram", "pile"]).optional().catch(undefined),
+  }),
+  component: GatedRunPage,
 });
 
 /** What a run that will not come says: one the environment does not have, or a link that is no id. */
@@ -86,7 +96,7 @@ function RunPage() {
       <>
         <PageTitle
           parts={[
-            missing ? t("common:missing.environment") : t("page.title", { id: shortId(runId) }),
+            missing ? missingPlace(project) : t("page.title", { id: shortId(runId) }),
             project?.name,
           ]}
         />
@@ -124,7 +134,7 @@ function RunView({
 }) {
   const { t } = useTranslation("run");
   const projectName = project.name;
-  const { step } = Route.useSearch();
+  const { step, view } = Route.useSearch();
   const navigate = Route.useNavigate();
   // The same read as the side pane of the list, and the same pace: they share its cache.
   const run = useRun(ids.projectId, ids.environmentId, runId);
@@ -170,6 +180,7 @@ function RunView({
   // The heading comes before what loads: it takes the focus after a navigation. The data is tested
   // first: a read that fails later keeps the run as it was, and says so.
   if (!run.data) {
+    const unknown = statusOf(run.error) === 404;
     // In the font of the heading to come: nothing jumps when the run arrives.
     const heading = (
       <PageHeading className="font-mono">
@@ -187,11 +198,22 @@ function RunView({
         {header}
         {missing ? (
           <PageState
-            icon={SearchX}
+            icon={ListX}
             heading={<PageHeading>{t("page.missing")}</PageHeading>}
-            actions={<BackLink {...runsLink(ids)}>{t("page.back")}</BackLink>}
+            actions={
+              <Link {...runsLink(ids)} className={buttonVariants()}>
+                {t("page.seeRuns")}
+              </Link>
+            }
           >
-            <p>{missing}</p>
+            {unknown ? (
+              <>
+                <p>{t("page.missingHint", { environment: environment.name })}</p>
+                <p className="font-mono text-xs wrap-anywhere">{runId}</p>
+              </>
+            ) : (
+              <p>{missing}</p>
+            )}
           </PageState>
         ) : run.isPending ? (
           <PageBody>
@@ -218,7 +240,14 @@ function RunView({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <PageHeading className="font-mono max-md:text-lg">
-              {data.workflow} <span className="text-muted-foreground">· v{data.version}</span>
+              <Link
+                {...workflowLink(ids, data.workflow)}
+                className={cn("hit-area", textLink)}
+                title={t("page.openWorkflow", { workflow: data.workflow })}
+              >
+                {data.workflow}
+              </Link>{" "}
+              <span className="text-muted-foreground">· v{data.version}</span>
             </PageHeading>
             <RunStatusPill key={data.id} status={data.status} live={!isFinal(data.status)} />
             {/* The id and its button stay together, on one line, the id cut if need be. */}
@@ -252,17 +281,43 @@ function RunView({
           )}
         </div>
 
+        <Segmented<RunView>
+          size="sm"
+          label={t("views.view")}
+          value={view ?? "timeline"}
+          options={[
+            { value: "timeline", label: t("views.timeline") },
+            { value: "organigram", label: t("views.flowchart") },
+            { value: "pile", label: t("views.stack") },
+          ]}
+          onChange={(next) =>
+            navigate({
+              search: (search) => ({ ...search, view: next === "timeline" ? undefined : next }),
+            })
+          }
+        />
         {/* `items-start`: the timeline is as tall as its steps, not as the detail beside it. */}
         <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RunTimeline
-            // The timeline of one run: its filters, chips and sort never pass to another one, even
-            // one shown at once from the cache.
-            key={data.id}
-            run={data}
-            now={now}
-            selected={chosen}
-            onSelect={(key) => navigate({ search: { step: key }, replace: true })}
-          />
+          {view ? (
+            <RunCode
+              project={project}
+              environment={environment}
+              run={data}
+              view={view}
+              selected={chosen}
+              onSelect={(key) => navigate({ search: { step: key, view } })}
+            />
+          ) : (
+            <RunTimeline
+              // The timeline of one run: its filters, chips and sort never pass to another one,
+              // even one shown at once from the cache.
+              key={data.id}
+              run={data}
+              now={now}
+              selected={chosen}
+              onSelect={(key) => navigate({ search: { step: key } })}
+            />
+          )}
           <div className="min-w-0 space-y-4">
             {chosen ? (
               <StepDetail
@@ -282,8 +337,17 @@ function RunView({
           </div>
         </div>
 
-        <RunValues key={data.id} run={data} shown={chosen} />
+        <RunValues key={data.id} run={data} />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedRunPage() {
+  return (
+    <LocalGated page="runs">
+      <RunPage />
+    </LocalGated>
   );
 }

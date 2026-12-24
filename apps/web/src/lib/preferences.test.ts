@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { browserLanguage } from "#src/i18n/languages";
 import {
   applyPreferences,
   DEFAULT_PREFERENCES,
@@ -17,7 +18,28 @@ import {
 import page from "../../index.html?raw";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   resetPreferences();
+});
+
+describe("the language of a new viewer", () => {
+  it("is the first one their browser asks for that the console has, a region apart", () => {
+    expect(browserLanguage(["fr-FR", "en-US"])).toBe("fr");
+    expect(browserLanguage(["de-DE", "FR-ca", "en"])).toBe("fr");
+    expect(browserLanguage(["en-GB", "fr"])).toBe("en");
+  });
+
+  it("is English when the browser asks for none of them, or for nothing", () => {
+    expect(browserLanguage(["de-DE", "ja"])).toBe("en");
+    expect(browserLanguage([])).toBe("en");
+  });
+
+  it("is read from the browser until the viewer chooses, and a choice stays", () => {
+    vi.stubGlobal("navigator", { languages: ["fr-FR"] });
+    expect(preferencesSchema.parse({}).language).toBe("fr");
+    expect(preferencesSchema.parse({ language: "en" }).language).toBe("en");
+    expect(preferencesSchema.parse({ language: "xx" }).language).toBe("fr");
+  });
 });
 
 describe("the preferences", () => {

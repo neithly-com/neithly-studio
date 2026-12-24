@@ -1,11 +1,12 @@
+import { Menu } from "@base-ui/react/menu";
 import { Tabs } from "@base-ui/react/tabs";
+import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { FilePlus, GitCommitHorizontal, ListFilter, Plus } from "lucide-react";
+import { ChevronsDownUp, FilePlus, GitCommitHorizontal, Plus } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,14 +15,15 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import {
-  deleteRepositoryFile,
   getListDraftsQueryKey,
   getReadDraftQueryKey,
   moveDraft,
   saveDrafts,
   useListDrafts,
+  useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { ActivityMenu } from "#src/components/activity-menu";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
 import {
@@ -31,37 +33,56 @@ import {
   MigrationsStatus,
 } from "#src/components/checks-status";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
-import { type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
+import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
+import { NewPageDialog } from "#src/components/documentation/new-page-dialog";
+import { filesWithDrafts } from "#src/components/documentation/pages";
 import { EditorHome } from "#src/components/editor-home";
+import { ElementsExplorer } from "#src/components/elements-explorer";
 import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/file-explorer";
 import { FilePane } from "#src/components/file-pane";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
-import { importRewrites, importersOf, ownRewrite } from "#src/components/move-imports";
+import {
+  importersOf,
+  importRewrites,
+  ownRewrite,
+  registrationRewrites,
+} from "#src/components/move-imports";
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import type { CodeError, OpenProblems } from "#src/components/problems/listed";
+import { ProblemsMenu } from "#src/components/problems/problems-menu";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SearchPanel, type SearchRequest } from "#src/components/search-panel";
 import { TestMode } from "#src/components/test-mode/test-mode";
+import { TestsStatus } from "#src/components/tests-status";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
+import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { TabList } from "#src/components/ui/page-tabs";
 import type { CodeTarget } from "#src/components/use-code-commands";
+import { useInstallRunning } from "#src/components/use-install-running";
 import {
+  appFolderOf,
+  GUEST_LANGUAGE_IDS,
   LANGUAGE_IDS,
   useDraftsInServer,
   useLanguageServer,
+  useReconnectWhenInstalled,
 } from "#src/components/use-language-server";
-import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/draft-queue";
-import { folderOf, foldersAbove, languageOf } from "#src/lib/files";
-import { useHoldUnload } from "#src/lib/hold-unload";
-import { KEYMAP, useShortcut } from "#src/lib/keymap";
-import { rememberFile, setPreferences, usePreference } from "#src/lib/preferences";
-import { cn } from "#src/lib/utils";
+import { WritersOnly } from "#src/components/writers-only";
+import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
+import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
+import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import { countable, installDue, silenced } from "#src/lib/editor/install-due";
+import { undoesCreation } from "#src/lib/editor/undoes-creation";
+import { rememberFile, usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
+import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 
 /** What the lower part of the explorer shows: the tree of the files, or the search in them. */
 /**
@@ -111,7 +132,7 @@ export function EditorWorkspace({
   branch,
   path,
   at,
-  test = false,
+  test: asked = false,
   migration = false,
   onOpen,
   onClose,
@@ -146,6 +167,9 @@ export function EditorWorkspace({
 }) {
   const { t } = useTranslation(["editor", "common"]);
   const drafts = useListDrafts(project.id, { branch }, { query: { staleTime: 10_000 } });
+  const canWrite = useCanWrite();
+  // The test mode runs and sends: a reader who follows a link to it gets the file.
+  const test = asked && canWrite;
   const queryClient = useQueryClient();
   // A file left while its save is on its way, waits or is to be tried again: its pane is gone,
   // but closing the page would still lose it.
@@ -169,7 +193,7 @@ export function EditorWorkspace({
   // dialog said so before anything was typed).
   const [fromHome, setFromHome] = useState(false);
   const firstApi = project.applications.find(
-    (application) => application.type === "api" && application.missingSince === null,
+    (application) => servesAdmin(application) && application.missingSince === null,
   );
   const createFromHome = (kind: "workflow" | "function" | "event" | "table") => {
     setFromHome(true);
@@ -179,26 +203,21 @@ export function EditorWorkspace({
   const [discards, setDiscards] = useState(0);
   // The errors TypeScript found in each file opened, by branch and path: the explorer marks them
   // and Changements names them before a commit (J35). A file not opened since is not known.
-  const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, number>>(new Map());
-  const errors = new Map(
-    [...errorsBy].flatMap(([key, count]) =>
-      key.startsWith(`${branch}\u0000`) ? [[key.slice(branch.length + 1), count] as const] : [],
-    ),
-  );
-  const countErrors = (file: string, count: number) =>
+  const [errorsBy, setErrorsBy] = useState<ReadonlyMap<string, CodeError[]>>(new Map());
+  // The problems of the file open, as its pane has them.
+  const [openProblems, setOpenProblems] = useState<OpenProblems>();
+  const takeProblems = (file: string, next: OpenProblems | undefined) =>
+    setOpenProblems((current) => next ?? (current?.path === file ? undefined : current));
+  const countErrors = (file: string, found: CodeError[]) =>
     setErrorsBy((current) => {
       const key = `${branch}\u0000${file}`;
-      if ((current.get(key) ?? 0) === count) return current;
+      if (JSON.stringify(current.get(key) ?? []) === JSON.stringify(found)) return current;
       const next = new Map(current);
-      if (count === 0) next.delete(key);
-      else next.set(key, count);
+      if (found.length === 0) next.delete(key);
+      else next.set(key, found);
       return next;
     });
   const [side, setSide] = useState<Side>("files");
-  // « Éléments seulement » (ADR 0019): the tree keeps the files the index knows, drafts included.
-  // Until the index is read, it shows them all.
-  const elementsOnly = usePreference((preferences) => preferences.elementsOnly);
-  const elementIndex = useIndexWithDrafts(project.id, branch, { enabled: elementsOnly });
   // The test mode starts on the workflow of the file open, an event from its schema (J40).
   const testIndex = useIndexWithDrafts(project.id, branch, { enabled: test });
   const testElements = testIndex.data?.elements ?? [];
@@ -216,17 +235,17 @@ export function EditorWorkspace({
       ),
     ),
   };
-  const elementPaths = useMemo(
-    () =>
-      elementsOnly && elementIndex.data
-        ? new Set(elementIndex.data.elements.map((element) => element.path))
-        : undefined,
-    [elementsOnly, elementIndex.data],
-  );
   // The width given to the explorer, kept in this browser as the drawers' are (F-deplacer).
   const explorerWidth = useDrawerWidth("explorer");
   const [searchRequest, setSearchRequest] = useState<SearchRequest>();
   const [newFile, setNewFile] = useState<{ folder: string }>();
+  // « Nouvelle page » of the documentation (#566), from the home of the editor.
+  const [newPage, setNewPage] = useState(false);
+  const branchFiles = useReadRepositoryFiles(
+    project.id,
+    { branch },
+    { query: { enabled: newPage } },
+  );
   // Ctrl Maj E: the tree takes the focus once it shows.
   const [treeRequest, setTreeRequest] = useState(0);
   const filesPanel = useRef<HTMLDivElement>(null);
@@ -247,13 +266,59 @@ export function EditorWorkspace({
   const languageServer = useLanguageServer(
     project.id,
     branch,
-    path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    (path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined) ||
+      // Changements asks it about the files of the commit, none opened as it may be.
+      (changes &&
+        (drafts.data?.drafts.some((draft) => LANGUAGE_IDS[languageOf(draft.path)] !== undefined) ??
+          false)),
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
-    shown: path,
-    errors,
+    shown: openProblems?.coded ? path : undefined,
+    status: languageServer.status,
     onErrors: countErrors,
   });
+  // « Cannot find module » while an install is due is no mistake of the code (H1): not counted, while
+  // the server waits for it, or a draft changes the packages.
+  const installRunning = useInstallRunning(project.id, branch);
+  const moduleDue = installDue(languageServer.status, drafts.data?.drafts ?? [], installRunning);
+  const draftList = drafts.data?.drafts ?? [];
+  const silentFor = (file: string) =>
+    silenced(file, languageServer.status, draftList, installRunning);
+  const codeErrors = new Map(
+    [...errorsBy].flatMap(([key, found]) => {
+      if (!key.startsWith(`${branch}\u0000`)) return [];
+      if (silentFor(key.slice(branch.length + 1))) return [];
+      const counted = countable(found, moduleDue);
+      return counted.length === 0 ? [] : [[key.slice(branch.length + 1), counted] as const];
+    }),
+  );
+  const errors = new Map([...codeErrors].map(([file, found]) => [file, found.length]));
+  // From the first file of a guest's application opened (Python, ADR 0032): the language server
+  // its kind brings, in its folder, kept until a file of another such application is opened.
+  const guestFile =
+    path !== undefined && GUEST_LANGUAGE_IDS[languageOf(path)] !== undefined
+      ? appFolderOf(path)
+      : undefined;
+  const [guestApp, setGuestApp] = useState(guestFile);
+  if (guestFile !== undefined && guestFile !== guestApp) setGuestApp(guestFile);
+  const guestServer = useLanguageServer(project.id, branch, guestApp !== undefined, guestApp);
+  // The project's linter, from the first file of code opened: its errors are drawn with the type
+  // errors. A branch that has not installed it (no checks yet) simply shows none; nor does an
+  // editor whose option « Show the linter's errors » is off (Project settings › Editor).
+  const lint = usePreference((preferences) => preferences.codeLint);
+  const lintServer = useLanguageServer(
+    project.id,
+    branch,
+    lint && path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    undefined,
+    "lint",
+  );
+  useReconnectWhenInstalled(
+    project.id,
+    branch,
+    [languageServer, guestServer, lintServer],
+    drafts.data?.head,
+  );
 
   // The folders of a file opened, open in the tree: once per file, so that one can close them.
   const [openedFor, setOpenedFor] = useState(path);
@@ -294,7 +359,7 @@ export function EditorWorkspace({
     ? t("drafts.unread", { reason: repositoryRefusal(drafts.error) })
     : undefined;
   const paneSaysIt = Boolean(path) && !test && drafts.data === undefined;
-  const creationRefused = drafts.data === undefined || protectedBy !== undefined;
+  const creationRefused = drafts.data === undefined || protectedBy !== undefined || !canWrite;
   // Dev, when it runs this branch: each commit deploys it.
   const devHere = project.environments.find(
     (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
@@ -342,7 +407,8 @@ export function EditorWorkspace({
   // open among those that listed it closes too, and opens again with its new text: closed, it
   // saves what was typed in it last, so the files that listed it are read again. A file open that
   // the deletion empties, deleted with it, closes and stays closed.
-  const deleteFile = async (file: string, shown: DeletionPlan) => {
+  // A folder goes the same way, with all its files: the one open among them closes.
+  const deleteFiles = async (files: string[], shown: DeletionPlan) => {
     const closePane = async () => {
       const gone = new Promise<void>((resolve) => paneGone.current.push(resolve));
       onClose();
@@ -353,33 +419,16 @@ export function EditorWorkspace({
       paneShown && path !== undefined && rewritten.includes(path) ? path : undefined;
     const emptiedShown =
       paneShown && path !== undefined && shown.deletes.some((deleted) => deleted.path === path);
-    if ((file === path && paneShown) || listerShown !== undefined || emptiedShown) {
+    const ownShown = paneShown && path !== undefined && files.includes(path) ? path : undefined;
+    if (ownShown !== undefined || listerShown !== undefined || emptiedShown) {
       await closePane();
     }
     try {
-      const plan = listerShown === undefined ? shown : await deletionPlan(project.id, branch, file);
-      await draftQueue(project.id, branch, file).giveUp(async () => {
-        const deleted = await deleteRepositoryFile(project.id, {
-          branch,
-          path: file,
-          rewrites: plan.rewrites.map(({ path: listed, content, base, baseSha }) => ({
-            path: listed,
-            content,
-            base,
-            baseSha,
-          })),
-          ...(plan.deletes.length > 0 && { deletes: plan.deletes.map((other) => other.path) }),
-        });
-        for (const [at, draft] of [
-          [file, deleted.file],
-          ...deleted.rewritten.map((rewrite) => [rewrite.path, rewrite.draft] as const),
-          ...deleted.deleted.map((other) => [other.path, other.draft] as const),
-        ] as const) {
-          const key = getReadDraftQueryKey(project.id, { branch, path: at });
-          if (draft) queryClient.setQueryData(key, draft);
-          else queryClient.removeQueries({ queryKey: key });
-        }
-      });
+      const plan =
+        listerShown === undefined ? shown : await deletionPlan(project.id, branch, files);
+      await draftQueue(project.id, branch, ownShown ?? files[0]!).giveUp(() =>
+        deleteAsDrafts(queryClient, project.id, branch, files, plan),
+      );
     } catch (error) {
       if (listerShown !== undefined) onOpen(listerShown);
       throw error;
@@ -390,6 +439,16 @@ export function EditorWorkspace({
     }
     if (listerShown !== undefined) onOpen(listerShown);
   };
+
+  // A new file's draft given up, from the pane or from Changements: what creating it wrote in
+  // other files (its import and route in a controller, its place in a module, its export in the
+  // schema) goes with it, as a deletion from the explorer does it, and nothing else of those files
+  // (the owner's test of 2026-12-23: a workflow given up left its import and broke the build).
+  // Undefined for any other draft, which is given up as it is.
+  const giveUpNew = (file: string) =>
+    drafts.data && undoesCreation(drafts.data.drafts, file)
+      ? async () => deleteFiles([file], await deletionPlan(project.id, branch, [file]))
+      : undefined;
 
   // A file moved or renamed from the explorer (F-deplacer): its text, with what its pane still had
   // to save, goes to a draft at its new path, and a draft deletes it at the old one. Open, the file
@@ -414,7 +473,17 @@ export function EditorWorkspace({
     let imports = 0;
     let files = 0;
     try {
-      const theirs = await importRewrites(project.id, branch, importers.paths, move);
+      const imported = await importRewrites(project.id, branch, importers.paths, move);
+      const theirs = {
+        imports: imported.imports,
+        rewrites: await registrationRewrites(
+          project.id,
+          branch,
+          move,
+          importers.paths,
+          imported.rewrites,
+        ),
+      };
       const ran = await draftQueue(project.id, branch, from).move(async () => {
         const own = await ownRewrite(project.id, branch, move);
         const moved = await moveDraft(project.id, {
@@ -468,18 +537,32 @@ export function EditorWorkspace({
           <div
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
-            className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3"
+            // Two badges of their own beside that of the activity push the breadcrumb out of
+            // a narrow bar: they then keep their icon, their name still said.
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
-            <ChecksStatus projectId={project.id} branch={branch} />
-            <LockfileStatus projectId={project.id} branch={branch} />
-            <MigrationsStatus
+            <ProblemsMenu
               projectId={project.id}
               branch={branch}
-              asked={migration}
-              onAsked={onMigration}
+              path={path}
+              open={openProblems}
+              codeErrors={codeErrors}
               onOpen={onOpen}
             />
-            {devHere && <DevStatus project={project} environment={devHere} />}
+            <ActivityMenu>
+              <ChecksStatus projectId={project.id} branch={branch} />
+              <TestsStatus projectId={project.id} branch={branch} />
+              <LockfileStatus projectId={project.id} branch={branch} />
+              <MigrationsStatus
+                projectId={project.id}
+                branch={branch}
+                dev={devHere}
+                asked={migration}
+                onAsked={onMigration}
+                onOpen={onOpen}
+              />
+              {devHere && <DevStatus project={project} environment={devHere} />}
+            </ActivityMenu>
           </div>,
           statusSlot,
         )}
@@ -498,22 +581,25 @@ export function EditorWorkspace({
             </span>
             <BranchMenu
               project={project}
+              repository={repository}
               workspace={workspace}
               branch={branch}
               onBranch={onBranch}
             />
           </div>
-          {protectedBy && (
+          {protectedBy && canWrite && (
             <p className="text-xs">{t("workspace.readOnly", { environment: protectedBy.name })}</p>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={list.length === 0 || protectedBy !== undefined}
-            onClick={() => setChanges(true)}
-          >
-            <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
-          </Button>
+          <WritersOnly>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={list.length === 0 || protectedBy !== undefined}
+              onClick={() => setChanges(true)}
+            >
+              <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
+            </Button>
+          </WritersOnly>
           {drafts.isError && !paneSaysIt && (
             <p className="text-xs text-destructive">{draftsFailed}</p>
           )}
@@ -531,15 +617,14 @@ export function EditorWorkspace({
             />
             {side === "files" && (
               <IconButton
-                label={t("workspace.elementsOnly")}
-                aria-pressed={elementsOnly}
-                className={cn(elementsOnly && "bg-accent text-accent-foreground")}
-                onClick={() => setPreferences({ elementsOnly: !elementsOnly })}
+                label={t("workspace.collapseAll")}
+                disabled={expanded.size === 0}
+                onClick={() => setExpanded(new Set())}
               >
-                <ListFilter aria-hidden />
+                <ChevronsDownUp aria-hidden />
               </IconButton>
             )}
-            {side === "files" && (
+            {side === "files" && canWrite && (
               // It was only in the menu of the right click (test of 2026-12-15, K35), where it stays
               // on a touch screen: a third target of 44 px would cut « Rechercher » off.
               <IconButton
@@ -556,13 +641,23 @@ export function EditorWorkspace({
                 <FilePlus aria-hidden />
               </IconButton>
             )}
-            <IconButton
-              label={t("create.workflow")}
-              disabled={creationRefused}
-              onClick={() => setCreating("workflow")}
-            >
-              <Plus aria-hidden />
-            </IconButton>
+            {/* Every kind of element, where it was a workflow only (ED-5). */}
+            <WritersOnly>
+              <MenuRoot>
+                <Menu.Trigger
+                  render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+                >
+                  <Plus aria-hidden />
+                </Menu.Trigger>
+                <MenuPopup align="end" sideOffset={4} className="min-w-48">
+                  {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                    <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
+                      {t(`create.${kind}`)}
+                    </Menu.Item>
+                  ))}
+                </MenuPopup>
+              </MenuRoot>
+            </WritersOnly>
           </div>
           {/* Both stay mounted: the tree keeps its place, the search its text and its lines. */}
           <Tabs.Panel
@@ -580,7 +675,6 @@ export function EditorWorkspace({
               selected={path}
               marks={marks}
               errors={errors}
-              elementPaths={elementPaths}
               expanded={expanded}
               onToggle={(folder, open) =>
                 setExpanded((current) => {
@@ -596,7 +690,7 @@ export function EditorWorkspace({
               onPlace={setPlace}
               onCreateFile={createFile}
               onCreateFolder={createFolder}
-              onDeleteFile={deleteFile}
+              onDeleteFile={deleteFiles}
               onMoveFile={moveFile}
               onNewWorkflow={(folder) => {
                 setPlace(folder);
@@ -635,6 +729,12 @@ export function EditorWorkspace({
             />
           </Tabs.Panel>
         </Tabs.Root>
+        <ElementsExplorer
+          projectId={project.id}
+          branch={branch}
+          selected={path}
+          onOpen={(file) => onOpen(file)}
+        />
       </nav>
       <section
         aria-label={test ? t("test.title") : t("common:nav.editor")}
@@ -651,12 +751,26 @@ export function EditorWorkspace({
               path={path}
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
-              readOnlyBranch={protectedBy ? t("workspace.protectedBranch") : undefined}
-              languageServer={languageServer}
+              onGiveUpNew={giveUpNew(path)}
+              readOnlyBranch={
+                !canWrite
+                  ? t("workspace.reader")
+                  : protectedBy
+                    ? t("workspace.protectedBranch")
+                    : undefined
+              }
+              languageServer={
+                guestFile === undefined
+                  ? { ...languageServer, lint: lintServer.client }
+                  : guestServer
+              }
               at={at}
               onArrived={onArrived}
               onOpen={onOpen}
               onErrors={countErrors}
+              installDue={moduleDue}
+              silent={path !== undefined && silentFor(path)}
+              onProblems={takeProblems}
             />
           </PaneLife>
         ) : path ? (
@@ -666,24 +780,43 @@ export function EditorWorkspace({
             </QueryState>
           </div>
         ) : (
-          <EditorHome
-            project={project}
-            workspace={workspace}
-            branch={branch}
-            drafts={drafts.data?.drafts}
-            draftsFailed={draftsFailed}
-            protectedBy={protectedBy?.name}
-            creationRefused={creationRefused}
-            onBranch={onBranch}
-            onChanges={() => setChanges(true)}
-            onNewWorkflow={() => createFromHome("workflow")}
-            onNewFunction={() => createFromHome("function")}
-            onNewEvent={() => createFromHome("event")}
-            onNewTable={() => createFromHome("table")}
-            onRetire={(file) => setRetiring({ path: file, open: true })}
-          />
+          // Only its content scrolls: the grid is as tall as the screen, so what it holds must
+          // not push the page (test of 2026-12-21).
+          <div data-scroll="" className="min-h-0 flex-1 overflow-auto">
+            <EditorHome
+              project={project}
+              workspace={workspace}
+              branch={branch}
+              drafts={drafts.data?.drafts}
+              draftsFailed={draftsFailed}
+              protectedBy={protectedBy?.name}
+              creationRefused={creationRefused}
+              onBranch={onBranch}
+              onChanges={() => setChanges(true)}
+              onNewWorkflow={() => createFromHome("workflow")}
+              onNewFunction={() => createFromHome("function")}
+              onNewEvent={() => createFromHome("event")}
+              onNewTable={() => createFromHome("table")}
+              onNewPage={() => setNewPage(true)}
+              onRetire={(file) => setRetiring({ path: file, open: true })}
+            />
+          </div>
         )}
       </section>
+      {drafts.data && (
+        <NewPageDialog
+          projectId={project.id}
+          branch={branch}
+          drafts={drafts.data}
+          taken={filesWithDrafts(branchFiles.data?.paths ?? [], drafts.data.drafts)}
+          open={newPage}
+          onOpenChange={setNewPage}
+          onCreated={(page) => {
+            setNewPage(false);
+            onOpen(page);
+          }}
+        />
+      )}
       {retiring && (
         <DeleteFileDialog
           projectId={project.id}
@@ -691,10 +824,10 @@ export function EditorWorkspace({
           applications={project.applications}
           path={retiring.path}
           branch={branch}
-          kind={drafts.data?.drafts.find((draft) => draft.path === retiring.path)?.kind}
+          drafts={marks}
           open={retiring.open}
           onOpenChange={(open) => setRetiring({ ...retiring, open })}
-          onDelete={deleteFile}
+          onDelete={deleteFiles}
           onShow={(file, line) => {
             setRetiring({ ...retiring, open: false });
             onOpen(file, { line, character: 0 });
@@ -708,14 +841,17 @@ export function EditorWorkspace({
           drafts={drafts.data}
           open={changes}
           onOpenChange={setChanges}
-          onOpenFile={(file) => {
+          onOpenFile={(file, at) => {
             setChanges(false);
-            onOpen(file);
+            onOpen(file, at);
           }}
+          giveUpNew={giveUpNew}
           onDiscarded={(file) => {
             if (file === path) setDiscards((count) => count + 1);
           }}
-          typeErrors={errors}
+          languageServer={languageServer.client}
+          typeStatus={languageServer.client ? languageServer.status : undefined}
+          moduleDue={moduleDue}
         />
       )}
       {drafts.data &&

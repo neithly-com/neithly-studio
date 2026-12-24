@@ -1,21 +1,23 @@
 import type { StepRole } from "@repo/schemas";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Search } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminRun, AdminRunStepsItem } from "#src/api/generated/api.schemas";
 import { statusClass, StepRoleIcon, StepStatusIcon } from "#src/components/status";
+import { CutText } from "#src/components/ui/cut-text";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
-import { type Change, useChanges } from "#src/lib/changes";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { type Change, useChanges } from "#src/lib/editor/changes";
 import { formatMs } from "#src/lib/format";
-import { usePhone } from "#src/lib/media";
 import { usePreference } from "#src/lib/preferences";
-import { noStepsYet, roleOf, STEP_ROLE, stepEnd, stepStatus } from "#src/lib/runs";
+import { noStepsYet, roleOf, STEP_ROLE, stepEnd, stepStatus } from "#src/lib/runs/runs";
 import { absolute, duration, milliseconds } from "#src/lib/time";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 // The timeline of a run, which is also the table of its steps: every step on one time axis, the
@@ -336,7 +338,7 @@ export function RunTimeline({
     requestAnimationFrame(() => find()?.focus());
   };
   // As tall as the field and the axis beside them, on one line each.
-  const chip = "h-7 min-h-[28px] whitespace-nowrap";
+  const chip = "h-8 whitespace-nowrap";
 
   return (
     // `isolate`: the sticky header and the layer of the gaps rise above the rows, never above the
@@ -351,7 +353,6 @@ export function RunTimeline({
           {t("timeline.title")}
         </h2>
         <Segmented
-          size="sm"
           className="@2xl:order-last @2xl:ml-auto"
           label={t("timeline.axis")}
           value={compress}
@@ -373,7 +374,7 @@ export function RunTimeline({
             onChange={(event) => setText(event.target.value)}
             placeholder={t("timeline.filterKeys")}
             aria-label={t("timeline.filterSteps")}
-            className="h-7 min-h-[28px] rounded-md pr-2 pl-7 text-xs md:text-xs @2xl:w-44 pointer-coarse:h-11"
+            className="pr-2 pl-7 text-xs md:text-xs @2xl:w-44"
           />
         </label>
         <div role="group" aria-label={t("timeline.roles")} className="flex flex-wrap gap-1">
@@ -447,9 +448,11 @@ export function RunTimeline({
                 // a total longer than the run (test of 2026-12-13).
                 children:
                   !run.finishedAt && axis.end > now ? (
-                    <span className="font-mono" title={t("timeline.wakeHint")}>
-                      {t("timeline.wakeAt", { duration: formatMs(axis.end - axis.start) })}
-                    </span>
+                    <Tooltip content={t("timeline.wakeHint")}>
+                      <span className="font-mono">
+                        {t("timeline.wakeAt", { duration: formatMs(axis.end - axis.start) })}
+                      </span>
+                    </Tooltip>
                   ) : (
                     <span className="font-mono">{formatMs(axis.end - axis.start)}</span>
                   ),
@@ -589,6 +592,7 @@ function StepRow({
   const right = started === null ? 0 : axis.x(endOf(step, now));
   const role = roleOf(step);
   const kind = step.kind;
+  const again = step.interruptions ?? 0;
   const until =
     !step.finishedAt && step.wakeAt && (kind === "sleep" || kind === "wait")
       ? t(kind === "sleep" ? "timeline.asleepUntil" : "timeline.waitsUntil", {
@@ -637,16 +641,30 @@ function StepRow({
       <span role="cell" className="flex min-w-0 items-center gap-1.5">
         <StepStatusIcon status={step.status} className="size-3.5" />
         <StepRoleIcon step={step} />
-        <span
+        <CutText
           className={cn("truncate font-mono", role !== "step" && "text-muted-foreground")}
           title={step.key}
         >
           {step.key}
+        </CutText>
+      </span>
+      <Tooltip content={again > 0 ? t("timeline.doneAgain", { count: again }) : undefined}>
+        <span
+          role="cell"
+          className={cn(
+            "flex items-center gap-1 font-mono",
+            (step.attempts > 1 || again > 0) && "text-status-waiting",
+          )}
+        >
+          {kind === "step" ? step.attempts : "—"}
+          {again > 0 && (
+            <>
+              <RotateCcw aria-hidden className="size-3" />
+              <span className="sr-only">{t("timeline.doneAgain", { count: again })}</span>
+            </>
+          )}
         </span>
-      </span>
-      <span role="cell" className={cn("font-mono", step.attempts > 1 && "text-status-waiting")}>
-        {kind === "step" ? step.attempts : "—"}
-      </span>
+      </Tooltip>
       <span role="cell" className="font-mono text-muted-foreground">
         {duration(step.startedAt, stepEnd(step), now)}
       </span>
@@ -678,13 +696,14 @@ function StepRow({
           />
         )}
         {!step.finishedAt && started !== null && (
-          <span
-            aria-hidden
-            // Centred on the time it marks, set off from the bar by a ring of the card.
-            className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground ring-2 ring-card transition-[left] duration-slow ease-move motion-reduce:transition-none"
-            style={{ left: `${axis.x(now)}%` }}
-            title={t("timeline.now")}
-          />
+          <Tooltip content={t("timeline.now")}>
+            <span
+              aria-hidden
+              // Centred on the time it marks, set off from the bar by a ring of the card.
+              className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground ring-2 ring-card transition-[left] duration-slow ease-move motion-reduce:transition-none"
+              style={{ left: `${axis.x(now)}%` }}
+            />
+          </Tooltip>
         )}
       </span>
     </div>

@@ -80,6 +80,89 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("an API whose dependency is down", () => {
+  function sick(body: unknown, status = 503) {
+    return environment({
+      transport: async (_to, url) => {
+        if (url.pathname === "/health") return Response.json(body, { status });
+        const path = url.pathname.replace(/^\/admin\/v1\//, "");
+        return answers[path] === undefined
+          ? new Response(null, { status: 404 })
+          : Response.json(answers[path]);
+      },
+    });
+  }
+
+  it("is not told as responding while its /health answers 503", async () => {
+    const { reader } = sick({
+      status: "error",
+      error: { valkey: { status: "down" } },
+      details: { postgres: { status: "up" }, valkey: { status: "down" } },
+    });
+
+    const health = await reader.health(params);
+    expect(health.applications[0]).toMatchObject({
+      state: "failed",
+      message: expect.stringContaining("valkey is down"),
+    });
+    // The runs are read through an application that answers: none does, the page says why.
+    expect(health.environment.state).toBe("unread");
+  });
+
+  it("is responding when /health says nothing of the kind", async () => {
+    const { reader } = sick({ status: "ok" }, 200);
+
+    expect((await reader.health(params)).applications[0]).toMatchObject({ state: "up" });
+  });
+});
+
+describe("the calls run in the request, in the health", () => {
+  const calls = {
+    hours: 24,
+    since: null,
+    workflows: [
+      { slug: "login", completed: 4, refused: 1, failed: 2, lastProblem: null, lastFailedAt: null },
+    ],
+  };
+  function counting(answer: () => Response, features = [...meta.features, "calls"]) {
+    return environment({
+      transport: async (_to, url) => {
+        const path = url.pathname.replace(/^\/admin\/v1\//, "");
+        if (path === "calls") return answer();
+        const body = path === "meta" ? { ...meta, features } : answers[path];
+        return body === undefined ? new Response(null, { status: 404 }) : Response.json(body);
+      },
+    });
+  }
+
+  it("reads them from an API that counts them", async () => {
+    const { reader } = counting(() => Response.json(calls));
+
+    expect((await reader.health(params)).environment).toMatchObject({
+      state: "up",
+      recent: { calls: { total: 7, refused: 1, failed: 2 } },
+    });
+  });
+
+  it("does not ask an older API for them", async () => {
+    const { asked, reader } = counting(() => Response.json(calls), meta.features);
+
+    const { environment: read } = await reader.health(params);
+
+    expect(read).toMatchObject({ state: "up", recent: { runs: 0, failed: 0 } });
+    expect(asked).not.toContain("calls");
+  });
+
+  it("still gives the runs when the calls cannot be read", async () => {
+    const { reader } = counting(() => new Response(null, { status: 500 }));
+
+    const { environment: read } = await reader.health(params);
+
+    expect(read).toMatchObject({ state: "up" });
+    expect(read).not.toHaveProperty("recent.calls");
+  });
+});
+
 describe("the descriptions an environment reader keeps", () => {
   it("keeps a description once for each time it reads it, not at each health", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -108,6 +191,21 @@ describe("the descriptions an environment reader keeps", () => {
     await reader.plan(params);
 
     expect(keepPlan).toHaveBeenCalledTimes(3);
+  });
+
+  // A workflow deployed stayed missing from the list of the test mode until the page was reloaded.
+  it.each([
+    { where: "Dev, deployed by the tool", dev: true, reads: 2 },
+    { where: "an environment deployed outside it", dev: false, reads: 1 },
+  ])("reads the plan of $where again within the minute: $reads", async ({ dev, reads }) => {
+    const { asked, reader } = environment({
+      target: async () => ({ url: API, key: "key", ...(dev ? { dev } : {}) }),
+    });
+
+    await reader.plan(params);
+    await reader.plan(params);
+
+    expect(asked.filter((path) => path === "app")).toHaveLength(reads);
   });
 
   it("forgets the reads it kept once it no longer holds them: a deployment made again", async () => {
@@ -289,6 +387,77 @@ describe("the processes an environment reader counts", () => {
     expect(application).toMatchObject({ state: "up" });
     expect(application).not.toHaveProperty("instances");
     expect(asked).not.toContain("instances");
+  });
+});
+
+describe("the API an environment reader reads the runs through (ADR 0032)", () => {
+  const nest = "http://localhost:3001";
+  const python = "http://localhost:3002";
+
+  /**
+   * An environment of two APIs: one of the tool, and one of another kind that lists its features
+   * and serves no runs, at a higher revision.
+   */
+  function mixed() {
+    const asked: string[] = [];
+    const admin = new AdminReader({
+      transport: async (to, url) => {
+        const path = url.pathname.replace(/^\/admin\/v1\//, "");
+        asked.push(`${to.url} ${path}`);
+        if (to.url === python) {
+          if (path === "meta") {
+            return Response.json({
+              ...meta,
+              revision: 20,
+              features: ["meta", "meta.app", "metrics", "logs", "explicit"],
+              app: { id: "python" },
+            });
+          }
+          return Response.json({ statusCode: 404 }, { status: 404 });
+        }
+        const body = answers[path];
+        return body === undefined
+          ? Response.json({ statusCode: 404 }, { status: 404 })
+          : Response.json(body);
+      },
+    });
+    const deployments: Deployed[] = [
+      { url: python, slug: "python", applicationId: "0198f0b2-0000-7000-8000-000000000007" },
+      { url: nest, slug: "api", applicationId: APPLICATION },
+    ].map(({ url, slug, applicationId }, index) => ({
+      deploymentId: `deployment-${index}`,
+      applicationId,
+      slug,
+      name: slug,
+      type: "api",
+      url,
+      target: async () => ({ url, key: "key" }),
+      kept: async () => null,
+    }));
+    const reader = new EnvironmentReader({
+      admin,
+      deployed: async () => deployments,
+      keepPlan: async () => {},
+    });
+    return { asked, reader };
+  }
+
+  it("reads them through an API that serves them, not one of a higher revision that does not", async () => {
+    const { asked, reader } = mixed();
+    const health = await reader.health(params);
+
+    expect(health.environment).toMatchObject({ state: "up", reader: APPLICATION });
+    expect(asked).not.toContain(`${python} workflows`);
+  });
+
+  it("says the features each API lists", async () => {
+    const { reader } = mixed();
+    const { applications } = await reader.health(params);
+
+    expect(applications.map((application) => application.features)).toEqual([
+      ["meta", "meta.app", "metrics", "logs", "explicit"],
+      meta.features,
+    ]);
   });
 });
 

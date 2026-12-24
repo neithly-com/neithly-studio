@@ -3,7 +3,7 @@
 Nov 2, 2026
 
 The starting document. The ADRs that follow specify or replace some of its points (scripts without
-`tsx`, infrastructure in CI, services of the features, updates through `pnpm features`): where they
+`tsx`, infrastructure in CI): where they
 differ, they prevail.
 
 ## Overview

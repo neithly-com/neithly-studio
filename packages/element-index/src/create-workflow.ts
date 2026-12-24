@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { CALLER_TYPE } from "./caller-type";
 import { applyChanges } from "./edit";
 import { ensureValue, syncImports } from "./edit-imports";
 import {
@@ -16,17 +17,24 @@ import {
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
+import { withRouteAccess, withRouteRoles } from "./route-access";
+import { takeCaller } from "./route-caller";
+import {
+  checkRoutePath,
+  NEW_ROUTE_METHODS,
+  type NewRouteMethod,
+  parameterZod,
+  pathParametersOf,
+} from "./route-path";
 import { say } from "./say";
 import { children } from "./syntax";
+
+export { checkRoutePath, NEW_ROUTE_METHODS, type NewRouteMethod, pathParametersOf };
 
 // A new workflow, written where the project's conventions want it (V3-nouvel-element, lot 8 of
 // the big test): its file, its class in the providers of its module, and, for an HTTP trigger, its
 // route in the controller of that module, created and listed when the module has none. In a
 // generated app `route` only describes the workflow to the admin API: the controller serves it.
-
-/** The methods the route of a new workflow answers. */
-export const NEW_ROUTE_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-export type NewRouteMethod = (typeof NEW_ROUTE_METHODS)[number];
 
 /**
  * The codes the route of a new workflow may answer. Nest answers 201 to a POST and 200 to the
@@ -40,7 +48,10 @@ export type NewRouteStatus = (typeof NEW_ROUTE_STATUSES)[number];
 export const defaultStatusOf = (method: NewRouteMethod): NewRouteStatus =>
   method === "POST" ? 201 : 200;
 
-/** What starts a new workflow: a request, or an event of its application. */
+export const NEW_ROUTE_ACCESSES = ["key", "user", "public"] as const;
+export type NewRouteAccess = (typeof NEW_ROUTE_ACCESSES)[number];
+
+/** What starts a new workflow: a request, an event of its application, or the clock. */
 export type NewTrigger =
   | {
       type: "http";
@@ -48,11 +59,26 @@ export type NewTrigger =
       path: string;
       /** The code its route answers; Nest's own (`defaultStatusOf`) without one. */
       status?: NewRouteStatus;
+      /**
+       * Who may call the route (ADR 0041): `key` writes `@ForKey()` on it, where the project serves
+       * it (see {@link servesKey}); `user`, `@ForUser()`, and gives the workflow its caller (ADR
+       * 0069); `public` and none write nothing.
+       */
+      access?: NewRouteAccess;
+      /** The roles `@ForUser()` accepts, those of the project; any signed-in user without one. */
+      roles?: readonly string[];
     }
   | {
       type: "event";
       /** The event: its name, the variable that holds it and the file that exports it. */
       event: { name: string; variable: string; path: string };
+    }
+  | {
+      type: "cron";
+      /** When it starts: a cron expression of five fields, `0 6 * * *` each day at 6 (ADR 0077). */
+      schedule: string;
+      /** The time zone the expression is read in, `Europe/Paris`. */
+      timezone: string;
     };
 
 export interface NewWorkflow {
@@ -85,22 +111,12 @@ const SLUG = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 const DECORATOR = "#src/workflows/workflow.decorator";
 const WORKFLOWS = "#src/workflows/workflows.module";
 const NEST = "@nestjs/common";
+const KEY_GUARD = "#src/apps/api-key.guard";
 /** The methods whose input comes in the body; the others take it from the query. */
 const WITH_BODY = new Set<NewRouteMethod>(["POST", "PUT", "PATCH"]);
 
-/** A parameter of a path, as Nest and the engine write it: `:id`, alone between two `/`. */
-const PARAMETER = /^:[A-Za-z_]\w*$/;
-
 /** Whether a text is written as the engine wants a slug. */
 export const isSlug = (text: string) => SLUG.test(text);
-
-/** The parameters of a route's path, in their order: `/orders/:id/lines/:line` gives `id`, `line`. */
-export function pathParametersOf(path: string) {
-  return path
-    .split("/")
-    .filter((segment) => PARAMETER.test(segment))
-    .map((segment) => segment.slice(1));
-}
 
 /** The slug a name suggests: `Prévenir le transporteur` gives `prevenir-le-transporteur`. */
 export function slugOf(name: string) {
@@ -145,23 +161,29 @@ export function checkNewWorkflow(workflow: NewWorkflow): string | undefined {
     if (status !== undefined && !(NEW_ROUTE_STATUSES as readonly number[]).includes(status)) {
       return say("create.status", { status, statuses: NEW_ROUTE_STATUSES.join(", ") });
     }
-    if (!path.startsWith("/")) return say("create.pathStart");
-    const segments = path.split("/");
-    if (segments.some((segment) => segment.includes(":") && !PARAMETER.test(segment))) {
-      return say("create.pathParameter");
-    }
-    const parameters = pathParametersOf(path);
-    const twice = parameters.find((name, at) => parameters.indexOf(name) !== at);
-    if (twice !== undefined) return say("create.pathTwice", { name: twice });
-    const plain = segments.filter((segment) => !PARAMETER.test(segment)).join("/");
-    if (!/^[\w\-.~/]*$/.test(plain)) {
-      return say("create.pathCharacters");
-    }
-  } else if (
+    return checkRoutePath(path);
+  }
+  if (workflow.trigger.type === "cron") return checkSchedule(workflow.trigger);
+  if (
     APP_SOURCE.exec(workflow.trigger.event.path)?.[1] !==
     APP_SOURCE.exec(`${workflow.folder}/`)?.[1]
   ) {
     return say("create.eventElsewhere", { name: workflow.trigger.event.name });
+  }
+  return undefined;
+}
+
+/**
+ * Why a schedule cannot be written: not five fields, or a zone that does not exist. What the
+ * fields hold is for who reads cron expressions to say: this package has no reader of them.
+ */
+function checkSchedule({ schedule, timezone }: { schedule: string; timezone: string }) {
+  // Five: a sixth field would be read as seconds, which the engine does not promise.
+  if (schedule.trim().split(/\s+/).length !== 5) return say("create.schedule");
+  try {
+    Intl.DateTimeFormat("en", { timeZone: timezone });
+  } catch {
+    return say("create.timezone", { timezone });
   }
   return undefined;
 }
@@ -179,9 +201,10 @@ function workflowSource(workflow: NewWorkflow) {
       "",
       `import { Workflow, type WorkflowRun } from ${quoted(DECORATOR)};`,
     );
-    // Exported: the controller validates the request with it. A parameter of the path is a text
-    // field of it, as the path gives it: its type is changed in the fields of the input.
-    const fields = pathParametersOf(path).map((name) => `${name}: z.string()`);
+    // Exported: the controller validates the request with it. A parameter of the path is a field
+    // of it, an uuid when it names a row (`:id`, `:orderId`), as the keys of the tables are: a
+    // malformed one is refused before the database. Its type is changed in the fields of the input.
+    const fields = pathParametersOf(path).map((name) => `${name}: ${parameterZod(name)}`);
     declarations.push(
       `export const ${input} = z.object(${fields.length > 0 ? `{ ${fields.join(", ")} }` : "{}"});`,
       `type Input = z.output<typeof ${input}>;`,
@@ -189,6 +212,19 @@ function workflowSource(workflow: NewWorkflow) {
     settings.push(
       'trigger: { type: "http" }',
       `route: { method: ${quoted(method)}, path: ${quoted(path)} }`,
+      `input: ${input}`,
+    );
+  } else if (workflow.trigger.type === "cron") {
+    const { schedule, timezone } = workflow.trigger;
+    imports.push(
+      'import { z } from "zod";',
+      "",
+      `import { Workflow, type WorkflowRun } from ${quoted(DECORATOR)};`,
+    );
+    // Empty: a scheduled run is given nothing, and the engine refuses an input that wants a field.
+    declarations.push(`const ${input} = z.object({});`, `type Input = z.output<typeof ${input}>;`);
+    settings.push(
+      `trigger: { type: "cron", schedule: ${quoted(schedule.trim())}, timezone: ${quoted(timezone)} }`,
       `input: ${input}`,
     );
   } else {
@@ -227,7 +263,7 @@ function workflowSource(workflow: NewWorkflow) {
 }
 
 /** Where the module's own controller goes when it has none: `orders.module.ts` gives `orders.controller.ts`. */
-function ownController(modulePath: string, moduleClass: string | undefined) {
+export function ownController(modulePath: string, moduleClass: string | undefined) {
   const base = modulePath.replace(/\.module\.ts$/, "");
   const name = moduleClass?.replace(/Module$/, "") || pascal(base.slice(base.lastIndexOf("/") + 1));
   return { path: `${base}.controller.ts`, className: `${name}Controller` };
@@ -277,6 +313,7 @@ function controllerSource(
   modulePath: string,
   workflow: NewWorkflow,
   documented: boolean,
+  keyed: boolean,
 ) {
   const tag = /^apps\/[^/]+\/src\/(.+)\/[^/]+$/.exec(modulePath)?.[1];
   const writer = new Writer(
@@ -290,7 +327,7 @@ function controllerSource(
       "",
     ].join("\n"),
   );
-  routeIn(writer, place, workflow, documented);
+  routeIn(writer, place, workflow, documented, keyed);
   const text = applyChanges(writer.text, writer.changes);
   const swagger = [
     ...(tag === undefined ? [] : ["ApiTags"]),
@@ -311,6 +348,7 @@ function controllerSource(
       ],
       [WORKFLOWS, "Workflows"],
       ...(documented ? [[DECORATOR, "operationOf"]] : []),
+      ...(guardsRoute(workflow, keyed) ? [[KEY_GUARD, "ForKey"]] : []),
     ]
       .toSorted(([a], [b]) => a!.localeCompare(b!))
       .map(([from, names]) => `import { ${names} } from ${quoted(from!)};`),
@@ -328,6 +366,78 @@ export const decoratorPathOf = (folder: string) =>
  */
 export const servesOperations = (decoratorText: string) =>
   /export\s+(?:function|const)\s+operationOf\b/.test(decoratorText);
+
+/**
+ * Whether the project's `api-key.guard.ts` serves `ForKey`, which protects a route with the key of
+ * its API: a project generated before it does not.
+ */
+export const servesKey = (guardText: string) => /export\s+const\s+ForKey\b/.test(guardText);
+
+/** The file of the workflow engine that says what a trigger may hold. */
+export const ENGINE_REGISTRY_PATH = "packages/workflow/src/registry.ts";
+
+/**
+ * Whether the engine of the project starts workflows on a schedule (ADR 0077): one made before it
+ * would refuse `schedule` at the type check, and needs an update of the code of the tool first.
+ */
+export const servesSchedules = (registryText: string) =>
+  /\bschedule\?:\s*string/.test(registryText);
+
+/** What a project's engine exports, as its entry file says it. */
+export const ENGINE_INDEX_PATH = "packages/workflow/src/index.ts";
+
+/** The names a text imports from the engine (`@repo/workflow`), `type` marks and aliases apart. */
+const engineNamesOf = (text: string) =>
+  new Set(
+    [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@repo\/workflow["']/g)].flatMap(
+      ([, names]) =>
+        (names ?? "")
+          .split(",")
+          .map((name) =>
+            name
+              .trim()
+              .replace(/^type\s+/, "")
+              .split(/\s+as\s+/)[0]!
+              .trim(),
+          )
+          .filter(Boolean),
+    ),
+  );
+
+/**
+ * The names an edit starts importing from the engine, which the engine of the project may not have:
+ * one made before `lock` or `transaction` would write an import that fails the type check, and a
+ * one-click fix must never write code that does not compile. Only the names `engineText` (its
+ * entry file) does not mention are given.
+ */
+export function namesMissingFromEngine(before: string, after: string, engineText: string) {
+  const had = engineNamesOf(before);
+  return [...engineNamesOf(after)].filter(
+    (name) => !had.has(name) && !new RegExp(`\\b${name}\\b`).test(engineText),
+  );
+}
+
+/** The path of the guard of the key of an API, beside the folder of its app. */
+export const guardPathOf = (folder: string) =>
+  `${/^apps\/[^/]+\/src/.exec(folder)?.[0] ?? "apps/api/src"}/apps/api-key.guard.ts`;
+
+/** The path of the guard of the signed-in users of an API: there once a route asked for one. */
+export const userGuardPathOf = (folder: string) =>
+  guardPathOf(folder).replace(/api-key\.guard\.ts$/, "user.guard.ts");
+
+/** The path of the module that runs the workflows of an API. */
+export const workflowsModulePathOf = (folder: string) =>
+  decoratorPathOf(folder).replace(/workflow\.decorator\.ts$/, "workflows.module.ts");
+
+/**
+ * Whether the project's `workflows.module.ts` gives a workflow the caller of its route (ADR 0069):
+ * one made before it needs an update of the code of the tool first.
+ */
+export const servesCaller = (moduleText: string) => /\bCallerOf\b/.test(moduleText);
+
+/** Whether the route of `workflow` is written with `@ForKey()`. */
+const guardsRoute = (workflow: NewWorkflow, keyed: boolean) =>
+  keyed && workflow.trigger.type === "http" && workflow.trigger.access === "key";
 
 /** The decorators of `@nestjs/common` a route of `workflow` needs. */
 function nestNames(workflow: NewWorkflow) {
@@ -348,6 +458,55 @@ function httpCodeOf(trigger: NewTrigger) {
 }
 
 /**
+ * The method of a controller that serves the route of a workflow, its decorators aside: what it
+ * takes from the request, by the method and the path, and the run it asks of `Workflows`.
+ */
+export function handlerOf(
+  route: {
+    handler: string;
+    className: string;
+    input: string;
+    method: NewRouteMethod;
+    path: string;
+    /** The field of the controller that holds `Workflows`. */
+    field: string;
+    /** What the signed-in user it gives to the workflow is called, on a route that asks for one. */
+    caller?: string;
+  },
+  unit: string,
+) {
+  const { handler, className, input, method, path, field, caller } = route;
+  const from = WITH_BODY.has(method) ? "Body" : "Query";
+  const value = from === "Body" ? "body" : "query";
+  const parameters = pathParametersOf(path);
+  const taken = caller === undefined ? "" : `, @Caller() ${caller}: ${CALLER_TYPE}`;
+  const given = caller === undefined ? "" : `, ${caller}`;
+  if (parameters.length === 0) {
+    return [
+      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>${taken}) {`,
+      `${unit}return this.${field}.run(${className}, ${value}${given});`,
+      "}",
+    ];
+  }
+  // The path gives its parameters, the body or the query the rest of the input: both are
+  // derived from the input, so a field added to it later reaches the route without a change.
+  // From its fields alone, as zod cuts no object that has a rule of its own (« Contrainte sur
+  // l'ensemble »): the app would not start. `Workflows.run` checks the whole, rules included.
+  const fields = `z.object(${input}.shape)`;
+  const picked = `{ ${parameters.map((name) => `${name}: true`).join(", ")} }`;
+  const names = parameters.map((name) => quoted(name)).join(" | ");
+  const output = `z.output<typeof ${input}>`;
+  return [
+    `async ${handler}(`,
+    `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
+    `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>${taken},`,
+    ") {",
+    `${unit}return this.${field}.run(${className}, { ...${value}, ...params }${given});`,
+    "}",
+  ];
+}
+
+/**
  * The route of `workflow` at the end of the class of a controller, which receives `Workflows` in
  * its constructor, one made when it has none: whether it was made. Its imports are not written:
  * the caller writes them.
@@ -357,6 +516,7 @@ function routeIn(
   place: ControllerPlace,
   workflow: NewWorkflow,
   documented: boolean,
+  keyed: boolean,
 ): boolean {
   if (workflow.trigger.type !== "http") return false;
   const { method, path } = workflow.trigger;
@@ -397,9 +557,6 @@ function routeIn(
     const open = body.firstChild!;
     writer.change(open.to, open.to, `\n${made}\n`);
   }
-  const from = WITH_BODY.has(method) ? "Body" : "Query";
-  const value = from === "Body" ? "body" : "query";
-  const parameters = pathParametersOf(path);
   const code = httpCodeOf(workflow.trigger);
   const decorators = [
     // Its name and its documentation, read in the decorator of the workflow when the app starts:
@@ -407,34 +564,12 @@ function routeIn(
     ...(documented ? [`@ApiOperation(operationOf(${className}))`] : []),
     `@${method[0]}${method.slice(1).toLowerCase()}(${quoted(path)})`,
     ...(code === undefined ? [] : [`@HttpCode(${code})`]),
+    ...(guardsRoute(workflow, keyed) ? ["@ForKey()"] : []),
   ];
-  let route: string[];
-  if (parameters.length === 0) {
-    route = [
-      ...decorators,
-      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>) {`,
-      `${unit}return this.${field}.run(${className}, ${value});`,
-      "}",
-    ];
-  } else {
-    // The path gives its parameters, the body or the query the rest of the input: both are
-    // derived from the input, so a field added to it later reaches the route without a change.
-    // From its fields alone, as zod cuts no object that has a rule of its own (« Contrainte sur
-    // l'ensemble »): the app would not start. `Workflows.run` checks the whole, rules included.
-    const fields = `z.object(${input}.shape)`;
-    const picked = `{ ${parameters.map((name) => `${name}: true`).join(", ")} }`;
-    const names = parameters.map((name) => quoted(name)).join(" | ");
-    const output = `z.output<typeof ${input}>`;
-    route = [
-      ...decorators,
-      `async ${handler}(`,
-      `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
-      `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>,`,
-      ") {",
-      `${unit}return this.${field}.run(${className}, { ...${value}, ...params });`,
-      "}",
-    ];
-  }
+  let route = [
+    ...decorators,
+    ...handlerOf({ handler, className, input, method, path, field }, unit),
+  ];
   route = route.map((line) => `${unit}${line}`);
   // After the last member, a blank line between; in an empty class, after the constructor made.
   const close = body.lastChild!;
@@ -444,26 +579,131 @@ function routeIn(
   return !constructor;
 }
 
+/** The files of a new workflow whose route asks for a signed-in user, and gives it to it. */
+function askingForUser(
+  [own, module, controller]: WrittenFile[],
+  className: string,
+  roles: readonly string[],
+): Creation {
+  const [text] = edited(own!.path, own!.text, (writer) => takeCaller(writer, className, true));
+  const guarded = withRouteAccess(controller!, className, "user");
+  if ("refused" in guarded) return guarded;
+  const kept = withRouteRoles({ ...controller!, ...guarded }, className, roles);
+  if ("refused" in kept) return kept;
+  return { files: [{ ...own!, text }, module!, { ...controller!, ...kept }] };
+}
+
+/**
+ * The route of an HTTP `workflow`, added to the controller that serves its module, one made and
+ * listed when the module has none: that controller, and the module as it then is.
+ */
+export function addRoute(
+  workflow: NewWorkflow,
+  module: { path: string; text: string },
+  controller: (ControllerPlace & { text: string | undefined }) | undefined,
+  { documented, keyed }: { documented: boolean; keyed: boolean },
+): { moduleText: string; controller: WrittenFile } | { refused: string } {
+  // Read again from the workflow: what follows takes an HTTP trigger only.
+  if (workflow.trigger.type !== "http") return { refused: say("create.noController") };
+  const own = aliasOf(workflowPathOf(workflow))!;
+  const { className, input } = namesOf(workflow.slug);
+  let moduleText = module.text;
+  if (!controller) return { refused: say("create.noController") };
+  if (controller.listed && controller.text === undefined) {
+    return {
+      refused: say("create.controllerMissing", {
+        name: controller.className,
+        path: controller.path,
+      }),
+    };
+  }
+  if (!controller.listed && controller.text !== undefined) {
+    return {
+      refused: say("create.controllerUnlisted", { path: controller.path }),
+    };
+  }
+  if (controller.text === undefined) {
+    const alias = aliasOf(controller.path);
+    if (alias === undefined) {
+      return { refused: say("create.notInApplication", { path: controller.path }) };
+    }
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      syncImports(writer, [], [controller.className], alias),
+    );
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      addToModule(writer, moduleIn(writer), "controllers", controller.className),
+    );
+    return {
+      moduleText,
+      controller: {
+        path: controller.path,
+        text: controllerSource(controller, module.path, workflow, documented, keyed),
+        added: true,
+      },
+    };
+  } else {
+    const at = controller.path;
+    let [text, constructed] = edited(at, controller.text, (writer) =>
+      routeIn(writer, controller, workflow, documented, keyed),
+    );
+    const needs: [string[], string][] = [
+      [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
+      [[className, input], own],
+      [constructed ? ["Workflows"] : [], WORKFLOWS],
+      [documented ? ["ApiOperation"] : [], "@nestjs/swagger"],
+      [documented ? ["operationOf"] : [], DECORATOR],
+      [guardsRoute(workflow, keyed) ? ["ForKey"] : [], KEY_GUARD],
+    ];
+    for (const [names, from] of needs) {
+      [text] = edited(at, text, (writer) => syncImports(writer, [], names, from));
+    }
+    // A type is enough to read `z.output`: `import type { z }` does, unless the route has
+    // parameters, and makes its schemas with `z`.
+    const asValue = pathParametersOf(workflow.trigger.path).length > 0;
+    [text] = edited(at, text, (writer) => {
+      if (asValue) ensureValue(writer, "z", "zod");
+      else if (!imported(writer, "zod").includes("z")) syncImports(writer, [], ["z"], "zod");
+    });
+    return { moduleText, controller: { path: at, text, added: false } };
+  }
+}
+
 /**
  * Writes a new workflow: its file, its class in the providers of `module`, and, for an HTTP
  * trigger, its route in `controller` (as {@link controllerOf} chose it, with its text, none when
  * the file does not exist). The files are not formatted: the API formats what it saves.
  * `documented`: the project's `workflow.decorator.ts` serves `operationOf` (see
  * {@link servesOperations}), and the route reads its name and documentation there; a project made
- * before it gets none, as before, rather than an import that does not exist.
+ * before it gets none, as before, rather than an import that does not exist. `keyed`: the project
+ * serves `ForKey` (see {@link servesKey}), which a route of `access: "key"` is written with.
+ * `scheduled`: its engine starts workflows on a schedule (see {@link servesSchedules}), without
+ * which a `cron` trigger is refused.
+ * `users`: it has the guard of the signed-in users ({@link userGuardPathOf}), without which a
+ * route of `access: "user"` is refused.
  */
 export function createWorkflow(
   workflow: NewWorkflow,
   module: { path: string; text: string },
   controller?: ControllerPlace & { text: string | undefined },
-  { documented = false }: { documented?: boolean } = {},
+  {
+    documented = false,
+    keyed = false,
+    scheduled = false,
+    users = false,
+  }: { documented?: boolean; keyed?: boolean; scheduled?: boolean; users?: boolean } = {},
 ): Creation {
   const refusal = checkNewWorkflow(workflow);
   if (refusal) return { refused: refusal };
+  if (workflow.trigger.type === "cron" && !scheduled) {
+    return { refused: say("create.noSchedules") };
+  }
+  const forUser = workflow.trigger.type === "http" && workflow.trigger.access === "user";
+  const roles = (workflow.trigger.type === "http" && workflow.trigger.roles) || [];
+  if (forUser && !users) return { refused: say("create.noUsers") };
   try {
     const path = workflowPathOf(workflow);
     const own = aliasOf(path)!;
-    const { className, input } = namesOf(workflow.slug);
+    const { className } = namesOf(workflow.slug);
     const files: WrittenFile[] = [{ path, text: workflowSource(workflow), added: true }];
 
     // The module: what it imports, then what it lists.
@@ -476,63 +716,16 @@ export function createWorkflow(
     );
 
     if (workflow.trigger.type === "http") {
-      if (!controller) return { refused: say("create.noController") };
-      if (controller.listed && controller.text === undefined) {
-        return {
-          refused: say("create.controllerMissing", {
-            name: controller.className,
-            path: controller.path,
-          }),
-        };
-      }
-      if (!controller.listed && controller.text !== undefined) {
-        return {
-          refused: say("create.controllerUnlisted", { path: controller.path }),
-        };
-      }
-      if (controller.text === undefined) {
-        const alias = aliasOf(controller.path);
-        if (alias === undefined) {
-          return { refused: say("create.notInApplication", { path: controller.path }) };
-        }
-        [moduleText] = edited(module.path, moduleText, (writer) =>
-          syncImports(writer, [], [controller.className], alias),
-        );
-        [moduleText] = edited(module.path, moduleText, (writer) =>
-          addToModule(writer, moduleIn(writer), "controllers", controller.className),
-        );
-        files.push({
-          path: controller.path,
-          text: controllerSource(controller, module.path, workflow, documented),
-          added: true,
-        });
-      } else {
-        const at = controller.path;
-        let [text, constructed] = edited(at, controller.text, (writer) =>
-          routeIn(writer, controller, workflow, documented),
-        );
-        const needs: [string[], string][] = [
-          [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
-          [[className, input], own],
-          [constructed ? ["Workflows"] : [], WORKFLOWS],
-          [documented ? ["ApiOperation"] : [], "@nestjs/swagger"],
-          [documented ? ["operationOf"] : [], DECORATOR],
-        ];
-        for (const [names, from] of needs) {
-          [text] = edited(at, text, (writer) => syncImports(writer, [], names, from));
-        }
-        // A type is enough to read `z.output`: `import type { z }` does, unless the route has
-        // parameters, and makes its schemas with `z`.
-        const asValue = pathParametersOf(workflow.trigger.path).length > 0;
-        [text] = edited(at, text, (writer) => {
-          if (asValue) ensureValue(writer, "z", "zod");
-          else if (!imported(writer, "zod").includes("z")) syncImports(writer, [], ["z"], "zod");
-        });
-        files.push({ path: at, text, added: false });
-      }
+      const served = addRoute(workflow, { path: module.path, text: moduleText }, controller, {
+        documented,
+        keyed,
+      });
+      if ("refused" in served) return served;
+      moduleText = served.moduleText;
+      files.push(served.controller);
     }
     files.splice(1, 0, { path: module.path, text: moduleText, added: false });
-    return { files };
+    return forUser ? askingForUser(files, className, roles) : { files };
   } catch (error) {
     if (error instanceof Refusal) return { refused: error.message };
     throw error;

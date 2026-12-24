@@ -1,19 +1,16 @@
-import { Popover } from "@base-ui/react/popover";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import {
-  Braces,
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Filter,
-  ListPlus,
   Lock,
   PanelRight,
   Plus,
+  Upload,
   Trash2,
-  X,
 } from "lucide-react";
-import { type FormEvent, Fragment, useCallback, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -22,6 +19,7 @@ import {
   useInsertEnvironmentRow,
   useInsertEnvironmentRows,
   useListEnvironmentRows,
+  useReadSession,
   useUpdateEnvironmentRow,
 } from "#src/api/generated/api";
 import type {
@@ -30,17 +28,19 @@ import type {
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
-import {
-  booleanOf,
-  browserZone,
-  type ClockKind,
-  fieldOf,
-  kindOf,
-  typedOf,
-} from "#src/components/database/column-kinds";
+import { cellText, instantOf } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
+import {
+  activeFilters,
+  type FilterAsked,
+  FiltersPanel,
+  newFilter,
+} from "#src/components/database/filters-panel";
+import { InstantValue } from "#src/components/database/instant-value";
+import { holdsPeople, PersonAccess } from "#src/components/database/person-access";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
+import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
 import { usePointedLabels } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
 import {
@@ -51,23 +51,23 @@ import {
   type RowOpened,
   type RowSide,
 } from "#src/components/database/row-panel";
+import { SavedViews } from "#src/components/database/saved-views";
+import { TablesHome } from "#src/components/database/tables-home";
+import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { LoadError, StaleNotice } from "#src/components/load-state";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
-import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
-import { Select } from "#src/components/ui/select";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
-import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
+import { TypeBadge } from "#src/components/ui/type-badge";
+import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
-import { wordsOf } from "#src/i18n/words";
-import { answerLost, writeFailure } from "#src/lib/data-writes";
-import { type EnvironmentPlace, projectEditorLink } from "#src/lib/links";
-import { failureOf, retryUnlessEnvironment } from "#src/lib/runs";
+import { answerLost, writeFailure } from "#src/lib/data/data-writes";
+import { type DataFilterNode, pruned } from "#src/lib/data/filter-tree";
 import {
   clampWidth,
   columnMove,
@@ -75,30 +75,17 @@ import {
   MAX_WIDTH,
   MIN_WIDTH,
   useColumnLayout,
-} from "#src/lib/table-layout";
+} from "#src/lib/data/table-layout";
+import { type EnvironmentPlace, projectEditorLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
+import { failureOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** The rows of a page: as many as the admin API gives unasked. */
 export const PAGE_ROWS = 50;
 
-export const FILTER_OPS = [
-  "eq",
-  "ne",
-  "lt",
-  "lte",
-  "gt",
-  "gte",
-  "contains",
-  "null",
-  "notNull",
-] as const;
-export type FilterOp = (typeof FILTER_OPS)[number];
-
-export interface DataFilter {
-  column: string;
-  op: FilterOp;
-  value?: string | undefined;
-}
+export { FILTER_OPS, type DataFilter, type FilterOp } from "#src/lib/data/filter-tree";
 
 /** What the address of the page keeps of the tab Données. */
 export interface DataSearch {
@@ -106,150 +93,16 @@ export interface DataSearch {
   page?: number | undefined;
   sort?: string | undefined;
   order?: "asc" | "desc" | undefined;
-  filters?: DataFilter[] | undefined;
-}
-
-const OP_SAID = wordsOf<FilterOp>(FILTER_OPS, (op) => i18n.t(`database:filters.ops.${op}`));
-
-/** The operators that compare with no value. */
-const NO_VALUE = new Set<FilterOp>(["null", "notNull"]);
-
-/** What the browser's field of a date, a date and time or a time is. */
-const CLOCK_INPUT: Record<ClockKind, string> = {
-  date: "date",
-  instant: "datetime-local",
-  timestamp: "datetime-local",
-  time: "time",
-};
-
-/**
- * How the value of a filter is entered, as the form of a row enters its column: a list of its
- * values, a switch, the browser's field of a date or a time. « contient » searches the text of
- * any column: its value is text.
- */
-function filterKind(column: AdminTablesTablesItemColumnsItem | undefined, op: FilterOp) {
-  if (column === undefined || op === "contains") return { kind: "text" as const, choices: [] };
-  return { kind: kindOf(column.type), choices: column.values ?? [] };
-}
-
-/** The value a filter starts with: « Non » for a boolean, which its switch shows; else nothing. */
-function startOf(column: AdminTablesTablesItemColumnsItem | undefined, op: FilterOp) {
-  return filterKind(column, op).kind === "boolean" ? "false" : "";
-}
-
-/** The value of a filter said in its line: a boolean in words, a moment at this browser's hour. */
-function valueSaid(column: AdminTablesTablesItemColumnsItem | undefined, filter: DataFilter) {
-  const value = filter.value ?? "";
-  const { kind, choices } = filterKind(column, filter.op);
-  if (choices.length > 0) return value;
-  if (kind === "boolean") {
-    const yes = booleanOf(value);
-    return yes === undefined ? value : yes ? i18n.t("database:yes") : i18n.t("database:no");
-  }
-  if (kind === "instant") return fieldOf("instant", value)?.replace("T", " ") ?? value;
-  return value;
-}
-
-/**
- * The field of the value of a filter, by the kind of its column. Whether what it holds may be
- * added: a list or a field of the browser wants a value, a text may be empty.
- */
-function FilterValue({
-  column,
-  op,
-  value,
-  onChange,
-}: {
-  column: AdminTablesTablesItemColumnsItem | undefined;
-  op: FilterOp;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslation("database");
-  const zone = useId();
-  const { kind, choices } = filterKind(column, op);
-  if (choices.length > 0) {
-    return (
-      <Select
-        aria-label={t("filters.value")}
-        value={choices.includes(value) ? value : ""}
-        onChange={(event) => onChange(event.target.value)}
-        className="font-mono"
-      >
-        <option value="" disabled>
-          {t("filters.choose")}
-        </option>
-        {choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {choice}
-          </option>
-        ))}
-      </Select>
-    );
-  }
-  if (kind === "boolean") {
-    const yes = value === "true";
-    return (
-      <div className="flex items-center gap-2 text-sm">
-        <Switch
-          aria-label={t("filters.value")}
-          checked={yes}
-          onCheckedChange={(checked) => onChange(String(checked))}
-        />
-        <span>{yes ? t("yes") : t("no")}</span>
-      </div>
-    );
-  }
-  if (kind === "text") {
-    return (
-      <Input
-        aria-label={t("filters.value")}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="font-mono"
-      />
-    );
-  }
-  return (
-    <>
-      <Input
-        aria-label={t("filters.value")}
-        aria-describedby={kind === "instant" ? zone : undefined}
-        type={CLOCK_INPUT[kind]}
-        step={kind === "date" ? undefined : 1}
-        value={fieldOf(kind, value) ?? ""}
-        onChange={(event) => {
-          const typed = event.target.value;
-          onChange(typed === "" ? "" : typedOf(kind, typed));
-        }}
-        className="font-mono"
-      />
-      {kind === "instant" && (
-        <p id={zone} className="text-xs text-muted-foreground">
-          {t("filters.zone", { zone: browserZone() })}
-        </p>
-      )}
-    </>
-  );
-}
-
-/** Whether a filter may be added with its value: a list or a field of the browser wants one. */
-function filterReady(
-  column: AdminTablesTablesItemColumnsItem | undefined,
-  op: FilterOp,
-  value: string,
-) {
-  if (NO_VALUE.has(op)) return true;
-  const { kind, choices } = filterKind(column, op);
-  if (choices.length > 0) return choices.includes(value);
-  return kind === "text" || kind === "boolean" || value !== "";
+  filters?: DataFilterNode[] | undefined;
 }
 
 const TIME = /^(timestamp|date|time)/;
 
 /** The width a column starts at, by what its type writes. */
-function typeWidth(type: string) {
-  if (type === "uuid") return 300;
+function typeWidth(type: string, phone: boolean) {
+  // A uuid of 36 characters took a whole phone and pushed the name and the e-mail out of the
+  // frame (S2, campaign 3): short there, its full value in the title of the cell.
+  if (type === "uuid") return phone ? 120 : 300;
   if (TIME.test(type)) return 220;
   if (/^(integer|smallint|bigint|real|double|numeric|boolean)/.test(type)) return 110;
   if (/^jsonb?$/.test(type)) return 260;
@@ -262,10 +115,10 @@ function typeWidth(type: string) {
  * character of the monospace font of 12 px is 7.2 px wide; the padding, the gap and the button
  * take 64.
  */
-function widthOf(column: AdminTablesTablesItemColumnsItem) {
+function widthOf(column: AdminTablesTablesItemColumnsItem, phone: boolean) {
   return Math.min(
     MAX_WIDTH,
-    Math.max(typeWidth(column.type), Math.ceil(column.name.length * 7.3) + 64),
+    Math.max(typeWidth(column.type, phone), Math.ceil(column.name.length * 7.3) + 64),
   );
 }
 
@@ -279,199 +132,29 @@ function breakable(name: string) {
   ));
 }
 
-/** A value of a row as a cell writes it; null for a value the table does not have. */
-export function cellText(value: unknown) {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string") return value;
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value as number | boolean);
-}
-
 /** The way a column is sorted, said under its name: a date, recent first; else up or down. */
 function orderSaid(type: string, order: "asc" | "desc") {
   return i18n.t(`database:order.${TIME.test(type) ? "time" : "value"}.${order}`);
 }
 
-/** What a column is, under its name: its type, its key. */
-function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
+/** What a column is besides its type, under its name: its key. */
+function columnNotes(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
   const key = table.foreignKeys.find((item) => item.columns.includes(column.name));
-  const parts = [column.type];
+  const parts: string[] = [];
   if (table.primaryKey.includes(column.name)) parts.push(i18n.t("database:primaryKey"));
   if (key) {
     const index = key.columns.indexOf(column.name);
     parts.push(`→ ${key.table}.${key.foreignColumns[index]}`);
   }
-  return parts.join(" · ");
+  return parts;
+}
+
+/** What a column is, said in words: its type, its key. */
+function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
+  return [column.type, ...columnNotes(table, column)].join(" · ");
 }
 
 const helper = createColumnHelper<typeof layoutFeatures, AdminRowsRowsItem>();
-
-/** A filter asked from the menu of a column: on it, from the button that opened the menu. */
-export interface FilterAsked {
-  column: string;
-  from: HTMLElement;
-}
-
-/**
- * The filters of the rows, kept all: each said, removed by its cross; another added below. Opened
- * by its button, or from the menu of a column, beside it: the new filter on that column, its value
- * to type.
- */
-function FiltersPanel({
-  table,
-  filters,
-  onChange,
-  open,
-  onOpenChange,
-  asked,
-}: {
-  table: AdminTablesTablesItem;
-  filters: readonly DataFilter[];
-  onChange: (filters: DataFilter[]) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  asked: FilterAsked | undefined;
-}) {
-  const { t } = useTranslation("database");
-  const columnOf = (name: string) => table.columns.find((item) => item.name === name);
-  const [column, setColumn] = useState(table.columns[0]?.name ?? "");
-  const [op, setOp] = useState<FilterOp>("eq");
-  const [value, setValue] = useState(() => startOf(table.columns[0], "eq"));
-  const valueBox = useRef<HTMLDivElement>(null);
-  const [wasAsked, setWasAsked] = useState(asked);
-  if (asked !== wasAsked) {
-    setWasAsked(asked);
-    if (asked) {
-      setColumn(asked.column);
-      setOp("eq");
-      setValue(startOf(columnOf(asked.column), "eq"));
-    }
-  }
-  const chosen = columnOf(column);
-  const ready = filterReady(chosen, op, value);
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    if (!ready) return;
-    onChange([...filters, { column, op, ...(!NO_VALUE.has(op) && { value }) }]);
-    setValue(startOf(chosen, op));
-  };
-  // Another column, or an operator that enters its value another way: it starts again.
-  const choose = (nextColumn: string, nextOp: FilterOp) => {
-    const before = filterKind(chosen, op);
-    const after = filterKind(columnOf(nextColumn), nextOp);
-    if (
-      nextColumn !== column ||
-      before.kind !== after.kind ||
-      before.choices.length !== after.choices.length
-    ) {
-      setValue(startOf(columnOf(nextColumn), nextOp));
-    }
-    setColumn(nextColumn);
-    setOp(nextOp);
-  };
-  return (
-    <PopoverRoot open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger
-        render={
-          <Button variant="outline" size="sm">
-            <Filter aria-hidden />
-            {t("filters.open")}
-            {filters.length > 0 && (
-              <span className="rounded bg-primary/12 px-1.5 font-mono text-xs text-primary">
-                {filters.length}
-              </span>
-            )}
-          </Button>
-        }
-      />
-      <PopoverPopup
-        anchor={asked?.from}
-        initialFocus={
-          asked
-            ? () => valueBox.current?.querySelector<HTMLElement>("[aria-label]") ?? true
-            : undefined
-        }
-        // Back to the menu of the column, while it is still there.
-        finalFocus={asked ? () => (asked.from.isConnected ? asked.from : true) : undefined}
-        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3"
-      >
-        <Popover.Title className="text-sm font-semibold">
-          {t("filters.title", { name: table.name })}
-        </Popover.Title>
-        {filters.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("filters.none")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {filters.map((filter, index) => {
-              const said = `${filter.column} ${OP_SAID[filter.op]}${NO_VALUE.has(filter.op) ? "" : ` ${valueSaid(columnOf(filter.column), filter)}`}`;
-              return (
-                // Two filters may be the same: their place tells them apart.
-                <li key={`${index}:${said}`} className="flex items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={said}>
-                    {said}
-                  </span>
-                  <IconButton
-                    size="icon-sm"
-                    label={t("filters.remove", { filter: said })}
-                    onClick={() => onChange(filters.filter((_, other) => other !== index))}
-                  >
-                    <X aria-hidden />
-                  </IconButton>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <form onSubmit={add} className="flex flex-col gap-2 border-t pt-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Select
-              aria-label={t("filters.column")}
-              value={column}
-              onChange={(event) => choose(event.target.value, op)}
-            >
-              {table.columns.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={t("filters.comparison")}
-              value={op}
-              onChange={(event) => choose(column, event.target.value as FilterOp)}
-            >
-              {FILTER_OPS.map((item) => (
-                <option key={item} value={item}>
-                  {OP_SAID[item]}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {!NO_VALUE.has(op) && (
-            <div ref={valueBox} className="flex flex-col gap-1">
-              <FilterValue column={chosen} op={op} value={value} onChange={setValue} />
-            </div>
-          )}
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={filters.length === 0}
-              onClick={() => onChange([])}
-            >
-              {t("filters.removeAll")}
-            </Button>
-            <Button type="submit" size="sm" disabled={column === "" || !ready}>
-              <Plus aria-hidden />
-              {t("filters.add")}
-            </Button>
-          </div>
-        </form>
-      </PopoverPopup>
-    </PopoverRoot>
-  );
-}
 
 /** The box of a checkbox of the rows, which its label makes a target. */
 const box =
@@ -512,6 +195,7 @@ export function DataView({
   branch,
   environment,
   tables,
+  extensionTables,
   writes,
   isProtected,
   search,
@@ -527,6 +211,8 @@ export function DataView({
   /** The name of the environment, whose base a deletion says. */
   environment: string;
   tables: readonly AdminTablesTablesItem[];
+  /** The extension that brought each table it did, by table name. */
+  extensionTables: ReadonlyMap<string, string>;
   /** Whether the API of the project writes its data here (ADMIN_DATA_WRITES, or development). */
   writes: boolean;
   isProtected: boolean;
@@ -534,9 +220,20 @@ export function DataView({
   onSearch: (search: DataSearch) => void;
 }) {
   const { t } = useTranslation("database");
-  const table = tables.find((item) => item.name === search.table) ?? tables[0];
-  if (!table) {
+  const admin = useReadSession().data?.account?.role === "admin";
+  if (tables.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("noTable")}</p>;
+  }
+  const table = tables.find((item) => item.name === search.table);
+  // No table asked, or one gone: the home, a card per table.
+  if (!table) {
+    return (
+      <TablesHome
+        tables={tables}
+        extensionTables={extensionTables}
+        onOpen={(name) => onSearch({ table: name })}
+      />
+    );
   }
   return (
     // Another table, another grid: its layout, its filters typed, nothing chosen.
@@ -550,7 +247,9 @@ export function DataView({
       environment={environment}
       tables={tables}
       table={table}
+      extension={extensionTables.get(table.name)}
       readOnly={readOnlyWhy({ table, writes, isProtected })}
+      changesAccess={(isProtected || !writes) && admin && holdsPeople(table, revision)}
       search={search}
       onSearch={onSearch}
     />
@@ -564,7 +263,9 @@ function TableRows({
   environment,
   tables,
   table,
+  extension,
   readOnly,
+  changesAccess,
   search,
   onSearch,
 }: {
@@ -575,18 +276,26 @@ function TableRows({
   environment: string;
   tables: readonly AdminTablesTablesItem[];
   table: AdminTablesTablesItem;
+  /** The extension that brought the table, when one did. */
+  extension: string | undefined;
   /** Why its rows are read only here; none where they are written. */
   readOnly: string | undefined;
+  /** Whether its rows are people whose access this admin of the tool may change here all the same. */
+  changesAccess: boolean;
   search: DataSearch;
   onSearch: (search: DataSearch) => void;
 }) {
   const { t } = useTranslation("database");
-  const writable = readOnly === undefined;
+  // A reader changes no row, whatever the environment allows: the header says why.
+  const canWrite = useCanWrite();
+  const writable = readOnly === undefined && canWrite;
   const names = table.columns.map((column) => column.name);
   // What the address asks of another table, or of a column gone, is not asked.
   const sort = search.sort !== undefined && names.includes(search.sort) ? search.sort : undefined;
   const order = search.order ?? "asc";
-  const filters = (search.filters ?? []).filter((filter) => names.includes(filter.column));
+  const filters = pruned(search.filters ?? [], (filter) => names.includes(filter.column));
+  // What asks something of the rows: a filter with no value yet asks of nothing.
+  const active = activeFilters(table, filters);
   const page = search.page ?? 1;
   const rows = useListEnvironmentRows(
     ids.projectId,
@@ -596,7 +305,7 @@ function TableRows({
       limit: PAGE_ROWS,
       offset: (page - 1) * PAGE_ROWS,
       ...(sort !== undefined && { sort, order }),
-      ...(filters.length > 0 && { filter: JSON.stringify(filters) }),
+      ...(active.length > 0 && { filter: JSON.stringify(active) }),
     },
     { query: { placeholderData: keepPreviousData, retry: retryUnlessEnvironment } },
   );
@@ -613,31 +322,36 @@ function TableRows({
     [tables, table],
   );
   const pointed = usePointedLabels(ids, revision, relations, rows.data?.rows);
+  // The rows opened one from another, from a value that points at a row: the last is shown.
+  const [related, setRelated] = useState<RelatedRow[]>([]);
   const showRelated = useCallback(
     (relation: Relation, value: string) =>
-      onSearch({
-        table: relation.table.name,
-        filters: [{ column: relation.column, op: "eq", value }],
-      }),
-    [onSearch],
+      setRelated([{ table: relation.table, column: relation.column, value }]),
+    [],
   );
+  const closeRelated = useCallback(() => setRelated([]), []);
 
+  const phone = usePhone();
   const columns = useMemo(
     () =>
       table.columns.map((column) =>
         helper.accessor((row) => row[column.name], {
           id: column.name,
-          size: widthOf(column),
+          size: widthOf(column, phone),
           meta: { label: column.name },
           cell: (info) => {
             const text = cellText(info.getValue());
             if (text === null) return <span className="text-muted-foreground italic">null</span>;
             const relation = relations.get(column.name);
+            if (relation === undefined && (column.values ?? []).length > 0) {
+              return <ValueChip>{text}</ValueChip>;
+            }
             if (relation !== undefined) {
               // What names the row it points at, which leads to it in its table.
               const name = pointed.get(column.name)?.get(text);
               return (
-                <button
+                <CutText
+                  as="button"
                   type="button"
                   title={i18n.t("database:relation.rowIn", {
                     value: name === undefined ? text : `${name} · ${text}`,
@@ -653,20 +367,28 @@ function TableRows({
                   )}
                 >
                   <span className="truncate">{name ?? text}</span>
-                </button>
+                </CutText>
               );
             }
+            const instant = instantOf(column.type, info.getValue());
+            if (instant !== undefined) return <InstantValue iso={instant} written={text} />;
             return (
-              <span title={text} className="block truncate">
+              <CutText title={text} className="block truncate">
                 {text}
-              </span>
+              </CutText>
             );
           },
         }),
       ),
-    [table, relations, pointed, showRelated],
+    [table, relations, pointed, showRelated, phone],
   );
-  const layout = useColumnLayout(`data:${ids.projectId}:${table.name}`, names, []);
+  // The columns its code marks private (revision 23) start hidden; the panel of the columns shows
+  // them, and a layout once saved keeps the choice.
+  const privateColumns = useMemo(
+    () => table.columns.filter((column) => column.private).map((column) => column.name),
+    [table],
+  );
+  const layout = useColumnLayout(`data:${ids.projectId}:${table.name}`, names, privateColumns);
   const grid = useTable({
     features: layoutFeatures,
     columns,
@@ -738,7 +460,7 @@ function TableRows({
       setOpened({ mode: "row", row, side: opened?.side ?? "form" });
       return row;
     } catch (error) {
-      throw new Error(writeFailure(error, table));
+      throw new Error(writeFailure(error, table), { cause: error });
     } finally {
       void reread();
     }
@@ -749,7 +471,9 @@ function TableRows({
     try {
       await insertMany.mutateAsync({ ...where, data: { rows: values } });
     } catch (error) {
-      throw new Error(writeFailure(error, table, { before, count: values.length }));
+      throw new Error(writeFailure(error, table, { before, count: values.length }), {
+        cause: error,
+      });
     }
   };
   /** Read again once for all the rows pasted, and even with none: an answer may be lost. */
@@ -775,6 +499,7 @@ function TableRows({
         answerLost(error)
           ? t("delete.maybe", { why: writeFailure(error, table) })
           : t("delete.failed", { why: writeFailure(error, table) }),
+        { cause: error },
       );
     } finally {
       void reread();
@@ -797,22 +522,27 @@ function TableRows({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-2 text-sm">
-          <label htmlFor="data-table">{t("table")}</label>
-          <Select
-            id="data-table"
-            value={table.name}
-            // Another table: its first page, with no sort and no filter.
-            onChange={(event) => onSearch({ table: event.target.value })}
-            className="font-mono"
-          >
-            {tables.map((item) => (
-              <option key={item.name} value={item.name}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </span>
+        <Button variant="outline" onClick={() => onSearch({})}>
+          <ArrowLeft aria-hidden /> {t("home.back")}
+        </Button>
+        {/* Its name: the list of the tables, where another is chosen, is one step back. */}
+        <h2 className="flex min-w-0 items-center gap-2 font-mono text-sm font-semibold">
+          <span className="truncate">{table.name}</span>
+          {extension !== undefined && <ExtensionTag id={extension} />}
+        </h2>
+        <SavedViews
+          project={ids.projectId}
+          table={table.name}
+          current={{ sort, order, filters }}
+          onApply={(view) =>
+            go({
+              sort: view.sort,
+              order: view.order,
+              filters: view.filters,
+              page: undefined,
+            })
+          }
+        />
         <FiltersPanel
           table={table}
           filters={filters}
@@ -824,11 +554,10 @@ function TableRows({
           }}
           asked={filterAsked}
         />
-        <ColumnsPanel table={grid} save={layout.save} reset={layout.reset} />
+        <ColumnsPanel table={grid} save={layout.save} reset={layout.reset} size="icon" />
         {writable && (
           <>
             <Button
-              size="sm"
               onClick={() => {
                 setSaid(undefined);
                 setOpened({ mode: "new", side: opened?.side ?? "form" });
@@ -837,17 +566,16 @@ function TableRows({
               <Plus aria-hidden /> {t("rows.add")}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => {
                 setSaid(undefined);
                 setBulkOpen(true);
               }}
             >
-              <ListPlus aria-hidden /> {t("rows.addMany")}
+              <Upload aria-hidden /> {t("rows.import")}
             </Button>
             {picked.length > 0 && (
-              <Button variant="destructive" size="sm" onClick={() => askDelete(picked)}>
+              <Button variant="destructive" onClick={() => askDelete(picked)}>
                 <Trash2 aria-hidden /> {t("rows.delete", { count: picked.length })}
               </Button>
             )}
@@ -857,7 +585,7 @@ function TableRows({
           {said}
         </p>
       </div>
-      {readOnly !== undefined && (
+      {readOnly !== undefined && canWrite && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{readOnly}</span>
@@ -887,7 +615,8 @@ function TableRows({
                   <tr key={group.id}>
                     <th
                       scope="col"
-                      className="sticky left-0 z-1 border-b bg-background px-2 py-1.5 text-left align-top pointer-coarse:py-3 pointer-coarse:pl-6"
+                      // Middle, between the name of a column and its type, which fill the other headers.
+                      className="sticky left-0 z-1 border-b bg-background px-2 py-1.5 text-left align-middle pointer-coarse:py-3 pointer-coarse:pl-6"
                     >
                       {writable ? (
                         // The label is its target, 24 px (44 under a finger): a pseudo-element
@@ -947,6 +676,11 @@ function TableRows({
                                   go({ sort: column.name, order: next, page: undefined })
                                 }
                                 onFilter={(from) => {
+                                  // A filter on the column joins the others, its value left to type.
+                                  go({
+                                    filters: [...filters, newFilter(table, column.name)],
+                                    page: undefined,
+                                  });
                                   setFilterAsked({ column: column.name, from });
                                   setFiltersOpen(true);
                                 }}
@@ -964,12 +698,14 @@ function TableRows({
                                 editor={editor(column.name)}
                               />
                             </span>
-                            <span
-                              className="truncate text-xs font-normal text-muted-foreground"
+                            <CutText
                               title={under}
+                              className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground"
                             >
-                              {under}
-                            </span>
+                              {/* Its icon and its colour say the family; the words stay one text. */}
+                              <TypeBadge type={column.type} iconOnly className="shrink-0" />
+                              <span className="truncate">{under}</span>
+                            </CutText>
                           </span>
                           <ResizeHandle
                             label={column.name}
@@ -1032,14 +768,6 @@ function TableRows({
                           >
                             <PanelRight aria-hidden />
                           </IconButton>
-                          <IconButton
-                            label={t("rows.jsonNamed", { name: named })}
-                            title={t("rows.json")}
-                            aria-pressed={open && opened.side === "json"}
-                            onClick={() => show("json")}
-                          >
-                            <Braces aria-hidden />
-                          </IconButton>
                         </span>
                       </td>
                       {row.getVisibleCells().map((cell) => (
@@ -1058,7 +786,7 @@ function TableRows({
             </table>
             {rows.data.rows.length === 0 && (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                {filters.length > 0 ? t("rows.noMatch") : t("emptyTable", { name: table.name })}
+                {active.length > 0 ? t("rows.noMatch") : t("emptyTable", { name: table.name })}
               </p>
             )}
           </div>
@@ -1085,6 +813,24 @@ function TableRows({
           </nav>
         </>
       )}
+      {related.length > 0 && (
+        <RelatedRowPanel
+          ids={ids}
+          revision={revision}
+          tables={tables}
+          stack={related}
+          onOpen={(next) => setRelated([...related, next])}
+          onBack={() => setRelated(related.slice(0, -1))}
+          onOpenTable={(row) => {
+            closeRelated();
+            onSearch({
+              table: row.table.name,
+              filters: [{ column: row.column, op: "eq", value: row.value }],
+            });
+          }}
+          onClose={closeRelated}
+        />
+      )}
       {opened && (
         <RowPanel
           ids={ids}
@@ -1099,6 +845,22 @@ function TableRows({
             if (opened.mode === "row") askDelete([opened.row]);
           }}
           onClose={close}
+          footer={
+            changesAccess &&
+            opened.mode === "row" && (
+              <PersonAccess
+                key={keyText(table, opened.row)}
+                ids={ids}
+                environment={environment}
+                table={table}
+                row={opened.row}
+                onChanged={(row) => {
+                  setOpened({ ...opened, row });
+                  void reread();
+                }}
+              />
+            )
+          }
         />
       )}
       <BulkRowsDialog

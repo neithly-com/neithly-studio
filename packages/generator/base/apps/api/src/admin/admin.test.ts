@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type INestApplication, Module } from "@nestjs/common";
+import { ForbiddenException, type INestApplication, Module } from "@nestjs/common";
 import { createDb, type Db } from "@repo/db";
 import { defineEvent, emit, type Engine, sleep, Step } from "@repo/workflow";
 import { sql } from "drizzle-orm";
@@ -15,7 +15,7 @@ import { IDENTITY } from "#src/identity";
 import { INSTANCE } from "#src/instance";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
-import { ENGINE, WorkflowsModule } from "#src/workflows/workflows.module";
+import { ENGINE, Workflows, WorkflowsModule } from "#src/workflows/workflows.module";
 
 const pinged = defineEvent("admin-probe.pinged", z.object({ order: z.int() }));
 const charge = defineEvent("admin-probe.charge", z.object({ order: z.int() }));
@@ -74,13 +74,26 @@ class QuoteWorkflow implements WorkflowRun<object, number> {
   }
 }
 
+/** Started by the clock: the admin API must say when, or the console shows a schedule with no time. */
+@Workflow({
+  slug: "admin-probe-nightly",
+  name: "Nightly",
+  trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+  input: z.object({}),
+})
+class NightlyWorkflow implements WorkflowRun<object, number> {
+  async run() {
+    return 1;
+  }
+}
+
 /**
  * Named as the root module of an app: the workflows it declares are filed in no module. A class of
  * its own, beside the real one, which declares no workflow.
  */
 @Module({
   imports: [WorkflowsModule.forFeature({ events: [pinged, charge, charged] })],
-  providers: [ShipWorkflow, ChargeWorkflow],
+  providers: [ShipWorkflow, ChargeWorkflow, NightlyWorkflow],
 })
 class AppModule {}
 
@@ -181,6 +194,18 @@ describe("the admin API", () => {
         },
       ],
     });
+    // The response schema keeps the schedule and the time zone: a scheduled workflow said the
+    // same through the API as in the description of the app.
+    expect(body.workflows).toContainEqual(
+      expect.objectContaining({
+        slug: "admin-probe-nightly",
+        versions: [
+          expect.objectContaining({
+            trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+          }),
+        ],
+      }),
+    );
     expect(body.events).toContainEqual({ name: charged.name, label: null });
     // Names, never what an input or an event holds.
     expect(JSON.stringify(body)).not.toMatch(/"(?:input|schema|payload|order)"/);
@@ -262,10 +287,14 @@ describe("the admin API", () => {
   it("says its revision, what it adds, its limits and the clock of Postgres", async () => {
     const { body } = await get("/admin/v1/meta").expect(200);
 
-    expect(body).toEqual({
+    // These apart: listed only where someone signs in to the APIs.
+    const features = body.features.filter(
+      (name: string) => name !== "people" && name !== "test.as",
+    );
+    expect({ ...body, features }).toEqual({
       api: "admin",
       version: 1,
-      revision: 18,
+      revision: 27,
       features: [
         "meta",
         "workflows.counts",
@@ -296,6 +325,15 @@ describe("the admin API", () => {
         "runs.retries",
         "runs.relaunch",
         "runs.turn",
+        "steps.interruptions",
+        "explicit",
+        "runs",
+        "workflows",
+        "variables",
+        "stats.requests",
+        "tables.private",
+        "rows.groups",
+        "calls",
       ],
       limits: { runs: 100, steps: 2000 },
       now: expect.any(String),
@@ -313,6 +351,28 @@ describe("the admin API", () => {
       instance: { id: INSTANCE.id },
     });
     expect(Math.abs(Date.parse(body.now) - Date.now())).toBeLessThan(60_000);
+  });
+
+  it("says which of the variables asked for it has no value, and nothing of any value", async () => {
+    vi.stubEnv("ADMIN_PROBE_SET", "secret-value-of-the-probe");
+    vi.stubEnv("ADMIN_PROBE_EMPTY", "");
+    try {
+      const { body } = await get(
+        "/admin/v1/variables?names=ADMIN_PROBE_SET,ADMIN_PROBE_EMPTY,ADMIN_PROBE_ABSENT",
+      ).expect(200);
+
+      // In the order asked; a name that is set is not answered, nor anything it holds.
+      expect(body).toEqual({ missing: ["ADMIN_PROBE_EMPTY", "ADMIN_PROBE_ABSENT"] });
+      expect(JSON.stringify(body)).not.toContain("secret-value-of-the-probe");
+      await anonymous("/admin/v1/variables?names=ADMIN_PROBE_SET").expect(401);
+      // Asked nothing, or what is no name: refused, never the environment of the process listed.
+      await get("/admin/v1/variables").expect(400);
+      await get("/admin/v1/variables?names=").expect(400);
+      await get("/admin/v1/variables?names=NOT%20A%20NAME").expect(400);
+      await get(`/admin/v1/variables?names=${"A,".repeat(201)}`).expect(400);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("counts the active runs only, and what happened in the last 24 hours", async () => {
@@ -545,6 +605,73 @@ describe("the admin API", () => {
     expect(late.body.message).toMatch(/ends before it starts/);
     expect(many.body.message).toMatch(/At most 750 buckets/);
     await get(`/admin/v1/stats/steps?from=${monthAgo}`).expect(200);
+  });
+});
+
+describe("the calls of the workflows run in the request", () => {
+  let app: INestApplication;
+
+  @Workflow({
+    slug: "admin-probe-refuse",
+    trigger: { type: "http" },
+    route: { method: "POST", path: "/admin-probe/refuse" },
+    input: z.object({}),
+  })
+  class RefuseWorkflow implements WorkflowRun<object> {
+    async run(): Promise<never> {
+      // Of Nest, as a service the workflow calls may throw it.
+      throw new ForbiddenException("Members only");
+    }
+  }
+
+  @Module({ providers: [RefuseWorkflow] })
+  class MembersModule {}
+
+  beforeAll(async () => {
+    app = await startApp({
+      env: { ADMIN_API_KEY: ADMIN_TEST_KEY },
+      imports: [MembersModule],
+    });
+    const db = app.get<Db>(DB);
+    await db.execute(sql`delete from wf.sync_counts where slug = 'admin-probe-refuse'`);
+    await db.execute(sql`delete from wf.sync_failures where slug = 'admin-probe-refuse'`);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("counts a refusal apart, and says why, to who has the key", async () => {
+    await expect(app.get(Workflows).run(RefuseWorkflow, {})).rejects.toThrow(ForbiddenException);
+
+    const { body } = await asAdmin(app, "get", "/admin/v1/calls").expect(200);
+    expect(body.hours).toBe(24);
+    expect(
+      body.workflows.find((workflow: { slug: string }) => workflow.slug === "admin-probe-refuse"),
+    ).toEqual({
+      slug: "admin-probe-refuse",
+      completed: 0,
+      refused: 1,
+      failed: 0,
+      lastProblem: { at: expect.any(String), status: 403 },
+      lastFailedAt: null,
+    });
+    const path = "/admin/v1/calls/problems?workflow=admin-probe-refuse";
+    expect((await asAdmin(app, "get", path).expect(200)).body).toEqual({
+      problems: [
+        {
+          id: expect.any(String),
+          at: expect.any(String),
+          status: 403,
+          message: "Members only",
+          traceId: null,
+        },
+      ],
+    });
+
+    await request(app.getHttpServer()).get("/admin/v1/calls").expect(401);
+    await request(app.getHttpServer()).get(path).expect(401);
+    await asAdmin(app, "get", "/admin/v1/calls/problems").expect(400);
   });
 });
 

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { CodeView } from "#src/components/code-view";
 import { CopyButton } from "#src/components/copy-button";
+import { CutText } from "#src/components/ui/cut-text";
 import { causesOf, codeWords } from "#src/lib/error-causes";
 import { cn } from "#src/lib/utils";
 
@@ -112,7 +113,8 @@ function fieldsOf(error: unknown): Record<string, unknown> {
   if (typeof error === "object" && error !== null && !Array.isArray(error)) {
     return error as Record<string, unknown>;
   }
-  return { message: typeof error === "string" ? error : String(JSON.stringify(error)) };
+  // JSON.stringify gives undefined for undefined, a function or a symbol, whatever its type says.
+  return { message: typeof error === "string" ? error : (JSON.stringify(error) ?? "undefined") };
 }
 
 /**
@@ -233,15 +235,15 @@ function FrameLine({ frame }: { frame: Frame }) {
       )}
     >
       <FileCode aria-hidden className="size-3.5 shrink-0" />
-      <span
+      <CutText
         className="min-w-0 flex-1 wrap-anywhere @md:max-w-[45%] @md:flex-none @md:truncate"
         title={frame.fn ?? undefined}
       >
         {frame.fn ?? t("anonymous")}
-      </span>
+      </CutText>
       {location && (
         <>
-          <span
+          <CutText
             className={cn(
               "order-last min-w-0 basis-full pl-5.5 @md:order-none @md:flex @md:min-w-0 @md:flex-1 @md:basis-auto @md:pl-0",
               // On the tint of a frame of the project, the muted grey reads below 4.5:1.
@@ -254,7 +256,7 @@ function FrameLine({ frame }: { frame: Frame }) {
               <Path file={frame.file ?? ""} />
             </span>
             <span className="@md:shrink-0">{at}</span>
-          </span>
+          </CutText>
           <CopyButton
             value={location}
             label={t("copyLocation", { location })}

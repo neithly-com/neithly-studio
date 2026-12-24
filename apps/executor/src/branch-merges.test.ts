@@ -13,6 +13,7 @@ import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { runCommand } from "#src/command";
 import { appEnv, ENV } from "#src/env";
+import { repositoryDir } from "#src/repository-home";
 
 // Comparing and merging two branches of a project (ADR 0029, step 1): what a merge request
 // shows before it merges, and the merge itself, in the bare repository; and deleting a branch,
@@ -142,7 +143,7 @@ function answered(response: { status: number; body: unknown }, status: number) {
 
 /** What git says of a commit of the project's bare repository. */
 function inRepository(id: string, args: string[]) {
-  return git(root, [`--git-dir=${join(root, "workspaces", id, "repo.git")}`, ...args]);
+  return git(root, [`--git-dir=${repositoryDir(join(root, "workspaces"), id)}`, ...args]);
 }
 
 const MIGRATION = "packages/db/migrations/20261215120000_heures/migration.sql";
@@ -258,6 +259,28 @@ describe("the comparison of two branches", { timeout: 20_000 }, () => {
     expect(absent.migrations).toEqual([{ path: MIGRATION, warnings: [] }]);
   });
 
+  // Dev kept running the old text of a migration rewritten on a branch, while a Staging made new
+  // later replays the new one (test of 2026-12-23, D3).
+  it("flags a migration both branches have that the source rewrote or deleted, and none it only added", async () => {
+    const id = await project({ "a.ts": "a\n", [MIGRATION]: "SELECT 1;\n" });
+    await branch(id, "dev", "main");
+    await change(id, "dev", undefined, {
+      [MIGRATION]: 'DROP TABLE "orders" CASCADE;\n',
+      "packages/db/migrations/20261216120000_new/migration.sql": "SELECT 2;\n",
+    });
+    const { body } = await compare(id, "dev", "main").expect(200);
+    expect(body.migrations).toEqual([
+      { path: "packages/db/migrations/20261216120000_new/migration.sql", warnings: [] },
+      {
+        path: MIGRATION,
+        warnings: [
+          { kind: "migration_rewritten", path: MIGRATION, table: "20261215120000_heures" },
+        ],
+      },
+    ]);
+    expect(body).not.toHaveProperty("rewrittenMigrations");
+  });
+
   it("names the files in conflict, and two branches with no commit in common", async () => {
     const id = await project({ "a.ts": "one\ntwo\nthree\n", "b.ts": "b\n" });
     await branch(id, "dev", "main");
@@ -301,7 +324,7 @@ describe("the comparison of two branches", { timeout: 20_000 }, () => {
     }
     await git(
       root,
-      [`--git-dir=${join(root, "workspaces", id, "repo.git")}`, "fast-import", "--quiet"],
+      [`--git-dir=${repositoryDir(join(root, "workspaces"), id)}`, "fast-import", "--quiet"],
       stream,
     );
 

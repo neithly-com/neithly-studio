@@ -2,6 +2,7 @@ import type { Creation } from "./create-workflow";
 import { syncImports } from "./edit-imports";
 import { aliasOf, append, APP_SOURCE, edited, moduleIn, pascal } from "./edit-module";
 import { indentOf, Refusal, refuse, type Writer } from "./edit-writer";
+import { takeRegistrations } from "./move-registrations";
 import { classes, importsOf } from "./read-file";
 import { say } from "./say";
 import { children } from "./syntax";
@@ -85,10 +86,15 @@ function importModule(writer: Writer, className: string) {
 
 /**
  * Makes `folder` a module: its file, and its class in the imports of `parent`, the nearest module
- * above it, with the import of its file. The files are not formatted: the API formats what it
- * saves.
+ * above it, with the import of its file, and what that module lists of the files of the folder
+ * goes to the new one (`controllers`: the files the module above lists, read, for the routes). The
+ * files are not formatted: the API formats what it saves.
  */
-export function createModule(folder: string, parent: { path: string; text: string }): Creation {
+export function createModule(
+  folder: string,
+  parent: { path: string; text: string },
+  controllers: readonly { path: string; text: string }[] = [],
+): Creation {
   const refusal = checkNewModule(folder);
   if (refusal) return { refused: refusal };
   const path = modulePathOf(folder);
@@ -108,10 +114,19 @@ export function createModule(folder: string, parent: { path: string; text: strin
       syncImports(writer, [], [className], alias);
     });
     [parentText] = edited(parent.path, parentText, (writer) => importModule(writer, className));
+    // What the module above lists of the files of the folder, and the routes its controllers serve
+    // for them, are the new module's now (R20).
+    const taken = takeRegistrations(
+      { path: parent.path, text: parentText },
+      { path, text: moduleSource(className), className },
+      (file) => file.startsWith(`${folder}/`) && file !== path,
+      controllers,
+    );
     return {
       files: [
-        { path, text: moduleSource(className), added: true },
-        { path: parent.path, text: parentText, added: false },
+        { path, text: taken.to, added: true },
+        { path: parent.path, text: taken.from, added: false },
+        ...taken.controllers,
       ],
     };
   } catch (error) {

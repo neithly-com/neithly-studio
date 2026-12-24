@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "ignorePatterns": [
+    "CHANGELOG.md",
+    ".claude",
     "packages/db/migrations",
     "routeTree.gen.ts",
     "tooling/generators/turbo/generators/templates"

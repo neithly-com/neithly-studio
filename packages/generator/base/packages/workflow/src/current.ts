@@ -11,6 +11,11 @@ export interface EngineContext extends WorkflowContext {
   undoMark(): number;
   /** Undoes the steps done since `index`, the latest first. */
   undoTo(index: number): Promise<void>;
+  /**
+   * Runs `work`, given the context of what it holds, in one transaction: its steps, their rows and
+   * its emissions commit together, or none does.
+   */
+  transaction<T>(id: string, work: (ctx: EngineContext) => Promise<T>): Promise<T>;
 }
 
 /** Where the code of a workflow is: its context, and what numbers the keys that come back. */

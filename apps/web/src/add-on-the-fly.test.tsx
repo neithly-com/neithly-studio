@@ -26,6 +26,9 @@ const PAY_ORDER = "apps/api/src/orders/workflows/pay-order.workflow.ts";
 const SCHEMA = "packages/db/src/schema.ts";
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [MODULE]: `import { Module } from "@nestjs/common";
 
 import { PayOrderWorkflow } from "#src/orders/workflows/pay-order.workflow";
@@ -190,7 +193,7 @@ async function openMenu() {
     keepPreferences: true,
   });
   await screen
-    .getByRole("button", { name: "Ajouter une partie à la fin du workflow", includeHidden: true })
+    .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
     .click();
   return { screen, menu: screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" }) };
 }
@@ -201,8 +204,10 @@ const workflowDraft = () => drafts.get(PAY_ORDER)?.content ?? "";
 /** Fills the name of the dialog of a creation, and creates. */
 async function create(screen: Screen, dialog: string, name: string) {
   const shown = screen.getByRole("dialog", { name: dialog });
-  await shown.getByRole("textbox", { name: "Nom" }).fill(name);
-  await expect.element(shown.getByText("Libre dans le projet"), SOON).toBeVisible();
+  // An event is waited for by its slug; a table and a function go by their name.
+  const field = dialog === "Nouvel événement" ? "Slug" : "Nom";
+  await shown.getByRole("textbox", { name: field }).fill(name);
+  await expect.element(shown.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
   await shown.getByRole("button", { name: "Créer" }).click();
   await expect.element(shown).not.toBeInTheDocument();
 }
@@ -213,6 +218,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     for (const name of [
       "Lire une ligne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Appeler une fonction",
       "Émettre",
@@ -226,18 +232,16 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     ).toBeNull();
     expect(menu.getByText(/^Pas ici/).query()).toBeNull();
 
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Lire une");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Lire une");
     const preview = menu.getByRole("region", { name: "Aperçu : Lire une ligne" });
     await expect
       .element(
-        preview.getByText(
-          "Le projet n'a pas encore de table : créez-en une, l'élément l'utilisera.",
-        ),
+        preview.getByText("Le projet n'a pas encore de table : créez-en une, le nœud l'utilisera."),
       )
       .toBeVisible();
     await expect.element(preview.getByRole("button", { name: "Nouvelle table…" })).toBeVisible();
 
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Émettre");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Émettre");
     await expect
       .element(
         menu
@@ -245,7 +249,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
           .getByRole("button", { name: "Nouvel événement…" }),
       )
       .toBeVisible();
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Appeler une");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Appeler une");
     await expect
       .element(
         menu
@@ -267,7 +271,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     expect(workflowDraft()).toContain('import { type Db, shipmentsTable } from "@repo/db";');
     // Its drawer opens on it, as on any part added.
     await expect
-      .element(screen.getByRole("complementary", { name: /^row · / }), SOON)
+      .element(screen.getByRole("complementary", { name: /^shipment · / }), SOON)
       .toBeVisible();
     expect(drafts.get("packages/db/src/tables/shipments.table.ts")?.content).toContain(
       'export const shipmentsTable = snakeCase.table("shipments", {',
@@ -276,14 +280,16 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
 
   it("creates an event beside the workflow, then emits it", async () => {
     const { screen, menu } = await openMenu();
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Émettre");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Émettre");
     await userEvent.keyboard("{Enter}");
     // In the events of its folder, not in its workflows/.
     await expect
       .element(
-        screen.getByRole("dialog", { name: "Nouvel événement" }).getByText("apps/api/src/orders/"),
+        screen
+          .getByRole("dialog", { name: "Nouvel événement" })
+          .getByRole("combobox", { name: "Dossier" }),
       )
-      .toBeVisible();
+      .toHaveValue("apps/api/src/orders/");
     await create(screen, "Nouvel événement", "order.shipped");
 
     await expect.poll(workflowDraft, SOON).toContain("emit(orderShippedEvent");
@@ -294,7 +300,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
 
   it("creates a function its module provides, then calls its first step", async () => {
     const { screen, menu } = await openMenu();
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Appeler une");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Appeler une");
     await menu
       .getByRole("region", { name: "Aperçu : Appeler une fonction" })
       .getByRole("button", { name: "Nouvelle fonction…" })

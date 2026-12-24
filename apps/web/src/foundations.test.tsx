@@ -3,6 +3,7 @@
 // the copies, and the scroll kept on the way back.
 import "./styles.css";
 import { Menu } from "@base-ui/react/menu";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -31,6 +32,7 @@ import {
   setPreferences,
   usePreference,
 } from "#src/lib/preferences";
+import { createQueryClient } from "#src/query-client";
 import { LOCAL, manyRuns, PROJECT, project, RUN, run, step, workflows } from "#src/test-fixtures";
 import { resetTestPreferences } from "#src/test-language";
 import { mockApi, renderApp } from "#src/testing";
@@ -125,8 +127,16 @@ describe("the text and the targets", () => {
     );
 
     const button = screen.getByRole("button", { name: "Relire maintenant", exact: true });
-    await expect.element(button).toHaveAttribute("title", "Relire maintenant (R)");
+    // Its tooltip is styled and shows after a moment: the native `title` cannot be styled.
+    await expect.element(button).not.toHaveAttribute("title");
+    await button.hover();
+    await expect
+      .element(screen.getByText("Relire maintenant (R)"), { timeout: 3000 })
+      .toBeVisible();
     await expect.element(button).toHaveAttribute("aria-keyshortcuts", "R");
+    // Gone before the next test: a tooltip leaving is a transition that test would record.
+    await userEvent.unhover(button);
+    await expect.poll(() => screen.getByText("Relire maintenant (R)").query()).toBeNull();
   });
 });
 
@@ -172,10 +182,12 @@ describe("a long word", () => {
 describe("production", () => {
   it("is marked in a colour of its own, never in the red of a failure", async () => {
     const screen = await render(
-      <>
+      // The header holds the download button of the desktop application, which asks the tool for
+      // its channel: it needs the client of the query.
+      <QueryClientProvider client={createQueryClient()}>
         <PageHeader crumbs={[{ label: "Production" }]} environment={{ name: "Production" }} />
         <span className="text-status-failed">Échoué</span>
-      </>,
+      </QueryClientProvider>,
     );
 
     // The mark of the header: PROD, in Production only.
@@ -244,6 +256,28 @@ describe("a menu", () => {
 });
 
 describe("a segmented control", () => {
+  it("keeps the width of its options in a column that stretches its children", async () => {
+    const screen = await render(
+      <form aria-label="Convention" className="flex w-[40rem] flex-col">
+        <Segmented
+          label="Convention"
+          value="none"
+          options={[
+            { value: "none", label: "Aucune" },
+            { value: "pattern", label: "Expression" },
+          ]}
+          onChange={() => {}}
+        />
+      </form>,
+    );
+    const form = screen.getByRole("form").element().getBoundingClientRect();
+    const group = screen.getByRole("group").element().getBoundingClientRect();
+    const last = screen.getByRole("button", { name: "Expression" }).element();
+
+    expect(group.width).toBeLessThan(form.width / 2);
+    expect(group.right).toBeCloseTo(last.getBoundingClientRect().right, -1);
+  });
+
   it("shows the focus ring of an option at once: only the colours of a choice fade", async () => {
     await render(
       <Segmented

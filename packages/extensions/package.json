@@ -1,0 +1,33 @@
+{
+  "name": "@repo/extensions",
+  "private": true,
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension": "./src/extension.ts",
+    "./store": "./src/store.ts",
+    "./runtime-files": "./src/runtime-files.ts",
+    "./fixtures": "./src/fixtures.ts",
+    "./plan": "./src/plan.ts",
+    "./apply": "./src/apply.ts",
+    "./build": "./src/build.ts",
+    "./check": "./src/check.ts",
+    "./permissions": "./src/permissions.ts",
+    "./secret-columns": "./src/secret-columns.ts"
+  },
+  "scripts": {
+    "lint": "oxlint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

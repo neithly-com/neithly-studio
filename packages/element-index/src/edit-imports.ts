@@ -5,7 +5,7 @@ import { declaredNames } from "./edit-names";
 import { quoted, refuse, type Writer } from "./edit-writer";
 import { say } from "./say";
 import { findAll, importedBy, inlineType, readsName, within } from "./syntax";
-import { ENGINE_MODULE } from "./workflow";
+import { ENGINE_MODULE, EXTENSIONS_MODULE } from "./workflow";
 
 // The imports of a workflow file, as an edit changes them: a new part imports what it uses, and a
 // removal takes out the names nothing reads any more. Each import is written as the formatter
@@ -30,6 +30,10 @@ export function importsFor(part: NewPart): [string, string][] {
     case "step":
       return [
         ...(part.does === "http" ? [["httpRequest", RUNTIME_MODULE] as [string, string]] : []),
+        // What the tool writes in each app that has a module (ADR 0051).
+        ...(part.does === "node"
+          ? [[part.call?.object ?? "runExtensionNode", EXTENSIONS_MODULE] as [string, string]]
+          : []),
         ...("table" in part ? [[part.table.local, part.table.from] as [string, string]] : []),
         // The condition a delete starts with, which holds no row.
         ...(part.does === "delete" ? [["inArray", DRIZZLE_MODULE] as [string, string]] : []),
@@ -51,10 +55,16 @@ export function importsFor(part: NewPart): [string, string][] {
         ["emit", ENGINE_MODULE],
         [part.event.local, part.event.from],
       ];
+    case "launch":
+      return [["launch", ENGINE_MODULE]];
+    case "lock":
+      return [["lock", ENGINE_MODULE]];
     case "fail":
       return [["WorkflowError", ENGINE_MODULE]];
     case "group":
       return [["group", ENGINE_MODULE]];
+    case "transaction":
+      return [["transaction", ENGINE_MODULE]];
     // A value: Nest reads the class of a constructor parameter when the code runs.
     case "call":
       return [[part.function.local, part.function.from]];

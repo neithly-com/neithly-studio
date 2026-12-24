@@ -19,6 +19,11 @@ export const wfSteps = wf.table(
     kind: text({ enum: ["step", "sleep", "wait"] }).notNull(),
     status: text({ enum: ["pending", "running", "completed", "failed", "skipped"] }).notNull(),
     attempts: integer().notNull().default(0),
+    /**
+     * How many times its function was started again after its execution was cut, whatever the cause:
+     * what it did before may have been done twice. Not an attempt, which ends with an answer.
+     */
+    interruptions: integer().notNull().default(0),
     /** The resolved inputs, for display. */
     input: jsonb(),
     /** What a replay returns: an output over the limit fails its step, it is never truncated. */
@@ -26,6 +31,8 @@ export const wfSteps = wf.table(
     error: jsonb(),
     /** A sleep: when it wakes. A wait: when it gives up. */
     wakeAt: instant(),
+    /** A sleep or a wait the test mode cut short: when it was to wake (issue 1209). */
+    plannedWakeAt: instant(),
     /** A wait: the event it expects, and what the payload must contain. */
     eventId: uuid().references(() => wfEvents.id),
     match: jsonb(),
@@ -36,6 +43,10 @@ export const wfSteps = wf.table(
   },
   (table) => [
     primaryKey({ columns: [table.runId, table.stepKey] }),
+    // The waits an emission released, which its deletion sets to null.
+    index()
+      .on(table.matchedOccurrenceId)
+      .where(sql`${table.matchedOccurrenceId} is not null`),
     // An emission releases one wait of a run, at most.
     uniqueIndex()
       .on(table.runId, table.matchedOccurrenceId)

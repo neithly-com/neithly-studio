@@ -14,7 +14,7 @@ import {
 import type { BarKey, BarLanguage, BarValue } from "#src/components/query-bar";
 import { RunStatusIcon } from "#src/components/status";
 import { i18n } from "#src/i18n/i18n";
-import { barWords, plain } from "#src/lib/query-words";
+import { barWords, plain } from "#src/lib/data/query-words";
 import {
   durations,
   FILTERED_STATUSES,
@@ -24,7 +24,7 @@ import {
   runKeyOf,
   type RunQuery,
   spanWord,
-} from "#src/lib/run-query";
+} from "#src/lib/runs/run-query";
 
 type Key = Exclude<keyof RunQuery, "q">;
 

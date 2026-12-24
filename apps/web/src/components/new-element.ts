@@ -1,4 +1,4 @@
-import { isEngineModule, type WrittenFile } from "@repo/element-index";
+import { guardPathOf, isEngineModule, servesKey, type WrittenFile } from "@repo/element-index";
 import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -8,14 +8,16 @@ import {
   getReadDraftQueryKey,
   getReadRepositoryTreeQueryOptions,
   readDraft,
+  getReadRepositoryTreeQueryKey,
+  readRepositoryTree,
   readRepositoryFile,
   saveDrafts,
 } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { i18n } from "#src/i18n/i18n";
-import { draftQueue } from "#src/lib/draft-queue";
-import { fileName, folderOf } from "#src/lib/files";
+import { draftQueue } from "#src/lib/editor/draft-queue";
+import { fileName, folderOf } from "#src/lib/editor/files";
 
 // What the dialogs of a new element share (V3-nouvel-element): the module nearest the folder
 // chosen, read as the editor shows it, and the files written saved as drafts, all or none.
@@ -61,6 +63,33 @@ export async function readShown(projectId: string, branch: string, path: string)
 
 export type Shown = NonNullable<Awaited<ReturnType<typeof readShown>>>;
 
+/**
+ * A folder of the branch, read for what a new element asks of it; null when the branch has none
+ * (a folder only drafts make). Its own key and no error for « not there »: an error is a state a
+ * query leaves when it is fetched again, and a window that offers folders from it, fetched again
+ * each time its answer changed what it asked, never stopped (found with the first application,
+ * before its first commit).
+ */
+export function elementTreeOptions(
+  projectId: string,
+  branch: string,
+  path: string,
+  options: { enabled: boolean },
+) {
+  return {
+    // Under the key of the generated read of the same folder: what invalidates that one (a commit)
+    // invalidates this one.
+    queryKey: [...getReadRepositoryTreeQueryKey(projectId, { branch, path }), "element"],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      readRepositoryTree(projectId, { branch, path }, { signal }).catch((error: unknown) => {
+        if ((error as { status?: number }).status === 404) return null;
+        throw error;
+      }),
+    enabled: options.enabled,
+    staleTime: 30_000,
+  };
+}
+
 /** The source of the application of `folder`: `apps/api/src`; undefined outside one. */
 export const sourceOf = (folder: string) => /^apps\/[^/]+\/src(?=\/|$)/.exec(folder)?.[0];
 
@@ -103,11 +132,7 @@ export function useSourceFolders({
 }) {
   const source = sourceOf(folder);
   const tree = useQuery(
-    getReadRepositoryTreeQueryOptions(
-      projectId,
-      { branch, path: source ?? "" },
-      { query: { enabled: open && source !== undefined, staleTime: 30_000 } },
-    ),
+    elementTreeOptions(projectId, branch, source ?? "", { enabled: open && source !== undefined }),
   );
   if (source === undefined) return [];
   const under = [
@@ -293,4 +318,34 @@ export async function saveCreation({
     queryKey: getListDraftsQueryKey(projectId, { branch }),
   });
   void queryClient.invalidateQueries({ queryKey: ["new-workflow-module"] });
+}
+
+/**
+ * Whether the project serves `ForKey` (the key of its API guards a route with it): one made before
+ * it has no key to ask for, and the access of its routes is not offered.
+ */
+export function useServesKey({
+  projectId,
+  branch,
+  folder,
+  enabled,
+}: {
+  projectId: string;
+  branch: string;
+  folder: string;
+  enabled: boolean;
+}) {
+  const guard = guardPathOf(folder);
+  return (
+    useQuery({
+      queryKey: ["new-workflow", "guard", projectId, branch, guard],
+      queryFn: () =>
+        readShown(projectId, branch, guard).then(
+          (shown) => shown !== null && servesKey(shown.text),
+          () => false,
+        ),
+      enabled,
+      staleTime: 30_000,
+    }).data === true
+  );
 }

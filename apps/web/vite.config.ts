@@ -6,6 +6,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { msw } from "msw/vite";
+import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
 // Same paths as behind Caddy in production. /api goes to the API of dev, or to the one
@@ -29,6 +30,32 @@ const proxy = {
   },
 };
 
+// Loaded with the first page, whatever it is: the libraries of a few pages have no place there. A
+// route keeps its component out of that load only if what else its options read (a list of tabs, a
+// schema of its address) comes from a module that imports no component.
+const NOT_IN_THE_FIRST_LOAD = /node_modules\/(echarts|zrender|@codemirror\/view)\//;
+
+function keepFirstLoadSmall(): Plugin {
+  return {
+    name: "keep-first-load-small",
+    generateBundle(_, bundle) {
+      const seen = new Set<string>();
+      const read = (name: string) => {
+        const chunk = bundle[name];
+        if (seen.has(name) || chunk?.type !== "chunk") return;
+        seen.add(name);
+        const heavy = Object.keys(chunk.modules).find((id) => NOT_IN_THE_FIRST_LOAD.test(id));
+        if (heavy)
+          this.error(`The first load holds ${heavy.slice(heavy.lastIndexOf("node_modules/"))}`);
+        chunk.imports.forEach(read);
+      };
+      for (const [name, chunk] of Object.entries(bundle)) {
+        if (chunk.type === "chunk" && chunk.isEntry) read(name);
+      }
+    },
+  };
+}
+
 /**
  * The tests that emulate a touch screen. On Linux, a headless Chromium that stops emulating one has
  * no mouse left: in the same page, `:hover` would do nothing in the files that come next.
@@ -40,6 +67,7 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
+    keepFirstLoadSmall(),
     // The service worker of MSW, for the tests: served, never built.
     { ...msw({ mode: "worker-only" }), apply: "serve" },
   ],

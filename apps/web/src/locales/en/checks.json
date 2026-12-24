@@ -3,6 +3,7 @@
     "checkout": "Fetching the code",
     "install": "Installation (pnpm install)",
     "checks": "Checks (types, lint)",
+    "tests": "Tests",
     "build": "Build",
     "database": "Database and Valkey",
     "migrate": "Database migrations",
@@ -38,6 +39,9 @@
   "job": {
     "started": "Commit <code>{{commit}}</code>, started <when/>.",
     "startedWithDrafts": "Commit <code>{{commit}}</code> with {{drafts}}, started <when/>.",
+    "errors": "Errors of the step “{{step}}”",
+    "failedAt": "failed at {{step}}",
+    "fullLog": "Full log",
     "waiting": "Waiting for the execution server.",
     "step": "<name>{{step}}</name>: <state>{{state}}</state>",
     "stepWithCode": "<name>{{step}}</name>: <state>{{state}}</state> (code {{code}})"
@@ -55,7 +59,8 @@
   "unreadable": "Checks unreadable",
   "unchecked": {
     "word": "Not checked",
-    "message": "Not checked: no checks on this branch."
+    "message": "Not checked: no checks on this branch.",
+    "title": "Branch not checked"
   },
   "ofBranch": "Checks of the branch {{branch}}",
   "loadFailed": "The checks could not be read.",
@@ -69,14 +74,17 @@
     "running": "{{environment}} deploying",
     "failed": "Deployment of {{environment}} failed",
     "held": "Deployment of {{environment}} on hold",
-    "heldWhy": "the database migration could not be written",
+    "heldWhy": "the database migration is not written, the editor says why",
     "heldUntil": "It starts as soon as it is written.",
     "of": "Deployment of {{environment}}",
     "codeBefore": "{{environment}} runs the previous code.",
     "ofCode": "Deployment of <code>{{branch}}</code>"
   },
   "blocking": {
-    "why": "The migration <code>{{name}}</code> does not apply to the database of {{environment}}. It goes before the next ones: while the branch has it, no commit is deployed. Repair the data then deploy again, or remove it.",
+    "why": "The migration <code>{{name}}</code> does not apply to the database of {{environment}}: while the branch has it, no commit is deployed. To unblock it:",
+    "whyData": "repair the data, then deploy again;",
+    "whySql": "fix its SQL (a required column added to existing rows needs a default value);",
+    "whyRemove": "or remove it.",
     "open": "Remove this migration…",
     "title": "Remove what blocks {{environment}}?",
     "loading": "Reading the migrations…",
@@ -85,9 +93,9 @@
     "list_one": "This migration is deleted from the branch, in a commit:",
     "list_other": "These migrations are deleted from the branch, in a commit: the one that fails and those after it.",
     "untouched": "{{environment}} applied none of it: its data does not change. What you wrote by hand in these files is lost.",
-    "after": "The tool then writes the missing migration, from the tables of the branch. If the change that fails is still there, it will fail too: put the table back as it was first, and commit.",
+    "after": "The tool then writes the missing migration from the tables of the branch. If the change that fails is still there, it will fail too: put the table back as it was first.",
     "local": "If the database of your machine applied them already, make it again: it would keep them.",
-    "heldBy": "<b>{{environment}}</b> may have applied one of these migrations already, which its branch has too: the tool does not remove them. Repair the data of {{dev}}, or the SQL of the migration.",
+    "heldBy": "<b>{{environment}}</b> may have applied one of these migrations already: the tool does not remove them. Repair the data of {{dev}}, or the SQL of the migration (a required column needs a default value).",
     "none": "Nothing left to remove: {{environment}} applied this migration since, or the branch no longer has it. Deploy {{environment}} again.",
     "remove_one": "Remove the migration",
     "remove_other": "Remove {{count, number}} migrations",
@@ -105,6 +113,9 @@
     "details": "See the details of the packages",
     "runAgain": "Update the packages again",
     "ofCode": "Packages of <code>{{branch}}</code>"
+  },
+  "install": {
+    "ofCode": "Installation of <code>{{branch}}</code>"
   },
   "answers": {
     "missing": "Choose for each one: renamed or added.",
@@ -125,8 +136,12 @@
     "typeChange": "type changed: the migration fails if a value cannot be converted, and may round or cut the others",
     "dropColumn": "deleted, with its values",
     "dropTable": "deleted, with its rows",
+    "dropSchema": "schema deleted, with all its tables and their rows",
+    "dropWorkflowSchema": "schema deleted, with all the tables of the workflow engine and their runs: the application no longer starts without them",
     "addCheck": "rule “{{constraint}}” added: the migration fails if a row of “{{table}}” breaks it",
-    "addUnique": "made unique: the migration fails if two rows of “{{table}}” have the same value"
+    "addUnique": "made unique: the migration fails if two rows of “{{table}}” have the same value",
+    "rowsRewritten": "values written to the existing rows of “{{table}}”: Staging and Production run it on their own rows, which may differ",
+    "migrationRewritten": "rewritten after it may have been applied: Dev keeps the old version, while a Staging or Production made new later replays this one. Add a new migration instead"
   },
   "rows": {
     "statementGone": "The migration no longer has this statement as drizzle-kit writes it: fix it in the editor.",
@@ -177,5 +192,38 @@
     "unique": "the unique constraint {{name}}",
     "primary_key": "the primary key {{name}}",
     "foreign key": "the foreign key {{name}}"
+  },
+  "tests": {
+    "loading": "Reading the tests…",
+    "unreadable": "Tests unreadable",
+    "unrun": {
+      "word": "Not run",
+      "message": "Tests not run: none on this branch.",
+      "title": "Tests not run"
+    },
+    "running": {
+      "word": "Tests running",
+      "message": "Tests running: {{step}}"
+    },
+    "passed": "Tests passed",
+    "failed": {
+      "word": "Tests failed",
+      "at": "Tests failed: {{step}}"
+    },
+    "ofBranch": "Tests of the branch {{branch}}",
+    "loadFailed": "The tests could not be read.",
+    "none": "No tests run on this branch.",
+    "takes": "The tests run on what is committed, not on the drafts.",
+    "run": "Run the tests",
+    "ofCode": "Tests of <code>{{branch}}</code>",
+    "noDatabase": {
+      "word": "Tests without database",
+      "message": "Not run: the tool gives the tests no database."
+    }
+  },
+  "activity": {
+    "name": "Activity",
+    "count": "Activity · {{running, number}}",
+    "header": "What the tool is doing on this branch"
   }
 }

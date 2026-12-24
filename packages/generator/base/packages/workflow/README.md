@@ -67,18 +67,20 @@ To shut down, call `engine.stop()`, then close `db` and `connection` yourself.
 `run(input)` is ordinary code, with its `if`s, its loops and its `try`s. What has an effect goes in a
 step, which the engine records: on replay, a finished step returns its result without running again.
 
-| Primitive                                 | Effect                                                                              |
-| ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| `@Step(settings)`                         | The method is a step, under its name                                                |
-| `step(key, fn, settings)`                 | A small step written in place: `step("now", () => new Date())`                      |
-| `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                      |
-| `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>`; typed by its definition           |
-| `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                         |
-| `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes |
-| `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                |
-| `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                        |
-| `@WorkflowFunction({ slug })`             | A class shared by workflows: its steps are under its slug                           |
-| `stepAwareDb(db)`                         | The database that writes in the transaction of the current transactional step       |
+| Primitive                                 | Effect                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `@Step(settings)`                         | The method is a step, under its name                                                     |
+| `step(key, fn, settings)`                 | A small step written in place: `step("now", () => new Date())`                           |
+| `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                           |
+| `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>` (dots as `_`); typed by its definition  |
+| `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                              |
+| `launch(slug, input)`                     | Starts a run of another workflow, whatever starts it, and goes on; once per replay       |
+| `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes      |
+| `transaction(name, fn)`                   | Its steps write together, or not at all; the keys of what it contains are under its name |
+| `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                     |
+| `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                             |
+| `@WorkflowFunction({ slug })`             | A class shared by workflows: its steps are under its slug                                |
+| `stepAwareDb(db)`                         | The database that writes in the transaction of the current transactional step            |
 
 Durations are written `300ms`, `5s`, `10m`, `2h` or `7d`, and go up to `36500d` (a hundred years):
 Postgres cannot add much more to a date. The delay between two attempts, which doubles each time,
@@ -109,7 +111,7 @@ Settings of `waitFor`:
 - `match`: what the content of the event must contain, for example `{ orderId: 1 }`. Each value of
   `match` must be defined, at any depth: otherwise the run fails, because a key set to `undefined`
   would let any content through.
-- `key`: its key, `wait:<event>` by default.
+- `key`: its key, `wait:<event>` (dots as `_`) by default.
 
 Outside a run, or called from a step, a `@Step` method is an ordinary method: test it as one.
 
@@ -173,11 +175,63 @@ createOrder(@Body({ schema: createOrderInput }) body: CreateOrderInput) {
 To refuse a request, throw `new WorkflowError(404, "Unknown product")`: the API answers with that
 status and that message.
 
+A request that may be sent twice (a double click, a client that retries) carries an
+`Idempotency-Key` header: the same key with the same input, from the same sender, gives the answer
+of the first request and runs nothing again (`engine.runSync(workflow, input, { idempotencyKey })`).
+If the process dies while the workflow runs, the next request with the key runs it again, once the
+lease of the key is over (15 seconds). What a `transaction` block wrote cannot be written twice: the
+key is marked in the transaction of the block, so a call cut before the commit left nothing and runs
+again, and a call cut after it is refused with a 409 that says its data was written and its answer
+lost. The same goes for a call that fails after its block committed. **Outside of a `transaction`
+block, the risk exists**: what the first call wrote or sent before it was cut is done again,
+a lone `transactional: true` step included. Put the writes that must not be doubled in one block.
+
+The key is kept 24 hours. A refusal the workflow decided is kept with it; a failure, or a refusal
+that says « not now » (408, 425, 429, a request that waited too long for its turn), frees the key.
+The same key with other data is a 422, and a request that finds its key still running waits up to
+10 seconds, then gets a 409.
+
+A client makes the key when the user starts an action (a click, a form sent), not at each call: two
+clicks on the same action share it, and so do the retries of the network. It keeps the key while the
+call runs and a few seconds after its answer, and disables the button meanwhile. A new action, or
+other data, gets a new key.
+
+A key does not cover two people who act on the same row, each with a key of their own. For that,
+make the write itself conditional, so that the second one changes nothing:
+
+```ts
+import { and, eq } from "drizzle-orm";
+
+// In a step of the workflow, where the database handle is `this.db`:
+@Step({ transactional: true })
+async finish(id: string) {
+  const changed = await this.db
+    .update(sites)
+    .set({ status: "done" })
+    .where(and(eq(sites.id, id), eq(sites.status, "in-progress")))
+    .returning({ id: sites.id });
+  if (changed.length === 0) throw new WorkflowError(409, "Already done");
+}
+```
+
+The 409 is a refusal the workflow decided, so it is kept with the key like any other decided refusal.
+
+To add a row that must exist only once (one account per email), make that column unique: the database refuses the second. Do not do it for a rule of quantity, such as a capacity: read the row it depends on again with a lock (`.for("update")` on the select) in the step that writes, so that the second run waits.
+
 Settings of `@Workflow`, besides its trigger and its input:
 
 - `version`: raise it when a change would break the runs in progress.
 - `rollbackOnFailure`: `false` so that a failed run undoes nothing.
 - `oneAtATime`: a single run at a time, see [the example](#run-one-at-a-time).
+
+## How long runs are kept
+
+A run that has been over for 90 days is deleted with its steps, and so are the events and the
+problems of calls of that age: what they received and gave may hold personal data. The catch-up role
+does it every hour. `retentionDays` changes the duration, `0` keeps everything; a generated API reads
+it from `RUN_RETENTION_DAYS`. A run that is not over is never deleted, nor an event sent since the
+oldest of them started, or since a failed run still kept, which can be retried. Apps that share a database should say the same duration: the shortest one
+holds. The statistics go no further back than the runs kept.
 
 ## Several applications
 
@@ -292,6 +346,34 @@ flowchart LR
 In a transactional step, `stepAwareDb(db)` writes in the transaction of the step, with its emitted
 events; elsewhere, it is the database itself.
 
+To write several steps together, put them in a block:
+
+```ts
+await transaction("validate", async () => {
+  await this.validateInvoice(input.invoiceId);
+  await this.closeSite(input.siteId);
+  await emit(invoiceValidated, { invoiceId: input.invoiceId });
+});
+```
+
+- Its steps, their rows in the journal and its emissions commit at its end. If one fails, none is
+  kept, and the failure goes up from the block: put a `try` around it to handle it.
+- Each step is still a step: on replay it gives back its recorded result. A step whose failure is
+  caught inside the block is undone alone, and the block goes on.
+- A step is tried once in it, whatever its `attempts`: another attempt would keep the transaction
+  open. Cut before its end, the block starts again from its beginning.
+- A block Postgres refuses because of another transaction runs again as a whole (see [A conflict
+  between transactions](#a-conflict-between-transactions)).
+- It refuses `sleep`, `waitFor`, `launch`, `rollback` and another `transaction`.
+- Await each step in it. One left running when the block ends, or started beside the block, fails the
+  run, and nothing of the block is kept.
+- A retry of the run does a block that failed again as a whole. A failure caught in a block that
+  committed stays as it is.
+- Return what the code after it needs. A variable set inside it is lost if the block fails and the
+  run is replayed.
+
+It holds a connection and the rows it changed until its end: keep HTTP calls out of it.
+
 ### Run one at a time
 
 A workflow that reads ("is this equipment free?"), decides, then writes goes wrong when two runs do it
@@ -318,6 +400,46 @@ written.
   try again in a moment.
 
 A constraint of the table (`unique`) is still safer when it is enough to state the rule.
+
+## Start on a schedule
+
+```ts
+trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+input: z.object({}),
+```
+
+`schedule` is a cron expression of five fields; `timezone` is `UTC` when left out. The run is given
+`{}`, so the input must accept it: the engine refuses to be made otherwise, as with a time zone it
+does not know. A `cron` trigger without a `schedule` starts only by hand, and the worker says so in
+its log.
+
+The worker of the app keeps one BullMQ job scheduler per scheduled workflow in Valkey, checks them
+against the code every 30 s, and each occurrence starts one durable run.
+
+- **No process ran when its time came**: one run when a worker is back, not one per time missed.
+- **The run before is not over**: the next starts all the same, unless the workflow runs one at a
+  time.
+- **The workflow is disabled**: its times pass without a run.
+- **A start that fails** (Postgres away): tried 11 times over about a quarter of an hour, then
+  dropped.
+- **An expression BullMQ cannot read**: a warning names the workflow, which is no longer
+  scheduled; the others are.
+
+## What stops a workflow that would never end
+
+Two limits, far above a normal use. A workflow that needs more says so in its settings
+(`maxSteps`, `maxEventChain`).
+
+- **10 000 steps in one run** (`maxSteps`), sleeps, waits, blocks, and the emissions and launches
+  outside of a step included. Past it, the run fails with `StepLimitReached`, whatever its code
+  catches. What it wrote stays written, but for the transaction block it is in; the `undo` of its
+  steps run.
+- **20 links in a chain** (`maxEventChain`): a run emits an event that starts a run, or launches a
+  workflow, whose run does the same. The emission or `launch` that would start the next one fails
+  with `EventChainTooLong`, which names the workflows of the chain, and is not tried again. An event
+  that starts nothing is not counted. A route called over HTTP starts a chain of its own.
+
+A loop with no step in it at all is not stopped: nothing of the engine runs in it.
 
 ## Handle failures
 
@@ -399,6 +521,17 @@ flowchart TD
   `rollback({ scope: "run" })` undoes those of the whole run. It is only used in a `catch`.
 - A `return` in the function of a `group` gives its value to the `group`: the run continues after it.
 
+## A conflict between transactions
+
+Two transactions that lock the same rows in opposite orders end with one refused by Postgres (a
+deadlock, or a serialization failure). A transactional step or a `transaction` block that ends so
+is rolled back whole, then runs again by itself, five times at most, after a short wait drawn at
+random. It does not count as an attempt of the step.
+
+It does not run again once it sent a request with `fetch` or `node:http`, `httpRequest` included:
+the other service would get it twice. A call of another kind (SMTP, a socket) is not seen: keep it
+out of a transaction. What the function changes in memory is changed again.
+
 ## The rules to follow
 
 1. **Every effect goes in a step.** Each time it resumes, `run` starts from the beginning. The finished
@@ -411,6 +544,8 @@ flowchart TD
 3. **A step may run several times**, if a crash comes just after its effect.
    - For an external service, pass it `stepInfo().idempotencyKey`, which stays the same at each
      attempt; `httpRequest` does it by itself.
+     A call `httpRequest` makes is tried again after a 5xx, a network failure, a time out, 408, 409,
+     425 or 429; another 4xx fails the step at once, whatever its `attempts`.
    - For a database write, use `transactional: true` and write with `stepAwareDb(db)`: the write and
      the record of the step go together, so only once.
 4. **One step at a time.** A step called without `await`, or in a `Promise.all`, fails the run.
@@ -446,7 +581,10 @@ flowchart TD
 time.
 
 - **The worker** runs the workflows. It takes a run for a limited time (a _lease_) and extends it as
-  long as it works. If it dies, the lease expires and another worker takes the run.
+  long as it works. If it dies, the lease expires and another worker takes the run. After three cuts in
+  a row with nothing recorded between them, the step it was cut in fails, or the run if it was outside
+  of a step: a step that freezes the application would freeze it again at each start. A process that
+  stops when asked to (`engine.stop()`) is not counted.
 - **The dispatcher** delivers the emitted events: it creates the subscribed runs and unblocks the
   waits.
 - **The catch-up task** checks in Postgres every second what must go on among the runs of its
@@ -498,6 +636,7 @@ sequenceDiagram
 | `context.ts`         | The context of the engine, `ctx`, which the primitives use |
 | `sync-context.ts`    | The `ctx` of a workflow run within a request               |
 | `errors.ts`          | `WorkflowError`, a refusal with a status                   |
+| `call-problems.ts`   | Why a call run within a request was refused or failed      |
 | `registry.ts`        | `defineWorkflow` and `defineEvent`                         |
 | `runner.ts`          | The execution and the replay of a run                      |
 | `store.ts`           | All the SQL queries                                        |
@@ -544,9 +683,3 @@ a call in the journal, without its query, `toResponse` for a JSON response.
   response cut on the way fails the call.
 
 An app bundled by Rspack must also declare the external dependencies of this package.
-
-## Not done yet
-
-The purge of finished runs and old events. Once written, it must delete only the events already
-delivered and older than the oldest unfinished run. Otherwise, `waitFor` would miss events without any
-error.

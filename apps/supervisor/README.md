@@ -5,12 +5,17 @@ The process of the image of the tool (ADR 0021), under `tini`. Node runs it as i
 
 ## What it does
 
+0. **Guards** (`guard.ts`), before anything is written: the lock of the volume (`flock`, held by a
+   child that ends with the supervisor, so no file is left to block a start), the check that the
+   data is not newer than the image (`/data/.data-version.json` holds the newest migration the API
+   of an image applied; written once the API answers), and a warning when `/data` is not a named
+   volume.
 1. **The volume**: the folders of `/data`, each with its owner (`postgres`, `valkey`, `caddy`), and
    `/data/secrets.json`, which only root can read, made at the first start.
 2. **Postgres**: `initdb` the first time, its access rules (the superuser by its system user only,
    the other roles with a password, on `127.0.0.1`), then the role `app_rw` and the database
-   `nocode`, made or updated at each start.
-3. **Valkey**: its configuration and its users (no default user; the one of the API, `nocode`, by the
+   `neithly_studio`, made or updated at each start.
+3. **Valkey**: its configuration and its users (no default user; the one of the API, `neithly_studio`, by the
    hash of its password), then it waits for Valkey to listen.
 4. **The executor, the API and Caddy**, each with only the environment it needs: Caddy and the
    executor see no password of the tool's database.
@@ -23,7 +28,7 @@ and the executor, then Valkey and Postgres, each in 8 s at most.
 
 `/data/secrets.json` keeps the passwords of the API and the executor for Postgres and Valkey, which
 each start sets again, and the two secrets of the API (`ENVIRONMENT_KEYS_SECRET`, `EXECUTOR_SECRET`).
-The role of the executor, `nocode_executor`, only creates the roles and the databases of Dev, and
+The role of the executor, `neithly_studio_executor`, only creates the roles and the databases of Dev, and
 reaches only the `postgres` database; its Valkey user, `executor`, only manages the users and clears
 the keys of a deleted project. A missing secret (a file from an older version) is made; a damaged
 value stops the start, because making a new one would lose every sealed key.

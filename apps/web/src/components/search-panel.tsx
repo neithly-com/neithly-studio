@@ -7,11 +7,14 @@ import { searchRepository } from "#src/api/generated/api";
 import type { RepositorySearchResult } from "#src/api/generated/api.schemas";
 import { fileIconOf } from "#src/components/file-explorer";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
-import { fileName, folderOf } from "#src/lib/files";
+import { styleOf } from "#src/lib/editor/code-tokens";
+import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
+import { useHighlighter } from "#src/lib/editor/use-highlighter";
 import { cn } from "#src/lib/utils";
 
 /** How the text is matched: each an option of the field, off at first. */
@@ -40,7 +43,7 @@ const DEBOUNCE_MS = 300;
 function regexError(query: string) {
   try {
     // As the executor reads it (`patternOf`): with `u`, a pattern means the same on both sides.
-    new RegExp(query, "u");
+    void new RegExp(query, "u");
     return undefined;
   } catch (error) {
     return (error as Error).message.replace(/^Invalid regular expression: \/.*\/[a-z]*: /s, "");
@@ -288,10 +291,11 @@ function FileResult({
   const folder = folderOf(file.path);
   return (
     <li>
-      <button
+      <CutText
+        as="button"
+        title={file.path}
         type="button"
         aria-expanded={open}
-        title={file.path}
         className="flex w-full items-center gap-1.5 py-0.5 pr-2 pl-1.5 text-left text-sm outline-none select-none hover:bg-row-hover focus-visible:bg-row-focus focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11"
         onClick={onToggle}
       >
@@ -311,7 +315,7 @@ function FileResult({
         <span className="shrink-0 rounded bg-muted px-1.5 font-mono text-xs text-muted-foreground">
           {file.lines.length}
         </span>
-      </button>
+      </CutText>
       {open && (
         <ul>
           {file.lines.map((line) => (
@@ -328,7 +332,7 @@ function FileResult({
               >
                 <span className="w-8 shrink-0 text-right text-muted-foreground">{line.line}</span>
                 <span className="min-w-0 flex-1 truncate whitespace-pre">
-                  <Marked line={line} />
+                  <Marked line={line} path={file.path} />
                 </span>
               </button>
             </li>
@@ -343,21 +347,47 @@ function FileResult({
  * A line found, its matches marked: its indent left out, unless a match is in it, and « … » before
  * it when the line was cut.
  */
-function Marked({ line }: { line: LineFound }) {
+function Marked({ line, path }: { line: LineFound; path: string }) {
+  const highlighter = useHighlighter();
   const indent = line.text.length - line.text.trimStart().length;
   const start = Math.min(indent, line.ranges[0]?.from ?? indent);
+  // The line alone, in the colours of its file: a line inside a comment or a template string, which
+  // only the lines around it say, shows plain, and so does a line the highlighter has not read.
+  const tokens = highlighter?.highlightLines(line.text, languageOf(path)).at(0);
+  const kept =
+    tokens && tokens.map((token) => token.text).join("") === line.text ? tokens : undefined;
   const parts: ReactNode[] = [];
+  /** A piece of the line, from `from` to `to`, in the colours of the tokens it crosses. */
+  const piece = (from: number, to: number, key: string): ReactNode[] => {
+    if (!kept) return [line.text.slice(from, to)];
+    const pieces: ReactNode[] = [];
+    let at = 0;
+    for (const token of kept) {
+      const end = at + token.text.length;
+      const lo = Math.max(from, at);
+      const hi = Math.min(to, end);
+      if (lo < hi) {
+        pieces.push(
+          <span key={`${key}-${at}`} style={styleOf(token.classes)}>
+            {token.text.slice(lo - at, hi - at)}
+          </span>,
+        );
+      }
+      at = end;
+    }
+    return pieces;
+  };
   let at = start;
   for (const range of line.ranges) {
-    if (range.from > at) parts.push(line.text.slice(at, range.from));
+    if (range.from > at) parts.push(...piece(at, range.from, `before-${range.from}`));
     parts.push(
       <mark key={range.from} className="rounded-xs bg-status-waiting/35 text-foreground">
-        {line.text.slice(range.from, range.to)}
+        {piece(range.from, range.to, `in-${range.from}`)}
       </mark>,
     );
     at = range.to;
   }
-  parts.push(line.text.slice(at));
+  parts.push(...piece(at, line.text.length, "after"));
   return (
     <>
       {line.offset > 0 && <span className="text-muted-foreground">… </span>}
