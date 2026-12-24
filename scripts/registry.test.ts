@@ -99,6 +99,18 @@ describe("the registry script", () => {
     ).rejects.toThrow(/does not go past/);
   });
 
+  it("refuses a number of days or a sequence that is not a whole number", async () => {
+    const { folder, keyFile } = setup();
+    await makeKey(keyFile);
+    const add = [`acme--rights@1.0.0=${folder}`];
+    await expect(
+      signRegistry({ keyFile, add, revoke: [], days: Number("abc"), now: NOW }),
+    ).rejects.toThrow(/--days/);
+    await expect(
+      signRegistry({ keyFile, add, revoke: [], days: 90, sequence: Number("x"), now: NOW }),
+    ).rejects.toThrow(/--sequence/);
+  });
+
   it("never writes a key over another, and refuses a file that is not a key", async () => {
     const { dir, folder, keyFile } = setup();
     await makeKey(keyFile);

@@ -124,6 +124,11 @@ export async function signRegistry(input: {
   sequence?: number | undefined;
   now: Date;
 }) {
+  if (!Number.isInteger(input.days) || input.days < 1)
+    throw new Error("--days wants a whole number of days, 1 or more");
+  if (input.sequence !== undefined && (!Number.isInteger(input.sequence) || input.sequence < 0)) {
+    throw new Error("--sequence wants a whole number, 0 or more");
+  }
   const privateKey = await importPrivate(input.keyFile);
   const before = input.previous ? (JSON.parse(input.previous.payload) as Registry) : undefined;
   const registry: Registry = {
