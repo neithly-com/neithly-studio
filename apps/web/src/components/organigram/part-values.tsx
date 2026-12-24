@@ -3031,13 +3031,14 @@ function WhereEditor({
       <div
         data-condition={index}
         data-where-item
-        className="relative flex items-start gap-2 rounded-md border p-2"
+        className="relative flex flex-col gap-2 rounded-md border p-2"
         {...itemTarget(path, index)}
       >
         {marks(path, index)}
-        {grip([...path, index])}
+        {/* The grip sits on the first line only: what is under it keeps the left edge of the row. */}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-start gap-2">
+            {grip([...path, index])}
             <ChoiceSelect
               searchable
               label={t("column")}

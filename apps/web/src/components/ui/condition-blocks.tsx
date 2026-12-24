@@ -175,6 +175,7 @@ export function ConditionBlocks<TLeaf extends object>({
       </div>
     );
   };
+  const name = leafLabel ?? ((number: number) => t("conditionForm.condition", { number }));
   const group = (level: ConditionGroup<TLeaf>, path: number[], depth: number) => (
     <div className="flex flex-col gap-3">
       {level.items.map((item, index) => {
@@ -213,27 +214,31 @@ export function ConditionBlocks<TLeaf extends object>({
             data-condition={index}
             data-condition-row
             role="group"
-            aria-label={(leafLabel ?? ((number) => t("conditionForm.condition", { number })))(
-              index + 1,
-            )}
-            className="flex items-start gap-2 rounded-lg border bg-muted/20 p-2"
+            aria-label={name(index + 1)}
+            className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-2"
             {...dragProps(here)}
           >
-            <span
-              {...gripProps(here)}
-              aria-label={t("conditionForm.drag")}
-              className="mt-1 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground"
-            >
-              <GripVertical aria-hidden className="size-4" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
+            {/* The grip and the trash share a line of their own: the fields under it keep the whole width. */}
+            <div className="flex items-center gap-2">
+              <span
+                {...gripProps(here)}
+                aria-label={t("conditionForm.drag")}
+                className="inline-flex shrink-0 cursor-grab touch-none text-muted-foreground"
+              >
+                <GripVertical aria-hidden className="size-4" />
+              </span>
+              <span aria-hidden className="mr-auto text-xs font-medium text-muted-foreground">
+                {name(index + 1)}
+              </span>
+              <RemoveButton
+                label={t("conditionForm.remove")}
+                disabled={disabled}
+                onClick={() => void write(replacedItem(tree, here, undefined))}
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-3">
               {renderLeaf(item, (next, own) => write(replacedItem(tree, here, next), own), index)}
             </div>
-            <RemoveButton
-              label={t("conditionForm.remove")}
-              disabled={disabled}
-              onClick={() => void write(replacedItem(tree, here, undefined))}
-            />
           </div>
         );
       })}
