@@ -68,7 +68,7 @@ ext4, in a container of the image's Node:
 - **Backup.** The links are relative to the project and absolute to the store: a folder of a
   project copied alone is broken (tested), a restored `/data` holds. The packages are rebuilt from the
   lockfiles, so the backup of the volume leaves out the store, the views and every `node_modules`
-  (a task of #1688).
+  (done in #1691: the updater filters the tar stream of Docker's archive call, which cannot exclude).
 - **Cleanup.** `pnpm store prune` removes nothing of `links/` for projects that are gone (tested):
   the executor reads the lockfiles of the live branches and removes the folders none of them
   reaches (a task of #1688).
