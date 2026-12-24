@@ -658,6 +658,57 @@ describe("the files the tool writes for the extensions", () => {
   });
 });
 
+describe("the extensions an extension may ask a service of (ADR 0091)", () => {
+  const entry = (id: string, extra: object = {}) => ({
+    id,
+    version: "1.0.0",
+    settings: {},
+    plan: "",
+    apps: ["api"],
+    source: { repository: id, folder: "", commit: "abc" },
+    files: [],
+    tables: [],
+    env: [],
+    routes: [],
+    providers: [],
+    nodes: [],
+    overrides: {},
+    ...extra,
+  });
+  const registry = (...entries: ReturnType<typeof entry>[]) =>
+    appRegistry(
+      {
+        version: 3,
+        extensions: Object.fromEntries(entries.map((each) => [each.id.replace("/", "--"), each])),
+      },
+      "api",
+      false,
+    );
+
+  it("lists what an extension requires or integrates with, when it is on the application", () => {
+    const text = registry(
+      entry("neithly-com/basic-auth", { provides: ["auth.user@1"] }),
+      entry("neithly-com/profiles"),
+      entry("neithly-com/permissions", {
+        requires: [{ capability: "auth.user@1" }, { extension: "neithly-com/profiles" }],
+        integrates: [{ extension: "neithly-com/scope" }],
+      }),
+    );
+    expect(text).toContain(`    uses: ["neithly-com--basic-auth","neithly-com--profiles"],`);
+  });
+
+  it("leaves out what is not installed on this application, and writes nothing without any", () => {
+    const text = registry(
+      entry("neithly-com/permissions", {
+        requires: [{ extension: "neithly-com/profiles" }],
+        integrates: [{ extension: "neithly-com/scope" }],
+      }),
+      entry("neithly-com/profiles", { apps: ["shop"] }),
+    );
+    expect(text).not.toContain("uses:");
+  });
+});
+
 describe("the runtime of the extensions in a project (ADR 0068)", () => {
   const SDK = "packages/extension-sdk";
   /** A project an older tool wrote the runtime of, with a file of its own formatting. */

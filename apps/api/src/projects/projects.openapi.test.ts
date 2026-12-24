@@ -114,6 +114,7 @@ describe("the document of the routes of the projects", () => {
       replaceRepositoryToken: repository("200", "409"),
       setRepositoryHost: repository("200", "409"),
       compareBranches: drafts("200", "409", "424"),
+      checkBranchExtensions: drafts("200", "409", "424"),
       checkBranchMigrations: drafts("200", "409", "424"),
       listBranchConflicts: drafts("200", "409", "424"),
       getBranchConflict: drafts("200", "409", "424"),

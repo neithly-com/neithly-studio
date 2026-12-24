@@ -13,8 +13,7 @@
     "commits_other": "{{count, number}} commits entrent dans {{target}}.",
     "confirm": "{{target}} est la branche de {{environment}}. Pour confirmer, tapez le nom de l'environnement : <b>{{environment}}</b>",
     "done": "{{source}} fusionnée dans {{target}}.",
-    "anyway": "Fusionner quand même",
-    "doneWithExtensions": "{{source}} est fusionnée dans {{target}}, mais ses extensions se contredisent : {{problems}}"
+    "anyway": "Fusionner quand même"
   },
   "compare": {
     "loading": "Lecture des deux branches…",

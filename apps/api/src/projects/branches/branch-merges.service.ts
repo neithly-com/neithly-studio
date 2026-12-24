@@ -208,26 +208,54 @@ export class BranchMergesService {
       this.executor.startChecks(projectId, target),
     );
     this.dev.inBackground(projectId, () => this.dev.redeploy(projectId, { branch: target }));
-    return {
-      commit: merged.commit,
-      method: merged.method,
-      extensionProblems: await this.extensionProblems(projectId, target),
-    };
+    return { commit: merged.commit, method: merged.method };
   }
 
   /**
-   * What the extensions of `branch` say against each other (ADR 0091). Read after the merge, which
-   * git did on the lock file as on any text: two branches each right alone may leave an extension
-   * needing what the other removed. Nothing is known of a branch with no lock file.
+   * What the extensions of the two branches say against each other once merged (ADR 0091): the lock
+   * files are put together as git would, from their last commit in common, and judged as a whole,
+   * before anything is merged. A warning: the person may merge all the same.
    */
-  private async extensionProblems(projectId: string, branch: string) {
+  async checkExtensions(projectId: string, source: string, target: string) {
+    await this.fresh(projectId);
+    const {
+      base,
+      source: from,
+      target: into,
+    } = await this.executor.compare(projectId, source, target);
+    if (into.head === null) return { problems: [], conflict: false };
+    const lockAt = async (branch: string, commit: string | null) => {
+      if (commit === null) return "";
+      try {
+        return (await this.executor.file(projectId, branch, LOCK_FILE, commit)).content ?? "";
+      } catch (error) {
+        if (error instanceof ExecutorError && error.problem === "not_found") return "";
+        throw error;
+      }
+    };
+    const [theirs, ours, ancestor] = await Promise.all([
+      lockAt(source, from.head),
+      lockAt(target, into.head),
+      lockAt(target, base),
+    ]);
+    // Only one side moved, or both the same: no merge of texts to make.
+    let merged = ours;
+    if (ours === ancestor) merged = theirs;
+    else if (theirs !== ancestor && theirs !== ours) {
+      const result = await this.executor.mergeTexts(projectId, { ours, ancestor, theirs });
+      if (result.conflicts > 0) return { problems: [], conflict: true };
+      merged = result.content;
+    }
+    if (merged === "") return { problems: [], conflict: false };
     try {
-      const { content } = await this.executor.file(projectId, branch, LOCK_FILE);
-      return lockProblems(readLock(content ?? undefined));
+      return { problems: lockProblems(readLock(merged)), conflict: false };
     } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") return [];
-      this.logger.warn(`Extensions of ${projectId} on ${branch} not checked: ${String(error)}`);
-      return [];
+      // A lock a person broke by hand, or one a newer tool wrote: said, not a failure of the dialog.
+      this.logger.warn(`Extensions of ${projectId} not checked: ${String(error)}`);
+      return {
+        problems: [`${LOCK_FILE} cannot be read once both branches are merged`],
+        conflict: false,
+      };
     }
   }
 

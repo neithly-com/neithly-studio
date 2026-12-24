@@ -205,7 +205,7 @@ export function BranchMergeDialog({
           setFailure(undefined);
           setBusy(true);
           try {
-            const merged = await mergeBranches(
+            await mergeBranches(
               project.id,
               {
                 expected: { source: compared.source.head, target: compared.target.head },
@@ -219,15 +219,7 @@ export function BranchMergeDialog({
             // A Dev of the target deploys: its badge shows now, not at its next read.
             readDevAgain(queryClient, project);
             showToast("branch-merge", {
-              // What the extensions of the target contradict once merged is said with it (ADR 0091).
-              text:
-                merged.extensionProblems.length > 0
-                  ? t("merge.doneWithExtensions", {
-                      source,
-                      target,
-                      problems: merged.extensionProblems.join(" "),
-                    })
-                  : t("merge.done", { source, target }),
+              text: t("merge.done", { source, target }),
               closeLabel: t("common:actions.close"),
               onClose: () => hideToast("branch-merge"),
             });

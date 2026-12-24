@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Api, Query } from "#src/api";
 import { registerCodeTools } from "#src/code-tools";
 import { registerElementTools } from "#src/element-tools";
+import { registerExtensionTools } from "#src/extension-tools";
 import { buildGuide } from "#src/guide";
 import { registerOperateTools } from "#src/operate-tools";
 import { registerPackageTools } from "#src/package-tools";
@@ -281,6 +282,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
 
   registerCodeTools(server, api, { writes });
   registerElementTools(server, api, { writes });
+  registerExtensionTools(server, api, { writes });
   registerProjectTools(server, api, { writes });
   registerOperateTools(server, api, { writes });
   registerPackageTools(server, api, { writes });

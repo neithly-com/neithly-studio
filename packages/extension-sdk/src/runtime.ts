@@ -38,6 +38,11 @@ export type InstalledExtension = {
   hooks?: readonly ExtensionHook[];
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
+  /**
+   * The extensions of the application, by their key (`neithly-com--profiles`), that it declared as
+   * required or integrated: the only ones whose service it may ask for (ADR 0091).
+   */
+  uses?: readonly string[];
 };
 
 /** Kept apart from the files of the extension, so that its updates keep them. */
