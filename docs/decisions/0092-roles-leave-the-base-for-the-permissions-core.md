@@ -249,3 +249,12 @@ The editor and the MCP keep the same « Roles » fields: only their source chang
 check an extension brings runs with the checks of the project, in the executor, where the code of
 the project already runs, and returns problems (file, path, message) that the tool shows with the
 others. Any extension may bring one.
+
+## Removing Scope never opens a row
+
+The core cannot read the files of another extension, so it remembers in its own table
+(`permissions_done`, `seen:scope`) that Scope was installed. If Scope is then gone, every right of
+a protected table closes, Admin excepted, with a message in the logs, until a person who read what
+closed sets `scopeRemovalAccepted: true` in `data/permissions.json`. Profiles need no memory: a
+right a profile granted is refused when Profiles is absent. The removal preview of the tool says
+which rights close, and the project check flags a Scope file erased by hand (to do with #1618).
