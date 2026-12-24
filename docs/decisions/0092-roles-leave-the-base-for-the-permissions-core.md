@@ -65,7 +65,10 @@ services of its context. The guard asks `roleOf` at each call; the admin API of 
    by hand.
 3. A person who had no role has the default role (User at the start, never Admin). A person who had
    the role named Admin keeps it, as the system Admin; no one else becomes Admin. A project with no
-   Admin after this says so in its log, and the project check says it in the preview.
+   Admin after this says so in its log, and the project check says it in the preview. A person whose
+   old role is not among the roles of the file keeps a row under an id the file lacks: they have no
+   role, which closes, and the log says it, until someone gives them one. The default role is for a
+   person with no role, never for one whose role is missing.
 4. One case opens a door: a route that already asked for the role named like the default one. The
    project check flags it (A4) before the core is added.
 5. Removing the core is refused while tables are protected; its tables stay (`kept/`). The column is
@@ -155,7 +158,8 @@ Every role has a **stable id**, made once and never changed, and a name that can
   start**, and the check of the project says why before the merge. Nothing is ever opened by an
   error: the right of a person who cannot be read is none.
 - **A role removed from the file** while people still hold it in an environment: they keep their row,
-  gain nothing, and, with no role of the file, have the default role.
+  gain nothing, and, with no role of the file, have no role at all (closed, said in the log): the
+  default role is for a person with no row, never a fallback for a missing role.
 
 ### Screen slots of the core (`permissions#…`)
 
