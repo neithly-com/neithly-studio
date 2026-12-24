@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 
 import type { Account } from "#src/command";
+import { collect, type Collected } from "#src/packages/store-collector";
 
 /**
  * One copy of the packages for every project (ADR 0095). pnpm's global virtual store keeps the
@@ -166,6 +167,54 @@ export class SharedStore {
   /** The folder pnpm calls the store: `files`, `links` and the index are under its `v11`. */
   private get packages() {
     return join(this.dir, "packages");
+  }
+
+  /** Installs running now, and the cleaning waiting for them: see `installing` and `clean`. */
+  private active = 0;
+  private cleaning: Promise<unknown> | undefined;
+  private drained: (() => void) | undefined;
+
+  /**
+   * Runs an install that fills the store and links from it. Installs run together; the cleaning
+   * waits for them and holds the next ones back, because what it removes is what no project links
+   * *yet*: a package a fill just reused would be removed between its fill and its link.
+   */
+  async installing<T>(work: () => Promise<T>): Promise<T> {
+    while (this.cleaning) await this.cleaning.catch(() => undefined);
+    this.active += 1;
+    try {
+      return await work();
+    } finally {
+      this.active -= 1;
+      if (this.active === 0) this.drained?.();
+    }
+  }
+
+  /**
+   * Removes the packages no project of `homes` reaches and that are older than `graceMs`
+   * (store-collector.ts), with no install running. Undefined when one is already under way.
+   */
+  async clean(homes: string[], graceMs: number): Promise<Collected | undefined> {
+    if (this.cleaning) return undefined;
+    const job = (async () => {
+      while (this.active > 0) await new Promise<void>((resolve) => (this.drained = resolve));
+      const account = await this.host.account();
+      return collect(
+        join(this.packages, "v11"),
+        homes,
+        {
+          command: (bin, args, cwd) => this.host.command(bin, args, cwd, account),
+          remove: (paths, cwd) => this.host.remove(paths, cwd, account),
+        },
+        graceMs,
+      );
+    })();
+    this.cleaning = job;
+    try {
+      return await job;
+    } finally {
+      this.cleaning = undefined;
+    }
   }
 
   /**
