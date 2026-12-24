@@ -408,6 +408,8 @@ export const REPOSITORY_PROBLEMS = [
   "has_remote",
   "no_remote",
   "workspace_exists",
+  /** The npm registry of the installation does not answer (ADR 0089). */
+  "registry_unavailable",
   "branch_exists",
   /** The branch moved since the change was made. */
   "branch_moved",

@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { indexProject, oldVersionUses, isIndexSource, readFile } from "@repo/element-index";
 import {
   type BranchComparison,
+  type ChangePackage,
   CONFLICT_MARKER,
   FAILED_DEPENDENCY,
   type Job,
@@ -13,6 +14,8 @@ import {
   type MigrationFix,
   type MigrationHint,
   type MigrationTrial,
+  type PackageDetails,
+  type PackageHit,
   type RepositorySearch,
   type VersionHistory,
 } from "@repo/schemas";
@@ -1264,6 +1267,82 @@ export class FakeExecutor implements Public<ExecutorClient> {
       throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
     }
     return this.queue(projectId, "lockfile", input.branch);
+  }
+
+  /** What the registry answers the tests, set by one. */
+  readonly packagesOfRegistry: { hits: PackageHit[]; details: Record<string, PackageDetails> } = {
+    hits: [],
+    details: {},
+  };
+
+  /** The package changes asked, in order, with the drafts they were worked out over. */
+  readonly packageChanges: (ChangePackage & {
+    projectId: string;
+    drafts: { path: string; content: string }[];
+  })[] = [];
+
+  /** What a package change writes in the tests: the files of its preview. */
+  packageFiles: { path: string; content: string }[] = [
+    { path: "package.json", content: '{"dependencies":{"necord":"7.1.2"}}\n' },
+    { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
+  ];
+
+  /** What `verifyPackages` answers the tests. */
+  lockfileConsistent = true;
+
+  readonly verified: { projectId: string; branch: string; paths: string[] }[] = [];
+
+  async searchPackages(text: string) {
+    return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
+  }
+
+  async packageDetails(name: string) {
+    const found = this.packagesOfRegistry.details[name];
+    if (found === undefined)
+      throw new ExecutorError(404, "not_found", "This package does not exist");
+    return found;
+  }
+
+  async previewPackages(
+    projectId: string,
+    input: ChangePackage & { drafts: { path: string; content: string }[] },
+  ) {
+    this.record("previewPackages", projectId);
+    if (this.workspace(projectId).branches.get(input.branch) === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
+    }
+    this.packageChanges.push({ ...input, projectId });
+    return { files: this.packageFiles, installed: true };
+  }
+
+  /** What `relockPackages` answers the tests, and the drafts it was given. */
+  relocked: { path: string; content: string }[] = [
+    { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n# relocked\n" },
+  ];
+
+  readonly relockedOver: { projectId: string; paths: string[] }[] = [];
+
+  async relockPackages(
+    projectId: string,
+    _branch: string,
+    drafts: { path: string; content: string }[],
+  ) {
+    this.record("relockPackages", projectId);
+    this.relockedOver.push({ projectId, paths: drafts.map((draft) => draft.path) });
+    return { files: this.relocked, installed: true };
+  }
+
+  async verifyPackages(
+    projectId: string,
+    branch: string,
+    drafts: { path: string; content: string }[],
+  ) {
+    this.record("verifyPackages", projectId);
+    this.verified.push({ projectId, branch, paths: drafts.map((draft) => draft.path) });
+    return {
+      consistent: this.lockfileConsistent,
+      output: this.lockfileConsistent ? "" : "outdated",
+    };
   }
 
   async describeDev(projectId: string): Promise<ExecutorDev> {

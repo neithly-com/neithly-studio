@@ -120,6 +120,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
               url.searchParams.get("app") ?? undefined,
               url.searchParams.get("server") === "lint",
               installAsked(url.searchParams.get("install"), who),
+              url.searchParams.get("drafts") === "packages",
             ),
           );
         },
@@ -145,6 +146,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     app: string | undefined,
     lint: boolean,
     install: "1" | "retry" | undefined,
+    packageDrafts: boolean,
   ) {
     // What the console sends while the executor is being reached waits for it.
     const waiting: string[] = [];
@@ -183,6 +185,8 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
       if (lint) target.searchParams.set("server", "lint");
       // Installing the branch when it has no dependencies yet (C14).
       if (install !== undefined) target.searchParams.set("install", install);
+      // A package added and not committed is installed in the folder of the drafts (ADR 0089).
+      if (packageDrafts) target.searchParams.set("drafts", "packages");
       const executor = new WebSocket(target, {
         headers: { authorization: `Bearer ${this.env.EXECUTOR_SECRET}` },
         maxPayload: MAX_MESSAGE,

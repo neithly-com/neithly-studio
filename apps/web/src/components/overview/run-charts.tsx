@@ -130,7 +130,7 @@ export function RunCharts({ ids, up }: { ids: EnvironmentPlace; up: UpState }) {
             </label>
             <Combobox
               id={select}
-              className="h-7 text-sm"
+              compact
               value={workflow}
               mono
               onValueChange={setWorkflow}

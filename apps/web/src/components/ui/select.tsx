@@ -40,11 +40,16 @@ export function Select({
   className,
   wrapperClassName,
   variant = "default",
+  compact = false,
   children,
   onKeyDown,
   ref,
   ...props
-}: ComponentProps<"select"> & { wrapperClassName?: string; variant?: FieldVariant }) {
+}: ComponentProps<"select"> & {
+  wrapperClassName?: string;
+  variant?: FieldVariant;
+  compact?: boolean;
+}) {
   const own = useRef<HTMLSelectElement>(null);
   // Its choices, for styles.css: a list the console draws is else only as wide as its value.
   useLayoutEffect(() => {
@@ -68,6 +73,9 @@ export function Select({
           // The list the browser opens takes the colours of the console.
           "[&>option]:bg-popover [&>option]:text-popover-foreground",
           variant === "inline" && [INLINE_FIELD, "field-sizing-content w-auto pr-6 pl-1.5"],
+          // In a line of text: as high as the text, 44 px under a finger.
+          compact &&
+            "h-6 rounded-md pr-6 pl-2 text-xs md:text-xs pointer-coarse:h-11 pointer-coarse:text-base",
           className,
         )}
         onKeyDown={(event) => {
@@ -84,7 +92,7 @@ export function Select({
         aria-hidden
         className={cn(
           "pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground",
-          variant === "inline" && "right-1.5 size-3.5",
+          (variant === "inline" || compact) && "right-1.5 size-3.5",
         )}
       />
     </span>

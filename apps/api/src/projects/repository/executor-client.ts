@@ -11,6 +11,9 @@ import {
   type MigrationTrial,
   type BranchComparison,
   type BranchDeletion,
+  type ChangePackage,
+  type PackageDetails,
+  type PackageHit,
   type ElementIndex,
   FAILED_DEPENDENCY,
   type Job,
@@ -110,6 +113,9 @@ const CODES = new Set<RepositoryProblem>([
 function problemOf(status: number, body: ExecutorProblem): [number, RepositoryProblem] {
   if (status === 409) {
     return [409, [...CODES].find((code) => code === body.code) ?? "branch_moved"];
+  }
+  if (status === 502 && body.code === "registry_unavailable") {
+    return [FAILED_DEPENDENCY, "registry_unavailable"];
   }
   if (status === 502) {
     return [
@@ -650,6 +656,56 @@ export class ExecutorClient {
     },
   ) {
     return this.call<Job>("POST", projectId, "jobs", { body: { kind: "lockfile", ...input } });
+  }
+
+  /** The packages of the installation's registry that match a text (ADR 0089). */
+  searchPackages(text: string) {
+    return this.request<PackageHit[]>("GET", "packages/search", { query: { text } });
+  }
+
+  /** The page of a package: its manifest, readme and flags. */
+  packageDetails(name: string, version?: string) {
+    return this.request<PackageDetails>("GET", "packages/details", {
+      query: { name, ...(version === undefined ? {} : { version }) },
+    });
+  }
+
+  /**
+   * The files a package change writes, worked out over the drafts given and committed by no one
+   * (ADR 0089): the manifest, the lockfile and the decisions on install scripts, as texts.
+   */
+  previewPackages(
+    projectId: string,
+    input: ChangePackage & { drafts: { path: string; content: string }[] },
+  ) {
+    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
+      "POST",
+      projectId,
+      "packages/preview",
+      { body: input },
+    );
+  }
+
+  /** The lockfile and the script decisions again, over the drafts that are left of a change. */
+  relockPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
+    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
+      "POST",
+      projectId,
+      "packages/relock",
+      { body: { branch, drafts } },
+    );
+  }
+
+  /** Whether the lockfile among these drafts is the one their manifests ask. */
+  verifyPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
+    return this.call<{ consistent: boolean; output: string }>(
+      "POST",
+      projectId,
+      "packages/verify",
+      {
+        body: { branch, drafts },
+      },
+    );
   }
 
   /** The jobs of a kind, the checks by default, of a branch if asked: the latest first. */

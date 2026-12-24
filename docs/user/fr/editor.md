@@ -15,7 +15,7 @@ L'explorateur montre le projet par ses **éléments** ou par ses fichiers. La fi
 | `.event.ts`    | Événement                                 | Formulaire, Code                         |
 | `.table.ts`    | Table de la base de données               | Formulaire, Code                         |
 
-Clic droit sur un dossier ou un fichier pour créer, renommer, déplacer ou supprimer. Le nom d'une fonction devient `comme-ceci`. **Éléments**, sous les fichiers, les liste avec les brouillons ; un workflow à plusieurs versions est une ligne, la dernière.
+Clic droit sur un dossier ou un fichier pour créer, renommer, déplacer ou supprimer. Le nom d'une fonction devient `comme-ceci`. **Éléments**, sous les fichiers, les liste avec les brouillons ; un workflow à plusieurs versions est une ligne, la dernière. Cliquez sur le titre d'un groupe (Workflows, Fonctions…) pour le replier ou le déplier ; le choix est gardé pour le projet dans ce navigateur, et le groupe du fichier ouvert reste déplié.
 
 TypeScript a besoin des paquets de la branche. L'éditeur les installe de lui-même quand vous ouvrez une branche qui n'en a pas : la barre d'état dit « Installation de la branche en cours… », et TypeScript démarre dès qu'elle est finie. Si l'installation échoue, la barre propose **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut que lire ne lance jamais d'installation. Les paquets d'une branche que personne n'a ouverte depuis deux semaines sont retirés, et réinstallés quand on l'ouvre. Tant que la branche n'est pas installée, ou qu'un fichier non commité ajoute un paquet, l'import d'un paquet que TypeScript ne trouve pas n'est pas compté comme une erreur : les vérifications tranchent une fois les paquets là. Il en va de même pour un projet ou une application neufs avant leur premier commit : TypeScript lit le `tsconfig.json` commité, donc tant qu'il n'est qu'un brouillon, aucune erreur de ses fichiers n'est comptée ni soulignée. Le premier commit apporte les deux, et dès lors toutes les erreurs s'affichent.
 
@@ -40,6 +40,12 @@ Les brouillons d'une branche sont partagés par toutes les personnes qui modifie
 La documentation de votre projet, c'est son `README.md` et les fichiers Markdown de `docs/`.
 
 **Nouvelle page**, à l'accueil de l'éditeur, en crée une dans `docs/`. Dans l'aperçu, un lien vers une autre page (`[Installer](setup.md)`) l'ouvre dans l'éditeur.
+
+## Paquets
+
+L'onglet **Paquets** de l'explorateur liste ce qu'installent chaque application, chaque paquet partagé et la racine du projet, et cherche sur npm. Cliquez sur un paquet pour le lire là où se trouve le code : son lisez-moi, ses versions, ses dépendances et ce qu'il faut surveiller (une licence qui demande de partager le code qui l'utilise, une version très récente ou dépréciée, un nom proche d'un paquet populaire).
+
+En bas, **Installer dans** choisit l'application, puis **Ajouter** (ou **Mettre à jour**, **Retirer**) ajoute la modification à vos **Changements** sous forme de brouillons (package.json, le verrou et la décision sur le script d'installation) : rien n'est commité tant que vous ne les commitez pas, tous ensemble, et **Annuler ce changement** les abandonne tous. Le paquet est proposé dans le code tout de suite. Un paquet qui lance un script à son installation reste bloqué : rien ne s'exécute à l'installation, et seul un admin peut l'autoriser. Avant d'ajouter une version qui a une faille critique connue, ou de retirer un paquet que des fichiers importent encore, la page demande confirmation. Un admin peut cocher **Autoriser son script d'installation** en ajoutant un paquet qui en a un. Il peut aussi le faire plus tard sur un paquet déjà à cette version (le bouton **Mettre à jour** l'applique). Si vous annulez le second de deux changements, le premier reste. Un lecteur ne peut pas modifier les paquets, ni personne sur une branche protégée.
 
 ## Abandonner un brouillon
 

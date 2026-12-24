@@ -376,7 +376,7 @@ export class AdminReader {
   }
 
   /**
-   * The OpenAPI document an API serves at /docs-json, which documents its routes, through the same
+   * The OpenAPI document an API serves at /swagger-json (/docs-json before), which documents its routes, through the same
    * transport (the same addresses refused, the same 5 s). In production an API answers it only to
    * its admin key, or to anyone when its owner opened it (`API_DOCS`): the key, when the platform
    * keeps one, goes as the bearer header of the admin API and never in the address. An API
@@ -389,26 +389,31 @@ export class AdminReader {
     { dev = false, key = "" }: { dev?: boolean | undefined; key?: string | undefined } = {},
   ): Promise<OpenApiDocument> {
     const target: AdminTarget = { url, key, ...(dev ? { dev: true } : {}) };
-    const address = new URL(`${url}/docs-json`);
-    return this.shared(`${url} ${dev ? "dev" : "env"} docs-json`, async () => {
-      const response = await this.transport(target, address);
+    const address = new URL(`${url}/swagger-json`);
+    return this.shared(`${url} ${dev ? "dev" : "env"} swagger-json`, async () => {
+      let response = await this.transport(target, address);
+      if (response.status === 404) {
+        // An API generated before /swagger serves it at /docs-json.
+        await discard(response);
+        response = await this.transport(target, new URL(`${url}/docs-json`));
+      }
       if (response.status === 404) {
         await discard(response);
         throw new EnvironmentError(
           "outdated",
-          `${url} serves no /docs-json to this key: regenerate the project, or open the documentation of its API (API_DOCS=on)`,
+          `${url} serves no /swagger-json to this key: regenerate the project, or open the documentation of its API (API_DOCS=on)`,
         );
       }
       if (!response.ok) {
         await discard(response);
         throw problemOf(response.status, response.headers.get("location"), address);
       }
-      const text = await this.text(target, "docs-json", response, MAX_OPENAPI_BYTES);
+      const text = await this.text(target, "swagger-json", response, MAX_OPENAPI_BYTES);
       const parsed = openApiDocumentSchema.safeParse(parse(text));
       if (!parsed.success) {
         throw new EnvironmentError(
           "incompatible",
-          `What ${url} serves at /docs-json is no OpenAPI document`,
+          `What ${url} serves at /swagger-json is no OpenAPI document`,
         );
       }
       return parsed.data;

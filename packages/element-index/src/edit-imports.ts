@@ -199,6 +199,42 @@ export function ensureImport(writer: Writer, name: string, module: string) {
 }
 
 /**
+ * {@link ensureImport} for several names of one module, written in one change: two changes to
+ * the braces of one import would overlap.
+ */
+export function ensureImports(writer: Writer, names: readonly string[], module: string) {
+  const first = writer.changes.length;
+  const missing = names.filter((name) => !importsAlready(writer, name, module));
+  if (missing.length === 0) return;
+  const existing = writer.source.top
+    .getChildren("ImportDeclaration")
+    .find(
+      (declaration) =>
+        moduleOf(writer, declaration) === module && specifiersOf(writer, declaration) !== undefined,
+    );
+  if (!existing) return addImportLine(writer, missing, module);
+  const group = existing.getChild("ImportGroup");
+  // A name made a value (`type Db` → `Db`) in the braces about to be written again: the rewrite
+  // says it, since two changes of the same braces would overlap.
+  const unmarked = writer.changes.splice(first).filter((change) => {
+    const inside = group && change.from >= group.from && change.to <= group.to;
+    if (!inside) writer.changes.push(change);
+    return inside;
+  });
+  let specifiers: { text: string; from?: number }[] = (bracedNames(writer, existing) ?? []).map(
+    (specifier) =>
+      unmarked.some(
+        (change) =>
+          change.from >= specifier.from && change.from < specifier.from + specifier.text.length,
+      )
+        ? { text: specifier.text.replace(/^type\s+/, "") }
+        : { text: specifier.text },
+  );
+  for (const name of missing) specifiers = withName(specifiers, name);
+  writeImport(writer, existing, specifiers);
+}
+
+/**
  * {@link ensureImport} for a name the code reads when it runs: an `import type` that has it
  * becomes an import of values, its other names each marked `type`.
  */

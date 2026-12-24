@@ -71,7 +71,7 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // gave may hold personal data. 0: for ever.
       RUN_RETENTION_DAYS: z.coerce.number().int().min(0).max(36_500).default(90),
       // end piece:engine
-      // Whether /docs, /docs-json and /docs-yaml answer anyone: `on` or `off`. Unset, they do in
+      // Whether /swagger, /swagger-json and /swagger-yaml answer anyone: `on` or `off`. Unset, they do in
       // development only: in production they show every route of the API, and answer the admin key
       // alone (the platform reads the routes of an environment there).
       API_DOCS: z.enum(["on", "off"]).optional(),

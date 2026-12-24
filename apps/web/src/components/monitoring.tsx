@@ -629,7 +629,7 @@ function OfAnApi({
                 </label>
                 <Combobox
                   id={selectId}
-                  className="h-7 text-sm"
+                  compact
                   value={api!.id}
                   onValueChange={setChosen}
                   options={apis.map((application) => ({

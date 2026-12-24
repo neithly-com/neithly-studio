@@ -14,6 +14,7 @@ export {
   UI_VERSION as EXTENSION_UI_VERSION,
   sayIn,
 } from "@repo/extensions/screens";
+export * from "./packages";
 export * from "./projects";
 export * from "./repository";
 export * from "./test-mode";

@@ -12,7 +12,7 @@ Le fichier s'ouvre dans la dernière vue utilisée : choisissez **Code** en haut
 
 ## 3. L'appeler
 
-Dans l'organigramme d'un workflow, choisissez **Ajouter un nœud**, puis `send-invoice.run` sous **Fonctions du projet**. Le nœud porte le nom de la méthode, `run`, avec `send-invoice` dessous. Donnez ses entrées dans le tiroir : d'ici là, le nœud est en erreur.
+Dans l'organigramme d'un workflow, choisissez **Ajouter un bloc**, puis `send-invoice.run` sous **Fonctions du projet**. Le nœud porte le nom de la méthode, `run`, avec `send-invoice` dessous. Donnez ses entrées dans le tiroir : d'ici là, le nœud est en erreur.
 
 ## Ensuite
 

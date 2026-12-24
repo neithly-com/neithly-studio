@@ -6,15 +6,17 @@ avec les droits du compte que vous lui donnez.
 
 ## Ce que l'assistant peut lire
 
-| Outil               | Ce qu'il donne                                                          |
-| ------------------- | ----------------------------------------------------------------------- |
-| `list_projects`     | Les projets, avec leurs applications et leurs environnements            |
-| `list_applications` | Les applications d'un projet                                            |
-| `list_workflows`    | Les workflows d'un environnement, et combien de runs sont actifs        |
-| `list_routes`       | Les routes de l'application (celles du système sur demande)             |
-| `list_runs`         | Les runs d'un environnement, par workflow ou statut, une page à la fois |
-| `get_run`           | Un run, avec ses étapes, ce que chacune a rendu, et son erreur          |
-| `read_logs`         | Les dernières lignes d'une API, par niveau, mots ou run                 |
+| Outil               | Ce qu'il donne                                                            |
+| ------------------- | ------------------------------------------------------------------------- |
+| `list_projects`     | Les projets, avec leurs applications et leurs environnements              |
+| `list_applications` | Les applications d'un projet                                              |
+| `list_workflows`    | Les workflows d'un environnement, et combien de runs sont actifs          |
+| `list_routes`       | Les routes de l'application (celles du système sur demande)               |
+| `list_runs`         | Les runs d'un environnement, par workflow ou statut, une page à la fois   |
+| `get_run`           | Un run, avec ses étapes, ce que chacune a rendu, et son erreur            |
+| `read_logs`         | Les dernières lignes d'une API, par niveau, mots ou run                   |
+| `search_packages`   | Les paquets npm qui correspondent à un texte                              |
+| `get_package`       | La page d'un paquet : licence, scripts d'installation, alertes, lisez-moi |
 
 ## Le mettre en place
 
@@ -126,7 +128,11 @@ environnement protégé. `call_route` et `send_event` agissent pour de bon sur l
 
 `create_table` accepte aussi `unique` sur une colonne et des `indexes` sur plusieurs ; `edit_table`
 ajoute une colonne, une unicité ou un index à une table qui existe, et `create_workflows` crée
-plusieurs workflows en un appel.
+plusieurs workflows en un appel. `edit_route` modifie un contrôleur comme l'organigramme d'une route :
+il ajoute une route (qui liste, lit, ajoute, modifie ou supprime une ligne d'une table, les cinq d'une
+table, ou une route vide), la documente pour Swagger, lui ajoute un bloc ou la retire. Une route simple
+répond avec son propre code ; utilisez un workflow pour plusieurs étapes, une pause, des nouvelles
+tentatives ou un historique des runs.
 
 `write_file` ne vérifie les types que sur demande : avec `check: true`, il lance les vérifications de
 la branche avec ses brouillons et rend leur sortie. Il signale aussi un workflow qui lit l'heure ou

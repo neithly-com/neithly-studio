@@ -345,6 +345,74 @@ export const petsTable = snakeCase.table("pets", {
     expect(puts).toHaveLength(1);
   });
 
+  it("change the routes of a controller: add, document, add a block, all or none", async () => {
+    const path = "apps/api/src/orders/orders.controller.ts";
+    const { client, puts } = await connect({
+      [path]: `import { Controller, Get } from "@nestjs/common";
+import { ordersTable } from "@repo/db";
+
+@Controller("orders")
+export class OrdersController {
+  @Get()
+  async list() {
+    return [];
+  }
+}
+`,
+    });
+    const result = await client.callTool({
+      name: "edit_route",
+      arguments: {
+        ...base,
+        path,
+        changes: [
+          { kind: "document", route: "GET /orders", summary: "List the orders" },
+          { kind: "document-response", route: "GET /orders", status: 404, description: "No order" },
+          {
+            kind: "add-block",
+            route: "GET /orders",
+            place: "last",
+            block: { does: "list", table: "ordersTable" },
+          },
+          {
+            kind: "new-route",
+            method: "DELETE",
+            path: "x",
+            table: "ordersTable",
+            does: "delete",
+            access: "public",
+            summary: "Remove",
+          },
+          {
+            kind: "new-route",
+            method: "POST",
+            path: "y",
+            table: "ordersTable",
+            does: "insert",
+            access: "user",
+            roles: ["admin"],
+            status: 202,
+          },
+        ],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const written = puts[0]!.drafts[0]!.content;
+    expect(written).toContain('@ApiOperation({ summary: "List the orders" })');
+    expect(written).toContain('@ApiResponse({ status: 404, description: "No order" })');
+    expect(written).toContain("const rows = await this.db.select().from(ordersTable);");
+    expect(written).toContain("@Delete(");
+    expect(written).not.toContain("@ForKey()");
+    expect(written).toContain('@ForUser({ roles: ["admin"] })');
+    expect(written).toContain("@HttpCode(202)");
+    const refused = await client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [{ kind: "remove-route", route: "GET /nothing" }] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(puts).toHaveLength(1);
+  });
+
   it("create several workflows, saying which were made before one is refused", async () => {
     const { client, puts } = await connect();
     const route = (name: string, path: string) => ({
