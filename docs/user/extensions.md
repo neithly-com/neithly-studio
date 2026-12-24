@@ -17,6 +17,8 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 1. Open an extension to read what it asks for (tables, routes, variables, addresses).
 2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so.
 
+The page puts what it says on the left and, on the right, what the tool knows: version and date, type, author, licence, the tool it needs, links (website, repository, issues, release notes) and how many versions came out each month. On a narrow window, that column goes under the text. It never lists the projects that use the extension: the **Applications** tab does, only those you can reach.
+
 A version the registry revokes is marked on its card, and its page asks you to update it.
 
 ## Import from GitHub

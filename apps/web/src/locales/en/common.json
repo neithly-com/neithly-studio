@@ -224,5 +224,16 @@
     "noMatch": "Nothing matches “{{query}}”.",
     "remove": "Remove {{name}}"
   },
-  "runsAndCalls": "{{runs}} · {{calls}}"
+  "runsAndCalls": "{{runs}} · {{calls}}",
+  "info": {
+    "heading": "Information",
+    "links": "Links",
+    "link": {
+      "docs": "Documentation",
+      "site": "Website",
+      "repository": "Repository",
+      "issues": "Report a problem",
+      "releases": "Release notes"
+    }
+  }
 }

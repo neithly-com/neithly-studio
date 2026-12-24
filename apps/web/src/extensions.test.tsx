@@ -1392,6 +1392,29 @@ describe("adding a module to a project", () => {
   });
 });
 
+describe("the info column of an extension page", () => {
+  it("tells what the tool knows beside the text, and names no project", async () => {
+    const screen = await renderApp("/extensions/fastapi");
+    const info = screen.getByRole("complementary", { name: "Informations" });
+
+    await expect.element(info.getByText("1.1.0 · dernière 1.2.0")).toBeVisible();
+    await expect.element(info.getByText("neithly-com", { exact: true })).toBeVisible();
+    await expect.element(info.getByText("MIT", { exact: true })).toBeVisible();
+    await expect
+      .element(info.getByRole("link", { name: "Signaler un problème" }))
+      .toHaveAttribute("href", "https://github.com/neithly-com/neithly-studio-extensions/issues");
+    await expect
+      .element(info.getByRole("img", { name: /Versions publiées par mois/ }))
+      .toBeVisible();
+    // The projects that use it are the Applications tab's business, for those who reach them.
+    await expect.element(info.getByText("Boutique")).not.toBeInTheDocument();
+    // Beside the text, not under it, on a wide page.
+    const aside = info.element().getBoundingClientRect();
+    const tabs = screen.getByRole("tablist").element().getBoundingClientRect();
+    expect(aside.left).toBeGreaterThanOrEqual(tabs.right);
+  });
+});
+
 describe("the marketplace", () => {
   it("installs Basic Auth from its page, without typing its repository", async () => {
     const installed: unknown[] = [];
