@@ -23,8 +23,8 @@ import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { isFiltered, queryText, type RunQuery } from "#src/lib/runs/run-query";
-import { statusOf } from "#src/lib/runs/runs";
 
 /** A query without its empty conditions: what a view keeps, and what tells two apart. */
 export function keptOf(query: RunQuery) {

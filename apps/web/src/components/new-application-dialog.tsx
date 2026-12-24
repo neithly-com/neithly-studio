@@ -26,6 +26,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf, answeredProblem, answeredSaid } from "#src/lib/api-error";
 import { useAppKinds } from "#src/lib/applications-read";
 import { projectEditorLink } from "#src/lib/links";
 
@@ -45,14 +46,14 @@ const portOf = (text: string) => {
   return found ? Number(found[1]) : undefined;
 };
 
-const notFound = (error: unknown) => (error as { status?: number } | null)?.status === 404;
+const notFound = (error: unknown) => statusOf(error) === 404;
 
 type FieldName = "name" | "slug" | "port";
 
 /** Why the server refused, said on the field it is about when it is about one. */
 export function refusalOf(error: unknown, folder: string, branch: string) {
-  const failed = error as Error & { status?: number; info?: { problem?: string; said?: string } };
-  switch (failed.info?.problem) {
+  const problem = answeredProblem(error);
+  switch (problem) {
     case "application_name_taken":
       return { field: "name" as const, text: i18n.t("projects:newApplication.nameTaken") };
     case "application_slug_taken":
@@ -60,9 +61,9 @@ export function refusalOf(error: unknown, folder: string, branch: string) {
     case "applications_limit":
       return { text: i18n.t("projects:newApplication.full", { max: MAX_APPLICATIONS }) };
   }
-  if (failed.info?.problem === "file_exists") {
+  if (problem === "file_exists") {
     // A file out of the folder, such as one of the API piece: the folder is not what stops it.
-    const { said } = failed.info;
+    const said = answeredSaid(error);
     if (said !== undefined && !said.startsWith(`apps/${folder}/`)) {
       return { text: i18n.t("projects:newApplication.fileInTheWay", { file: said }) };
     }

@@ -2,6 +2,7 @@ import { Check, Plus, RotateCw, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useListEnvironmentRows, useListProjects } from "#src/api/generated/api";
 import type { SimulatedExtension } from "#src/api/generated/api.schemas";
 import { type Where, useExtensionDocument } from "#src/components/extension-screens/document-field";
 import { FormError } from "#src/components/form";
@@ -10,6 +11,7 @@ import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { WritersOnly } from "#src/components/writers-only";
 import { readAt, writeAt } from "#src/lib/extension-screens";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 export type Answer = "yes" | "no" | "depends";
 export const ACTIONS = ["read", "create", "update", "delete"] as const;
@@ -58,12 +60,15 @@ type Verdicts = Record<string, "pass" | "fail" | "error">;
 export function ScenariosView({
   where,
   source,
+  lookup,
   who,
   result,
   run,
 }: {
   where: Where;
   source: { document: string; path: string };
+  /** Where the person of a scenario is looked up, when the screen has a picker for them. */
+  lookup?: { table: string; value: string } | undefined;
   who: Who;
   result: SimulatedExtension | undefined;
   run: (who: Who) => Promise<SimulatedExtension>;
@@ -153,6 +158,9 @@ export function ScenariosView({
                   · {t("scenarios.person", { id: scenario.person })}
                 </span>
               )}
+              {scenario.person !== undefined && lookup && (
+                <PersonGone where={where} lookup={lookup} person={scenario.person} />
+              )}
               {(lines[scenario.id] ?? []).map((line) => (
                 <span key={line} className="block text-status-failed">
                   {line}
@@ -192,6 +200,42 @@ export function ScenariosView({
       </WritersOnly>
     </section>
   );
+}
+
+/**
+ * Says so when the person a scenario kept no longer exists on Dev: the scenario holds only their id,
+ * so replaying it would give answers that differ for that reason alone, with nothing to tell why.
+ * A lookup that fails says nothing: a person is not gone because Dev could not be asked.
+ */
+function PersonGone({
+  where,
+  lookup,
+  person,
+}: {
+  where: Where;
+  lookup: { table: string; value: string };
+  person: string;
+}) {
+  const { t } = useTranslation("screens");
+  const projects = useListProjects();
+  const project = projects.data?.projects.find(
+    (one) => one.id === where.projectId || one.slug === where.projectId,
+  );
+  // Dev is where a simulation runs and the only environment whose rows an extension screen reads.
+  const dev = project?.environments.find((environment) => environment.slug === "dev")?.id;
+  const found = useListEnvironmentRows(
+    project?.id ?? where.projectId,
+    dev ?? "",
+    lookup.table,
+    {
+      limit: 1,
+      columns: lookup.value,
+      filter: JSON.stringify([{ column: lookup.value, op: "eq", value: person }]),
+    },
+    { query: { enabled: dev !== undefined, retry: retryUnlessEnvironment } },
+  );
+  if (!found.data || found.data.rows.length > 0) return null;
+  return <span className="block text-status-waiting">{t("scenarios.personGone")}</span>;
 }
 
 function Mark({ verdict, label }: { verdict: Verdicts[string] | undefined; label: string }) {

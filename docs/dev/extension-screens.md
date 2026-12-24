@@ -280,7 +280,7 @@ document; the array at `path` holds, in the order they were made, `{ "id", "name
 answer `yes`, `no` or `depends`. A person is kept by their id only, never their name or e-mail
 (a document is versioned in the project). "Add" keeps the role, profiles and person now chosen and the
 answers of the table picked; "Replay" runs each scenario on Dev, one after the other, and says for each
-action `expected "yes", got "no"`. Nothing is written by a replay, and the list is written as a draft.
+action `expected "yes", got "no"`. Nothing is written by a replay, and the list is written as a draft. When the screen has a `picker` named by `personFrom`, a scenario whose person is no longer in that picker's table on Dev says so ("This person no longer exists"): its answers may differ for that reason. A lookup that fails says nothing.
 
 **Cost.** A simulator that measures it gives each row `cost: { index: "used" | "none" | "unknown", ms }`
 (the generated app's `withCost(db, query, count)`, `admin/simulation/cost.ts`): `ms` is how long

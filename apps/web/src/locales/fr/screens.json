@@ -114,6 +114,7 @@
     "name": "Nom",
     "table": "Table",
     "replay": "Rejouer",
+    "personGone": "Cette personne n'existe plus : les réponses peuvent différer pour cette raison.",
     "person": "personne {{id}}",
     "mismatch": "{{action}} sur {{table}} : attendu « {{expected}} », obtenu « {{got}} »",
     "error": "Ce scénario n'a pas pu être lancé sur Dev.",
