@@ -74,8 +74,10 @@ a source that is not the registry.
   When one is given up while another is pending, the lockfile and the decisions on scripts are
   worked out again over the drafts that are left (`packages/relock` of the executor), so the first
   change keeps a lockfile that holds it and nothing of the second. With no manifest left, the
-  lockfile and the decisions go too. An admin's allowance for a script of a change that stays is
-  lost when the lockfile is worked out again: the script is blocked until the admin allows it again.
+  lockfile and the decisions go too. The decisions already in the kept `pnpm-workspace.yaml` draft stay; an allowance written in the
+  same call as the change given up goes with it, and the script is blocked until an admin allows it
+  again. If the work out fails after the give-up, the lockfile still holds both changes: the commit
+  refuses it, and giving up a package draft again runs the work out again.
 - **Allowing a script later.** A package blocked by an earlier change may be allowed by an admin
   from its page, with the same checkbox, applied to the version in place. Only the packages the
   admin names are decided again. `remove` leaves the `permissions` entry of the package.

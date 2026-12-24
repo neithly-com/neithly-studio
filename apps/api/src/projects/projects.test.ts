@@ -7585,6 +7585,19 @@ describe("the drafts of a project", () => {
       expect(body.content).toContain("# relocked");
     });
 
+    it("gives up the lockfile too when no manifest is left, with no work out", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: "package.json" })
+        .expect(204);
+
+      expect(await listed(id)).toEqual([]);
+      expect(executor.relockedOver).toEqual([]);
+    });
+
     it("refuses a commit that takes the manifest without its lockfile", async () => {
       const { id } = await started();
       await change(id).expect(200);

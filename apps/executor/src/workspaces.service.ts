@@ -1394,7 +1394,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         "--registry",
         this.env.NPM_REGISTRY,
       ]);
-      return { files, installed: installed.exitCode === 0, output: "" };
+      return { files, installed: installed.exitCode === 0 };
     });
   }
 
