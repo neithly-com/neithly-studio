@@ -20,10 +20,12 @@ const slugOf = (name: string) =>
     .replace(/^_+|_+$/g, "")}`;
 
 /**
- * The shipped file of the extension with the old roles added: `admin` and `user` (by their
- * capitals) become the two the file already has, the others go under Admin, and each keeps its name
- * since the code of the project names roles by their names. Returns the text unchanged when there
- * is nothing to add.
+ * The shipped file of the extension with the old roles added: `admin` and `user`, whatever their
+ * capitals, become the two the file already has, the others go under Admin. Each keeps its name to
+ * the letter, since the rows of `auth_users` and the routes of the project name roles by it, and the
+ * extension matches it exactly: of two spellings of one name, only the first can be kept (a file
+ * refuses two names that differ by their capitals). Returns the text unchanged when there is
+ * nothing to add.
  */
 export function adoptRoles(shipped: string, rolesFile: string | undefined): string {
   const names = oldRoleNames(rolesFile);
@@ -32,12 +34,20 @@ export function adoptRoles(shipped: string, rolesFile: string | undefined): stri
     roles: { id: string; name: string; system?: boolean; parent?: string }[];
   };
   const taken = new Set(file.roles.map((role) => role.id));
+  const adopted = new Set<string>();
   for (const name of names) {
-    if (file.roles.some((role) => role.name.toLocaleLowerCase() === name.toLocaleLowerCase()))
+    const same = file.roles.find(
+      (role) => role.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+    );
+    if (same) {
+      if (!adopted.has(same.id)) same.name = name;
+      adopted.add(same.id);
       continue;
+    }
     let id = slugOf(name);
     for (let n = 2; taken.has(id) || id === "r_"; n += 1) id = `${slugOf(name)}_${n}`;
     taken.add(id);
+    adopted.add(id);
     file.roles.push({ id, name, parent: "r_admin" });
   }
   return `${JSON.stringify(file, null, 2)}\n`;

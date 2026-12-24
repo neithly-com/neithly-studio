@@ -532,7 +532,7 @@ describe("adding a module to a project", () => {
   });
 
   it("keeps the roles the branch has when Permissions is first added (#1733)", async () => {
-    const roles = 'export const ROLES = ["admin", "courier"] as const;\n';
+    const roles = 'export const ROLES = ["admin", "courier", "Shop Manager"] as const;\n';
     const { extensions, commits } = service({ ...PROJECT, "packages/db/src/roles.ts": roles });
     await extensions.add("p", "neithly-com--permissions", {
       branch: "main",
@@ -542,7 +542,8 @@ describe("adding a module to a project", () => {
     const rules = commits[0]!.changes.find((change) =>
       change.path.endsWith("data/permissions.json"),
     );
-    expect(rules?.content).toContain("courier");
+    const { roles: written } = JSON.parse(rules?.content ?? "{}") as { roles: { name: string }[] };
+    expect(written.map((role) => role.name)).toEqual(["admin", "courier", "Shop Manager"]);
   });
 
   it("formats the TypeScript and JSON it writes with the project's formatter before committing", async () => {
