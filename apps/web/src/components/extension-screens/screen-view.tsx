@@ -83,6 +83,9 @@ function Part({
       );
     case "field":
       return <DocumentField component={component} where={where} />;
+    case "list":
+      // The rows of a list wait for their approved mockup (ADR 0090): the format is read, not drawn.
+      return null;
     case "slot":
       return depth >= 1 ? null : (
         <>

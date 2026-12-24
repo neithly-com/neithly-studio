@@ -146,6 +146,10 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       for (const option of component.options ?? []) take(option.label);
     }
     if (component.type === "stack") keysOf(component.children, title, found);
+    if (component.type === "list") {
+      keysOf(component.item, title, found);
+      if (component.add) take(component.add.label);
+    }
   }
   return found;
 }
@@ -172,6 +176,18 @@ export function textProblems(
   return { errors, warnings };
 }
 
+const fieldComponent = z.object({
+  type: z.literal("field"),
+  document: z.string().min(1),
+  path: z.string().min(1).max(200),
+  label: text,
+  control: z.enum(["text", "toggle", "select", "number"]),
+  options: z
+    .array(z.object({ value: z.string(), label: text }))
+    .max(100)
+    .optional(),
+});
+
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */
 const component: z.ZodType<Component> = z.lazy(() =>
   z.discriminatedUnion("type", [
@@ -182,16 +198,16 @@ const component: z.ZodType<Component> = z.lazy(() =>
       direction: z.enum(["row", "column"]).default("column"),
       children: z.array(component).max(50),
     }),
+    fieldComponent,
     z.object({
-      type: z.literal("field"),
+      // Rows of an array of a document: each row shows `item`, whose paths are inside the row.
+      type: z.literal("list"),
       document: z.string().min(1),
       path: z.string().min(1).max(200),
-      label: text,
-      control: z.enum(["text", "toggle", "select", "number"]),
-      options: z
-        .array(z.object({ value: z.string(), label: text }))
-        .max(100)
-        .optional(),
+      item: z.array(fieldComponent).min(1).max(10),
+      add: z.object({ label: text, default: z.json() }).optional(),
+      removable: z.boolean().default(false),
+      maxItems: z.int().min(1).max(200).default(50),
     }),
     z.object({
       type: z.literal("slot"),
@@ -212,6 +228,15 @@ export type Component =
       label: Words;
       control: "text" | "toggle" | "select" | "number";
       options?: { value: string; label: Words }[] | undefined;
+    }
+  | {
+      type: "list";
+      document: string;
+      path: string;
+      item: Extract<Component, { type: "field" }>[];
+      add?: { label: Words; default: unknown } | undefined;
+      removable: boolean;
+      maxItems: number;
     }
   | { type: "slot"; at: string; mode: "multiple" | "single" };
 

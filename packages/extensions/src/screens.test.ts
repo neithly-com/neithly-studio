@@ -200,3 +200,53 @@ describe("where a file is wrong", () => {
     expect(JSON.parse(kept)).toEqual(screenJsonSchema());
   });
 });
+
+describe("a list of rows of a document", () => {
+  const profiles = {
+    ...valid,
+    body: [
+      {
+        type: "list",
+        document: "profiles.json",
+        path: "profiles",
+        item: [
+          {
+            type: "field",
+            document: "profiles.json",
+            path: "name",
+            label: { key: "profile.name" },
+            control: "text",
+          },
+        ],
+        add: { label: { key: "profile.add" }, default: { name: "" } },
+        removable: true,
+      },
+    ],
+  };
+
+  it("reads the rows, their fields, the add button and the limits", () => {
+    const { screens, problems } = readScreens({ "p.screen.json": JSON.stringify(profiles) });
+    expect(problems).toEqual([]);
+    expect(screens[0]?.body[0]).toMatchObject({ type: "list", removable: true, maxItems: 50 });
+  });
+
+  it("asks for the keys of its fields and of its add button", () => {
+    const files = { "p.screen.json": JSON.stringify(profiles), "locales/en.json": "{}" };
+    expect(screenProblems(files).join("\n")).toContain('"profile.add"');
+    expect(screenProblems(files).join("\n")).toContain('"profile.name"');
+  });
+
+  it("refuses a row with no field, and a list inside a list", () => {
+    const empty = { ...profiles, body: [{ ...profiles.body[0], item: [] }] };
+    expect(readScreens({ "p.screen.json": JSON.stringify(empty) }).problems.length).toBeGreaterThan(
+      0,
+    );
+    const nested = {
+      ...profiles,
+      body: [{ ...profiles.body[0], item: [{ ...profiles.body[0] }] }],
+    };
+    expect(
+      readScreens({ "p.screen.json": JSON.stringify(nested) }).problems.length,
+    ).toBeGreaterThan(0);
+  });
+});
