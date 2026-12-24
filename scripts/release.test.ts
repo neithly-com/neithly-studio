@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  BODY_LIMIT,
   changesOf,
   type Commit,
   nextTag,
   pullRequestsByCommit,
+  releasedAs,
   releaseNotes,
+  releaseNotesThatFit,
   summaryOf,
   withRelease,
 } from "#scripts/release";
@@ -249,5 +252,54 @@ describe("withRelease", () => {
     expect(second.indexOf("## v2026.12.20")).toBeLessThan(second.indexOf("## v2026.12.19"));
     expect(second.match(/# Changelog/g)).toHaveLength(1);
     expect(second.endsWith("#### Fixes\n\n- a fix\n")).toBe(true);
+  });
+});
+
+describe("releaseNotesThatFit", () => {
+  const url = "https://github.com/owner/tool/pull/9/commits";
+  // The first release had 2,300 commits and notes of 136,000 characters; GitHub takes 125,000.
+  const many = Array.from({ length: 2000 }, (_, index) => ({
+    message: `feat(web): change number ${index} of the console, said at some length`,
+    pullRequest: index + 1,
+  }));
+
+  it("keeps every change when the notes fit", () => {
+    const changes = [{ message: "feat: run an application in Python", pullRequest: 10 }];
+    expect(releaseNotesThatFit(changes, REPOSITORY, undefined, url)).toBe(
+      releaseNotes(changes, REPOSITORY),
+    );
+  });
+
+  it("keeps the notes of a long promotion under the limit, with a link to the rest", () => {
+    expect(releaseNotes(many, REPOSITORY).length).toBeGreaterThan(BODY_LIMIT);
+    const notes = releaseNotesThatFit(many, REPOSITORY, undefined, url, 40);
+    expect(notes.length).toBeLessThanOrEqual(BODY_LIMIT - 40);
+    expect(notes).toMatch(
+      /…and \d+ more: \[all the changes\]\(https:\/\/github.com\/owner\/tool\/pull\/9\/commits\)/,
+    );
+  });
+
+  it("never cuts the breaking changes before the other sections", () => {
+    const changes = [{ message: "feat(api)!: rename the routes of the runs" }, ...many];
+    const notes = releaseNotesThatFit(changes, REPOSITORY, undefined, url);
+    expect(notes).toContain("rename the routes of the runs");
+  });
+});
+
+describe("releasedAs", () => {
+  const releases = [
+    { tag_name: "v2026.12.24", body: "### Fixes\n\n- a fix\n\nPromotion: #854" },
+    { tag_name: "v2026.12.20", body: "Promotion: #7" },
+    { tag_name: "draft", body: null },
+  ];
+
+  it("finds the release of a promotion, by the line the release writes", () => {
+    expect(releasedAs(releases, 854)).toBe("v2026.12.24");
+    expect(releasedAs(releases, 7)).toBe("v2026.12.20");
+  });
+
+  it("does not take a promotion for another with the same digits", () => {
+    expect(releasedAs(releases, 85)).toBeUndefined();
+    expect(releasedAs(releases, 8540)).toBeUndefined();
   });
 });

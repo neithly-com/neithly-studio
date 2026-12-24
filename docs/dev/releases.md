@@ -90,6 +90,15 @@ branch `task/release-changelog`, with the notes of every release that
   Actions > General. Without it the job fails and gives the link that opens the pull request by hand.
 - **If a job fails**, use "Re-run failed jobs". "Re-run all jobs" would make a second release. A
   changelog left aside is made up for by the next release.
+- **If no job started** (the run says `startup_failure`, with no log), the workflow itself was
+  refused, and a run started again would play it as it was at the merge. Fix the file, bring the fix
+  to `main`, then run Release by hand (Actions > Release > Run workflow, on `main`) with the number
+  of the promotion. It refuses a promotion that has a release already.
+- **The notes of a very long promotion are cut** to fit the 125,000 characters that GitHub takes in a
+  release: each section keeps its first lines and links to the commits of the promotion for the rest.
+- **A workflow that calls another** must give each of its jobs at least the `permissions` that the
+  called ones ask for, even a job that is skipped: `scripts/workflow-permissions.test.ts` checks it,
+  as no pull request runs `release.yml`.
 
 ## The image
 

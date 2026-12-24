@@ -7,6 +7,15 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+  # A release that failed is made again from its promotion (Actions > Release > Run workflow, with
+  # the number of the pull request that was merged into `main`): a run started again would play
+  # the workflow as it was at the merge, with the fault that failed it.
+  workflow_dispatch:
+    inputs:
+      promotion:
+        description: The number of the promotion, a pull request merged into main.
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -19,7 +28,10 @@ concurrency:
 jobs:
   release:
     # A repository made from the template makes its own releases.
-    if: github.repository == 'neithly-com/neithly-studio' && github.event.pull_request.merged
+    if: >-
+      github.repository == 'neithly-com/neithly-studio' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      github.event.pull_request.merged)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -38,6 +50,7 @@ jobs:
         id: release
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PROMOTION: ${{ inputs.promotion }}
         run: node scripts/release.ts
 
   # The image of the release, at its tag and at `latest` (ADR 0040).
