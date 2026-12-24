@@ -210,3 +210,23 @@ caller (event, schedule) is treated as having no rights, so a check there answer
   the editor and the MCP, then the screens.
 - Scope, Profiles and Named permissions require the core and adapt to each other (`integrates`, ADR 0091).
 - Nothing is merged into `dev` before `main` goes out (PR 854).
+
+## Services between extensions, and one answer per table
+
+**A registry of services.** An extension lends functions to the others with a provider of kind
+`service` at `api.services@1` (`defineProvider({ kind: "service", name, build })`). `build` runs once
+and its object is lent under the **folder key** of the extension (`neithly-com--profiles`). Another
+extension reads it with `context.use(key)`, and only if it declares that extension in `requires` or
+`integrates`: not declared gives `undefined`; installed but failed to build **throws**, so that a
+decision on a right refuses and never reads a failure as "not installed". `build` may call the others
+only when a function is called, not while it builds, so the order of the extensions does not matter.
+The services of the application (`db`) are never overridden by an extension.
+
+**One answer per table.** The core lends `access(userId, table, action)`, which gives
+`{ allowed: false, reason }` or `{ allowed: true, bypass, grantedBy, scope }`. Blocks, routes and the
+free functions (`allowed`, `scoped`, `can`, `@Requires`) all go through it; nothing else combines the
+role, the profiles and the scope. The order is the rule: no role, no; the Admin of the application
+passes with `adminBypass`; a table the file does not protect is not under it; the verdict of the role
+(`rules`) wins, a denial is final; with none, the services of Profiles decide (`grant`) and name the
+profiles that grant; the scope of Scope (`scopeOf`, given `grantedBy`) then says which rows, `none`
+closing it, and without Scope every row. A service that is installed and throws refuses.

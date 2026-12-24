@@ -123,6 +123,13 @@ export type ExtensionContext = {
    * throws, so that whoever decides on a right refuses instead of reading it as absent.
    */
   use: (extension: string) => unknown;
+  /**
+   * The person signed in on the route that started the workflow this node is called from: their id
+   * and their role as the sign-in module said it (the role of the core is read again by id, never
+   * taken from here). Read only. Undefined in an event, a schedule, a `launch`, a run resumed after a
+   * pause, and outside a workflow: a node that acts for a person refuses without it.
+   */
+  caller?: { id: string; role: string | null } | undefined;
 };
 
 export type RouteInput = {

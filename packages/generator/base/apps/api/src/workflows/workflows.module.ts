@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import {
   type ArgumentsHost,
   type BeforeApplicationShutdown,
@@ -179,7 +181,7 @@ export class Workflows {
         ? definition
         : {
             ...definition,
-            run: (_ctx, parsed) => instance().run(parsed, caller),
+            run: (_ctx, parsed) => withCaller(caller, () => instance().run(parsed, caller)),
           };
     const key = requestKey();
     const started = markStarted();
@@ -195,6 +197,25 @@ export class Workflows {
       }),
     });
   }
+}
+
+/**
+ * The person of the route that started the run, kept for the extensions' nodes the steps call
+ * (ADR 0092: « Give a role » acts as the person signed in, never as an input). Read-only for them,
+ * under a symbol of the process so that a project with no extension needs none of their code. It
+ * goes with this call alone, as the caller does: a run that is resumed later, or started by an event,
+ * a schedule or `launch`, has none, and what asks for one refuses.
+ */
+const CALLER = Symbol.for("nocode.workflow-caller");
+
+function withCaller<Result>(caller: unknown, run: () => Result): Result {
+  const { id, role } = (caller ?? {}) as { id?: unknown; role?: unknown };
+  if (typeof id !== "string") return run();
+  const holder = globalThis as {
+    [CALLER]?: AsyncLocalStorage<{ id: string; role: string | null }>;
+  };
+  const storage = (holder[CALLER] ??= new AsyncLocalStorage());
+  return storage.run({ id, role: typeof role === "string" ? role : null }, run);
 }
 
 /** A workflow that refuses answers with its status, like an HttpException. */

@@ -183,7 +183,17 @@ export function contextOf(
     if (lent[other] === undefined) throw new Error(`The service of ${other} is not available`);
     return lent[other];
   };
-  return { env, settings: extension.settings, services, use };
+  return { env, settings: extension.settings, services, use, caller: callerOfRun() };
+}
+
+/** The person of the request that started the run of the workflow calling a node, if any. */
+function callerOfRun(): { id: string; role: string | null } | undefined {
+  const storage = (
+    globalThis as {
+      [key: symbol]: { getStore(): { id: string; role: string | null } | undefined } | undefined;
+    }
+  )[Symbol.for("nocode.workflow-caller")];
+  return storage?.getStore();
 }
 
 /** Where the services the extensions lend each other ride on the services of the app, out of sight. */
@@ -250,13 +260,17 @@ export function lentServices(
   environment: Record<string, string | undefined> = process.env,
 ): Record<string, unknown> {
   const lent: Record<string, Record<string, unknown>> = {};
+  // The contexts given to `build` see what is lent as it fills: a service reads the others when it
+  // is called, not as it is built, so the order of the extensions does not matter.
+  const view = { ...services };
+  Object.defineProperty(view, LENT, { value: lent, enumerable: false });
   for (const extension of extensions) {
     for (const provider of extension.providers ?? []) {
       if (provider.kind !== "service") continue;
       try {
         lent[extension.slug] = {
           ...lent[extension.slug],
-          ...provider.build(contextOf(extension, services, environment)),
+          ...provider.build(contextOf(extension, view, environment)),
         };
       } catch {
         // Lends nothing: whoever asks for it finds it missing and refuses.

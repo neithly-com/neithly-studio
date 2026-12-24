@@ -408,6 +408,30 @@ describe("the routes of an extension in a NestJS app", () => {
     ]);
   });
 
+  it("gives a node the person of the workflow that calls it, and none outside one", async () => {
+    const { AsyncLocalStorage } = await import("node:async_hooks");
+    const seen: unknown[] = [];
+    const watcher = defineProvider({
+      kind: "roles",
+      name: "watcher",
+      roleOf: (_user, context) => {
+        seen.push(context.caller);
+        return null;
+      },
+    });
+    const nest = await app([demo({ providers: [tokens, watcher] })]);
+    const users = nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS);
+    const key = Symbol.for("nocode.workflow-caller");
+    const storage = new AsyncLocalStorage<{ id: string; role: string | null }>();
+    (globalThis as Record<symbol, unknown>)[key] = storage;
+    onTestFinished(() => {
+      delete (globalThis as Record<symbol, unknown>)[key];
+    });
+    await storage.run({ id: "ada", role: "Manager" }, () => users.roleOf("x"));
+    await users.roleOf("x");
+    expect(seen).toEqual([{ id: "ada", role: "Manager" }, undefined]);
+  });
+
   it("gives the role by its id with the bypass, and undefined when no provider says", async () => {
     type Ref = {
       roleRefOf: (userId: string) => Promise<{ id: string; bypass: boolean } | null | undefined>;
