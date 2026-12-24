@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -10,6 +11,24 @@ const workflows = join(import.meta.dirname, "..", ".github", "workflows");
 describe("the permissions that a workflow gives the workflow it calls", () => {
   it("cover what every job of the called workflow asks for", () => {
     expect(lackingCalls(workflows)).toEqual([]);
+  });
+});
+
+describe("a release run by hand", () => {
+  type Called = { jobs: Record<string, { if?: string }> };
+  const read = (file: string) => parse(readFileSync(join(workflows, file), "utf8")) as Called;
+
+  // `image.yml` and `desktop.yml` see the context of the workflow that calls them: in a run by hand
+  // of Release, `github.event_name` is `workflow_dispatch` and the ref is `main`. A job that skips
+  // itself for a run by hand must say that a call with a tag is not one, or the release is made with
+  // no image and the run looks green.
+  it.each(["image.yml", "desktop.yml"])("publishes what %s makes for a tag", (file) => {
+    const skipping = Object.entries(read(file).jobs).filter(([, job]) =>
+      job.if?.includes("workflow_dispatch"),
+    );
+    for (const [name, job] of skipping) {
+      expect(job.if, `${file}: ${name}`).toContain("inputs.tag");
+    }
   });
 });
 

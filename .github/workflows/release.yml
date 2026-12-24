@@ -109,3 +109,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/release-changelog.ts
+
+  # A skipped job is no failure to GitHub, so a release whose image or installers were skipped (a
+  # condition false in the called workflow) looked green with nothing published. This job fails then.
+  published:
+    needs: [release, image, desktop]
+    if: ${{ always() && needs.release.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The image and the installers were made
+        env:
+          IMAGE: ${{ needs.image.result }}
+          DESKTOP: ${{ needs.desktop.result }}
+        run: |
+          echo "image: $IMAGE, installers: $DESKTOP"
+          [ "$IMAGE" = success ] && [ "$DESKTOP" = success ]

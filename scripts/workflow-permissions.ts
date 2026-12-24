@@ -17,11 +17,31 @@ type Scopes = Record<string, Level>;
 type Job = { permissions?: unknown; uses?: string };
 export type Workflow = { permissions?: unknown; jobs?: Record<string, Job> };
 
+/** Every scope of the token of a workflow, for `read-all` and `write-all`. */
+const SCOPES = [
+  "actions",
+  "attestations",
+  "checks",
+  "contents",
+  "deployments",
+  "discussions",
+  "id-token",
+  "issues",
+  "models",
+  "packages",
+  "pages",
+  "pull-requests",
+  "security-events",
+  "statuses",
+];
+
 /** The scopes a `permissions` key gives; undefined when it is not there (the default of the repository). */
 function scopesOf(permissions: unknown): Scopes | undefined {
   if (permissions === undefined) return undefined;
-  if (permissions === "read-all") return new Proxy({}, { get: () => "read" }) as Scopes;
-  if (permissions === "write-all") return new Proxy({}, { get: () => "write" }) as Scopes;
+  if (permissions === "read-all" || permissions === "write-all") {
+    const level: Level = permissions === "read-all" ? "read" : "write";
+    return Object.fromEntries(SCOPES.map((scope) => [scope, level]));
+  }
   return (permissions ?? {}) as Scopes;
 }
 
