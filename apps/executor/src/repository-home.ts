@@ -1,7 +1,8 @@
-import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { type CommandOptions, type CommandResult, GIT_DEV_NULL } from "#src/command";
+import { entryAt } from "#src/isolation";
 
 type Run = (bin: string, args: string[], options: CommandOptions) => Promise<CommandResult>;
 
@@ -18,10 +19,6 @@ export function repositoryDir(root: string, projectId: string) {
 /** Makes the folder of the repositories: entered by their users, listed by none of them. */
 export async function repositoriesFolder(root: string) {
   await mkdir(join(root, REPOSITORIES), { recursive: true, mode: 0o711 });
-}
-
-async function entryAt(path: string) {
-  return lstat(path).catch(() => undefined);
 }
 
 /**

@@ -24,7 +24,7 @@ async function ownerOf(path: string) {
 }
 
 /** What is at a path, a link itself and not what it leads to; undefined when nothing is. */
-async function entryAt(path: string) {
+export async function entryAt(path: string) {
   try {
     return await lstat(path);
   } catch {
