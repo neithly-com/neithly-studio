@@ -6064,6 +6064,41 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });
     });
 
+    it("adds the engine to an API whose package.json got a dependency by hand (3-dev)", async () => {
+      const id = await withAnApi();
+      const manifest = "apps/billing/package.json";
+      const before = (await executor.file(id, "main", manifest)).content as string;
+      const parsed = JSON.parse(before) as { dependencies: Record<string, string> };
+      // Beside the ones the engine brings: a line of its own that a merge of lines clashes with.
+      parsed.dependencies = Object.fromEntries(
+        Object.entries(parsed.dependencies).flatMap(([name, version]) =>
+          name === "@repo/logger"
+            ? [
+                [name, version],
+                ["@repo/maintenance-rules", "workspace:*"],
+              ]
+            : [[name, version]],
+        ),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: a shared package",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path: manifest, content: `${JSON.stringify(parsed, null, 2)}\n` }],
+      });
+      const merges = vi
+        .spyOn(executor, "mergeTexts")
+        .mockImplementation((_project, texts) => mergedByGit(texts));
+      onTestFinished(() => merges.mockRestore());
+
+      await addPiece(id, "engine").expect(201);
+      const text = (await draftsOf(id, "main")).find((draft) => draft.path === manifest)?.content;
+      const merged = JSON.parse(text!) as { dependencies: Record<string, string> };
+      expect(merged.dependencies["@repo/maintenance-rules"]).toBe("workspace:*");
+      expect(merged.dependencies["@repo/workflow"]).toBeDefined();
+    });
+
     it("brings no runtime of the extensions to a project that has none", async () => {
       const id = await withAnApi();
       const { body } = await addPiece(id, "users").expect(201);
@@ -11869,6 +11904,44 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       .expect(200);
     expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
     expect(head(id, "main")).toBe(head(id, "dev"));
+  });
+
+  it("does not call a migration Dev never applied « rewritten after it was applied » (P1)", async () => {
+    const id = await project();
+    const file = "packages/db/migrations/20261223100000_lots/migration.sql";
+    await change(
+      id,
+      "dev",
+      { [file]: 'ALTER TABLE "lots" ADD COLUMN "qty" integer NOT NULL;\n' },
+      "Add qty",
+    );
+    // The branch of Dev has it, and a branch made from it rewrites it.
+    await api()
+      .post(`/projects/${id}/repository/branches`)
+      .send({ name: "fix", from: "dev" })
+      .expect(201);
+    await change(
+      id,
+      "fix",
+      { [file]: 'ALTER TABLE "lots" ADD COLUMN "qty" integer NOT NULL DEFAULT 0;\n' },
+      "Give qty a default",
+    );
+    const pair = `source=fix&target=dev`;
+    const kinds = async () =>
+      (
+        await api().get(`/projects/${id}/branch-merges/comparison?${pair}`).expect(200)
+      ).body.migrations.flatMap((one: { warnings: { kind: string }[] }) =>
+        one.warnings.map((warning) => warning.kind),
+      );
+
+    // Applied somewhere, or not known to have failed: rewritten, as before.
+    expect(await kinds()).toEqual(["migration_rewritten"]);
+    // Dev's deploy of it failed: it was never applied, and correcting it where it is is the way.
+    executor.blocking.set(id, {
+      failed: "20261223100000_lots",
+      migrations: ["20261223100000_lots"],
+    });
+    expect(await kinds()).toEqual([]);
   });
 
   it("never lets an API key move the branch of a protected environment", async () => {

@@ -8,6 +8,7 @@ import type { z } from "zod";
 
 import { bestEffort, inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
+import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
@@ -31,6 +32,7 @@ export class BranchMergesService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(DevService) private readonly dev: DevService,
+    @Inject(DraftsService) private readonly drafts: DraftsService,
   ) {}
 
   /** The branches as the remote has them now, when there is one: a project without it is local. */
@@ -48,7 +50,42 @@ export class BranchMergesService {
   /** What merging `source` into `target` would do and bring: commits, files, migrations. */
   async compare(projectId: string, source: string, target: string) {
     await this.fresh(projectId);
-    return this.executor.compare(projectId, source, target);
+    return this.neverApplied(
+      projectId,
+      target,
+      await this.executor.compare(projectId, source, target),
+    );
+  }
+
+  /**
+   * A migration the target rewrites is not « rewritten after it was applied » when Dev never
+   * applied it: its deploy failed there, and the guide says to correct it where it is (test of
+   * 2026-12-23, P1). Only when no other environment may have applied it either.
+   */
+  private async neverApplied<
+    T extends { migrations?: { path: string; warnings: { kind: string }[] }[] },
+  >(projectId: string, target: string, comparison: T): Promise<T> {
+    const rewritten = (comparison.migrations ?? []).filter((one) =>
+      one.warnings.some((warning) => warning.kind === "migration_rewritten"),
+    );
+    if (rewritten.length === 0) return comparison;
+    // What Dev says is a help: when it cannot be read, the warning stays, as before.
+    const blocking = await this.drafts.blockingMigrations(projectId, target).catch(() => undefined);
+    if (blocking === undefined) return comparison;
+    if (blocking.heldBy !== null || blocking.migrations.length === 0) return comparison;
+    const never = new Set(
+      blocking.migrations.map((name) => `packages/db/migrations/${name}/migration.sql`),
+    );
+    return {
+      ...comparison,
+      migrations: (comparison.migrations ?? []).filter(
+        (one) =>
+          !(
+            never.has(one.path) &&
+            one.warnings.every((warning) => warning.kind === "migration_rewritten")
+          ),
+      ),
+    };
   }
 
   /** Whether the migrations apply once merged: a warning, which refuses nothing. */

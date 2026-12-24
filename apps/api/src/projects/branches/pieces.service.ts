@@ -37,6 +37,43 @@ function withEngineTables(current: string, after: string) {
   return `${kept}\n${comment}\n${ENGINE_EXPORT}\n`;
 }
 
+type Json = { [key: string]: unknown };
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const CLASH = Symbol("clash");
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * What `after` changes of `before`, put on `current` by key: an entry added, changed or removed is
+ * so in `current` too, when `current` still holds what `before` did there. `CLASH` when `current`
+ * changed the same entry otherwise; `undefined` is an entry that is not there.
+ */
+function applyChanges(current: unknown, before: unknown, after: unknown): unknown {
+  if (same(before, after) || same(current, after)) return current;
+  if (same(current, before)) return after;
+  if (!isObject(current) || !isObject(before) || !isObject(after)) return CLASH;
+  const merged: Json = { ...current };
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const next = applyChanges(current[key], before[key], after[key]);
+    if (next === CLASH) return CLASH;
+    if (next === undefined) delete merged[key];
+    else merged[key] = next;
+  }
+  return merged;
+}
+
+/** A `package.json` merged by its entries, formatted as the one it is merged into. */
+function mergedManifest(current: string, before: string, after: string) {
+  try {
+    const merged = applyChanges(JSON.parse(current), JSON.parse(before), JSON.parse(after));
+    if (merged === CLASH || !isObject(merged)) return undefined;
+    return `${JSON.stringify(merged, null, 2)}${current.endsWith("\n") ? "\n" : ""}`;
+  } catch {
+    return undefined;
+  }
+}
+
 const changedSince = (path: string) =>
   new ExecutorError(
     409,
@@ -225,6 +262,12 @@ export class PiecesService {
       if (path === "README.md") return current;
       if (path.endsWith(".ts")) {
         const merged = await this.mergedAroundImports(file, current, before, after);
+        if (merged !== undefined) return merged;
+      }
+      // A dependency added by hand beside those the piece adds is one line next to another, which
+      // a merge of lines takes for a clash (test of 2026-12-23, retour 3-dev 1).
+      if (path.endsWith("/package.json")) {
+        const merged = mergedManifest(current, before, after);
         if (merged !== undefined) return merged;
       }
     }

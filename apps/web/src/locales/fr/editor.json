@@ -62,7 +62,7 @@
     },
     "job": {
       "atStep": "{{state}} : {{step}}",
-      "held": "Déploiement retenu, <when/> : la migration de la base n'a pas pu s'écrire."
+      "held": "Déploiement retenu, <when/> : la migration de la base n'est pas écrite : l'éditeur dit pourquoi."
     },
     "docs": {
       "title": "Documentation",

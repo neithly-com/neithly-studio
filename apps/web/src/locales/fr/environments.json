@@ -244,7 +244,7 @@
     "deploying": "Déploiement en cours : {{step}}",
     "deployAnyway": "Déployer quand même",
     "migrationFailed": "Dans l'éditeur, <to>la migration</to> se corrige, ou se retire de la branche.",
-    "held": "Déploiement retenu <when/> : la migration de la base n'a pas pu s'écrire, et ce code lirait des colonnes que la base n'a pas. Dev fait tourner le code d'avant ; le nouveau part dès que la migration est écrite. <to>Voir la migration dans l'éditeur</to>",
+    "held": "Déploiement retenu <when/> : la migration de la base n'est pas écrite (son écriture a échoué, ou l'installation avant elle : l'éditeur dit laquelle), et ce code lirait des colonnes que la base n'a pas. Dev fait tourner le code d'avant ; le nouveau part dès que la migration est écrite. <to>Voir la migration dans l'éditeur</to>",
     "succeeded": "Dernier déploiement réussi <when/>",
     "failed": "Dernier déploiement en échec.",
     "failedAt": "Dernier déploiement en échec : {{step}}.",
