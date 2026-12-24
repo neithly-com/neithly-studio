@@ -602,7 +602,7 @@ function GroupButton({
   vars: Vars;
   context?: string | undefined;
 }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation("screens");
   const disabled = !useCanWrite();
   const write = useWriteDocument();
   const query = useQuery(documentQuery(from, part.document));
@@ -617,7 +617,10 @@ function GroupButton({
         disabled={disabled}
         render={
           <IconButton
-            label={[context, chosen ? `${label}: ${say(chosen.label)}` : label]
+            label={[
+              context,
+              chosen ? `${label}: ${say(chosen.label)}` : `${label}, ${t("field.notSet")}`,
+            ]
               .filter(Boolean)
               .join(", ")}
             title={chosen ? `${label} : ${say(chosen.label)}` : label}

@@ -793,7 +793,10 @@ describe("the screens of extensions", () => {
     await expect.poll(() => written.length).toBe(2);
     expect(written[1]!.path).toBe("packages/hello-scope/data/scope.json");
     // The scope of the whole row sits before the icons and is written in the same file.
-    await screen.getByRole("button", { name: "clients, Manager, Row scope" }).first().click();
+    await screen
+      .getByRole("button", { name: "clients, Manager, Row scope, rien de choisi" })
+      .first()
+      .click();
     await screen.getByRole("menuitem", { name: "Everyone" }).click();
     await expect.poll(() => written.length).toBe(3);
     expect(JSON.parse(written[2]!.content).rows.clients.manager).toBe("all");
