@@ -97,6 +97,13 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     await expect(
       registry(() => new Response("<html>", { status: 200 })).client.manifest("necord"),
     ).rejects.toThrow(RegistryUnavailable);
+    // A body cut short is not a package either.
+    const whole = JSON.stringify(PACKUMENT);
+    await expect(
+      registry(
+        () => new Response(whole.slice(0, whole.length - 20), { status: 200 }),
+      ).client.manifest("necord"),
+    ).rejects.toThrow(RegistryUnavailable);
   });
 
   it("gives back only an https address as a link", async () => {
@@ -235,6 +242,7 @@ describe("Registry reads (docs/test-plan: npm packages, dependency down and secu
   /** A registry on this machine that answers each path as the test says. */
   async function served(
     answer: (path: string, response: import("node:http").ServerResponse, port: number) => void,
+    maxDocumentBytes?: number,
   ) {
     const server = createServer((request, response) => {
       answer(request.url ?? "", response, (server.address() as AddressInfo).port);
@@ -242,7 +250,7 @@ describe("Registry reads (docs/test-plan: npm packages, dependency down and secu
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     return {
-      client: new Registry(`http://127.0.0.1:${port}`),
+      client: new Registry(`http://127.0.0.1:${port}`, undefined, maxDocumentBytes),
       port,
       close: () => new Promise((resolve) => server.close(resolve)),
     };
@@ -280,17 +288,20 @@ describe("Registry reads (docs/test-plan: npm packages, dependency down and secu
 
   it("drops a download that grows past the limit, whatever it says of its length", async () => {
     let sent = 0;
-    const big = await served((_path, response) => {
-      response.setHeader("content-type", "application/json");
-      // Chunked, no content-length: only the count of what arrives can tell.
-      const chunk = Buffer.alloc(1024 * 1024, "a");
-      const write = () => {
-        if (response.destroyed || sent > 64) return response.end();
-        sent += 1;
-        response.write(chunk, write);
-      };
-      write();
-    });
+    const big = await served(
+      (_path, response) => {
+        response.setHeader("content-type", "application/json");
+        // Chunked, no content-length: only the count of what arrives can tell.
+        const chunk = Buffer.alloc(1024 * 1024, "a");
+        const write = () => {
+          if (response.destroyed || sent > 64) return response.end();
+          sent += 1;
+          response.write(chunk, write);
+        };
+        write();
+      },
+      8 * 1024 * 1024,
+    );
     await expect(big.client.manifest("necord")).rejects.toThrow(/too large/);
     // The download was cut well before its end.
     expect(sent).toBeLessThan(40);

@@ -1,7 +1,7 @@
 import "./styles.css";
 import { readFile } from "@repo/element-index";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page as browser, userEvent } from "vitest/browser";
 
 import { getListDraftsQueryKey } from "#src/api/generated/api";
@@ -727,6 +727,30 @@ describe("the editor of a project", () => {
       .element(screen.getByRole("button", { name: "Tout replier" }))
       .not.toBeInTheDocument();
     expect(block()).toBeNull();
+  });
+
+  it("reads the manifests and the lockfile of the project only once the Packages side is open (24 Dec)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const read: string[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) => {
+        read.push(new URL(request.url).searchParams.get("path") ?? "");
+        // Nothing answered here: the handler of the page goes on.
+        return undefined;
+      }),
+    );
+    const screen = await renderApp(editor);
+    await expect.element(screen.getByRole("button", { name: "Tout replier" })).toBeVisible();
+    // The editor open reads no manifest and no lockfile: only the files it shows. The reads of a
+    // page start as it renders: they are given the time to show, as they did before.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(read).not.toContain("pnpm-lock.yaml");
+    expect(read).not.toContain("package.json");
+
+    await screen.getByRole("tab", { name: "Paquets" }).click();
+    await vi.waitFor(() => expect(read).toContain("pnpm-lock.yaml"));
+    expect(read).toContain("package.json");
   });
 
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
