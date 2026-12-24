@@ -78,7 +78,7 @@ to what; problems and warnings. The console, the MCP, the merge check and `exten
   the side: it may hold data.
 - **Update** is judged with the lock it would leave: a version that no longer gives what another
   needs, or that is outside a range asked, is refused, unless the extensions that need it move with it.
-- **Merge**: two branches each right alone can break together. The lock is judged again on the result, before the merge: the dialog puts the two lock files together as git would (from the last commit in common) and answers what the lock would break (`GET …/branch-merges/extension-check`), before the merge. The merge dialog shows it as mockup 7 does, with the two ways to settle it written as drafts of the branch; that screen comes in a later pull request.
+- **Merge**: two branches each right alone can break together. The lock is judged again on the result, before the merge: the dialog puts the two lock files together as git would (from the last commit in common) and answers what the lock would break (`GET …/branch-merges/extension-check`), before the merge. The merge dialog warns, as for a migration, and says why; the person may merge all the same. Mockup 7 goes further with two buttons that settle it as drafts of the source branch: "keep" puts the removed extension back, "remove also" first brings the target into the source and then writes the removal, so that the target is never broken between the merge and the commit. The tool has no way to bring a branch up to date yet, so the buttons wait for that action.
 
 ### The lock
 

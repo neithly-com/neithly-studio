@@ -59,6 +59,10 @@
     "rowsLost": "The merge brings migrations that delete data from {{target}}",
     "rowsList": "Changes the migrations make to the rows",
     "migrationUnknown": "The migrations could not be tried",
-    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}."
+    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}.",
+    "extensions": "The merge leaves extensions of {{target}} that contradict each other",
+    "extensionsConflict": "The lock files of the extensions conflict",
+    "extensionsConflictLine": "Git could not put the lock files of both branches together: settle them in the editor, or the extensions of {{target}} may disagree.",
+    "extensionsWhy": "Each branch is valid on its own, not together. Before merging, settle it on {{source}}: put back the extension that one branch removed, or remove the one that needs it. The two ways to do it from this window are planned."
   }
 }
