@@ -12421,11 +12421,21 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const check = () =>
       api().get(`/projects/${id}/branch-merges/extension-check?${pair("dev", "main")}`);
 
+    // The fake executor does not merge two changed texts as git does: it answers what git would.
+    const together = vi
+      .spyOn(executor, "mergeTexts")
+      .mockResolvedValue({ content: lock(filler(1), filler(2), filler(3), needy), conflicts: 0 });
     const { body } = await check().expect(200);
+    expect(together).toHaveBeenCalledWith(id, {
+      ours: lock(auth, filler(1), filler(2), filler(3), needy),
+      ancestor: lock(auth, filler(1), filler(2), filler(3)),
+      theirs: lock(filler(1), filler(2), filler(3)),
+    });
     expect(body.conflict).toBe(false);
     expect(body.problems.join()).toMatch(
       /needs auth.user@1, which no extension of the project gives/,
     );
+    together.mockRestore();
   });
 
   describe("settling the conflicts of a merge (K27)", () => {
