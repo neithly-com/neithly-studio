@@ -1,3 +1,4 @@
+import { fold } from "#src/lib/fold";
 // The documentation of a project (#566): Markdown pages in `docs/` of its repository, with the
 // README at its root as the first one, as GitHub shows them. They link to each other with
 // relative links (`setup.md`), which the preview of the editor follows.
@@ -23,10 +24,7 @@ export function docPagesOf(paths: readonly string[]) {
  * Undefined for a title with no letter or digit to name it by.
  */
 export function pagePathOf(title: string) {
-  const slug = title
-    .normalize("NFD")
-    .replaceAll(/\p{M}/gu, "")
-    .toLowerCase()
+  const slug = fold(title)
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-+|-+$/g, "");
   return slug === "" ? undefined : `${DOCS_FOLDER}/${slug}.md`;

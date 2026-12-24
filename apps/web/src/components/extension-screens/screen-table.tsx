@@ -13,6 +13,7 @@ import {
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { Input } from "#src/components/ui/input";
 import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 type TableComponent = Extract<ExtensionScreenComponent, { type: "table" }>;
@@ -153,8 +154,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
           });
         })();
 
-  const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const rows = allRows.filter((row) => folded(row.title).includes(folded(search.trim())));
+  const rows = allRows.filter((row) => fold(row.title).includes(fold(search.trim())));
 
   /** The strongest weight among the options a cell's fields have chosen: what a heat map shows. */
   const weightOf = (row: string, column: Drawn) => {

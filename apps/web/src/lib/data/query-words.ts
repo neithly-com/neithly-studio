@@ -1,5 +1,6 @@
 import { shownLanguage } from "#src/i18n/i18n";
 import { LANGUAGE_CODES, SOURCE_LANGUAGE } from "#src/i18n/languages";
+import { fold } from "#src/lib/fold";
 import { perLanguage } from "#src/lib/format";
 
 // The words of a query bar, whatever list it filters: `key:value`, `key:"two words"`, words, each
@@ -7,11 +8,7 @@ import { perLanguage } from "#src/lib/format";
 // (`workflow-query.ts`) each say their keys and values with these.
 
 /** A word as the bar compares it: without its accents, in lower case. */
-export const plain = (word: string) =>
-  word
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
+export const plain = fold;
 
 type SearchWords = typeof import("../../locales/en/search.json");
 

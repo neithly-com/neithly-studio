@@ -2,7 +2,7 @@ import { MAX_LOG_LINES } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useReadApplicationLogs } from "#src/api/generated/api";
@@ -25,6 +25,7 @@ import { usePreference } from "#src/lib/preferences";
 import { isConsoleLine } from "#src/lib/runs/console-calls";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { absolute } from "#src/lib/time";
+import { useDebounced } from "#src/lib/ui/debounced";
 import { cn } from "#src/lib/utils";
 
 /** The lines shown: the last ones that the filters keep, of all those the API keeps. */
@@ -128,7 +129,7 @@ export function Logs({
   const { t } = useTranslation("monitoring");
   const [level, setLevel] = useState<ReadApplicationLogsLevel | "">("");
   const [typed, setTyped] = useState("");
-  const [words, setWords] = useState("");
+  const words = useDebounced(typed.trim(), DEBOUNCE_MS);
   const [traceId, setTraceId] = useState(trace);
   const [runId, setRunId] = useState<string>();
   const pace = usePreference((preferences) => preferences.live);
@@ -137,11 +138,6 @@ export function Logs({
   const hides = !consoleCalls && traceId === undefined && runId === undefined;
   const [wide, setWide] = useState(false);
   const levelId = useId();
-
-  useEffect(() => {
-    const timer = setTimeout(() => setWords(typed.trim()), DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
 
   const logs = useReadApplicationLogs(
     place.projectId,

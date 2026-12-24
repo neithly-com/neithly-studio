@@ -19,16 +19,12 @@ import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { AdminsOnly } from "#src/components/writers-only";
 import { type ExtensionsSearch } from "#src/lib/address/extensions-search";
+import { fold } from "#src/lib/fold";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
-/** Without its accents and its case: « Écrit » is found by « ecrit ». */
-function plain(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
 function matches(extension: ExtensionItem, words: string[]) {
-  const haystack = plain(
+  const haystack = fold(
     [
       extension.name,
       extension.id,
@@ -142,7 +138,7 @@ function Installed({
   // What is typed, at once: the address follows it.
   const [query, setQuery] = useState(filters.q ?? "");
   const tiers = filters.tier ?? [];
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   const shown = extensions.filter(
     (extension) =>
       matches(extension, words) &&
