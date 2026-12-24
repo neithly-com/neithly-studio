@@ -142,6 +142,7 @@ const nestjs: AppKind = {
   hookPoints: [
     { id: "api.routes@1", operation: "route" },
     { id: "api.auth@1", operation: "provider", provider: "auth" },
+    { id: "api.roles@1", operation: "provider", provider: "roles" },
     { id: "workflow.nodes@1", operation: "node" },
     {
       id: "nestjs.imports@1",

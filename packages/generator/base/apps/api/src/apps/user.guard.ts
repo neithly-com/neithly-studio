@@ -48,6 +48,11 @@ interface Refused {
 interface ExtensionUsers {
   signedInOf(request: IncomingMessage): Promise<SignedIn | null>;
   checkPeople(check: (signedIn: SignedIn) => Promise<{ role: RoleOrNone } | Refused>): void;
+  /**
+   * The role a roles provider gives (hook point `api.roles@1`, ADR 0092): undefined when none is
+   * installed, or when the runtime of the project is older than the point and has no such method.
+   */
+  roleOf?(userId: string): Promise<string | null | undefined>;
 }
 
 /**
@@ -56,19 +61,6 @@ interface ExtensionUsers {
  * refused.
  */
 const EXTENSION_USERS = Symbol.for("nocode.extension-users");
-
-/**
- * The token of the service that says which role a person has (hook point `user.roles@1`, ADR 0092):
- * the Permissions core gives it. By its name, like the one above: the package is in the project only
- * once the core is installed. Without it the role stays the one of `auth_users.role`, so a project
- * from before the core works as it did, and none becomes more open than it was.
- */
-const USER_ROLES = Symbol.for("nocode.user-roles");
-
-/** What the core answers when the guard asks which role a person has. */
-interface UserRoles {
-  roleOf(userId: string): Promise<string | null>;
-}
 
 /** Says on whose behalf the test mode calls a route: by a word of `People.lend`, never by an id. */
 export const TEST_CALLER_HEADER = "x-test-caller";
@@ -87,7 +79,6 @@ export class People implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Optional() @Inject(EXTENSION_USERS) private readonly extensions?: ExtensionUsers,
-    @Optional() @Inject(USER_ROLES) private readonly userRoles?: UserRoles,
   ) {}
 
   /** The routes of the extensions that ask for a user follow the same table. */
@@ -135,15 +126,14 @@ export class People implements OnModuleInit {
   /**
    * A person as a workflow gets them, unless they are blocked. With the Permissions core the role is
    * the one it says, read at each call; if it cannot answer, the person has none, which closes and
-   * never opens (ADR 0092).
+   * never opens (ADR 0092). With no core, the role of `auth_users.role`, as before.
    */
   private async accessOf(
     person: typeof authUsersTable.$inferSelect,
   ): Promise<CurrentUser | Refused> {
     if (person.blocked) return refuse(403, "This account is blocked");
-    const role = this.userRoles
-      ? ((await this.userRoles.roleOf(person.id).catch(() => null)) as RoleOrNone)
-      : known(person.role);
+    const given = await this.extensions?.roleOf?.(person.id).catch(() => null);
+    const role = given === undefined ? known(person.role) : (given as RoleOrNone);
     return { id: person.id, name: person.name, role };
   }
 

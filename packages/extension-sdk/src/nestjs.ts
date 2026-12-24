@@ -28,6 +28,7 @@ import {
   RateLimiter,
   routesToMount,
   runRoute,
+  roleOf,
   signedInOf,
   checked,
 } from "./runtime";
@@ -236,6 +237,11 @@ class ExtensionRoutes implements OnModuleInit {
   /** Who the extensions recognise, and which one did, before the app is asked (`checkPeople`). */
   signedInOf(request: IncomingMessage) {
     return signedInOf(rawOf(request as Request), this.extensions, this.services());
+  }
+
+  /** The role a roles provider gives a person, or undefined when none is installed (ADR 0092). */
+  roleOf(userId: string) {
+    return roleOf(userId, this.extensions, this.services());
   }
 
   /**

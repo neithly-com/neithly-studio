@@ -357,6 +357,22 @@ describe("the routes of an extension in a NestJS app", () => {
     expect(await as("ada:admin")).toEqual({ id: "ada", roles: ["seller"] });
     expect(await as("bob:admin")).toBeNull();
   });
+
+  it("asks the roles provider which role a person has, and says none is installed when none is (ADR 0092)", async () => {
+    type Roles = { roleOf: (userId: string) => Promise<string | null | undefined> };
+    const roles = defineProvider({
+      kind: "roles",
+      name: "core",
+      roleOf: (userId) => (userId === "ada" ? "Manager" : null),
+    });
+    const given = (await app([demo({ providers: [tokens, roles] })])).get<Roles>(EXTENSION_USERS);
+    expect(await given.roleOf("ada")).toBe("Manager");
+    // A person it does not know has no role: null, not "no provider".
+    expect(await given.roleOf("bob")).toBeNull();
+
+    const bare = (await app([demo()])).get<Roles>(EXTENSION_USERS);
+    expect(await bare.roleOf("ada")).toBeUndefined();
+  });
 });
 
 describe("the nodes of an extension in the workflows of a NestJS app", () => {

@@ -208,6 +208,25 @@ export async function signedInOf(
   return null;
 }
 
+/**
+ * The role a roles provider gives a person (ADR 0092): the first provider answers. `undefined` when no
+ * extension is installed that gives roles, so the application keeps the role of its own table.
+ */
+export async function roleOf(
+  userId: string,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<string | null | undefined> {
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "roles") continue;
+      return provider.roleOf(userId, contextOf(extension, services, environment));
+    }
+  }
+  return undefined;
+}
+
 /** The first user an auth provider of any installed extension recognises. */
 export async function userOf(...request: Parameters<typeof signedInOf>): Promise<AuthUser | null> {
   return (await signedInOf(...request))?.user ?? null;

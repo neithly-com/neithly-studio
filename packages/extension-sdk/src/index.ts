@@ -187,7 +187,16 @@ export type AuthProviderDefinition = {
     context: ExtensionContext,
   ) => Promise<AuthUser | null> | AuthUser | null;
 };
-export type ProviderDefinition = AuthProviderDefinition;
+/**
+ * The provider of roles (hook point `api.roles@1`, ADR 0092): the Permissions core says which role
+ * a person has. The application asks it at each call; `null` is no role, which opens nothing.
+ */
+export type RolesProviderDefinition = {
+  kind: "roles";
+  name: string;
+  roleOf: (userId: string, context: ExtensionContext) => Promise<string | null> | string | null;
+};
+export type ProviderDefinition = AuthProviderDefinition | RolesProviderDefinition;
 export type ExtensionProvider = ProviderDefinition & { contribution: "provider" };
 
 export function defineProvider(definition: ProviderDefinition): ExtensionProvider {
