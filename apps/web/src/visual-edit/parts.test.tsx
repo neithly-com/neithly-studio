@@ -219,18 +219,57 @@ describe("adding, removing and renaming parts", () => {
     await expect.element(drawer.getByRole("textbox", { name: "Ajouter un cas" })).toHaveValue("");
 
     await drawer.getByRole("textbox", { name: "Cas 1" }).fill('"shipped"');
+    // A value changed moves no case: its field keeps the focus while the code is read again, it was
+    // disabled for that moment.
+    const renamed = drawer.getByRole("textbox", { name: "Cas 1" }).element();
+    let disabled = false;
+    const seen = new MutationObserver(() => {
+      disabled ||= renamed.matches(":disabled");
+    });
+    seen.observe(renamed, { attributes: true });
+    onTestFinished(() => seen.disconnect());
     await userEvent.keyboard("{Enter}");
     await expect.poll(code, SOON).toContain('case "shipped":');
+    await expect.element(drawer.getByRole("textbox", { name: "Cas 1" })).toHaveValue('"shipped"');
 
     // A twin is refused, and says why.
     await drawer.getByRole("textbox", { name: "Ajouter un cas" }).fill('"shipped"');
     await userEvent.keyboard("{Enter}");
     await expect.element(drawer.getByText(/déjà un cas pour cette valeur/)).toBeVisible();
+    expect(disabled).toBe(false);
     await userEvent.keyboard("{Escape}");
 
     await drawer.getByRole("button", { name: "Retirer le cas 1" }).click();
     await expect.poll(code, SOON).not.toContain('case "shipped"');
     expect(code()).toContain("default:");
+  });
+
+  it("holds the cases while one added before them is read", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Selon", exact: true }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Selon$/ });
+    const add = drawer.getByRole("textbox", { name: "Ajouter un cas" });
+    await add.fill('"paid"');
+    await userEvent.keyboard("{Enter}");
+    const first = drawer.getByRole("textbox", { name: "Cas 1" });
+    await expect.element(first, SOON).toHaveValue('"paid"');
+    await expect.element(first).toBeEnabled();
+    // A new case goes before the one of `default`, which may hold values: the places move, and a
+    // value typed in a field before the code is read would rename another case.
+    let held = false;
+    const field = first.element();
+    const seen = new MutationObserver(() => {
+      held ||= field.matches(":disabled");
+    });
+    seen.observe(field, { attributes: true });
+    onTestFinished(() => seen.disconnect());
+    await add.fill('"shipped"');
+    await userEvent.keyboard("{Enter}");
+    await expect.element(drawer.getByRole("textbox", { name: "Cas 2" }), SOON).toBeVisible();
+    expect(held).toBe(true);
   });
 
   it("offers the kinds in groups under its button, and previews the one highlighted", async () => {
