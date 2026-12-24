@@ -385,5 +385,13 @@
     "none": "Nothing.",
     "present": "Present",
     "missing": "Missing"
+  },
+  "serverMessages": {
+    "neededBy_one": "{{needers}} needs {{needed}}: remove {{needers}} first, or both together.",
+    "neededBy_other": "{{needers}} need {{needed}}: remove them first, or all together.",
+    "brokenPlan": "{{name}} cannot be added with these settings: the extension is broken. Tell its author.",
+    "missingPackage": "The project does not have the package {{package}}, which {{name}} needs. Add it from the Packages tab.",
+    "noDatabase": "{{name}} needs a database: add one to the project first.",
+    "details": "Details"
   }
 }
