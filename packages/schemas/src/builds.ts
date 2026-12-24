@@ -63,7 +63,9 @@ const normal = (key: string) => key.toLowerCase().replace(/[-_]/g, "");
  * may change only toward blocking, and only in forms both readers read the same, which are plain
  * `true` and `false`, names and maps. An anchor, an alias, a merge key, a value that is not a
  * boolean, a shape not known, a file that is not YAML: refused. A removal of an allowance, and
- * the entries of a package blocked, pass.
+ * the entries of a package blocked, pass. A file already written in a refused form (by an admin,
+ * say) refuses every later commit of a non-admin on it, even one that leaves the blocks alone: the
+ * message says to change it back or ask an admin, and a softer rule would need an issue of its own.
  */
 export function scriptRuleRefusal(before: string | undefined, after: string): string | undefined {
   if (before === after) return undefined;
