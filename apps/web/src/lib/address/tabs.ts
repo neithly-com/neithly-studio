@@ -16,7 +16,14 @@ export const APPLICATION_TABS = [
 export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 
 /** The parts of the page of an extension: its documentation first. */
-export const EXTENSION_PAGE_TABS = ["docs", "brings", "versions", "uses", "source"] as const;
+export const EXTENSION_PAGE_TABS = [
+  "docs",
+  "brings",
+  "dependencies",
+  "versions",
+  "uses",
+  "source",
+] as const;
 export type ExtensionPageTab = (typeof EXTENSION_PAGE_TABS)[number];
 
 /** The tabs of the administration page (`/people`, whose address stays): who, then what they did. */

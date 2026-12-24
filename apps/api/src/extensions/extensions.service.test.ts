@@ -431,7 +431,7 @@ describe("the extensions of the instance", () => {
       }),
     ).rejects.toMatchObject({
       problem: "invalid_extension",
-      message: expect.stringContaining("cannot depend on each other"),
+      message: expect.stringContaining("with `requires`"),
     });
   });
 
