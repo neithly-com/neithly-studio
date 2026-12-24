@@ -4,14 +4,26 @@ import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { getReadSessionQueryKey } from "#src/api/generated/api";
+import { InstalledBlock } from "#src/components/packages/installed-block";
 import { PackagePage } from "#src/components/packages/package-page";
 import { PackagesPanel } from "#src/components/packages/packages-panel";
+import type { InstalledDependency } from "#src/components/packages/use-installed";
 import { createQueryClient } from "#src/query-client";
 import { signedIn } from "#src/test-fixtures";
 import { mockApi } from "#src/testing";
 
 const PROJECT = "0198f0b2-0000-7000-8000-000000000001";
 const sent: unknown[] = [];
+/** The frameworks asked of npm, one entry per request. */
+const asked: string[] = [];
+
+const dep = (name: string, range: string, dev = false): InstalledDependency => ({
+  name,
+  range,
+  dev,
+  version: range.replace(/^[\^~]/, ""),
+  origin: { kind: "manifest", range, file: "package.json", locked: false },
+});
 const discarded: string[] = [];
 
 const details = {
@@ -61,6 +73,34 @@ mockApi(
       content,
     });
   }),
+  http.get(`*/projects/${PROJECT}/packages/popular`, ({ request }) => {
+    asked.push(new URL(request.url).searchParams.get("frameworks") ?? "");
+    return HttpResponse.json({
+      hits: [
+        {
+          name: "necord",
+          version: "7.1.2",
+          description: "Already here",
+          publishedAt: null,
+          weeklyDownloads: 1200,
+        },
+        {
+          name: "zod",
+          version: "4.0.0",
+          description: "Validate data",
+          publishedAt: null,
+          weeklyDownloads: 61_000_000,
+        },
+        {
+          name: "helmet",
+          version: "8.0.0",
+          description: null,
+          publishedAt: null,
+          weeklyDownloads: null,
+        },
+      ],
+    });
+  }),
   http.get(`*/projects/${PROJECT}/packages/details`, () => HttpResponse.json(details)),
   http.post(`*/projects/${PROJECT}/repository/search`, () =>
     HttpResponse.json({
@@ -96,11 +136,13 @@ function withClient(children: React.ReactNode) {
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
-it("lists the packages of each manifest and opens one", async () => {
+const api = { applications: [{ type: "api" }] } as never;
+
+it("lists the installed packages under the explorer and opens one", async () => {
   const chosen: unknown[] = [];
   const screen = await render(
     withClient(
-      <PackagesPanel
+      <InstalledBlock
         projectId={PROJECT}
         branch="main"
         chosen={undefined}
@@ -112,6 +154,34 @@ it("lists the packages of each manifest and opens one", async () => {
   await expect.element(screen.getByText("prettier")).toBeVisible();
   await screen.getByRole("button", { name: /necord/ }).click();
   expect(chosen).toEqual([{ name: "necord" }]);
+});
+
+it("offers npm's popular packages for the frameworks of the project, without the installed ones", async () => {
+  asked.length = 0;
+  const chosen: unknown[] = [];
+  const screen = await render(
+    withClient(
+      <PackagesPanel
+        projectId={PROJECT}
+        branch="main"
+        project={api}
+        chosen={undefined}
+        onChoose={(choice) => chosen.push(choice)}
+      />,
+    ),
+  );
+  await expect.element(screen.getByText("Populaires sur npm")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /zod/ })).toBeVisible();
+  // The order is npm's, the figure is its count of the week, and what is installed is not offered.
+  await expect.element(screen.getByText(/61\s?M/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: /Already here/ }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /helmet/ })).toBeVisible();
+  // Only the name of a framework goes to npm.
+  expect(asked).toEqual(["nestjs"]);
+  await screen.getByRole("button", { name: /zod/ }).click();
+  expect(chosen).toEqual([{ name: "zod", version: "4.0.0" }]);
 });
 
 it("shows the page of a package, with its scripts and flags, and removes it in one request", async () => {
@@ -126,7 +196,7 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
           { target: ".", dependencies: [] },
           {
             target: "apps/bot",
-            dependencies: [{ name: "necord", range: "^7.0.0", dev: false }],
+            dependencies: [dep("necord", "^7.0.0")],
           },
         ]}
         blocked={undefined}
@@ -174,7 +244,7 @@ it("offers nothing to change for a role that only reads", async () => {
 
 const installed = [
   { target: ".", dependencies: [] },
-  { target: "apps/bot", dependencies: [{ name: "necord", range: "^7.0.0", dev: false }] },
+  { target: "apps/bot", dependencies: [dep("necord", "^7.0.0")] },
 ];
 const page = (installedIn = installed) =>
   withClient(
@@ -239,9 +309,7 @@ it("lets an admin allow the install script of the package", async () => {
 
 it("lets an admin allow later the script of a package already at this version", async () => {
   sent.length = 0;
-  const same = [
-    { target: "apps/bot", dependencies: [{ name: "necord", range: details.version, dev: false }] },
-  ];
+  const same = [{ target: "apps/bot", dependencies: [dep("necord", details.version)] }];
   const screen = await render(page(same));
   const update = screen.getByRole("button", { name: /Déjà à cette version/ });
   await expect.element(update).toBeDisabled();

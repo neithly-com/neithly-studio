@@ -12,7 +12,15 @@
     "root": "Project (development tools)",
     "none": "No package installed.",
     "reading": "Reading the manifests…",
-    "dev": "dev"
+    "dev": "dev",
+    "origin": {
+      "lockedManifest": "Version from the lockfile (pnpm-lock.yaml). Asked in {{file}}: {{range}}",
+      "lockedCatalog": "Version from the lockfile (pnpm-lock.yaml). Asked by the catalog of pnpm-workspace.yaml: {{range}}",
+      "askedManifest": "Not in the lockfile yet. Asked in {{file}}: {{range}}",
+      "askedCatalog": "Not in the lockfile yet. Asked by the catalog of pnpm-workspace.yaml: {{range}}",
+      "workspace": "Package of this repository ({{range}})",
+      "unknown": "Version not resolved: {{range}}"
+    }
   },
   "page": {
     "reading": "Reading the package…",
@@ -103,6 +111,16 @@
         "more_other": "and {{count}} others",
         "removeAnyway": "Remove anyway"
       }
+    }
+  },
+  "popular": {
+    "heading": "Popular on npm",
+    "note": "In npm's own popularity order for {{frameworks}}: search to find something else. Downloads of the last week.",
+    "downloads": "{{count}} / week",
+    "failed": "npm could not be asked: try again in a moment.",
+    "names": {
+      "nestjs": "NestJS",
+      "react": "React"
     }
   }
 }

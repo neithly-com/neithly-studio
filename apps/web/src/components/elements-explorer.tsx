@@ -7,15 +7,14 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ElementIndex } from "#src/api/generated/api.schemas";
+import { BottomBlock } from "#src/components/bottom-block";
 import { ExtensionTag, extensionOfPath } from "#src/components/extensions/extension-tag";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { CutText } from "#src/components/ui/cut-text";
-import { useDrawerWidth } from "#src/components/ui/drawer-edge";
-import { Tooltip } from "#src/components/ui/tooltip";
 import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
@@ -32,11 +31,6 @@ const KIND_ICONS: Record<(typeof ORDER)[number], LucideIcon> = {
 };
 
 const NONE: string[] = [];
-const HEIGHT_DEFAULT = 192;
-const HEIGHT_MIN = 64;
-/** How far an arrow key moves the edge. */
-const HEIGHT_STEP = 16;
-
 /** What a row says: the name the code gives, else its identifier, else its file. */
 const nameOf = (element: Element) =>
   ("name" in element && element.name) ||
@@ -108,136 +102,66 @@ export function ElementsExplorer({
     // Only when the open file or its kind changes, never when the viewer folds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, kindOfSelected, projectId]);
-  const size = useDrawerWidth("elements-height");
-  const height = size.width ?? HEIGHT_DEFAULT;
-  const body = useRef<HTMLDivElement>(null);
-  const start = useRef<{ y: number; height: number; moved: boolean }>(undefined);
-  const [active, setActive] = useState(false);
-  // At most 60% of the screen, as before: the files keep room.
-  const clamp = (value: number) =>
-    Math.min(Math.max(value, HEIGHT_MIN), Math.round(window.innerHeight * 0.6));
-  // Dragging up grows it: its edge is on top.
-  const at = (clientY: number) => start.current!.height + (start.current!.y - clientY);
   return (
-    <details open className="group/elements relative border-t">
-      <Tooltip content={t("common:drawer.resizeHeight")}>
-        <span
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label={t("workspace.elementsHeight")}
-          aria-valuenow={Math.round(height)}
-          aria-valuemin={HEIGHT_MIN}
-          tabIndex={0}
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            event.currentTarget.setPointerCapture(event.pointerId);
-            start.current = {
-              y: event.clientY,
-              height: body.current?.getBoundingClientRect().height ?? height,
-              moved: false,
-            };
-            setActive(true);
-          }}
-          onPointerMove={(event) => {
-            if (!start.current) return;
-            start.current.moved = true;
-            size.drag(clamp(at(event.clientY)));
-          }}
-          onPointerUp={(event) => {
-            if (!start.current) return;
-            if (start.current.moved) size.save(clamp(at(event.clientY)));
-            start.current = undefined;
-            setActive(false);
-          }}
-          onPointerCancel={() => {
-            start.current = undefined;
-            setActive(false);
-            size.drag(undefined);
-          }}
-          onDoubleClick={() => size.save(undefined)}
-          onKeyDown={(event) => {
-            const by =
-              event.key === "ArrowUp"
-                ? HEIGHT_STEP
-                : event.key === "ArrowDown"
-                  ? -HEIGHT_STEP
-                  : undefined;
-            if (by === undefined) return;
-            event.preventDefault();
-            size.save(clamp(height + by));
-          }}
-          className={cn(
-            "absolute inset-x-0 top-0 z-30 h-3 -translate-y-1/2 cursor-row-resize touch-none outline-none pointer-coarse:pointer-events-none",
-            "after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:bg-primary/60 after:opacity-0 after:transition-opacity after:duration-fast",
-            "hover:after:opacity-100 focus-visible:bg-primary/15 focus-visible:after:bg-primary focus-visible:after:opacity-100",
-            active && "after:bg-primary after:opacity-100",
-          )}
-        />
-      </Tooltip>
-      <summary className="cursor-pointer list-none px-3 py-1.5 text-xs font-medium text-muted-foreground uppercase outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        {t("elements.title")}
-      </summary>
-      <div ref={body} style={{ height }} className="max-h-[60vh] min-h-16 overflow-auto px-1 pb-2">
-        {elements === undefined ? (
-          <p className="px-2 text-xs text-muted-foreground">{t("elements.reading")}</p>
-        ) : elements.length === 0 ? (
-          <p className="px-2 text-xs text-muted-foreground">{t("elements.none")}</p>
-        ) : (
-          ORDER.map((kind) => {
-            const ofKind = elements
-              .filter((element) => element.kind === kind)
-              .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
-            const rows = rowsOf(ofKind);
-            const Icon = KIND_ICONS[kind];
-            const folded = foldedKinds.includes(kind);
-            return (
-              rows.length > 0 && (
-                <section key={kind} aria-label={t(`elements.kinds.${kind}`)}>
-                  <h3 className="text-xs font-medium text-muted-foreground">
-                    <button
-                      type="button"
-                      aria-expanded={!folded}
-                      onClick={() =>
-                        setElementsFolded(
-                          projectId,
-                          foldedKinds.includes(kind)
-                            ? foldedKinds.filter((other) => other !== kind)
-                            : [...foldedKinds, kind],
-                        )
-                      }
-                      className="flex w-full items-center gap-1.5 rounded px-2 pt-2 pb-0.5 text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <Icon aria-hidden className="size-3.5 shrink-0" />
-                      {t(`elements.kinds.${kind}`)}
-                      <span className="font-normal">· {rows.length}</span>
-                      {/* At the right edge of the row, as the viewer asked. */}
-                      <ChevronDown
-                        aria-hidden
-                        className={cn(
-                          "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
-                          folded && "-rotate-90",
-                        )}
-                      />
-                    </button>
-                  </h3>
-                  <ul hidden={folded}>
-                    {rows.map((row) => (
-                      <ElementRow
-                        key={`${row.element.path}:${row.element.at.from}`}
-                        row={row}
-                        selected={selected}
-                        onOpen={onOpen}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              )
-            );
-          })
-        )}
-      </div>
-    </details>
+    <BottomBlock title={t("elements.title")}>
+      {elements === undefined ? (
+        <p className="px-2 text-xs text-muted-foreground">{t("elements.reading")}</p>
+      ) : elements.length === 0 ? (
+        <p className="px-2 text-xs text-muted-foreground">{t("elements.none")}</p>
+      ) : (
+        ORDER.map((kind) => {
+          const ofKind = elements
+            .filter((element) => element.kind === kind)
+            .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+          const rows = rowsOf(ofKind);
+          const Icon = KIND_ICONS[kind];
+          const folded = foldedKinds.includes(kind);
+          return (
+            rows.length > 0 && (
+              <section key={kind} aria-label={t(`elements.kinds.${kind}`)}>
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  <button
+                    type="button"
+                    aria-expanded={!folded}
+                    onClick={() =>
+                      setElementsFolded(
+                        projectId,
+                        foldedKinds.includes(kind)
+                          ? foldedKinds.filter((other) => other !== kind)
+                          : [...foldedKinds, kind],
+                      )
+                    }
+                    className="flex w-full items-center gap-1.5 rounded px-2 pt-2 pb-0.5 text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <Icon aria-hidden className="size-3.5 shrink-0" />
+                    {t(`elements.kinds.${kind}`)}
+                    <span className="font-normal">· {rows.length}</span>
+                    {/* At the right edge of the row, as the viewer asked. */}
+                    <ChevronDown
+                      aria-hidden
+                      className={cn(
+                        "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
+                        folded && "-rotate-90",
+                      )}
+                    />
+                  </button>
+                </h3>
+                <ul hidden={folded}>
+                  {rows.map((row) => (
+                    <ElementRow
+                      key={`${row.element.path}:${row.element.at.from}`}
+                      row={row}
+                      selected={selected}
+                      onOpen={onOpen}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )
+          );
+        })
+      )}
+    </BottomBlock>
   );
 }
 

@@ -78,3 +78,128 @@ export function importersOf(
     return hit ? [{ path: file.path, line: hit.line }] : [];
   });
 }
+
+/** The `name` and `version` a manifest declares, for a `workspace:` range that names its package. */
+export function identityOf(text: string): { name: string; version: string } | undefined {
+  try {
+    const manifest = JSON.parse(text) as Record<string, unknown>;
+    return typeof manifest.name === "string" && typeof manifest.version === "string"
+      ? { name: manifest.name, version: manifest.version }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The default catalog of `pnpm-workspace.yaml`: `name: range` lines under a `catalog:` key, names
+ * quoted or not. Read as lines, not as YAML: the console has no YAML parser, and a catalog is
+ * always this flat. A named catalog (`catalogs:`) is not read: its packages show their range.
+ */
+export function catalogOf(text: string): Map<string, string> {
+  const catalog = new Map<string, string>();
+  let inside = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\S/.test(line)) {
+      inside = /^catalog:\s*(#.*)?$/.test(line);
+      continue;
+    }
+    if (!inside) continue;
+    const entry =
+      /^\s+(?:"([^"]+)"|'([^']+)'|([^\s:'"#][^\s:]*))\s*:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$/.exec(
+        line,
+      );
+    if (entry) catalog.set(entry[1] ?? entry[2] ?? entry[3]!, entry[4]!);
+  }
+  return catalog;
+}
+
+/**
+ * The versions `pnpm-lock.yaml` resolved, by importer and name: the lines of its `importers`
+ * section, read as lines (the console has no YAML parser, and the section is always this flat).
+ * A `link:` is a package of the repository, not a version; a peer suffix `(react@19)` is cut.
+ */
+export function lockOf(text: string): Map<string, string> {
+  const locked = new Map<string, string>();
+  let importers = false;
+  let target = "";
+  let section = false;
+  let name = "";
+  const unquoted = (key: string) => key.replace(/^(["'])(.*)\1$/, "$2");
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\S/.test(line)) {
+      importers = /^importers:\s*$/.test(line);
+      continue;
+    }
+    if (!importers) continue;
+    const key = /^( *)(\S.*?):\s*$/.exec(line);
+    if (key?.[1]!.length === 2) {
+      target = unquoted(key[2]!);
+      section = false;
+    } else if (key?.[1]!.length === 4) {
+      section = /^(?:dependencies|devDependencies|optionalDependencies)$/.test(key[2]!);
+    } else if (key?.[1]!.length === 6 && section) {
+      name = unquoted(key[2]!);
+    }
+    const version = /^ {8}version:\s*(\S+)\s*$/.exec(line);
+    if (version && section && name !== "") {
+      const value = unquoted(version[1]!).replace(/\(.*$/, "");
+      if (!value.startsWith("link:")) locked.set(`${target}\0${name}`, value);
+    }
+  }
+  return locked;
+}
+
+/** Where a version shown in a list comes from, for its tooltip. */
+export interface Origin {
+  kind: "manifest" | "catalog" | "workspace" | "unknown";
+  /** What was asked: the range of the manifest, or the one of the catalog behind `catalog:`. */
+  range: string;
+  /** The manifest that asks it. */
+  file: string;
+  /** Whether the lockfile has the version shown: else it is the range's own. */
+  locked: boolean;
+}
+
+/**
+ * The version a dependency stands on: the one the lockfile resolved, else what is asked (a range
+ * keeps its lowest version). `catalog:` is read in the catalog of the workspace, `workspace:*` in
+ * the manifest of that package; what was asked stays in the tooltip.
+ */
+export function resolveDependency(
+  dependency: Dependency,
+  file: string,
+  catalog: ReadonlyMap<string, string>,
+  workspace: ReadonlyMap<string, string>,
+  lock: ReadonlyMap<string, string>,
+): { version: string; origin: Origin } {
+  const { name, range } = dependency;
+  const locked = lock.get(`${targetOf(file)}\0${name}`);
+  if (range.startsWith("workspace:")) {
+    const version = workspace.get(name);
+    return {
+      version: version ?? range,
+      origin: { kind: version === undefined ? "unknown" : "workspace", range, file, locked: false },
+    };
+  }
+  const asked = range.startsWith("catalog:")
+    ? range === "catalog:" || range === "catalog:default"
+      ? catalog.get(name)
+      : undefined
+    : range;
+  if (asked === undefined) {
+    return {
+      version: locked ?? range,
+      origin: { kind: "unknown", range, file, locked: locked !== undefined },
+    };
+  }
+  return {
+    version: locked ?? versionOf(asked),
+    origin: {
+      kind: range.startsWith("catalog:") ? "catalog" : "manifest",
+      range: asked,
+      file,
+      locked: locked !== undefined,
+    },
+  };
+}

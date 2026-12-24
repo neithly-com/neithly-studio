@@ -114,6 +114,15 @@ flowchart TB
 
 - New routes on the API, relayed to new routes of the executor (contract change, `operationId`s
   `searchPackages`, `readPackage`, `changePackage`, which answers with the drafts it wrote).
+- **Popular packages (24 Dec).** With no search, the Packages tab lists what npm ranks highest for the
+  frameworks of the project (NestJS for an API, React for a web app), `popularPackages`. npm has no
+  list of the most popular packages as a whole, only its search by keyword; the executor asks it for
+  `keywords:<framework>` with the score weighted for popularity alone, and shows its order and its
+  downloads of the last week, with no hand-picked list. Only a framework from a fixed list goes to npm,
+  never a project name. The answer is kept an hour in the executor.
+- **Versions shown.** The installed list shows the version the lockfile resolved, `catalog:` and
+  `workspace:*` read through, the range asked in the tooltip; a package not yet in the lockfile shows
+  the range's own version, and says so.
 - `pnpm-workspace.yaml` of an existing project is read, never assumed.
 - A package that needs its install script works in Dev but not in the image; the preview warns.
 - Disk: each project keeps its store for now, and the folder of the drafts holds its own install

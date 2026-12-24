@@ -8,16 +8,30 @@ import {
   useListDrafts,
 } from "#src/api/generated/api";
 import {
+  catalogOf,
   type Dependency,
   dependenciesOf,
+  identityOf,
+  lockOf,
   manifestsOf,
+  type Origin,
+  resolveDependency,
   targetOf,
 } from "#src/components/packages/manifests";
+
+const WORKSPACE_FILE = "pnpm-workspace.yaml";
+const LOCK_FILE = "pnpm-lock.yaml";
+
+/** A dependency with the version it stands on and where that comes from. */
+export interface InstalledDependency extends Dependency {
+  version: string;
+  origin: Origin;
+}
 
 export interface InstalledTarget {
   /** `.` for the root, else `apps/<name>` or `packages/<name>`. */
   target: string;
-  dependencies: Dependency[];
+  dependencies: InstalledDependency[];
 }
 
 /**
@@ -30,9 +44,15 @@ export function useInstalled(projectId: string, branch: string) {
   const drafted = new Set(
     (drafts.data?.drafts ?? []).filter((draft) => draft.kind !== "deleted").map((d) => d.path),
   );
-  const manifests = manifestsOf([...(files.data?.paths ?? []), ...drafted]);
+  const everything = [...(files.data?.paths ?? []), ...drafted];
+  const manifests = manifestsOf(everything);
+  // The catalog is read with the manifests: a `catalog:` range means nothing without it.
+  const paths = [
+    ...manifests,
+    ...[WORKSPACE_FILE, LOCK_FILE].filter((file) => everything.includes(file)),
+  ];
   const reads = useQueries({
-    queries: manifests.map((path) =>
+    queries: paths.map((path) =>
       drafted.has(path)
         ? getReadDraftQueryOptions(projectId, { branch, path })
         : getReadRepositoryFileQueryOptions(
@@ -44,9 +64,22 @@ export function useInstalled(projectId: string, branch: string) {
   }) as { data?: { content: string | null }; isPending: boolean; isError: boolean }[];
   const loading = files.isPending || drafts.isPending || reads.some((read) => read.isPending);
   const failed = files.isError || drafts.isError || reads.some((read) => read.isError);
+  const textOf = (index: number) => reads[index]?.data?.content ?? "";
+  const read = (file: string) => (paths.includes(file) ? textOf(paths.indexOf(file)) : "");
+  const catalog = catalogOf(read(WORKSPACE_FILE));
+  const lock = lockOf(read(LOCK_FILE));
+  const workspace = new Map(
+    manifests.flatMap((_, index) => {
+      const identity = identityOf(textOf(index));
+      return identity ? [[identity.name, identity.version] as const] : [];
+    }),
+  );
   const targets: InstalledTarget[] = manifests.map((path, index) => ({
     target: targetOf(path),
-    dependencies: dependenciesOf(reads[index]?.data?.content ?? ""),
+    dependencies: dependenciesOf(textOf(index)).map((dependency) => ({
+      ...dependency,
+      ...resolveDependency(dependency, path, catalog, workspace, lock),
+    })),
   }));
   return { targets, loading, failed };
 }
