@@ -21,6 +21,7 @@ import { BranchSelect } from "#src/components/branch-select";
 import { failedStepOf, WARNING_TEXT } from "#src/components/checks-status";
 import { ConfirmHeading, Consequence } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { readDevAgain } from "#src/components/plan-follows-dev";
@@ -451,9 +452,5 @@ export function BranchMergeDialog({
 }
 
 function Said({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
-  );
+  return <FormError message={children} />;
 }

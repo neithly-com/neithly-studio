@@ -9,7 +9,7 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -163,11 +163,7 @@ export function RouteOverridesForm({
           );
         })}
       </ul>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>
           {t("remove.back")}

@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { getListPasskeysQueryKey, useListPasskeys, useRemovePasskey } from "#src/api/generated/api";
 import { failureOf, makeAPasskey, passkeysAvailable } from "#src/components/accounts/passkeys";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { Section } from "#src/components/settings-rows";
 import { Time } from "#src/components/time";
@@ -140,11 +140,7 @@ export function PasskeysSection() {
         ) : (
           <p className="text-sm text-muted-foreground">{t("passkeys.unavailable")}</p>
         )}
-        {problem && (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
+        {problem && <FormError message={problem} />}
       </div>
     </Section>
   );

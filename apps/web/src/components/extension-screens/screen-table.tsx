@@ -11,7 +11,7 @@ import {
   type Where,
 } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { Input } from "#src/components/ui/input";
+import { SearchField } from "#src/components/list-head";
 import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
 import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
@@ -230,14 +230,9 @@ export function TableView({ component, where }: { component: TableComponent; whe
         </div>
       ))}
       {component.search && (
-        <Input
-          className="w-64"
-          type="search"
-          aria-label={t("table.search")}
-          placeholder={t("table.search")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        <div className="flex w-64">
+          <SearchField label={t("table.search")} value={search} onChange={setSearch} />
+        </div>
       )}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full border-collapse text-sm">

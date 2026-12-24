@@ -8,7 +8,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldLabel } from "#src/components/ui/field";
@@ -118,11 +118,7 @@ export function TypedConfirmation({
             onChange={(event) => setTyped(event.target.value)}
           />
         </Field>
-        {failure !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+        {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}
