@@ -7537,6 +7537,45 @@ describe("the drafts of a project", () => {
       ]);
     });
 
+    it("commits a new version of an extension whole, never its lock file alone (#1711)", async () => {
+      const { id, head } = await started();
+      const locked = {
+        id: "alice/hello",
+        version: "1.0.0",
+        settings: {},
+        plan: "default",
+        apps: ["api"],
+        source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+        files: ["src/hello.ts"],
+        tables: [],
+        env: [],
+        routes: [],
+        providers: [],
+        nodes: [],
+        overrides: {},
+      };
+      const lock = "neithly-studio.extensions.json";
+      const code = "packages/alice--hello/src/hello.ts";
+      const own = "packages/alice--hello/data/menu.json";
+      for (const [path, content] of [
+        [lock, JSON.stringify({ version: 1, extensions: { "alice--hello": locked } })],
+        [code, "export default 1;\n"],
+        [own, "{}\n"],
+      ] as const) {
+        await save(id, { path, content, base: head, baseSha: null }).expect(200);
+      }
+      const commit = (paths: string[]) =>
+        api()
+          .post(`/projects/${id}/repository/commits`)
+          .send({ branch: "main", message: "feat: add hello", paths });
+
+      const { body } = await commit([lock]).expect(400);
+      expect(body).toMatchObject({
+        message: `An extension change is committed whole: also take ${code}`,
+      });
+      await commit([lock, code]).expect(201);
+    });
+
     it("keeps a draft saved since a change meant to give it up", async () => {
       const { id, head } = await started();
       const draft = { path: "notes.md", content: "# Un\n", base: head, baseSha: null };
