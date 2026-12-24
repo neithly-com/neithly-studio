@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, CircleAlert, TriangleAlert, X } from "lucide
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
 import type { ElementIndex, Project } from "#src/api/generated/api.schemas";
 import { BreakingActions, BreakingText, useBreaking } from "#src/components/breaking-version";
 import { DiskRow, useToolDisk } from "#src/components/disk/disk-alert";
@@ -236,6 +236,16 @@ export function ProblemsMenu({
       return next;
     });
   const index = useIndexWithDrafts(projectId, branch);
+  // What the checks of the extensions found on the last checks of the branch (ADR 0092): a failed
+  // list of jobs leaves the list as it is, the other problems still show.
+  const jobs = useListJobs(projectId, { branch });
+  const brought = useMemo(
+    () =>
+      jobs.data?.jobs.find(
+        (job) => job.kind === "checks" && (job.status === "passed" || job.status === "failed"),
+      )?.problems,
+    [jobs.data],
+  );
   const changed = useMemo(
     () => (index.drafts?.drafts ?? []).filter((draft) => /\.tsx?$/.test(draft.path)),
     [index.drafts],
@@ -303,10 +313,18 @@ export function ProblemsMenu({
         });
       }
     }
+    for (const found of brought ?? []) {
+      add(found.file, {
+        key: `extension:${found.path ?? ""}:${found.message}`,
+        severity: "error",
+        said: found.message,
+        ...(found.path ? { where: found.path } : {}),
+      });
+    }
     return [...byFile].toSorted(
       ([a], [b]) => Number(b === path) - Number(a === path) || a.localeCompare(b),
     );
-  }, [index.data, changed, read, path, open, codeErrors, t]);
+  }, [index.data, changed, read, path, open, codeErrors, brought, t]);
 
   // Asked of a file not open yet: done once its pane says that problem, at that line. A click
   // left unanswered for ten seconds is forgotten: nothing is written long after it.

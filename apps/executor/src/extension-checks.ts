@@ -16,14 +16,21 @@ export const MAX_PROBLEMS = 200;
 /**
  * Run by `node` in the folder of the project, as the account of the project: it imports the check
  * (a `.ts` file, which Node strips of its types), gives it a read-only view of the project and
- * prints what it answers as one line of JSON. The check is the project's own code: it runs there,
- * never in the tool (ADR 0092).
+ * prints what it answers as one marked line of JSON. The check is the project's own code: it runs
+ * there, never in the tool (ADR 0092). The view is a convenience, not a sandbox: a check can import
+ * `node:fs` itself, and a symlink inside the project is followed. What holds it is the account of
+ * the project, the time limit and the bounds on its output, and with no isolation (a development
+ * setup) it runs as the executor's own user, as the pnpm steps do.
  */
+/** The line the runner writes its answer on: what a check prints itself cannot be mistaken for it. */
+const ANSWER = "check-answer: ";
+
 /** What the runner writes before the message of a check that failed, so that it is told from Node's own. */
 const ERROR = "check-error: ";
 
 const RUNNER = `
 const ERROR = ${JSON.stringify(ERROR)};
+const ANSWER = ${JSON.stringify(ANSWER)};
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -54,7 +61,7 @@ try {
   if (!check || check.kind !== "check" || typeof check.run !== "function") throw new Error("It does not export defineCheck(...) by default");
   const problems = await check.run(project);
   if (!Array.isArray(problems)) throw new Error("A check answers a list of problems");
-  process.stdout.write(JSON.stringify(problems));
+  process.stdout.write("\\n" + ANSWER + JSON.stringify(problems) + "\\n");
 } catch (error) {
   process.stderr.write(ERROR + (error instanceof Error ? error.message : String(error)).split("\\n")[0] + "\\n");
   process.exitCode = 1;
@@ -136,7 +143,10 @@ function failure(error: unknown) {
 
 function parse(text: string, file: string): ExtensionProblem[] {
   try {
-    const list: unknown = JSON.parse(text);
+    // The last marked line: whatever the check printed before it is its own business.
+    const answer = text.split("\n").findLast((line) => line.startsWith(ANSWER));
+    if (answer === undefined) throw new Error("no answer");
+    const list: unknown = JSON.parse(answer.slice(ANSWER.length));
     if (!Array.isArray(list)) throw new Error("not a list");
     return list.flatMap((item): ExtensionProblem[] => {
       const { file: at, path, message } = (item ?? {}) as Record<string, unknown>;
