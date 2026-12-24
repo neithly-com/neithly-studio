@@ -200,6 +200,11 @@ const common = {
       "neithly-studio": engine.optional(),
       /** The key before the rename: still read, by `toolEngine`. */
       nocode: engine.optional(),
+      /** The version of the screen vocabulary (`ui@1`) its screens are written in (ADR 0090). */
+      ui: z
+        .string()
+        .regex(/^[1-9]\d*$/)
+        .optional(),
       /** The version of the plan format its plans follow. */
       plan: z
         .string()
@@ -227,6 +232,13 @@ const common = {
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
       /** The hook points it plugs into, by name (ADR 0076). */
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
+      /**
+       * Where its screens plug in, shown before it is installed: a page of the project
+       * (`ui.project-page@1`) or a slot another extension opens (`permissions#matrix.column@1`).
+       */
+      screens: z
+        .array(z.string().regex(/^[a-z0-9][a-z0-9.-]*(#[a-z0-9][a-z0-9.-]*)?@[1-9]\d*$/))
+        .optional(),
     })
     .optional(),
 };

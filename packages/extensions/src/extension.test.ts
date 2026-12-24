@@ -295,3 +295,16 @@ describe("the version of the tool an extension asks for", () => {
     expect(toolEngine(undefined)).toBeUndefined();
   });
 });
+
+describe("the manifest of an extension with screens", () => {
+  it("reads the version of the screen vocabulary and where the screens plug in", () => {
+    const good = {
+      ...django,
+      engines: { ui: "1" },
+      permissions: { screens: ["ui.project-page@1", "permissions#matrix.column@1"] },
+    };
+    expect(extensionSchema.safeParse(good).success).toBe(true);
+    const bad = { ...django, permissions: { screens: ["Matrix column"] } };
+    expect(extensionSchema.safeParse(bad).success).toBe(false);
+  });
+});
