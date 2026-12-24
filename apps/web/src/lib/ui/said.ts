@@ -30,7 +30,8 @@ export interface SaidParts {
  * nothing for a message that is one sentence. The sentence stays what the MCP and the CLI read.
  */
 export function partsOf(said: Pick<SaidSummary, "key" | "values">): SaidParts | undefined {
-  if (!said.key.startsWith("problem.")) return undefined;
+  // A problem from an older server has no key: it is one sentence.
+  if (typeof said.key !== "string" || !said.key.startsWith("problem.")) return undefined;
   const base = `editor:parts.${said.key.slice("problem.".length)}`;
   if (!i18n.exists(`${base}.title`)) return undefined;
   const part = (name: string) =>
