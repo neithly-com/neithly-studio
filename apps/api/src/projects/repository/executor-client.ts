@@ -64,6 +64,26 @@ export class ExecutorError extends Error {
 export const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
 
+/** For a `.catch`: nothing when the executor does not have what was asked, else the error. */
+export function ifMissing(error: unknown) {
+  if (isMissing(error)) return undefined;
+  throw error;
+}
+
+/**
+ * The text of a file of a branch, null when the branch does not have it. Bytes that are not text
+ * read as "".
+ */
+export async function textIfAny(
+  executor: Pick<ExecutorClient, "file">,
+  projectId: string,
+  branch: string,
+  path: string,
+) {
+  const file = await executor.file(projectId, branch, path).catch(ifMissing);
+  return file ? (file.content ?? "") : null;
+}
+
 /** An executor error is the API's answer: its status, its problem, its message. */
 @Catch(ExecutorError)
 export class ExecutorErrorFilter implements ExceptionFilter {

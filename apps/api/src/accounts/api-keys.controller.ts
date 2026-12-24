@@ -27,15 +27,15 @@ import {
 import type { z } from "zod";
 
 import { ApiKeysService } from "#src/accounts/api-keys.service";
-import { ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { ForReaders, type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
 
 /** The account of the browser session: a key never makes or lists keys, which would let a leak spread. */
 function ownerOf(request: SignedInRequest): Account {
-  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
+  const account = signedInAccount(request);
   if (request.viaKey)
     throw refuse.forbidden("api_key_cannot_manage_keys", "An API key cannot manage API keys");
-  return request.account;
+  return account;
 }
 
 /**

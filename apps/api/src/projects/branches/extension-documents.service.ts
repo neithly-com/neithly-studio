@@ -5,11 +5,8 @@ import type { z } from "zod";
 
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
-import { ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorError, ifMissing, isMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-
-/** The executor says "not found" with an `ExecutorError` and its `statusCode`, not a `status`. */
-const isNotFound = (error: unknown) => error instanceof ExecutorError && error.statusCode === 404;
 
 /**
  * What a screen writes (ADR 0090): a value into a document of its own extension, as a draft of the
@@ -85,7 +82,7 @@ export class ExtensionDocumentsService {
           read === undefined || (read === null && draft.content === null) ? draft.updatedAt : read,
       }),
       async (error) => {
-        if (!isNotFound(error)) throw error;
+        if (!isMissing(error)) throw error;
         // The draft the screen read was committed or given up since: what is there now may differ.
         if (typeof read === "string") {
           throw new ExecutorError(
@@ -94,10 +91,7 @@ export class ExtensionDocumentsService {
             `The draft of ${path} on ${branch} is gone`,
           );
         }
-        const file = await this.repositories.file(projectId, branch, path).catch((failed) => {
-          if (!isNotFound(failed)) throw failed;
-          return undefined;
-        });
+        const file = await this.repositories.file(projectId, branch, path).catch(ifMissing);
         // Committed by another since the screen read the branch.
         if (read === null && readSha !== undefined && (file?.sha ?? null) !== readSha) {
           throw new ExecutorError(409, "draft_changed", `${path} on ${branch} changed since`);

@@ -53,6 +53,8 @@ import {
   type ExecutorResolution,
   type ExecutorToolCodeUpdate,
   type ExecutorWorkspace,
+  ifMissing,
+  isMissing,
 } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
 import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
@@ -391,7 +393,7 @@ export class RepositoryService {
           await this.executor.file(projectId, branch, path);
           return [piece];
         } catch (error) {
-          if (error instanceof ExecutorError && error.problem === "not_found") return [];
+          if (isMissing(error)) return [];
           throw error;
         }
       }),
@@ -940,13 +942,8 @@ export class RepositoryService {
 
   /** Whether a folder is on a branch. */
   private async has(projectId: string, branch: string, folder: string) {
-    try {
-      await this.executor.tree(projectId, branch, folder);
-      return true;
-    } catch (error) {
-      if (error instanceof ExecutorError && error.statusCode === 404) return false;
-      throw error;
-    }
+    const tree = await this.executor.tree(projectId, branch, folder).catch(ifMissing);
+    return tree !== undefined;
   }
 
   private startFirstMigration(projectId: string, branch: string, token: string | undefined) {
@@ -1114,7 +1111,7 @@ export class RepositoryService {
     try {
       text = (await this.executor.file(projectId, branch, ".oxfmtrc.json")).content;
     } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") {
+      if (isMissing(error)) {
         return { options: {}, ignored: [] };
       }
       throw error;
@@ -1137,7 +1134,7 @@ export class RepositoryService {
     try {
       await this.executor.deleteWorkspace(projectId);
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      if (!isMissing(error)) throw error;
     }
   }
 }

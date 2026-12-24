@@ -1,10 +1,10 @@
-import { lstat, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type Account, CommandError, type CommandOptions, type CommandResult } from "#src/command";
 import { killOrphansOf, killProcessesOf } from "#src/dev/dev-process";
 import { PROJECT_ID } from "#src/names";
-import { repositoryDir } from "#src/repository-home";
+import { entryAt, repositoryDir } from "#src/repository-home";
 
 type Run = (bin: string, args: string[], options: CommandOptions) => Promise<CommandResult>;
 
@@ -18,15 +18,6 @@ async function ownerOf(path: string) {
   try {
     const { uid, gid } = await stat(path);
     return { uid, gid };
-  } catch {
-    return undefined;
-  }
-}
-
-/** What is at a path, a link itself and not what it leads to; undefined when nothing is. */
-async function entryAt(path: string) {
-  try {
-    return await lstat(path);
   } catch {
     return undefined;
   }
