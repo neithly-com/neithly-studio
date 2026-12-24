@@ -9,7 +9,8 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
-import { errorMessage, FormError } from "#src/components/form";
+import { FormError } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -85,7 +86,7 @@ export function RouteOverridesForm({
       );
       onSaved(await setProjectExtensionOverrides(project.id, extension.id, { branch, overrides }));
     } catch (error) {
-      setFailure(t("routes.failed", { reason: errorMessage(error as Error) }));
+      setFailure(t("routes.failed", { reason: repositoryRefusal(error as Error) }));
     } finally {
       setBusy(false);
     }

@@ -379,6 +379,8 @@
     "conflicts": "Does not go with",
     "integrates": "Adapts to",
     "integratesHint": "Never required: it works without them, and adapts when they are there.",
-    "none": "Nothing."
+    "none": "Nothing.",
+    "present": "Present",
+    "missing": "Missing"
   }
 }

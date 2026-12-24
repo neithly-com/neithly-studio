@@ -135,7 +135,18 @@
       "brings_one": "Apporte {{count}} dépendance.",
       "brings_many": "Apporte {{count}} dépendances.",
       "brings_other": "Apporte {{count}} dépendances."
-    }
+    },
+    "deps": {
+      "present": "Présente",
+      "optional": "Facultative",
+      "missing": "Manque",
+      "add": "Ajouter",
+      "broughtNote": "npm les installe avec le paquet : le projet n'a rien à faire.",
+      "peerNote": "Le projet doit les fournir lui-même, à côté du paquet. Sans elles, le paquet ne marche pas.",
+      "optionalHeading": "Facultatives",
+      "optionalNote": "Le paquet marche sans elles ; elles ajoutent une fonction quand elles sont là."
+    },
+    "backTo": "Retour à {{name}}"
   },
   "popular": {
     "heading": "Populaires sur npm",

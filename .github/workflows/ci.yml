@@ -300,6 +300,13 @@ jobs:
           grep -q ' 404' gone.txt
           if grep -qi immutable gone.txt; then exit 1; fi
 
+      # The shared package store (ADR 0095) in the built image, with real system users: filled by
+      # a store user, linked by ten project users who cannot write it. Prints the disk at 1, 2 and 10.
+      - name: Shared package store, in the image
+        run: |
+          docker cp scripts/image-shared-store.sh neithly-studio:/tmp/image-shared-store.sh
+          docker exec -u root neithly-studio sh /tmp/image-shared-store.sh
+
       - name: Logs of the image
         if: failure()
         run: docker logs neithly-studio

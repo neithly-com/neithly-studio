@@ -791,6 +791,9 @@ export function EditorWorkspace({
                   : undefined
             }
             onClose={() => setPkg(undefined)}
+            from={pkg.back?.name}
+            onBack={() => setPkg(pkg.back)}
+            onOpenPackage={(name) => setPkg({ name, back: pkg })}
           />
         ) : path && drafts.data ? (
           <PaneLife key={JSON.stringify([branch, path])} waiting={paneGone}>

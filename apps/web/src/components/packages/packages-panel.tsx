@@ -20,6 +20,8 @@ export interface PackageChoice {
   name: string;
   /** The version a result of the search names; none for an installed package: the latest. */
   version?: string | undefined;
+  /** The page this one was opened from (a dependency of it), to go back to. */
+  back?: PackageChoice | undefined;
 }
 
 function useDebounced<T>(value: T, ms = 300) {

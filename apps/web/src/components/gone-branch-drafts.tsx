@@ -300,9 +300,7 @@ export function GoneBranchDrafts({
   const id = useId();
   if (gone.data === undefined) {
     return gone.isError ? (
-      <p className="text-sm text-destructive">
-        {t("gone.unread", { reason: repositoryRefusal(gone.error) })}
-      </p>
+      <FormError message={t("gone.unread", { reason: repositoryRefusal(gone.error) })} />
     ) : null;
   }
   if (gone.data.branches.length === 0) return null;

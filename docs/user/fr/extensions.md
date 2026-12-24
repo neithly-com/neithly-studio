@@ -21,6 +21,8 @@ La page met ce qu'elle dit à gauche et, à droite, ce que l'outil sait : versio
 
 L'onglet **Versions** liste chaque version d'une extension du catalogue, groupée par version majeure, avec une recherche et une case pour voir les préversions. Chaque ligne dit sa date, si c'est la version installée ou la dernière, si elle porte une faille connue, et l'ampleur du saut (majeure, mineure ou correctif). Appuyez sur une ligne pour lire ses notes de version, ce qu'elle demande aux autres extensions et à l'outil. La dernière version a un bouton principal ; une plus ancienne propose **Revenir à** elle, après une question, car revenir en arrière peut retirer ce qu'une version plus récente a ajouté. Une version révoquée par le registre ne propose aucun bouton.
 
+L'onglet **Dépendances** dit ce que l'extension donne, puis ce qu'elle demande sous forme de tableau : le nom (appuyez dessus pour ouvrir cette extension), la plage demandée, la version que le projet a et un état (présente ou manque) quand un projet est ouvert, puis ce avec quoi elle ne va pas et ce à quoi elle s'adapte.
+
 Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
 
 ## Une extension non maintenue
@@ -57,7 +59,7 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
 2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
-3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement.
+3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement. Si un fichier qu'il écrit a été enregistré entre-temps, depuis un autre onglet par exemple, rien n'est écrit : recommencez.
 
 Avant d'écrire, la fenêtre montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
 

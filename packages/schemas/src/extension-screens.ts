@@ -101,6 +101,27 @@ export const simulatedRowSchema = z.strictObject({
   count: z.enum(["exact", "approximate", "too-long", "depends"]),
   visible: z.int().min(0).nullable(),
   total: z.int().min(0).nullable(),
+  /** What the count cost, when the extension's simulator measures it: an index that serves it, and ms. */
+  cost: z
+    .strictObject({
+      index: z.enum(["used", "none", "unknown"]),
+      ms: z.number().min(0).max(3_600_000),
+    })
+    .optional(),
+  /** Per action, what gives the answer: `role`, or the id of the profile that grants it. */
+  from: z
+    .strictObject({
+      read: z.string().min(1).max(100).optional(),
+      create: z.string().min(1).max(100).optional(),
+      update: z.string().min(1).max(100).optional(),
+      delete: z.string().min(1).max(100).optional(),
+    })
+    .optional(),
+  /** The actions the role turns down (what a profile would grant is not given). */
+  refused: z
+    .array(z.enum(["read", "create", "update", "delete"]))
+    .max(4)
+    .optional(),
   actions: z.strictObject({
     read: simulatedAnswerSchema,
     create: simulatedAnswerSchema,

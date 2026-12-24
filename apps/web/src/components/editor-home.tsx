@@ -610,7 +610,7 @@ export function EditorHome({
               {drafts === undefined ? (
                 // Not read is not none.
                 draftsFailed ? (
-                  <p className="text-sm text-destructive">{draftsFailed}</p>
+                  <FormError message={draftsFailed} />
                 ) : (
                   <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
                 )

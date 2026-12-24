@@ -8,6 +8,9 @@ import { ExtensionScreensService } from "#src/projects/branches/extension-screen
 import { ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
+/** The executor says "not found" with an `ExecutorError` and its `statusCode`, not a `status`. */
+const isNotFound = (error: unknown) => error instanceof ExecutorError && error.statusCode === 404;
+
 /**
  * What a screen writes (ADR 0090): a value into a document of its own extension, as a draft of the
  * branch. The path is made here from the extension and the file, never taken from the caller, and
@@ -71,9 +74,9 @@ export class ExtensionDocumentsService {
     const current = await this.drafts.get(projectId, branch, path).then(
       (draft) => ({ base: draft.base, baseSha: draft.baseSha, previous: draft.updatedAt }),
       async (error) => {
-        if ((error as { status?: number }).status !== 404) throw error;
+        if (!isNotFound(error)) throw error;
         const file = await this.repositories.file(projectId, branch, path).catch((failed) => {
-          if ((failed as { status?: number }).status !== 404) throw failed;
+          if (!isNotFound(failed)) throw failed;
           return undefined;
         });
         if (file) return { base: file.commit, baseSha: file.sha, previous: null };

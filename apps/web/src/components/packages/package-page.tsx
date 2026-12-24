@@ -13,6 +13,7 @@ import {
 } from "#src/api/generated/api";
 import type { ReadPackage200 } from "#src/api/generated/api.schemas";
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
+import { PackageDependencies } from "#src/components/packages/dependencies-tab";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
@@ -39,24 +40,6 @@ function Link({ href, children }: { href: string; children: string }) {
       {children}
       <ExternalLink aria-hidden className="size-3" />
     </a>
-  );
-}
-
-function Dependencies({ title, entries }: { title: string; entries: Record<string, string> }) {
-  const list = Object.entries(entries);
-  if (list.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-1">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <ul className="flex flex-col gap-0.5 text-sm">
-        {list.map(([name, range]) => (
-          <li key={name} className="flex gap-2">
-            <span>{name}</span>
-            <span className="font-mono text-xs text-muted-foreground">{range}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -148,6 +131,9 @@ export function PackagePage({
   installed,
   blocked,
   onClose,
+  from,
+  onBack,
+  onOpenPackage,
 }: {
   projectId: string;
   branch: string;
@@ -156,6 +142,11 @@ export function PackagePage({
   /** Why this branch or this role cannot change packages, if it cannot. */
   blocked: string | undefined;
   onClose: () => void;
+  /** The package whose page opened this one, if this page was reached from another. */
+  from?: string;
+  onBack?: () => void;
+  /** Opens the page of a dependency. */
+  onOpenPackage?: (name: string) => void;
 }) {
   const { t, i18n } = useTranslation("packages");
   const queryClient = useQueryClient();
@@ -196,18 +187,20 @@ export function PackagePage({
     void queryClient.invalidateQueries({ queryKey: getListDraftsQueryKey(projectId) });
     void queryClient.invalidateQueries({ queryKey: getReadDraftQueryKey(projectId) });
   };
-  const run = (action: "add" | "update" | "remove", version?: string) =>
+  const run = (action: "add" | "update" | "remove", version?: string, name = choice.name) =>
     change.mutate(
       {
         projectId,
         data: {
           branch,
           action,
-          name: choice.name,
+          name,
           target: chosen,
           ...(version ? { version } : {}),
           ...(action === "add" ? { dev } : {}),
-          ...(admin && allow && action !== "remove" ? { allowScripts: [choice.name] } : {}),
+          ...(admin && allow && action !== "remove" && name === choice.name
+            ? { allowScripts: [choice.name] }
+            : {}),
         },
       },
       { onSettled: refreshed },
@@ -221,9 +214,15 @@ export function PackagePage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          <ArrowLeft aria-hidden /> {t("page.close")}
-        </Button>
+        {from !== undefined && onBack ? (
+          <Button variant="ghost" size="sm" onClick={onBack}>
+            <ArrowLeft aria-hidden /> {t("page.backTo", { name: from })}
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <ArrowLeft aria-hidden /> {t("page.close")}
+          </Button>
+        )}
       </div>
       {data === undefined ? (
         <p role={details.isError ? "alert" : "status"} className="p-6 text-sm">
@@ -353,13 +352,14 @@ export function PackagePage({
                 0 ? (
                   <p className="text-sm text-muted-foreground">{t("page.noDependencies")}</p>
                 ) : (
-                  <div className="flex flex-col gap-4">
-                    <Dependencies
-                      title={t("page.dependenciesHeading")}
-                      entries={data.dependencies}
-                    />
-                    <Dependencies title={t("page.peerHeading")} entries={data.peerDependencies} />
-                  </div>
+                  <PackageDependencies
+                    details={data}
+                    installed={installed}
+                    blocked={blocked}
+                    busy={running}
+                    onOpen={(name) => onOpenPackage?.(name)}
+                    onAdd={(name) => run("add", undefined, name)}
+                  />
                 ))}
               {part === "security" && <Security details={data} name={data.name} />}
             </DetailLayout>
