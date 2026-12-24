@@ -31,3 +31,10 @@ Write a key, and put the words in one file per language:
 - `neithly-studio extension check` fails on a key missing from `locales/en.json` and names the file
   and the key; a key missing from another language is a warning.
 - The language files are signed with the screens: change one, and the extension must be signed again.
+
+## In the editor
+
+Start a screen with `"$schema": "../node_modules/…/screen.schema.json"` (the file
+`packages/extensions/screen.schema.json`, kept equal to the format by a test): an editor then
+completes and checks the file as you write it. `check` says each problem with its line and path,
+for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -167,5 +169,34 @@ describe("what an author sees", () => {
     const schema = JSON.stringify(screenJsonSchema());
     expect(schema).toContain('"ui"');
     expect(schema).toContain('"key"');
+  });
+});
+
+describe("where a file is wrong", () => {
+  it("says the line and the path of each problem", () => {
+    const text = `{
+  "ui": 1,
+  "id": "p",
+  "title": "T",
+  "at": "ui.project-page@1",
+  "body": [
+    { "type": "heading", "text": "ok" },
+    { "type": "field", "document": "d.json", "path": "a", "label": 3, "control": "text" }
+  ]
+}`;
+    const { problems } = readScreens({ "p.screen.json": text });
+    expect(problems.map((problem) => problem.message)).toEqual([
+      expect.stringMatching(/^line 8: body\.1\.label:/),
+    ]);
+  });
+
+  it("accepts a $schema, and publishes the schema file kept in the package", () => {
+    const { problems } = readScreens({
+      "p.screen.json": JSON.stringify({ $schema: "./screen.schema.json", ...valid }),
+    });
+    expect(problems).toEqual([]);
+    const kept = readFileSync(new URL("../screen.schema.json", import.meta.url), "utf8");
+    // Regenerate by writing JSON.stringify(screenJsonSchema(), null, 2) to that file.
+    expect(JSON.parse(kept)).toEqual(screenJsonSchema());
   });
 });

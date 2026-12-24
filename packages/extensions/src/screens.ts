@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { lineOf } from "./json-lines";
+
 /**
  * The screens of an extension (ADR 0090): data the console reads and draws with a closed vocabulary,
  * `ui@1`. Nothing here runs code of an extension. Browser-safe.
@@ -221,6 +223,8 @@ export const SCREEN_SLOTS = [
 ] as const;
 
 export const screen = z.object({
+  /** Names the JSON Schema of the format, so that an editor completes and checks the file. */
+  $schema: z.string().max(300).optional(),
   ui: z.literal(UI_VERSION),
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
   title: text,
@@ -271,7 +275,12 @@ export function readScreens(files: Record<string, string>): {
     }
     const result = screen.safeParse(parsed);
     if (result.success) screens.push(result.data);
-    else problems.push({ file, message: z.prettifyError(result.error) });
+    else
+      for (const issue of result.error.issues)
+        problems.push({
+          file,
+          message: `line ${lineOf(source, issue.path as (string | number)[])}: ${issue.path.join(".") || "(root)"}: ${issue.message}`,
+        });
   }
   return { screens, problems };
 }
