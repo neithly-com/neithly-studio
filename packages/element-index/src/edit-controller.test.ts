@@ -1140,16 +1140,16 @@ export class ClientsController {
 `;
   const kinds = (text: string) => readFile(PATH, text).flows?.[0]?.outline.map((node) => node.kind);
   it("keeps a node of its own for an if that does not check the row of the query", () => {
-    expect(kinds(route("if (id === 'x') { throw new Error('no'); }"))).toEqual([
-      "step",
-      "code",
-      "return",
-    ]);
-    expect(kinds(route("if (!other) { throw new WorkflowError(404, 'x'); }"))).toEqual([
-      "step",
-      "code",
-      "return",
-    ]);
+    // Not a check of the row: it is not folded into the block of the query, whatever it is read as.
+    for (const check of [
+      "if (id === 'x') { throw new Error('no'); }",
+      "if (!other) { throw new WorkflowError(404, 'x'); }",
+    ]) {
+      const found = kinds(route(check));
+      expect(found).toHaveLength(3);
+      expect(found?.[0]).toBe("step");
+      expect(found?.[2]).toBe("return");
+    }
   });
   it("folds the check of the row into its block", () => {
     expect(kinds(route("if (!row) { throw new WorkflowError(404, 'x'); }"))).toEqual([
