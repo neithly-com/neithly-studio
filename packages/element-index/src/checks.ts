@@ -487,6 +487,28 @@ function stepsOfTransactions(body: SyntaxNode, { source, klass, imports }: Check
   return inside.difference(outside);
 }
 
+/**
+ * What a write of a step does when the process stops after it and before the step is recorded, and
+ * the step runs again: an insert adds its row twice, an update that computes from the column (a
+ * `sql` expression) changes it twice. A delete, or an update that sets a value, ends the same, and
+ * an insert that names what to do on a conflict is harmless: nothing is said of those.
+ */
+function repeatedWrite(
+  call: SyntaxNode,
+  method: string | undefined,
+  source: Source,
+): "insert" | "change" | undefined {
+  if (method !== "insert" && method !== "update") return undefined;
+  // The whole chain the call starts: `.values(…)`, `.onConflictDoNothing()`, `.set(…)`.
+  let chain = call;
+  while (chain.parent && ["MemberExpression", "CallExpression"].includes(chain.parent.name)) {
+    chain = chain.parent;
+  }
+  const text = source.of(chain);
+  if (method === "insert") return /\.onConflict/.test(text) ? undefined : "insert";
+  return /\bsql\b/.test(text) ? "change" : undefined;
+}
+
 /** The steps written as methods: what each one calls, writes, and what undoes it. */
 function checkSteps(className: string, body: SyntaxNode | null, checked: Checked) {
   const { source, klass } = checked;
@@ -532,17 +554,18 @@ function checkSteps(className: string, body: SyntaxNode | null, checked: Checked
       const method = path?.at(-1);
       const onDb =
         path !== undefined && (path[0] === "db" || (path[0] === "this" && path[1] === "db"));
-      if (
-        !transactional &&
-        !ofTransactions.has(step.name) &&
-        onDb &&
-        ["insert", "update", "delete"].includes(method ?? "")
-      ) {
+      const repeated =
+        !transactional && !ofTransactions.has(step.name) && onDb
+          ? repeatedWrite(call, method, source)
+          : undefined;
+      if (repeated) {
         report(
           checked,
           "warning",
           "db-write-not-transactional",
-          said("problem.notTransactional", { step: step.name }),
+          said(repeated === "insert" ? "problem.insertTwice" : "problem.changeTwice", {
+            step: step.name,
+          }),
           call,
         );
       }
@@ -555,7 +578,7 @@ function checkSteps(className: string, body: SyntaxNode | null, checked: Checked
           checked,
           "warning",
           "http-in-transaction",
-          said("problem.httpInTransaction", { step: step.name }),
+          said("problem.httpInBlock", { step: step.name }),
           call,
         );
       }

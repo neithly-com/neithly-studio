@@ -506,10 +506,10 @@ clear error at run time.
 
 ### Database
 
-| #    | Problem                                              | What happens                                               | Remedy                                        |
-| ---- | ---------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| 6.21 | `this.db` writes in a step that is not transactional | A crash right after the write does it again (rule 3)       | Index: warning, suggest `transactional: true` |
-| 6.22 | An HTTP call in a transactional step                 | The transaction stays open during the call, with its locks | Index: warning                                |
+| #    | Problem                                                                              | What happens                                                                                          | Remedy                                                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6.21 | `this.db` insert, or update computed with `sql`, in a step that is not transactional | A crash right after the write does it again, and the row is added or the value changed twice (rule 3) | Index: warning, says the risk and the Transaction block. Nothing for a delete, an update that sets a value, or an insert with `onConflict…` |
+| 6.22 | An HTTP call in a transactional step                                                 | The transaction stays open during the call, with its locks                                            | Index: warning                                                                                                                              |
 
 ### Journal and secrets
 
