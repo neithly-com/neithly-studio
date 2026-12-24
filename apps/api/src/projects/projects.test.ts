@@ -12041,7 +12041,11 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       .post(`/projects/${id}/branch-merges?${pair}`)
       .send({ expected: { source: head(id, "dev"), target: head(id, "main") } })
       .expect(200);
-    expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
+    expect(merged.body).toEqual({
+      commit: head(id, "dev"),
+      method: "fast_forward",
+      extensionProblems: [],
+    });
     expect(head(id, "main")).toBe(head(id, "dev"));
   });
 
@@ -12240,7 +12244,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
     const body = answered(await merge(id, "dev", "main"), 200);
 
-    expect(body).toEqual({ commit: devHead, method: "fast_forward" });
+    expect(body).toEqual({ commit: devHead, method: "fast_forward", extensionProblems: [] });
     expect(head(id, "main")).toBe(devHead);
     await vi.waitFor(() =>
       expect(executor.checks).toContainEqual({ projectId: id, branch: "main" }),

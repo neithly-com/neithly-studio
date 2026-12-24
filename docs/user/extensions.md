@@ -39,7 +39,7 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
 2. Pick the branch, the applications and the settings. You can rename its tables and columns here: only the names in the database change, and an update keeps yours.
-3. The tool writes it on a new branch, `ext/<owner>--<name>`. Review and merge it in the editor like any branch.
+3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change.
 
 Before writing, the dialog shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
 
@@ -57,13 +57,30 @@ The code goes to `packages/`. Once merged, its tables and routes wear a tag with
 
 The nodes a module brings are called from the code of a workflow as typed functions, by the name of the module: `BasicAuth.hashPassword({ password })`, with `import { BasicAuth } from "#src/extensions"`. The tool writes that file and `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the tool can tell they mean the same; the others keep working as they are.
 
+## Extensions that need or exclude each other
+
+An extension can say what it needs, what it does not go with, and what it adapts to. The dialog shows the result before anything is written:
+
+| The extension says…       | What happens                                                                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It **needs** another one  | The other is added with it, in a version that suits both. The dialog lists them all (a dependency of a dependency is added too, down to two levels)                  |
+| It needs **a capability** | A capability is a service such as `auth.user@1`. If one extension already gives it on the branch, it is used; if several can, you pick one in the dialog             |
+| It **does not go with** X | Nothing is added while X is on the branch. An author's own incompatibility with an official extension is refused. Otherwise read the reason and tick the box to pass |
+| It **adapts to** X        | Nothing is required: it works better when X is there, and the dialog says so                                                                                         |
+
+- An extension is never replaced by an older version to satisfy another: the dialog says which one stands in the way.
+- Everything is written as one set, all or none: if one of them cannot be added, nothing is.
+- An extension the instance does not have yet is imported first from its dialog, then added again.
+- Removing an extension another one needs is refused. The dialog names those and can remove them together.
+- The tools of an assistant (MCP) never pass an incompatibility an author declared.
+
 ## Change or remove a module
 
-| You want to…                  | How                                                                                                                                                                  |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle              |
-| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, on a branch `ext/<owner>--<name>-routes`. A blank field keeps what the module says |
-| **Remove from** the project   | A branch `ext/<owner>--<name>-removal` takes its package away. Tables stay with their rows, unless you tick the box and type the name                                |
+| You want to…                  | How                                                                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle         |
+| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says             |
+| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name |
 
 - A path another module has is refused.
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.
@@ -72,7 +89,7 @@ The nodes a module brings are called from the code of a workflow as typed functi
 
 ## Update or uninstall an extension
 
-- **Update** installs a newer version from its repository. Applications already made keep their code.
+- **Update** installs a newer version from its repository. Applications already made keep their code. When the new version leaves what another extension of the project expects, the box says which extensions are updated with it before anything is written, and lets you stay on the version you have. When no release of that other extension accepts the new one yet, the update is refused, with the reason, and nothing is written.
 - **Uninstall** is refused while an application uses it, or while a branch of a project still has the module (the message names the project and its branches: remove it there first). The tools it downloaded (Python, uv…) go with it, unless another extension uses them.
 - An application whose extension is not installed is named by its family only, and Dev does not start it. Import the extension again.
 
@@ -87,7 +104,7 @@ pnpm neithly-studio extension check <folder>
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
 notice goes with your code.
 
-`build` writes its plans from `extension.ts`, and the `settings` of `extension.json` with them (the labels you wrote there stay); it removes a plan that `extension.ts` no longer builds. An extension that asks for a permission its manifest does not name, or that names another extension in `dependencies` or `requires` (extensions do not depend on each other in this version), is refused at the import. `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon (`init` writes a grey one to replace), plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.
+`build` writes its plans from `extension.ts`, and the `settings` of `extension.json` with them (the labels you wrote there stay); it removes a plan that `extension.ts` no longer builds. An extension that asks for a permission its manifest does not name, or that uses `dependencies` (say `requires` instead), is refused at the import. An extension says its relations in `extension.json`: `provides` (capabilities it gives), `requires` (an extension, with a version range such as `^1.2.0`, or a capability), `conflicts` (with a reason in English and French) and `integrates` (what it adapts to, never required); each takes up to ten entries. A third-party extension may declare itself incompatible with an official one: the registry reviews it. `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon (`init` writes a grey one to replace), plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.
 
 ## Screens of official extensions
 

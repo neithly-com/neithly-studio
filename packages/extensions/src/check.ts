@@ -1,5 +1,5 @@
 import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
-import { extensionSchema, slugOf } from "./extension";
+import { type Extension, extensionSchema, slugOf } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
@@ -48,6 +48,39 @@ function canonical(value: unknown): unknown {
 }
 
 /** What is wrong with an extension, one line each: none when it passes the first level. */
+/**
+ * What the relations of an extension (ADR 0091) say against themselves: the schema refuses a name
+ * that is not valid, this refuses a manifest that contradicts itself, which no install could satisfy.
+ */
+function relationProblems(extension: Extension): string[] {
+  const problems: string[] = [];
+  const named = (list: readonly object[] | undefined) =>
+    new Set((list ?? []).flatMap((each) => ("extension" in each ? [String(each.extension)] : [])));
+  const needed = named(extension.requires);
+  for (const id of named(extension.conflicts)) {
+    if (needed.has(id)) {
+      problems.push(`extension.json: ${id} is both required and declared incompatible`);
+    }
+  }
+  for (const id of named(extension.integrates)) {
+    if (needed.has(id)) {
+      problems.push(
+        `extension.json: ${id} is required and integrated: integrates is for what is optional`,
+      );
+    }
+    if (named(extension.conflicts).has(id)) {
+      problems.push(`extension.json: ${id} is both integrated and declared incompatible`);
+    }
+  }
+  const given = new Set<string>(extension.provides ?? []);
+  for (const each of extension.requires ?? []) {
+    if ("capability" in each && given.has(each.capability)) {
+      problems.push(`extension.json: it provides ${each.capability} and also requires it`);
+    }
+  }
+  return problems;
+}
+
 export function checkExtension({ manifest, definition, files, images }: CheckInput): string[] {
   if (manifest === undefined) return ["extension.json is missing, or is not JSON"];
   const parsed = extensionSchema.safeParse(manifest);
@@ -91,6 +124,8 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
 
   // Screens and texts (ADR 0090): a file that is wrong is named, with what to write instead.
   problems.push(...screenProblems(files));
+  problems.push(...relationProblems(extension));
+
   if (extension.kind !== "module") return problems;
   if (definition === undefined) {
     return [...problems, "extension.ts: a module builds its plans from it"];

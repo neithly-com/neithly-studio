@@ -7,9 +7,11 @@ import { ExtensionStore } from "@repo/extensions/store";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { GitHub } from "#src/extensions/github";
+import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import type { ApplicationsService } from "#src/projects/applications.service";
+import type { DraftsService } from "#src/projects/branches/drafts.service";
 import { type ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import type { RepositoryService } from "#src/projects/repository/repository.service";
 
@@ -86,6 +88,15 @@ function instance() {
   hashModule(join(dir, "hash"));
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
+  relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
+  relatedModule(join(dir, "rival"), "rival", {
+    conflicts: [
+      {
+        extension: "alice/hello",
+        reason: { en: "Both answer /hello.", fr: "Les deux répondent à /hello." },
+      },
+    ],
+  });
   return new ExtensionStore(dir);
 }
 
@@ -129,6 +140,36 @@ function hashModule(folder: string) {
       ],
     }),
   );
+}
+
+/** A module with one file, and the relations given (ADR 0091). */
+function relatedModule(folder: string, id: string, relations: Record<string, unknown>) {
+  mkdirSync(join(folder, "plans"), { recursive: true });
+  mkdirSync(join(folder, "src"));
+  const file = `src/${id}.ts`;
+  const json = {
+    "extension.json": {
+      manifest: 2,
+      kind: "module",
+      id: `alice/${id}`,
+      name: id,
+      version: "1.0.0",
+      targets: ["nestjs"],
+      ...relations,
+    },
+    ".source.json": {
+      repository: "alice/extensions",
+      folder: id,
+      ref: "v1.0.0",
+      commit: "f".repeat(40),
+      installedAt: "2026-12-20T00:00:00.000Z",
+    },
+    "plans/default.json": { plan: 1, settings: {}, operations: [{ op: "files", paths: [file] }] },
+  };
+  for (const [path, content] of Object.entries(json)) {
+    writeFileSync(join(folder, path), JSON.stringify(content));
+  }
+  writeFileSync(join(folder, file), "export default 1;\n");
 }
 
 /** A module whose only contribution is a hook, at `nestjs.imports@1`. */
@@ -269,6 +310,33 @@ function service(
       return { content: body.content };
     },
   };
+  // The tool commits nothing (ADR 0091): the changes land as drafts of the branch, all or none.
+  const drafts = {
+    shown: async () => ({
+      head: "h",
+      read: async (path: string) =>
+        path in project
+          ? { content: project[path]!, base: "h", baseSha: "s", previous: null }
+          : undefined,
+    }),
+    saveMany: async (
+      _: string,
+      input: {
+        branch: string;
+        drafts: { path: string; content: string | null }[];
+        remove?: string[];
+      },
+    ) => {
+      commits.push({
+        branch: input.branch,
+        changes: [
+          ...input.drafts.map(({ path, content }) => ({ path, content })),
+          ...(input.remove ?? []).map((path) => ({ path, content: null })),
+        ],
+      });
+    },
+  };
+  const marketplace = { entries: async () => [] };
   const applications = {
     read: async () => ({
       applications: [
@@ -288,6 +356,9 @@ function service(
       executor as unknown as ExecutorClient,
       repositories as unknown as RepositoryService,
       github(downloads) as unknown as GitHub,
+      drafts as unknown as DraftsService,
+      marketplace as unknown as MarketplaceService,
+      { TOOL_VERSION: "2026.12.24" },
     ),
   };
 }
@@ -365,15 +436,17 @@ describe("adding a module to a project", () => {
     expect(preview.plan).toBe("loud=false");
   });
 
-  it("commits it on a branch of its own, named after it and free", async () => {
+  it("writes it as drafts of the branch given, and commits nothing", async () => {
     const { extensions, commits, branches } = service();
     const added = await extensions.add("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: {},
     });
-    expect(branches).toEqual([{ name: "ext/alice--hello-2", from: "main" }]);
-    expect(added).toEqual({ branch: "ext/alice--hello-2", commit: "c2" });
+    expect(branches).toEqual([]);
+    expect(added).toMatchObject({ branch: "main", extensions: ["alice--hello"] });
+    expect(added.files).toContain(LOCK_FILE);
+    expect(commits[0]!.branch).toBe("main");
     const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!;
     expect(readLock(lock.content!).extensions["alice--hello"]).toMatchObject({
       id: "alice/hello",
@@ -490,9 +563,6 @@ describe("updating a module of a project", () => {
       (change) => change.path === "packages/alice--hello/src/hello.route.ts",
     );
     expect(route?.content).toBe("export default 1;\n");
-    expect(commits[0]).toMatchObject({
-      message: "feat: update the extension alice/hello to 1.0.0",
-    });
     // The release is read once for both.
     expect(downloads).toEqual([`alice/extensions@${"b".repeat(40)}`]);
   });
@@ -568,6 +638,7 @@ describe("removing a module from a project", () => {
     const preview = await extensions.previewRemoval("p", "alice--hello", {
       branch: "main",
       deleteTables: false,
+      withDependants: false,
     });
     expect(preview.problems).toEqual([]);
     expect(preview.files).toContainEqual({
@@ -579,14 +650,12 @@ describe("removing a module from a project", () => {
     const removed = await extensions.remove("p", "alice--hello", {
       branch: "main",
       deleteTables: false,
+      withDependants: false,
     });
-    expect(branches).toEqual([{ name: "ext/alice--hello-removal", from: "main" }]);
-    expect(removed.branch).toBe("ext/alice--hello-removal");
+    expect(branches).toEqual([]);
+    expect(removed).toMatchObject({ branch: "main", extensions: ["alice--hello"] });
     const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!;
     expect(readLock(lock.content!).extensions).toEqual({});
-    expect(commits[0]).toMatchObject({
-      message: "feat: remove the extension alice--hello, keeping its tables",
-    });
   });
 
   it("warns, before a removal, of the steps that still call its nodes (#1226)", async () => {
@@ -613,7 +682,7 @@ export class AWorkflow {
       if (change.content === null) delete project[change.path];
       else project[change.path] = change.content;
     }
-    const body = { branch: "main", deleteTables: false };
+    const body = { branch: "main", deleteTables: false, withDependants: false };
     const before = await service(project).extensions.previewRemoval("p", "alice--hash", body);
     expect(before.warnings).toEqual([]);
 
@@ -631,11 +700,16 @@ export class AWorkflow {
       extensions.remove("p", "alice--hello", {
         branch: "main",
         deleteTables: true,
+        withDependants: false,
         confirm: "Alice--hello",
       }),
     ).rejects.toMatchObject({ response: { problem: "extension_not_removed" } });
     await expect(
-      service().extensions.remove("p", "alice--hello", { branch: "main", deleteTables: false }),
+      service().extensions.remove("p", "alice--hello", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
     ).rejects.toMatchObject({
       response: { problems: ["The branch has no extension alice--hello"] },
     });
@@ -643,16 +717,15 @@ export class AWorkflow {
     await extensions.remove("p", "alice--hello", {
       branch: "main",
       deleteTables: true,
+      withDependants: false,
       confirm: "alice--hello",
     });
-    expect(commits[0]).toMatchObject({
-      message: "feat: remove the extension alice--hello and its tables",
-    });
+    expect(commits[0]!.changes.some((change) => change.path === LOCK_FILE)).toBe(true);
   });
 });
 
 describe("overriding the routes of a module", () => {
-  it("commits the overrides on a branch of its own, and lists them", async () => {
+  it("writes the overrides as drafts of the branch, and lists them", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const project = { ...PROJECT };
@@ -664,7 +737,7 @@ describe("overriding the routes of a module", () => {
       branch: "main",
       overrides: { "GET /hello": { path: "/hi", access: "user" } },
     });
-    expect(done.branch).toBe("ext/alice--hello-routes");
+    expect(done).toMatchObject({ branch: "main", extensions: ["alice--hello"] });
     expect(routes.commits[0]!.changes.map((change) => change.path).sort()).toEqual([
       "apps/api/src/extensions.ts",
       LOCK_FILE,
@@ -695,5 +768,76 @@ describe("the runtime a project receives", () => {
       dependencies: { zod: "catalog:" },
     });
     expect(manifest.devDependencies).not.toHaveProperty("vitest");
+  });
+});
+
+describe("extensions that need or exclude each other (ADR 0091)", () => {
+  const body = { branch: "main", apps: ["api"], settings: {} };
+
+  it("shows what a module brings with it, and writes them all as one set of drafts", async () => {
+    const { extensions, commits } = service();
+    const preview = await extensions.preview("p", "alice--needy", body);
+    expect(preview.problems).toEqual([]);
+    expect(preview.set.map(({ key, action, reason }) => [key, action, reason])).toEqual([
+      ["alice--hello", "add", "dependency"],
+      ["alice--needy", "add", "chosen"],
+    ]);
+    expect(commits).toEqual([]);
+
+    const added = await extensions.add("p", "alice--needy", body);
+    expect(added.extensions).toEqual(["alice--hello", "alice--needy"]);
+    const lock = readLock(
+      commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!,
+    );
+    expect(Object.keys(lock.extensions).toSorted()).toEqual(["alice--hello", "alice--needy"]);
+    expect(lock.extensions["alice--hello"]).toMatchObject({ reason: "dependency" });
+    expect(commits[0]!.changes.map((change) => change.path)).toContain(
+      "packages/alice--needy/src/needy.ts",
+    );
+    expect(commits[0]!.changes.map((change) => change.path)).toContain(
+      "packages/alice--hello/src/hello.route.ts",
+    );
+  });
+
+  it("refuses a module that a declared incompatibility excludes, before writing anything", async () => {
+    const first = service();
+    await first.extensions.add("p", "alice--hello", body);
+    const written = Object.fromEntries(
+      first.commits[0]!.changes.map(({ path, content }) => [path, content!]),
+    );
+    const { extensions, commits } = service({ ...PROJECT, ...written });
+    const preview = await extensions.preview("p", "alice--rival", body);
+    expect(preview.problems.length).toBeGreaterThan(0);
+    await expect(extensions.add("p", "alice--rival", body)).rejects.toMatchObject({
+      response: { problem: "extension_not_added" },
+    });
+    expect(commits).toEqual([]);
+  });
+
+  it("refuses to remove a module another needs, and removes both when asked", async () => {
+    const first = service();
+    await first.extensions.add("p", "alice--needy", body);
+    const written = Object.fromEntries(
+      first.commits[0]!.changes.map(({ path, content }) => [path, content!]),
+    );
+    const { extensions, commits } = service({ ...PROJECT, ...written });
+    const alone = { branch: "main", deleteTables: false, withDependants: false };
+    const preview = await extensions.previewRemoval("p", "alice--hello", alone);
+    expect(preview.neededBy).toEqual([{ key: "alice--needy", name: "needy" }]);
+    expect(preview.problems.length).toBeGreaterThan(0);
+    await expect(extensions.remove("p", "alice--hello", alone)).rejects.toMatchObject({
+      response: { problem: "extension_not_removed" },
+    });
+    expect(commits).toEqual([]);
+
+    const removed = await extensions.remove("p", "alice--hello", {
+      ...alone,
+      withDependants: true,
+    });
+    expect(removed.extensions.toSorted()).toEqual(["alice--hello", "alice--needy"]);
+    const lock = readLock(
+      commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!,
+    );
+    expect(lock.extensions).toEqual({});
   });
 });

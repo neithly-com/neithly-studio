@@ -1,4 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { LOCK_FILE } from "@repo/extensions/apply";
+import { lockProblems } from "@repo/extensions/dependencies";
+import { readLock } from "@repo/extensions/lock";
 import {
   hasConflictMarks,
   type mergeMergeRequestSchema,
@@ -205,7 +208,27 @@ export class BranchMergesService {
       this.executor.startChecks(projectId, target),
     );
     this.dev.inBackground(projectId, () => this.dev.redeploy(projectId, { branch: target }));
-    return { commit: merged.commit, method: merged.method };
+    return {
+      commit: merged.commit,
+      method: merged.method,
+      extensionProblems: await this.extensionProblems(projectId, target),
+    };
+  }
+
+  /**
+   * What the extensions of `branch` say against each other (ADR 0091). Read after the merge, which
+   * git did on the lock file as on any text: two branches each right alone may leave an extension
+   * needing what the other removed. Nothing is known of a branch with no lock file.
+   */
+  private async extensionProblems(projectId: string, branch: string) {
+    try {
+      const { content } = await this.executor.file(projectId, branch, LOCK_FILE);
+      return lockProblems(readLock(content ?? undefined));
+    } catch (error) {
+      if (error instanceof ExecutorError && error.problem === "not_found") return [];
+      this.logger.warn(`Extensions of ${projectId} on ${branch} not checked: ${String(error)}`);
+      return [];
+    }
   }
 
   private async refetchAfter(projectId: string, error: unknown) {

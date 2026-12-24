@@ -191,14 +191,15 @@ describe("a manifest 2", () => {
     );
   });
 
-  it("refuses a dependency on another extension, which this version has not (E8)", () => {
-    for (const key of ["dependencies", "requires"]) {
-      const read = extensionSchema.safeParse({ ...v2, [key]: { "neithly-com/basic-auth": "^1" } });
-      expect(read.success).toBe(false);
-      expect(issuesOf(read.error!)).toMatch(
-        new RegExp(`^${key}: Extensions cannot depend on each other`),
-      );
-    }
+  it("refuses the key `dependencies`, which no version of the tool read (E8)", () => {
+    const read = extensionSchema.safeParse({
+      ...v2,
+      dependencies: { "neithly-com/basic-auth": "^1" },
+    });
+    expect(read.success).toBe(false);
+    expect(issuesOf(read.error!)).toMatch(
+      /^dependencies: Say what the extension needs with `requires`/,
+    );
   });
 
   it("refuses an id without its owner, a version that is not SemVer, and files out of its folder", () => {

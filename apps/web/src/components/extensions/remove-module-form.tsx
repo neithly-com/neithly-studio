@@ -38,12 +38,18 @@ export function RemoveModuleForm({
   const typed = useId();
   const [deleteTables, setDeleteTables] = useState(false);
   const [confirm, setConfirm] = useState("");
+  // The extensions that need it go with it when the person says so (ADR 0091).
+  const [withDependants, setWithDependants] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const preview = useQuery({
-    queryKey: ["extension-removal", project.id, extension.id, branch, deleteTables],
+    queryKey: ["extension-removal", project.id, extension.id, branch, deleteTables, withDependants],
     queryFn: () =>
-      previewProjectExtensionRemoval(project.id, extension.id, { branch, deleteTables }),
+      previewProjectExtensionRemoval(project.id, extension.id, {
+        branch,
+        deleteTables,
+        withDependants,
+      }),
     retry: false,
   });
   const shown = preview.data;
@@ -61,6 +67,7 @@ export function RemoveModuleForm({
         await removeProjectExtension(project.id, extension.id, {
           branch,
           deleteTables,
+          withDependants,
           ...(deleteTables ? { confirm } : {}),
         }),
       );
@@ -122,6 +129,25 @@ export function RemoveModuleForm({
           </>
         )}
       </Consequences>
+      {shown !== undefined && shown.neededBy.length > 0 && (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <p>
+            <span className="text-muted-foreground">{t("remove.neededBy")} </span>
+            {shown.neededBy.map((each) => each.name).join(", ")}
+          </p>
+          <p className="text-xs text-muted-foreground">{t("remove.neededByHint")}</p>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={withDependants}
+              disabled={busy}
+              onChange={(event) => setWithDependants(event.target.checked)}
+            />
+            {t("remove.withDependants", {
+              names: shown.neededBy.map((each) => each.name).join(", "),
+            })}
+          </label>
+        </div>
+      )}
       {(shown?.tables.length ?? 0) > 0 && (
         <label className="flex items-center gap-2 text-sm">
           <Checkbox

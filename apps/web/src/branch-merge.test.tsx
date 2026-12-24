@@ -134,7 +134,7 @@ const worker = mockApi(
   }),
   http.post("*/projects/:projectId/branch-merges", async ({ request }) => {
     sent.push({ query: new URL(request.url).searchParams, body: await request.json() });
-    return HttpResponse.json({ commit: HEAD, method: "fast_forward" });
+    return HttpResponse.json({ commit: HEAD, method: "fast_forward", extensionProblems: [] });
   }),
 );
 
