@@ -27,7 +27,7 @@ import { RemoveModuleForm } from "#src/components/extensions/remove-module-form"
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
-import { Spinner } from "#src/components/ui/busy";
+import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -482,6 +482,7 @@ function Choices({
       </div>
 
       {failure !== undefined && <FormError message={failure} />}
+      {busy && <BusyBar />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {installed && (
           <div className="mr-auto flex items-center gap-1">
