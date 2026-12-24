@@ -200,6 +200,17 @@ describe("the marketplace", () => {
     expect(item!.maintenance).toBeNull();
   });
 
+  it("does not call incompatible a listing whose versions are all revoked", async () => {
+    const { get, state } = registry();
+    state.index = {
+      index: 1,
+      extensions: [{ ...basicAuth, versions: [version("1.2.0", { revoked: true })] }],
+    };
+    const [item] = (await marketplace(get).list()).extensions;
+    expect(item!.offered).toBeNull();
+    expect(item!.signals.incompatible).toBe(false);
+  });
+
   it("says the version installed from the folder it lists, not from another", async () => {
     const { get } = registry();
     const here = store({

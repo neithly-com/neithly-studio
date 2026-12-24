@@ -199,7 +199,7 @@ export const marketplaceVersionSchema = z.object({
 export const MARKETPLACE_BADGES = ["official", "verified"] as const;
 
 /**
- * What says that an extension is no longer looked after (ADR 0091, #1605): its author in
+ * What says that an extension is no longer looked after (ADR 0093, #1605): its author in
  * `extension.json` or the registry in its entry, the registry winning. Never worked out by the tool.
  */
 export const maintenanceSchema = z.object({

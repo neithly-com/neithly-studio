@@ -17,7 +17,7 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { extensionLink } from "#src/lib/links";
 
 /**
- * The chips of an extension that is not maintained, for the row of chips of a card (ADR 0091):
+ * The chips of an extension that is not maintained, for the row of chips of a card (ADR 0093):
  * what its author or the registry said, in amber, with the one to use instead; else, apart and
  * neutral, what the tool sees by itself, which is a hint and never a declaration.
  */

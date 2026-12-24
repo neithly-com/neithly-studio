@@ -107,19 +107,13 @@ export function AddModuleDialog({
         <Dialog.Title className="text-base font-semibold">
           {pane === undefined
             ? t("add.title", { name: extension.name, project: project.name })
-            : t(`${pane.kind}.title`, {
-                name: extension.name,
-                project: project.name,
-              })}
+            : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
         </Dialog.Title>
       )}
       {added ? (
         <>
           <p role="status" className="text-sm">
-            {t(`${added.done}.done`, {
-              name: extension.name,
-              branch: added.branch,
-            })}
+            {t(`${added.done}.done`, { name: extension.name, branch: added.branch })}
           </p>
           <DialogActions>
             <Dialog.Close render={<Button variant="ghost" />}>
@@ -197,11 +191,7 @@ type FormProps = {
 
 type Pane =
   | { kind: "remove"; branch: string }
-  | {
-      kind: "routes";
-      branch: string;
-      installed: ProjectExtensionsExtensionsItem;
-    };
+  | { kind: "routes"; branch: string; installed: ProjectExtensionsExtensionsItem };
 
 /**
  * The form, once the applications of the project and the modules of its default branch are read:
@@ -282,10 +272,7 @@ function AddForm(props: FormProps) {
         read={read.data}
         installed={installed}
         initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
-        initialSettings={{
-          ...defaultsOf(props.extension),
-          ...installed?.settings,
-        }}
+        initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
       />
     </>
   );
@@ -387,9 +374,7 @@ function Choices({
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
             <MultiCombobox
-              aria-label={t("add.apps", {
-                targets: extension.targets.join(", "),
-              })}
+              aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
               placeholder={t("add.pickApps")}
               disabled={busy}
               options={read.applications.map((application) => {
@@ -465,9 +450,7 @@ function Choices({
               role={preview.isError ? "alert" : undefined}
             >
               {preview.isError
-                ? t("add.previewFailed", {
-                    reason: errorMessage(preview.error as Error),
-                  })
+                ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
                 : t("add.previewing")}
             </p>
           ) : (

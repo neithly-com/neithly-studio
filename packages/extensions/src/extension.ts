@@ -209,7 +209,6 @@ const relations = {
   integrates: z.array(integration).max(10).optional(),
 };
 
-/** What every manifest 2 has, whatever its kind (ADR 0051). */
 /** The block an author or the registry writes: the registry repeats this shape in its entries. */
 const maintenanceBlock = z
   .object({
@@ -228,6 +227,7 @@ const maintenanceBlock = z
   })
   .strict();
 
+/** What every manifest 2 has, whatever its kind (ADR 0051). */
 const common = {
   manifest: z.literal(2),
   id: z.string().regex(QUALIFIED_ID).max(81),
@@ -271,7 +271,7 @@ const common = {
     })
     .optional(),
   /**
-   * Says that the author no longer looks after it, and what to use instead (ADR 0091). Read by
+   * Says that the author no longer looks after it, and what to use instead (ADR 0093). Read by
    * the registry from the manifest of a release; the tool never guesses it.
    */
   maintenance: maintenanceBlock.optional(),

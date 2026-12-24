@@ -138,7 +138,12 @@ export class MarketplaceService {
       badges: listed.badges.filter((badge) => badge === "official" || badge === "verified"),
       offered: offered?.version ?? null,
       replacement: this.replacementOf(listed, all),
-      signals: { ...listed.signals, incompatible: offered === undefined },
+      // Only the engine check says "incompatible": a listing whose versions are all revoked
+      // has a different problem, shown elsewhere.
+      signals: {
+        ...listed.signals,
+        incompatible: listed.versions.some((version) => !version.revoked) && offered === undefined,
+      },
       installed: fromHere ? installed.extension.version : null,
     };
   }

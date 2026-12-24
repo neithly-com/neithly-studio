@@ -80,9 +80,7 @@ export function ExtensionPage({
   const search = { ...asked, project: asked.project ?? place.project?.slug };
   const extensions = useListExtensions();
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const projects = useListProjects({
-    query: { enabled: search.project !== undefined },
-  });
+  const projects = useListProjects({ query: { enabled: search.project !== undefined } });
   const project =
     search.project === undefined
       ? undefined
@@ -203,10 +201,7 @@ function Loaded({
                 extension={extension}
                 onRemoved={() =>
                   void navigate({
-                    ...extensionsLink({
-                      project: search.project,
-                      view: "installed",
-                    }),
+                    ...extensionsLink({ project: search.project, view: "installed" }),
                   })
                 }
               />
@@ -322,12 +317,7 @@ function Docs({
   const docs = useReadMarketplaceDocs(
     listed?.key ?? "",
     { version: shown?.version ?? "", language: i18n.language.slice(0, 2) },
-    {
-      query: {
-        enabled: listed !== undefined && shown !== undefined,
-        retry: false,
-      },
-    },
+    { query: { enabled: listed !== undefined && shown !== undefined, retry: false } },
   );
   if (listed === undefined || shown === undefined) {
     return (

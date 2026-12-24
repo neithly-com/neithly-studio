@@ -174,10 +174,7 @@ function Shelves({
             <MarketplaceCard
               key={item.key}
               item={item}
-              link={extensionLink(item.key, {
-                project: project?.slug,
-                view: "discover",
-              })}
+              link={extensionLink(item.key, { project: project?.slug, view: "discover" })}
             />
           ))}
         </ul>
