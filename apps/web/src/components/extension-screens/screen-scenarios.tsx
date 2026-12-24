@@ -70,26 +70,30 @@ export function ScenariosView({
   const { t } = useTranslation("screens");
   const { document, replace, failed } = useExtensionDocument(where, source.document);
   const found = readAt(document.data?.value, source.path);
-  const scenarios = (Array.isArray(found) ? found : []).filter(isScenario);
+  // Written back as found: an entry this form does not know (edited by hand, newer) is kept.
+  const raw: unknown[] = Array.isArray(found) ? found : [];
+  const scenarios = raw.filter(isScenario);
+  const loaded = document.data !== undefined;
   const [name, setName] = useState("");
   const [table, setTable] = useState("");
   const [verdicts, setVerdicts] = useState<Verdicts>({});
   const [lines, setLines] = useState<Record<string, string[]>>({});
   const [replaying, setReplaying] = useState(false);
   const tables = result && !result.tooLong ? result.rows.map((row) => row.table) : [];
-  const chosen = table || tables[0] || "";
+  // A table of an older result may be gone from the new one.
+  const chosen = tables.includes(table) ? table : (tables[0] ?? "");
 
   async function add() {
     const row = result?.rows.find((one) => one.table === chosen);
-    if (!row || name.trim() === "") return;
+    if (!loaded || !row || name.trim() === "") return;
     const scenario: Scenario = {
-      id: `s${Date.now().toString(36)}`,
+      id: `s${crypto.randomUUID().slice(0, 8)}`,
       name: name.trim(),
       ...who,
       expect: { table: row.table, ...row.actions },
     };
     // Written at the end: the order of a list is the order it was made in.
-    await replace(writeAt(document.data?.value ?? {}, source.path, [...scenarios, scenario]));
+    await replace(writeAt(document.data?.value ?? {}, source.path, [...raw, scenario]));
     setName("");
   }
 
@@ -177,7 +181,7 @@ export function ScenariosView({
                 ))}
               </Select>
             </label>
-            <Button disabled={name.trim() === ""} onClick={() => void add()}>
+            <Button disabled={!loaded || name.trim() === ""} onClick={() => void add()}>
               <Plus aria-hidden className="size-3.5" />
               {t("scenarios.add")}
             </Button>

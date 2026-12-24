@@ -884,7 +884,12 @@ describe("the screens of extensions", () => {
     });
     document = JSON.stringify({
       roles: [{ id: "manager", name: "Manager" }],
-      scenarios: [kept("s1", "Read orders", "no"), kept("s2", "Export orders", "yes")],
+      scenarios: [
+        kept("s1", "Read orders", "no"),
+        kept("s2", "Export orders", "yes"),
+        // Not a scenario this form knows: it must survive an Add.
+        { id: "s3", note: "by hand" },
+      ],
     });
     const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
@@ -901,17 +906,20 @@ describe("the screens of extensions", () => {
     await screen.getByRole("button", { name: "Ajouter" }).click();
     await expect.poll(() => written.length).toBe(1);
     const saved = JSON.parse(written[0]!.content).scenarios;
-    expect(saved.map((one: { name: string }) => one.name)).toEqual([
+    expect(saved.map((one: { name?: string }) => one.name)).toEqual([
       "Read orders",
       "Export orders",
+      undefined,
       "Orders again",
     ]);
-    expect(saved[2]).toMatchObject({
+    expect(saved[2]).toEqual({ id: "s3", note: "by hand" });
+    expect(JSON.parse(written[0]!.content).roles).toEqual([{ id: "manager", name: "Manager" }]);
+    expect(saved[3]).toMatchObject({
       role: "manager",
       profiles: [],
       expect: { table: "orders", read: "yes", create: "no", update: "yes", delete: "depends" },
     });
-    expect(JSON.stringify(saved[2])).not.toContain('name":"Alex');
+    expect(JSON.stringify(saved[3])).not.toContain('name":"Alex');
   });
 
   it("picks a person among the rows of a table, searched by name, and simulates for them", async () => {
