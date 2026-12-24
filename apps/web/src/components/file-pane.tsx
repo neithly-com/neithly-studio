@@ -136,6 +136,7 @@ import {
   WorkflowSettings,
 } from "#src/components/organigram/workflow-settings";
 import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
+import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
@@ -1004,6 +1005,7 @@ export function FilePane({
         severity: problem.severity,
         said: saidText(problem),
         parts: partsOf(problem),
+        risk: riskOf(problem),
         where: part && partName(part),
         line: problem.at?.line,
         ...(action

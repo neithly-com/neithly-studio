@@ -9,6 +9,7 @@ import type { ElementIndex, Project } from "#src/api/generated/api.schemas";
 import { BreakingActions, BreakingText, useBreaking } from "#src/components/breaking-version";
 import { KIND_WORDS, TriggerChip } from "#src/components/element-heading";
 import { QueryState } from "#src/components/load-state";
+import { RunsAtRisk, riskOf } from "#src/components/problems/runs-at-risk";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { useEnvironmentReadings } from "#src/components/runs-left";
 import { Button } from "#src/components/ui/button";
@@ -88,12 +89,15 @@ export function ElementIndexPanel({
  */
 function Said({
   problem,
+  project,
   children,
 }: {
   problem: ElementIndex["problems"][number];
+  project: Project;
   children: ReactNode;
 }) {
   const parts = partsOf(problem);
+  const risk = riskOf(problem);
   if (!parts) {
     return (
       <span>
@@ -105,6 +109,9 @@ function Said({
     <>
       <span className="font-medium">{parts.title}</span>
       <span>{parts.body}</span>
+      {risk && (
+        <RunsAtRisk projectId={project.id} environments={project.environments} risk={risk} />
+      )}
       {parts.hint && <span className="text-xs text-muted-foreground">{parts.hint}</span>}
       <span className="text-xs text-muted-foreground">
         {parts.detail} {children}
@@ -214,7 +221,7 @@ function IndexBody({
                       }
                     />
                   ) : (
-                    <Said problem={problem}>
+                    <Said problem={problem} project={project}>
                       <Link {...link(problem.path)} className={cn("font-mono text-xs", textLink)}>
                         {fileOf(problem.path)}
                         {problem.at ? `:${problem.at.line}` : ""}

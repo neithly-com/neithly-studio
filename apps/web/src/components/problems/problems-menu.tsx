@@ -15,6 +15,7 @@ import {
   type OpenProblems,
   problemKey,
 } from "#src/components/problems/listed";
+import { RunsAtRisk, riskOf } from "#src/components/problems/runs-at-risk";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -32,6 +33,7 @@ const listed = (problem: Problem): ListedProblem => ({
   severity: problem.severity,
   said: saidText(problem),
   parts: partsOf(problem),
+  risk: riskOf(problem),
   line: problem.at?.line,
   ...(problem.protect ? { action: { label: "protect", disabled: false } } : {}),
   ...fixOf(problem),
@@ -66,6 +68,8 @@ const elementOf = (elements: ElementIndex["elements"] | undefined, path: string)
  */
 function ProblemRow({
   problem,
+  projectId,
+  environments,
   readOnly,
   text,
   extra,
@@ -73,6 +77,8 @@ function ProblemRow({
   onRun,
 }: {
   problem: ListedProblem;
+  projectId: string;
+  environments: Project["environments"];
   readOnly: boolean;
   /** Its text, when it says more than a sentence. */
   text?: ReactNode;
@@ -101,6 +107,13 @@ function ProblemRow({
               <>
                 <span className="font-medium">{problem.parts.title}</span>
                 <span>{problem.parts.body}</span>
+                {problem.risk && (
+                  <RunsAtRisk
+                    projectId={projectId}
+                    environments={environments}
+                    risk={problem.risk}
+                  />
+                )}
               </>
             ) : (
               <span>{problem.said}</span>
@@ -165,6 +178,8 @@ function BreakingRow({
   return (
     <ProblemRow
       problem={problem}
+      projectId={projectId}
+      environments={environments}
       readOnly={readOnly}
       text={<BreakingText breaking={breaking} />}
       extra={<BreakingActions breaking={breaking} />}
@@ -433,6 +448,8 @@ export function ProblemsMenu({
                     <ProblemRow
                       key={problem.key}
                       problem={problem}
+                      projectId={projectId}
+                      environments={environments}
                       readOnly={open?.locked ?? false}
                       onGo={() => act(file, problem, false)}
                       onRun={() => act(file, problem, true)}

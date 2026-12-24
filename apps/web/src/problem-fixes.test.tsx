@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { setPreferences } from "#src/lib/preferences";
-import { linkedRepository, project } from "#src/test-fixtures";
+import { health, linkedRepository, project, workflows } from "#src/test-fixtures";
 import { mockApi, openProblems, renderApp } from "#src/testing";
 
 // The messages of the list of problems said in parts, and the two fixes it offers beside them: a
@@ -92,8 +92,14 @@ const files: Record<string, string> = {
 /** What the editor saved as drafts, by path. */
 let saved: Map<string, string>;
 let text: string;
+/** The unfinished runs of book on its version 1, by environment; an environment that is down says nothing. */
+let unfinished: Record<string, number | "down">;
+/** The environments that answered the check of their health. */
+let checked: number;
 
 beforeEach(() => {
+  checked = 0;
+  unfinished = Object.fromEntries(project.environments.map(({ id }) => [id, "down"]));
   saved = new Map();
   text = "";
   setPreferences({ editorView: "code" });
@@ -158,6 +164,33 @@ mockApi(
         },
       ],
       elements: ELEMENTS,
+    }),
+  ),
+  http.get("*/projects/:projectId/environments/:environmentId/health", ({ params }) => {
+    checked += 1;
+    return unfinished[params.environmentId as string] === "down"
+      ? HttpResponse.json({ statusCode: 503, message: "Down" }, { status: 503 })
+      : HttpResponse.json({ ...health, environment: { ...health.environment, revision: 14 } });
+  }),
+  http.get("*/projects/:projectId/environments/:environmentId/workflows", ({ params }) =>
+    HttpResponse.json({
+      workflows: [
+        {
+          ...workflows.workflows[0]!,
+          slug: "book",
+          currentVersion: 2,
+          versions: [
+            {
+              version: 1,
+              status: "draining",
+              trigger: "event",
+              createdAt: null,
+              unfinished: unfinished[params.environmentId as string],
+            },
+            { version: 2, status: "active", trigger: "event", createdAt: null, unfinished: 0 },
+          ],
+        },
+      ],
     }),
   ),
   http.get("*/projects/:projectId/repository/tree", () =>
@@ -239,5 +272,47 @@ describe("the other messages said in parts", () => {
       .toBeVisible();
     // Only the two mendable ones have a button.
     expect(list.getByRole("button", { name: /^Mettre / }).elements()).toHaveLength(2);
+  });
+});
+
+describe("the runs a missing column puts at risk", () => {
+  const COLUMN =
+    "La version 1 l'utilise encore, et ses exécutions pas finies seraient bloquées à cette étape.";
+
+  it("counts them once the environments said it", async () => {
+    const [local, production] = project.environments;
+    unfinished = { [local!.id]: 3, [production!.id]: 0 };
+    const screen = await open(FLOW);
+    const list = await openProblems(screen);
+    await expect.element(list.getByText(COLUMN)).toBeVisible();
+    await expect
+      .element(list.getByText(/^En cours sur cette version : 3 exécutions commencées avant/))
+      .toBeVisible();
+  });
+
+  it("says none only when every environment said it", async () => {
+    const [local, production] = project.environments;
+    unfinished = { [local!.id]: 0, [production!.id]: 0 };
+    const screen = await open(FLOW);
+    const list = await openProblems(screen);
+    await expect
+      .element(
+        list.getByText(
+          "Aucune exécution n'est en cours sur la version 1 : vous pouvez la retirer.",
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it("says no number, and not « none », while an environment does not answer", async () => {
+    const [local, production] = project.environments;
+    unfinished = { [local!.id]: 0, [production!.id]: "down" };
+    const screen = await open(FLOW);
+    const list = await openProblems(screen);
+    await expect.element(list.getByText(COLUMN)).toBeVisible();
+    // Both environments have answered, one of them that it is down.
+    await expect.poll(() => checked, SOON).toBeGreaterThanOrEqual(2);
+    await expect.element(list.getByText(/Aucune exécution n'est en cours/)).not.toBeInTheDocument();
+    await expect.element(list.getByText(/^En cours sur cette version/)).not.toBeInTheDocument();
   });
 });
