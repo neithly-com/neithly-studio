@@ -37,6 +37,7 @@
     "@lezer/highlight": "catalog:",
     "@repo/element-index": "workspace:*",
     "@repo/environment-reader": "workspace:*",
+    "@repo/extensions": "workspace:*",
     "@repo/schemas": "workspace:*",
     "@simplewebauthn/browser": "catalog:",
     "@t3-oss/env-core": "catalog:",
