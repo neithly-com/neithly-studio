@@ -77,6 +77,17 @@ describe("writing a document of an extension", () => {
     });
   });
 
+  it("says the draft the screen read, not the one there now (#1713)", async () => {
+    const { subject, save } = service({
+      draft: { base: HEAD, baseSha: SHA, updatedAt: "2026-12-24T06:00:00.000Z" },
+    });
+    await subject.write("p", { ...body, previous: "2026-12-24T05:00:00.000Z" });
+    await subject.write("p", { ...body, previous: null });
+    expect(
+      save.mock.calls.map((call) => (call[1] as { previous?: string | null }).previous),
+    ).toEqual(["2026-12-24T05:00:00.000Z", null]);
+  });
+
   it("starts from the file of the branch when no draft holds it", async () => {
     const { subject, save } = service({ file: { commit: HEAD, sha: SHA } });
     await subject.write("p", body);

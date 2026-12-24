@@ -54,7 +54,7 @@ export class ExtensionDocumentsService {
     }
     const path = `packages/${body.extension}/data/${body.file}`;
     const content = `${JSON.stringify(body.value, null, 2)}\n`;
-    return this.writeFile(projectId, body.branch, path, content, account);
+    return this.writeFile(projectId, body.branch, path, content, account, body.previous);
   }
 
   /** The paths of the files of the branch at its head. */
@@ -69,19 +69,27 @@ export class ExtensionDocumentsService {
     path: string,
     content: string,
     account?: string,
+    read?: string | null,
   ) {
     // What the document is now, as the editor shows it: its draft, else the file of the branch.
     const current = await this.drafts.get(projectId, branch, path).then(
-      (draft) => ({ base: draft.base, baseSha: draft.baseSha, previous: draft.updatedAt }),
+      (draft) => ({
+        base: draft.base,
+        baseSha: draft.baseSha,
+        // Read before this draft was saved: the save refuses it. A draft that deletes the file
+        // shows none to read.
+        previous:
+          read === undefined || (read === null && draft.content === null) ? draft.updatedAt : read,
+      }),
       async (error) => {
         if (!isNotFound(error)) throw error;
         const file = await this.repositories.file(projectId, branch, path).catch((failed) => {
           if (!isNotFound(failed)) throw failed;
           return undefined;
         });
-        if (file) return { base: file.commit, baseSha: file.sha, previous: null };
+        if (file) return { base: file.commit, baseSha: file.sha, previous: read ?? null };
         const { head } = await this.drafts.list(projectId, branch);
-        return { base: head, baseSha: null, previous: null };
+        return { base: head, baseSha: null, previous: read ?? null };
       },
     );
     const saved = await this.drafts.save(
