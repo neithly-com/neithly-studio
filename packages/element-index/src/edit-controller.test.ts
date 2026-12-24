@@ -955,5 +955,51 @@ describe("what names a table with secret columns in a route", () => {
     const body =
       "const rows = await this.db.select({ id: clientsTable.id }).from(clientsTable);\nreturn rows;";
     expect(uses(PATH, wrap(body), elements)).toEqual([]);
+describe("the totals and the upsert of a route, written as a workflow's are", () => {
+  it("counts the rows of a table and answers with the count", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "last",
+      block: { does: "count", table: "clientsTable", columns: PLAIN },
+    }) as string;
+    expect(written).toContain(
+      "const [row] = await this.db.select({ count: count() }).from(clientsTable);",
+    );
+    expect(written).toContain("return row;");
+    expect(written).toContain('import { count } from "drizzle-orm"');
+  });
+
+  it("adds up a column, and refuses a secret one", () => {
+    const sum = (column: string) =>
+      editWorkflow(PATH, CONTROLLER, {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "last",
+        block: { does: "sum", table: "clientsTable", column, columns: COLS },
+      });
+    const done = sum("name");
+    expect("changes" in done && applyChanges(CONTROLLER, done.changes)).toContain(
+      "sum(clientsTable.name).mapWith(Number)",
+    );
+    expect(sum("passwordHash")).toHaveProperty("refused");
+  });
+
+  it("writes only the accepted fields in an upsert, which needs the body", () => {
+    const text = CONTROLLER.replace(
+      "@Get()\n  async list() {",
+      "@Post()\n  async create(@Body() body: Record<string, unknown>) {",
+    ).replace("{ Controller, Get }", "{ Body, Controller, Get, Post }");
+    const result = editWorkflow(PATH, text, {
+      kind: "route-block-add",
+      route: "POST /clients",
+      place: "first",
+      block: { does: "upsert", table: "clientsTable", columns: COLS },
+    });
+    const code = "changes" in result ? applyChanges(text, result.changes) : result.refused;
+    expect(code).toContain(
+      "onConflictDoUpdate({ target: clientsTable.id, set: { name: body.name, email: body.email } })",
+    );
+    expect(code).not.toContain("passwordHash");
   });
 });

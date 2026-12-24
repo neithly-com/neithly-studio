@@ -18,8 +18,10 @@ import { children } from "./syntax";
  */
 export type RouteBlock =
   | {
-      does: "list" | "read" | "insert" | "update" | "delete";
+      does: "list" | "read" | "insert" | "upsert" | "update" | "delete" | "count" | "sum";
       table: string;
+      /** The column a total adds up. */
+      column?: string | undefined;
       /** The column a list is in the order of. */
       orderBy?: string | undefined;
       /** The columns of `table`: a block reads none that is secret and writes only what may be. */
@@ -103,6 +105,33 @@ function expressionOf(
         needs,
         keeps: "nothing",
       };
+    case "upsert":
+      if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));
+      return {
+        // The row with the same key is updated to what the request holds, as a workflow's upsert.
+        code: `this.db.insert(${table}).values(${picked(columns)}).onConflictDoUpdate({ target: ${table}.${keyOf(columns)}, set: ${picked(columns)} })`,
+        needs,
+        keeps: "nothing",
+      };
+    case "count":
+      needs.push(["count", "drizzle-orm"]);
+      return {
+        code: `this.db.select({ count: count() }).from(${table})`,
+        needs,
+        keeps: "row",
+      };
+    case "sum": {
+      const column = block.column ?? "";
+      if (!IDENTIFIER.test(column)) refuse(say("controller.notIdentifier", { name: column }));
+      const found = columns.find((each) => each.name === column);
+      if (!found || found.secret) refuse(say("controller.noColumns"));
+      needs.push(["sum", "drizzle-orm"]);
+      return {
+        code: `this.db.select({ total: sum(${table}.${column}).mapWith(Number) }).from(${table})`,
+        needs,
+        keeps: "row",
+      };
+    }
     case "update":
       byId();
       if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));

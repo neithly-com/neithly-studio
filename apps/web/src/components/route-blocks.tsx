@@ -25,7 +25,7 @@ type DatabaseBlock = Exclude<RouteBlock, { does: "launch" }>;
 
 /** The parts of a workflow that a route holds as they are: no durable run is needed. */
 const PLAIN = new Set(["if", "for", "while", "switch", "try"]);
-const DATABASE = new Set(["list", "read", "insert", "update", "delete"]);
+const DATABASE = new Set(["list", "read", "insert", "update", "delete", "count", "sum"]);
 
 /**
  * The module a controller imports a workflow from: `#src/…` inside one application, as the
@@ -95,8 +95,10 @@ export function RoutePartMenu({
       if (!("table" in part)) return undefined;
       const columns = columnsOf(tables.find((each) => exportOf(each) === part.table.local));
       return {
-        does: part.does as DatabaseBlock["does"],
+        does:
+          part.does === "insert" && part.upsert ? "upsert" : (part.does as DatabaseBlock["does"]),
         table: part.table.local,
+        ...(part.does === "sum" ? { column: part.column } : {}),
         ...(columns ? { columns } : {}),
       };
     },
