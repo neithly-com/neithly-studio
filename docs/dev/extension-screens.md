@@ -54,12 +54,11 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
         {
           "type": "field",
           "document": "permissions.json",
-          "path": "{item}.rights.{row}",
+          "path": "rules.{row}.{column}.{field}",
           "key": "read",
           "label": { "key": "read" },
           "control": "choice",
           "icon": "eye",
-          "inList": { "value": "read", "denied": "{item}.denied.{row}" },
           "extend": { "at": "permissions#matrix.cell@1" },
           "options": [
             { "value": "none", "label": { "key": "none" }, "state": "none" },
@@ -78,12 +77,9 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   document. **Columns** are written in the screen, made one per element of an array (`each`), or
   brought by other extensions to a `slot`: their screen has `column` components, and their cells
   read and write the data of their own extension.
-- In a cell path: `{row}` and `{column}` are the keys of the cell, `{item}` is the place of the
-  column's element in its array (`roles.2`), so the data may stay inside each role or profile, and
-  `{field}` is the `key` of the field.
-- `inList` makes a choice add or remove a value in an array (`allow`, `none`, and `denied` with a
-  second array). `options` may carry `tone`, `hint`, `mark` (`dot`, `triangle`, `square`) and a `state`
-  (`none` dotted, `denied` struck).
+- In a cell path: `{row}` and `{column}` are the keys of the cell and `{field}` is the `key` of the
+  field, so a right is stored as `rules.<table>.<role or profile id>.<action>`. A cell always
+  writes one value (`allow`, `denied`, `none`, or a scope), never a list.
 - `extend` opens a slot in the menu of the icon: a screen there holds `choice-group` components, a
   second choice written in the document of the extension that brought it (the scope). The mark of the
   option it has chosen shows on the icon.

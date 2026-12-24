@@ -118,12 +118,11 @@ const screens = {
                 cells: ["read", "create", "update", "delete"].map((action, at) => ({
                   type: "field",
                   document: "rights.json",
-                  path: "{item}.rights.{row}",
+                  path: "rules.{row}.{column}.{field}",
                   key: action,
                   label: action[0]!.toUpperCase() + action.slice(1),
                   control: "choice",
                   icon: ["eye", "plus", "pencil", "trash"][at],
-                  inList: { value: action, denied: "{item}.denied.{row}" },
                   extend: { at: "hello#matrix.cell@1" },
                   options: [
                     { value: "none", label: "No rule", state: "none" },
@@ -190,12 +189,11 @@ const screens = {
               {
                 type: "field",
                 document: "rights.json",
-                path: "{item}.rights.{row}",
+                path: "rules.{row}.{column}.{field}",
                 key: "read",
                 label: "Read",
                 control: "choice",
                 icon: "eye",
-                inList: { value: "read" },
                 options: [
                   { value: "none", label: "No rule", state: "none" },
                   { value: "allow", label: "Allowed", tone: "success" },
@@ -235,6 +233,8 @@ const screens = {
 
 let written: { path: string; content: string }[];
 let document = JSON.stringify({ strict: false }, null, 2);
+// The file of another extension, read at its own path.
+let scope = "{}";
 
 const worker = mockApi(
   http.get("*/projects", () => HttpResponse.json({ projects: [project] })),
@@ -252,16 +252,20 @@ const worker = mockApi(
       path: new URL(request.url).searchParams.get("path"),
       sha: SHA,
       commit: HEAD,
-      size: document.length,
-      encoding: "utf-8",
-      content: document,
+      ...(() => {
+        const content = new URL(request.url).searchParams.get("path")?.endsWith("/scope.json")
+          ? scope
+          : document;
+        return { size: content.length, encoding: "utf-8", content };
+      })(),
     }),
   ),
   http.put("*/projects/:projectId/extension-screens/documents", async ({ request }) => {
     const body = (await request.json()) as { extension: string; file: string; value: unknown };
     const path = `packages/${body.extension}/data/${body.file}`;
     written.push({ path, content: JSON.stringify(body.value) });
-    document = JSON.stringify(body.value, null, 2);
+    if (body.file === "scope.json") scope = JSON.stringify(body.value, null, 2);
+    else document = JSON.stringify(body.value, null, 2);
     return HttpResponse.json({ path, updatedAt: "2026-12-24T07:00:00.000Z" });
   }),
 );
@@ -269,6 +273,7 @@ const worker = mockApi(
 beforeEach(() => {
   written = [];
   document = JSON.stringify({ strict: false }, null, 2);
+  scope = "{}";
 });
 
 describe("the screens of extensions", () => {
@@ -319,17 +324,13 @@ describe("the screens of extensions", () => {
 
   it("draws a grid of icons: rows from the tables, columns from a document and from another extension", async () => {
     document = JSON.stringify({
-      roles: [
-        {
-          id: "manager",
-          name: "Manager",
-          rights: { clients: ["read"] },
-          denied: { clients: ["delete"] },
-        },
-      ],
-      profiles: [{ id: "seller", name: "Seller", kind: "profile", rights: { clients: ["read"] } }],
-      rules: { clients: { manager: { read: "group" } } },
+      roles: [{ id: "manager", name: "Manager" }],
+      profiles: [{ id: "seller", name: "Seller", kind: "profile" }],
+      rules: {
+        clients: { manager: { read: "allow", delete: "denied" }, seller: { read: "allow" } },
+      },
     });
+    scope = JSON.stringify({ rules: { clients: { manager: { read: "group" } } } });
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
         HttpResponse.json({
@@ -364,7 +365,7 @@ describe("the screens of extensions", () => {
     await screen.getByRole("button", { name: "Read: Allowed, Their group" }).click();
     await screen.getByRole("menuitem", { name: "No rule" }).click();
     await expect.poll(() => written.length).toBe(1);
-    expect(JSON.parse(written[0]!.content).roles[0].rights.clients).toEqual([]);
+    expect(JSON.parse(written[0]!.content).rules.clients.manager.read).toBe("none");
     expect(written[0]!.path).toBe("packages/hello/data/rights.json");
     // Choosing a scope writes in the file of the extension that brought it.
     const taken = screen.getByRole("button", { name: "Read: No rule, Their group" });

@@ -340,21 +340,6 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]+$"
             },
-            "inList": {
-              "type": "object",
-              "properties": {
-                "value": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9_.-]+$"
-                },
-                "denied": {
-                  "type": "string",
-                  "maxLength": 200
-                }
-              },
-              "required": ["value"],
-              "additionalProperties": false
-            },
             "extend": {
               "type": "object",
               "properties": {
@@ -638,21 +623,6 @@
                   "key": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]+$"
-                  },
-                  "inList": {
-                    "type": "object",
-                    "properties": {
-                      "value": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_.-]+$"
-                      },
-                      "denied": {
-                        "type": "string",
-                        "maxLength": 200
-                      }
-                    },
-                    "required": ["value"],
-                    "additionalProperties": false
                   },
                   "extend": {
                     "type": "object",
@@ -1180,21 +1150,6 @@
                               "type": "string",
                               "pattern": "^[A-Za-z0-9_-]+$"
                             },
-                            "inList": {
-                              "type": "object",
-                              "properties": {
-                                "value": {
-                                  "type": "string",
-                                  "pattern": "^[A-Za-z0-9_.-]+$"
-                                },
-                                "denied": {
-                                  "type": "string",
-                                  "maxLength": 200
-                                }
-                              },
-                              "required": ["value"],
-                              "additionalProperties": false
-                            },
                             "extend": {
                               "type": "object",
                               "properties": {
@@ -1560,21 +1515,6 @@
                   "key": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]+$"
-                  },
-                  "inList": {
-                    "type": "object",
-                    "properties": {
-                      "value": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_.-]+$"
-                      },
-                      "denied": {
-                        "type": "string",
-                        "maxLength": 200
-                      }
-                    },
-                    "required": ["value"],
-                    "additionalProperties": false
                   },
                   "extend": {
                     "type": "object",

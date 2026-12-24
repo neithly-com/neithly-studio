@@ -253,16 +253,6 @@ const fieldComponent = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]+$/)
     .optional(),
-  /**
-   * The value is whether `value` is in the array at the path (`allow` or `none`), and a choice adds
-   * or removes it; with `denied`, the path of a second array, a refusal is that list too.
-   */
-  inList: z
-    .object({
-      value: z.string().regex(/^[A-Za-z0-9_.-]+$/),
-      denied: z.string().max(200).optional(),
-    })
-    .optional(),
   /** A slot where other extensions add a second choice to the menu of this icon (`choice-group`). */
   extend: z.object({ at: z.string().regex(SLOT) }).optional(),
 });
@@ -380,7 +370,6 @@ export type Component =
       control: "text" | "toggle" | "select" | "number" | "choice";
       icon?: (typeof FIELD_ICONS)[number] | undefined;
       key?: string | undefined;
-      inList?: { value: string; denied?: string | undefined } | undefined;
       extend?: { at: string } | undefined;
       options?: z.infer<typeof option>[] | undefined;
     }

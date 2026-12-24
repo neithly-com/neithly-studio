@@ -19,8 +19,6 @@ interface Drawn {
   title: string;
   badge?: string | undefined;
   cells: ColumnComponent["cells"];
-  /** The place of its element in the array it was made from: the `{item}` of its cells. */
-  item?: string | undefined;
   where: Where;
 }
 
@@ -124,7 +122,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
     if (column.each) {
       const rule = column.each;
       const found = readAt(valueRead(rule.extension, from, rule.document), rule.path);
-      return (Array.isArray(found) ? found : []).flatMap((element, place) => {
+      return (Array.isArray(found) ? found : []).flatMap((element) => {
         const key = readAt(element, rule.key);
         const title = readAt(element, rule.title);
         const badge = rule.badge ? readAt(element, rule.badge) : undefined;
@@ -135,7 +133,6 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 title,
                 badge: typeof badge === "string" ? badge : undefined,
                 cells: column.cells,
-                item: `${rule.path}.${place}`,
                 where: from,
               },
             ]
@@ -202,7 +199,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                               key={cell.path}
                               where={column.where}
                               component={cell}
-                              vars={{ row: row.key, column: column.key, item: column.item }}
+                              vars={{ row: row.key, column: column.key }}
                             />
                           ))
                         : null}

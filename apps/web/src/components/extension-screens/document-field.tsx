@@ -108,11 +108,10 @@ export function useExtensionDocument(where: Where, file: string) {
   return { available: path !== undefined, document, save, replace, failed };
 }
 
-/** The keys a cell may use in its paths: its row, its column, and the place of its column's element. */
+/** The keys a cell may use in its paths: its row, its column, and the `key` of its field. */
 export interface Vars {
   row?: string;
   column?: string;
-  item?: string;
   field?: string;
 }
 
@@ -120,7 +119,6 @@ export function fill(template: string, vars: Vars) {
   return template
     .replaceAll("{row}", vars.row ?? "")
     .replaceAll("{column}", vars.column ?? "")
-    .replaceAll("{item}", vars.item ?? "")
     .replaceAll("{field}", vars.field ?? "");
 }
 
@@ -141,39 +139,13 @@ export function DocumentField({
     available,
     document,
     save: saveAt,
-    replace,
     failed,
   } = useExtensionDocument(where, component.document);
   if (!available) return null;
   const here = { ...vars, field: component.key ?? vars.field };
   const fieldPath = fill(component.path, here);
-  const inList = component.inList;
-  const deniedPath = inList?.denied ? fill(inList.denied, here) : undefined;
-  const readList = (at: string | undefined) => {
-    const read = at && document.data ? readAt(document.data.value, at) : undefined;
-    return Array.isArray(read) ? (read as unknown[]) : [];
-  };
-  // A right kept as a list of the actions given (and, if asked, of those refused).
-  const current = !document.data
-    ? undefined
-    : inList
-      ? readList(deniedPath).includes(inList.value)
-        ? "denied"
-        : readList(fieldPath).includes(inList.value)
-          ? "allow"
-          : "none"
-      : readAt(document.data.value, fieldPath);
-  const save = (value: unknown) => {
-    if (!inList || !document.data) return saveAt(fieldPath, value);
-    const without = (list: unknown[]) => list.filter((one) => one !== inList.value);
-    let next = writeAt(document.data.value, fieldPath, without(readList(fieldPath)));
-    if (deniedPath) next = writeAt(next, deniedPath, without(readList(deniedPath)));
-    if (value === "allow")
-      next = writeAt(next, fieldPath, [...without(readList(fieldPath)), inList.value]);
-    if (value === "denied" && deniedPath)
-      next = writeAt(next, deniedPath, [...without(readList(deniedPath)), inList.value]);
-    return replace(next);
-  };
+  const current = document.data ? readAt(document.data.value, fieldPath) : undefined;
+  const save = (value: unknown) => saveAt(fieldPath, value);
 
   const id = `field-${where.extension}-${component.document}-${fieldPath}`;
   // An icon says what it is for in its own name and tooltip: no label beside it.

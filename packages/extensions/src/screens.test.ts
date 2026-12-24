@@ -324,12 +324,11 @@ describe("the format of the matrix", () => {
   const right = {
     type: "field",
     document: "rights.json",
-    path: "{item}.rights.{row}",
+    path: "rules.{row}.{column}.{field}",
     key: "read",
     label: { key: "read" },
     control: "choice",
     icon: "eye",
-    inList: { value: "read", denied: "{item}.denied.{row}" },
     extend: { at: "permissions#matrix.cell@1" },
     options: [{ value: "none", label: { key: "none" }, state: "none" }],
   };
@@ -341,7 +340,7 @@ describe("the format of the matrix", () => {
     options: [{ value: "own", label: { key: "own" }, mark: "square" }],
   };
 
-  it("reads a right kept in a list, a group another extension adds, and a shared document", () => {
+  it("reads a right, a group another extension adds, and a shared document", () => {
     const table = {
       type: "table",
       rows: { tool: "tables" },
