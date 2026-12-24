@@ -27,8 +27,6 @@ export type MigrationCheck =
   /** Not told: the target's own do not replay, one was not read, or they take too long. */
   | { state: "unknown"; path: string; message: string };
 
-/** What drizzle-kit puts between two statements, and drizzle splits on. */
-
 /** The longest the replay of one sequence of migrations may take, in milliseconds. */
 const TIMEOUT_MS = 60_000;
 

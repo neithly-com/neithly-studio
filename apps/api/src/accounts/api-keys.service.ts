@@ -19,8 +19,6 @@ const OLD_API_KEY_PREFIX = "nck_";
 /** The characters of a key shown beside its name. */
 const SHOWN = API_KEY_PREFIX.length + 6;
 
-/** What the table keeps of a key: its SHA-256, so that a copy of the table opens nothing. */
-
 function toKey(row: typeof apiKeysTable.$inferSelect): ApiKey {
   return {
     id: row.id,

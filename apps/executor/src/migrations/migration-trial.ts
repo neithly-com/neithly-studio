@@ -9,8 +9,6 @@ import { BREAKPOINT, quote, unquote } from "#src/migrations/sql";
 // runs them the same way, in a transaction that is always rolled back, with a savepoint before
 // each statement, so that every column that blocks is found at once and nothing is kept.
 
-/** What drizzle-kit puts between two statements, and drizzle splits on. */
-
 /** How long a statement may wait for a lock, in milliseconds: Dev is in use, not to be held. */
 const LOCK_WAIT_MS = 3_000;
 

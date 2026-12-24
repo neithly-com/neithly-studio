@@ -17,8 +17,6 @@ export type Fix =
 /** The fix asked cannot be made as asked: said to the person, nothing written. */
 export class FixRefused extends Error {}
 
-/** What drizzle-kit puts between two statements, and drizzle splits on. */
-
 const text = (value: string) => {
   if (value.includes("\0")) throw new FixRefused("A value cannot hold a NUL character");
   return `'${value.replaceAll("'", "''")}'`;

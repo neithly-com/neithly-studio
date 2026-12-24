@@ -21,3 +21,8 @@ it("says how far a version is, and whether it is a pre-release", () => {
   expect(parseVersion("3.1.0-rc.1")).toMatchObject({ major: 3, prerelease: true });
   expect(parseVersion("3.1.0")).toMatchObject({ major: 3, prerelease: false });
 });
+
+it("keeps a text that is no version in the list, as the first of all", () => {
+  expect(["1.0.0", "1.2", "0.1.0"].toSorted(compareVersions)).toEqual(["1.2", "0.1.0", "1.0.0"]);
+  expect(parseVersion("1.2")).toEqual({ major: 0, minor: 0, patch: 0, prerelease: false });
+});

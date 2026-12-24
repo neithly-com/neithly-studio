@@ -60,11 +60,11 @@ export class ExecutorError extends Error {
   }
 }
 
-/** An executor error is the API's answer: its status, its problem, its message. */
 /** The executor has no such file, folder or branch. */
 export const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
 
+/** An executor error is the API's answer: its status, its problem, its message. */
 @Catch(ExecutorError)
 export class ExecutorErrorFilter implements ExceptionFilter {
   catch(error: ExecutorError, host: ArgumentsHost) {
