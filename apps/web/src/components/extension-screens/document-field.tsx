@@ -1,6 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Check, Circle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,13 +10,14 @@ import {
   getReadExtensionScreensQueryKey,
   writeExtensionDocument,
 } from "#src/api/generated/api";
+import type { ExtensionScreens } from "#src/api/generated/api.schemas";
 import { readShown } from "#src/components/new-element";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
-import { dataPath, readAt, type ScreenOf, writeAt } from "#src/lib/extension-screens";
+import { dataPath, filling, readAt, type ScreenOf, writeAt } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -28,6 +29,8 @@ export interface Where {
   /** The texts of the extension whose screen is drawn. */
   messages: Messages;
   screens: readonly ScreenOf[];
+  /** What each extension declares, to know which documents others may read. */
+  documents: ExtensionScreens["documents"];
 }
 
 type FieldComponent = Extract<ExtensionScreenComponent, { type: "field" }>;
@@ -58,41 +61,78 @@ export function documentQuery(
   };
 }
 
-export function useExtensionDocument(where: Where, file: string) {
+/** Writes a whole document of an extension as a draft, then refreshes what shows it. */
+function useWriteDocument() {
   const client = useQueryClient();
+  return async (where: Where, file: string, value: unknown) => {
+    // The tool makes the path from the extension and the file, and refuses a screen it hides.
+    await writeExtensionDocument(where.projectId, {
+      branch: where.branch,
+      extension: where.extension,
+      file,
+      value: value as never,
+    });
+    const path = dataPath(where.extension, file);
+    await Promise.all([
+      client.invalidateQueries({
+        queryKey: ["extension-document", where.projectId, where.branch, path],
+      }),
+      client.invalidateQueries({
+        queryKey: getListDraftsQueryKey(where.projectId, { branch: where.branch }),
+      }),
+      client.invalidateQueries({
+        queryKey: getReadExtensionScreensQueryKey(where.projectId, { branch: where.branch }),
+      }),
+    ]);
+  };
+}
+
+export function useExtensionDocument(where: Where, file: string) {
+  const write = useWriteDocument();
   const [failed, setFailed] = useState(false);
   const path = DOCUMENT_FILE.test(file) ? dataPath(where.extension, file) : undefined;
-  const key = ["extension-document", where.projectId, where.branch, path];
   const document = useQuery(documentQuery(where, file));
 
-  async function save(at: string, value: unknown) {
-    if (!document.data) return;
+  /** Replaces the whole document: a change of several places at once is one draft. */
+  async function replace(value: unknown) {
     setFailed(false);
     try {
-      // The tool makes the path from the extension and the file, and refuses a screen it hides.
-      await writeExtensionDocument(where.projectId, {
-        branch: where.branch,
-        extension: where.extension,
-        file,
-        value: writeAt(document.data.value, at, value) as never,
-      });
-      await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({
-          queryKey: getListDraftsQueryKey(where.projectId, { branch: where.branch }),
-        }),
-        client.invalidateQueries({
-          queryKey: getReadExtensionScreensQueryKey(where.projectId, { branch: where.branch }),
-        }),
-      ]);
+      await write(where, file, value);
     } catch {
       setFailed(true);
     }
   }
-  return { available: path !== undefined, document, save, failed };
+  async function save(at: string, value: unknown) {
+    if (document.data) await replace(writeAt(document.data.value, at, value));
+  }
+  return { available: path !== undefined, document, save, replace, failed };
 }
 
-export function DocumentField({ component, where }: { component: FieldComponent; where: Where }) {
+/** The keys a cell may use in its paths: its row, its column, and the place of its column's element. */
+export interface Vars {
+  row?: string;
+  column?: string;
+  item?: string;
+  field?: string;
+}
+
+export function fill(template: string, vars: Vars) {
+  return template
+    .replaceAll("{row}", vars.row ?? "")
+    .replaceAll("{column}", vars.column ?? "")
+    .replaceAll("{item}", vars.item ?? "")
+    .replaceAll("{field}", vars.field ?? "");
+}
+
+export function DocumentField({
+  component,
+  where,
+  vars = {},
+}: {
+  component: FieldComponent;
+  where: Where;
+  vars?: Vars;
+}) {
   const { t, i18n } = useTranslation("screens");
   // A reader sees the value, and cannot change it (ADR 0066).
   const canWrite = useCanWrite();
@@ -101,13 +141,41 @@ export function DocumentField({ component, where }: { component: FieldComponent;
     available,
     document,
     save: saveAt,
+    replace,
     failed,
   } = useExtensionDocument(where, component.document);
   if (!available) return null;
-  const current = document.data ? readAt(document.data.value, component.path) : undefined;
-  const save = (value: unknown) => saveAt(component.path, value);
+  const here = { ...vars, field: component.key ?? vars.field };
+  const fieldPath = fill(component.path, here);
+  const inList = component.inList;
+  const deniedPath = inList?.denied ? fill(inList.denied, here) : undefined;
+  const readList = (at: string | undefined) => {
+    const read = at && document.data ? readAt(document.data.value, at) : undefined;
+    return Array.isArray(read) ? (read as unknown[]) : [];
+  };
+  // A right kept as a list of the actions given (and, if asked, of those refused).
+  const current = !document.data
+    ? undefined
+    : inList
+      ? readList(deniedPath).includes(inList.value)
+        ? "denied"
+        : readList(fieldPath).includes(inList.value)
+          ? "allow"
+          : "none"
+      : readAt(document.data.value, fieldPath);
+  const save = (value: unknown) => {
+    if (!inList || !document.data) return saveAt(fieldPath, value);
+    const without = (list: unknown[]) => list.filter((one) => one !== inList.value);
+    let next = writeAt(document.data.value, fieldPath, without(readList(fieldPath)));
+    if (deniedPath) next = writeAt(next, deniedPath, without(readList(deniedPath)));
+    if (value === "allow")
+      next = writeAt(next, fieldPath, [...without(readList(fieldPath)), inList.value]);
+    if (value === "denied" && deniedPath)
+      next = writeAt(next, deniedPath, [...without(readList(deniedPath)), inList.value]);
+    return replace(next);
+  };
 
-  const id = `field-${where.extension}-${component.document}-${component.path}`;
+  const id = `field-${where.extension}-${component.document}-${fieldPath}`;
   // An icon says what it is for in its own name and tooltip: no label beside it.
   const iconOnly = component.control === "choice";
   return (
@@ -133,6 +201,7 @@ export function DocumentField({ component, where }: { component: FieldComponent;
           component={component}
           where={where}
           current={current}
+          vars={here}
           disabled={!document.data || !canWrite}
           onPick={(value) => void save(value)}
         />
@@ -199,32 +268,70 @@ function ChoiceIcon({
   component,
   where,
   current,
+  vars,
   disabled,
   onPick,
 }: {
   component: FieldComponent;
   where: Where;
   current: unknown;
+  vars: Vars;
   disabled: boolean;
   onPick: (value: string) => void;
 }) {
   const { i18n } = useTranslation("screens");
-  const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, where.messages);
+  const write = useWriteDocument();
+  const say = (words: Parameters<typeof sayIn>[1], from: Pick<Where, "messages"> = where) =>
+    sayIn(i18n.language, words, from.messages);
   const options = component.options ?? [];
   const chosen =
     options.find((each) => each.value === current) ?? options.find((each) => each.state === "none");
+
+  // What other extensions add to this icon: a second choice each, in a document of their own.
+  const groups = component.extend
+    ? filling(where.screens, component.extend.at, "multiple").flatMap((contribution) =>
+        contribution.screen.body.flatMap((part) =>
+          part.type === "choice-group"
+            ? [
+                {
+                  part,
+                  from: {
+                    ...where,
+                    extension: contribution.extension,
+                    messages: contribution.messages,
+                  },
+                },
+              ]
+            : [],
+        ),
+      )
+    : [];
+  const groupDocuments = useQueries({
+    queries: groups.map(({ part, from }) => documentQuery(from, part.document)),
+  });
+  const groupValue = (at: number) => {
+    const group = groups[at];
+    return group ? readAt(groupDocuments[at]?.data?.value, fill(group.part.path, vars)) : undefined;
+  };
+  // The corner mark of the icon is that of the option a group has chosen, else that of the state.
+  const marked = groups
+    .map((group, at) => group.part.options.find((each) => each.value === groupValue(at)))
+    .find((each) => each?.mark !== undefined);
+  const mark = marked?.mark ?? chosen?.mark;
+
   const Icon = ICONS[component.icon ?? "circle"];
   const label = say(component.label);
   const said = chosen ? say(chosen.label) : "";
   const hint = chosen?.hint ? say(chosen.hint) : said;
+  const scoped = marked ? `, ${say(marked.label, groups[0]?.from)}` : "";
   return (
     <MenuRoot>
       <Menu.Trigger
         disabled={disabled}
         render={
           <IconButton
-            label={said ? `${label}: ${said}` : label}
-            title={hint ? `${label} : ${hint}` : label}
+            label={said ? `${label}: ${said}${scoped}` : label}
+            title={hint ? `${label} : ${hint}${scoped}` : label}
             variant="outline"
             className={cn(
               "relative",
@@ -237,10 +344,10 @@ function ChoiceIcon({
         }
       >
         {chosen?.state === "denied" ? <Ban aria-hidden /> : <Icon aria-hidden />}
-        {chosen?.mark && (
+        {mark && (
           <span
             aria-hidden
-            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[chosen.mark])}
+            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[mark])}
           />
         )}
       </Menu.Trigger>
@@ -252,6 +359,30 @@ function ChoiceIcon({
             </span>
             {each.value === chosen?.value && <Check aria-hidden className="size-3.5" />}
           </Menu.Item>
+        ))}
+        {groups.map(({ part, from }, at) => (
+          // Each group is one extension's: its choice is written in its document, never the host's.
+          <div key={`${from.extension}/${part.path}`}>
+            <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
+            <div className="px-2 py-1 text-xs text-muted-foreground">{say(part.label, from)}</div>
+            {part.options.map((each) => (
+              <Menu.Item
+                key={each.value}
+                className={menuItem}
+                onClick={() =>
+                  groupDocuments[at]?.data &&
+                  void write(
+                    from,
+                    part.document,
+                    writeAt(groupDocuments[at]?.data?.value, fill(part.path, vars), each.value),
+                  )
+                }
+              >
+                <span className="grow">{say(each.label, from)}</span>
+                {each.value === groupValue(at) && <Check aria-hidden className="size-3.5" />}
+              </Menu.Item>
+            ))}
+          </div>
         ))}
       </MenuPopup>
     </MenuRoot>

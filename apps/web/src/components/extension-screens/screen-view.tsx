@@ -127,6 +127,24 @@ function Part({
   }
 }
 
+/**
+ * A new row may ask for an identifier made once, when it is added: `{ "$generate": "id" }`
+ * becomes a short random id that is kept for good (a role or a permission must keep its own).
+ */
+function generated(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(generated);
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    if (object.$generate === "id" && Object.keys(object).length === 1) {
+      return crypto.randomUUID().slice(0, 8);
+    }
+    return Object.fromEntries(
+      Object.entries(object).map(([key, inner]) => [key, generated(inner)]),
+    );
+  }
+  return value;
+}
+
 const TONES = {
   neutral: "text-muted-foreground",
   info: "border-status-running/40 text-status-running",
@@ -198,7 +216,7 @@ function ListView({ component, where }: { component: ListComponent; where: Where
           variant="outline"
           size="sm"
           disabled={!canWrite || rows.length >= component.maxItems}
-          onClick={() => void save(component.path, [...rows, component.add?.default])}
+          onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
         >
           {sayIn(i18n.language, component.add.label, where.messages)}
         </Button>

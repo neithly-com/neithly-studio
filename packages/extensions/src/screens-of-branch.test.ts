@@ -134,7 +134,9 @@ describe("screensOfBranch", () => {
     expect(result.documents).toEqual([
       {
         extension: "hello",
-        declarations: [{ id: "rules", file: "rules.json", default: {}, maxBytes: 100000 }],
+        declarations: [
+          { id: "rules", file: "rules.json", default: {}, maxBytes: 100000, shared: false },
+        ],
       },
     ]);
     expect(result.problems).toHaveLength(1);

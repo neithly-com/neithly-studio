@@ -38,7 +38,13 @@ export const extensionScreensSchema = z.object({
     z.object({
       extension: z.string(),
       declarations: z.array(
-        z.object({ id: z.string(), file: z.string(), maxBytes: z.number(), default: z.json() }),
+        z.object({
+          id: z.string(),
+          file: z.string(),
+          maxBytes: z.number(),
+          shared: z.boolean(),
+          default: z.json(),
+        }),
       ),
     }),
   ),

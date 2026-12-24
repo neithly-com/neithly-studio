@@ -19,8 +19,14 @@ interface Drawn {
   title: string;
   badge?: string | undefined;
   cells: ColumnComponent["cells"];
+  /** The place of its element in the array it was made from: the `{item}` of its cells. */
+  item?: string | undefined;
   where: Where;
 }
+
+/** The same screen reading the data of another extension: only to read, never to write. */
+const readerOf = (from: Where, extension: string | undefined): Where =>
+  extension === undefined ? from : { ...from, extension };
 
 /** A key that may stand in a path of a document: letters, digits, `_` and `-`. */
 const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
@@ -59,16 +65,38 @@ export function TableView({ component, where }: { component: TableComponent; whe
 
   const wanted = [
     ...sources.flatMap(({ column, from }) =>
-      column.each ? [{ from, file: column.each.document }] : [],
+      column.each
+        ? [{ from: readerOf(from, column.each.extension), file: column.each.document }]
+        : [],
     ),
-    ...("document" in component.rows ? [{ from: where, file: component.rows.document }] : []),
+    ...("document" in component.rows
+      ? [{ from: readerOf(where, component.rows.extension), file: component.rows.document }]
+      : []),
   ];
+  /** The documents of other extensions that a column or the rows read, and that they do not share. */
+  const unshared: string[] = [];
+  const asked = (extension: string | undefined, file: string) => {
+    if (extension === undefined || extension === where.extension) return;
+    const declared = where.documents
+      .find((one) => one.extension === extension)
+      ?.declarations.find((one) => one.file === file);
+    if (!declared?.shared) unshared.push(extension);
+  };
+  for (const { column } of sources)
+    if (column.each) asked(column.each.extension, column.each.document);
+  if ("document" in component.rows) asked(component.rows.extension, component.rows.document);
+
   const documents = useQueries({
     queries: wanted.map(({ from, file }) => documentQuery(from, file)),
   });
   const valueOf = (from: Where, file: string) =>
     documents[wanted.findIndex((one) => one.from.extension === from.extension && one.file === file)]
       ?.data?.value;
+  /** Only a document the other extension declared shared is read; otherwise there is nothing. */
+  const valueRead = (extension: string | undefined, from: Where, file: string) =>
+    extension !== undefined && unshared.includes(extension)
+      ? undefined
+      : valueOf(readerOf(from, extension), file);
 
   const index = useIndexWithDrafts(where.projectId, where.branch, {
     enabled: "tool" in component.rows,
@@ -84,8 +112,8 @@ export function TableView({ component, where }: { component: TableComponent; whe
           .map((name) => ({ key: name, title: name }))
       : (() => {
           const rule = component.rows;
-          const read = readAt(valueOf(where, rule.document), rule.path);
-          return (Array.isArray(read) ? read : []).flatMap((row) => {
+          const found = readAt(valueRead(rule.extension, where, rule.document), rule.path);
+          return (Array.isArray(found) ? found : []).flatMap((row) => {
             const key = readAt(row, rule.key);
             const title = readAt(row, rule.title);
             return typeof key === "string" && typeof title === "string" ? [{ key, title }] : [];
@@ -95,8 +123,8 @@ export function TableView({ component, where }: { component: TableComponent; whe
   const columns: Drawn[] = sources.flatMap(({ column, from }) => {
     if (column.each) {
       const rule = column.each;
-      const read = readAt(valueOf(from, rule.document), rule.path);
-      return (Array.isArray(read) ? read : []).flatMap((element) => {
+      const found = readAt(valueRead(rule.extension, from, rule.document), rule.path);
+      return (Array.isArray(found) ? found : []).flatMap((element, place) => {
         const key = readAt(element, rule.key);
         const title = readAt(element, rule.title);
         const badge = rule.badge ? readAt(element, rule.badge) : undefined;
@@ -107,6 +135,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 title,
                 badge: typeof badge === "string" ? badge : undefined,
                 cells: column.cells,
+                item: `${rule.path}.${place}`,
                 where: from,
               },
             ]
@@ -126,8 +155,18 @@ export function TableView({ component, where }: { component: TableComponent; whe
       : [];
   });
 
+  const { t } = useTranslation("screens");
   return (
     <div className="flex flex-col gap-2">
+      {[...new Set(unshared)].map((extension) => (
+        <div
+          key={extension}
+          role="note"
+          className="rounded-md border px-3 py-2 text-sm text-muted-foreground"
+        >
+          {t("table.notShared", { extension })}
+        </div>
+      ))}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -162,12 +201,8 @@ export function TableView({ component, where }: { component: TableComponent; whe
                             <DocumentField
                               key={cell.path}
                               where={column.where}
-                              component={{
-                                ...cell,
-                                path: cell.path
-                                  .replaceAll("{row}", row.key)
-                                  .replaceAll("{column}", column.key),
-                              }}
+                              component={cell}
+                              vars={{ row: row.key, column: column.key, item: column.item }}
                             />
                           ))
                         : null}

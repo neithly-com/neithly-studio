@@ -47,6 +47,7 @@ function ExtensionScreenPage() {
               extension: found.extension,
               messages: found.messages,
               screens,
+              documents: read.data?.documents ?? [],
             }}
           />
         </PageBody>

@@ -32,7 +32,14 @@ export type ColumnComponent = {
   type: "column";
   key?: string | undefined;
   each?:
-    | { document: string; path: string; key: string; title: string; badge?: string | undefined }
+    | {
+        extension?: string | undefined;
+        document: string;
+        path: string;
+        key: string;
+        title: string;
+        badge?: string | undefined;
+      }
     | undefined;
   title?: Words | undefined;
   badge?: Words | undefined;
@@ -161,6 +168,13 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
         take(option.hint);
       }
     }
+    if (component.type === "choice-group") {
+      take(component.label);
+      for (const one of component.options) {
+        take(one.label);
+        take(one.hint);
+      }
+    }
     if (component.type === "stack") keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
@@ -206,6 +220,9 @@ export function textProblems(
   return { errors, warnings };
 }
 
+/** The folder of an extension in `packages/`: its key, like `neithly-com--permissions`. */
+const EXTENSION_FOLDER = /^[a-z0-9][a-z0-9-]*$/;
+
 const tone = () => z.enum(["neutral", "info", "success", "warning", "danger"]);
 
 /** The icons a field of control `choice` may wear: a closed set, drawn by the console. */
@@ -231,6 +248,35 @@ const fieldComponent = z.object({
   control: z.enum(["text", "toggle", "select", "number", "choice"]),
   icon: z.enum(FIELD_ICONS).optional(),
   options: z.array(option).max(100).optional(),
+  /** Names this field for `{field}` in the paths of the groups other extensions add to it. */
+  key: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
+  /**
+   * The value is whether `value` is in the array at the path (`allow` or `none`), and a choice adds
+   * or removes it; with `denied`, the path of a second array, a refusal is that list too.
+   */
+  inList: z
+    .object({
+      value: z.string().regex(/^[A-Za-z0-9_.-]+$/),
+      denied: z.string().max(200).optional(),
+    })
+    .optional(),
+  /** A slot where other extensions add a second choice to the menu of this icon (`choice-group`). */
+  extend: z.object({ at: z.string().regex(SLOT) }).optional(),
+});
+
+/**
+ * A choice another extension adds to the menu of an icon: it writes in its own document, at a path
+ * that may hold `{row}`, `{column}` and `{field}`, and its chosen option marks the icon.
+ */
+const choiceGroup = z.object({
+  type: z.literal("choice-group"),
+  document: z.string().min(1),
+  path: z.string().min(1).max(200),
+  label: text,
+  options: z.array(option).min(1).max(20),
 });
 
 const column = z.object({
@@ -242,6 +288,8 @@ const column = z.object({
     .optional(),
   each: z
     .object({
+      /** Another extension's folder: its document is only read, to name the columns. */
+      extension: z.string().regex(EXTENSION_FOLDER).optional(),
       document: z.string().min(1),
       path: z.string().min(1).max(200),
       key: z.string().min(1).max(100),
@@ -267,12 +315,14 @@ const component: z.ZodType<Component> = z.lazy(() =>
     }),
     fieldComponent,
     column,
+    choiceGroup,
     z.object({
       // Rows and columns of a grid of fields, one cell per row and column.
       type: z.literal("table"),
       rows: z.union([
         z.object({ tool: z.literal("tables") }),
         z.object({
+          extension: z.string().regex(EXTENSION_FOLDER).optional(),
           document: z.string().min(1),
           path: z.string().min(1).max(200),
           key: z.string().min(1).max(100),
@@ -329,12 +379,24 @@ export type Component =
       label: Words;
       control: "text" | "toggle" | "select" | "number" | "choice";
       icon?: (typeof FIELD_ICONS)[number] | undefined;
+      key?: string | undefined;
+      inList?: { value: string; denied?: string | undefined } | undefined;
+      extend?: { at: string } | undefined;
       options?: z.infer<typeof option>[] | undefined;
     }
   | ColumnComponent
+  | z.infer<typeof choiceGroup>
   | {
       type: "table";
-      rows: { tool: "tables" } | { document: string; path: string; key: string; title: string };
+      rows:
+        | { tool: "tables" }
+        | {
+            extension?: string | undefined;
+            document: string;
+            path: string;
+            key: string;
+            title: string;
+          };
       rowTitle?: Words | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
@@ -380,6 +442,8 @@ export const documentDeclaration = z.object({
   /** A JSON Schema is not used: the reader checks documents with the extension's own zod schema. */
   default: z.json(),
   maxBytes: z.int().positive().max(1_000_000).default(100_000),
+  /** Other extensions' screens may read this document, never write it. */
+  shared: z.boolean().default(false),
 });
 export type DocumentDeclaration = z.infer<typeof documentDeclaration>;
 

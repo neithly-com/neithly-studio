@@ -335,6 +335,36 @@
                 "required": ["value", "label"],
                 "additionalProperties": false
               }
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "inList": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]+$"
+                },
+                "denied": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": ["value"],
+              "additionalProperties": false
+            },
+            "extend": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$"
+                }
+              },
+              "required": ["at"],
+              "additionalProperties": false
             }
           },
           "required": ["type", "document", "path", "label", "control"],
@@ -354,6 +384,10 @@
             "each": {
               "type": "object",
               "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
                 "document": {
                   "type": "string",
                   "minLength": 1
@@ -600,6 +634,36 @@
                       "required": ["value", "label"],
                       "additionalProperties": false
                     }
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "inList": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]+$"
+                      },
+                      "denied": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": ["value"],
+                    "additionalProperties": false
+                  },
+                  "extend": {
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$"
+                      }
+                    },
+                    "required": ["at"],
+                    "additionalProperties": false
                   }
                 },
                 "required": ["type", "document", "path", "label", "control"],
@@ -608,6 +672,152 @@
             }
           },
           "required": ["type", "cells"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "choice-group"
+            },
+            "document": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                    }
+                  },
+                  "required": ["key"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "options": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                          }
+                        },
+                        "required": ["key"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z]{2}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    ]
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": ["neutral", "info", "success", "warning", "danger"]
+                  },
+                  "hint": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                          }
+                        },
+                        "required": ["key"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z]{2}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    ]
+                  },
+                  "mark": {
+                    "type": "string",
+                    "enum": ["dot", "triangle", "square"]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["none", "denied"]
+                  }
+                },
+                "required": ["value", "label"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["type", "document", "path", "label", "options"],
           "additionalProperties": false
         },
         {
@@ -633,6 +843,10 @@
                 {
                   "type": "object",
                   "properties": {
+                    "extension": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]*$"
+                    },
                     "document": {
                       "type": "string",
                       "minLength": 1
@@ -711,6 +925,10 @@
                       "each": {
                         "type": "object",
                         "properties": {
+                          "extension": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9][a-z0-9-]*$"
+                          },
                           "document": {
                             "type": "string",
                             "minLength": 1
@@ -957,6 +1175,36 @@
                                 "required": ["value", "label"],
                                 "additionalProperties": false
                               }
+                            },
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+$"
+                            },
+                            "inList": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_.-]+$"
+                                },
+                                "denied": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": ["value"],
+                              "additionalProperties": false
+                            },
+                            "extend": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "pattern": "^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$"
+                                }
+                              },
+                              "required": ["at"],
+                              "additionalProperties": false
                             }
                           },
                           "required": ["type", "document", "path", "label", "control"],
@@ -1308,6 +1556,36 @@
                       "required": ["value", "label"],
                       "additionalProperties": false
                     }
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "inList": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]+$"
+                      },
+                      "denied": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": ["value"],
+                    "additionalProperties": false
+                  },
+                  "extend": {
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$"
+                      }
+                    },
+                    "required": ["at"],
+                    "additionalProperties": false
                   }
                 },
                 "required": ["type", "document", "path", "label", "control"],

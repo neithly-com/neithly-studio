@@ -20,5 +20,8 @@
   },
   "list": {
     "remove": "Remove"
+  },
+  "table": {
+    "notShared": "The columns come from {{extension}}, which is not installed or does not share them."
   }
 }

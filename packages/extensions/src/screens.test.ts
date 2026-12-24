@@ -319,3 +319,86 @@ describe("a grid and a choice", () => {
     for (const key of ["read", "none", "all", "all.hint"]) expect(said).toContain(`"${key}"`);
   });
 });
+
+describe("the format of the matrix", () => {
+  const right = {
+    type: "field",
+    document: "rights.json",
+    path: "{item}.rights.{row}",
+    key: "read",
+    label: { key: "read" },
+    control: "choice",
+    icon: "eye",
+    inList: { value: "read", denied: "{item}.denied.{row}" },
+    extend: { at: "permissions#matrix.cell@1" },
+    options: [{ value: "none", label: { key: "none" }, state: "none" }],
+  };
+  const group = {
+    type: "choice-group",
+    document: "scope.json",
+    path: "rules.{row}.{column}.{field}",
+    label: { key: "scope" },
+    options: [{ value: "own", label: { key: "own" }, mark: "square" }],
+  };
+
+  it("reads a right kept in a list, a group another extension adds, and a shared document", () => {
+    const table = {
+      type: "table",
+      rows: { tool: "tables" },
+      columns: [
+        {
+          type: "column",
+          each: {
+            extension: "neithly-com--permissions",
+            document: "permissions.json",
+            path: "roles",
+            key: "id",
+            title: "name",
+          },
+          cells: [right],
+        },
+      ],
+    };
+    const { problems, screens } = readScreens({
+      "a.screen.json": JSON.stringify({ ...valid, body: [table] }),
+      "b.screen.json": JSON.stringify({
+        ...valid,
+        id: "scope",
+        at: "permissions#matrix.cell@1",
+        body: [group],
+      }),
+    });
+    expect(problems).toEqual([]);
+    expect(screens).toHaveLength(2);
+  });
+
+  it("refuses a folder name that points elsewhere, and a list path that is not a path", () => {
+    const bad = {
+      ...valid,
+      body: [
+        {
+          type: "table",
+          rows: { extension: "../x", document: "a.json", path: "p", key: "k", title: "t" },
+          columns: [{ type: "slot", at: "a#b.c@1" }],
+        },
+      ],
+    };
+    expect(readScreens({ "a.screen.json": JSON.stringify(bad) }).problems.length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("asks for the keys of a group and of its options", () => {
+    const files = {
+      "a.screen.json": JSON.stringify({
+        ...valid,
+        id: "scope",
+        at: "permissions#matrix.cell@1",
+        body: [group],
+      }),
+      "locales/en.json": "{}",
+    };
+    const said = screenProblems(files).join("\n");
+    for (const key of ["scope", "own"]) expect(said).toContain(`"${key}"`);
+  });
+});

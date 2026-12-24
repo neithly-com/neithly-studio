@@ -114,13 +114,17 @@ const screens = {
               {
                 type: "column",
                 each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                // The rights of a role are a list of actions per table, in the role itself.
                 cells: ["read", "create", "update", "delete"].map((action, at) => ({
                   type: "field",
                   document: "rights.json",
-                  path: `rules.{row}.{column}.${action}`,
+                  path: "{item}.rights.{row}",
+                  key: action,
                   label: action[0]!.toUpperCase() + action.slice(1),
                   control: "choice",
                   icon: ["eye", "plus", "pencil", "trash"][at],
+                  inList: { value: action, denied: "{item}.denied.{row}" },
+                  extend: { at: "hello#matrix.cell@1" },
                   options: [
                     { value: "none", label: "No rule", state: "none" },
                     {
@@ -129,15 +133,37 @@ const screens = {
                       state: "denied",
                       hint: "Refused by the role",
                     },
-                    { value: "all", label: "Everyone", tone: "success", mark: "dot" },
-                    { value: "group", label: "Group", tone: "warning", mark: "triangle" },
-                    { value: "own", label: "Their own", tone: "info", mark: "square" },
+                    { value: "allow", label: "Allowed", tone: "success" },
                   ],
                 })),
               },
               { type: "slot", at: "hello#matrix.column@1", mode: "multiple" },
             ],
             legend: [{ text: "Dotted: no rule." }],
+          },
+        ],
+      },
+    },
+    {
+      // The scope: another extension adds a second choice to each icon, in its own document.
+      extension: "hello-scope",
+      screen: {
+        ui: 1,
+        id: "scope-choice",
+        title: "Scope",
+        at: "hello#matrix.cell@1",
+        rank: 50,
+        body: [
+          {
+            type: "choice-group",
+            document: "scope.json",
+            path: "rules.{row}.{column}.{field}",
+            label: "Scope",
+            options: [
+              { value: "all", label: "Everyone", mark: "dot" },
+              { value: "group", label: "Their group", mark: "triangle" },
+              { value: "own", label: "Their own rows", mark: "square" },
+            ],
           },
         ],
       },
@@ -164,11 +190,16 @@ const screens = {
               {
                 type: "field",
                 document: "rights.json",
-                path: "rules.{row}.{column}.read",
+                path: "{item}.rights.{row}",
+                key: "read",
                 label: "Read",
                 control: "choice",
                 icon: "eye",
-                options: [{ value: "none", label: "No rule", state: "none" }],
+                inList: { value: "read" },
+                options: [
+                  { value: "none", label: "No rule", state: "none" },
+                  { value: "allow", label: "Allowed", tone: "success" },
+                ],
               },
             ],
           },
@@ -179,7 +210,14 @@ const screens = {
   hidden: [],
   problems: [],
   // One file per language, keys in the screens: "hello-teams" still writes `{ en, fr }`.
-  documents: [],
+  documents: [
+    {
+      extension: "hello-profiles",
+      declarations: [
+        { id: "rights", file: "rights.json", maxBytes: 100000, shared: true, default: {} },
+      ],
+    },
+  ],
   locales: [
     {
       extension: "hello",
@@ -281,9 +319,16 @@ describe("the screens of extensions", () => {
 
   it("draws a grid of icons: rows from the tables, columns from a document and from another extension", async () => {
     document = JSON.stringify({
-      roles: [{ id: "manager", name: "Manager" }],
-      profiles: [{ id: "seller", name: "Seller", kind: "profile" }],
-      rules: { clients: { manager: { read: "group", delete: "denied" } } },
+      roles: [
+        {
+          id: "manager",
+          name: "Manager",
+          rights: { clients: ["read"] },
+          denied: { clients: ["delete"] },
+        },
+      ],
+      profiles: [{ id: "seller", name: "Seller", kind: "profile", rights: { clients: ["read"] } }],
+      rules: { clients: { manager: { read: "group" } } },
     });
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
@@ -309,15 +354,26 @@ describe("the screens of extensions", () => {
     // The column of another extension, with its badge.
     await expect.element(screen.getByText("Seller", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("profile", { exact: true })).toBeVisible();
-    // A value of the document: the group scope on `clients`, read by its icon.
-    await expect.element(screen.getByRole("button", { name: "Read: Group" }).first()).toBeVisible();
+    // The right is in the list of the role, and its scope comes from the other extension's file.
+    await expect
+      .element(screen.getByRole("button", { name: "Read: Allowed, Their group" }))
+      .toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Delete: Refused" })).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-table.png" });
-    // Choosing another option writes that one cell, in the document of the extension.
-    await screen.getByRole("button", { name: "Read: Group" }).click();
-    await screen.getByRole("menuitem", { name: "Their own" }).click();
+    // Choosing "No rule" takes the action out of the list of that role, and only there.
+    await screen.getByRole("button", { name: "Read: Allowed, Their group" }).click();
+    await screen.getByRole("menuitem", { name: "No rule" }).click();
     await expect.poll(() => written.length).toBe(1);
-    expect(JSON.parse(written[0]!.content).rules.clients.manager.read).toBe("own");
+    expect(JSON.parse(written[0]!.content).roles[0].rights.clients).toEqual([]);
+    expect(written[0]!.path).toBe("packages/hello/data/rights.json");
+    // Choosing a scope writes in the file of the extension that brought it.
+    const taken = screen.getByRole("button", { name: "Read: No rule, Their group" });
+    await expect.element(taken).toBeVisible();
+    await taken.click();
+    await screen.getByRole("menuitem", { name: "Their own rows" }).click();
+    await expect.poll(() => written.length).toBe(2);
+    expect(written[1]!.path).toBe("packages/hello-scope/data/scope.json");
+    expect(JSON.parse(written[1]!.content).rules.clients.manager.read).toBe("own");
   });
 
   it("shows a reader the value and does not let them change it", async () => {
