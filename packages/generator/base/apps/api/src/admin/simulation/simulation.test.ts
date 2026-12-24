@@ -43,6 +43,16 @@ describe("the simulation of an extension", () => {
     expect(seen).toEqual({ role: "manager", profiles: ["seller"], person: undefined });
   });
 
+  it("keeps the cost of a count when the simulator measures it, and cuts anything else in it", () => {
+    const cost = { index: "none", ms: 62 } as const;
+    expect(simulationResult.parse({ rows: [{ ...row, cost }] }).rows[0]?.cost).toEqual(cost);
+    // A row with no cost stays valid: a simulator that does not measure it says nothing of it.
+    expect(simulationResult.parse({ rows: [row] }).rows[0]).not.toHaveProperty("cost");
+    expect(() =>
+      simulationResult.parse({ rows: [{ ...row, cost: { ...cost, sql: "select 1" } }] }),
+    ).toThrow();
+  });
+
   it("refuses an extension with no simulator, and a second one for the same extension", async () => {
     const registry = new SimulationRegistry();
     const controller = new SimulationController(registry);

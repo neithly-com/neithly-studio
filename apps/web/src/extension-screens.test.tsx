@@ -585,6 +585,7 @@ const worker = mockApi(
           count: "exact",
           visible: 128,
           total: 412,
+          cost: { index: "none", ms: 62 },
           actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
         },
         {
@@ -592,6 +593,7 @@ const worker = mockApi(
           count: "depends",
           visible: null,
           total: null,
+          cost: { index: "used", ms: 0.4 },
           actions: { read: "depends", create: "no", update: "no", delete: "no" },
         },
       ],
@@ -866,6 +868,9 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
     await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
     await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
+    // The cost of each count: an index that serves it, or a warning where none can, with the time.
+    await expect.element(screen.getByText("sans index ⚠ 62 ms")).toBeVisible();
+    await expect.element(screen.getByText("index ✓ 0,4 ms")).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-simulation.png" });
     expect(simulated).toEqual([
       { branch: "main", extension: "hello", role: "manager", profiles: [] },

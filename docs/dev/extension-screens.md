@@ -256,3 +256,12 @@ The screen has two columns, as its accepted mockup: who (role, profiles, person)
 is read only on the left, the table on the right ("12 of 340", and yes / no / depends in words).
 Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
 table and the scenarios of that mockup are not drawn yet.
+
+**Cost.** A simulator that measures it gives each row `cost: { index: "used" | "none" | "unknown", ms }`
+(the generated app's `withCost(db, query, count)`, `admin/simulation/cost.ts`): `ms` is how long
+the count took, and `index` whether an index can serve the filtered query, told with `explain`
+(which runs nothing; a plan with no index is planned again with whole-table reads off, for the
+transaction only, because Postgres reads a small table whole even where an index exists). A simulator
+that does not call it leaves `cost` out, and the console draws no "Cost" column. The field is optional:
+an app of revision 28 without it still answers, and a tool older than this field refuses an app that
+sends it (the result schema is closed).

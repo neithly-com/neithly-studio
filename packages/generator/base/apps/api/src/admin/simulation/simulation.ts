@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
+import { simulatedCost } from "#src/admin/simulation/cost";
+
 /** Whether a person could do an action on a table: `depends` when it turns on who the person is. */
 export const simulatedAnswer = z.enum(["yes", "no", "depends"]);
 
@@ -24,6 +26,8 @@ export const simulationResult = z
           count: simulatedCount,
           visible: z.int().min(0).nullable(),
           total: z.int().min(0).nullable(),
+          // Only for a simulator that measures it (`withCost`): absent says nothing about the cost.
+          cost: simulatedCost.optional(),
           actions: z.strictObject({
             read: simulatedAnswer,
             create: simulatedAnswer,

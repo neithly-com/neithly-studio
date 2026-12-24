@@ -101,6 +101,13 @@ export const simulatedRowSchema = z.strictObject({
   count: z.enum(["exact", "approximate", "too-long", "depends"]),
   visible: z.int().min(0).nullable(),
   total: z.int().min(0).nullable(),
+  /** What the count cost, when the extension's simulator measures it: an index that serves it, and ms. */
+  cost: z
+    .strictObject({
+      index: z.enum(["used", "none", "unknown"]),
+      ms: z.number().min(0).max(3_600_000),
+    })
+    .optional(),
   actions: z.strictObject({
     read: simulatedAnswerSchema,
     create: simulatedAnswerSchema,

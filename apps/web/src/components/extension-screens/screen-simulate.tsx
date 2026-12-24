@@ -79,6 +79,8 @@ export function SimulateView({
   const simulate = useSimulateExtension();
   const chosen = role || roles[0]?.value || "";
   const result = simulate.data;
+  // The column exists only when the extension's simulator measures a cost.
+  const costed = result?.rows.some((row) => row.cost !== undefined) ?? false;
   return (
     <section
       aria-label={sayIn(i18n.language, component.title, where.messages)}
@@ -172,6 +174,9 @@ export function SimulateView({
                           {t(`simulate.actions.${action}`)}
                         </th>
                       ))}
+                      {costed && (
+                        <th className="px-3 py-2 font-normal">{t("simulate.cost.title")}</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -192,11 +197,17 @@ export function SimulateView({
                             )}
                           </td>
                         ))}
+                        {costed && (
+                          <td className="px-3 py-2">{row.cost && <CostBadge cost={row.cost} />}</td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            )}
+            {costed && !result.tooLong && (
+              <p className="text-xs text-muted-foreground">{t("simulate.cost.note")}</p>
             )}
             <Consequence tone={result.draftChanges > 0 ? "warning" : "note"}>
               {t("simulate.rules")}
@@ -227,5 +238,24 @@ function Reading({
   const said = t("simulate.visibleOfTotal", { visible: row.visible, total: row.total });
   return (
     <span className="whitespace-nowrap">{row.count === "approximate" ? `≈ ${said}` : said}</span>
+  );
+}
+
+/** What a count cost, as the accepted mockup: « index ✓ 0,4 ms », or « sans index ⚠ 62 ms ». */
+function CostBadge({ cost }: { cost: { index: "used" | "none" | "unknown"; ms: number } }) {
+  const { t, i18n } = useTranslation("screens");
+  const ms = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(cost.ms);
+  return (
+    <span
+      className={
+        cost.index === "none"
+          ? "rounded border border-status-waiting px-1.5 py-0.5 text-xs whitespace-nowrap text-status-waiting"
+          : cost.index === "used"
+            ? "border-status-passed text-status-passed rounded border px-1.5 py-0.5 text-xs whitespace-nowrap"
+            : "rounded border px-1.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground"
+      }
+    >
+      {t(`simulate.cost.${cost.index}`, { ms })}
+    </span>
   );
 }
