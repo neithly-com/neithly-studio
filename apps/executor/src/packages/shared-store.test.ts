@@ -9,6 +9,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -210,6 +211,26 @@ describe("the files a project hands to the user of the store", () => {
     const first = store.clean([], 0);
     expect(await store.clean([], 0)).toBeUndefined();
     await first;
+  });
+
+  it("removes at the cleaning the scratch folders a cut left, and only the old ones", async () => {
+    const removed: string[] = [];
+    const store = new SharedStore(join(root, "store-scratch"), "http://registry.test", {
+      ...host,
+      remove: async (paths) => void removed.push(...paths),
+    });
+    await store.prepare();
+    const scratch = join(root, "store-scratch", "scratch");
+    await mkdir(join(scratch, "cut"));
+    await mkdir(join(scratch, "cut-clean"));
+    await mkdir(join(scratch, "running"));
+    const old = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+    await utimes(join(scratch, "cut"), old, old);
+    await utimes(join(scratch, "cut-clean"), old, old);
+
+    await store.clean([], 24 * 60 * 60_000);
+
+    expect(removed.sort()).toEqual([join(scratch, "cut"), join(scratch, "cut-clean")]);
   });
 
   it("makes the index of a view again at each install, from the last snapshot", async () => {

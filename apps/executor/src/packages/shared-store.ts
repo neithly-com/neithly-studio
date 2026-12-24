@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isMap, isScalar, parseDocument } from "yaml";
@@ -222,6 +222,9 @@ export class SharedStore {
     const job = (async () => {
       while (this.active > 0) await new Promise<void>((resolve) => (this.drained = resolve));
       const account = await this.host.account();
+      // A cut in the middle of a fill leaves its scratch folder. No install runs now, so what is
+      // older than the grace belongs to no fill.
+      await this.dropOldScratch(graceMs, account);
       return collect(
         join(this.packages, "v11"),
         homes,
@@ -238,6 +241,16 @@ export class SharedStore {
     } finally {
       this.cleaning = undefined;
     }
+  }
+
+  private async dropOldScratch(graceMs: number, account: Account) {
+    const folder = join(this.dir, "scratch");
+    const old: string[] = [];
+    for (const name of await readdir(folder).catch(() => [] as string[])) {
+      const info = await lstat(join(folder, name)).catch(() => undefined);
+      if (info && Date.now() - info.mtimeMs >= graceMs) old.push(join(folder, name));
+    }
+    if (old.length > 0) await this.host.remove(old, this.dir, account);
   }
 
   /**
