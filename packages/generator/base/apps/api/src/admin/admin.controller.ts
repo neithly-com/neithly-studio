@@ -528,7 +528,11 @@ export class AdminController {
     // end piece:!engine
     // Revision 28: listed by an app whose extensions registered a simulator.
     // piece:database
-    return this.simulation.size > 0 ? { ...meta, features: [...meta.features, "simulate"] } : meta;
+    // `toResponse` types the meta loosely: the schema of the route checks what leaves.
+    const listed = meta as { features: string[] };
+    return this.simulation.size > 0
+      ? { ...listed, features: [...listed.features, "simulate"] }
+      : meta;
     // end piece:database
     // piece:!database
     return meta;
