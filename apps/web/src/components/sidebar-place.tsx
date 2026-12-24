@@ -186,6 +186,7 @@ export function PlaceLink({
   icon,
   label,
   name,
+  tag,
   rail,
 }: {
   link: LinkProps;
@@ -195,6 +196,8 @@ export function PlaceLink({
   label: string;
   /** Its name, when the label alone would be another place's: it starts with the label. */
   name?: string;
+  /** A small word after the label ("Extension"), left out in the rail. */
+  tag?: string;
   rail: boolean;
 }) {
   return (
@@ -207,6 +210,9 @@ export function PlaceLink({
     >
       {icon}
       <span className={cn(rail && "sr-only")}>{label}</span>
+      {tag && !rail && (
+        <span className="rounded-md border px-1.5 text-xs text-muted-foreground">{tag}</span>
+      )}
     </Link>
   );
 }

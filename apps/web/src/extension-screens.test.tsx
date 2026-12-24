@@ -599,7 +599,9 @@ describe("the screens of extensions", () => {
     await expect.element(section.getByText("Fourni par hello-teams")).toBeVisible();
     await expect.element(section.getByLabelText("Colonne d'équipe")).toBeVisible();
     // Its page is in the menu, under a group of its own.
-    await expect.element(screen.getByRole("link", { name: "Réglages de Hello" })).toBeVisible();
+    const entry = screen.getByRole("link", { name: /Réglages de Hello/ });
+    await expect.element(entry).toBeVisible();
+    await expect.element(entry.getByText("Extension", { exact: true })).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-screen.png" });
   });
 

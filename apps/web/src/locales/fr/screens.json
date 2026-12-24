@@ -1,4 +1,5 @@
 {
+  "pill": "Extension",
   "nav": "Extensions",
   "providedBy": "Fourni par {{extension}}",
   "loading": "Ouverture de l'écran…",
