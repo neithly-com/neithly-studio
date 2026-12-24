@@ -346,6 +346,14 @@
       "releasesCaption": "Versions publiées chaque mois, lues dans le registre.",
       "releasesEmpty": "Aucune date de sortie connue.",
       "chartLabel": "Versions publiées par mois, les douze derniers mois"
+    },
+    "versionDetail": {
+      "notes": "Notes de version",
+      "noNotes": "Le dépôt n'en publie pas pour cette version.",
+      "requires": "Extensions demandées",
+      "noChange": "Comme la version installée",
+      "needs": "Demande",
+      "checks": "Contrôle"
     }
   },
   "maintenance": {

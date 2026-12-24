@@ -235,5 +235,41 @@
       "issues": "Report a problem",
       "releases": "Release notes"
     }
+  },
+  "versions": {
+    "search": "Search a version",
+    "showPre": "Show pre-releases",
+    "count_one": "{{count}} version",
+    "count_other": "{{count}} versions",
+    "hiddenPre_one": "{{count}} pre-release hidden",
+    "hiddenPre_other": "{{count}} pre-releases hidden",
+    "group": "{{major}}.x",
+    "none": "No version matches.",
+    "empty": "No version is known.",
+    "tag": {
+      "installed": "installed",
+      "latest": "latest",
+      "prerelease": "pre-release",
+      "deprecated": "deprecated",
+      "revoked": "revoked"
+    },
+    "jump": {
+      "major": "major",
+      "minor": "minor",
+      "patch": "patch"
+    },
+    "flaw_one": "{{count}} known flaw",
+    "flaw_other": "{{count}} known flaws",
+    "switchTo": "Switch to {{version}}",
+    "backTo": "Go back to {{version}}",
+    "confirmBack": "Going back to {{version}} may drop what a newer version added. Confirm?",
+    "confirm": "Go back",
+    "cancel": "Cancel",
+    "current": "Installed",
+    "more": "Show {{count}} more",
+    "detail": "Details of {{version}}",
+    "loading": "Reading the versions…",
+    "failed": "The versions could not be read.",
+    "retry": "Try again"
   }
 }
