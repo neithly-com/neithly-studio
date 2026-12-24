@@ -25,10 +25,10 @@ services:
     container_name: neithly-studio
     restart: unless-stopped
     logging: { driver: local }
-    ports: ["80:80", "443:443"]
+    ports: ["127.0.0.1:8080:80"]
     volumes: ["neithly-studio-data:/data"]
     environment:
-      SITE_ADDRESS: tool.example.com
+      ALLOWED_HOSTS: tool.example.com
       UPDATER_URL: http://updater:3300
       UPDATER_SECRET: ${UPDATER_SECRET}
   # Remplace l'outil par son image plus récente quand un administrateur le demande (voir « Mettre à jour »).
@@ -51,18 +51,16 @@ Sans Compose, ou sans l'updater, l'outil seul tient en une commande :
 
 ```bash
 docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 80:80 -p 443:443 -v neithly-studio-data:/data \
-  -e SITE_ADDRESS=tool.example.com \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data \
+  -e ALLOWED_HOSTS=tool.example.com \
   ghcr.io/neithly-com/neithly-studio:latest
 ```
 
-Sur votre propre machine, sans domaine, remplacez le `docker run` par celui-ci, puis ouvrez
-<http://localhost:8080> :
+L'outil répond en http sur le port 8080 du serveur : envoyez votre proxy inverse (Caddy, Traefik…) vers lui, le proxy s'occupe du HTTPS. `ALLOWED_HOSTS` est votre domaine ; sur votre propre machine, laissez-le de côté et ouvrez <http://localhost:8080>.
 
-```bash
-docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/neithly-studio:latest
-```
+Un proxy qui tourne dans un conteneur (Coolify, Dokploy, Caddy ou Traefik dans Docker) ne peut pas atteindre ce port : mettez-le sur le même réseau Docker, envoyez-le vers `neithly-studio:80`, et retirez `ports`.
+
+Sans proxy, laissez l'outil tenir son domaine et son certificat HTTPS : publiez `80:80` et `443:443`, et mettez `SITE_ADDRESS=tool.example.com` à la place de `ALLOWED_HOSTS`.
 
 ### Une autre version
 
@@ -100,10 +98,6 @@ Aucun n'est obligatoire. À son premier démarrage, l'outil crée ses secrets et
 | `UPDATER_URL`, `UPDATER_SECRET` | L'updater à côté de l'outil et son secret, ensemble : ils activent le bouton de mise à jour de la console (voir [Depuis la console](updates.md#depuis-la-console))                               |
 | `GITHUB_CLIENT_ID`              | Avec `GITHUB_CLIENT_SECRET` : l'OAuth App qui permet de se connecter avec GitHub (voir [Se connecter avec GitHub](accounts.md#se-connecter-avec-github)). Sans elles, le bouton n'est pas montré |
 | `GITHUB_CLIENT_SECRET`          | Le secret de cette OAuth App. Gardez-le hors du dépôt                                                                                                                                            |
-
-Derrière une plateforme qui tient déjà les ports 80 et 443 (Coolify, Dokploy…), laissez
-`SITE_ADDRESS` de côté, envoyez la plateforme vers le port 80 du conteneur, et mettez le domaine dans
-`ALLOWED_HOSTS`. La plateforme s'occupe du HTTPS.
 
 ## 3. Vérifier
 

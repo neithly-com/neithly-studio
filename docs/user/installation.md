@@ -25,10 +25,10 @@ services:
     container_name: neithly-studio
     restart: unless-stopped
     logging: { driver: local }
-    ports: ["80:80", "443:443"]
+    ports: ["127.0.0.1:8080:80"]
     volumes: ["neithly-studio-data:/data"]
     environment:
-      SITE_ADDRESS: tool.example.com
+      ALLOWED_HOSTS: tool.example.com
       UPDATER_URL: http://updater:3300
       UPDATER_SECRET: ${UPDATER_SECRET}
   # Replaces the tool by its newer image when an admin asks for it (see "Update").
@@ -51,18 +51,16 @@ Without Compose, or without the updater, the tool alone is one command:
 
 ```bash
 docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 80:80 -p 443:443 -v neithly-studio-data:/data \
-  -e SITE_ADDRESS=tool.example.com \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data \
+  -e ALLOWED_HOSTS=tool.example.com \
   ghcr.io/neithly-com/neithly-studio:latest
 ```
 
-On your own machine, without a domain, replace the `docker run` by this one, then open
-<http://localhost:8080>:
+The tool answers over http on port 8080 of the server: send your reverse proxy (Caddy, Traefik…) to it, and the proxy takes care of HTTPS. `ALLOWED_HOSTS` is your domain; on your own machine, leave it out and open <http://localhost:8080>.
 
-```bash
-docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/neithly-studio:latest
-```
+A proxy that runs in a container (Coolify, Dokploy, Caddy or Traefik in Docker) cannot reach that port: put it on the same Docker network, send it to `neithly-studio:80`, and remove `ports`.
+
+Without a proxy, let the tool hold its domain and its HTTPS certificate: publish `80:80` and `443:443`, and set `SITE_ADDRESS=tool.example.com` instead of `ALLOWED_HOSTS`.
 
 ### Another version
 
@@ -100,10 +98,6 @@ None is required. At its first start, the tool makes its secrets and its databas
 | `UPDATER_URL`, `UPDATER_SECRET` | The updater next to the tool and its secret, together: they turn on the update button of the console (see [From the console](updates.md#from-the-console))                         |
 | `GITHUB_CLIENT_ID`              | With `GITHUB_CLIENT_SECRET`: the OAuth App that lets people sign in with GitHub (see [Sign in with GitHub](accounts.md#sign-in-with-github)). Without them the button is not shown |
 | `GITHUB_CLIENT_SECRET`          | The secret of that OAuth App. Keep it out of the repository                                                                                                                        |
-
-Behind a platform that already holds ports 80 and 443 (Coolify, Dokploy…), leave `SITE_ADDRESS` out,
-send the platform to port 80 of the container, and put the domain in `ALLOWED_HOSTS`. The platform
-takes care of HTTPS.
 
 ## 3. Check
 
