@@ -38,6 +38,10 @@ describe("the logo of a package (docs/test-plan: npm packages, dependency down a
     expect(githubRepositoryOf("https://gitlab.com/a/b")).toBeNull();
     expect(githubRepositoryOf("https://github.com.evil.test/a/b")).toBeNull();
     expect(githubRepositoryOf("https://github.com/only-owner")).toBeNull();
+    // Dots alone would climb out of /repos/ in the request.
+    expect(githubRepositoryOf("https://github.com/../emojis")).toBeNull();
+    expect(githubRepositoryOf("https://github.com/a/..")).toBeNull();
+    expect(githubRepositoryOf("https://github.com/./b")).toBeNull();
     expect(githubRepositoryOf(null)).toBeNull();
   });
 

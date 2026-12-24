@@ -21,7 +21,10 @@ type Fetch = typeof fetch;
 export function githubRepositoryOf(address: string | null): { owner: string; repo: string } | null {
   if (!address) return null;
   const found = /^https:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\/.*)?$/.exec(address);
-  return found?.[1] && found[2] ? { owner: found[1], repo: found[2] } : null;
+  const [, owner, repo] = found ?? [];
+  // `..` would climb out of /repos/ once the address is normalised.
+  if (!owner || !repo || /^\.+$/.test(owner) || /^\.+$/.test(repo)) return null;
+  return { owner, repo };
 }
 
 /** What the picture is, from its first bytes: only PNG and JPEG are given on. */
@@ -62,6 +65,8 @@ export class Logos {
   }
 
   private remember(key: string, logo: string | null) {
+    // Written again, a key goes to the end: the oldest is the one that leaves when the cache is full.
+    this.kept.delete(key);
     if (this.kept.size >= MAX_KEPT) this.kept.delete(this.kept.keys().next().value as string);
     this.kept.set(key, { at: Date.now(), logo });
     return logo;
