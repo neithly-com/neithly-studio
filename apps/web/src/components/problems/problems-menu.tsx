@@ -20,7 +20,8 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Segmented } from "#src/components/ui/segmented";
 import type { CodeTarget } from "#src/components/use-code-commands";
-import { saidText } from "#src/lib/ui/said";
+import { i18n } from "#src/i18n/i18n";
+import { partsOf, saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 type Filter = "all" | "error" | "warning";
@@ -30,10 +31,31 @@ const listed = (problem: Problem): ListedProblem => ({
   key: problemKey(problem),
   severity: problem.severity,
   said: saidText(problem),
+  parts: partsOf(problem),
   line: problem.at?.line,
   ...(problem.protect ? { action: { label: "protect", disabled: false } } : {}),
+  ...fixOf(problem),
   ...(problem.code === "breaking-without-version" ? { breaking: problem } : {}),
 });
+
+/**
+ * The fix the pane of the file offers for these, whose button the list shows before the file is
+ * open: a step put in a Transaction, a route declared before the one that takes its requests.
+ */
+function fixOf(problem: Pick<Problem, "code" | "key" | "values">) {
+  if (problem.code === "db-write-not-transactional") {
+    return { action: { label: i18n.t("editor:file.wrapStep"), disabled: false } };
+  }
+  if (problem.key === "problem.routeCaptured") {
+    return {
+      action: {
+        label: i18n.t("editor:file.routeBefore", { route: String(problem.values?.route ?? "") }),
+        disabled: false,
+      },
+    };
+  }
+  return {};
+}
 
 const elementOf = (elements: ElementIndex["elements"] | undefined, path: string) =>
   elements?.find((element) => element.kind === "workflow" && element.path === path);
@@ -74,20 +96,37 @@ function ProblemRow({
               {problem.where ?? t("problems.line", { line: problem.line })}
             </span>
           )}
-          {text ?? <span>{problem.said}</span>}
-          {problem.action?.hint && (
+          {text ??
+            (problem.parts ? (
+              <>
+                <span className="font-medium">{problem.parts.title}</span>
+                <span>{problem.parts.body}</span>
+              </>
+            ) : (
+              <span>{problem.said}</span>
+            ))}
+          {problem.action?.hint && !problem.parts && (
             <span className="text-xs text-muted-foreground">{problem.action.hint}</span>
           )}
         </span>
         <ChevronRight aria-hidden className="size-4 flex-none text-muted-foreground" />
       </button>
-      {(problem.action || extra) && (
+      {(problem.action || extra || problem.parts?.hint || problem.parts?.detail) && (
         <div className="flex flex-col items-start gap-1 pr-2 pb-2 pl-9">
+          {problem.parts?.hint && (
+            <span className="text-xs text-muted-foreground">{problem.parts.hint}</span>
+          )}
+          {problem.parts && problem.action?.hint && (
+            <span className="text-xs text-muted-foreground">{problem.action.hint}</span>
+          )}
           {extra}
           {problem.action && (
             <Button size="xs" disabled={problem.action.disabled || readOnly} onClick={onRun}>
               {problem.action.label === "protect" ? t("file.protect") : problem.action.label}
             </Button>
+          )}
+          {problem.parts?.detail && (
+            <span className="text-xs text-muted-foreground">{problem.parts.detail}</span>
           )}
         </div>
       )}

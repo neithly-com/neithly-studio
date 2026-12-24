@@ -43,6 +43,20 @@ const extensions = {
   },
 };
 
+/** The core of the permissions, when a test installs it: what it says by person. */
+const core = {
+  roles: new Map<string, string | null>(),
+  down: false,
+  installed: false,
+};
+Object.assign(extensions, {
+  roleOf: async (userId: string) => {
+    if (!core.installed) return undefined;
+    if (core.down) throw new Error("The core is down");
+    return core.roles.get(userId) ?? null;
+  },
+});
+
 @Global()
 @Module({
   providers: [{ provide: Symbol.for("nocode.extension-users"), useValue: extensions }],
@@ -307,5 +321,60 @@ describe("a person lent to a request of the test mode", () => {
     ]) {
       await send("/probe/anyone", headers).expect(401);
     }
+  });
+});
+
+describe("with the Permissions core: the role comes from its provider (ADR 0092)", () => {
+  const ada = () => `basic ${id("ada")}`;
+  beforeEach(() => {
+    core.roles.clear();
+    core.down = false;
+    core.installed = true;
+  });
+  afterAll(() => {
+    core.installed = false;
+  });
+
+  it("takes the role of the core, and not the one left in auth_users.role", async () => {
+    await call("anyone", ada()).expect(200);
+    await set("ada", { role: MANAGER });
+    // The old column says Manager; the core says nothing: no role, nothing opens.
+    await call("manager", ada()).expect(403);
+    core.roles.set(id("ada"), SELLER as string);
+    const { body } = await call("anyone", ada()).expect(200);
+    expect(body.role).toBe(SELLER);
+    await call("manager", ada()).expect(403);
+    await call("either", ada()).expect(200);
+  });
+
+  it("reads it at each call: a role taken away counts at once", async () => {
+    core.roles.set(id("ada"), MANAGER as string);
+    await call("manager", ada()).expect(200);
+    core.roles.delete(id("ada"));
+    await call("manager", ada()).expect(403);
+  });
+
+  it("gives no role when the core cannot answer: it closes, it never opens", async () => {
+    await call("anyone", ada()).expect(200);
+    await set("ada", { role: MANAGER });
+    core.roles.set(id("ada"), MANAGER as string);
+    core.down = true;
+    await call("manager", ada()).expect(403);
+    const { body } = await call("anyone", ada()).expect(200);
+    expect(body.role).toBeNull();
+  });
+
+  it("still refuses a blocked person, whatever the core says", async () => {
+    core.roles.set(id("ada"), MANAGER as string);
+    await call("anyone", ada()).expect(200);
+    await set("ada", { blocked: true });
+    await call("manager", ada()).expect(403);
+  });
+
+  it("keeps the role of auth_users.role while no core is installed", async () => {
+    core.installed = false;
+    await call("anyone", ada()).expect(200);
+    await set("ada", { role: MANAGER });
+    await call("manager", ada()).expect(200);
   });
 });

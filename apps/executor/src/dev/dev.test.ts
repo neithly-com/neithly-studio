@@ -23,6 +23,7 @@ import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
 import { repositoryDir } from "#src/repository-home";
+import { repositoryPnpm } from "#src/test-pnpm";
 import {
   apiKeyOf,
   appsSecretOf,
@@ -876,7 +877,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           EXECUTOR_SECRET: SECRET,
           EXTENSIONS_DIR: join(root, "extensions"),
           WORKSPACES_DIR: join(root, "dev"),
-          PNPM: process.env.npm_execpath ?? "pnpm",
+          PNPM: repositoryPnpm(),
           DEV_DATABASE_URL: DATABASE_URL ?? "",
           DEV_VALKEY_URL: VALKEY_URL ?? "",
           DEV_PORTS: "4600-4699",
@@ -2341,7 +2342,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
           ISOLATE: "off",
           EXECUTOR_SECRET: SECRET,
           WORKSPACES_DIR: join(root, "migrations"),
-          PNPM: process.env.npm_execpath ?? "pnpm",
+          PNPM: repositoryPnpm(),
         }),
       )
       .compile();

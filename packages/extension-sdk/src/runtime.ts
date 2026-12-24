@@ -179,7 +179,58 @@ export function contextOf(
   environment: Record<string, string | undefined> = process.env,
 ): ExtensionContext {
   const env = Object.fromEntries((extension.env ?? []).map((name) => [name, environment[name]]));
-  return { env, settings: extension.settings, services };
+  const lent = (services as { [LENT]?: Record<string, unknown> })[LENT] ?? {};
+  const installed = (lent as { [INSTALLED]?: ReadonlySet<string> })[INSTALLED];
+  const use = (other: string): unknown => {
+    // The tool writes the list of the extensions installed with the application. Without it nothing
+    // can be said of an extension, and "absent" is never guessed: it would open what it narrows.
+    if (installed === undefined) throw new Error("The list of the extensions installed is missing");
+    // Only an extension the list does not hold is absent: the caller says what it does without it.
+    if (!installed.has(other)) return undefined;
+    // Installed but not declared (`requires` or `integrates`): a mistake of the project, and never
+    // to be read as "not installed", or a right that another extension narrows would open.
+    if (!extension.uses?.includes(other)) {
+      throw new Error(
+        `${extension.slug} reads ${other}, which it does not declare in requires or integrates`,
+      );
+    }
+    // Declared and installed, yet not lent (it failed to build): never read as "not installed".
+    if (lent[other] === undefined) {
+      throw new Error(
+        `The service of ${other} is not available: it lends none, or it failed to build (see the log)`,
+      );
+    }
+    return lent[other];
+  };
+  return { env, settings: extension.settings, services, use, caller: callerOfRun() };
+}
+
+/** The person of the request that started the run of the workflow calling a node, if any. */
+function callerOfRun(): { id: string; role: string | null } | undefined {
+  const storage = (
+    globalThis as {
+      [key: symbol]: { getStore(): { id: string; role: string | null } | undefined } | undefined;
+    }
+  )[Symbol.for("nocode.workflow-caller")];
+  return storage?.getStore();
+}
+
+/** Where the services the extensions lend each other ride on the services of the app, out of sight. */
+export const LENT = Symbol.for("nocode.extension-lent");
+
+/** Hidden on what is lent: the keys of every extension installed, lending a service or not. */
+export const INSTALLED = Symbol.for("nocode.extension-installed");
+
+/** Hidden on what is lent: the extensions whose service failed to build. */
+export const FAILED = Symbol.for("nocode.extension-failed");
+
+/** The services an extension declared (`uses`) and that failed to build: the application must not start. */
+export function servicesMissing(
+  extensions: readonly InstalledExtension[],
+  lent: Record<string, unknown>,
+): string[] {
+  const failed = (lent as { [FAILED]?: readonly string[] })[FAILED] ?? [];
+  return failed.filter((slug) => extensions.some((extension) => extension.uses?.includes(slug)));
 }
 
 /** A user, and the extension that recognised them: an id means something for its extension only. */
@@ -211,6 +262,106 @@ export async function signedInOf(
     }
   }
   return null;
+}
+
+/**
+ * The role a roles provider gives a person (ADR 0092): the first provider answers. `undefined` when no
+ * extension is installed that gives roles, so the application keeps the role of its own table.
+ */
+export async function roleOf(
+  userId: string,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<string | null | undefined> {
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "roles") continue;
+      return provider.roleOf(userId, contextOf(extension, services, environment));
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What the extensions lend to each other: the object each `service` provider builds, under the
+ * folder key of its extension (read through `context.use`). A provider that throws lends nothing, and the others still do: a service is a convenience,
+ * never what a right depends on being open.
+ */
+export function lentServices(
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Record<string, unknown> {
+  const lent: Record<string, Record<string, unknown>> = {};
+  const failed: string[] = [];
+  Object.defineProperty(lent, FAILED, { value: failed, enumerable: false });
+  Object.defineProperty(lent, INSTALLED, {
+    value: new Set(extensions.map((extension) => extension.slug)),
+    enumerable: false,
+  });
+  // The contexts given to `build` see what is lent as it fills: a service reads the others when it
+  // is called, not as it is built, so the order of the extensions does not matter.
+  const view = { ...services };
+  Object.defineProperty(view, LENT, { value: lent, enumerable: false });
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "service") continue;
+      try {
+        lent[extension.slug] = {
+          ...lent[extension.slug],
+          ...provider.build(contextOf(extension, view, environment)),
+        };
+      } catch (error) {
+        // Lends nothing: whoever asks for it finds it missing and refuses, and the application
+        // does not start if an extension declared it (`servicesMissing`).
+        failed.push(extension.slug);
+        console.error(`The service of ${extension.slug} could not be built: ${String(error)}`);
+      }
+    }
+  }
+  return lent;
+}
+
+/** The role of a person by its id, and whether it passes every rule (ADR 0092); undefined when no provider says. */
+export async function roleRefOf(
+  userId: string,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<{ id: string; bypass: boolean } | null | undefined> {
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "roles" || !provider.roleRefOf) continue;
+      return provider.roleRefOf(userId, contextOf(extension, services, environment));
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Gives a person a role through the roles provider (ADR 0092). False when no extension gives roles:
+ * the application then writes `auth_users.role` itself.
+ */
+export async function setRoleOf(
+  userId: string,
+  role: string | null,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<boolean> {
+  for (const extension of extensions) {
+    for (const provider of extension.providers ?? []) {
+      if (provider.kind !== "roles") continue;
+      // A roles provider that cannot give a role: the column the application would write is not
+      // read once a core answers, so writing it would say "done" and change nothing.
+      if (!provider.setRole)
+        throw new Error(`The roles of ${extension.slug} cannot be given from here`);
+      await provider.setRole(userId, role, contextOf(extension, services, environment));
+      return true;
+    }
+  }
+  return false;
 }
 
 /** The first user an auth provider of any installed extension recognises. */

@@ -34,6 +34,7 @@
     "security": "Security",
     "noReadme": "This package has no readme.",
     "noDependencies": "This package has no dependency.",
+    "projectRoot": "the project root",
     "installedIn": "Installed in {{where}}",
     "types": {
       "included": "Types included",

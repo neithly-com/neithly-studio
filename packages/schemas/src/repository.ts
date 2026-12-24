@@ -1347,6 +1347,25 @@ export const branchComparisonSchema = z.object({
 export const extensionCheckSchema = z.object({
   problems: z.array(z.string()),
   conflict: z.boolean(),
+  /**
+   * What the merge dialog offers to settle a missing extension (mockup 7): the extension that
+   * cannot work, what it lacks, and the extension the source branch removed that would give it back
+   * (`keep`, with the applications it was in), when there is one.
+   */
+  fixes: z.array(
+    z.object({
+      broken: z.object({ key: z.string(), name: z.string() }),
+      lacks: z.string(),
+      keep: z
+        .object({
+          id: z.string(),
+          slug: z.string(),
+          name: z.string(),
+          apps: z.array(z.string()),
+        })
+        .nullable(),
+    }),
+  ),
 });
 export type ExtensionCheck = z.infer<typeof extensionCheckSchema>;
 

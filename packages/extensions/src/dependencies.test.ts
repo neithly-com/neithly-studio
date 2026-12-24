@@ -4,6 +4,7 @@ import {
   type Candidate,
   type Catalog,
   dependantsOf,
+  lockBreaks,
   lockProblems,
   removalSet,
   resolveInstall,
@@ -648,6 +649,18 @@ describe("the lock of a project", () => {
       { extension: scope() },
     );
     expect(lockProblems(lock)).toEqual([]);
+  });
+
+  it("gives what a missing extension or capability breaks, as data", () => {
+    expect(lockBreaks(lockWith({ extension: basicAuth() }, { extension: permissions() }))).toEqual(
+      [],
+    );
+    expect(lockBreaks(lockWith({ extension: permissions() }))).toEqual([
+      { broken: "neithly-com--permissions", lacks: { capability: "auth.user@1" } },
+    ]);
+    expect(lockBreaks(lockWith({ extension: scope() }))).toEqual([
+      { broken: "neithly-com--scope", lacks: { extension: "neithly-com/permissions" } },
+    ]);
   });
 
   it("says what a merge of two good branches left broken", () => {

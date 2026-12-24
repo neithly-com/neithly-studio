@@ -1346,6 +1346,41 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
     expect(drafts.get(ROLES)!.content).toBe(rolesFile('["Gérante"]'));
   });
 
+  it("offers the roles of the rules file of Permissions, and adds a typed one there under Admin", async () => {
+    const RULES = "packages/neithly-com--permissions/data/permissions.json";
+    files[USER_GUARD] = "export const ForUser = 1;\n";
+    files[ROLES] = rolesFile('["Ancien"]');
+    files[RULES] = JSON.stringify({
+      version: 1,
+      adminBypass: true,
+      defaultRole: "r_user",
+      tables: [],
+      roles: [
+        { id: "r_admin", name: "Admin", system: true },
+        { id: "r_user", name: "User" },
+        { id: "r_gerante", name: "Gérante", parent: "r_admin" },
+      ],
+      rules: {},
+    });
+    const { screen, access } = await settings();
+    await access.selectOptions("user");
+    const roles = screen.getByRole("combobox", { name: "Rôles" });
+    await roles.click();
+    // The roles of the file, not those of `ROLES`.
+    await expect.element(screen.getByRole("option", { name: "Gérante" }), SOON).toBeVisible();
+    expect(screen.getByRole("option", { name: "Ancien" }).elements()).toHaveLength(0);
+    await roles.fill("Livreur");
+    await screen.getByRole("option", { name: "Créer le rôle « Livreur »" }).click();
+
+    await expect.poll(controllerDraft, SOON).toContain('@ForUser({ roles: ["Livreur"] })');
+    const written = JSON.parse(drafts.get(RULES)?.content ?? "") as {
+      roles: { id: string; name: string; parent?: string }[];
+    };
+    expect(written.roles.at(-1)).toEqual({ id: "r_livreur", name: "Livreur", parent: "r_admin" });
+    // The old list is left alone.
+    expect(drafts.get(ROLES)).toBeUndefined();
+  });
+
   it("says when the roles of the project could not be read, and does not take them for none", async () => {
     files[USER_GUARD] = "export const ForUser = 1;\n";
     files[ROLES] = rolesFile('["Gérante"]');

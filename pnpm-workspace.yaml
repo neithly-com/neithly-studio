@@ -81,7 +81,12 @@ catalog:
   react: ^19.3.1
   react-dom: ^19.3.1
   react-i18next: ^18.0.3
+  react-markdown: ^10.1.0
   reflect-metadata: ^0.2.2
+  rehype-highlight: ^7.0.2
+  rehype-raw: ^7.0.0
+  rehype-sanitize: ^6.0.0
+  remark-gfm: ^4.0.1
   rxjs: ^7.8.2
   shadcn: ^4.23.0
   supertest: ^7.3.1
