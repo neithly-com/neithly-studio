@@ -21,7 +21,7 @@ import {
 } from "#src/components/confirmation";
 import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -288,11 +288,7 @@ export function Uninstall({
             {t("uninstall.kept", { repository: extension.source.repository })}
           </Consequence>
         </Consequences>
-        {failure !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+        {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}

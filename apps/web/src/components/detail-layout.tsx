@@ -21,9 +21,12 @@ export function DetailLayout({
   className?: string;
 }) {
   return (
-    <div className={cn("grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]", className)}>
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
-      {aside}
+    // By the room of the page, not of the window: in the editor, the explorer takes part of it.
+    <div className={cn("@container", className)}>
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="flex min-w-0 flex-col gap-4">{children}</div>
+        {aside}
+      </div>
     </div>
   );
 }

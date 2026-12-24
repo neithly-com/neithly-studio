@@ -30,6 +30,7 @@ import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages
 import { KIND_WORDS } from "#src/components/element-heading";
 import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
+import { FormError } from "#src/components/form";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
 import { Loading } from "#src/components/load-state";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
@@ -458,11 +459,7 @@ function MakeDevBranch({
       >
         <GitBranchPlus aria-hidden /> {t("home.create.makeDev", { dev })}
       </Button>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
     </div>
   );
 }
@@ -613,7 +610,7 @@ export function EditorHome({
               {drafts === undefined ? (
                 // Not read is not none.
                 draftsFailed ? (
-                  <p className="text-sm text-destructive">{draftsFailed}</p>
+                  <FormError message={draftsFailed} />
                 ) : (
                   <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
                 )

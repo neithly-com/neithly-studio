@@ -6,15 +6,13 @@ import { useTranslation } from "react-i18next";
 import type { ComboboxOption } from "#src/components/ui/combobox";
 import { Matched } from "#src/components/ui/completion";
 import { menuItem, SURFACE } from "#src/components/ui/menu";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 /** The value of the line that makes a choice: no name of a real one holds this character. */
 const CREATE = "\u0000create";
 
 const labelOf = (option: ComboboxOption) => option.label ?? option.value;
-
-/** Lower case, without accents, as the other bars of the console compare their words. */
-const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** `list` with the item at `from` put at `to`. */
 function moved<T>(list: readonly T[], from: number, to: number) {
@@ -90,9 +88,9 @@ export function MultiCombobox({
   const query = typed.trim();
   const shown = useMemo(() => {
     if (query === "") return options;
-    const words = folded(query);
+    const words = fold(query);
     const found = options.filter((option) =>
-      folded([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
+      fold([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
     );
     const known = options.some((option) => labelOf(option).toLowerCase() === query.toLowerCase());
     return onCreate && !known ? [...found, { value: CREATE, label: onCreate.word(query) }] : found;

@@ -9,6 +9,7 @@ import {
 } from "#src/api/generated/api";
 import type { ExtensionCheck, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 
 type Fix = ExtensionCheck["fixes"][number];
@@ -219,11 +220,7 @@ export function MergeFixes({
           </div>
         </div>
       ))}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
     </div>
   );
 }

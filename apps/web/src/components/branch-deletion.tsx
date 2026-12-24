@@ -17,6 +17,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -187,11 +188,7 @@ function Deletion({
           />
         </Field>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}

@@ -2,10 +2,8 @@ import { Trash2 } from "lucide-react";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 
 import { Matched } from "#src/components/ui/completion";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
-
-/** Lower case, without accents: `Clients` and `clients` are one tag, as the API keeps them. */
-const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** How many propositions the list shows at most: more is narrowed by typing. */
 const SHOWN = 8;
@@ -46,10 +44,10 @@ export function TagField({
   const [active, setActive] = useState(0);
   // Whether the arrows chose a proposition: Enter takes it then, else what was typed.
   const [navigated, setNavigated] = useState(false);
-  const has = (tag: string) => value.some((own) => folded(own) === folded(tag));
+  const has = (tag: string) => value.some((own) => fold(own) === fold(tag));
   const full = value.length >= max;
   const propositions = known
-    .filter((tag) => !has(tag) && folded(tag).includes(folded(typed.trim())))
+    .filter((tag) => !has(tag) && fold(tag).includes(fold(typed.trim())))
     .slice(0, SHOWN);
   const shown = open && !full && propositions.length > 0;
   const add = (tag: string) => {
@@ -59,7 +57,7 @@ export function TagField({
     setNavigated(false);
     if (clean === "" || has(clean) || full) return;
     // A tag known elsewhere keeps the case it has there.
-    onChange([...value, known.find((other) => folded(other) === folded(clean)) ?? clean]);
+    onChange([...value, known.find((other) => fold(other) === fold(clean)) ?? clean]);
   };
   const remove = (tag: string) => {
     onChange(value.filter((own) => own !== tag));

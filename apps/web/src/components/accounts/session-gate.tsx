@@ -22,7 +22,7 @@ import {
   signInWithAPasskey,
 } from "#src/components/accounts/passkeys";
 import { useAppForm } from "#src/components/app-form";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { PageLoadError } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 
@@ -244,11 +244,7 @@ function PasskeySignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       >
         <KeyRound aria-hidden /> {t("account.signIn.passkey")}
       </Button>
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <FormError message={problem} />
     </div>
   );
 }

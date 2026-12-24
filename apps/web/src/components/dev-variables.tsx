@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useReadDevVariables } from "#src/api/generated/api";
 import type { DevVariables } from "#src/api/generated/api.schemas";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -173,11 +174,7 @@ export function DevVariablesCard({
                     }
                   />
                 </div>
-                {problem !== undefined && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {problem}
-                  </p>
-                )}
+                {problem !== undefined && <FormError message={problem} />}
               </div>
             );
           })}
@@ -331,11 +328,7 @@ function VariableRow({
           )}
         </div>
       )}
-      {error !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error !== undefined && <FormError message={error} />}
       {!tool && (
         <p className="text-xs text-muted-foreground">
           {readBy.places === 0

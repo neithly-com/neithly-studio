@@ -742,11 +742,7 @@ export function ChangesDialog({
           )}
           {errors.message !== undefined && <FieldError errors={[{ message: errors.message }]} />}
         </Field>
-        {errors.paths !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {errors.paths}
-          </p>
-        )}
+        {errors.paths !== undefined && <FormError message={errors.paths} />}
         {raises.length > 0 && (
           <div className="flex flex-col gap-1 text-sm">
             <ul aria-label={t("commit.versions")} className="flex flex-col gap-1">

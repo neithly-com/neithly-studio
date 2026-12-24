@@ -69,6 +69,8 @@ import { VersionList, type VersionRow } from "#src/components/version-list";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { type ExtensionPageTab } from "#src/lib/address/tabs";
 import { extensionsLink } from "#src/lib/links";
+import { usePreference } from "#src/lib/preferences";
+import { day } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
 /** The kinds of permission a manifest declares, in the order the page lists them. */
@@ -349,7 +351,8 @@ function Info({
   extension: ExtensionItem | undefined;
   listed: MarketplaceItem | undefined;
 }) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common"]);
+  const timeZone = usePreference((preferences) => preferences.timeZone);
   const shown = extension?.version ?? listed?.offered ?? listed?.latest;
   const version = listed?.versions.find((each) => each.version === shown);
   const repository = listed?.repository ?? extension?.source.repository;
@@ -370,10 +373,7 @@ function Info({
     ]);
   }
   if (version?.published) {
-    facts.push([
-      t("page.info.published"),
-      new Date(version.published).toLocaleDateString(i18n.language),
-    ]);
+    facts.push([t("page.info.published"), day(version.published, timeZone)]);
   }
   if (kind !== undefined)
     facts.push([t("page.info.type"), kind === "module" ? t("type.module") : t("type.app-kind")]);
@@ -584,7 +584,8 @@ function Versions({
   extension: ExtensionItem | undefined;
   listed: MarketplaceItem | undefined;
 }) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common"]);
+  const timeZone = usePreference((preferences) => preferences.timeZone);
   const changed = useExtensionsChanged();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -688,7 +689,7 @@ function Versions({
         canSwitch={extension !== undefined || listed.installed !== null}
         busy={busy}
         onSwitch={(version) => void switchTo(version)}
-        formatDate={(date) => new Date(date).toLocaleDateString(i18n.language)}
+        formatDate={(date) => day(date, timeZone)}
       />
       <FormError message={refused} />
     </div>

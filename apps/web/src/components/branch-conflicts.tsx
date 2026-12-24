@@ -22,6 +22,7 @@ import {
   settledCount,
   withChoice,
 } from "#src/components/conflict-files";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -200,11 +201,7 @@ function Conflicts({
         }
         locked={busy}
       />
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap items-center justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
         <p role="status" className="mr-auto text-sm text-muted-foreground">
           {t("conflicts.progress", { done, total: files.length })}

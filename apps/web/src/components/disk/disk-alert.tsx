@@ -36,7 +36,7 @@ export function DiskRow({ onFollow }: { onFollow: () => void }) {
         onClick={onFollow}
         className="mx-3 flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-muted"
       >
-        <TriangleAlert aria-hidden className="size-4 flex-none text-amber-500" />
+        <TriangleAlert aria-hidden className="size-4 flex-none text-status-waiting" />
         <span className="min-w-0 flex-1">
           {t("disk.lowRow", {
             free: gigabytes(disk.free ?? 0),
@@ -66,7 +66,7 @@ export function DiskCounter() {
         className="shrink-0 gap-1 tabular-nums [header:has([data-problems])_&]:hidden"
         onClick={() => setShown(true)}
       >
-        <TriangleAlert aria-hidden className="size-4 text-amber-500" />1
+        <TriangleAlert aria-hidden className="size-4 text-status-waiting" />1
       </Button>
       <DialogShell
         open={shown}

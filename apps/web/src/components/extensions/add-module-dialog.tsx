@@ -25,6 +25,7 @@ import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
@@ -476,11 +477,7 @@ function Choices({
         </Group>
       </div>
 
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {installed && (
           <div className="mr-auto flex items-center gap-1">

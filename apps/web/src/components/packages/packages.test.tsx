@@ -434,6 +434,31 @@ it("offers the version without the flaw first, and adds that one", async () => {
   details.fixedVersion = null;
 });
 
+it("sums up the flaws of the security tab, and never calls an unchecked version safe", async () => {
+  details.advisories = [
+    { id: "1", title: "Prototype pollution", severity: "critical", url: "https://example.com/a" },
+    { id: "2", title: "Slow regex", severity: "low", url: null },
+  ];
+  details.fixedVersion = "7.1.3";
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("tab", { name: "Sécurité" }).click();
+  await expect.element(screen.getByText("2 failles connues dans la 7.1.2.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Prototype pollution" }))
+    .toHaveAttribute("href", "https://example.com/a");
+  await expect.element(screen.getByRole("button", { name: "Passer à la 7.1.3" })).toBeVisible();
+  details.advisories = [];
+  details.fixedVersion = null;
+});
+
+it("says the security of a version is not checked when the registry did not answer", async () => {
+  details.advisories = null as never;
+  const unchecked = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await unchecked.getByRole("tab", { name: "Sécurité" }).click();
+  await expect.element(unchecked.getByText(/^Non vérifié/)).toBeVisible();
+  details.advisories = [];
+});
+
 it("lets an admin allow the install script of the package", async () => {
   sent.length = 0;
   const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
