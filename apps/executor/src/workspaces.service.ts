@@ -1275,6 +1275,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
     const tools = await this.toolEnv(work, live);
+    // A project installed through the shared store has links to its view, which a reinstall made
+    // before a script (pnpm's `verifyDepsBeforeRun`) would replace by its own copy of every
+    // package, fetched again into a store that nothing cleans. The tool installs on its own.
+    const viewed = await stat(join(home, ".store-view")).then(
+      () => true,
+      () => false,
+    );
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -1291,6 +1298,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
           NODE_OPTIONS: "--max-old-space-size=2048",
+          ...(viewed ? { pnpm_config_verify_deps_before_run: "false" } : {}),
           ...tools,
           ...extra,
         },
