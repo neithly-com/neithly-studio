@@ -84,6 +84,7 @@ const screens = {
       screen: {
         ui: 1,
         id: "sim",
+        width: "wide",
         title: { en: "Simulation", fr: "Simulation" },
         at: "ui.project-page@1",
         rank: 70,
@@ -830,11 +831,13 @@ describe("the screens of extensions", () => {
   it("simulates a role on Dev, says which rules were counted and what depends on the person", async () => {
     document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
     const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
-    await screen.getByRole("button", { name: "Simuler" }).click();
-    await expect.element(screen.getByText("128 / 412")).toBeVisible();
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText("128 sur 412")).toBeVisible();
     await expect.element(screen.getByText("Dépend de la personne").first()).toBeVisible();
     await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
     await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
+    await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-simulation.png" });
     expect(simulated).toEqual([
       { branch: "main", extension: "hello", role: "manager", profiles: [] },
     ]);
