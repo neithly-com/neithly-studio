@@ -5,7 +5,7 @@ import "./styles.css";
 import { messageText } from "@repo/extensions/messages";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import {
   getGetRepositoryMockHandler,
@@ -799,6 +799,22 @@ describe("what an extension asks for", () => {
       "Tablebasic_auth_users",
       "RoutePOST /auth/login",
     ]);
+  });
+});
+
+describe("the tabs of the page of an extension", () => {
+  it("start at the left, under the tabs, whichever the tab", async () => {
+    await page.viewport(1400, 900);
+    const screen = await renderApp("/extensions/fastapi");
+    await expect.element(screen.getByRole("tablist")).toBeVisible();
+    const list = screen.getByRole("tablist").element() as HTMLElement;
+    for (const name of ["Ce qu'elle apporte", "Dépendances", "Source", "Documentation"]) {
+      await screen.getByRole("tab", { name }).click();
+      const panel = screen.getByRole("tabpanel").element() as HTMLElement;
+      await expect
+        .poll(() => panel.firstElementChild?.getBoundingClientRect().left ?? -1)
+        .toBeCloseTo(list.getBoundingClientRect().left, -1);
+    }
   });
 });
 
