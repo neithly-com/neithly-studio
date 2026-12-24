@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  BODY_LIMIT,
   changesOf,
   type Commit,
   nextTag,
   pullRequestsByCommit,
+  latestReleased,
+  refuseOlder,
+  releasedAs,
+  startOf,
   releaseNotes,
+  releaseNotesThatFit,
   summaryOf,
   withRelease,
 } from "#scripts/release";
@@ -232,6 +238,21 @@ describe("changesOf", () => {
     expect(asked).not.toContain("commits/build/pulls");
   });
 
+  it("compares from the start it is given, to carry the promotions before it", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = new URL(url).pathname.replace("/repos/owner/tool/", "");
+      asked.push(path);
+      if (path === "commits/promotion")
+        return Response.json(made("promotion", "Merge", "tip", "head"));
+      if (path.endsWith("/pulls")) return Response.json([]);
+      return Response.json({ total_commits: 1, commits: [made("head", "feat: one", "x")] });
+    });
+    await changesOf("owner/tool", "promotion", "older");
+    expect(asked).toContain("compare/older...head");
+    expect(asked).not.toContain("compare/tip...head");
+  });
+
   it("stops when GitHub holds commits back, rather than release with notes that miss them", async () => {
     hold([made("one", "feat: one", "old")], 2);
     await expect(changesOf("owner/tool", "promotion")).rejects.toThrow("1 of 2 commits");
@@ -249,5 +270,136 @@ describe("withRelease", () => {
     expect(second.indexOf("## v2026.12.20")).toBeLessThan(second.indexOf("## v2026.12.19"));
     expect(second.match(/# Changelog/g)).toHaveLength(1);
     expect(second.endsWith("#### Fixes\n\n- a fix\n")).toBe(true);
+  });
+});
+
+describe("releaseNotesThatFit", () => {
+  const url = "https://github.com/owner/tool/pull/9/commits";
+  // The first release had 2,300 commits and notes of 136,000 characters; GitHub takes 125,000.
+  const many = Array.from({ length: 2000 }, (_, index) => ({
+    message: `feat(web): change number ${index} of the console, said at some length`,
+    pullRequest: index + 1,
+  }));
+
+  it("keeps every change when the notes fit", () => {
+    const changes = [{ message: "feat: run an application in Python", pullRequest: 10 }];
+    expect(releaseNotesThatFit(changes, REPOSITORY, undefined, url)).toBe(
+      releaseNotes(changes, REPOSITORY),
+    );
+  });
+
+  it("keeps the notes of a long promotion under the limit, with a link to the rest", () => {
+    expect(releaseNotes(many, REPOSITORY).length).toBeGreaterThan(BODY_LIMIT);
+    const notes = releaseNotesThatFit(many, REPOSITORY, undefined, url, 40);
+    expect(notes.length).toBeLessThanOrEqual(BODY_LIMIT - 40);
+    expect(notes).toMatch(
+      /…and \d+ more: \[all the changes\]\(https:\/\/github.com\/owner\/tool\/pull\/9\/commits\)/,
+    );
+  });
+
+  it("keeps the breaking changes whole even when everything else is cut to a link", () => {
+    const changes = [
+      ...Array.from({ length: 30 }, (_, index) => ({ message: `feat(api)!: break ${index}` })),
+      ...many,
+    ];
+    const notes = releaseNotes(changes, REPOSITORY, undefined, { limit: 0, url });
+    expect(notes).toContain("break 29");
+    expect(notes).not.toContain("change number 5 ");
+  });
+
+  it("never cuts the breaking changes before the other sections", () => {
+    const changes = [{ message: "feat(api)!: rename the routes of the runs" }, ...many];
+    const notes = releaseNotesThatFit(changes, REPOSITORY, undefined, url);
+    expect(notes).toContain("rename the routes of the runs");
+  });
+});
+
+describe("releasedAs", () => {
+  const releases = [
+    { tag_name: "v2026.12.24", body: "### Fixes\n\n- a fix\n\nPromotion: #854" },
+    { tag_name: "v2026.12.20", body: "Promotion: #7" },
+    { tag_name: "draft", body: null },
+  ];
+
+  it("finds the release of a promotion, by the line the release writes", () => {
+    expect(releasedAs(releases, 854)).toBe("v2026.12.24");
+    expect(releasedAs(releases, 7)).toBe("v2026.12.20");
+  });
+
+  it("does not take a promotion for another with the same digits", () => {
+    expect(releasedAs(releases, 85)).toBeUndefined();
+    expect(releasedAs(releases, 8540)).toBeUndefined();
+  });
+});
+
+describe("startOf", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /**
+   * The history of `main`: merge commits of promotions, newest first, each with the one before as
+   * first parent. `withWorkflow` lists the commits whose tree holds `release.yml`.
+   */
+  function history(merges: readonly string[], withWorkflow: readonly string[]) {
+    vi.stubGlobal("fetch", async (url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      const path = pathname.replace("/repos/owner/tool/", "");
+      if (path === "contents/.github/workflows/release.yml") {
+        return withWorkflow.includes(searchParams.get("ref")!)
+          ? Response.json({})
+          : new Response("{}", { status: 404 });
+      }
+      const sha = path.replace("commits/", "");
+      const at = merges.indexOf(sha);
+      const message =
+        at === -1 ? "feat: something" : `Merge pull request #${at + 100} from a/staging`;
+      const parents = [merges[at + 1] ?? "root", ...(at === -1 ? [] : [`head${at}`])];
+      return Response.json(made(sha, message, ...parents));
+    });
+  }
+
+  it("starts at the tip when the promotion before has a release", async () => {
+    history(["m2", "m1"], ["m2", "m1"]);
+    expect(
+      await startOf("owner/tool", "m2", [
+        { tag_name: "v2026.12.20", body: "x\n\nPromotion: #100" },
+      ]),
+    ).toEqual({ start: "m2", covered: [] });
+  });
+
+  it("goes back over the promotions that were never released, down to the one before the workflow", async () => {
+    // m3 and m2 hold the workflow and have no release; m1 was merged before it existed.
+    history(["m3", "m2", "m1"], ["m3", "m2"]);
+    expect(await startOf("owner/tool", "m3", [])).toEqual({ start: "m1", covered: [101, 100] });
+  });
+
+  it("stops at a commit that is no promotion", async () => {
+    history(["m1"], ["m1"]);
+    expect(await startOf("owner/tool", "plain", [])).toEqual({ start: "plain", covered: [] });
+  });
+});
+
+describe("latestReleased", () => {
+  it("gives the newest promotion that a release carries, whatever its place in the body", () => {
+    expect(
+      latestReleased([
+        { body: "notes\n\nPromotion: #854\nPromotion: #1512" },
+        { body: "Promotion: #1400" },
+        { body: null },
+      ]),
+    ).toBe(1512);
+    expect(latestReleased([])).toBe(0);
+  });
+});
+
+describe("refuseOlder", () => {
+  const releases = [{ body: "notes\n\nPromotion: #854\nPromotion: #900" }];
+
+  it("refuses a promotion older than one released already", () => {
+    expect(() => refuseOlder(releases, 853)).toThrow("#853 is older than #900");
+  });
+
+  it("lets through a newer promotion, and any when none was released", () => {
+    expect(() => refuseOlder(releases, 901)).not.toThrow();
+    expect(() => refuseOlder([], 1)).not.toThrow();
   });
 });

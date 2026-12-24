@@ -2,71 +2,66 @@
 
 **Visual builder. No black box.**
 
-Build backends by drawing workflows, and keep real code.
+A self-hosted tool to build backends: draw the workflows, keep the code. Behind every screen is a
+plain TypeScript repository (NestJS, PostgreSQL, a small workflow engine) that you can open in your
+own editor, change, and host where you like.
 
 [Discord](https://discord.gg/fVkY9T5tPs) · [User guide](docs/user/README.md) ·
 [Installation](docs/user/installation.md) · [Roadmap](ROADMAP.md) ·
 [Contributing](CONTRIBUTING.md)
 
-![The editor, with a workflow drawn as a flowchart: it waits for a decision, then approves the order or refunds it](docs/images/editor-flowchart.png)
+![A workflow drawn as a flowchart in the editor: it sends an invoice, waits for the payment, then sends a receipt or a reminder](docs/images/editor-flowchart.webp)
 
-Neithly Studio is a self-hosted tool. You create a project in the browser, draw its durable
-workflows, declare its tables and events, and watch its runs. Behind each screen there is a plain
-TypeScript repository: NestJS, PostgreSQL and a small workflow engine that lives in your project.
-You can open it in your own editor, change anything, host it anywhere, and stop using the tool
-without losing your application.
+### The same workflow, as code
+
+The flowchart is this file. Change one, and the other follows.
+
+![The same workflow in the code view: a TypeScript class](docs/images/editor-code.webp)
+
+### What a run did
+
+Each step with its attempts and its duration. Here the run waited for the payment, then needed three
+tries to send the receipt.
+
+![The timeline of a completed run, with a wait for an event and a step tried three times](docs/images/run-timeline.webp)
+
+### The database
+
+Declare tables in a form; the tool writes the Drizzle code and the migrations.
+
+![The schema of the database of a veterinary clinic: its tables and their relations](docs/images/database-schema.webp)
+
+## What you get
+
+- **Durable workflows.** A run survives a crash or a restart, sleeps for days, waits for an event,
+  retries a step and can undo what it did.
+- **Git from the start.** Branches, drafts, commits, checks and merges, with or without a remote on
+  GitHub or another host.
+- **Environments.** Local on your machine, Dev run by the tool at each commit, Staging and
+  Production where you host them.
+- **A console for what runs.** Runs, events, database rows, logs and response times.
+- **Teams.** Accounts with three roles, access project by project, passkeys and sign-in with GitHub.
+- **Other languages and building blocks.** [Extensions](docs/user/extensions.md) add FastAPI, Django
+  or Go applications, and modules such as sign-in for your own users. Workflows stay in TypeScript.
+- **Your AI assistant.** An [MCP server](docs/user/ai-assistants.md) lets it read your projects and
+  runs, and change them only if you allow it.
+
+## Try it
+
+With Docker, one command starts everything, database included:
+
+```bash
+docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data \
+  ghcr.io/neithly-com/neithly-studio:latest
+```
+
+Then open <http://localhost:8080> and create the first account. On a server, with your domain, HTTPS,
+updates and backups, follow the [installation guide](docs/user/installation.md).
 
 > [!WARNING]
 > The tool holds your code and its keys. Until its first account exists, anyone who reaches its
 > address can create it. Keep it behind a VPN or an access proxy.
-
-## What it does
-
-- **Visual editor on real code.** A workflow is shown as a flowchart, a stack or its TypeScript. An
-  edit made in one view changes the file, and code written by hand shows up in the others.
-- **Durable workflows.** A run survives a crash or a restart, sleeps for days, waits for an event,
-  retries a step and undoes what it did.
-- **Git from the start.** Branches, drafts, commits, checks, merges and conflicts, with or
-  without a remote on GitHub, GitLab, Gitea or Forgejo.
-- **Environments.** Local on your machine, Dev built and run by the tool at each commit, Staging and
-  Production wherever you host them.
-- **A console for what runs.** Filter runs, read what each step worked on, retry, pause or cancel
-  them, browse the database, follow logs and response times.
-- **In English and French**, light and dark.
-
-### The same workflow, as code
-
-The flowchart above is this file. Change one, and the other follows.
-
-![The same workflow in the code view of the editor, a TypeScript class](docs/images/editor-code.png)
-
-### What a run did
-
-Each step with its attempts and its duration. Here, the label needed three tries, then the run slept
-and waited for the delivery.
-
-![The timeline of a completed run: its steps, a sleep and a wait for an event](docs/images/run-timeline.png)
-
-### How the workflows follow each other
-
-Which event starts which workflow, drawn by the tool from the ones that run.
-
-![The chains of workflows of a shop, from the checkout to the fulfilment, the review and the cancellation](docs/images/workflow-chains.png)
-
-## Try it
-
-You need Docker. The image holds everything, its database included:
-
-```bash
-git clone https://github.com/neithly-com/neithly-studio.git
-cd neithly-studio
-docker build -t neithly-studio .
-docker run -d --name neithly-studio --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data neithly-studio
-```
-
-Then open <http://localhost:8080>. To install it on a server, with a domain, HTTPS, updates and
-backups, follow the [installation guide](docs/user/installation.md).
 
 ## Documentation
 
