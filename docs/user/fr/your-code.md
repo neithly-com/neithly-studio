@@ -20,7 +20,7 @@ puis `pnpm dev` suffisent.
 PostgreSQL utilise le port 5432 et Valkey le 6379 : lancez `pnpm infra:down` dans un projet avant
 d'en démarrer un autre.
 
-Chaque API sert sa documentation OpenAPI sur `/swagger` ; en production, seule la clé admin l'ouvre ([environnements](environments.md)). Dans l'éditeur, l'onglet **Documentation** d'une route montre ce que sa méthode en dit (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`), lu dans le code.
+Chaque API sert sa documentation OpenAPI sur `/swagger` ; en production, seule la clé admin l'ouvre ([environnements](environments.md)). Dans l'éditeur, l'onglet **Documentation** d'une route montre ce que sa méthode en dit (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`), lu dans le code, et son résumé et sa description s'y écrivent. **Nouvelle route…** ajoute une route au contrôleur, ou les cinq routes d'une table (lister, lire, ajouter, modifier, supprimer ; les écritures demandent la clé de l'API) ; **Lire des lignes** fait répondre une route vide avec les lignes d'une table ; la corbeille supprime la route. Ce que l'éditeur ne sait pas lire reste dans la vue Code.
 
 ## Où sont les choses
 

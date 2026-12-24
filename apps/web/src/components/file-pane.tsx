@@ -536,6 +536,13 @@ export function FilePane({
       ),
     [index.data],
   );
+  const allTables = useMemo(
+    () =>
+      (index.data?.elements ?? []).filter(
+        (element): element is IndexedTable => element.kind === "table",
+      ),
+    [index.data],
+  );
   const flowView =
     flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
@@ -562,7 +569,7 @@ export function FilePane({
   // The part whose drawer is open, the part being added, and the edits they write (ADR 0019).
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
-  const formed = event !== undefined || tablesHere.length > 0;
+  const formed = event !== undefined || tablesHere.length > 0 || flows.length > 0;
   const edited = useMemo(
     () => outline ?? (elementFile && formed ? { text: elementFile.text, nodes: [] } : undefined),
     [outline, elementFile, formed],
@@ -2250,6 +2257,8 @@ export function FilePane({
               flows={flows}
               view={flowView}
               workflows={allWorkflows}
+              tables={allTables}
+              {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
             />

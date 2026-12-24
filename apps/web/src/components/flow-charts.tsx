@@ -1,15 +1,23 @@
 import { Tabs } from "@base-ui/react/tabs";
-import type { CodeFlow, IndexedWorkflow, OutlineNode } from "@repo/element-index";
-import { ArrowUpRight, Footprints, Globe, Play, Zap } from "lucide-react";
+import type { CodeFlow, IndexedTable, IndexedWorkflow, OutlineNode } from "@repo/element-index";
+import { ArrowUpRight, Database, Footprints, Globe, Play, Plus, Trash2, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
+import {
+  NewRouteDialog,
+  ReadRowsDialog,
+  RemoveRouteDialog,
+  type RouteEdit,
+} from "#src/components/route-dialogs";
 import { RouteDocumentation } from "#src/components/route-documentation";
 import { MethodPill } from "#src/components/routes";
+import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
+import { IconButton } from "#src/components/ui/icon-button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { cn } from "#src/lib/utils";
 
@@ -66,6 +74,8 @@ export function FlowCharts({
   flows,
   view,
   workflows,
+  tables,
+  onEdit,
   onShowCode,
   onOpen,
 }: {
@@ -75,6 +85,10 @@ export function FlowCharts({
   view: "organigram" | "pile";
   /** The workflows of the branch: the one a route runs documents it. */
   workflows?: readonly IndexedWorkflow[];
+  /** The tables of the branch: what a route reads, and the routes of a table. */
+  tables?: readonly IndexedTable[];
+  /** Writes in the controller of a route; none when the file cannot be written. */
+  onEdit?: RouteEdit;
   onShowCode: (line: number, character?: number) => void;
   /** Opens the file of a workflow. */
   onOpen?: (path: string) => void;
@@ -82,6 +96,7 @@ export function FlowCharts({
   const { t } = useTranslation("editor");
   const [chosen, setChosen] = useState(0);
   const [shown, setShown] = useState<"steps" | "documentation">("steps");
+  const [dialog, setDialog] = useState<"new" | "read" | "remove">();
   const size = useDrawerWidth("flows");
   const flow = flows[Math.min(chosen, flows.length - 1)];
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
@@ -105,7 +120,7 @@ export function FlowCharts({
   const onSelect = (node: OutlineNode) => onShowCode(node.at.line);
   return (
     <div className="flex h-full min-h-0">
-      {flows.length > 1 && (
+      {(flows.length > 1 || onEdit) && (
         <nav
           aria-label={t("flows.pick")}
           style={{ width: size.width ?? LIST_WIDTH }}
@@ -126,6 +141,16 @@ export function FlowCharts({
               <FlowLabel flow={each} />
             </button>
           ))}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => setDialog("new")}
+              className="mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            >
+              <Plus aria-hidden className="size-3.5" />
+              {t("flows.new.open")}
+            </button>
+          )}
         </nav>
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -136,6 +161,17 @@ export function FlowCharts({
               <span className="min-w-0 truncate font-mono text-sm font-semibold">
                 {flow.trigger.path}
               </span>
+              {onEdit && (
+                <span className="ml-auto flex shrink-0 items-center gap-1">
+                  <Button variant="outline" size="sm" onClick={() => setDialog("read")}>
+                    <Database aria-hidden className="size-3.5" />
+                    {t("flows.read.open")}
+                  </Button>
+                  <IconButton label={t("flows.remove.open")} onClick={() => setDialog("remove")}>
+                    <Trash2 aria-hidden className="size-4" />
+                  </IconButton>
+                </span>
+              )}
             </h2>
             {documented ? (
               <>
@@ -185,7 +221,13 @@ export function FlowCharts({
         )}
         <div className="min-h-0 flex-1">
           {flow.trigger.type === "http" && shown === "documentation" ? (
-            <RouteDocumentation key={flow.name} doc={flow.doc} />
+            <RouteDocumentation
+              // What the code says now, after a write or a change in the Code view, starts the fields again.
+              key={`${flow.name}:${flow.doc?.summary}:${flow.doc?.description}`}
+              doc={flow.doc}
+              route={flow.name}
+              onEdit={onEdit}
+            />
           ) : view === "organigram" ? (
             <Organigram
               key={flow.name}
@@ -205,6 +247,29 @@ export function FlowCharts({
           )}
         </div>
       </div>
+      {onEdit && (
+        <>
+          <NewRouteDialog
+            open={dialog === "new"}
+            onOpenChange={(open) => setDialog(open ? "new" : undefined)}
+            tables={tables ?? []}
+            onEdit={onEdit}
+          />
+          <ReadRowsDialog
+            open={dialog === "read"}
+            onOpenChange={(open) => setDialog(open ? "read" : undefined)}
+            tables={tables ?? []}
+            route={flow.name}
+            onEdit={onEdit}
+          />
+          <RemoveRouteDialog
+            open={dialog === "remove"}
+            onOpenChange={(open) => setDialog(open ? "remove" : undefined)}
+            route={flow.name}
+            onEdit={onEdit}
+          />
+        </>
+      )}
     </div>
   );
 }

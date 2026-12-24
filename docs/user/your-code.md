@@ -20,7 +20,7 @@ migrations; run it again at any time, it keeps what exists. The other days, `pnp
 PostgreSQL uses port 5432 and Valkey 6379: run `pnpm infra:down` in one project before starting
 another.
 
-Each API serves its OpenAPI documentation at `/swagger`; in production, only the admin key opens it ([environments](environments.md)). In the editor, the **Documentation** tab of a route shows what its method says of itself there (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`), read from the code.
+Each API serves its OpenAPI documentation at `/swagger`; in production, only the admin key opens it ([environments](environments.md)). In the editor, the **Documentation** tab of a route shows what its method says of itself there (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`), read from the code, and its summary and description are written there. **New route…** adds a route to the controller, or the five routes of a table (list, read, add, update, delete; the writes need the key of the API); **Read rows** makes an empty route answer with the rows of a table; the bin removes the route. What the editor cannot read stays in the Code view.
 
 ## Where things are
 

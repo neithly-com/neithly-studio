@@ -199,6 +199,25 @@ export function ensureImport(writer: Writer, name: string, module: string) {
 }
 
 /**
+ * {@link ensureImport} for several names of one module, written in one change: two changes to
+ * the braces of one import would overlap.
+ */
+export function ensureImports(writer: Writer, names: readonly string[], module: string) {
+  const missing = names.filter((name) => !importsAlready(writer, name, module));
+  if (missing.length === 0) return;
+  const existing = writer.source.top
+    .getChildren("ImportDeclaration")
+    .find(
+      (declaration) =>
+        moduleOf(writer, declaration) === module && specifiersOf(writer, declaration) !== undefined,
+    );
+  if (!existing) return addImportLine(writer, missing, module);
+  let specifiers: { text: string }[] = specifiersOf(writer, existing) ?? [];
+  for (const name of missing) specifiers = withName(specifiers, name);
+  writeImport(writer, existing, specifiers);
+}
+
+/**
  * {@link ensureImport} for a name the code reads when it runs: an `import type` that has it
  * becomes an import of values, its other names each marked `type`.
  */

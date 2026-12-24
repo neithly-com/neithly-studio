@@ -58,7 +58,7 @@ export function normalRoute(...parts: string[]) {
 }
 
 /** The path a decorator gives: a string, nothing, or `{ path }`; undefined when it is code. */
-function pathOf(call: SyntaxNode, source: Source): string | undefined {
+export function pathOf(call: SyntaxNode, source: Source): string | undefined {
   const [first] = argumentsOf(call);
   if (!first) return "";
   const text = source.string(first);
@@ -83,7 +83,7 @@ function runsOf(text: string) {
   return runs === undefined ? {} : { runs };
 }
 
-function handledRoutes(path: string, source: Source): Handled[] {
+export function handledRoutes(path: string, source: Source): Handled[] {
   const routes: Handled[] = [];
   for (const declared of classes(source)) {
     const controller = decoratorSettings(declared.decorators, "Controller", source);

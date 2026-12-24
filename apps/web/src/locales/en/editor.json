@@ -915,7 +915,34 @@
       "required": "required",
       "example": "Example of the response {{status}}",
       "json": "JSON",
-      "none": "This route says nothing of itself to Swagger yet. Add `@ApiOperation`, `@ApiQuery` or `@ApiResponse` to its method in the Code view, and it shows here."
+      "none": "This route says nothing of itself to Swagger yet. Add `@ApiOperation`, `@ApiQuery` or `@ApiResponse` to its method in the Code view, and it shows here.",
+      "summaryPlaceholder": "What the route does, in a few words",
+      "descriptionPlaceholder": "What it answers, in Markdown",
+      "notSaved": "Not saved: {{reason}}"
+    },
+    "new": {
+      "open": "New route…",
+      "title": "New route",
+      "table": "Table",
+      "noTable": "No table",
+      "crud": "Create the five routes of the table: list, read, add, update, delete (the writes need the key of the API)",
+      "method": "Method",
+      "path": "Path",
+      "cancel": "Cancel",
+      "create": "Create"
+    },
+    "read": {
+      "open": "Read rows",
+      "title": "Read rows of a table",
+      "order": "Order by",
+      "noOrder": "No order",
+      "add": "Add"
+    },
+    "remove": {
+      "open": "Remove the route",
+      "title": "Remove {{route}}?",
+      "text": "The method and its decorators leave the controller. The code it called stays where it is.",
+      "confirm": "Remove"
     }
   },
   "problems": {

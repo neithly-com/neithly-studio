@@ -984,7 +984,34 @@
       "required": "obligatoire",
       "example": "Exemple de réponse {{status}}",
       "json": "JSON",
-      "none": "Cette route ne dit encore rien d'elle à Swagger. Ajoutez `@ApiOperation`, `@ApiQuery` ou `@ApiResponse` à sa méthode dans la vue Code, et cela s'affichera ici."
+      "none": "Cette route ne dit encore rien d'elle à Swagger. Ajoutez `@ApiOperation`, `@ApiQuery` ou `@ApiResponse` à sa méthode dans la vue Code, et cela s'affichera ici.",
+      "summaryPlaceholder": "Ce que fait la route, en quelques mots",
+      "descriptionPlaceholder": "Ce qu'elle répond, en Markdown",
+      "notSaved": "Pas enregistré : {{reason}}"
+    },
+    "new": {
+      "open": "Nouvelle route…",
+      "title": "Nouvelle route",
+      "table": "Table",
+      "noTable": "Sans table",
+      "crud": "Créer les cinq routes de la table : lister, lire, ajouter, modifier, supprimer (les écritures demandent la clé de l'API)",
+      "method": "Méthode",
+      "path": "Chemin",
+      "cancel": "Annuler",
+      "create": "Créer"
+    },
+    "read": {
+      "open": "Lire des lignes",
+      "title": "Lire des lignes d'une table",
+      "order": "Trier par",
+      "noOrder": "Sans tri",
+      "add": "Ajouter"
+    },
+    "remove": {
+      "open": "Supprimer la route",
+      "title": "Supprimer {{route}} ?",
+      "text": "La méthode et ses décorateurs quittent le contrôleur. Le code qu'elle appelait reste où il est.",
+      "confirm": "Supprimer"
     }
   },
   "problems": {

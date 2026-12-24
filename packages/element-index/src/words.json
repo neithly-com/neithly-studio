@@ -655,5 +655,15 @@
     "item": "{{name}} from its {{key}}",
     "event": "{{name}} from its events",
     "route": "the route {{name}}"
+  },
+  "controller": {
+    "gone": "This route is no longer in the controller: it has changed since.",
+    "noController": "This file has no controller to add a route to.",
+    "docInCode": "The documentation of this route holds more than a summary and a description: change it in the Code view.",
+    "bodyNotEmpty": "This route already does something: change what it answers in the Code view.",
+    "notIdentifier": "{{name}} is not a name of the code.",
+    "taken": "The controller already has the route {{route}}.",
+    "badPath": "A path is made of letters, digits, dashes, slashes and :parameters.",
+    "noDb": "This controller already has a constructor whose parameters the editor does not read: add the database there in the Code view."
   }
 }
