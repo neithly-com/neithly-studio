@@ -247,7 +247,16 @@ export class BranchMergesService {
       merged = result.content;
     }
     if (merged === "") return { problems: [], conflict: false };
-    return { problems: lockProblems(readLock(merged)), conflict: false };
+    try {
+      return { problems: lockProblems(readLock(merged)), conflict: false };
+    } catch (error) {
+      // A lock a person broke by hand, or one a newer tool wrote: said, not a failure of the dialog.
+      this.logger.warn(`Extensions of ${projectId} not checked: ${String(error)}`);
+      return {
+        problems: [`${LOCK_FILE} cannot be read once both branches are merged`],
+        conflict: false,
+      };
+    }
   }
 
   private async refetchAfter(projectId: string, error: unknown) {

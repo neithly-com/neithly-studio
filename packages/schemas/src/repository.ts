@@ -1340,13 +1340,6 @@ export const branchComparisonSchema = z.object({
 });
 
 /**
- * Whether the migrations apply once the request is merged, replayed on an empty database (K29):
- * `failed` names the first that does not, and what Postgres said. `on: "target"`: on a database of
- * the target; `new`: only on a new database, where the dates order them otherwise. `unknown`: those
- * of the target do not replay themselves, one was not read, or they take too long. `none`: the
- * merge brings no migration.
- */
-/**
  * What the extensions of the two branches would contradict once merged (ADR 0091): two branches
  * right each on its own can need what the other removed or updated. A warning, which refuses no
  * merge; `conflict` when git cannot put the two lock files together (the merge asks to settle it).
@@ -1357,6 +1350,13 @@ export const extensionCheckSchema = z.object({
 });
 export type ExtensionCheck = z.infer<typeof extensionCheckSchema>;
 
+/**
+ * Whether the migrations apply once the request is merged, replayed on an empty database (K29):
+ * `failed` names the first that does not, and what Postgres said. `on: "target"`: on a database of
+ * the target; `new`: only on a new database, where the dates order them otherwise. `unknown`: those
+ * of the target do not replay themselves, one was not read, or they take too long. `none`: the
+ * merge brings no migration.
+ */
 export const migrationCheckSchema = z.object({
   state: z.enum(["none", "passed", "failed", "unknown"]),
   on: z.enum(["target", "new"]).optional(),

@@ -12435,6 +12435,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(body.problems.join()).toMatch(
       /needs auth.user@1, which no extension of the project gives/,
     );
+    // A lock that cannot be read is said as a problem, not a failure.
+    together.mockResolvedValue({ content: "{ not json", conflicts: 0 });
+    const broken = await check().expect(200);
+    expect(broken.body.problems.join()).toMatch(/cannot be read/);
     together.mockRestore();
   });
 
