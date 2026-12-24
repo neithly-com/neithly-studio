@@ -302,6 +302,7 @@
     "workflowInCode": "This Launch gives its workflow in code: change it in the Code view."
   },
   "database": {
+    "inRoute": "Not possible in a route yet: what a write gives back, and what a read does when no row comes, are written in the code.",
     "notTable": "“{{name}}” is not the name of a table.",
     "deleteNeedsCondition": "A deletion starts with a condition on a column of its table.",
     "notColumn": "“{{name}}” is not the name of a column.",

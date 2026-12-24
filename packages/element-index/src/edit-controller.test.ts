@@ -819,3 +819,75 @@ export class ClientsController {
     ).toHaveProperty("refused");
   });
 });
+
+describe("the query of a block of a route, edited as the one of a step is", () => {
+  const BLOCK = `import { Controller, Get, Inject } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get()
+  async list() {
+    const rows = await this.db.select().from(clientsTable).orderBy(clientsTable.name);
+    return rows;
+  }
+}
+`;
+  const stepAt = (text: string) =>
+    readFile(PATH, text).flows?.[0]?.outline.find((node) => node.kind === "step")?.at
+      .from as number;
+  const edit = (change: Edit) => {
+    const result = editWorkflow(PATH, BLOCK, change);
+    return "refused" in result ? { refused: result.refused } : applyChanges(BLOCK, result.changes);
+  };
+  it("changes the limit, the condition and the order where they are written", () => {
+    const at = stepAt(BLOCK);
+    const limited = edit({ kind: "limit", at, limit: 10 } as Edit) as string;
+    expect(limited).toContain(".limit(10)");
+    const kept = edit({ kind: "kept", at, columns: ["id", "name"] } as Edit);
+    expect(kept).toContain("select({");
+  });
+  it("renames the variable a query keeps its rows in, with what reads it", () => {
+    const renamed = edit({ kind: "rename", at: stepAt(BLOCK), name: "clients" }) as string;
+    expect(renamed).toContain("const clients = await this.db.select()");
+    expect(renamed).toContain("return clients;");
+    expect(edit({ kind: "rename", at: stepAt(BLOCK), name: "no way" })).toHaveProperty("refused");
+  });
+  it("says what a route cannot hold yet instead of hiding it", () => {
+    const at = stepAt(BLOCK);
+    expect(edit({ kind: "no-row", at, throws: true } as unknown as Edit)).toHaveProperty("refused");
+  });
+});
+
+describe("the conditions and loops of a route, added as those of a workflow are", () => {
+  it("writes an If after a block of a route", () => {
+    const text = `import { Controller, Get, Inject } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get()
+  async list() {
+    const rows = await this.db.select().from(clientsTable);
+    return rows;
+  }
+}
+`;
+    const path = "apps/api/src/clients/clients.controller.ts";
+    const at = readFile(path, text).flows?.[0]?.outline[0]?.at.from ?? -1;
+    const result = editWorkflow(path, text, {
+      kind: "insert",
+      place: { after: at },
+      part: { kind: "if", condition: "rows.length === 0" },
+    });
+    expect("changes" in result && applyChanges(text, result.changes)).toContain(
+      "if (rows.length === 0)",
+    );
+  });
+});
