@@ -85,6 +85,30 @@ describe("the first level of checking an extension", () => {
     ]);
   });
 
+  it("accepts a maintenance block and refuses a malformed one, saying where", () => {
+    const said = {
+      status: "unmaintained",
+      message: "Use Magic Link.",
+      replacedBy: "bob/magic-link",
+      since: "2026-12-03",
+    };
+    expect(
+      checkExtension({
+        manifest: { ...manifest, maintenance: said },
+        definition,
+        files: withPlans(),
+        images,
+      }),
+    ).toEqual([]);
+    const refused = checkExtension({
+      manifest: { ...manifest, maintenance: { status: "gone", replacedBy: "Magic" } },
+      definition,
+      files: withPlans(),
+      images,
+    });
+    expect(refused.join("\n")).toMatch(/maintenance/);
+  });
+
   it("refuses plans that are missing or out of date, and what the permissions do not name", () => {
     const files = withPlans();
     delete files["plans/shout=false.json"];

@@ -190,6 +190,40 @@ export const marketplaceVersionSchema = z.object({
 
 export const MARKETPLACE_BADGES = ["official", "verified"] as const;
 
+/**
+ * What says that an extension is no longer looked after (ADR 0091, #1605): its author in
+ * `extension.json` or the registry in its entry, the registry winning. Never worked out by the tool.
+ */
+export const maintenanceSchema = z.object({
+  status: z.literal("unmaintained"),
+  message: z.string().max(300).optional(),
+  /** `owner/name` of the extension to use instead. */
+  replacedBy: z.string().optional(),
+  /** The day it was said, `YYYY-MM-DD`. */
+  since: z.string().optional(),
+});
+
+export const listedMaintenanceSchema = maintenanceSchema.extend({
+  by: z.enum(["author", "registry"]),
+});
+
+/** What the index and the tool see by themselves: a hint, never a declaration. */
+export const marketplaceSignalsSchema = z.object({
+  /** The date of its newest release. */
+  lastRelease: z.string().nullable(),
+  /** No release for a year. */
+  stale: z.boolean(),
+  /** No version of it is accepted by this tool. */
+  incompatible: z.boolean(),
+});
+
+/** The extension a declaration points to, when the registry lists it. */
+export const marketplaceReplacementSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+});
+
 export const marketplaceItemSchema = z.object({
   /** `owner/name`. */
   id: z.string(),
@@ -212,6 +246,11 @@ export const marketplaceItemSchema = z.object({
   latest: z.string(),
   /** The newest version not revoked that this tool accepts: the one offered. */
   offered: z.string().nullable(),
+  /** Said by the author or the registry: no longer maintained. Null when nobody said so. */
+  maintenance: listedMaintenanceSchema.nullable(),
+  /** The extension it names to use instead, when the registry lists it. */
+  replacement: marketplaceReplacementSchema.nullable(),
+  signals: marketplaceSignalsSchema,
   versions: z.array(marketplaceVersionSchema),
   /** The version installed in the instance from this listing, if any. */
   installed: z.string().nullable(),
