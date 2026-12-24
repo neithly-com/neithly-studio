@@ -32,6 +32,17 @@ describe("a release run by hand", () => {
   });
 });
 
+describe("the image of a release", () => {
+  // The run of a closed pull request is refused the Actions cache for writing ("token has no
+  // writable scopes"), which failed the first image of main: a call with a tag must not export it.
+  it("exports no build cache", () => {
+    const text = readFileSync(join(workflows, "image.yml"), "utf8");
+    const lines = text.split("\n").filter((line) => line.trim().startsWith("cache-to:"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("inputs.tag == ''");
+  });
+});
+
 describe("missingPermissions", () => {
   const callee = parse(`
 jobs:

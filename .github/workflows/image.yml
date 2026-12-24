@@ -115,7 +115,10 @@ jobs:
           # The layers of the dependencies change only with the lockfile: kept between runs.
           # The amd64 ones keep the default name, which the CI reads.
           cache-from: type=gha${{ matrix.arch == 'arm64' && ',scope=arm64' || '' }}
-          cache-to: type=gha,mode=max${{ matrix.arch == 'arm64' && ',scope=arm64' || '' }}
+          # Not written by a release: the run of a pull request that was closed is refused the cache
+          # ("token has no writable scopes"), which failed the first image of main. The branches
+          # still fill it, and a release reads it.
+          cache-to: ${{ inputs.tag == '' && format('type=gha,mode=max{0}', matrix.arch == 'arm64' && ',scope=arm64' || '') || '' }}
 
       - name: Keep the digest
         env:
