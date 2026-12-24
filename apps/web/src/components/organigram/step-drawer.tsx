@@ -1,19 +1,30 @@
-import { blockCode, methodCode, type OutlineNode, type PartPlace } from "@repo/element-index";
+import {
+  blockCode,
+  methodCode,
+  type OutlineNode,
+  type PartPlace,
+  type ValueInput,
+} from "@repo/element-index";
 import { Code, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
-import { CodeText } from "#src/components/code-text";
+import { CodeBlock } from "#src/components/code-text";
+import { useDescribed, useNodeOfStep } from "#src/components/extension-nodes/known-nodes";
+import { handsOver, NodeForm, NodeSummary } from "#src/components/extension-nodes/node-form";
 import { FormError } from "#src/components/form";
 import { CodeBlockField } from "#src/components/organigram/code-block-field";
-import { describe, lines } from "#src/components/organigram/outline-words";
+import type { OpenFor } from "#src/components/organigram/node-menu";
+import { caseName, lines } from "#src/components/organigram/outline-words";
 import { type MakeEdit, type PartAt, PartSettings } from "#src/components/organigram/part-settings";
 import { hasValues, PartValues, type ValuesContext } from "#src/components/organigram/part-values";
 import { ActionList, actionRows, hasActions } from "#src/components/organigram/step-actions";
+import { StepDocumentation } from "#src/components/organigram/step-documentation";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Segmented } from "#src/components/ui/segmented";
+import { WritersOnly } from "#src/components/writers-only";
 import { cn } from "#src/lib/utils";
 
 /** The parts whose settings the drawer writes. */
@@ -21,13 +32,16 @@ const SETTINGS = new Set<OutlineNode["kind"]>([
   "step",
   "sleep",
   "wait",
+  "switch",
   "fail",
   "rollback",
   "group",
+  "transaction",
+  "lock",
   "code",
 ]);
 
-/** How the drawer shows a database step: the form of its query, or the code of its method. */
+/** How the drawer shows a step with a form, a query or a node: that form, or the code of its method. */
 type View = "form" | "code";
 
 const VIEWS = ["form", "code"] as const satisfies View[];
@@ -35,13 +49,22 @@ const VIEWS = ["form", "code"] as const satisfies View[];
 type Branch = Extract<PartPlace, { first: number }>["branch"];
 
 /** A part of a block: one of its branches, or its only body. */
-type Inside = Branch | "group" | "loop";
+type Inside = Exclude<Branch, `case:${number}`> | "case" | "group" | "transaction" | "loop";
 
 /** Where a new part can go in a block: first in each of its parts. */
-function placesIn(node: OutlineNode): { inside: NonNullable<Inside>; branch?: Branch }[] {
+function placesIn(
+  node: OutlineNode,
+): { inside: NonNullable<Inside>; branch?: Branch; caseName?: string }[] {
   switch (node.kind) {
+    case "switch":
+      return node.cases.map((one, index) => ({
+        inside: "case" as const,
+        branch: `case:${index}` as const,
+        caseName: caseName(one),
+      }));
     case "group":
-      return [{ inside: "group" }];
+    case "transaction":
+      return [{ inside: node.kind }];
     case "for":
       return [{ inside: "loop" }];
     case "try":
@@ -78,6 +101,9 @@ function Row({
   );
 }
 
+/** The code a place is given: the sentinel of a question, an expression, is the whole of it. */
+const codeOf = (value: ValueInput) => ("expression" in value ? value.expression : "");
+
 /**
  * The drawer of a part of the organigramme or the pile: its settings, which it writes in the code
  * (ADR 0019), what the code says of it, and the way to its line in the Code view. Échap closes it,
@@ -97,7 +123,9 @@ export function StepDrawer({
   locked = false,
   values,
   text,
+  path,
   action,
+  openFor,
 }: {
   node: OutlineNode;
   /** It is the step that undoes another: it takes no part after it, and goes only in the code. */
@@ -133,32 +161,24 @@ export function StepDrawer({
   values?: ValuesContext | undefined;
   /** The text the outline was read in: where a block of code takes its code. */
   text?: string | undefined;
+  /** The file it was read in: where the documentation of a step is read (#515). */
+  path?: string | undefined;
   /** The action chosen from its row in the pile, by its place among the rows of the step. */
   action?: number | undefined;
+  /** Opened from the menu of a right click: on its name. */
+  openFor?: OpenFor | undefined;
 }) {
   const { t } = useTranslation(["parts", "common"]);
-  const { icon: Icon, type, title, detail } = describe(node);
+  const { icon: Icon, type, title, detail } = useDescribed(node);
+  // The node of an extension it runs, whose fields are its form (ADR 0068).
+  const known = useNodeOfStep(node);
+  const call = node.kind === "step" ? node.node : undefined;
   // What a step does, a row each (P11 C): its section says it, in place of its detail.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
-  // Supprimer asks first; why it could not be removed.
-  const [confirming, setConfirming] = useState(false);
+  // Why it could not be removed.
   const size = useDrawerWidth("step");
   const [removal, setRemoval] = useState<string>();
   const [removing, setRemoving] = useState(false);
-  // The focus goes into the question, on its safe answer, and back to Supprimer when it is not
-  // removed: the button it was on is gone, and an Échap from the page would close the drawer.
-  const removeButton = useRef<HTMLButtonElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(false);
-  useEffect(() => {
-    if (confirming) cancelButton.current?.focus();
-    else if (wasConfirming.current) removeButton.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
-  const cancel = () => {
-    setConfirming(false);
-    setRemoval(undefined);
-  };
   const part: PartAt = undoing ? { at: node.at.from, undo: true } : { at: node.at.from };
   // A step written as a method is read in its method, not where run calls it (ADR 0023).
   const place = node.kind === "step" && node.method ? node.method : node.at;
@@ -177,7 +197,7 @@ export function StepDrawer({
   const inside = placesIn(node);
   const disabled = readOnly !== undefined || locked;
   // The code of a step written as a method (F-tiroirs-donnees): a database step shows it in
-  // place of the form of its query, on its « Code » side; a step whose method no form says shows
+  // place of the form of its query, and a node of an extension in place of its fields, on its « Code » side; a step whose method no form says shows
   // it as a block of code. An HTTP step keeps its form alone.
   const methodAt = node.kind === "step" ? node.method : undefined;
   const shown = useMemo(
@@ -189,6 +209,7 @@ export function StepDrawer({
   const noForm =
     node.kind === "step" &&
     shown !== undefined &&
+    !known &&
     node.database === undefined &&
     !(node.request && !node.calls);
   const methodField =
@@ -196,17 +217,19 @@ export function StepDrawer({
       <CodeBlockField
         current={shown}
         editOf={(code) => ({ kind: "method", ...part, code })}
+        place={(value) => ({ kind: "method", ...part, code: codeOf(value) })}
+        completeAt={values?.completeAt}
+        diagnoseAt={values?.diagnoseAt}
         disabled={disabled}
         onEdit={onEdit}
+        onOpen={() => onShowCode(place.line)}
       />
     ) : undefined;
   const remove = async () => {
     if (!onEdit) return;
     setRemoving(true);
     try {
-      const why = await onEdit({ kind: "remove", ...part });
-      setRemoval(why);
-      if (why !== undefined) setConfirming(false);
+      setRemoval(await onEdit({ kind: "remove", ...part }));
     } finally {
       setRemoving(false);
     }
@@ -224,7 +247,8 @@ export function StepDrawer({
         </span>
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
           <span className={cn((node.kind !== "if" || detail) && "font-mono")}>{title}</span>{" "}
-          <span className="font-medium text-muted-foreground">· {type}</span>
+          {/* « Repeat · Repeat »: a part with no name of its own is its kind, said once. */}
+          {type !== title && <span className="font-medium text-muted-foreground">· {type}</span>}
         </h2>
         <IconButton label={t("common:actions.close")} title={t("drawer.close")} onClick={onClose}>
           <X aria-hidden />
@@ -234,34 +258,63 @@ export function StepDrawer({
         {onEdit &&
           // Read only, an if has nothing here: its condition is the « Condition » row below.
           (SETTINGS.has(node.kind) ||
-            (values && hasValues(node) && !(node.kind === "if" && readOnly !== undefined))) && (
+            (values &&
+              hasValues(node) &&
+              !(["if", "for", "switch"].includes(node.kind) && readOnly !== undefined))) && (
             <section aria-label={t("drawer.settings")} className="flex flex-col gap-4">
-              {query && (
+              {known && <NodeSummary node={known} />}
+              {(query || (known && methodField)) && (
                 <Segmented
                   label={t("drawer.view")}
                   size="sm"
+                  fill
                   value={view}
                   options={VIEWS.map((value) => ({ value, label: t(`drawer.views.${value}`) }))}
-                  className="self-start"
                   onChange={setView}
                 />
               )}
               {readOnly !== undefined && (
-                <p className="text-xs text-muted-foreground">
-                  {t("drawer.readOnly", { reason: readOnly })}
-                </p>
+                <WritersOnly>
+                  <p className="text-xs text-muted-foreground">
+                    {t("drawer.readOnly", { reason: readOnly })}
+                  </p>
+                </WritersOnly>
               )}
-              {values && hasValues(node) && (
-                <PartValues
-                  node={node}
-                  part={part}
-                  context={values}
-                  readOnly={readOnly !== undefined}
-                  disabled={disabled}
-                  onEdit={onEdit}
-                  queryCode={query && view === "code" ? methodField : undefined}
-                />
+              {values &&
+                hasValues(node) &&
+                !(known && node.kind === "step" && handsOver(node.inputs)) && (
+                  <PartValues
+                    node={node}
+                    part={part}
+                    context={values}
+                    readOnly={readOnly !== undefined}
+                    disabled={disabled}
+                    onEdit={onEdit}
+                    queryCode={query && view === "code" ? methodField : undefined}
+                  />
+                )}
+              {node.kind === "transaction" && (
+                <p className="text-xs text-muted-foreground">{t("transactionBlockHint")}</p>
               )}
+              {/* A step of one query says it with its values. */}
+              {node.kind === "step" && node.does === "transaction" && !node.database && (
+                <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
+              )}
+              {known &&
+                call &&
+                (view === "code" && methodField
+                  ? methodField
+                  : values && (
+                      <NodeForm
+                        node={known}
+                        call={call}
+                        part={part}
+                        context={values}
+                        readOnly={readOnly !== undefined}
+                        disabled={disabled}
+                        onEdit={onEdit}
+                      />
+                    ))}
               {noForm && methodField}
               {node.kind === "code" ? (
                 text !== undefined && (
@@ -269,12 +322,35 @@ export function StepDrawer({
                   <CodeBlockField
                     current={blockCode(text, node.at)}
                     editOf={(code) => ({ kind: "code", ...part, code })}
+                    place={(value) => ({ kind: "code", ...part, code: codeOf(value) })}
+                    completeAt={values?.completeAt}
+                    diagnoseAt={values?.diagnoseAt}
                     disabled={disabled}
                     onEdit={onEdit}
+                    onOpen={() => onShowCode(place.line)}
                   />
                 )
               ) : (
-                <PartSettings node={node} part={part} disabled={disabled} onEdit={onEdit} />
+                <PartSettings
+                  node={node}
+                  part={part}
+                  disabled={disabled}
+                  naming={openFor === "rename"}
+                  documentation={
+                    node.kind === "step" &&
+                    text !== undefined &&
+                    path !== undefined && (
+                      <StepDocumentation
+                        path={path}
+                        text={text}
+                        part={part}
+                        disabled={disabled}
+                        onEdit={onEdit}
+                      />
+                    )
+                  }
+                  onEdit={onEdit}
+                />
               )}
             </section>
           )}
@@ -285,23 +361,35 @@ export function StepDrawer({
               {node.fullKey}
             </Row>
           )}
-          {detail && node.kind !== "if" && !acted && (
-            <Row
-              term={
-                node.kind === "step" && node.does === "function"
-                  ? t("drawer.calledFunction")
-                  : t("drawer.detail")
-              }
-              mono
-            >
-              {/* What it gives back is code: in the colours of the editor (lot 8 of the big test). */}
-              {node.kind === "return" && node.value ? (
-                <CodeText code={node.value} expression />
-              ) : (
-                detail
-              )}
-            </Row>
-          )}
+          {detail &&
+            node.kind !== "if" &&
+            !acted &&
+            !(node.kind === "for" && onEdit && values && hasValues(node) && !readOnly) &&
+            // Written in its form above, where the drawer edits it: the code is no second copy.
+            !(
+              node.kind === "return" &&
+              onEdit &&
+              values &&
+              hasValues(node) &&
+              readOnly === undefined
+            ) && (
+              <Row
+                term={
+                  node.kind === "step" && node.does === "function"
+                    ? t("drawer.calledFunction")
+                    : t("drawer.detail")
+                }
+                mono={!(node.kind === "return" && node.value)}
+              >
+                {/* What it gives back is code: a block of its own in the colours of the editor (lot 8
+                  of the big test; feedback PDF p. 18, #524). */}
+                {node.kind === "return" && node.value ? (
+                  <CodeBlock code={node.value} expression />
+                ) : (
+                  detail
+                )}
+              </Row>
+            )}
           {!onEdit && node.kind === "step" && node.attempts !== undefined && (
             <Row term={t("drawer.attempts")}>{node.attempts}</Row>
           )}
@@ -317,7 +405,14 @@ export function StepDrawer({
                 {node.condition}
               </Row>
             )}
+          {node.kind === "switch" &&
+            !(onEdit && values && hasValues(node) && readOnly === undefined) && (
+              <Row term={t("drawer.switchOn")} mono>
+                {node.subject}
+              </Row>
+            )}
           {node.kind === "for" &&
+            !(onEdit && values && hasValues(node) && readOnly === undefined) &&
             (node.while === undefined ? (
               <Row term={t("drawer.forEach")} mono>
                 {node.over}
@@ -361,9 +456,9 @@ export function StepDrawer({
                   <Plus aria-hidden /> {t("drawer.addAfter")}
                 </Button>
               )}
-              {inside.map(({ inside: part, branch }) => (
+              {inside.map(({ inside: part, branch, caseName: named }) => (
                 <Button
-                  key={part}
+                  key={branch ?? part}
                   variant="outline"
                   size="sm"
                   disabled={locked}
@@ -371,71 +466,34 @@ export function StepDrawer({
                     onAdd(
                       node,
                       (found) => ({ first: found.at.from, ...(branch ? { branch } : {}) }),
-                      t("place.inBlock", { place: t(`in.${part}`), name: title }),
+                      t("place.inBlock", {
+                        place:
+                          named === undefined ? t(`in.${part}`) : t("in.case", { name: named }),
+                        name: title,
+                      }),
                       click.currentTarget,
                     )
                   }
                 >
-                  <Plus aria-hidden /> {t(`drawer.in.${part}`)}
+                  <Plus aria-hidden />{" "}
+                  {named === undefined
+                    ? t(`drawer.in.${part}`)
+                    : t("drawer.in.case", { name: named })}
                 </Button>
               ))}
-              {!confirming && (
-                <Button
-                  ref={removeButton}
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  disabled={locked}
-                  onClick={() => {
-                    setRemoval(undefined);
-                    setConfirming(true);
-                  }}
-                >
-                  <Trash2 aria-hidden /> {t("drawer.delete")}
-                </Button>
-              )}
-            </div>
-            {confirming && (
-              <div
-                role="group"
-                aria-label={t("drawer.deletePart")}
-                className="flex flex-col gap-2 rounded-md border border-destructive/40 p-3"
-                onKeyDown={(event) => {
-                  // Échap there answers no, and leaves the drawer open.
-                  if (event.key !== "Escape" || removing) return;
-                  event.preventDefault();
-                  cancel();
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                disabled={busy || removing || locked}
+                onClick={() => {
+                  setRemoval(undefined);
+                  void remove();
                 }}
               >
-                <p className="text-sm">
-                  <Trans
-                    t={t}
-                    i18nKey="drawer.confirmDelete"
-                    values={{ name: title }}
-                    components={{ part: <span className="font-mono" /> }}
-                  />
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={busy || removing || locked}
-                    onClick={() => void remove()}
-                  >
-                    <Trash2 aria-hidden /> {t("drawer.yesDelete")}
-                  </Button>
-                  <Button
-                    ref={cancelButton}
-                    variant="ghost"
-                    size="sm"
-                    disabled={removing}
-                    onClick={cancel}
-                  >
-                    {t("common:actions.cancel")}
-                  </Button>
-                </div>
-              </div>
-            )}
+                <Trash2 aria-hidden /> {t("drawer.delete")}
+              </Button>
+            </div>
             <FormError message={removal} />
           </section>
         )}

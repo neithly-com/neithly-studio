@@ -1,6 +1,6 @@
 import { Drawer } from "@base-ui/react/drawer";
 
-import { pageHeading } from "#src/lib/focus";
+import { pageHeading } from "#src/lib/ui/focus";
 
 // The navigation below `lg`: a drawer, opened from the button of every page header (a detached
 // trigger, which needs no context) or with Ctrl B. Where the focus goes once it is gone depends on

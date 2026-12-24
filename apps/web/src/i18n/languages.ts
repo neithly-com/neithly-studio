@@ -16,5 +16,19 @@ export const LANGUAGE_CODES = Object.keys(LANGUAGES) as [Language, ...Language[]
 /** The language the texts are first written in, and the one shown for a text not translated. */
 export const SOURCE_LANGUAGE: Language = "en";
 
-/** What a new viewer reads, until they choose another in the settings. */
+/** What a new viewer reads when their browser asks for none of the languages above. */
 export const DEFAULT_LANGUAGE: Language = "en";
+
+/**
+ * What a new viewer reads, until they choose another in the settings: the first language their
+ * browser asks for that the console has, `fr-CA` counting as `fr`. A browser that lists none of
+ * them, or none at all, gets `DEFAULT_LANGUAGE`.
+ */
+export function browserLanguage(asked: readonly string[] = globalThis.navigator?.languages ?? []) {
+  for (const tag of asked) {
+    const code = tag.toLowerCase().split("-")[0];
+    const found = LANGUAGE_CODES.find((language) => language === code);
+    if (found) return found;
+  }
+  return DEFAULT_LANGUAGE;
+}

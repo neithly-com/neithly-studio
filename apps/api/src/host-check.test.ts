@@ -57,7 +57,11 @@ describe("the API, under another name than its own", () => {
       .set("Host", "rebind.attacker.example:3000")
       .expect(403);
 
-    expect(body).toEqual({ statusCode: 403, message: expect.stringMatching(/ALLOWED_HOSTS/) });
+    expect(body).toEqual({
+      statusCode: 403,
+      problem: "host_not_allowed",
+      message: expect.stringMatching(/ALLOWED_HOSTS/),
+    });
     await request(app.getHttpServer())
       .delete("/projects/0198f0b2-7f1c-7a3e-9b2d-4c5e6f708192")
       .set("Host", "rebind.attacker.example")

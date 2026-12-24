@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,10 +15,11 @@ import {
   type Db,
   deploymentsTable,
   environmentsTable,
-  mergeRequestsTable,
+  environmentVariablesTable,
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
+import { danglingReferences } from "@repo/element-index";
 import { OPENAPI } from "@repo/environment-reader/routes.fixture";
 import {
   ADMIN_FEATURES,
@@ -31,6 +33,8 @@ import {
   type AdminRows,
   type AdminRun,
   type AdminRuns,
+  type AdminCallProblems,
+  type AdminCalls,
   type AdminRunStats,
   type AdminStep,
   type AdminStepStats,
@@ -40,26 +44,33 @@ import {
   MAX_REWRITES,
   type MigrationCheck,
   type ToolCode,
+  MAX_DRAFTS_TOGETHER,
 } from "@repo/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
+import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
-import { LOOKUP } from "#src/projects/addresses";
-import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/admin-client";
-import { EnvironmentHealthService } from "#src/projects/environment-health";
-import { environmentBinding } from "#src/projects/environment-key";
-import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
-import { FakeExecutor } from "#src/projects/executor.fixture";
-import { Formatter } from "#src/projects/formatter";
-import { KeyVault, repositoryBinding } from "#src/projects/key-vault";
+import { DevService } from "#src/projects/dev/dev.service";
+import { LOOKUP } from "#src/projects/environments/addresses";
+import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
+import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { environmentBinding } from "#src/projects/environments/environment-key";
+import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { ProjectsService } from "#src/projects/projects.service";
-import { type HostAnswer, HostClient } from "#src/projects/repository-hosts";
-import { PLATFORM_AUTHOR, STARTER_MESSAGE } from "#src/projects/repository.service";
-import { nowhere, startApp } from "#src/testing";
+import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { FakeExecutor } from "#src/projects/repository/executor.fixture";
+import { Formatter } from "#src/projects/repository/formatter";
+import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
+import { type HostAnswer, HostClient } from "#src/projects/repository/repository-hosts";
+import { RepositoryService } from "#src/projects/repository/repository.service";
+import { PLATFORM_AUTHOR, STARTER_MESSAGE } from "#src/projects/repository/repository.service";
+import { nowhere, startApp, TEST_ACCOUNT } from "#src/testing";
 
 const SECRET = "ab".repeat(32);
 const KEY = "a-key-of-the-admin-api-for-the-tests-only";
@@ -143,6 +154,31 @@ const window = {
   to: "2026-11-10T11:00:00.000Z",
   bucket: "1h" as const,
   buckets: ["2026-11-10T09:00:00.000Z", "2026-11-10T10:00:00.000Z"],
+};
+const calls: AdminCalls = {
+  hours: 24,
+  since: "2026-11-09T10:00:00.000Z",
+  workflows: [
+    {
+      slug: "create-order",
+      completed: 2,
+      refused: 10,
+      failed: 1,
+      lastProblem: { at: "2026-11-10T09:30:00.000Z", status: 409 },
+      lastFailedAt: "2026-11-10T09:10:00.000Z",
+    },
+  ],
+};
+const callProblems: AdminCallProblems = {
+  problems: [
+    {
+      id: "0198f0b2-0000-7000-8000-0000000000c1",
+      at: "2026-11-10T09:30:00.000Z",
+      status: 409,
+      message: "Already ordered",
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+    },
+  ],
 };
 const runStats: AdminRunStats = {
   ...window,
@@ -319,10 +355,14 @@ let mode:
   | "reset"
   | "shipping"
   | "no-docs"
+  | "docs-need-the-key"
   | "not-openapi"
   | "writes-closed"
+  | "writes-lost"
   | "refuses-values"
-  | "before-15" = "ok";
+  | "before-15"
+  // Its workflows run in the request were called.
+  | "called" = "ok";
 const received: { path: string; query: string; authorization: string | undefined }[] = [];
 /** The writes the admin API was sent, with their body as it came. */
 const written: {
@@ -351,6 +391,9 @@ function serveWrite(
       keys?: unknown[];
       values?: Record<string, unknown>;
       rows?: Record<string, unknown>[];
+      id?: string;
+      role?: string | null;
+      blocked?: boolean;
     };
     written.push({
       method: incoming.method ?? "",
@@ -361,6 +404,15 @@ function serveWrite(
     });
     if (mode === "writes-closed") {
       return answer(403, { statusCode: 403, message: "Writing the data is closed here" });
+    }
+    if (mode === "writes-lost") {
+      return void incoming.socket.destroy();
+    }
+    if (path === "/admin/v1/people" && incoming.method === "PATCH") {
+      const { id, role = null, blocked = false } = body;
+      return id === "lea"
+        ? answer(200, { id, role, blocked })
+        : answer(404, { statusCode: 404, message: "No such person" });
     }
     if (mode === "refuses-values") {
       return answer(400, {
@@ -414,6 +466,10 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   // The OpenAPI of the API: public, served whether its admin API is open or not.
   if (url.pathname.endsWith("/docs-json")) {
     if (mode === "no-docs") {
+      return answer(404, { statusCode: 404, message: "Not Found" });
+    }
+    // An API of production: its documentation answers the admin key alone, as a path not there.
+    if (mode === "docs-need-the-key" && incoming.headers.authorization !== `Bearer ${KEY}`) {
       return answer(404, { statusCode: 404, message: "Not Found" });
     }
     return answer(200, mode === "not-openapi" ? { title: "API" } : OPENAPI);
@@ -476,7 +532,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people", "test.as"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -504,6 +560,8 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
     "/admin/v1/meta": meta,
     "/admin/v1/engine": engine,
     "/admin/v1/workflows": active ? activeWorkflows : workflows,
+    ...(mode === "called" && { "/admin/v1/calls": calls }),
+    "/admin/v1/calls/problems": callProblems,
     "/admin/v1/runs": runs,
     "/admin/v1/runs/facets": {
       status: { failed: 1 },
@@ -587,6 +645,12 @@ function shortenTheTimeout() {
 }
 
 /** The API the projects of the tests declare. */
+/** `name` for the first project of a test, numbered for the next: a name is taken once. */
+async function numbered(db: Db, name: string) {
+  const { length } = await db.select().from(projectsTable);
+  return length === 0 ? name : `${name} ${length + 1}`;
+}
+
 const MAIN_API = { slug: "api", name: "API principale", type: "api" } as const;
 
 /** The package.json of an API of the tool, and of a site, as the platform reads their folder. */
@@ -682,7 +746,8 @@ describe("the projects of the platform and their environments", () => {
   /** How many environments of each project `environment` saved. */
   const saved = new Map<string, number>();
 
-  async function project(name = "Boutique") {
+  async function project(given?: string) {
+    const name = given ?? (await numbered(db, "Boutique"));
     const { body } = await api()
       .post("/projects")
       .send({ name, applications: [MAIN_API] })
@@ -790,11 +855,108 @@ describe("the projects of the platform and their environments", () => {
     }
   });
 
+  describe("the banner image and the icon image of a project", () => {
+    /** The smallest PNG there is, signature included: 1 px. */
+    const PNG = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const png = { contentType: "image/png", data: PNG.toString("base64") };
+
+    it("keeps an image, says when it was set, and gives its bytes back with an ETag", async () => {
+      const projectId = await project();
+      const { body } = await api()
+        .put(`/projects/${projectId}/images/banner`)
+        .send(png)
+        .expect(200);
+      expect(body).toMatchObject({ iconImageAt: null, bannerImageAt: expect.any(String) });
+
+      const read = await api().get(`/projects/${projectId}/images/banner`).expect(200);
+      expect(read.headers["content-type"]).toContain("image/png");
+      expect(read.headers["content-security-policy"]).toContain("sandbox");
+      expect(Buffer.from(read.body)).toEqual(PNG);
+      const etag = read.headers.etag as string;
+      await api()
+        .get(`/projects/${projectId}/images/banner`)
+        .set("If-None-Match", etag)
+        .expect(304);
+
+      const { body: listed } = await api().get("/projects").expect(200);
+      expect(listed.projects[0].bannerImageAt).toBe(body.bannerImageAt);
+    });
+
+    it("replaces an image, and takes it away", async () => {
+      const projectId = await project();
+      await api().put(`/projects/${projectId}/images/icon`).send(png).expect(200);
+      await api().put(`/projects/${projectId}/images/icon`).send(png).expect(200);
+      const { body } = await api().delete(`/projects/${projectId}/images/icon`).expect(200);
+      expect(body.iconImageAt).toBeNull();
+      await api().get(`/projects/${projectId}/images/icon`).expect(404);
+    });
+
+    it("refuses what is not the image it says, a type it does not take, and too many bytes", async () => {
+      const projectId = await project();
+      const put = (kind: string, body: object) =>
+        api().put(`/projects/${projectId}/images/${kind}`).send(body);
+      // A script under a PNG label.
+      await put("banner", {
+        contentType: "image/png",
+        data: Buffer.from("<svg onload=alert(1)/>").toString("base64"),
+      }).expect(400);
+      await put("banner", { contentType: "image/svg+xml", data: png.data }).expect(400);
+      await put("logo", png).expect(400);
+      // An icon takes 256 KB, a PNG signature followed by too much.
+      const big = Buffer.concat([PNG.subarray(0, 8), Buffer.alloc(256 * 1024)]);
+      await put("icon", { contentType: "image/png", data: big.toString("base64") }).expect(400);
+      await api().get(`/projects/${projectId}/images/icon`).expect(404);
+    });
+
+    it("takes a JPEG, a GIF and a WebP by their first bytes, and refuses a type that is not theirs", async () => {
+      const projectId = await project();
+      const put = (contentType: string, bytes: Buffer) =>
+        api()
+          .put(`/projects/${projectId}/images/banner`)
+          .send({ contentType, data: bytes.toString("base64") });
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+      const gif = Buffer.from("GIF89a\u0001\u0000", "latin1");
+      const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP")]);
+      await put("image/jpeg", jpeg).expect(200);
+      await put("image/gif", gif).expect(200);
+      await put("image/webp", webp).expect(200);
+      // The bytes of a real image under another label.
+      await put("image/png", jpeg).expect(400);
+      await put("image/webp", gif).expect(400);
+    });
+
+    it("refuses a banner of more than 2 MB, and answers 200 with the image again for a stale ETag", async () => {
+      const projectId = await project();
+      const big = Buffer.concat([PNG.subarray(0, 8), Buffer.alloc(2 * 1024 * 1024)]);
+      await api()
+        .put(`/projects/${projectId}/images/banner`)
+        .send({ contentType: "image/png", data: big.toString("base64") })
+        .expect(400);
+      await api().put(`/projects/${projectId}/images/banner`).send(png).expect(200);
+      await api()
+        .get(`/projects/${projectId}/images/banner`)
+        .set("If-None-Match", '"stale"')
+        .expect(200);
+    });
+
+    it("answers 404 for a project that is not there, and drops the images with the project", async () => {
+      const missing = "0198f0b2-0000-7000-8000-00000000dead";
+      await api().put(`/projects/${missing}/images/banner`).send(png).expect(404);
+      await api().delete(`/projects/${missing}/images/banner`).expect(404);
+      const projectId = await project();
+      await api().put(`/projects/${projectId}/images/banner`).send(png).expect(200);
+      await api().delete(`/projects/${projectId}`).expect(204);
+      await api().get(`/projects/${projectId}/images/banner`).expect(404);
+    });
+  });
+
   it("creates a project with its four environments, and never gives back a key", async () => {
     const projectId = await project();
     const environmentId = await environment(projectId, { url: `${adminUrl}/admin/v1/` });
     const unsaved = {
-      icon: null,
       createdAt: expect.any(String),
       deployments: [],
     };
@@ -808,6 +970,10 @@ describe("the projects of the platform and their environments", () => {
         name: "Boutique",
         icon: null,
         color: null,
+        banner: null,
+        bannerImageAt: null,
+        iconImageAt: null,
+        lastOpened: null,
         description: "",
         tags: [],
         group: null,
@@ -830,6 +996,7 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "local"),
             slug: "local",
             name: "Local",
+            icon: "laptop",
             color: "green",
             branch: "dev",
             protected: false,
@@ -841,7 +1008,8 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "dev"),
             slug: "dev",
             name: "Dev",
-            color: "teal",
+            icon: "code",
+            color: "blue",
             branch: "dev",
             protected: false,
             deployedByTool: true,
@@ -851,8 +1019,8 @@ describe("the projects of the platform and their environments", () => {
             id: environmentId,
             slug: "staging",
             name: "Staging",
-            icon: null,
-            color: "slate",
+            icon: "flask-conical",
+            color: "amber",
             branch: "staging",
             protected: true,
             deployedByTool: false,
@@ -862,6 +1030,7 @@ describe("the projects of the platform and their environments", () => {
               {
                 applicationId: body.projects[0].applications[0].id,
                 url: adminUrl,
+                connected: true,
                 keySetAt: expect.any(String),
               },
             ],
@@ -871,7 +1040,8 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "production"),
             slug: "production",
             name: "Production",
-            color: null,
+            icon: "rocket",
+            color: "pink",
             branch: "main",
             protected: true,
             deployedByTool: false,
@@ -1137,6 +1307,8 @@ describe("the projects of the platform and their environments", () => {
       "/admin/v1/engine",
       "/admin/v1/meta",
       "/admin/v1/workflows?counts=active",
+      // The health of the application itself, once: what its dependencies say.
+      "/health",
     ]);
   });
 
@@ -1234,7 +1406,9 @@ describe("the projects of the platform and their environments", () => {
     // Its address and path, not what its query or fragment carry.
     expect(body.message).toContain(`${adminUrl}/elsewhere`);
     expect(JSON.stringify(health)).not.toContain("a-secret");
-    expect(received.map((item) => item.path)).toEqual(["/admin/v1/meta"]);
+    // The meta and the /health beside it (which says a dependency is down) both stop at the
+    // redirect, whatever their order; nothing is asked at its target.
+    expect(received.map((item) => item.path).toSorted()).toEqual(["/admin/v1/meta", "/health"]);
   });
 
   it.each([
@@ -1451,7 +1625,8 @@ describe("the projects of the platform and their environments", () => {
       .where(eq(environmentsTable.id, other));
 
     await healthOf(projectId, moved).expect(500);
-    await healthOf(atelier, other).expect(500);
+    // A key that does not open (here, sealed for another environment) says so: 503, never sent.
+    await healthOf(atelier, other).expect(503);
 
     expect(elsewhere).toEqual([]);
     expect(received).toEqual([]);
@@ -1484,7 +1659,7 @@ describe("the projects of the platform and their environments", () => {
     expect(listed.body).toEqual(runs);
   });
 
-  it("reads the routes of an API from the OpenAPI it serves, without its key", async () => {
+  it("reads the routes of an API from the OpenAPI it serves, with its key in the header", async () => {
     const projectId = await project();
     const environmentId = await environment(projectId);
 
@@ -1509,7 +1684,66 @@ describe("the projects of the platform and their environments", () => {
       summary: "Créer une commande",
       body: { required: true, schema: { title: "CreateOrderBody" } },
     });
-    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: undefined }]);
+    // The key goes as it does to the admin API, in the header, never in the address.
+    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: `Bearer ${KEY}` }]);
+  });
+
+  // An API of production closes its documentation to whoever has no key (API_DOCS).
+  it("reads the routes of a production API whose documentation answers the admin key alone", async () => {
+    mode = "docs-need-the-key";
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/routes`,
+      )
+      .expect(200);
+
+    expect(body.routes.length).toBeGreaterThan(0);
+  });
+
+  it("shows the documentation of an API as a page of the tool, which nothing it serves can script", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    const openApi = vi.spyOn(app.get(AdminClient), "openApi").mockResolvedValueOnce({
+      ...OPENAPI,
+      info: { title: "</script><script>alert(1)</script><!--", version: "1" },
+    });
+    onTestFinished(() => openApi.mockRestore());
+
+    const { text, headers } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(200)
+      .expect("Content-Type", "text/html; charset=utf-8");
+
+    // What the document says stays data: it closes no script and opens none.
+    expect(text).toContain("/orders/{id}");
+    expect(text).not.toContain("alert(1)</script>");
+    expect(text.match(/<script/g)).toHaveLength(2);
+    // Its scripts are the tool's, by the nonce of this answer, and it sends no request.
+    const policy = headers["content-security-policy"];
+    const nonce = /'nonce-([^']+)'/.exec(policy!)?.[1];
+    expect(text).toContain(`<script nonce="${nonce}">`);
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).not.toContain("connect-src");
+    expect(headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("gives no documentation page for an API that serves no OpenAPI", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    mode = "no-docs";
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(424);
+
+    expect(body).toMatchObject({ statusCode: 424, problem: "outdated" });
   });
 
   it.each([
@@ -1774,9 +2008,44 @@ describe("the projects of the platform and their environments", () => {
     }
   });
 
+  it("refuses a name another project has, whatever its case, and makes nothing", async () => {
+    await project("Boutique");
+
+    const { body } = await api().post("/projects").send({ name: " boutique " }).expect(409);
+
+    expect(body).toMatchObject({
+      problem: "project_name_taken",
+      values: { name: "Boutique", slug: "boutique" },
+    });
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("makes one project when two ask one name at once", async () => {
+    const made = await Promise.all(
+      [1, 2].map(() => api().post("/projects").send({ name: "Boutique" })),
+    );
+
+    expect(made.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("refuses to rename a project to the name of another, and lets one keep its own", async () => {
+    await project("Boutique");
+    const second = await project("Entrepôt");
+    // Two of one name, as made before the rule.
+    const [third] = await db
+      .insert(projectsTable)
+      .values({ slug: "boutique-2", name: "Boutique" })
+      .returning({ id: projectsTable.id });
+
+    await api().patch(`/projects/${second}`).send({ name: "BOUTIQUE" }).expect(409);
+    await api().patch(`/projects/${second}`).send({ name: "entrepôt" }).expect(200);
+    await api().patch(`/projects/${third!.id}`).send({ name: "Boutique" }).expect(200);
+  });
+
   it("gives two projects made at once identifiers of their own", async () => {
     const ids = await Promise.all(
-      ["Boutique", "Boutique", "Boutique"].map((name) => project(name)),
+      ["Boutique", "Boutique!", "Boutique?"].map((name) => project(name)),
     );
 
     const slugs = await Promise.all(
@@ -1927,7 +2196,7 @@ describe("the projects of the platform and their environments", () => {
       expect(cleared).toMatchObject({ icon: null, color: "violet" });
       expect(kept).toMatchObject({ icon: "shield", color: "pink" });
       expect(changed).toMatchObject({ icon: "rocket", color: null });
-      expect(added).toMatchObject({ icon: null, color: "amber" });
+      expect(added).toMatchObject({ icon: "rocket", color: "amber" });
     });
 
     it("refuses an icon or a colour the console does not have", async () => {
@@ -2257,6 +2526,71 @@ describe("the projects of the platform and their environments", () => {
       expect((await keyRowOf(environment)).keyUrls).toEqual(both);
     });
 
+    it("saves an application not connected at its address, which the key never goes to (ADR 0033)", async () => {
+      const created = await projectWith(
+        { name: "Boutique", applications: [apiApp("api"), apiApp("notifications")] },
+        {
+          name: "Staging",
+          key: KEY,
+          deployments: [
+            { application: "api", deployed: true, url: adminUrl },
+            {
+              application: "notifications",
+              deployed: true,
+              url: "http://notifications.internal:3000",
+              connected: false,
+            },
+          ],
+        },
+      );
+      const environment = stagingOf(created);
+      const [main, notifications] = [idOf(created, "api"), idOf(created, "notifications")];
+      const staging = created.environments.find((item) => item.id === environment)!;
+      expect(staging.deployments).toEqual([
+        { applicationId: main, url: adminUrl, connected: true, keySetAt: expect.any(String) },
+        {
+          applicationId: notifications,
+          url: "http://notifications.internal:3000",
+          connected: false,
+          keySetAt: null,
+        },
+      ]);
+      expect((await keyRowOf(environment)).keyUrls).toEqual([adminUrl]);
+
+      // A new address of an application not connected asks no key: nothing is sent there.
+      const path = `/projects/${created.id}/environments/${environment}`;
+      await api()
+        .put(path)
+        .send({
+          name: "Staging",
+          deployments: [
+            { application: main, deployed: true, url: adminUrl },
+            {
+              application: notifications,
+              deployed: true,
+              url: "http://10.0.0.7:3000",
+              connected: false,
+            },
+          ],
+        })
+        .expect(200);
+      expect((await deploymentOf(environment, notifications))?.url).toBe("http://10.0.0.7:3000");
+
+      // Connected again, it is an API like the others: its address needs the key.
+      const connected = await api()
+        .put(path)
+        .send({
+          name: "Staging",
+          deployments: [
+            { application: main, deployed: true, url: adminUrl },
+            { application: notifications, deployed: true, url: "http://10.0.0.7:3000" },
+          ],
+        })
+        .expect(400);
+      expect(JSON.stringify(connected.body)).toContain("A new address needs the key again");
+      expect((await deploymentOf(environment, notifications))?.connected).toBe(false);
+    });
+
     it("saves an environment: a key left out stays at its address, and never goes to another", async () => {
       const created = await projectWith(
         { name: "Boutique", applications: [apiApp("api"), webApp("site")] },
@@ -2413,20 +2747,14 @@ describe("the projects of the platform and their environments", () => {
   });
 
   describe("the health of each application, the reader of the runs, the kept descriptions", () => {
-    /** An address where nothing listens: a server closed as soon as it had its port. */
-    async function closedUrl() {
-      const server = createServer();
-      const url = await listen(server);
-      await promisify(server.close.bind(server))();
-      return url;
-    }
-
     /** A project whose Staging deploys these applications at these addresses. */
-    async function deployedAt(applications: { slug: string; type?: "api" | "web"; url: string }[]) {
+    async function deployedAt(
+      applications: { slug: string; type?: "api" | "web"; url: string; connected?: boolean }[],
+    ) {
       const { body } = await api()
         .post("/projects")
         .send({
-          name: "Boutique",
+          name: await numbered(db, "Boutique"),
           applications: applications.map(({ slug, type = "api" }) => ({ slug, name: slug, type })),
         })
         .expect(201);
@@ -2443,18 +2771,22 @@ describe("the projects of the platform and their environments", () => {
           name: "Staging",
           protected: false,
           key: KEY,
-          deployments: applications.map(({ slug, url }) => ({
+          deployments: applications.map(({ slug, url, connected }) => ({
             application: idOf(slug),
             deployed: true,
             url,
+            ...(connected === undefined ? {} : { connected }),
           })),
         })
         .expect(200);
       return { projectId: body.id as string, environmentId, idOf };
     }
 
+    let secrets: { mockResolvedValue: (value: Map<string, Set<string>>) => unknown };
     beforeEach(() => {
       app.get(EnvironmentHealthService).forget();
+      // No executor here: the code of the environments holds no secret column, but for the test of them.
+      secrets = vi.spyOn(app.get(SecretColumnsService), "of").mockResolvedValue(new Map());
     });
 
     it("says how each application answers, and splits the runs between them by their workflows", async () => {
@@ -2475,6 +2807,7 @@ describe("the projects of the platform and their environments", () => {
           self: "api",
           revision: 2,
           http: null,
+          features: [...ADMIN_FEATURES],
           figures: {
             active: 1,
             recent: { hours: 24, runs: 4, failed: 1 },
@@ -2488,6 +2821,7 @@ describe("the projects of the platform and their environments", () => {
           self: "shipping",
           revision: 2,
           http: null,
+          features: [...ADMIN_FEATURES],
           figures: {
             active: 1,
             recent: { hours: 24, runs: 5, failed: 0 },
@@ -2521,7 +2855,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("reads the runs through the next API when one fails, and the state tells it", async () => {
       const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: await closedUrl() },
+        { slug: "api", url: `http://${nowhere}` },
         { slug: "shipping", url: adminUrl },
       ]);
       const base = `/projects/${projectId}/environments/${environmentId}`;
@@ -2577,6 +2911,25 @@ describe("the projects of the platform and their environments", () => {
         workflows: ["fulfill-order", "ship-order"],
         recent: { runs: 9, failed: 1 },
       });
+    });
+
+    it("sends nothing to an application not connected, and says nothing of it (ADR 0033)", async () => {
+      const { projectId, environmentId, idOf } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+        { slug: "notifications", url: `${adminUrl}/r2/notifications`, connected: false },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}`;
+
+      const { body } = await api().get(`${base}/health`).expect(200);
+      await api()
+        .get(`${base}/applications/${idOf("notifications")}/routes`)
+        .expect(404);
+
+      expect(
+        body.applications.map((item: { applicationId: string }) => item.applicationId),
+      ).toEqual([idOf("api")]);
+      expect(body.notices).toEqual([]);
+      expect(received.some((call) => call.path.includes("notifications"))).toBe(false);
     });
 
     it("tells an application that reads another database by a durable workflow the list does not know", async () => {
@@ -2718,6 +3071,38 @@ describe("the projects of the platform and their environments", () => {
       expect(asked("durations")).toEqual(query);
       expect(asked("steps")).toEqual({ ...query, limit: "5" });
       expect(asked("errors")).toEqual({ ...query, bucket: "5m", limit: "50" });
+    });
+
+    it("relays the calls run in the request, and why the last ones did not succeed", async () => {
+      mode = "called";
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      expect((await api().get(base).expect(200)).body).toEqual(calls);
+      const { body } = await api().get(`${base}/problems?workflow=create-order`).expect(200);
+      expect(body).toEqual(callProblems);
+
+      const health = await api()
+        .get(`/projects/${projectId}/environments/${environmentId}/health`)
+        .expect(200);
+      expect(health.body.environment.recent.calls).toEqual({ total: 13, refused: 10, failed: 1 });
+
+      const asked = received.filter((call) => call.path.endsWith("/calls/problems"));
+      expect(asked.map((call) => call.query)).toEqual(["?workflow=create-order"]);
+      await api().get(`${base}/problems`).expect(400);
+    });
+
+    it("says to regenerate a project older than revision 25 asked its calls", async () => {
+      const { projectId, environmentId } = await deployedAt([{ slug: "api", url: adminUrl }]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      for (const path of [base, `${base}/problems?workflow=create-order`]) {
+        const { body } = await api().get(path).expect(424);
+        expect(body.problem).toBe("outdated");
+      }
+      expect(received.filter((call) => call.path.includes("/calls"))).toEqual([]);
     });
 
     it("says to regenerate a project older than revision 8 asked its statistics", async () => {
@@ -2884,6 +3269,61 @@ describe("the projects of the platform and their environments", () => {
       expect(received).toEqual([]);
     });
 
+    it("never gives a reader what a private column holds, nor sorts or filters on it", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      const status = tables.tables[0]!.columns[2]!;
+      status.private = true;
+      onTestFinished(() => void delete status.private);
+      const read = vi
+        .spyOn(app.get(SessionReader), "read")
+        .mockResolvedValue({ ...TEST_ACCOUNT, role: "reader" });
+      onTestFinished(() => read.mockRestore());
+      const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+      onTestFinished(() => assigned.mockRestore());
+      rows.rows[0]!.status = "paid";
+      onTestFinished(() => void delete rows.rows[0]!.status);
+
+      const page = await api().get(orders).expect(200);
+      expect(page.body.rows).toEqual([{ id: RUN, product_id: null }]);
+      for (const query of [
+        "sort=status",
+        `filter=${encodeURIComponent(JSON.stringify([{ any: [{ column: "status", op: "eq", value: "paid" }] }]))}`,
+      ]) {
+        const refused = await api().get(`${orders}?${query}`).expect(403);
+        expect(refused.body.problem).toBe("private_column");
+      }
+    });
+
+    it("never gives anybody what a secret column of a module holds, in a page, a write or the tables", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}`;
+      // The signed-in account of the tests is an admin: the strictest rule is the one under test.
+      secrets.mockResolvedValue(new Map([["orders", new Set(["status"])]]));
+      rows.rows[0]!.status = "paid";
+      onTestFinished(() => void delete rows.rows[0]!.status);
+
+      const page = await api().get(`${base}/tables/orders/rows`).expect(200);
+      expect(page.body.rows).toEqual([{ id: RUN, product_id: null }]);
+      const described = await api().get(`${base}/tables`).expect(200);
+      expect(
+        described.body.tables[0].columns.find(
+          (column: { name: string }) => column.name === "status",
+        ).private,
+      ).toBe(true);
+      const added = await api()
+        .post(`${base}/tables/orders/rows`)
+        .send({ values: { quantity: 2, status: "paid" } })
+        .expect(201);
+      expect(added.body.row).not.toHaveProperty("status");
+      const refused = await api().get(`${base}/tables/orders/rows?sort=status`).expect(403);
+      expect(refused.body.problem).toBe("private_column");
+    });
+
     it("relays a row added, changed or deleted, its body as it is, each sent once", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
@@ -2969,6 +3409,196 @@ describe("the projects of the platform and their environments", () => {
       await api().get(orders).expect(200);
     });
 
+    describe("the access of a person who signs in to the applications (revision 26)", () => {
+      /** A protected environment, where the rows are read only, and the address of its people. */
+      async function protectedPeople() {
+        const { projectId, environmentId } = await deployedAt([
+          { slug: "api", url: `${adminUrl}/r2/api` },
+        ]);
+        await db
+          .update(environmentsTable)
+          .set({ protected: true })
+          .where(eq(environmentsTable.id, environmentId));
+        return { projectId, people: `/projects/${projectId}/environments/${environmentId}/people` };
+      }
+
+      /**
+       * The log, whose lines ask an account of the database, which no request of this file has: its
+       * lines are kept by the name of the project instead, in the transaction they are given.
+       */
+      function watchLog(projectId: string) {
+        const lines: SecurityNote[] = [];
+        const note = vi.spyOn(app.get(SecurityLog), "note").mockImplementation(async (line, tx) => {
+          lines.push(line);
+          await tx!
+            .update(projectsTable)
+            .set({ name: "logged" })
+            .where(eq(projectsTable.id, projectId));
+          return `line-${lines.length}`;
+        });
+        const takeBack = vi
+          .spyOn(app.get(SecurityLog), "takeBack")
+          .mockImplementation(async (ids) => {
+            expect(ids).toEqual(lines.map((_, at) => `line-${at + 1}`));
+            await db
+              .update(projectsTable)
+              .set({ name: "Boutique" })
+              .where(eq(projectsTable.id, projectId));
+          });
+        onTestFinished(() => {
+          note.mockRestore();
+          takeBack.mockRestore();
+        });
+        const kept = async () => {
+          const [project] = await db
+            .select({ name: projectsTable.name })
+            .from(projectsTable)
+            .where(eq(projectsTable.id, projectId));
+          return project!.name === "logged";
+        };
+        return { lines, kept };
+      }
+
+      it("changes it in a protected environment, sent once, with a line of the log for each change", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { lines, kept } = watchLog(projectId);
+
+        const { body } = await api()
+          .patch(people)
+          .set("user-agent", "a-browser")
+          .send({ id: "lea", role: "manager", blocked: true })
+          .expect(200);
+
+        expect(body).toEqual({ id: "lea", role: "manager", blocked: true });
+        expect(written).toEqual([
+          {
+            method: "PATCH",
+            path: "/r2/api/admin/v1/people",
+            type: "application/json",
+            authorization: `Bearer ${KEY}`,
+            body: { id: "lea", role: "manager", blocked: true },
+          },
+        ]);
+        const by = {
+          accountId: TEST_ACCOUNT.id,
+          email: TEST_ACCOUNT.email,
+          userAgent: "a-browser",
+        };
+        expect(lines).toEqual([
+          { ...by, kind: "app_role_given", detail: "manager · lea · Boutique / Staging" },
+          { ...by, kind: "app_person_blocked", detail: "lea · Boutique / Staging" },
+        ]);
+        expect(await kept()).toBe(true);
+      });
+
+      it.each([
+        [{ role: null }, "app_role_removed"],
+        [{ blocked: false }, "app_person_unblocked"],
+      ])("says %j in the log, and nothing of what stays as it is", async (change, kind) => {
+        const { projectId, people } = await protectedPeople();
+        const { lines } = watchLog(projectId);
+
+        await api()
+          .patch(people)
+          .send({ id: "lea", ...change })
+          .expect(200);
+
+        expect(lines.map((line) => line.kind)).toEqual([kind]);
+      });
+
+      it.each(["developer", "reader"] as const)("refuses a %s, without asking it", async (role) => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, role });
+        onTestFinished(() => read.mockRestore());
+        // Assigned to the project: one who is not gets its 404 (project-access.test.ts).
+        const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+        onTestFinished(() => assigned.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it("refuses the API key of an admin, without asking it", async () => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true });
+        onTestFinished(() => read.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it.each([[{}], [{ role: "" }], [{ role: "manager", name: "Mallory" }]])(
+        "refuses the change %j, without asking it",
+        async (change) => {
+          const { people } = await protectedPeople();
+
+          await api()
+            .patch(people)
+            .send({ id: "lea", ...change })
+            .expect(400);
+
+          expect(written).toEqual([]);
+        },
+      );
+
+      // Read by another connection: a line still in a transaction would be lost with this server.
+      it("keeps the line before the change leaves", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        const client = app.get(AdminClient);
+        const send = client.send.bind(client);
+        const before: boolean[] = [];
+        const sending = vi.spyOn(client, "send").mockImplementation(async (...asked) => {
+          before.push(await kept());
+          return send(...asked);
+        });
+        onTestFinished(() => sending.mockRestore());
+
+        await api().patch(people).send({ id: "lea", blocked: true }).expect(200);
+
+        expect(before).toEqual([true]);
+      });
+
+      it("leaves no line in the log for a change the project refuses", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+
+        await api().patch(people).send({ id: "nobody", blocked: true }).expect(404);
+
+        expect(await kept()).toBe(false);
+      });
+
+      it("keeps the line when the answer is lost: the change may have been made", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "writes-lost";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("unreachable");
+        expect(written).toHaveLength(1);
+        expect(await kept()).toBe(true);
+      });
+
+      it("does not send it to a project without this route", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "before-15";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("outdated");
+        expect(written).toEqual([]);
+        expect(await kept()).toBe(false);
+      });
+    });
+
     it("relays a project that does not write its data, or refuses the values sent", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
@@ -3040,6 +3670,28 @@ describe("the projects of the platform and their environments", () => {
       expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
     });
 
+    it("relays grouped filters (revision 24) as they are", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      const filter = JSON.stringify([
+        {
+          any: [
+            { column: "status", op: "eq", value: "paid" },
+            { all: [{ column: "id", op: "notNull" }] },
+          ],
+        },
+      ]);
+
+      const { body } = await api()
+        .get(`${orders}?filter=${encodeURIComponent(filter)}`)
+        .expect(200);
+      expect(body).toEqual(rows);
+      const asked = received.find((call) => call.path === "/r2/api/admin/v1/tables/orders/rows");
+      expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
+    });
+
     it("says to regenerate a project before revision 15 asked rows by the hundred or a filter by a list, and asks it neither", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
@@ -3060,8 +3712,14 @@ describe("the projects of the platform and their environments", () => {
         .get(`${orders}?filter=${encodeURIComponent('[{"column":"id","op":"notNull"}]')}`)
         .expect(200);
 
+      // Grouped filters need revision 24: before it, the same answer.
+      const grouped = await api()
+        .get(`${orders}?filter=${encodeURIComponent('[{"any":[{"column":"id","op":"notNull"}]}]')}`)
+        .expect(424);
+
       expect(batch.body).toMatchObject({ problem: "outdated" });
       expect(page.body).toMatchObject({ problem: "outdated" });
+      expect(grouped.body).toMatchObject({ problem: "outdated" });
       expect(written).toEqual([]);
       expect(
         received.filter((call) => call.path.endsWith("/rows")).map((call) => call.query),
@@ -3100,8 +3758,10 @@ describe("the projects of the platform and their environments", () => {
           { slug: "api", url: `${adminUrl}/r2/api` },
         ]);
 
-        await api()
-          [method](`/projects/${projectId}/environments/${environmentId}/tables/${table}/rows`)
+        const request = api();
+        await request[method](
+          `/projects/${projectId}/environments/${environmentId}/tables/${table}/rows`,
+        )
           .send(body)
           .expect(400);
         expect(received).toEqual([]);
@@ -3278,7 +3938,7 @@ describe("the addresses of environments the platform connects to", () => {
     const api = () => request(app.getHttpServer());
     const { body: project } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [MAIN_API] })
+      .send({ name: await numbered(app.get<Db>(DB), "Boutique"), applications: [MAIN_API] })
       .expect(201);
     const environment = project.environments.find(
       (item: { slug: string }) => item.slug === "staging",
@@ -3379,7 +4039,7 @@ describe("the repository of a project", () => {
   ) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Ma Boutique", applications })
+      .send({ name: await numbered(db, "Ma Boutique"), applications })
       .expect(201);
     return body.id as string;
   }
@@ -3456,9 +4116,21 @@ describe("the repository of a project", () => {
       fetchedAt: null,
       workspace: { defaultBranch: "trunk" },
     });
+    // The branches the other environments follow are made with it, so that the editor of a new
+    // project has one to work on at once (test of 2026-12-23, H3).
     expect(body.workspace.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "dev",
+      "staging",
       "trunk",
     ]);
+    const heads = new Map(
+      body.workspace.branches.map((branch: { name: string; head: string }) => [
+        branch.name,
+        branch.head,
+      ]),
+    );
+    expect(heads.get("dev")).toBe(heads.get("trunk"));
+    expect(heads.get("staging")).toBe(heads.get("trunk"));
 
     const [commit] = executor.commits;
     expect(commit).toMatchObject({
@@ -3481,6 +4153,19 @@ describe("the repository of a project", () => {
       .send({ start: "empty" })
       .expect(409);
     expect(conflict.body.problem).toBe("workspace_exists");
+  });
+
+  it("starts with the code of every API the project declares, not of the first only (test 14, D1)", async () => {
+    const id = await newProject([
+      { slug: "shop", name: "Shop", type: "api" },
+      { slug: "stock", name: "Stock", type: "api" },
+      { slug: "reports", name: "Reports", type: "api" },
+    ]);
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const paths = executor.commits[0]!.changes.map((change) => change.path);
+    for (const slug of ["shop", "stock", "reports"]) {
+      expect(paths).toContain(`apps/${slug}/package.json`);
+    }
   });
 
   it("makes one repository of two asked at once, and keeps its workspace", async () => {
@@ -3568,12 +4253,24 @@ describe("the repository of a project", () => {
     }
   });
 
-  it("names the application api when the project declares none", async () => {
+  it("starts from the core alone when the project declares no application", async () => {
     const id = await newProject([]);
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
-    expect(executor.commits[0]!.changes.map((change) => change.path)).toContain(
-      "apps/api/package.json",
-    );
+    const paths = executor.commits[0]!.changes.map((change) => change.path);
+    expect(paths).toContain("pnpm-workspace.yaml");
+    expect(paths.filter((path) => /^(apps|packages\/db)\//.test(path))).toEqual([]);
+    // No table, so no first migration to write.
+    expect(executor.migrations).toEqual([]);
+  });
+
+  it("offers to update a project with its core alone no piece it lacks", async () => {
+    const id = await newProject([]);
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const { body } = await api()
+      .get(`/projects/${id}/repository/tool-code`)
+      .query({ branch: "main" })
+      .expect(200);
+    expect(body).toMatchObject({ state: "up_to_date", files: { total: 0 } });
   });
 
   it("pushes the new monorepo to an empty remote, and keeps the token sealed", async () => {
@@ -3743,6 +4440,40 @@ describe("the repository of a project", () => {
     expect(twice.body.problem).toBe("has_remote");
   });
 
+  it("adds the CI of a host with a link, when asked and not there", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    emptyRemote(TOKEN);
+    await api()
+      .put(`/projects/${id}/repository/remote`)
+      .send({ url: REMOTE, token: TOKEN, ci: "gitlab" })
+      .expect(200);
+    expect(executor.linked.at(-1)?.commit?.changes.map(({ path }) => path)).toEqual([
+      ".gitlab-ci.yml",
+    ]);
+  });
+
+  it("unlinks a remote, forgets its token, and can link again", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const none = await api().delete(`/projects/${id}/repository/remote`).expect(409);
+    expect(none.body.problem).toBe("no_remote");
+    emptyRemote(TOKEN);
+    await api()
+      .put(`/projects/${id}/repository/remote`)
+      .send({ url: REMOTE, token: TOKEN })
+      .expect(200);
+    const { body } = await api().delete(`/projects/${id}/repository/remote`).expect(200);
+    expect(body.remote).toBeNull();
+    expect(executor.calls.at(-1)).toMatchObject({ action: "unlinkRemote" });
+    executor.remotes.get(REMOTE)!.branches.clear();
+    const again = await api()
+      .put(`/projects/${id}/repository/remote`)
+      .send({ url: REMOTE, token: TOKEN })
+      .expect(200);
+    expect(again.body.remote).toMatchObject({ url: REMOTE, tokenHint: "1234" });
+  });
+
   it("fetches with the token it keeps, and keeps a new one only once it works", async () => {
     emptyRemote(TOKEN);
     const id = await newProject();
@@ -3753,10 +4484,14 @@ describe("the repository of a project", () => {
     executor.remotes.get(REMOTE)!.branches.set("staging", "c".repeat(40));
     const fetched = await api().post(`/projects/${id}/repository/fetch`).expect(200);
     expect(fetched.body.workspace.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "dev",
       "main",
       "staging",
     ]);
-    expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: TOKEN });
+    expect(executor.calls.findLast((call) => call.action === "fetch")).toMatchObject({
+      action: "fetch",
+      token: TOKEN,
+    });
 
     // The owner of the remote replaced the token: the old one no longer works.
     executor.remotes.get(REMOTE)!.token = "ghp_new-token-9876";
@@ -3773,7 +4508,115 @@ describe("the repository of a project", () => {
       .expect(200);
     expect(replaced.body.remote.tokenHint).toBe("9876");
     await api().post(`/projects/${id}/repository/fetch`).expect(200);
-    expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: "ghp_new-token-9876" });
+    expect(executor.calls.findLast((call) => call.action === "fetch")).toMatchObject({
+      action: "fetch",
+      token: "ghp_new-token-9876",
+    });
+  });
+
+  it("says whether the remote answers with the token it keeps, and changes nothing", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const connected = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(connected.body).toEqual({ state: "connected", checkedAt: expect.any(String) });
+    expect(executor.calls.at(-1)).toMatchObject({ action: "checkRemote", token: TOKEN });
+
+    // The owner of the remote replaced the token: a state to show, not a failed request.
+    executor.remotes.get(REMOTE)!.token = "ghp_new-token-9876";
+    const refused = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(refused.body.state).toBe("auth");
+    executor.remotes.delete(REMOTE);
+    const gone = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(gone.body.state).toBe("unreachable");
+
+    const none = await newProject();
+    await api().put(`/projects/${none}/repository`).send({ start: "empty" }).expect(201);
+    const { body } = await api().get(`/projects/${none}/repository/connection`).expect(409);
+    expect(body.problem).toBe("no_remote");
+  });
+
+  // The badge « N on remote » of the editor: commits pushed from outside the tool (H14).
+  it("counts what the remote has that the project does not, keeps it a minute, and forgets it at a fetch", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const asked = () => executor.calls.filter((call) => call.action === "remoteAhead").length;
+
+    const same = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(same.body).toMatchObject({ state: "connected", branches: [] });
+
+    executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
+    // Kept: the remote is not asked again at the next reading, and says what it said.
+    const kept = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(kept.body.branches).toEqual([]);
+    expect(asked()).toBe(1);
+
+    await api().post(`/projects/${id}/repository/fetch`).expect(200);
+    const after = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    // The fetch took the remote's main: nothing is ahead any more.
+    expect(after.body.branches).toEqual([]);
+    expect(asked()).toBe(2);
+  });
+
+  it("lists the branches the remote moved, and passes its token", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    executor.remotes.get(REMOTE)!.branches.set("main", "c".repeat(40));
+    const { body } = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(body.branches).toEqual([{ name: "main", ahead: 1, lost: 0 }]);
+    expect(body.kept).toEqual([]);
+    expect(executor.calls.findLast((call) => call.action === "remoteAhead")).toMatchObject({
+      token: TOKEN,
+    });
+  });
+
+  it("brings a kept history back as a branch, on the remote too, and says when it is there already", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const head = "d".repeat(40);
+    const made = await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head })
+      .expect(201);
+    expect(made.body).toEqual({ name: `recovered/kept-${"d".repeat(7)}`, head, pushed: true });
+    expect(executor.remotes.get(REMOTE)!.branches.get(made.body.name)).toBe(head);
+    await api().post(`/projects/${id}/repository/kept-histories`).send({ head }).expect(409);
+    await api()
+      .post(`/projects/${id}/repository/kept-histories`)
+      .send({ head: "nope" })
+      .expect(400);
+  });
+
+  it("says no remote, or a remote that does not answer, as a state and not as an error", async () => {
+    const none = await newProject();
+    await api().put(`/projects/${none}/repository`).send({ start: "empty" }).expect(201);
+    const absent = await api().get(`/projects/${none}/repository/remote-state`).expect(200);
+    expect(absent.body).toMatchObject({ state: "none", branches: [] });
+
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    executor.remotes.delete(REMOTE);
+    const gone = await api().get(`/projects/${id}/repository/remote-state`).expect(200);
+    expect(gone.body).toMatchObject({ state: "unreachable", branches: [] });
   });
 
   it("has nothing to fetch without a remote", async () => {
@@ -3838,6 +4681,18 @@ describe("the repository of a project", () => {
       .query({ branch: "main", path: "pnpm-workspace.yaml", commit: "HEAD~1" })
       .expect(400);
     expect(JSON.stringify(invalid.body)).toContain("The identifier of a commit");
+  });
+
+  it("says when the commits it has were made, by full sha, the others left out", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    executor.commitTimes.set("1a2b3c4".padEnd(40, "0"), "2026-12-20T09:30:00.000Z");
+    const { body } = await api()
+      .get(`/projects/${id}/repository/commit-dates`)
+      .query({ shas: `1a2b3c4,${"f".repeat(40)}` })
+      .expect(200);
+    expect(body).toEqual({ dates: { ["1a2b3c4".padEnd(40, "0")]: "2026-12-20T09:30:00.000Z" } });
+    await api().get(`/projects/${id}/repository/commit-dates`).query({ shas: "HEAD" }).expect(400);
   });
 
   it("says when each version of a workflow started, as the executor reads it (ADR 0022)", async () => {
@@ -4170,6 +5025,48 @@ export const orderPlacedEvent = defineEvent(
     ]);
   });
 
+  // The console finds the tables a commit leaves dangling in what the API sends: the schema of
+  // the answer stripped `references`, and nothing was named (scenario 13, R4 replayed).
+  it("relays what a column points at, so a deleted table is found from the answer", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const before = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "main" })
+      .expect(200);
+    const table = (name: string, columns: string) =>
+      `import { snakeCase, uuid } from "drizzle-orm/pg-core";\n\nexport const ${name}Table = snakeCase.table("${name}", {\n  id: uuid().primaryKey(),\n${columns}});\n`;
+    await executor.commit(id, {
+      branch: "main",
+      parent: before.body.head,
+      message: "feat(db): authors and books",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [
+        { path: "packages/db/src/tables/authors.table.ts", content: table("authors", "") },
+        {
+          path: "packages/db/src/tables/books.table.ts",
+          content: table("books", "  author_id: uuid().references(() => authorsTable.id),\n"),
+        },
+      ],
+    });
+
+    const index = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "main" })
+      .expect(200);
+    const tables = index.body.elements.filter(
+      (element: { kind: string }) => element.kind === "table",
+    );
+    expect(
+      danglingReferences(
+        tables.filter((element: { name: string }) => element.name === "authors"),
+        tables,
+      ),
+    ).toEqual([
+      expect.objectContaining({ table: "books", column: "author_id", target: "authors" }),
+    ]);
+  });
+
   it("relays « Sans doublon » of a list and the dates around a date (G3)", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -4419,6 +5316,7 @@ export const parcelsTable = snakeCase.table("parcels", {
           type: string;
           missingSince: string | null;
         }[];
+        kinds: Record<string, string>;
         unrecognised: { folder: string; reason: string }[];
       };
 
@@ -4452,8 +5350,8 @@ export const parcelsTable = snakeCase.table("parcels", {
         })),
       ).toEqual([
         { slug: "shop", name: "Boutique", type: "api", missing: false },
-        // Declared at the creation, with no folder in the starter.
-        { slug: "ship", name: "shipping", type: "api", missing: true },
+        // Declared at the creation: the starter holds its folder too (test 14, D1).
+        { slug: "ship", name: "shipping", type: "api", missing: false },
         // Named after its folder, or after it with a number when another has that name.
         { slug: "shipping", name: "shipping 2", type: "api", missing: false },
         { slug: "site", name: "site", type: "web", missing: false },
@@ -4707,6 +5605,533 @@ export const parcelsTable = snakeCase.table("parcels", {
 
     const billing = { name: "Facturation", slug: "billing", type: "api", port: 3001 };
 
+    it("brings the API piece with the first application of a project that has its core alone", async () => {
+      const id = await started([]);
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      const drafts = await draftsOf(id, "main");
+      const text = (path: string) => drafts.find((draft) => draft.path === path)?.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/package.json", "tooling/rspack-config/package.json"]),
+      );
+      // A shared file the project had, with the share of the piece.
+      expect(JSON.parse(text("package.json")!).scripts).toHaveProperty("bootstrap");
+      expect(
+        drafts.map((draft) => draft.path).filter((path) => path.startsWith("packages/db/")),
+      ).toEqual([]);
+    });
+
+    it("takes none of what the tool added since for a change of the person", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await api()
+        .post(`/projects/${id}/repository/pieces`)
+        .send({ branch: "main", piece: "database" })
+        .expect(201);
+      await commitDrafts(id);
+      // What a new table makes of the schema, and a developer of the module of the app.
+      const paths = ["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"];
+      const changes = await Promise.all(
+        paths.map(async (path) => ({
+          path,
+          content: `${(await executor.file(id, "main", path)).content}// Ada\n`,
+        })),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes,
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
+    it("gives a second application nothing of a piece the project lacks", async () => {
+      const id = await started([]);
+      const post = (body: object) =>
+        api()
+          .post(`/projects/${id}/applications`)
+          .send({ ...body, branch: "main" })
+          .expect(201);
+      await post(billing);
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: billing",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: (await draftsOf(id, "main")).map(({ path, content }) => ({ path, content })),
+      });
+      const { body } = await post({ name: "Envois", slug: "shipping", type: "api", port: 3002 });
+      const manifest = await api()
+        .get(`/projects/${id}/repository/drafts/file`)
+        .query({ branch: "main", path: "apps/shipping/package.json" })
+        .expect(200);
+
+      expect(body.files).not.toContain("apps/shipping/src/database.ts");
+      expect(body.files).not.toContain("apps/shipping/src/workflows/workflows.module.ts");
+      expect((manifest.body as { content: string }).content).not.toMatch(
+        /@repo\/(db|workflow|queue)|drizzle-orm|bullmq/,
+      );
+    });
+
+    /** A project started from its core, with one API committed. */
+    async function withAnApi() {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      return id;
+    }
+    async function commitDrafts(id: string) {
+      const drafts = await draftsOf(id, "main");
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: more", paths: drafts.map((draft) => draft.path) })
+        .expect(201);
+    }
+    const addPiece = (id: string, piece: string) =>
+      api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
+
+    // No workflow nor table: its manifest has no engine, and was read as that of a site.
+    it("reads the first API of a project with no engine as an API once committed", async () => {
+      const id = await withAnApi();
+
+      const { applications, kinds } = await read(id);
+
+      expect(applications).toEqual([expect.objectContaining({ slug: "billing", type: "api" })]);
+      expect(Object.values(kinds)).toEqual(["nestjs"]);
+    });
+
+    // « New table » in a project with no application, then « New application » (test-nocode).
+    it("takes a first application on a database still in drafts", async () => {
+      const id = await started([]);
+      await addPiece(id, "database").expect(201);
+
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+
+      const drafts = await draftsOf(id, "main");
+      const paths = drafts.map((draft) => draft.path);
+      expect(body.files).toContain("apps/billing/src/database.ts");
+      expect(paths).toContain("packages/db/src/schema.ts");
+      // Shared by both pieces: what each brings is in it.
+      const manifest = drafts.find((draft) => draft.path === "apps/billing/package.json")!.content;
+      expect(manifest).toContain("@repo/db");
+      await commitDrafts(id);
+    });
+
+    it("names the file the branch already has, out of the folder of the application", async () => {
+      const id = await started([]);
+      const path = "packages/logger/package.json";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: "{}\n" }],
+      });
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: path });
+    });
+
+    it("takes none of an application added beside another for a change of the person", async () => {
+      const id = await withAnApi();
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, slug: "shipping", name: "Shipping", port: 3001, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      const path = "apps/shipping/src/app.module.ts";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a module",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: `${(await executor.file(id, "main", path)).content}// Ada\n` }],
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
+    it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
+      const id = await withAnApi();
+      const { body } = await addPiece(id, "database").expect(201);
+      const files = body.files as string[];
+
+      expect(files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"]),
+      );
+      expect(files.filter((path) => path.startsWith("packages/workflow/"))).toEqual([]);
+      await commitDrafts(id);
+      expect((await addPiece(id, "database").expect(201)).body).toEqual({ files: [] });
+    });
+
+    it("adds the engine with the database it needs, and keeps the tables of the schema", async () => {
+      const id = await withAnApi();
+      await addPiece(id, "database").expect(201);
+      await commitDrafts(id);
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [
+          {
+            path: "packages/db/src/schema.ts",
+            content: 'export {};\nexport * from "./tables/notes.table";\n',
+          },
+        ],
+      });
+      const { body } = await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const schema = drafts.find((draft) => draft.path === "packages/db/src/schema.ts")!.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/src/workflows/workflows.module.ts"]),
+      );
+      expect(schema).toContain('export * from "./tables/notes.table";');
+      expect(schema).toContain('export * from "@repo/workflow/tables";');
+      expect(schema).not.toContain("export {};");
+      // What only an API with no engine holds goes.
+      expect(body.files).toContain("apps/billing/src/admin/process/lean-admin.ts");
+    });
+
+    /** A commit made outside the tool's drafts, on main. */
+    const byHand = (id: string, path: string, content: string) =>
+      executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content }],
+      });
+    const textOn = async (id: string, path: string) =>
+      (await executor.file(id, "main", path)).content!;
+
+    it("deletes nothing the branch never had, for an application not committed yet", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+
+      expect(drafts.filter((draft) => draft.content === null)).toEqual([]);
+      expect(drafts.map((draft) => draft.path)).not.toContain(
+        "apps/billing/src/admin/process/lean-admin.ts",
+      );
+      await commitDrafts(id);
+    });
+
+    it("gives up the drafts the piece makes useless with its save, not after it", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      const lean = "apps/billing/src/admin/process/lean-admin.ts";
+      expect((await draftsOf(id, "main")).map((draft) => draft.path)).toContain(lean);
+      const record = vi
+        .spyOn(app.get(RepositoryService), "recordToolAdditions")
+        .mockRejectedValueOnce(new Error("down"));
+      onTestFinished(() => record.mockRestore());
+      await addPiece(id, "engine").expect(500);
+
+      // A retry finds the engine there and does nothing: nothing may be left behind.
+      expect((await draftsOf(id, "main")).map((draft) => draft.path)).not.toContain(lean);
+    });
+
+    it("merges what was changed by hand in a shared file, and keeps a README in conflict", async () => {
+      const id = await withAnApi();
+      const manifest = await textOn(id, "package.json");
+      await byHand(id, "package.json", manifest.replace("{", '{\n  "description": "mine",'));
+      await byHand(id, "README.md", "# Mine\n");
+      // The fake executor merges no lines, as git does in the real one (executor tests): here,
+      // what the platform asks it to merge, and what it does with the answer.
+      const fake = executor.mergeTexts.bind(executor);
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation((project, input) =>
+        input.ours.includes('"description": "mine"')
+          ? Promise.resolve({
+              content: input.theirs.replace("{", '{\n  "description": "mine",'),
+              conflicts: 0,
+            })
+          : fake(project, input),
+      );
+      onTestFinished(() => merges.mockRestore());
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === "package.json")!.content;
+
+      expect(merged).toContain('"description": "mine"');
+      expect(merged).toContain('"infra:up"');
+      expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    /** The three-way merge of git, which the real executor runs and the fake one does not. */
+    function mergeAsGit() {
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation(async (_, input) => {
+        const folder = mkdtempSync(join(tmpdir(), "merge-"));
+        const names = ["ours", "ancestor", "theirs"] as const;
+        for (const name of names) writeFileSync(join(folder, name), input[name]);
+        const { status, stdout } = spawnSync(
+          "git",
+          ["merge-file", "-p", ...names.map((name) => join(folder, name))],
+          { encoding: "utf8" },
+        );
+        rmSync(folder, { recursive: true });
+        return { content: stdout, conflicts: status ?? 1 };
+      });
+      onTestFinished(() => merges.mockRestore());
+    }
+
+    // What « New workflow » writes in app.module.ts, its import where the piece adds its own.
+    it("adds a piece to an app module the tool added a workflow to", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const workflow = 'import { CheckLoanWorkflow } from "#src/check-loan.workflow";';
+      await byHand(
+        id,
+        module,
+        written
+          .replace("import { type ApiEnv,", `${workflow}\nimport { type ApiEnv,`)
+          .replace(
+            "useClass: StandardSchemaSerializerInterceptor },",
+            "$&\n    CheckLoanWorkflow,",
+          ),
+      );
+      mergeAsGit();
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === module)!.content!;
+
+      expect(merged).toContain(workflow);
+      expect(merged).toContain("    CheckLoanWorkflow,");
+      expect(merged).toContain('import { DatabaseModule } from "#src/database";');
+      expect(merged.indexOf("#src/check-loan.workflow")).toBeLessThan(
+        merged.indexOf('"#src/database"'),
+      );
+      expect(merged).not.toContain("<<<<<<<");
+    });
+
+    // A workflow written before #1147 came with no engine.
+    it("adds the engine with the database to a project that already has a workflow", async () => {
+      const id = await withAnApi();
+      await byHand(id, "apps/billing/src/check-loan.workflow.ts", "export class CheckLoan {}\n");
+
+      const { body } = await addPiece(id, "database").expect(201);
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "packages/workflow/package.json"]),
+      );
+    });
+
+    // Sorting keeps them where they are: moved, they would run in another order.
+    it("leaves an import that only runs its module where it is, and names the file", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      await byHand(
+        id,
+        module,
+        written.replace("import { type ApiEnv,", 'import "./instrument";\nimport { type ApiEnv,'),
+      );
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("names the file it cannot format once merged, instead of a formatting error", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const added = written.replace(
+        "import { type ApiEnv,",
+        'import { Half } from "#src/half";\nimport { type ApiEnv,',
+      );
+      await byHand(id, module, `${added}\nconst = ;\n`);
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {
+      const id = await withAnApi();
+      await byHand(id, "turbo.json", "{}\n");
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: "turbo.json" });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    /** As git merges them: the executor of the tests gives a conflict for any two changes. */
+    function mergedByGit(texts: { ours: string; ancestor: string; theirs: string }) {
+      const folder = mkdtempSync(join(tmpdir(), "merge-"));
+      onTestFinished(() => rmSync(folder, { recursive: true }));
+      const names = ["ours", "ancestor", "theirs"] as const;
+      for (const name of names) writeFileSync(join(folder, name), texts[name]);
+      // Its status is the number of conflicts.
+      const { stdout, status } = spawnSync("git", ["merge-file", "-p", ...names], { cwd: folder });
+      return Promise.resolve({ content: stdout.toString(), conflicts: status ?? 1 });
+    }
+
+    it("adds the signed-in users to files the project changed, and the runtime they ask (ADR 0069)", async () => {
+      const id = await withAnApi();
+      await addPiece(id, "engine").expect(201);
+      await commitDrafts(id);
+      const fileOf = async (path: string) =>
+        (await executor.file(id, "main", path)).content as string;
+      const [module, schema] = await Promise.all(
+        ["apps/billing/src/app.module.ts", "packages/db/src/schema.ts"].map(fileOf),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: notes",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [
+          {
+            path: "apps/billing/src/app.module.ts",
+            content: module!.replace(
+              "    TelemetryModule,\n",
+              "    TelemetryModule,\n    NotesModule,\n",
+            ),
+          },
+          {
+            path: "packages/db/src/schema.ts",
+            content: `export * from "./tables/notes.table";\n${schema}`,
+          },
+          { path: "packages/extension-sdk/package.json", content: "{}\n" },
+          { path: "packages/extension-sdk/src/runtime.ts", content: "export const old = true;\n" },
+        ],
+      });
+
+      const merges = vi
+        .spyOn(executor, "mergeTexts")
+        .mockImplementation((_project, texts) => mergedByGit(texts));
+      onTestFinished(() => merges.mockRestore());
+      const { body } = await addPiece(id, "users").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const textOf = (path: string) => drafts.find((draft) => draft.path === path)?.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining([
+          "apps/billing/src/apps/user.guard.ts",
+          "packages/db/src/roles.ts",
+          "packages/db/src/tables/auth-users.table.ts",
+        ]),
+      );
+      const added = textOf("apps/billing/src/app.module.ts");
+      expect(added).toContain("    DatabaseModule,\n    UserAccessModule,\n");
+      expect(added).toContain("    TelemetryModule,\n    NotesModule,\n");
+      expect(added).toContain('import { UserAccessModule } from "#src/apps/user.guard";');
+      const tables = textOf("packages/db/src/schema.ts");
+      expect(tables).toContain('export * from "./tables/notes.table";');
+      expect(tables).toContain('export * from "./tables/auth-users.table";');
+      expect(textOf("packages/extension-sdk/src/nestjs.ts")).toContain("nocode.extension-users");
+      expect(textOf("packages/extension-sdk/src/runtime.ts")).not.toContain("old = true");
+
+      await commitDrafts(id);
+      expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });
+    });
+
+    it("adds the engine to an API whose package.json got a dependency by hand (3-dev)", async () => {
+      const id = await withAnApi();
+      const manifest = "apps/billing/package.json";
+      const before = (await executor.file(id, "main", manifest)).content as string;
+      const parsed = JSON.parse(before) as { dependencies: Record<string, string> };
+      // Beside the ones the engine brings: a line of its own that a merge of lines clashes with.
+      parsed.dependencies = Object.fromEntries(
+        Object.entries(parsed.dependencies).flatMap(([name, version]) =>
+          name === "@repo/logger"
+            ? [
+                [name, version],
+                ["@repo/maintenance-rules", "workspace:*"],
+              ]
+            : [[name, version]],
+        ),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: a shared package",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path: manifest, content: `${JSON.stringify(parsed, null, 2)}\n` }],
+      });
+      const merges = vi
+        .spyOn(executor, "mergeTexts")
+        .mockImplementation((_project, texts) => mergedByGit(texts));
+      onTestFinished(() => merges.mockRestore());
+
+      await addPiece(id, "engine").expect(201);
+      const text = (await draftsOf(id, "main")).find((draft) => draft.path === manifest)?.content;
+      const merged = JSON.parse(text!) as { dependencies: Record<string, string> };
+      expect(merged.dependencies["@repo/maintenance-rules"]).toBe("workspace:*");
+      expect(merged.dependencies["@repo/workflow"]).toBeDefined();
+    });
+
+    it("brings no runtime of the extensions to a project that has none", async () => {
+      const id = await withAnApi();
+      const { body } = await addPiece(id, "users").expect(201);
+
+      // The database it needs comes with them.
+      expect(body.files).toContain("packages/db/package.json");
+      const runtime = (body.files as string[]).filter((path) => path.includes("extension-sdk"));
+      expect(runtime).toEqual([]);
+    });
+
+    it("refuses the engine and the signed-in users to a project with no API, and writes no draft", async () => {
+      const id = await started([]);
+      await addPiece(id, "engine").expect(409);
+      await addPiece(id, "users").expect(409);
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("refuses to add the API piece to a shared file changed since the project was made", async () => {
+      const id = await started([]);
+      const head = executor.workspaces.get(id)!.branches.get("main")!;
+      await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path: "turbo.json", content: "{}\n" }],
+      });
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+    });
+
     it("makes a new application as drafts of a branch, « À venir » until the default branch has its folder", async () => {
       const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
       await push(executor, id, { "apps/site/package.json": A_SITE });
@@ -4754,6 +6179,69 @@ export const parcelsTable = snakeCase.table("parcels", {
         upcoming: false,
         missingSince: null,
       });
+    });
+
+    it("makes a FastAPI application from its model when asked, a guest that waits for no test", async () => {
+      const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
+      await read(id);
+
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, kind: "fastapi", branch: "main" })
+        .expect(201);
+      const drafts = await draftsOf(id, "main");
+      const text = (path: string) => drafts.find((draft) => draft.path === path)?.content;
+
+      expect(body.application).toMatchObject({ slug: "billing", type: "api", upcoming: true });
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/pyproject.toml", "apps/billing/src/app/main.py"]),
+      );
+      expect(body.files.every((path: string) => path.startsWith("apps/billing/"))).toBe(true);
+      expect(drafts.map((draft) => draft.path).toSorted()).toEqual(body.files.toSorted());
+      expect(JSON.parse(text("apps/billing/package.json")!)).toMatchObject({
+        name: "billing",
+        "neithly-studio": { kind: "fastapi" },
+      });
+      expect(text("apps/billing/.env.example")).toMatch(/^PORT=3001$/m);
+      expect(body.files).not.toContain("apps/billing/turbo.jsonc");
+
+      // Its folder on the branch: read as an API, as the platform reads any.
+      await push(executor, id, { "apps/billing/package.json": text("apps/billing/package.json")! });
+      const there = await read(id);
+      expect(
+        there.applications.find((application) => application.slug === "billing"),
+      ).toMatchObject({ type: "api", upcoming: false, missingSince: null });
+    });
+
+    it("says the kind of each application its code says, stored nowhere (ADR 0032)", async () => {
+      const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
+      await push(executor, id, {
+        "apps/site/package.json": A_SITE,
+        "apps/billing/package.json": JSON.stringify({
+          name: "billing",
+          "neithly-studio": { kind: "fastapi" },
+        }),
+      });
+
+      const found = await read(id);
+      const idOf = (slug: string) =>
+        found.applications.find((application) => application.slug === slug)!.id;
+
+      expect(found.kinds).toEqual({
+        [idOf("shop")]: "nestjs",
+        [idOf("site")]: "vite",
+        [idOf("billing")]: "fastapi",
+      });
+    });
+
+    it("refuses a kind it has no model of", async () => {
+      const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
+      await read(id);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, kind: "django", branch: "main" })
+        .expect(400);
+      expect(await draftsOf(id, "main")).toEqual([]);
     });
 
     it("refuses a taken name or folder, a folder or a draft the branch has, a protected branch, and makes nothing then", async () => {
@@ -5140,13 +6628,14 @@ describe("the drafts of a project", () => {
   let app: INestApplication;
   let db: Db;
   const api = () => request(app.getHttpServer());
-  const author = { name: "Ada", email: "ada@example.com" };
+  /** Who the commit is signed by: the account of the request, never a name that is sent. */
+  const author = { name: TEST_ACCOUNT.name, email: TEST_ACCOUNT.email };
 
   /** A project with its starter monorepo on main, and the head of main. */
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Brouillons", applications: [] })
+      .send({ name: await numbered(db, "Brouillons"), applications: [] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -5340,6 +6829,35 @@ describe("the drafts of a project", () => {
       .expect(400);
   });
 
+  // Two people on one file (ADR 0034): a save over a draft saved since is merged, not refused.
+  it("merges a text typed over a draft saved since, when the page says the text it typed over", async () => {
+    const { id, head } = await started();
+    const file = await read(id, "README.md");
+    const typed = (content: string, previous: string | null, ancestor?: string) =>
+      save(id, {
+        path: "README.md",
+        content,
+        base: head,
+        baseSha: file.sha,
+        previous,
+        ...(ancestor === undefined ? {} : { ancestor }),
+      });
+
+    const first = await typed("# Un\n", null).expect(200);
+    // The second person typed over the file as it was read: the draft saved since is merged in.
+    const merged = await typed("# Autre\n", null, file.content).expect(200);
+    expect(merged.body.content).toContain("# Un");
+    expect(merged.body.content).toContain("# Autre");
+    expect(merged.body.content).toContain("<<<<<<<");
+    // Over a draft saved since that did not change what they typed, theirs comes in, whole.
+    const third = await typed(file.content, first.body.updatedAt, file.content).expect(200);
+    expect(third.body.content).toBe(merged.body.content);
+    // Told no text, the save is refused as before.
+    await typed("# Sans\n", first.body.updatedAt).expect(409);
+    // Up to date, it is a plain save.
+    await typed("# Net\n", third.body.updatedAt, file.content).expect(200);
+  });
+
   // Express parses 100 KB of JSON by default: a longer draft got a 413 before its schema read it.
   it("saves a draft as long as its schema allows, and refuses a longer one with its message", async () => {
     const { id, head } = await started();
@@ -5366,7 +6884,7 @@ describe("the drafts of a project", () => {
     expect(over.body.message).toEqual(["content: 2 MB at most"]);
   });
 
-  it("commits the drafts checked, with the author given, and keeps the others", async () => {
+  it("commits the drafts checked, signed by the account, and keeps the others", async () => {
     const { id, head } = await started();
     const readme = await read(id, "README.md");
     await save(id, {
@@ -5391,7 +6909,6 @@ describe("the drafts of a project", () => {
       .send({
         branch: "main",
         message: "docs: le README",
-        author,
         paths: ["README.md", "turbo.json"],
       })
       .expect(201);
@@ -5449,7 +6966,7 @@ describe("the drafts of a project", () => {
 
     const { body } = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "feat: la facturation", author, paths })
+      .send({ branch: "main", message: "feat: la facturation", paths })
       .expect(201);
     const committed = [
       "billing/pdf/invoice.ts",
@@ -5469,6 +6986,229 @@ describe("the drafts of a project", () => {
       .query({ branch: "main" })
       .expect(200);
     expect(left.body.drafts).toEqual([]);
+  });
+
+  // #499: the `.gitkeep` of a folder goes when the folder gets a file, and comes back when the
+  // folder is emptied of its files, unless the whole folder is deleted.
+  it("takes the .gitkeep of a folder away when a file comes in, and puts it back when the folder is emptied (#499)", async () => {
+    const { id, head: first } = await started();
+    // A folder held by its .gitkeep, on the branch.
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: first,
+      message: "feat: a folder",
+      author,
+      changes: [{ path: "billing/.gitkeep", content: "" }],
+    });
+    const changesOf = () => executor.commits.at(-1)!.changes;
+
+    await save(id, {
+      path: "billing/invoice.ts",
+      content: "export {};\n",
+      base: held.commit,
+      baseSha: null,
+    }).expect(200);
+    const added = await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "feat: invoice", paths: ["billing/invoice.ts"] })
+      .expect(201);
+    expect(changesOf()).toEqual(
+      expect.arrayContaining([
+        { path: "billing/invoice.ts", content: "export {};\n" },
+        { path: "billing/.gitkeep", content: null },
+      ]),
+    );
+
+    // The folder emptied: its .gitkeep is back, so that git keeps it.
+    const invoice = await read(id, "billing/invoice.ts");
+    await save(id, {
+      path: "billing/invoice.ts",
+      content: null,
+      base: added.body.commit,
+      baseSha: invoice.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "chore: no invoice", paths: ["billing/invoice.ts"] })
+      .expect(201);
+    expect(changesOf()).toEqual(
+      expect.arrayContaining([
+        { path: "billing/invoice.ts", content: null },
+        { path: "billing/.gitkeep", content: "" },
+      ]),
+    );
+  });
+
+  // Feedback p. 10, still seen on staging: a `.gitkeep` left by an older commit beside files
+  // stayed, as no commit touched its folder again.
+  it("takes away, at any commit, the empty .gitkeep of a folder that holds something else (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: folders",
+      author,
+      changes: [
+        { path: "orders/.gitkeep", content: "" },
+        { path: "orders/order.ts", content: "export {};\n" },
+        { path: "deep/.gitkeep", content: "" },
+        { path: "deep/inner/a.ts", content: "export {};\n" },
+        { path: "alone/.gitkeep", content: "" },
+        { path: "written/.gitkeep", content: "# Kept by the project.\n" },
+        { path: "written/b.ts", content: "export {};\n" },
+      ],
+    });
+    await save(id, {
+      path: "notes.md",
+      content: "# Notes\n",
+      base: held.commit,
+      baseSha: null,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "docs: notes", paths: ["notes.md"] })
+      .expect(201);
+    const changes = executor.commits.at(-1)!.changes;
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { path: "notes.md", content: "# Notes\n" },
+        { path: "orders/.gitkeep", content: null },
+        { path: "deep/.gitkeep", content: null },
+      ]),
+    );
+    // A folder that holds nothing else keeps it; one written by the project stays.
+    const paths = changes.map((change) => change.path);
+    expect(paths).not.toContain("alone/.gitkeep");
+    expect(paths).not.toContain("written/.gitkeep");
+  });
+
+  it("keeps the .gitkeep of a folder the commit empties of its last file (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: a folder",
+      author,
+      changes: [
+        { path: "orders/.gitkeep", content: "" },
+        { path: "orders/order.ts", content: "export {};\n" },
+      ],
+    });
+    const order = await read(id, "orders/order.ts");
+    await save(id, {
+      path: "orders/order.ts",
+      content: null,
+      base: held.commit,
+      baseSha: order.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "chore: no order", paths: ["orders/order.ts"] })
+      .expect(201);
+    expect(executor.commits.at(-1)!.changes).toEqual([{ path: "orders/order.ts", content: null }]);
+  });
+
+  it("lets a folder go with its files when the commit deletes it whole (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: a folder",
+      author,
+      changes: [
+        { path: "old/a.md", content: "a\n" },
+        { path: "old/b.md", content: "b\n" },
+      ],
+    });
+    for (const path of ["old/a.md", "old/b.md"]) {
+      const file = await read(id, path);
+      await save(id, { path, content: null, base: held.commit, baseSha: file.sha }).expect(200);
+    }
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "chore: drop old",
+        paths: ["old/a.md", "old/b.md"],
+      })
+      .expect(201);
+    expect(executor.commits.at(-1)!.changes.map((change) => change.path)).toEqual([
+      "old/a.md",
+      "old/b.md",
+    ]);
+  });
+
+  // G8: deleting an application deletes its folder, whose subfolders are emptied by the same
+  // commit. Each of them got back an empty `.gitkeep`, or kept the one it had, and the application
+  // could not be created again ("already on the dev branch").
+  describe("deleting a folder with subfolders (G8)", () => {
+    const app = "apps/shop";
+    const files = [
+      `${app}/package.json`,
+      `${app}/src/app/shop.module.ts`,
+      `${app}/src/main.ts`,
+      `${app}/tests/shop.test.ts`,
+    ];
+
+    async function committedDeletion(keepers: readonly string[]) {
+      const { id, head } = await started();
+      const held = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "feat: an app",
+        author,
+        changes: [
+          ...files.map((path) => ({ path, content: "x\n" })),
+          ...keepers.map((path) => ({ path, content: "" })),
+        ],
+      });
+      const paths = [...files, ...keepers];
+      for (const path of paths) {
+        const file = await read(id, path);
+        await save(id, { path, content: null, base: held.commit, baseSha: file.sha }).expect(200);
+      }
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "chore: drop shop", paths })
+        .expect(201);
+      return executor.commits.at(-1)!.changes;
+    }
+
+    it("adds no .gitkeep to the subfolders it empties", async () => {
+      const changes = await committedDeletion([]);
+      expect(changes.filter((change) => change.content !== null)).toEqual([]);
+      expect(changes.map((change) => change.path).toSorted()).toEqual([...files].toSorted());
+    });
+
+    it("takes the .gitkeep of an emptied subfolder away with it, even when the deletion did not list it", async () => {
+      const { id, head } = await started();
+      const keepers = [`${app}/src/app/.gitkeep`, `${app}/tests/.gitkeep`];
+      const held = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "feat: an app",
+        author,
+        changes: [
+          ...files.map((path) => ({ path, content: "x\n" })),
+          ...keepers.map((path) => ({ path, content: "" })),
+        ],
+      });
+      for (const path of files) {
+        const file = await read(id, path);
+        await save(id, { path, content: null, base: held.commit, baseSha: file.sha }).expect(200);
+      }
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "chore: drop shop", paths: files })
+        .expect(201);
+      expect(
+        executor.commits
+          .at(-1)!
+          .changes.filter((change) => change.content === null)
+          .map((change) => change.path)
+          .toSorted(),
+      ).toEqual([...files, ...keepers].toSorted());
+    });
   });
 
   it("refuses a draft the branch went past, merges it, and commits once its conflicts are settled", async () => {
@@ -5496,7 +7236,7 @@ describe("the drafts of a project", () => {
     expect(listed.body.drafts[0]).toMatchObject({ path: "README.md", stale: true });
     const stale = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "Mine", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(409);
     expect(stale.body.problem).toBe("draft_stale");
 
@@ -5508,7 +7248,7 @@ describe("the drafts of a project", () => {
     expect(merged.body.draft.content).toContain("<<<<<<< Your draft");
     const conflicted = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "Mine", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(409);
     expect(conflicted.body.problem).toBe("draft_conflicts");
 
@@ -5521,9 +7261,41 @@ describe("the drafts of a project", () => {
     }).expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "Mine", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "Mine", paths: ["README.md"] })
       .expect(201);
     expect((await read(id, "README.md")).content).toBe("# Les deux\n");
+  });
+
+  it("does not commit a file the .gitignore leaves out, nor a secret without being told", async () => {
+    const { id, head } = await started();
+    const add = (path: string, content: string) =>
+      save(id, { path, content, base: head, baseSha: null }).expect(200);
+    await add(".gitignore", ".env*\n!.env.example\n");
+    await add(".env", "API_KEY=abc123\n");
+    const commit = (paths: string[], extra = {}) =>
+      api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: a", paths, ...extra });
+
+    const ignored = await commit([".env"]).expect(409);
+    expect(ignored.body).toMatchObject({ problem: "draft_ignored", paths: [".env"] });
+    // No option to go past it: the file is left out whatever is ticked.
+    await commit([".env"], { acceptSecrets: true }).expect(409);
+
+    await add(
+      "src/pay.ts",
+      `export const key = "${["sk", "live", "a1B2c3D4e5F6g7H8"].join("_")}";\n`,
+    );
+    await add(".env.example", "API_KEY=\n");
+    const secret = await commit(["src/pay.ts"]).expect(409);
+    expect(secret.body).toMatchObject({
+      problem: "secrets_found",
+      findings: [{ path: "src/pay.ts", line: 1, kind: "stripe_key" }],
+    });
+    // The answer says where, never what.
+    expect(JSON.stringify(secret.body)).not.toContain("a1B2c3D4");
+    await commit([".env.example"]).expect(201);
+    await commit(["src/pay.ts"], { acceptSecrets: true }).expect(201);
   });
 
   it("creates again a file the branch deleted since the draft", async () => {
@@ -5554,6 +7326,27 @@ describe("the drafts of a project", () => {
     expect(listed.body.drafts[0]).toMatchObject({ kind: "added", stale: false });
   });
 
+  it("signs a commit with the account, whatever author the request names", async () => {
+    const { id, head } = await started();
+    const readme = await read(id, "README.md");
+    await save(id, {
+      path: "README.md",
+      content: "# Signé\n",
+      base: head,
+      baseSha: readme.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "docs: signed",
+        author: { name: "Someone else", email: "else@example.com" },
+        paths: ["README.md"],
+      })
+      .expect(201);
+    expect(executor.commits.at(-1)).toMatchObject({ message: "docs: signed", author });
+  });
+
   it("refuses what is not a draft of the repository", async () => {
     const { id, head } = await started();
     for (const path of ["../x", "/etc/passwd", "a/.git/config", "-x", "a\\b"]) {
@@ -5565,9 +7358,8 @@ describe("the drafts of a project", () => {
       .send({ branch: "-x", path: "a.ts", content: "x", base: head, baseSha: null })
       .expect(400);
     for (const body of [
-      { message: " ", author, paths: ["a.ts"] },
-      { message: "m", author: { name: "Ada", email: "pas une adresse" }, paths: ["a.ts"] },
-      { message: "m", author, paths: [] },
+      { message: " ", paths: ["a.ts"] },
+      { message: "m", paths: [] },
     ]) {
       await api()
         .post(`/projects/${id}/repository/commits`)
@@ -5576,7 +7368,7 @@ describe("the drafts of a project", () => {
     }
     const missing = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "m", author, paths: ["nope.ts"] })
+      .send({ branch: "main", message: "m", paths: ["nope.ts"] })
       .expect(404);
     expect(missing.body.problem).toBe("not_found");
   });
@@ -5692,12 +7484,25 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("refuses no file, the same file twice, more than three files, or a deletion", async () => {
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
+    it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
       await saveAll(id, []).expect(400);
       await saveAll(id, [draft("a.ts"), draft("a.ts")]).expect(400);
-      await saveAll(id, [draft("a.ts"), draft("b.ts"), draft("c.ts"), draft("d.ts")]).expect(400);
+      const many = Array.from({ length: MAX_DRAFTS_TOGETHER + 1 }, (_, at) => draft(`${at}.ts`));
+      await saveAll(id, many).expect(400);
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);
@@ -6174,6 +7979,96 @@ describe("the drafts of a project", () => {
       expect(await listed(id)).toEqual([[SHIP, "deleted"]]);
     });
 
+    it("brings back the controller a deletion emptied when the file is kept (G1)", async () => {
+      const FLOW = "apps/api/src/billing/label-order.ts";
+      const CONTROLLER = "apps/api/src/billing/billing.controller.ts";
+      const flow =
+        'export const labelOrderInput = z.object({});\n\n@Workflow({ slug: "label-order", trigger: { type: "http" } })\nexport class LabelOrderWorkflow {}\n';
+      const controller = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { z } from "zod";
+
+import { labelOrderInput, LabelOrderWorkflow } from "./label-order";
+import { Workflows } from "../workflows/workflows.module";
+
+@Controller()
+export class BillingController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Post("/label-order")
+  async labelOrder(@Body({ schema: labelOrderInput }) body: z.output<typeof labelOrderInput>) {
+    return this.workflows.run(LabelOrderWorkflow, body);
+  }
+}
+`;
+      const { id, head } = await started();
+      const { commit } = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "Flow",
+        author,
+        changes: [
+          { path: FLOW, content: flow },
+          { path: CONTROLLER, content: controller },
+          { path: MODULE, content: texts.module },
+        ],
+      });
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: FLOW,
+        deletes: [CONTROLLER],
+        rewrites: [{ path: MODULE, content: texts.without, base: commit, baseSha: module.sha }],
+      }).expect(200);
+      expect(await listed(id)).toEqual([
+        [CONTROLLER, "deleted"],
+        [FLOW, "deleted"],
+        [MODULE, "modified"],
+      ]);
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: FLOW })
+        .expect(204);
+      expect(await listed(id)).toEqual([]);
+    });
+
+    it("keeps the export of the table kept, and not that of the table that stays deleted (G1)", async () => {
+      const SCHEMA = "packages/db/src/schema.ts";
+      const ORDERS = "packages/db/src/tables/orders.table.ts";
+      const SHIPMENTS = "packages/db/src/tables/shipments.table.ts";
+      const table = (name: string) =>
+        `export const ${name}Table = snakeCase.table("${name}", {});\n`;
+      const schema =
+        'export * from "./tables/orders.table";\nexport * from "./tables/shipments.table";\n';
+      const { id, head } = await started();
+      const { commit } = await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "Tables",
+        author,
+        changes: [
+          { path: ORDERS, content: table("orders") },
+          { path: SHIPMENTS, content: table("shipments") },
+          { path: SCHEMA, content: schema },
+        ],
+      });
+      const current = await read(id, SCHEMA);
+      await remove(id, {
+        path: ORDERS,
+        deletes: [SHIPMENTS],
+        rewrites: [{ path: SCHEMA, content: "\n", base: commit, baseSha: current.sha }],
+      }).expect(200);
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: ORDERS })
+        .expect(204);
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts/file`)
+        .query({ branch: "main", path: SCHEMA })
+        .expect(200);
+      // The table kept is exported, so that no migration drops it; the other one is not.
+      expect(body.content).toContain("orders.table");
+      expect(body.content).not.toContain("shipments.table");
+    });
+
     it("refuses the file deleted among its rewrites, a file twice, and too many", async () => {
       const { id, head } = await withModule();
       const rewrite = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
@@ -6187,6 +8082,93 @@ describe("the drafts of a project", () => {
       await remove(id, { path: SHIP, rewrites: many }).expect(400);
       await remove(id, { path: "../x.ts" }).expect(400);
       expect(await listed(id)).toEqual([]);
+    });
+
+    it("gives up the rewrites made with a deletion when the file is kept (G1)", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: SHIP })
+        .expect(204);
+      // « Keep the file » leaves nothing to commit: the module that listed it is as the branch has it.
+      expect(await listed(id)).toEqual([]);
+    });
+
+    it("keeps what was typed after the deletion, and the rewrites of a deletion that has others", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      const give = (path: string) =>
+        api()
+          .delete(`/projects/${id}/repository/drafts`)
+          .query({ branch: "main", path })
+          .expect(204);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      // The module typed over after the deletion is the person's own edit: it stays.
+      await save(id, {
+        path: MODULE,
+        content: `${texts.without}// typed\n`,
+        base: head,
+        baseSha: module.sha,
+      }).expect(200);
+      await give(SHIP);
+      expect(await listed(id)).toEqual([[MODULE, "modified"]]);
+
+      // Two files deleted by one call: keeping one exports it again, and not the other (G1).
+      const TWO = "apps/api/src/orders/functions/two.function.ts";
+      const both = [
+        'import { Module } from "@nestjs/common";',
+        'import { Ship } from "./functions/ship.function";',
+        'import { Two } from "./functions/two.function";',
+        "",
+        "@Module({ providers: [Ship, Two] })",
+        "export class OrdersModule {}",
+        "",
+      ].join("\n");
+      const other = await started();
+      const { commit } = await executor.commit(other.id, {
+        branch: "main",
+        parent: other.head,
+        message: "Two",
+        author,
+        changes: [
+          { path: SHIP, content: texts.ship },
+          { path: TWO, content: "export class Two {}\n" },
+          { path: MODULE, content: both },
+        ],
+      });
+      const twoModule = await read(other.id, MODULE);
+      await remove(other.id, {
+        path: SHIP,
+        deletes: [TWO],
+        rewrites: [{ path: MODULE, content: texts.without, base: commit, baseSha: twoModule.sha }],
+      }).expect(200);
+      const giveOther = (path: string) =>
+        api()
+          .delete(`/projects/${other.id}/repository/drafts`)
+          .query({ branch: "main", path })
+          .expect(204);
+      await giveOther(SHIP);
+      expect(await listed(other.id)).toEqual([
+        [TWO, "deleted"],
+        [MODULE, "modified"],
+      ]);
+      const kept = await api()
+        .get(`/projects/${other.id}/repository/drafts/file`)
+        .query({ branch: "main", path: MODULE })
+        .expect(200);
+      expect(kept.body.content).toContain("providers: [Ship]");
+      expect(kept.body.content).not.toContain("Two");
+      // Keeping the other one too: nothing left to commit.
+      await giveOther(TWO);
+      expect(await listed(other.id)).toEqual([]);
     });
   });
 
@@ -6355,7 +8337,7 @@ describe("the drafts of a project", () => {
 
       const committed = await api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message: "Nouveau logo", author, paths: ["logo.png"] })
+        .send({ branch: "main", message: "Nouveau logo", paths: ["logo.png"] })
         .expect(201);
       expect(executor.textAt(id, committed.body.commit, "logo.png")).toEqual(OTHER);
       expect((await listed(id)).drafts).toEqual([]);
@@ -6410,7 +8392,7 @@ describe("the drafts of a project", () => {
       expect((await listed(id)).drafts).toMatchObject([{ path: "logo.png", stale: true }]);
       await api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message: "Mon logo", author, paths: ["logo.png"] })
+        .send({ branch: "main", message: "Mon logo", paths: ["logo.png"] })
         .expect(409);
 
       const merged = await api()
@@ -6429,7 +8411,7 @@ describe("the drafts of a project", () => {
       });
       const committed = await api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message: "Mon logo", author, paths: ["logo.png"] })
+        .send({ branch: "main", message: "Mon logo", paths: ["logo.png"] })
         .expect(201);
       expect(executor.textAt(id, committed.body.commit, "logo.png")).toEqual(OTHER);
 
@@ -6522,7 +8504,6 @@ describe("the protected branches of a project", () => {
   let app: INestApplication;
   let db: Db;
   const api = () => request(app.getHttpServer());
-  const author = { name: "Ada", email: "ada@example.com" };
 
   async function started() {
     const { body } = await api()
@@ -6669,7 +8650,7 @@ describe("the protected branches of a project", () => {
     const commit = (message: string) =>
       api()
         .post(`/projects/${id}/repository/commits`)
-        .send({ branch: "main", message, author, paths: ["README.md"] });
+        .send({ branch: "main", message, paths: ["README.md"] });
     const convention = (body: object) =>
       api().put(`/projects/${id}/repository/commit-convention`).send(body);
 
@@ -6762,7 +8743,7 @@ describe("the protected branches of a project", () => {
       .expect(409);
     const committed = await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch: "main", message: "m", author, paths: ["README.md"] })
+      .send({ branch: "main", message: "m", paths: ["README.md"] })
       .expect(409);
     expect(committed.body.problem).toBe("branch_protected");
     expect(executor.commits).toHaveLength(1);
@@ -6850,7 +8831,7 @@ describe("the checks of a project", () => {
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Vérifié", applications: [] })
+      .send({ name: "Vérifié", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -6969,6 +8950,126 @@ describe("the checks of a project", () => {
     return body.commit as string;
   }
 
+  it("commits a draft as the project's formatter leaves it, and one it cannot read as written", async () => {
+    const { id, head } = await started();
+    const drafts = {
+      "apps/api/src/notes.ts": "export const notes = {a:1}\n",
+      "apps/api/src/broken.ts": "export const = {\n",
+      "apps/api/src/notes.css": ".a{color:red}\n",
+    };
+    for (const [path, content] of Object.entries(drafts)) {
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: head, baseSha: null })
+        .expect(200);
+    }
+
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: Object.keys(drafts),
+      })
+      .expect(201);
+
+    const committed = async (path: string) =>
+      (await api().get(`/projects/${id}/repository/file`).query({ branch: "main", path })).body
+        .content as string;
+    expect(await committed("apps/api/src/notes.ts")).toBe("export const notes = { a: 1 };\n");
+    expect(await committed("apps/api/src/broken.ts")).toBe("export const = {\n");
+    expect(await committed("apps/api/src/notes.css")).toBe(".a {\n  color: red;\n}\n");
+  });
+
+  it("commits as written what the project's formatter leaves out, and formats JSON5 and GraphQL", async () => {
+    const { id, head } = await started();
+    const { commit: settled } = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "chore: settings",
+      author: PLATFORM_AUTHOR,
+      changes: [{ path: ".oxfmtrc.json", content: '{ "ignorePatterns": ["vendor/"] }' }],
+    });
+    const drafts = {
+      "apps/api/vendor/kept.ts": "export const kept = {a:1}\n",
+      "apps/api/src/notes.json5": "{a:1}\n",
+      "apps/api/src/notes.graphql": "type A{b:Int}\n",
+    };
+    for (const [path, content] of Object.entries(drafts)) {
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: settled, baseSha: null })
+        .expect(200);
+    }
+
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: Object.keys(drafts),
+      })
+      .expect(201);
+
+    const committed = async (path: string) =>
+      (await api().get(`/projects/${id}/repository/file`).query({ branch: "main", path })).body
+        .content as string;
+    expect(await committed("apps/api/vendor/kept.ts")).toBe("export const kept = {a:1}\n");
+    expect(await committed("apps/api/src/notes.json5")).toBe("{ a: 1 }\n");
+    expect(await committed("apps/api/src/notes.graphql")).toBe("type A {\n  b: Int\n}\n");
+  });
+
+  it("tells drizzle-kit the columns the tool renamed in what is committed (L4)", async () => {
+    const { id, head } = await started();
+    const asked = vi.spyOn(executor, "startMigrations");
+    onTestFinished(() => asked.mockRestore());
+    const path = "packages/db/src/tables/shipments.table.ts";
+    const save = (content: string, renames?: { table: string; from: string; to: string }[]) =>
+      api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: head, baseSha: null, renames });
+    const rename = (from: string, to: string) => ({ table: "shipments", from, to });
+
+    await save("1\n", [rename("shipper", "sender")]).expect(200);
+    // Renamed again, then typed over: one rename, from the name the database has.
+    await save("2\n", [rename("sender", "carrier")]).expect(200);
+    const { body: saved } = await save("3\n").expect(200);
+    expect(saved.renames).toEqual([rename("shipper", "carrier")]);
+    await save("4\n", [rename("a b", "c")]).expect(400);
+
+    // Moved, the file takes them along.
+    const to = "packages/db/src/tables/parcels.table.ts";
+    await api()
+      .post(`/projects/${id}/repository/drafts/move`)
+      .send({ branch: "main", from: path, to, rewrites: [] })
+      .expect(200);
+    const { body } = await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: [to],
+      })
+      .expect(201);
+    expect(asked).toHaveBeenLastCalledWith(id, {
+      branch: "main",
+      message: `chore: database migration (${body.commit.slice(0, 7)})`,
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
+      token: undefined,
+      hints: [
+        {
+          type: "rename",
+          kind: "column",
+          from: ["public", "shipments", "shipper"],
+          to: ["public", "shipments", "carrier"],
+        },
+      ],
+    });
+  });
+
   it("writes the migration of the tables a commit changed, by the tool, before its checks", async () => {
     const { id, head } = await started();
     const asked = vi.spyOn(executor, "startMigrations");
@@ -6984,7 +9085,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenCalledWith(id, {
       branch: "main",
       message: `chore: database migration (${commit.slice(0, 7)})`,
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
       token: undefined,
     });
     expect(executor.migrations.slice(before)).toEqual([{ projectId: id, branch: "main" }]);
@@ -7068,7 +9169,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenCalledExactlyOnceWith(id, {
       branch: "main",
       message: `chore: package versions (${commit.slice(0, 7)})`,
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
       token: undefined,
     });
     // Listed apart from the checks, as the migrations are.
@@ -7076,16 +9177,33 @@ describe("the checks of a project", () => {
       .get(`/projects/${id}/repository/jobs`)
       .query({ branch: "main", kind: "lockfile" })
       .expect(200);
-    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile"]);
+    // The one its creation asked, and the one of this commit.
+    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile", "lockfile"]);
   });
 
   it("writes none after a commit that changes no manifest, whatever its name looks like", async () => {
     const { id, head } = await started();
+    const { commit: locked } = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "chore: package versions",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [{ path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" }],
+    });
     const before = executor.calls.length;
 
-    await commitNew(id, head, "apps/api/src/package.json.ts");
+    await commitNew(id, locked, "apps/api/src/package.json.ts");
 
     await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startChecks"]));
+  });
+
+  it("writes the lockfile of a branch that has none, whatever the commit changes", async () => {
+    const { id, head } = await started();
+    const before = executor.calls.length;
+
+    await commitNew(id, head, "apps/api/src/notes.ts");
+
+    await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startLockfile", "startChecks"]));
   });
 
   it("writes the lockfile again when asked, then checks the branch", async () => {
@@ -7144,7 +9262,7 @@ describe("the checks of a project", () => {
       branch: "main",
       message:
         "chore: database migration\n\nRenamed: shipments.shipper → shipments.carrier, parcels → packages\nAdded: shipments.memo",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
       token: undefined,
       hints,
     });
@@ -7173,7 +9291,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "main",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
       token: undefined,
     });
   });
@@ -7191,7 +9309,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "main",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
       token: undefined,
       repair: { message: "chore: put the migrations in a row" },
     });
@@ -7208,6 +9326,8 @@ describe("the checks of a project", () => {
 
   it("says what blocks Dev, and removes it when no other environment has it (test of 2026-12-15, L6)", async () => {
     const { id } = await started();
+    // A project made by the tool has `staging` already; these cases are those of a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     const names = ["20261215100000_rayon", "20261215110000_rayon_back"];
     const path = (name: string) => `packages/db/migrations/${name}/migration.sql`;
     const asked = vi.spyOn(executor, "startMigrations");
@@ -7238,7 +9358,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "dev",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
       token: undefined,
       remove: {
         message: `chore: remove the migrations that block Dev\n\nNo environment applied them:\n- ${names[0]}\n- ${names[1]}`,
@@ -7272,12 +9392,94 @@ describe("the checks of a project", () => {
     expect(asked.mock.calls.length).toBe(before);
   });
 
+  it("tries the pending migrations on Dev's rows and sends the fixes chosen, unless another environment may have them (H4)", async () => {
+    const { id } = await started();
+    const pending = ["20261223100000_customers"];
+    const file = `packages/db/migrations/${pending[0]}/migration.sql`;
+    const trial = {
+      pending,
+      trial: {
+        state: "blocked" as const,
+        blockers: [
+          {
+            kind: "required" as const,
+            migration: file,
+            table: "clients",
+            column: "phone",
+            type: "text",
+            tableRows: 50,
+            rows: 50,
+          },
+        ],
+      },
+    };
+    const asked = vi.spyOn(executor, "startMigrations");
+    onTestFinished(() => asked.mockRestore());
+    const tried = () =>
+      api().get(`/projects/${id}/repository/migrations/trial`).query({ branch: "dev" });
+    const fix = (status: number) =>
+      api()
+        .post(`/projects/${id}/repository/migrations`)
+        .send({
+          branch: "dev",
+          fix: {
+            fixes: [{ table: "clients", column: "phone", action: "value", value: "unknown" }],
+          },
+        })
+        .expect(status);
+
+    // Nothing pending, nor a branch that is not there: nothing to try.
+    expect((await tried().expect(200)).body).toEqual({
+      pending: [],
+      heldBy: null,
+      trial: { state: "none" },
+    });
+    executor.trials.set(id, trial);
+    expect((await tried().expect(200)).body).toEqual({ ...trial, heldBy: null });
+
+    await fix(202);
+    expect(asked).toHaveBeenLastCalledWith(
+      id,
+      expect.objectContaining({
+        branch: "dev",
+        fix: {
+          message: expect.stringContaining("clients.phone: rows there take a value"),
+          fixes: [{ table: "clients", column: "phone", action: "value", value: "unknown" }],
+          undoAll: false,
+        },
+      }),
+    );
+
+    // A value that is not a string is refused before anything is asked of the executor.
+    const before = asked.mock.calls.length;
+    await api()
+      .post(`/projects/${id}/repository/migrations`)
+      .send({
+        branch: "dev",
+        fix: { fixes: [{ table: "clients", column: "phone", action: "value" }] },
+      })
+      .expect(400);
+    // Staging has its branch with a pending migration: it may have applied it, so no fix.
+    // A project is created with its staging branch already (not created here, 409 otherwise).
+    const { head } = await executor.status(id, { branch: "staging", paths: [] });
+    await executor.commit(id, {
+      branch: "staging",
+      parent: head,
+      message: "chore: migration",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [{ path: file, content: "-- customers\n" }],
+    });
+    expect((await tried().expect(200)).body.heldBy).toBe("Staging");
+    expect((await fix(409)).body).toMatchObject({ problem: "migrations_elsewhere" });
+    expect(asked.mock.calls.length).toBe(before);
+  });
+
   it("lists what a migration it committed may do to the rows there (test of 2026-12-14, J33)", async () => {
     const { id } = await started();
     const job = await executor.startMigrations(id, {
       branch: "main",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly-studio@localhost" },
     });
     const path = "packages/db/migrations/20261214120000_reference/migration.sql";
     const warnings = [
@@ -7358,6 +9560,32 @@ describe("the checks of a project", () => {
     await api().get(`/projects/${bare.id}/repository/jobs`).expect(404);
   });
 
+  it("starts the tests of a branch when asked, and refuses what is not there", async () => {
+    const { id } = await started();
+    const { body } = await api()
+      .post(`/projects/${id}/repository/tests`)
+      .send({ branch: "main" })
+      .expect(202);
+    expect(body).toMatchObject({ kind: "tests", branch: "main", status: "queued" });
+    expect(body.steps.map((step: { name: string }) => step.name)).toEqual([
+      "checkout",
+      "install",
+      "tests",
+    ]);
+    const { body: listed } = await api()
+      .get(`/projects/${id}/repository/jobs?kind=tests`)
+      .expect(200);
+    expect(listed.jobs).toHaveLength(1);
+    await api().post(`/projects/${id}/repository/tests`).send({ branch: "nope" }).expect(404);
+    await api().post(`/projects/${id}/repository/tests`).send({ branch: "-x" }).expect(400);
+
+    const { body: bare } = await api()
+      .post("/projects")
+      .send({ name: "Sans dépôt", applications: [] })
+      .expect(201);
+    await api().post(`/projects/${bare.id}/repository/tests`).send({ branch: "main" }).expect(404);
+  });
+
   // The owner, 2026-12-13: « Vérifier » checks the drafts, not only the commit.
   it("checks the drafts of the branch over its head when asked, the commit alone otherwise", async () => {
     const { id, head } = await started();
@@ -7434,6 +9662,23 @@ describe("the checks of a project", () => {
     expect(clean.body.drafts).toBeUndefined();
     expect(executor.checks.at(-1)).toEqual({ projectId: id, branch: "clean" });
   });
+
+  // Found by the MCP test of 2026-12-23: the commit formats what it writes, the checks of the
+  // drafts did not, and failed on a Markdown file with no final newline.
+  it("checks the drafts as the commit will write them", async () => {
+    const { id, head: commit } = await started();
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({ branch: "main", path: "NOTES.md", content: "# notes", base: commit, baseSha: null })
+      .expect(200);
+    await api()
+      .post(`/projects/${id}/repository/checks`)
+      .send({ branch: "main", drafts: true })
+      .expect(202);
+    expect(executor.checks.at(-1)!.drafts!.changes).toEqual([
+      { path: "NOTES.md", content: "# notes\n", encoding: "utf-8" },
+    ]);
+  });
 });
 
 describe("the Dev of a project", () => {
@@ -7442,8 +9687,6 @@ describe("the Dev of a project", () => {
   let db: Db;
   const api = () => request(app.getHttpServer());
   const SITE = { slug: "site", name: "Site", type: "web" } as const;
-  const author = { name: "Ada", email: "ada@example.com" };
-
   /** A project with an API and a web app, and its repository unless asked otherwise. */
   async function project({ repository = true } = {}) {
     const { body } = await api()
@@ -7508,7 +9751,7 @@ describe("the Dev of a project", () => {
       .expect(200);
     await api()
       .post(`/projects/${id}/repository/commits`)
-      .send({ branch, message: "m", author, paths: ["README.md"] })
+      .send({ branch, message: "m", paths: ["README.md"] })
       .expect(201);
   }
 
@@ -7544,6 +9787,7 @@ describe("the Dev of a project", () => {
       {
         applicationId: applications[0]!.id,
         url: "http://127.0.0.1:4100",
+        connected: true,
         keySetAt: expect.any(String),
       },
     ]);
@@ -7581,6 +9825,99 @@ describe("the Dev of a project", () => {
     expect(deploys(id)).toBe(2);
   });
 
+  // Given once (ADR 0084), a value reaches the applications at each deploy, and no page.
+  it("gives Dev the variables saved, sealed, and never says their values", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const path = `/projects/${id}/environments/${environment.id}`;
+    const save = (variables: object) =>
+      api().put(path).send({ name: "Dev", deployments: [], variables });
+    await push(
+      executor,
+      id,
+      { "apps/api/.env.example": "CARRIER_URL=https://carrier.test\n" },
+      "dev",
+    );
+    const list = async () => (await api().get(`${path}/dev/variables`).expect(200)).body.variables;
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", source: "user", defined: false }),
+    );
+
+    await save({ set: [{ name: "CARRIER_URL", value: "https://secret.example" }] }).expect(200);
+    expect(deploys(id)).toBe(2);
+    expect(executor.devs.get(id)).toMatchObject({
+      variables: { CARRIER_URL: "https://secret.example" },
+    });
+    const rows = await db.select().from(environmentVariablesTable);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.value).not.toContain("secret.example");
+    const listed = await list();
+    expect(listed).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", source: "user", defined: true }),
+    );
+    expect(listed).toContainEqual(
+      expect.objectContaining({ name: "DATABASE_URL", source: "tool", defined: true }),
+    );
+    expect(JSON.stringify(listed)).not.toContain("secret.example");
+
+    // Read in any language, and not by the files that only say its name.
+    await push(executor, id, { "apps/api/main.py": 'os.environ["CARRIER_URL"]\n' }, "dev");
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", readBy: { workflows: [], places: 1 } }),
+    );
+    // A value that no longer opens is still listed, to be given again or removed.
+    await db.update(environmentVariablesTable).set({ value: "v2.sealed.with.another" });
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ name: "CARRIER_URL", defined: false, stored: true }),
+    );
+
+    await save({ remove: ["CARRIER_URL"] }).expect(200);
+    expect(await db.select().from(environmentVariablesTable)).toEqual([]);
+    expect(executor.devs.get(id)).toMatchObject({ variables: {} });
+  });
+
+  it("refuses a variable the tool sets, and variables outside Dev", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    for (const name of ["DATABASE_URL", "NODE_OPTIONS", "VALKEY_URL", "1ST", "A B"]) {
+      await api()
+        .put(`/projects/${id}/environments/${environment.id}`)
+        .send({ name: "Dev", deployments: [], variables: { set: [{ name, value: "x" }] } })
+        .expect(400);
+    }
+    const staging = (await read(id)).environments.find(
+      (item: { slug: string }) => item.slug === "staging",
+    );
+    const { body } = await api()
+      .put(`/projects/${id}/environments/${staging.id}`)
+      .send({ name: "Staging", deployments: [], variables: { set: [{ name: "A", value: "x" }] } })
+      .expect(400);
+    expect(body.problem).toBe("only_dev_takes_variables");
+    await api().get(`/projects/${id}/environments/${staging.id}/dev/variables`).expect(404);
+    expect(await db.select().from(environmentVariablesTable)).toEqual([]);
+  });
+
+  it("deploys once more when the addresses cannot be written, then stops", async () => {
+    const { id } = await project();
+    await devOf(id);
+    const before = deploys(id);
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    const write = vi
+      .spyOn(app.get(DevService) as unknown as { write: () => Promise<void> }, "write")
+      .mockRejectedValue(new Error("cannot write"));
+    onTestFinished(() => {
+      write.mockRestore();
+      warn.mockRestore();
+    });
+
+    await commit(id, "dev");
+
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    // Long enough for a loop to show: it asked the executor again at once.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(deploys(id)).toBe(before + 2);
+  });
+
   it("answers everything else while the executor takes its time over a deploy", async () => {
     const { id } = await project();
     const environment = await devOf(id);
@@ -7605,6 +9942,108 @@ describe("the Dev of a project", () => {
     expect(deploys(id)).toBe(11);
     expect((await devIn(id)).deployments).toEqual(environment.deployments);
   }, 15_000);
+
+  it("writes the first migration again at the next deploy when it failed (#1154)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+
+    // The one of the repository is still being written: no second one.
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of executor.jobsOf.get(id)!) {
+      if (job.kind === "migrations") job.status = "failed";
+    }
+    executor.calls.length = 0;
+    await redeploy();
+
+    expect(asked()).toHaveLength(2);
+    expect(asked()[1]).toMatchObject({ branch: "dev", name: "init" });
+    const order = executor.calls.map((call) => call.action);
+    expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
+  });
+
+  it("writes it too when no job of it was kept, as after a restart of the executor (#1192)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    executor.jobsOf.delete(id);
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    const asked = executor.migrations.filter((migration) => migration.projectId === id);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toMatchObject({ branch: "dev", name: "init" });
+  });
+
+  it("writes none in a repository the tool did not make, database or not", async () => {
+    const url = "https://git.example.com/team/imported.git";
+    const token = "a-token-of-the-tests";
+    const { id } = await project({ repository: false });
+    executor.remotes.set(url, { defaultBranch: "main", branches: new Map(), token });
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "remote", remote: { url, token } })
+      .expect(201);
+    await executor.commit(id, {
+      branch: "main",
+      parent: null,
+      message: "feat: our own database",
+      author: { name: "Ada", email: "ada@example.com" },
+      token,
+      changes: [{ path: "packages/db/package.json", content: "{}\n" }],
+    });
+    const environment = await devOf(id);
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations.filter((migration) => migration.projectId === id)).toEqual([]);
+  });
+
+  it("writes it on the default branch while Dev has no branch yet", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+    executor.workspaces.get(id)!.branches.delete("dev");
+
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
+    await redeploy();
+    expect(asked()[1]).toMatchObject({ branch: "main" });
+  });
+
+  it("writes no migration again on a branch that has one, whatever failed since", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
+    const branch = executor.workspaces.get(id)!.branches.get("dev")!;
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({
+        branch: "dev",
+        path: "packages/db/migrations/0001_init/migration.sql",
+        content: "CREATE TABLE notes;\n",
+        base: branch,
+        baseSha: null,
+      })
+      .expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "dev",
+        message: "m",
+        paths: ["packages/db/migrations/0001_init/migration.sql"],
+      })
+      .expect(201);
+    const before = executor.migrations.length;
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations).toHaveLength(before);
+  });
 
   it("gives Dev one key when its first deploys come together", async () => {
     const { id } = await project({ repository: false });
@@ -7817,12 +10256,15 @@ describe("the Dev of a project", () => {
     await vi.waitFor(() =>
       expect(executor.devs.get(id)!.apps.map((app) => app.id)).toEqual(["api", "shipping"]),
     );
-    const now = await read(id);
-    const dev = now.environments.find((item: { id: string }) => item.id === environment.id);
-    expect(dev.deployments.map((item: { url: string }) => item.url)).toEqual([
-      "http://127.0.0.1:4100",
-      "http://127.0.0.1:4101",
-    ]);
+    // The API saves the addresses once the executor has started Dev: a moment after it.
+    await vi.waitFor(async () => {
+      const now = await read(id);
+      const dev = now.environments.find((item: { id: string }) => item.id === environment.id);
+      expect(dev.deployments.map((item: { url: string }) => item.url)).toEqual([
+        "http://127.0.0.1:4100",
+        "http://127.0.0.1:4101",
+      ]);
+    });
   });
 
   it("deploys again when an API's folder goes, and leaves Dev alone when a site comes or goes", async () => {
@@ -8038,10 +10480,13 @@ describe("the Dev of a project", () => {
     // Dev runs on the machine of the executor: read as Dev, never refused as a private address.
     const { body } = await api().get(routes(dev.id)).expect(200);
     expect(body).toEqual({ readAt: expect.any(String), routes: [] });
-    expect(openApi).toHaveBeenLastCalledWith(dev.deployments[0].url, { dev: true });
+    expect(openApi).toHaveBeenLastCalledWith(dev.deployments[0].url, {
+      dev: true,
+      key: expect.any(String),
+    });
     // Another environment goes through ENVIRONMENT_ADDRESSES.
     await api().get(routes(staging.id)).expect(200);
-    expect(openApi).toHaveBeenLastCalledWith("http://staging.test", { dev: undefined });
+    expect(openApi).toHaveBeenLastCalledWith("http://staging.test", { dev: undefined, key: KEY });
     expect(openApi).toHaveBeenCalledTimes(2);
   });
 
@@ -8176,6 +10621,34 @@ describe("the language server of the editor", () => {
     await editor.closed;
   });
 
+  it("names the application of a guest's language server to the executor", async () => {
+    const id = await withRepository();
+    const editor = open(`/projects/${id}/repository/lsp?branch=main&app=py`);
+    await once(editor.socket, "open");
+    editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+    await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+    expect(seen.map((each) => each.url)).toEqual([`/v1/projects/${id}/lsp?branch=main&app=py`]);
+    editor.socket.close();
+    await editor.closed;
+  });
+
+  it("tells the executor to install the branch when the editor asks, and drops what it does not know", async () => {
+    const id = await withRepository();
+    for (const value of ["1", "retry", "yes"]) {
+      const editor = open(`/projects/${id}/repository/lsp?branch=main&install=${value}`);
+      await once(editor.socket, "open");
+      editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+      await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+      editor.socket.close();
+      await editor.closed;
+    }
+    expect(seen.map((each) => each.url)).toEqual([
+      `/v1/projects/${id}/lsp?branch=main&install=1`,
+      `/v1/projects/${id}/lsp?branch=main&install=retry`,
+      `/v1/projects/${id}/lsp?branch=main`,
+    ]);
+  });
+
   it("passes the closes of the executor on, and says a project without repository", async () => {
     const id = await withRepository();
     expect(await open(`/projects/${id}/repository/lsp?branch=dev`).closed).toEqual({
@@ -8272,8 +10745,18 @@ describe("Local, read by the browser", () => {
       deployedByTool: false,
     });
     expect(environment.deployments).toEqual([
-      { applicationId: applications[0]!.id, url: "http://localhost:3000", keySetAt: null },
-      { applicationId: applications[1]!.id, url: "http://localhost:5173", keySetAt: null },
+      {
+        applicationId: applications[0]!.id,
+        url: "http://localhost:3000",
+        connected: true,
+        keySetAt: null,
+      },
+      {
+        applicationId: applications[1]!.id,
+        url: "http://localhost:5173",
+        connected: true,
+        keySetAt: null,
+      },
     ]);
     const [row] = await db
       .select({ adminKey: environmentsTable.adminKey })
@@ -8311,8 +10794,8 @@ describe("Local, read by the browser", () => {
       ["patch", { key: { id: RUN }, values: { status: "paid" } }],
       ["delete", { keys: [{ id: RUN }] }],
     ] as const) {
-      const { body: answer } = await api()
-        [method](`${base}/tables/orders/rows`)
+      const request = api();
+      const { body: answer } = await request[method](`${base}/tables/orders/rows`)
         .send(body)
         .expect(409);
       expect(answer.message).toMatch(/read by the browser/);
@@ -8344,6 +10827,8 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
   /** A project of revision 7, whose test mode is open unless a test closes it. */
   let devTestOpen = true;
+  /** A feature this Dev does not serve, its project being older. */
+  let devLacks: string | undefined;
   /** What the test mode of the fake app answers, by method and path (its query left out). */
   let devAnswers: Record<string, { status: number; body?: unknown; delayMs?: number }> = {};
   /** What the fake app was asked, its meta left out. */
@@ -8357,7 +10842,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
       api: "admin",
       version: 1,
       revision: 7,
-      features: ADMIN_FEATURES.filter((feature) => !feature.startsWith("tables")),
+      features: ADMIN_FEATURES.filter((name) => !name.startsWith("tables") && name !== devLacks),
       limits: { runs: 100, steps: 2000 },
       now: "2026-12-09T10:00:00.000Z",
       app: { id: "api" },
@@ -8496,6 +10981,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
   beforeEach(async () => {
     devTestOpen = true;
+    devLacks = undefined;
     devAnswers = {};
     devReceived.length = 0;
     app.get(AdminClient).forget();
@@ -8627,6 +11113,25 @@ describe("the test mode of an environment, relayed by the platform", () => {
         body: { method: "POST", path: "/orders", body: { product: 1 } },
       },
     ]);
+  });
+
+  it("calls a route as a person where the project can, and says to update one that cannot", async () => {
+    devAnswers = {
+      "POST /admin/v1/test/request": {
+        status: 200,
+        body: { status: 200, contentType: null, body: "", truncated: false, ms: 1 },
+      },
+    };
+    const asked = { method: "GET", path: "/me", as: "basic-auth:lea" };
+    await api().post(testOf("dev", "request")).send(asked).expect(200);
+    expect(devReceived.at(-1)).toMatchObject({ body: asked });
+
+    devReceived.length = 0;
+    devLacks = "test.as";
+    app.get(AdminClient).forget();
+    const { body } = await api().post(testOf("dev", "request")).send(asked).expect(424);
+    expect(body.problem).toBe("outdated");
+    expect(devReceived).toEqual([]);
   });
 
   it("checks what it sends before Dev is asked: 400, nothing sent", async () => {
@@ -9058,7 +11563,10 @@ describe("the host of the remote of a project (ADR 0029)", () => {
   async function linked(url: string, token: string | null = HOST_TOKEN) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
+      .send({
+        name: await numbered(db, "Boutique"),
+        applications: [{ slug: "shop", name: "Boutique", type: "api" }],
+      })
       .expect(201);
     const id = body.id as string;
     await api()
@@ -9291,7 +11799,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
   let db: Db;
   const api = () => request(app.getHttpServer());
   const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
+  /** Who signs a merge: the account of the request, never a name that is sent. */
+  const merger = { name: TEST_ACCOUNT.name, email: TEST_ACCOUNT.email };
 
   /** A project whose repository starts on `main`, with `dev` at its head; linked to `remote` if given. */
   async function project(remote?: string) {
@@ -9332,21 +11841,22 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   }
 
-  const open = (id: string, source: string, target: string, title = `${source} vers ${target}`) =>
-    api().post(`/projects/${id}/merge-requests`).send({ title, source, target, author: ada });
+  const pair = (source: string, target: string) => `source=${source}&target=${target}`;
+  const compare = (id: string, source: string, target: string) =>
+    api().get(`/projects/${id}/branch-merges/comparison?${pair(source, target)}`);
 
-  /** Merges request `number` on the heads its branches have now, or on those given. */
-  async function merge(
+  /** Merges `source` into `target` on the heads their branches have now, or on those given. */
+  const merge = (
     id: string,
-    number: number,
+    source: string,
+    target: string,
     expected?: { source: string | null; target: string | null },
-  ) {
-    const { body } = await api().get(`/projects/${id}/merge-requests/${number}`).expect(200);
-    const heads = expected ?? { source: head(id, body.source), target: head(id, body.target) };
-    return api()
-      .post(`/projects/${id}/merge-requests/${number}/merge`)
-      .send({ expected: heads, author: grace });
-  }
+  ) =>
+    api()
+      .post(`/projects/${id}/branch-merges?${pair(source, target)}`)
+      .send({
+        expected: expected ?? { source: head(id, source), target: head(id, target) },
+      });
 
   /** The body of an answer, once its status is the one expected. */
   function answered(response: Awaited<ReturnType<typeof merge>>, status: number) {
@@ -9379,40 +11889,105 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     await app.close();
   });
 
-  it("opens requests numbered in their project, and lists the open ones first", async () => {
+  it("merges a branch into another (ADR 0048)", async () => {
     const id = await project();
-    const first = await open(id, "dev", "main", "Livrer la boutique").expect(201);
-    expect(first.body).toEqual({
-      number: 1,
-      title: "Livrer la boutique",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: ada,
-      createdAt: expect.any(String),
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-    });
-    await open(id, "dev", "staging").expect(201);
-    const closed = await api().post(`/projects/${id}/merge-requests/1/close`).expect(200);
-    expect(closed.body).toMatchObject({ number: 1, state: "closed", closedAt: expect.any(String) });
-    await executor.createBranch(id, { name: "panier", from: "dev" });
-    await open(id, "panier", "dev").expect(201);
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const pair = `source=dev&target=main`;
+    const compared = await api()
+      .get(`/projects/${id}/branch-merges/comparison?${pair}`)
+      .expect(200);
+    expect(compared.body.state).toBe("fast_forward");
 
-    const { body } = await api().get(`/projects/${id}/merge-requests`).expect(200);
-    expect(
-      body.requests.map((one: { number: number; state: string }) => [one.number, one.state]),
-    ).toEqual([
-      [3, "open"],
-      [2, "open"],
-      [1, "closed"],
-    ]);
-    // A second request on the same two branches, once the first is closed.
-    expect((await open(id, "dev", "main").expect(201)).body.number).toBe(4);
-    // Each project counts its own.
-    const other = await project();
-    expect((await open(other, "dev", "main").expect(201)).body.number).toBe(1);
+    const merged = await api()
+      .post(`/projects/${id}/branch-merges?${pair}`)
+      .send({ expected: { source: head(id, "dev"), target: head(id, "main") } })
+      .expect(200);
+    expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
+    expect(head(id, "main")).toBe(head(id, "dev"));
+  });
+
+  it("does not call a migration Dev never applied « rewritten after it was applied » (P1)", async () => {
+    const id = await project();
+    const file = "packages/db/migrations/20261223100000_lots/migration.sql";
+    await change(
+      id,
+      "dev",
+      { [file]: 'ALTER TABLE "lots" ADD COLUMN "qty" integer NOT NULL;\n' },
+      "Add qty",
+    );
+    // The branch of Dev has it, and a branch made from it rewrites it.
+    await api()
+      .post(`/projects/${id}/repository/branches`)
+      .send({ name: "fix", from: "dev" })
+      .expect(201);
+    await change(
+      id,
+      "fix",
+      { [file]: 'ALTER TABLE "lots" ADD COLUMN "qty" integer NOT NULL DEFAULT 0;\n' },
+      "Give qty a default",
+    );
+    const pair = `source=fix&target=dev`;
+    const kinds = async () =>
+      (
+        await api().get(`/projects/${id}/branch-merges/comparison?${pair}`).expect(200)
+      ).body.migrations.flatMap((one: { warnings: { kind: string }[] }) =>
+        one.warnings.map((warning) => warning.kind),
+      );
+
+    // Applied somewhere, or not known to have failed: rewritten, as before.
+    expect(await kinds()).toEqual(["migration_rewritten"]);
+    // Dev's deploy of it failed: it was never applied, and correcting it where it is is the way.
+    executor.blocking.set(id, {
+      failed: "20261223100000_lots",
+      migrations: ["20261223100000_lots"],
+    });
+    expect(await kinds()).toEqual([]);
+  });
+
+  it("never lets an API key move the branch of a protected environment", async () => {
+    const id = await project();
+    // A project made by the tool has `staging` already; this case is a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const before = head(id, "main");
+    const asKey = vi
+      .spyOn(app.get(SessionReader), "read")
+      .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true } as never);
+    try {
+      const refused = answered(await merge(id, "dev", "main"), 409);
+      expect(refused.problem).toBe("branch_protected");
+      expect(head(id, "main")).toBe(before);
+      // The first promotion makes the branch of a protected environment: no more than a merge.
+      const made = await api()
+        .post(`/projects/${id}/repository/branches`)
+        .send({ name: "staging", from: "dev" });
+      expect(made.status, JSON.stringify(made.body)).toBe(409);
+      expect(head(id, "staging")).toBeNull();
+      // Any other branch is still the key's to merge into.
+      await api()
+        .post(`/projects/${id}/repository/branches`)
+        .send({ name: "mcp/orders", from: "dev" })
+        .expect(201);
+      await change(id, "mcp/orders", { "orders.md": "orders\n" }, "Add orders");
+      answered(await merge(id, "mcp/orders", "dev"), 200);
+    } finally {
+      asKey.mockRestore();
+    }
+    // The person who may promote keeps the way the console takes.
+    answered(await merge(id, "dev", "main"), 200);
+    expect(head(id, "main")).toBe(head(id, "dev"));
+  });
+
+  it("refuses a merge made on heads that moved", async () => {
+    const id = await project();
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const stale = head(id, "main");
+    await change(id, "dev", { "README.md": "dev 2\n" }, "Change it again");
+    await api()
+      .post(`/projects/${id}/branch-merges?source=dev&target=main`)
+      .send({ expected: { source: head(id, "main"), target: stale } })
+      .expect(409);
+    expect(head(id, "main")).toBe(stale);
   });
 
   it("compares its two branches as they are now", async () => {
@@ -9423,9 +11998,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       { "apps/shop/src/cart.ts": "export const cart = [];\n" },
       "feat: panier",
     );
-    await open(id, "dev", "main").expect(201);
-
-    const { body } = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+    const { body } = await compare(id, "dev", "main").expect(200);
     expect(body).toMatchObject({
       source: { name: "dev", head: head(id, "dev") },
       target: { name: "main", head: head(id, "main") },
@@ -9442,7 +12015,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       { "apps/shop/src/order.ts": "export const order = 1;\n" },
       "feat: commande",
     );
-    const again = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+    const again = await compare(id, "dev", "main").expect(200);
     expect(again.body.commits.total).toBe(2);
   });
 
@@ -9460,22 +12033,19 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     it("says it, and refuses the merge into the branch of a protected environment", async () => {
       const id = await ready();
       await change(id, "dev", ON_DEV, "feat: commandes");
-      await open(id, "dev", "main").expect(201);
       executor.unwritten.set("dev", "failed");
-      const { body } = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+      const { body } = await compare(id, "dev", "main").expect(200);
       expect(body.unwritten).toBe("failed");
 
       const before = head(id, "main");
-      const refused = answered(await merge(id, 1), 409);
+      const refused = answered(await merge(id, "dev", "main"), 409);
       expect(refused).toMatchObject({ problem: "migration_unwritten" });
       expect(refused.message).toMatch(/Production is protected/);
       expect(head(id, "main")).toBe(before);
-      const still = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-      expect(still.body.state).toBe("open");
 
       // The answer given, its migration is on the branch: nothing is in the way any more.
       executor.unwritten.clear();
-      expect(answered(await merge(id, 1), 200).state).toBe("merged");
+      answered(await merge(id, "dev", "main"), 200);
       expect(started()).toEqual([]);
     });
 
@@ -9483,11 +12053,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const id = await ready();
       await executor.createBranch(id, { name: "feature", from: "dev" });
       await change(id, "feature", ON_DEV, "feat: commandes");
-      await open(id, "feature", "dev").expect(201);
       executor.unwritten.set("feature", "failed");
       executor.calls.length = 0;
 
-      expect(answered(await merge(id, 1), 200).state).toBe("merged");
+      answered(await merge(id, "feature", "dev"), 200);
       expect(started()).toEqual(["dev"]);
       await vi.waitFor(() => {
         const asked = executor.calls.map(({ action }) => action);
@@ -9500,15 +12069,18 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const id = await project();
       await executor.createBranch(id, { name: "feature", from: "dev" });
       await change(id, "feature", ON_DEV, "feat: commandes");
-      await open(id, "feature", "dev").expect(201);
       executor.unwritten.set("feature", "writing");
       const before = head(id, "dev");
-      expect(answered(await merge(id, 1), 409)).toMatchObject({ problem: "migration_writing" });
+      expect(answered(await merge(id, "feature", "dev"), 409)).toMatchObject({
+        problem: "migration_writing",
+      });
       expect(head(id, "dev")).toBe(before);
     });
 
     it("does not make the branch of a protected environment from it, as a first promotion would", async () => {
       const id = await project();
+      // A project made by the tool has `staging` already; these cases are those of a repository without it.
+      executor.workspaces.get(id)!.branches.delete("staging");
       await change(id, "dev", ON_DEV, "feat: commandes");
       executor.unwritten.set("dev", "failed");
       const make = (name: string) =>
@@ -9522,61 +12094,18 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
-  // A merged request compared its branches as they are: both have it all (test of 2026-12-15, K28).
-  it("keeps what a merged request brought, whatever its branches became (K28)", async () => {
-    const id = await project();
-    await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    const before = { source: head(id, "dev"), target: head(id, "main") };
-    await open(id, "dev", "main").expect(201);
-    answered(await merge(id, 1), 200);
-    await change(id, "dev", { "b.ts": "b\n" }, "feat: b");
-
-    const compared = () => api().get(`/projects/${id}/merge-requests/1/comparison`);
-    expect((await compared().expect(200)).body).toMatchObject({
-      source: { name: "dev", head: before.source },
-      target: { name: "main", head: before.target },
-      state: "fast_forward",
-      commits: { total: 1, items: [{ subject: "feat: a" }] },
-      files: { total: 1, items: [{ path: "a.ts", status: "added" }] },
-    });
-
-    // Into a branch it made: from nothing.
-    await open(id, "dev", "staging").expect(201);
-    answered(await merge(id, 2), 200);
-    const created = await api().get(`/projects/${id}/merge-requests/2/comparison`).expect(200);
-    expect(created.body).toMatchObject({
-      target: { name: "staging", head: null },
-      state: "absent",
-    });
-
-    // Merged before the commits were kept: said, never guessed.
-    await db
-      .update(mergeRequestsTable)
-      .set({ mergedSource: null, mergedTarget: null })
-      .where(and(eq(mergeRequestsTable.projectId, id), eq(mergeRequestsTable.number, 1)));
-    expect((await compared().expect(409)).body).toMatchObject({ problem: "merge_not_kept" });
-  });
-
   it("fast-forwards the target, then checks it", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "main").expect(201);
     const devHead = head(id, "dev");
 
-    const body = answered(await merge(id, 1), 200);
+    const body = answered(await merge(id, "dev", "main"), 200);
 
-    expect(body).toMatchObject({
-      number: 1,
-      state: "merged",
-      mergedAt: expect.any(String),
-      merge: { by: grace, commit: devHead, method: "fast_forward" },
-    });
+    expect(body).toEqual({ commit: devHead, method: "fast_forward" });
     expect(head(id, "main")).toBe(devHead);
     await vi.waitFor(() =>
       expect(executor.checks).toContainEqual({ projectId: id, branch: "main" }),
     );
-    const listed = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-    expect(listed.body).toEqual(body);
   });
 
   it("deploys Dev again when a merge moves the branch it runs, as a commit does", async () => {
@@ -9585,14 +12114,12 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project();
     // The repository made, Dev deploys `dev` a first time.
     await vi.waitFor(() => expect(deploys(id)).toBe(1));
-    await open(id, "dev", "main").expect(201);
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await merge(id, 1), 200);
+    answered(await merge(id, "dev", "main"), 200);
     await executor.createBranch(id, { name: "panier", from: "dev" });
     await change(id, "panier", { "b.ts": "b\n" }, "feat: panier");
-    await open(id, "panier", "dev").expect(201);
 
-    answered(await merge(id, 2), 200);
+    answered(await merge(id, "panier", "dev"), 200);
 
     // Only the merge into `dev` deployed it: `main` is not the branch of Dev.
     await vi.waitFor(() => expect(deploys(id)).toBe(2));
@@ -9605,14 +12132,13 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a on dev\n" }, "feat: a");
     await change(id, "main", { "b.ts": "b on main\n" }, "fix: b");
-    await open(id, "dev", "main", "Livrer a").expect(201);
     const before = { dev: head(id, "dev"), main: head(id, "main") };
 
-    const body = answered(await merge(id, 1), 200);
+    const body = answered(await merge(id, "dev", "main"), 200);
 
-    expect(body.merge).toMatchObject({ by: grace, method: "merge_commit" });
-    expect(body.merge.commit).not.toBe(before.dev);
-    expect(head(id, "main")).toBe(body.merge.commit);
+    expect(body.method).toBe("merge_commit");
+    expect(body.commit).not.toBe(before.dev);
+    expect(head(id, "main")).toBe(body.commit);
     expect(head(id, "dev")).toBe(before.dev);
     expect(executor.merges).toEqual([
       expect.objectContaining({
@@ -9620,8 +12146,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         target: "main",
         expected: { source: before.dev, target: before.main },
         // As git names a merge, which the conventions of commit titles leave alone.
-        message: "Merge branch 'dev' into main\n\nLivrer a\n",
-        author: grace,
+        message: "Merge branch 'dev' into main\n",
+        author: merger,
       }),
     ]);
     const files = await executor.fileList(id, "main");
@@ -9630,17 +12156,18 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
   it("creates an absent target at the source's commit", async () => {
     const id = await project();
+    // A project made by the tool has `staging` already; these cases are those of a repository without it.
+    executor.workspaces.get(id)!.branches.delete("staging");
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "staging").expect(201);
-    const compared = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+    const compared = await compare(id, "dev", "staging").expect(200);
     expect(compared.body).toMatchObject({
       state: "absent",
       target: { name: "staging", head: null },
     });
 
-    const body = answered(await merge(id, 1), 200);
+    const body = answered(await merge(id, "dev", "staging"), 200);
 
-    expect(body.merge).toMatchObject({ method: "created", commit: head(id, "dev") });
+    expect(body).toMatchObject({ method: "created", commit: head(id, "dev") });
     expect(head(id, "staging")).toBe(head(id, "dev"));
   });
 
@@ -9648,69 +12175,47 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a on dev\n" }, "feat: a");
     await change(id, "main", { "a.ts": "a on main\n" }, "fix: a");
-    await open(id, "dev", "main").expect(201);
     const main = head(id, "main");
 
-    const conflict = answered(await merge(id, 1), 409);
+    const conflict = answered(await merge(id, "dev", "main"), 409);
     expect(conflict).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
     expect(head(id, "main")).toBe(main);
-    const still = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-    expect(still.body).toMatchObject({ state: "open", merge: null });
 
     // The page read the heads before a commit: refused, and read again.
-    await open(id, "main", "dev").expect(201);
     const stale = { source: head(id, "main"), target: head(id, "dev") };
     await change(id, "dev", { "c.ts": "c\n" }, "feat: c");
-    expect(answered(await merge(id, 2, stale), 409).problem).toBe("branch_moved");
+    expect(answered(await merge(id, "main", "dev", stale), 409).problem).toBe("branch_moved");
 
     // A target that has every commit of its source.
     await executor.createBranch(id, { name: "copie", from: "dev" });
-    await open(id, "copie", "dev").expect(201);
-    expect(answered(await merge(id, 3), 409).problem).toBe("up_to_date");
+    expect(answered(await merge(id, "copie", "dev"), 409).problem).toBe("up_to_date");
   });
 
-  it("refuses what is not a request, a branch or an open one", async () => {
+  it("refuses what is not a branch pair, a branch or a body", async () => {
     const id = await project();
-    await open(id, "dev", "dev").expect(400);
-    await open(id, "dev", "-main").expect(400);
-    await open(id, "dev", "main", "  ").expect(400);
+    await compare(id, "dev", "dev").expect(400);
+    await compare(id, "dev", "-main").expect(400);
+    await api().get(`/projects/${id}/branch-merges/comparison?source=dev`).expect(400);
+    expect((await compare(id, "nope", "main").expect(404)).body.problem).toBe("not_found");
     await api()
-      .post(`/projects/${id}/merge-requests`)
-      .send({ title: "Sans auteur", source: "dev", target: "main" })
+      .post(`/projects/${id}/branch-merges?${pair("dev", "main")}`)
+      .send({})
       .expect(400);
-    expect((await open(id, "nope", "main").expect(404)).body.problem).toBe("not_found");
-
-    await open(id, "dev", "main").expect(201);
-    const twice = await open(id, "dev", "main").expect(409);
-    expect(twice.body).toMatchObject({ problem: "merge_request_exists" });
-    expect(twice.body.message).toContain("#1");
-
-    await api().get(`/projects/${id}/merge-requests/2`).expect(404);
-    await api().get(`/projects/${id}/merge-requests/0`).expect(400);
-    await api().get(`/projects/${id}/merge-requests/un`).expect(400);
-    await api().post(`/projects/${id}/merge-requests/2/merge`).send({}).expect(400);
-
-    await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await merge(id, 1), 200);
-    expect(answered(await merge(id, 1), 409).problem).toBe("merge_request_closed");
-    const closing = await api().post(`/projects/${id}/merge-requests/1/close`).expect(409);
-    expect(closing.body).toMatchObject({ problem: "merge_request_closed" });
-    expect(closing.body.message).toContain("merged");
 
     // A project without a repository, and one that is not there.
     const { body } = await api()
       .post("/projects")
       .send({ name: "Vide", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
       .expect(201);
-    await api().get(`/projects/${body.id}/merge-requests`).expect(404);
-    await api().get(`/projects/${randomUUID()}/merge-requests`).expect(404);
+    await compare(body.id, "dev", "main").expect(404);
+    await compare(randomUUID(), "dev", "main").expect(404);
   });
 
-  it("says whether the migrations of an open request apply once merged (K29)", async () => {
+  it("says whether the migrations of a merge apply once it is made (K29)", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "main").expect(201);
-    const check = () => api().get(`/projects/${id}/merge-requests/1/migration-check`);
+    const check = () =>
+      api().get(`/projects/${id}/branch-merges/migration-check?${pair("dev", "main")}`);
 
     const failed: MigrationCheck = {
       state: "failed",
@@ -9725,20 +12230,22 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     // An executor with no Postgres for Dev: said, and the merge still goes.
     executor.devUnavailable = true;
     expect((await check().expect(503)).body.problem).toBe("dev_unavailable");
-    answered(await merge(id, 1), 200);
-    expect((await check().expect(409)).body.problem).toBe("merge_request_closed");
-    await api().get(`/projects/${id}/merge-requests/2/migration-check`).expect(404);
+    answered(await merge(id, "dev", "main"), 200);
   });
 
-  describe("settling the conflicts of a request (K27)", () => {
-    const conflicts = (id: string) => `/projects/${id}/merge-requests/1/conflicts`;
+  describe("settling the conflicts of a merge (K27)", () => {
+    const conflicts = (id: string) =>
+      `/projects/${id}/branch-merges/conflicts?${pair("dev", "main")}`;
+    const conflictFile = (id: string, path?: string) =>
+      api()
+        .get(`/projects/${id}/branch-merges/conflicts/file?${pair("dev", "main")}`)
+        .query(path === undefined ? {} : { path });
 
-    /** `dev` and `main`, which changed `a.ts` and a table each on its side, and their request. */
+    /** `dev` and `main`, which changed `a.ts` and a table each on its side, and the merge of one into the other. */
     async function apart() {
       const id = await project();
       await change(id, "dev", { "a.ts": "a on dev\n", [TABLE]: "dev\n" }, "feat: a");
       await change(id, "main", { "a.ts": "a on main\n", [TABLE]: "main\n" }, "fix: a");
-      await open(id, "dev", "main").expect(201);
       return id;
     }
     const TABLE = "packages/db/src/tables/orders.ts";
@@ -9759,18 +12266,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
           revision: expect.any(String),
         })),
       });
-      const file = await api()
-        .get(`${conflicts(id)}/file`)
-        .query({ path: "a.ts" })
-        .expect(200);
+      const file = await conflictFile(id, "a.ts").expect(200);
       expect(file.body).toMatchObject({ source: "a on dev\n", target: "a on main\n", base: null });
-      await api()
-        .get(`${conflicts(id)}/file`)
-        .query({ path: "b.ts" })
-        .expect(404);
-      await api()
-        .get(`${conflicts(id)}/file`)
-        .expect(400);
+      await conflictFile(id, "b.ts").expect(404);
+      await conflictFile(id).expect(400);
 
       const before = heads(id);
       const files = [
@@ -9779,17 +12278,17 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       ];
       const resolved = await api()
         .post(conflicts(id))
-        .send({ expected: before, author: grace, files })
+        .send({ expected: before, files })
         .expect(201);
       expect(resolved.body).toEqual({ branch: "dev", commit: head(id, "dev") });
       expect(head(id, "main")).toBe(before.target);
       expect((await executor.file(id, "dev", "a.ts")).content).toBe("a on both\n");
 
-      const compared = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+      const compared = await compare(id, "dev", "main").expect(200);
       expect(compared.body).toMatchObject({ state: "fast_forward", conflicts: [] });
       expect(compared.body.commits.items[0]).toMatchObject({
         subject: "Merge branch 'main' into dev",
-        author: grace,
+        author: merger,
       });
       // A table among them: its migration, then the checks of the commit.
       const written = executor.migrations.filter((migration) => migration.branch === "dev");
@@ -9797,22 +12296,19 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       await vi.waitFor(() => {
         expect(executor.checks).toContainEqual({ projectId: id, branch: "dev" });
       });
-      answered(await merge(id, 1), 200);
+      answered(await merge(id, "dev", "main"), 200);
       expect(head(id, "main")).toBe(resolved.body.commit);
-      await api().get(conflicts(id)).expect(409);
+      expect((await api().get(conflicts(id)).expect(200)).body.files).toEqual([]);
     });
 
     it("refuses a file left out, git's marks left in a text, a branch that moved, and a body that says both", async () => {
       const id = await apart();
       const send = (files: unknown[], expected = heads(id)) =>
-        api().post(conflicts(id)).send({ expected, author: grace, files });
+        api().post(conflicts(id)).send({ expected, files });
       const table = { path: TABLE, keep: "source" };
       const left = await send([table]).expect(409);
       expect(left.body).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
-      const { body } = await api()
-        .get(`${conflicts(id)}/file`)
-        .query({ path: "a.ts" })
-        .expect(200);
+      const { body } = await conflictFile(id, "a.ts").expect(200);
       const marked = await send([table, { path: "a.ts", content: body.merged }]).expect(409);
       expect(marked.body).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
       await send([]).expect(400);
@@ -9834,7 +12330,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(executor.migrations.filter((migration) => migration.branch === "dev")).toEqual([]);
     });
 
-    it("refuses the branch of a protected environment, which takes a request only", async () => {
+    it("refuses the branch of a protected environment, which takes a merge only", async () => {
       const id = await apart();
       await db
         .update(environmentsTable)
@@ -9846,7 +12342,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         .post(conflicts(id))
         .send({
           expected: heads(id),
-          author: grace,
           files: [
             { path: "a.ts", keep: "source" },
             { path: TABLE, keep: "source" },
@@ -9870,8 +12365,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const id = await project();
       await executor.createBranch(id, { name: "panier", from: "dev" });
       await change(id, "panier", { "a.ts": "a\n" }, "feat: panier");
-      await open(id, "panier", "dev").expect(201);
-      answered(await merge(id, 1), 200);
+      answered(await merge(id, "panier", "dev"), 200);
       const at = head(id, "panier");
 
       expect((await preview(id, "panier").expect(200)).body).toEqual({
@@ -9879,7 +12373,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         head: at,
         commits: { total: 0, items: [] },
         drafts: 0,
-        requests: [],
       });
       expect((await remove(id, "panier").expect(200)).body).toEqual({
         name: "panier",
@@ -9887,8 +12380,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         pushed: false,
       });
       expect(head(id, "panier")).toBeNull();
-      // What the request brought is still read, at the commits it kept.
-      await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
     });
 
     it("says the commits and the drafts a branch alone has, and deletes it only when told so", async () => {
@@ -9918,7 +12409,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(gone.body.branches).toMatchObject([{ branch: "essai", files: 1 }]);
     });
 
-    it("keeps the branch of an environment, the default one, and one an open request uses", async () => {
+    it("keeps the branch of an environment and the default one", async () => {
       const id = await project();
       // Dev follows `dev`, protected or not.
       expect((await remove(id, "dev").expect(409)).body).toMatchObject({
@@ -9926,21 +12417,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       });
       await saveFixed(api, id, { name: "Production", branch: null, protected: false });
       expect((await remove(id, "main").expect(409)).body.problem).toBe("default_branch");
-      await executor.createBranch(id, { name: "panier", from: "dev" });
-      await change(id, "panier", { "a.ts": "a\n" }, "feat: panier");
-      await executor.createBranch(id, { name: "lot", from: "dev" });
-      await open(id, "panier", "lot").expect(201);
-
-      expect((await preview(id, "panier").expect(200)).body.requests).toEqual([1]);
-      expect((await preview(id, "lot").expect(200)).body.requests).toEqual([1]);
-      for (const name of ["panier", "lot"]) {
-        const { body } = await remove(id, name, { unmerged: true }).expect(409);
-        expect(body.problem).toBe("branch_in_request");
-        expect(body.message).toContain("#1");
-      }
-      await api().post(`/projects/${id}/merge-requests/1/close`).expect(200);
-      await remove(id, "panier", { unmerged: true }).expect(200);
-      expect([...executor.workspaces.get(id)!.branches.keys()]).not.toContain("panier");
     });
 
     it("refuses a branch that moved or is not there, and a name git would read otherwise", async () => {
@@ -9982,27 +12458,14 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
-  it("lets one of two merges at once through, and numbers requests opened at once apart", async () => {
+  it("lets one of two merges at once through", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
     await change(id, "main", { "b.ts": "b\n" }, "fix: b");
-    await open(id, "dev", "main").expect(201);
 
-    const answers = await Promise.all([merge(id, 1), merge(id, 1)]);
+    const answers = await Promise.all([merge(id, "dev", "main"), merge(id, "dev", "main")]);
     expect(answers.map((answer) => answer.status).sort((a, b) => a - b)).toEqual([200, 409]);
     expect(executor.merges).toHaveLength(1);
-
-    await executor.createBranch(id, { name: "panier", from: "dev" });
-    await executor.createBranch(id, { name: "compte", from: "dev" });
-    const opened = await Promise.all([
-      open(id, "panier", "dev"),
-      open(id, "compte", "dev"),
-      open(id, "panier", "dev"),
-    ]);
-    const statuses = opened.map((answer) => answer.status).sort((a, b) => a - b);
-    expect(statuses).toEqual([201, 201, 409]);
-    const numbers = opened.flatMap((answer) => (answer.status === 201 ? [answer.body.number] : []));
-    expect(numbers.toSorted((a, b) => a - b)).toEqual([2, 3]);
   });
 
   describe("the code of the tool in a project, brought up to date (K2)", () => {
@@ -10020,7 +12483,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const update = (id: string, code: ToolCode, files: object[] = []) =>
       api()
         .post(`/projects/${id}/repository/tool-code`)
-        .send({ branch: code.branch, head: code.head, ...code.merge, files, author: grace });
+        .send({ branch: code.branch, head: code.head, ...code.merge, files });
 
     /** What an older tool wrote in the starter of a project, where it differs from today's. */
     function older(id: string, files: Record<string, string | null>) {
@@ -10047,10 +12510,11 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         state: "up_to_date",
         branch: "main",
         head: head(id, "main"),
+        // The fake executor dates the starter commit: the console says since when.
+        since: expect.any(String),
         merge: null,
         files: { total: 0, items: [] },
         conflicts: [],
-        request: null,
       });
 
       const { body } = await api()
@@ -10071,7 +12535,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(await read(id, "dev")).toMatchObject({ state: "up_to_date", conflicts: [] });
     });
 
-    it("opens a request of what the tool writes today, the changes of the project kept", async () => {
+    it("makes the branch of what the tool writes today, the changes of the project kept", async () => {
       const id = await project();
       const [engine, table] = [await textOf(id, "main", ENGINE), await textOf(id, "main", TABLE)];
       older(id, { [ENGINE]: "old engine\n", [TABLE]: "old table\n", "old.ts": "old\n" });
@@ -10092,15 +12556,12 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
           ],
         },
         conflicts: [],
-        request: null,
       });
       executor.calls.length = 0;
       const { body } = await update(id, code).expect(201);
       expect(body).toEqual({
         branch: "tool-update",
         commit: head(id, "tool-update"),
-        request: 1,
-        refusal: null,
       });
       expect(await textOf(id, body.branch, ENGINE)).toBe(engine);
       expect(await textOf(id, body.branch, TABLE)).toBe(table);
@@ -10110,19 +12571,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       await expect
         .poll(() => executor.calls.map((call) => call.action))
         .toEqual(expect.arrayContaining(["startMigrations", "startChecks"]));
-      const { body: opened } = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-      expect(opened).toMatchObject({
-        title: "Update the code of the tool",
-        source: "tool-update",
-        target: "main",
-        state: "open",
-        author: grace,
-      });
-      expect((await read(id)).request).toBe(1);
 
-      // Merged, there is nothing left to take.
-      answered(await merge(id, 1), 200);
-      expect(await read(id)).toMatchObject({ state: "up_to_date", request: null });
+      // Merged like any branch, there is nothing left to take.
+      answered(await merge(id, "tool-update", "main"), 200);
+      expect(await read(id)).toMatchObject({ state: "up_to_date" });
     });
 
     it("gives what both changed, and refuses the update while a file is left or has marks", async () => {
@@ -10221,29 +12673,107 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
-  it("asks a host it does not know yet, and reads none of its own once the host has them", async () => {
-    // Not recognized at the link, and out of reach still: not taken for a git server.
-    reachable = false;
-    const far = await project("https://far.example.com/equipe/boutique.git");
-    expect((await open(far, "dev", "main").expect(424)).body.problem).toBe("remote_unreachable");
-    reachable = true;
-    await open(far, "dev", "main").expect(201);
-    const repository = await api().get(`/projects/${far}/repository`).expect(200);
-    expect(repository.body.remote.host).toEqual({ kind: "git", chosen: false });
+  // A module merged in brought neither its packages nor its table's migration (test of
+  // 2026-12-22, G6 and G7): Dev answered 500 on the module's routes.
+  describe("of a branch that brought a module (G6, G7)", () => {
+    const MODULE = {
+      "packages/basic-auth/package.json": '{"name":"@repo/basic-auth"}\n',
+      "packages/db/src/tables/basic-auth-users.ts": "export const users = 1;\n",
+    };
+    const jobs = () => executor.calls.map(({ action }) => action);
 
-    // A host chosen by hand: the requests are its own now.
-    await api().put(`/projects/${far}/repository/host`).send({ host: "forgejo" }).expect(200);
-    const listed = await api().get(`/projects/${far}/merge-requests`).expect(200);
-    expect(listed.body.requests).toEqual([]);
-    const merged = await api()
-      .post(`/projects/${far}/merge-requests/1/merge`)
-      .send({ expected: { source: head(far, "dev"), target: head(far, "main") }, author: grace });
-    // The tool's own number 1 is not the host's.
-    expect(answered(merged, 404).problem).toBe("not_found");
-    expect(sent).toEqual([
-      "GET https://far.example.com/api/v1/repos/equipe/boutique/pulls?state=all&page=1&limit=50",
-      "GET https://far.example.com/api/v1/repos/equipe/boutique/pulls/1",
-    ]);
+    it("asks for the lockfile and the migration of the target, before its checks and Dev", async () => {
+      const id = await project();
+      await executor.createBranch(id, { name: "feature", from: "dev" });
+      await change(id, "feature", MODULE, "feat: basic auth");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "feature", "dev"), 200);
+
+      expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]);
+      await vi.waitFor(() => {
+        const asked = jobs();
+        expect(asked).toContain("startChecks");
+        expect(asked.indexOf("startLockfile")).toBeLessThan(asked.indexOf("startMigrations"));
+        expect(asked.indexOf("startMigrations")).toBeLessThan(asked.indexOf("startChecks"));
+      });
+    });
+
+    // A module writes its tables in its own package and lists them in `packages/db/src/extensions.ts`
+    // (ADR 0051), not in `packages/db/src/tables/` (test of 2026-12-23, E1): the migration was
+    // written the first time only, because the comparison then saw it missing.
+    it.each([
+      [
+        "a table in the package of the module",
+        { "packages/acme--hello/src/extra.table.ts": "1\n" },
+      ],
+      [
+        "the list of the tables of the modules",
+        { "packages/db/src/extensions.ts": "export {};\n" },
+      ],
+      [
+        "a table the module gives up, kept for its rows",
+        { "packages/db/src/kept/acme--hello/extra.ts": "1\n" },
+      ],
+    ])("asks for the migration of a merge that brought %s (E1)", async (_, files) => {
+      const id = await project();
+      await change(id, "dev", { "packages/db/src/tables/first.ts": "1\n" }, "feat: first");
+      await executor.createBranch(id, { name: "ext/acme--hello", from: "dev" });
+      await change(id, "ext/acme--hello", files, "feat: add the extension acme/hello");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "ext/acme--hello", "dev"), 200);
+
+      expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]);
+    });
+
+    it("asks for the migration of a commit that changes the table of a module (E1)", async () => {
+      const id = await project();
+      await change(id, "dev", { "packages/db/src/tables/first.ts": "1\n" }, "feat: first");
+      executor.migrations.length = 0;
+
+      const path = "packages/acme--hello/src/extra.table.ts";
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "dev", path, content: "1\n", base: head(id, "dev"), baseSha: null })
+        .expect(200);
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "dev", message: "feat: extra", paths: [path] })
+        .expect(201);
+
+      await vi.waitFor(() =>
+        expect(executor.migrations.map(({ branch }) => branch)).toEqual(["dev"]),
+      );
+    });
+
+    it("asks for no migration of a merge that changed no table", async () => {
+      const id = await project();
+      await executor.createBranch(id, { name: "feature", from: "dev" });
+      await change(id, "feature", { "apps/shop/src/a.ts": "a\n" }, "feat: a");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "feature", "dev"), 200);
+
+      await vi.waitFor(() => expect(jobs()).toContain("startChecks"));
+      expect(jobs()).not.toContain("startMigrations");
+    });
+
+    it("leaves the branch of a protected environment to the commits it is merged from", async () => {
+      const id = await project();
+      await change(id, "dev", MODULE, "feat: basic auth");
+      executor.migrations.length = 0;
+      executor.calls.length = 0;
+
+      answered(await merge(id, "dev", "main"), 200);
+
+      await vi.waitFor(() => expect(jobs()).toContain("startChecks"));
+      expect(jobs()).not.toContain("startLockfile");
+      expect(executor.migrations).toEqual([]);
+    });
   });
 
   it("pushes the target to a git server, and takes its branches when it refuses or moved", async () => {
@@ -10251,1623 +12781,29 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project(url);
     const server = executor.remotes.get(url)!;
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "main").expect(201);
     const main = head(id, "main");
 
     // A protected branch on the server: refused, said, and nothing moved.
     server.refuses = ["main"];
-    const refused = answered(await merge(id, 1), 424);
+    const refused = answered(await merge(id, "dev", "main"), 424);
     expect(refused.problem).toBe("remote_refused");
     expect(refused.message).toContain("pre-receive hook declined");
     expect(head(id, "main")).toBe(main);
     expect(server.branches.get("main")).toBe(main);
     expect(executor.calls.at(-1)?.action).toBe("fetch");
-    expect((await api().get(`/projects/${id}/merge-requests/1`).expect(200)).body.state).toBe(
-      "open",
-    );
 
     // Someone pushed to the server's main: refused, and the tool takes it.
     server.refuses = [];
     await executor.createBranch(id, { name: "hotfix", from: "main" });
     await change(id, "hotfix", { "b.ts": "b\n" }, "fix: b");
     server.branches.set("main", head(id, "hotfix")!);
-    expect(answered(await merge(id, 1), 409).problem).toBe("remote_moved");
+    expect(answered(await merge(id, "dev", "main"), 409).problem).toBe("remote_moved");
     expect(head(id, "main")).toBe(head(id, "hotfix"));
 
-    // Read again, the request merges with a merge commit, pushed.
-    const body = answered(await merge(id, 1), 200);
-    expect(body.merge.method).toBe("merge_commit");
-    expect(server.branches.get("main")).toBe(body.merge.commit);
-    expect(head(id, "main")).toBe(body.merge.commit);
-  });
-});
-
-describe("the pull requests of GitHub, mirrored (ADR 0029)", () => {
-  const executor = new FakeExecutor();
-  const REMOTE = "https://github.com/equipe/boutique.git";
-  const TOKEN = "jeton-de-test";
-  const API = "https://api.github.com/repos/equipe/boutique/";
-
-  /** A pull request of the GitHub of the tests, on the branches of the fake remote. */
-  interface FakePull {
-    number: number;
-    title: string;
-    head: string;
-    base: string;
-    state: "open" | "closed";
-    user: string;
-    created: string;
-    closed: string | null;
-    merged: string | null;
-    mergeCommit: string | null;
-    mergedBy: string | null;
-    /** The owner of the repository its branch is in, when it is not `equipe`. */
-    fork?: string;
-  }
-  let pulls: FakePull[] = [];
-  /** Whether the repository takes merge commits (GitHub's settings may refuse them). */
-  let mergeCommits = true;
-  /** An answer GitHub gives to any call: a refused token, a limit. */
-  let forced: { status: number; text: string } | undefined;
-  let reachable = true;
-  const asked: { method: string; path: string; authorization?: string; body?: unknown }[] = [];
-  let projectId = "";
-  let app: INestApplication;
-  let db: Db;
-  const api = () => request(app.getHttpServer());
-  const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
-  const now = () => new Date().toISOString();
-  const remote = () => executor.remotes.get(REMOTE)!;
-
-  const owner = (pull: FakePull) => pull.fork ?? "equipe";
-  const json = (pull: FakePull) => ({
-    number: pull.number,
-    title: pull.title,
-    state: pull.state,
-    html_url: `https://github.com/equipe/boutique/pull/${pull.number}`,
-    user: { login: pull.user },
-    created_at: pull.created,
-    closed_at: pull.closed,
-    merged_at: pull.merged,
-    merge_commit_sha: pull.mergeCommit,
-    merged_by: pull.mergedBy === null ? null : { login: pull.mergedBy },
-    head: {
-      ref: pull.head,
-      label: `${owner(pull)}:${pull.head}`,
-      sha: remote().branches.get(pull.head) ?? "0".repeat(40),
-      repo: { full_name: `${owner(pull)}/boutique` },
-    },
-    base: {
-      ref: pull.base,
-      sha: remote().branches.get(pull.base) ?? "0".repeat(40),
-      repo: { full_name: "equipe/boutique" },
-    },
-  });
-
-  /** As GitHub sees a pull request merged once its base holds its head: after a push. */
-  function settle() {
-    for (const pull of pulls) {
-      const base = remote().branches.get(pull.base);
-      const head = remote().branches.get(pull.head);
-      if (pull.state !== "open" || pull.fork || !base || !head) continue;
-      if (executor.reaches(base, head)) {
-        Object.assign(pull, {
-          state: "closed",
-          merged: now(),
-          mergeCommit: head,
-          mergedBy: "jeton",
-        });
-      }
-    }
-  }
-
-  const reply = (status: number, value: unknown): HostAnswer => ({
-    status,
-    headers: new Headers(),
-    text: JSON.stringify(value),
-  });
-
-  /** GitHub, in memory: the routes of its pull requests the tool calls. */
-  const hosts: Pick<HostClient, "get" | "send"> = {
-    async get() {
-      return { status: 404, headers: new Headers(), text: "" };
-    },
-    async send(method, url, headers, body) {
-      if (!reachable) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url.host}`),
-        });
-      }
-      expect(url.href.startsWith(API), url.href).toBe(true);
-      const path = url.href.slice(API.length);
-      asked.push({ method, path, authorization: headers["authorization"], body });
-      if (forced) return { status: forced.status, headers: new Headers(), text: forced.text };
-      settle();
-      const [route, query] = path.split("?") as [string, string | undefined];
-      const params = new URLSearchParams(query);
-      if (method === "GET" && route === "pulls") {
-        let listed = pulls.toReversed();
-        if (params.get("state") === "open") listed = listed.filter((pull) => pull.state === "open");
-        const head = params.get("head");
-        if (head) listed = listed.filter((pull) => `${owner(pull)}:${pull.head}` === head);
-        const base = params.get("base");
-        if (base) listed = listed.filter((pull) => pull.base === base);
-        return reply(200, listed.map(json));
-      }
-      if (method === "POST" && route === "pulls") {
-        const { title, head, base } = body as { title: string; head: string; base: string };
-        const invalid = (field: string) =>
-          reply(422, {
-            message: "Validation Failed",
-            errors: [{ resource: "PullRequest", field, code: "invalid" }],
-          });
-        if (!remote().branches.has(base)) return invalid("base");
-        if (!remote().branches.has(head)) return invalid("head");
-        if (
-          pulls.some((pull) => pull.state === "open" && pull.head === head && pull.base === base)
-        ) {
-          return reply(422, {
-            message: "Validation Failed",
-            errors: [
-              {
-                resource: "PullRequest",
-                code: "custom",
-                message: `A pull request already exists for equipe:${head}.`,
-              },
-            ],
-          });
-        }
-        const pull: FakePull = {
-          number: 41 + pulls.length,
-          title,
-          head,
-          base,
-          state: "open",
-          user: "jeton",
-          created: now(),
-          closed: null,
-          merged: null,
-          mergeCommit: null,
-          mergedBy: null,
-        };
-        pulls.push(pull);
-        return reply(201, json(pull));
-      }
-      const one = /^pulls\/(\d+)(\/merge)?$/.exec(route);
-      const pull = one ? pulls.find((candidate) => candidate.number === Number(one[1])) : undefined;
-      if (!one || !pull) return reply(404, { message: "Not Found" });
-      if (method === "GET" && !one[2]) return reply(200, json(pull));
-      if (method === "PATCH" && !one[2]) {
-        Object.assign(pull, { state: "closed", closed: now() });
-        return reply(200, json(pull));
-      }
-      if (method === "PUT" && one[2]) {
-        const { merge_method: how, sha } = body as { merge_method: string; sha: string };
-        expect(how).toBe("merge");
-        if (pull.state !== "open") return reply(405, { message: "Pull Request is not mergeable" });
-        if (sha !== remote().branches.get(pull.head)) {
-          return reply(409, {
-            message: "Head branch was modified. Review and try the merge again.",
-          });
-        }
-        if (!mergeCommits) {
-          return reply(405, { message: "Merge commits are not allowed on this repository." });
-        }
-        const commit = executor.hostMergeCommit(
-          projectId,
-          REMOTE,
-          pull.head,
-          pull.base,
-          `Merge pull request #${pull.number} from equipe/${pull.head}`,
-        );
-        Object.assign(pull, {
-          state: "closed",
-          merged: now(),
-          mergeCommit: commit,
-          mergedBy: "jeton",
-        });
-        return reply(200, {
-          sha: commit,
-          merged: true,
-          message: "Pull Request successfully merged",
-        });
-      }
-      return reply(404, { message: "Not Found" });
-    },
-  };
-
-  /** A project whose repository is on GitHub, `main` and `dev` at the same commit. */
-  async function project() {
-    const { body } = await api()
-      .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
-      .expect(201);
-    projectId = body.id as string;
-    await api()
-      .put(`/projects/${projectId}/repository`)
-      .send({ start: "empty", defaultBranch: "main" })
-      .expect(201);
-    executor.remotes.set(REMOTE, { defaultBranch: "main", branches: new Map(), token: TOKEN });
-    await api()
-      .put(`/projects/${projectId}/repository/remote`)
-      .send({ url: REMOTE, token: TOKEN })
-      .expect(200);
-    return projectId;
-  }
-
-  const head = (branch: string) => executor.workspaces.get(projectId)!.branches.get(branch) ?? null;
-
-  /** A commit of `files` on `branch`, pushed to GitHub as a commit of the console is. */
-  const change = (branch: string, files: Record<string, string>, message: string) =>
-    executor.commit(projectId, {
-      branch,
-      parent: head(branch),
-      message,
-      author: ada,
-      token: TOKEN,
-      changes: Object.entries(files).map(([path, content]) => ({ path, content })),
-    });
-
-  const open = (source: string, target: string, title = `${source} vers ${target}`) =>
-    api()
-      .post(`/projects/${projectId}/merge-requests`)
-      .send({ title, source, target, author: ada });
-
-  /** Merges pull request `number` on the heads given, or on GitHub's now. */
-  function merge(number: number, expected?: { source: string | null; target: string | null }) {
-    const pull = pulls.find((candidate) => candidate.number === number)!;
-    const heads = expected ?? {
-      source: remote().branches.get(pull.head) ?? null,
-      target: remote().branches.get(pull.base) ?? null,
-    };
-    return api()
-      .post(`/projects/${projectId}/merge-requests/${number}/merge`)
-      .send({ expected: heads, author: grace });
-  }
-
-  function answered(response: { status: number; body: unknown }, status: number) {
-    expect(response.status, JSON.stringify(response.body)).toBe(status);
-    // oxlint-disable-next-line typescript/no-explicit-any -- a body as the tests read it
-    return response.body as Record<string, any>;
-  }
-
-  beforeAll(async () => {
-    app = await startApp({
-      env: { ENVIRONMENT_KEYS_SECRET: SECRET },
-      override: (builder) =>
-        builder
-          .overrideProvider(ExecutorClient)
-          .useValue(executor)
-          .overrideProvider(HostClient)
-          .useValue(hosts),
-    });
-    db = app.get<Db>(DB);
-  });
-
-  beforeEach(async () => {
-    executor.reset();
-    pulls = [];
-    mergeCommits = true;
-    forced = undefined;
-    reachable = true;
-    asked.length = 0;
-    await db.delete(projectsTable);
-  });
-
-  afterAll(async () => {
-    await db.delete(projectsTable);
-    await app.close();
-  });
-
-  it("settles the conflicts of a pull request on its branch, pushed, so that the host merges it (K27)", async () => {
-    await project();
-    await change("dev", { "a.ts": "a on dev\n" }, "feat: a");
-    await change("main", { "a.ts": "a on main\n" }, "fix: a");
-    const { body: pull } = await open("dev", "main").expect(201);
-    const url = `/projects/${projectId}/merge-requests/${pull.number}/conflicts`;
-    const { body } = await api().get(url).expect(200);
-    expect(body.files).toMatchObject([{ path: "a.ts" }]);
-    const resolved = await api()
-      .post(url)
-      .send({
-        expected: { source: body.source.head, target: body.target.head },
-        author: grace,
-        files: [{ path: "a.ts", keep: "source" }],
-      })
-      .expect(201);
-    expect(remote().branches.get("dev")).toBe(resolved.body.commit);
-    expect(answered(await merge(pull.number), 200).merge.method).toBe("fast_forward");
-    expect(remote().branches.get("main")).toBe(resolved.body.commit);
-  });
-
-  it("keeps the branch of an update of the tool's code when the host does not open its request (K2)", async () => {
-    const id = await project();
-    const tree = executor.workspaces.get(id)!.trees.get(head("main")!)!;
-    tree.set("packages/workflow/src/engine.ts", "old engine\n");
-    const url = `/projects/${id}/repository/tool-code`;
-    const { body: code } = await api().get(url).query({ branch: "main" }).expect(200);
-    const send = () =>
-      api()
-        .post(url)
-        .send({ branch: "main", head: code.head, ...code.merge, files: [], author: grace });
-    forced = { status: 403, text: '{"message":"Resource not accessible"}' };
-    const { body: refused } = await send().expect(201);
-    expect(refused).toMatchObject({
-      branch: "tool-update",
-      request: null,
-      refusal: { problem: "host_forbidden", said: "Resource not accessible" },
-    });
-    expect(remote().branches.get("tool-update")).toBe(refused.commit);
-    // Nor does a host that says no more hide what there is to take.
-    const { body: again } = await api().get(url).query({ branch: "main" }).expect(200);
-    expect(again).toMatchObject({ state: "outdated", request: null });
-
-    forced = undefined;
-    const { body: opened } = await send().expect(201);
-    expect(opened).toMatchObject({ branch: "tool-update-2", request: 41, refusal: null });
-    expect(pulls).toMatchObject([{ head: "tool-update-2", base: "main" }]);
-  });
-
-  it("lists the pull requests of GitHub as its merge requests, the open ones first, and keeps none", async () => {
-    await project();
-    // `dev` ahead of `main`: GitHub sees the open ones unmerged.
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const base = {
-      title: "",
-      user: "ada",
-      created: "2026-12-15T07:00:00Z",
-      closed: null,
-      merged: null,
-      mergeCommit: null,
-      mergedBy: null,
-    };
-    pulls = [
-      {
-        ...base,
-        number: 41,
-        title: "Abandonnée",
-        head: "dev",
-        base: "main",
-        state: "closed",
-        closed: "2026-12-15T08:00:00Z",
-      },
-      { ...base, number: 42, title: "Les commandes", head: "dev", base: "main", state: "open" },
-      {
-        ...base,
-        number: 43,
-        title: "Depuis un fork",
-        head: "panier",
-        base: "main",
-        state: "open",
-        fork: "ada",
-      },
-      {
-        ...base,
-        number: 44,
-        title: "Fusionnée",
-        head: "dev",
-        base: "main",
-        state: "closed",
-        closed: "2026-12-15T09:00:00Z",
-        merged: "2026-12-15T09:00:00Z",
-        mergeCommit: "c".repeat(40),
-        mergedBy: "grace",
-      },
-    ];
-    const { body } = await api().get(`/projects/${projectId}/merge-requests`).expect(200);
-    expect(body.requests.map((request: { number: number }) => request.number)).toEqual([
-      43, 42, 44, 41,
-    ]);
-    expect(body.requests[1]).toEqual({
-      number: 42,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "ada", email: "" },
-      createdAt: "2026-12-15T07:00:00.000Z",
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-      url: "https://github.com/equipe/boutique/pull/42",
-    });
-    // From a fork: its branch is not one of the repository.
-    expect(body.requests[0].source).toBe("ada:panier");
-    expect(body.requests[2]).toMatchObject({
-      state: "merged",
-      closedAt: null,
-      merge: { by: { name: "grace", email: "" }, commit: "c".repeat(40), method: "host" },
-    });
-    expect(body.requests[3]).toMatchObject({
-      state: "closed",
-      closedAt: "2026-12-15T08:00:00.000Z",
-    });
-    expect(asked[0]).toEqual({
-      method: "GET",
-      path: "pulls?state=all&sort=created&direction=desc&per_page=100",
-      authorization: `Bearer ${TOKEN}`,
-      body: undefined,
-    });
-
-    await api()
-      .get(`/projects/${projectId}/merge-requests/42`)
-      .expect(200)
-      .then(({ body: one }) => expect(one).toEqual(body.requests[1]));
-    const missing = await api().get(`/projects/${projectId}/merge-requests/99`).expect(404);
-    expect(missing.body.problem).toBe("not_found");
-    // GitHub is their reference: the tool keeps none of them.
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("opens a pull request on GitHub, by the token's account, and says why GitHub refuses one", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const opened = answered(await open("dev", "main", "Les commandes"), 201);
-    expect(opened).toMatchObject({
-      number: 41,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "jeton", email: "" },
-      url: "https://github.com/equipe/boutique/pull/41",
-    });
-    expect(asked.at(-1)).toMatchObject({
-      method: "POST",
-      path: "pulls",
-      body: { title: "Les commandes", head: "dev", base: "main" },
-    });
-
-    const again = answered(await open("dev", "main"), 409);
-    expect(again.problem).toBe("merge_request_exists");
-    expect(again.message).toContain("#41");
-    // `staging` before its first promotion: GitHub opens no pull request into it.
-    expect(answered(await open("dev", "staging"), 409).problem).toBe("target_absent");
-    expect(answered(await open("ailleurs", "main"), 404).problem).toBe("not_found");
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("compares a pull request after taking the branches of GitHub; a fork's is not the tool's", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    // Pushed to GitHub from elsewhere: the comparison takes it.
-    await executor.createBranch(projectId, { name: "ailleurs", from: "dev", token: TOKEN });
-    await change("ailleurs", { "b.ts": "b\n" }, "fix: b");
-    remote().branches.set("dev", head("ailleurs")!);
-    executor.workspaces.get(projectId)!.branches.set("dev", head("main")!);
-
-    const { body } = await api()
-      .get(`/projects/${projectId}/merge-requests/41/comparison`)
-      .expect(200);
-    expect(body.state).toBe("fast_forward");
-    expect(body.source.head).toBe(remote().branches.get("dev"));
-    expect(body.commits.items.map((commit: { subject: string }) => commit.subject)).toEqual([
-      "fix: b",
-      "feat: a",
-    ]);
-    expect(head("dev")).toBe(remote().branches.get("dev"));
-
-    pulls.push({ ...pulls[0]!, number: 42, head: "panier", fork: "ada" });
-    const fork = await api().get(`/projects/${projectId}/merge-requests/42/comparison`).expect(409);
-    expect(fork.body.problem).toBe("fork_request");
-    expect(answered(await merge(42, { source: "a".repeat(40), target: null }), 409).problem).toBe(
-      "fork_request",
-    );
-  });
-
-  it("merges by moving the target on GitHub when it can, which GitHub then sees merged", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev");
-
-    const merged = answered(await merge(41), 200);
-    expect(merged).toMatchObject({
-      number: 41,
-      state: "merged",
-      merge: { by: grace, commit: dev, method: "fast_forward" },
-    });
-    expect(remote().branches.get("main")).toBe(dev);
-    expect(head("main")).toBe(dev);
-    // Pushed, never asked of GitHub's merge button.
-    expect(asked.some((call) => call.method === "PUT")).toBe(false);
-    await vi.waitFor(() => expect(executor.checks).toContainEqual({ projectId, branch: "main" }));
-    const read = await api().get(`/projects/${projectId}/merge-requests/41`).expect(200);
-    expect(read.body).toMatchObject({ state: "merged", merge: { commit: dev, method: "host" } });
-  });
-
-  it("merges by a merge commit of GitHub when its protections refuse the push, or when the target moved on", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev")!;
-    remote().refuses = ["main"];
-
-    const merged = answered(await merge(41), 200);
-    expect(merged.merge.method).toBe("merge_commit");
-    expect(merged.merge.commit).toBe(remote().branches.get("main"));
-    expect(executor.reaches(merged.merge.commit, dev)).toBe(true);
-    expect(asked.filter((call) => call.method === "PUT")).toEqual([
-      expect.objectContaining({
-        path: "pulls/41/merge",
-        body: { merge_method: "merge", sha: dev },
-      }),
-    ]);
-    // The tool takes GitHub's commit.
-    expect(head("main")).toBe(merged.merge.commit);
-
-    // `main` moved on since `dev` left it: no push is tried, GitHub merges.
-    remote().refuses = [];
-    await change("main", { "b.ts": "b\n" }, "fix: b");
-    await change("dev", { "c.ts": "c\n" }, "feat: c");
-    answered(await open("dev", "main"), 201);
-    const pushes = executor.merges.length;
-    const second = answered(await merge(42), 200);
-    expect(second.merge.method).toBe("merge_commit");
-    expect(executor.merges.length).toBe(pushes);
-  });
-
-  it("says GitHub's refusals as it gives them, and moves nothing", async () => {
-    await project();
-    await change("main", { "b.ts": "b\n" }, "fix: b");
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const main = remote().branches.get("main");
-
-    mergeCommits = false;
-    const refused = answered(await merge(41), 409);
-    expect(refused.problem).toBe("host_refused");
-    expect(refused.message).toContain("Merge commits are not allowed on this repository.");
-    // GitHub's own words, apart, for the console to show as they are.
-    expect(refused.said).toBe("Merge commits are not allowed on this repository.");
-    expect(remote().branches.get("main")).toBe(main);
-    expect(pulls[0]!.state).toBe("open");
-
-    // Heads read before a push: said moved, nothing asked of GitHub's merge.
-    mergeCommits = true;
-    const before = asked.length;
-    const moved = answered(await merge(41, { source: "a".repeat(40), target: main ?? null }), 409);
-    expect(moved.problem).toBe("branch_moved");
-    expect(asked.slice(before).some((call) => call.method === "PUT")).toBe(false);
-
-    const closed = answered(
-      await api().post(`/projects/${projectId}/merge-requests/41/close`),
-      200,
-    );
-    expect(closed).toMatchObject({ state: "closed" });
-    expect(asked.at(-1)).toMatchObject({
-      method: "PATCH",
-      path: "pulls/41",
-      body: { state: "closed" },
-    });
-    expect(
-      answered(await api().post(`/projects/${projectId}/merge-requests/41/close`), 409).problem,
-    ).toBe("merge_request_closed");
-    expect(answered(await merge(41), 409).problem).toBe("merge_request_closed");
-
-    forced = { status: 401, text: '{"message":"Bad credentials"}' };
-    const auth = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(auth.body.problem).toBe("remote_auth");
-    forced = {
-      status: 403,
-      text: '{"message":"Resource not accessible by personal access token"}',
-    };
-    const forbidden = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(forbidden.body).toMatchObject({
-      problem: "host_forbidden",
-      message: "GitHub refused the request: Resource not accessible by personal access token",
-      said: "Resource not accessible by personal access token",
-    });
-    // A limit of calls reached, which GitHub says by a 403 or a 429.
-    forced = { status: 429, text: '{"message":"You have exceeded a secondary rate limit"}' };
-    const limit = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(limit.body).toMatchObject({
-      problem: "host_forbidden",
-      said: "You have exceeded a secondary rate limit",
-    });
-    forced = undefined;
-    reachable = false;
-    const far = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(far.body.problem).toBe("remote_unreachable");
-  });
-});
-
-describe("the merge requests of GitLab, mirrored (ADR 0029)", () => {
-  const executor = new FakeExecutor();
-  const REMOTE = "https://gitlab.com/equipe/boutique.git";
-  const TOKEN = "jeton-de-test";
-  const API = "https://gitlab.com/api/v4/projects/equipe%2Fboutique/";
-  /** The project of the repository, and the one a fork's branch is in. */
-  const PROJECT = 7;
-  const FORK = 9;
-
-  /** A merge request of the GitLab of the tests, on the branches of the fake remote. */
-  interface FakeRequest {
-    iid: number;
-    title: string;
-    source: string;
-    target: string;
-    state: "opened" | "closed" | "locked" | "merged";
-    author: string;
-    created: string;
-    closed: string | null;
-    merged: string | null;
-    mergeCommit: string | null;
-    mergeUser: string | null;
-    sourceProject?: number;
-  }
-  let requests: FakeRequest[] = [];
-  /** The project's merge method: `ff` refuses to merge two branches that went apart. */
-  let method: "merge" | "ff" = "merge";
-  /** An answer GitLab gives to any call: a refused token, a scope it lacks, a limit. */
-  let forced: { status: number; text: string } | undefined;
-  /** An answer GitLab gives to the merge alone: a role that may not merge. */
-  let mergeForced: { status: number; text: string } | undefined;
-  let reachable = true;
-  const asked: { method: string; path: string; token?: string; body?: unknown }[] = [];
-  let projectId = "";
-  let app: INestApplication;
-  let db: Db;
-  const api = () => request(app.getHttpServer());
-  const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
-  const now = () => new Date().toISOString();
-  const remote = () => executor.remotes.get(REMOTE)!;
-
-  const json = (one: FakeRequest) => ({
-    iid: one.iid,
-    title: one.title,
-    state: one.state,
-    web_url: `https://gitlab.com/equipe/boutique/-/merge_requests/${one.iid}`,
-    author: { username: one.author },
-    created_at: one.created,
-    closed_at: one.closed,
-    merged_at: one.merged,
-    merge_user: one.mergeUser === null ? null : { username: one.mergeUser },
-    merge_commit_sha: one.mergeCommit,
-    squash_commit_sha: null,
-    sha: remote().branches.get(one.source) ?? "0".repeat(40),
-    source_branch: one.source,
-    target_branch: one.target,
-    source_project_id: one.sourceProject ?? PROJECT,
-    target_project_id: PROJECT,
-  });
-
-  /** As GitLab sees a merge request merged once its target holds its source: after a push. */
-  function settle() {
-    for (const one of requests) {
-      const target = remote().branches.get(one.target);
-      const source = remote().branches.get(one.source);
-      if (one.state !== "opened" || one.sourceProject || !target || !source) continue;
-      if (executor.reaches(target, source)) {
-        // A fast-forward makes no merge commit.
-        Object.assign(one, {
-          state: "merged",
-          merged: now(),
-          mergeCommit: null,
-          mergeUser: "jeton",
-        });
-      }
-    }
-  }
-
-  const reply = (status: number, value: unknown): HostAnswer => ({
-    status,
-    headers: new Headers(),
-    text: JSON.stringify(value),
-  });
-
-  /** GitLab, in memory: the routes of its merge requests the tool calls. */
-  const hosts: Pick<HostClient, "get" | "send"> = {
-    async get() {
-      return { status: 404, headers: new Headers(), text: "" };
-    },
-    async send(verb, url, headers, body) {
-      if (!reachable) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url.host}`),
-        });
-      }
-      expect(url.href.startsWith(API), url.href).toBe(true);
-      const path = url.href.slice(API.length);
-      asked.push({ method: verb, path, token: headers["private-token"], body });
-      if (forced) return { status: forced.status, headers: new Headers(), text: forced.text };
-      settle();
-      const [route, query] = path.split("?") as [string, string | undefined];
-      const params = new URLSearchParams(query);
-      if (verb === "GET" && route === "merge_requests") {
-        let listed = requests.toReversed();
-        const state = params.get("state");
-        if (state && state !== "all") listed = listed.filter((one) => one.state === state);
-        const source = params.get("source_branch");
-        if (source) listed = listed.filter((one) => one.source === source);
-        const target = params.get("target_branch");
-        if (target) listed = listed.filter((one) => one.target === target);
-        return reply(200, listed.map(json));
-      }
-      if (verb === "POST" && route === "merge_requests") {
-        const input = body as { title: string; source_branch: string; target_branch: string };
-        if (!remote().branches.has(input.source_branch)) {
-          return reply(400, {
-            message: [`Source branch "${input.source_branch}" does not exist`],
-          });
-        }
-        if (!remote().branches.has(input.target_branch)) {
-          return reply(400, {
-            message: [`Target branch "${input.target_branch}" does not exist`],
-          });
-        }
-        const open = requests.find(
-          (one) =>
-            one.state === "opened" &&
-            one.source === input.source_branch &&
-            one.target === input.target_branch,
-        );
-        if (open) {
-          return reply(409, {
-            message: [
-              `Another open merge request already exists for this source branch: !${open.iid}`,
-            ],
-          });
-        }
-        const one: FakeRequest = {
-          iid: requests.length + 1,
-          title: input.title,
-          source: input.source_branch,
-          target: input.target_branch,
-          state: "opened",
-          author: "jeton",
-          created: now(),
-          closed: null,
-          merged: null,
-          mergeCommit: null,
-          mergeUser: null,
-        };
-        requests.push(one);
-        return reply(201, json(one));
-      }
-      const single = /^merge_requests\/(\d+)(\/merge)?$/.exec(route);
-      const one = single
-        ? requests.find((candidate) => candidate.iid === Number(single[1]))
-        : undefined;
-      if (!single || !one) return reply(404, { message: "404 Not found" });
-      if (verb === "GET" && !single[2]) return reply(200, json(one));
-      if (verb === "PUT" && !single[2]) {
-        expect(body).toEqual({ state_event: "close" });
-        Object.assign(one, { state: "closed", closed: now() });
-        return reply(200, json(one));
-      }
-      if (verb === "PUT" && single[2]) {
-        if (mergeForced) {
-          return { status: mergeForced.status, headers: new Headers(), text: mergeForced.text };
-        }
-        const { sha, squash } = body as { sha: string; squash: boolean };
-        expect(squash).toBe(false);
-        if (one.state !== "opened") return reply(405, { message: "405 Method Not Allowed" });
-        if (sha !== remote().branches.get(one.source)) {
-          return reply(409, { message: "SHA does not match HEAD of source branch" });
-        }
-        const target = remote().branches.get(one.target)!;
-        if (method === "ff" && !executor.reaches(remote().branches.get(one.source)!, target)) {
-          return reply(422, { message: "Branch cannot be merged" });
-        }
-        const commit = executor.hostMergeCommit(
-          projectId,
-          REMOTE,
-          one.source,
-          one.target,
-          `Merge branch '${one.source}' into '${one.target}'`,
-        );
-        Object.assign(one, {
-          state: "merged",
-          merged: now(),
-          mergeCommit: commit,
-          mergeUser: "jeton",
-        });
-        return reply(200, json(one));
-      }
-      return reply(404, { message: "404 Not found" });
-    },
-  };
-
-  /** A project whose repository is on GitLab, `main` and `dev` at the same commit. */
-  async function project() {
-    const { body } = await api()
-      .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
-      .expect(201);
-    projectId = body.id as string;
-    await api()
-      .put(`/projects/${projectId}/repository`)
-      .send({ start: "empty", defaultBranch: "main" })
-      .expect(201);
-    executor.remotes.set(REMOTE, { defaultBranch: "main", branches: new Map(), token: TOKEN });
-    await api()
-      .put(`/projects/${projectId}/repository/remote`)
-      .send({ url: REMOTE, token: TOKEN })
-      .expect(200);
-    return projectId;
-  }
-
-  const head = (branch: string) => executor.workspaces.get(projectId)!.branches.get(branch) ?? null;
-
-  /** A commit of `files` on `branch`, pushed to GitLab as a commit of the console is. */
-  const change = (branch: string, files: Record<string, string>, message: string) =>
-    executor.commit(projectId, {
-      branch,
-      parent: head(branch),
-      message,
-      author: ada,
-      token: TOKEN,
-      changes: Object.entries(files).map(([path, content]) => ({ path, content })),
-    });
-
-  const open = (source: string, target: string, title = `${source} vers ${target}`) =>
-    api()
-      .post(`/projects/${projectId}/merge-requests`)
-      .send({ title, source, target, author: ada });
-
-  /** Merges request `iid` on the heads given, or on GitLab's now. */
-  function merge(iid: number, expected?: { source: string | null; target: string | null }) {
-    const one = requests.find((candidate) => candidate.iid === iid)!;
-    const heads = expected ?? {
-      source: remote().branches.get(one.source) ?? null,
-      target: remote().branches.get(one.target) ?? null,
-    };
-    return api()
-      .post(`/projects/${projectId}/merge-requests/${iid}/merge`)
-      .send({ expected: heads, author: grace });
-  }
-
-  function answered(response: { status: number; body: unknown }, status: number) {
-    expect(response.status, JSON.stringify(response.body)).toBe(status);
-    // oxlint-disable-next-line typescript/no-explicit-any -- a body as the tests read it
-    return response.body as Record<string, any>;
-  }
-
-  beforeAll(async () => {
-    app = await startApp({
-      env: { ENVIRONMENT_KEYS_SECRET: SECRET },
-      override: (builder) =>
-        builder
-          .overrideProvider(ExecutorClient)
-          .useValue(executor)
-          .overrideProvider(HostClient)
-          .useValue(hosts),
-    });
-    db = app.get<Db>(DB);
-  });
-
-  beforeEach(async () => {
-    executor.reset();
-    requests = [];
-    method = "merge";
-    forced = undefined;
-    mergeForced = undefined;
-    reachable = true;
-    asked.length = 0;
-    await db.delete(projectsTable);
-  });
-
-  afterAll(async () => {
-    await db.delete(projectsTable);
-    await app.close();
-  });
-
-  it("lists the merge requests of GitLab as the project's, the open ones first, and keeps none", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const base = {
-      title: "",
-      author: "ada",
-      created: "2026-12-15T07:00:00Z",
-      closed: null,
-      merged: null,
-      mergeCommit: null,
-      mergeUser: null,
-    };
-    requests = [
-      {
-        ...base,
-        iid: 1,
-        title: "Abandonnée",
-        source: "dev",
-        target: "main",
-        state: "closed",
-        closed: "2026-12-15T08:00:00Z",
-      },
-      { ...base, iid: 2, title: "Les commandes", source: "dev", target: "main", state: "opened" },
-      {
-        ...base,
-        iid: 3,
-        title: "Depuis un fork",
-        source: "panier",
-        target: "main",
-        state: "opened",
-        sourceProject: FORK,
-      },
-      {
-        ...base,
-        iid: 4,
-        title: "Fusionnée",
-        source: "dev",
-        target: "main",
-        state: "merged",
-        merged: "2026-12-15T09:00:00Z",
-        mergeCommit: "c".repeat(40),
-        mergeUser: "grace",
-      },
-      // A merge under way, for a moment: still open.
-      { ...base, iid: 5, title: "En cours", source: "dev", target: "main", state: "locked" },
-    ];
-    const { body } = await api().get(`/projects/${projectId}/merge-requests`).expect(200);
-    expect(body.requests.map((one: { number: number }) => one.number)).toEqual([5, 3, 2, 4, 1]);
-    expect(body.requests[2]).toEqual({
-      number: 2,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "ada", email: "" },
-      createdAt: "2026-12-15T07:00:00.000Z",
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-      url: "https://gitlab.com/equipe/boutique/-/merge_requests/2",
-    });
-    // From a fork: its project's number, and a colon no branch of the repository has.
-    expect(body.requests[1].source).toBe(`${FORK}:panier`);
-    expect(body.requests[3]).toMatchObject({
-      state: "merged",
-      mergedAt: "2026-12-15T09:00:00.000Z",
-      closedAt: null,
-      merge: { by: { name: "grace", email: "" }, commit: "c".repeat(40), method: "host" },
-    });
-    expect(body.requests[4]).toMatchObject({
-      state: "closed",
-      closedAt: "2026-12-15T08:00:00.000Z",
-    });
-    expect(asked[0]).toEqual({
-      method: "GET",
-      path: "merge_requests?state=all&order_by=created_at&sort=desc&per_page=100",
-      token: TOKEN,
-      body: undefined,
-    });
-
-    await api()
-      .get(`/projects/${projectId}/merge-requests/2`)
-      .expect(200)
-      .then(({ body: one }) => expect(one).toEqual(body.requests[2]));
-    const missing = await api().get(`/projects/${projectId}/merge-requests/99`).expect(404);
-    expect(missing.body.problem).toBe("not_found");
-    // GitLab is their reference: the tool keeps none of them.
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("opens and closes a merge request on GitLab, and says why GitLab refuses one", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const opened = answered(await open("dev", "main", "Les commandes"), 201);
-    expect(opened).toMatchObject({
-      number: 1,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "jeton", email: "" },
-      url: "https://gitlab.com/equipe/boutique/-/merge_requests/1",
-    });
-    expect(asked.at(-1)).toMatchObject({
-      method: "POST",
-      path: "merge_requests",
-      body: { title: "Les commandes", source_branch: "dev", target_branch: "main" },
-    });
-
-    const again = answered(await open("dev", "main"), 409);
-    expect(again.problem).toBe("merge_request_exists");
-    expect(again.message).toContain("#1");
-    // `staging` before its first promotion: GitLab opens no merge request into it.
-    expect(answered(await open("dev", "staging"), 409).problem).toBe("target_absent");
-    expect(answered(await open("ailleurs", "main"), 404).problem).toBe("not_found");
-
-    const closed = answered(await api().post(`/projects/${projectId}/merge-requests/1/close`), 200);
-    expect(closed).toMatchObject({ state: "closed" });
-    expect(asked.at(-1)).toMatchObject({ method: "PUT", path: "merge_requests/1" });
-    expect(
-      answered(await api().post(`/projects/${projectId}/merge-requests/1/close`), 409).problem,
-    ).toBe("merge_request_closed");
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("merges by moving the target on GitLab when it can, else by GitLab's merge, and compares after taking its branches", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev");
-    const compared = await api()
-      .get(`/projects/${projectId}/merge-requests/1/comparison`)
-      .expect(200);
-    expect(compared.body.state).toBe("fast_forward");
-
-    const pushed = answered(await merge(1), 200);
-    expect(pushed).toMatchObject({
-      number: 1,
-      state: "merged",
-      merge: { by: grace, commit: dev, method: "fast_forward" },
-    });
-    expect(remote().branches.get("main")).toBe(dev);
-    // Pushed, never asked of GitLab's merge.
-    expect(asked.some((call) => call.path.endsWith("/merge"))).toBe(false);
-    const read = await api().get(`/projects/${projectId}/merge-requests/1`).expect(200);
-    expect(read.body).toMatchObject({ state: "merged", merge: { commit: dev, method: "host" } });
-
-    // A protected `main` refuses the push: GitLab's merge, on the head read.
-    await change("dev", { "b.ts": "b\n" }, "feat: b");
-    answered(await open("dev", "main"), 201);
-    remote().refuses = ["main"];
-    const source = head("dev")!;
-    const merged = answered(await merge(2), 200);
-    expect(merged.merge.method).toBe("merge_commit");
-    expect(merged.merge.commit).toBe(remote().branches.get("main"));
-    expect(executor.reaches(merged.merge.commit, source)).toBe(true);
-    expect(asked.filter((call) => call.path.endsWith("/merge"))).toEqual([
-      expect.objectContaining({
-        method: "PUT",
-        path: "merge_requests/2/merge",
-        body: { sha: source, squash: false, should_remove_source_branch: false },
-      }),
-    ]);
-    expect(head("main")).toBe(merged.merge.commit);
-
-    // From a fork: neither compared nor merged.
-    requests.push({
-      ...requests[0]!,
-      iid: 3,
-      state: "opened",
-      source: "panier",
-      sourceProject: FORK,
-    });
-    const fork = await api().get(`/projects/${projectId}/merge-requests/3/comparison`).expect(409);
-    expect(fork.body.problem).toBe("fork_request");
-    expect(fork.body.message).toContain(`${FORK}:panier`);
-  });
-
-  it("says GitLab's refusals as it gives them, and moves nothing", async () => {
-    await project();
-    await change("main", { "b.ts": "b\n" }, "fix: b");
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const main = remote().branches.get("main");
-
-    // A project that fast-forwards only: two branches that went apart are not merged.
-    method = "ff";
-    const refused = answered(await merge(1), 409);
-    expect(refused).toMatchObject({ problem: "host_refused", said: "Branch cannot be merged" });
-    expect(remote().branches.get("main")).toBe(main);
-    expect(requests[0]!.state).toBe("opened");
-
-    // A role that may not merge: its token serves the rest.
-    method = "merge";
-    mergeForced = { status: 401, text: '{"message":"401 Unauthorized"}' };
-    const role = answered(await merge(1), 424);
-    expect(role).toMatchObject({ problem: "host_forbidden", said: "401 Unauthorized" });
-    mergeForced = undefined;
-
-    forced = { status: 401, text: '{"message":"401 Unauthorized"}' };
-    const auth = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(auth.body.problem).toBe("remote_auth");
-    forced = {
-      status: 403,
-      text: JSON.stringify({
-        error: "insufficient_scope",
-        error_description:
-          "The request requires higher privileges than provided by the access token.",
-        scope: "api read_api",
-      }),
-    };
-    const scope = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(scope.body).toMatchObject({
-      problem: "host_forbidden",
-      said: "The request requires higher privileges than provided by the access token.",
-    });
-    forced = { status: 429, text: '{"message":"Retry later"}' };
-    const limit = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(limit.body).toMatchObject({ problem: "host_forbidden", said: "Retry later" });
-    forced = undefined;
-    reachable = false;
-    const far = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(far.body.problem).toBe("remote_unreachable");
-  });
-});
-
-describe.each([
-  { name: "Gitea", origin: "https://gitea.example.com" },
-  { name: "Forgejo", origin: "https://codeberg.example.org" },
-])("the pull requests of $name, mirrored (ADR 0029)", ({ name, origin }) => {
-  const executor = new FakeExecutor();
-  const REMOTE = `${origin}/equipe/boutique.git`;
-  const TOKEN = "jeton-de-test";
-  const API = `${origin}/api/v1/repos/equipe/boutique/`;
-
-  /** A pull request of the host of the tests, on the branches of the fake remote. */
-  interface FakePull {
-    number: number;
-    title: string;
-    head: string;
-    base: string;
-    state: "open" | "closed";
-    user: string;
-    created: string;
-    closed: string | null;
-    merged: string | null;
-    mergeCommit: string | null;
-    mergedBy: string | null;
-    /** The owner of the repository its branch is in, when it is not `equipe`. */
-    fork?: string;
-  }
-  let pulls: FakePull[] = [];
-  /** The merge styles the repository takes (its settings may refuse some). */
-  let styles = new Set(["merge", "fast-forward-only"]);
-  /** What a protected branch answers to any merge. */
-  let notReady: string | undefined;
-  /** An answer the host gives to any call: a refused token, a scope it lacks. */
-  let forced: { status: number; text: string } | undefined;
-  let reachable = true;
-  const asked: { method: string; path: string; authorization?: string; body?: unknown }[] = [];
-  let projectId = "";
-  let app: INestApplication;
-  let db: Db;
-  const api = () => request(app.getHttpServer());
-  const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
-  const now = () => new Date().toISOString();
-  const remote = () => executor.remotes.get(REMOTE)!;
-
-  const json = (pull: FakePull) => ({
-    number: pull.number,
-    title: pull.title,
-    state: pull.state,
-    html_url: `${origin}/equipe/boutique/pulls/${pull.number}`,
-    user: { login: pull.user },
-    created_at: pull.created,
-    closed_at: pull.closed,
-    merged: pull.merged !== null,
-    merged_at: pull.merged,
-    merge_commit_sha: pull.mergeCommit,
-    merged_by: pull.mergedBy === null ? null : { login: pull.mergedBy },
-    head: {
-      label: pull.head,
-      // Its branch gone, the host names its own ref of the pull request.
-      ref: remote().branches.has(pull.head) ? pull.head : `refs/pull/${pull.number}/head`,
-      sha: remote().branches.get(pull.head) ?? "0".repeat(40),
-      repo_id: pull.fork ? 9 : 7,
-      repo: { full_name: `${pull.fork ?? "equipe"}/boutique` },
-    },
-    base: {
-      label: pull.base,
-      ref: pull.base,
-      sha: remote().branches.get(pull.base) ?? "0".repeat(40),
-      repo_id: 7,
-      repo: { full_name: "equipe/boutique" },
-    },
-  });
-
-  const reply = (status: number, value: unknown): HostAnswer => ({
-    status,
-    headers: new Headers(),
-    text: value === undefined ? "" : JSON.stringify(value),
-  });
-  const refusal = (status: number, message: string) =>
-    reply(status, { message, url: `${origin}/api/swagger` });
-
-  /** The host, in memory: its version routes, and those of its pull requests the tool calls. */
-  const hosts: Pick<HostClient, "get" | "send"> = {
-    async get(url) {
-      const path = url.pathname;
-      // Forgejo answers Gitea's version route too.
-      if (path === "/api/v1/version") return reply(200, { version: "1.26.0" });
-      if (path === "/api/forgejo/v1/version" && name === "Forgejo") {
-        return reply(200, { version: "14.0.0" });
-      }
-      return { status: 404, headers: new Headers(), text: "" };
-    },
-    async send(method, url, headers, body) {
-      if (!reachable) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url.host}`),
-        });
-      }
-      expect(url.href.startsWith(API), url.href).toBe(true);
-      const path = url.href.slice(API.length);
-      asked.push({ method, path, authorization: headers["authorization"], body });
-      if (forced) return { status: forced.status, headers: new Headers(), text: forced.text };
-      const [route, query] = path.split("?") as [string, string | undefined];
-      const params = new URLSearchParams(query);
-      if (method === "GET" && route === "pulls") {
-        const state = params.get("state");
-        const listed = pulls
-          .filter((pull) => state === "all" || pull.state === state)
-          .toSorted((one, other) => other.number - one.number);
-        const limit = Math.min(Number(params.get("limit")), 50);
-        const from = (Number(params.get("page")) - 1) * limit;
-        return reply(200, listed.slice(from, from + limit).map(json));
-      }
-      const branch = /^branches\/(.+)$/.exec(route);
-      if (method === "GET" && branch) {
-        return remote().branches.has(decodeURIComponent(branch[1]!))
-          ? reply(200, { name: branch[1] })
-          : refusal(404, "The target couldn't be found.");
-      }
-      if (method === "POST" && route === "pulls") {
-        const { title, head, base } = body as { title: string; head: string; base: string };
-        // Which of the two is absent, its words do not say.
-        if (!remote().branches.has(base) || !remote().branches.has(head)) {
-          return refusal(404, "The target couldn't be found.");
-        }
-        const open = pulls.find(
-          (pull) => pull.state === "open" && pull.head === head && pull.base === base,
-        );
-        if (open) {
-          // Ids of its database, never the number.
-          return refusal(
-            409,
-            `pull request already exists for these targets [id: 901, issue_id: 902, head_repo_id: 7, base_repo_id: 7, head_branch: ${head}, base_branch: ${base}]`,
-          );
-        }
-        const pull: FakePull = {
-          number: 41 + pulls.length,
-          title,
-          head,
-          base,
-          state: "open",
-          user: "jeton",
-          created: now(),
-          closed: null,
-          merged: null,
-          mergeCommit: null,
-          mergedBy: null,
-        };
-        pulls.push(pull);
-        return reply(201, json(pull));
-      }
-      const one = /^pulls\/(\d+)(\/merge)?$/.exec(route);
-      const pull = one ? pulls.find((candidate) => candidate.number === Number(one[1])) : undefined;
-      if (!one || !pull) return refusal(404, "The target couldn't be found.");
-      if (method === "GET" && !one[2]) return reply(200, json(pull));
-      if (method === "PATCH" && !one[2]) {
-        expect(body).toEqual({ state: "closed" });
-        Object.assign(pull, { state: "closed", closed: now() });
-        return reply(201, json(pull));
-      }
-      if (method === "POST" && one[2]) {
-        const { Do: style, head_commit_id: sha } = body as { Do: string; head_commit_id: string };
-        if (pull.state !== "open") return refusal(404, "The target couldn't be found.");
-        if (notReady) return refusal(405, notReady);
-        if (!styles.has(style)) {
-          return refusal(405, `${style} is not an allowed merge style for this repository`);
-        }
-        const source = remote().branches.get(pull.head)!;
-        if (sha !== source) return refusal(409, "head out of date");
-        let commit = source;
-        if (style === "fast-forward-only") {
-          expect(executor.reaches(source, remote().branches.get(pull.base)!)).toBe(true);
-          remote().branches.set(pull.base, source);
-        } else {
-          commit = executor.hostMergeCommit(
-            projectId,
-            REMOTE,
-            pull.head,
-            pull.base,
-            `Merge pull request '${pull.title}' (#${pull.number}) from ${pull.head} into ${pull.base}`,
-          );
-        }
-        const at = now();
-        Object.assign(pull, {
-          state: "closed",
-          closed: at,
-          merged: at,
-          mergeCommit: commit,
-          mergedBy: "jeton",
-        });
-        return reply(200, undefined);
-      }
-      return refusal(404, "The target couldn't be found.");
-    },
-  };
-
-  /** A project whose repository is on the host, recognized by its API, `main` and `dev` alike. */
-  async function project() {
-    const { body } = await api()
-      .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
-      .expect(201);
-    projectId = body.id as string;
-    await api()
-      .put(`/projects/${projectId}/repository`)
-      .send({ start: "empty", defaultBranch: "main" })
-      .expect(201);
-    executor.remotes.set(REMOTE, { defaultBranch: "main", branches: new Map(), token: TOKEN });
-    const linked = await api()
-      .put(`/projects/${projectId}/repository/remote`)
-      .send({ url: REMOTE, token: TOKEN })
-      .expect(200);
-    expect(linked.body.remote.host).toEqual({ kind: name.toLowerCase(), chosen: false });
-    return projectId;
-  }
-
-  const head = (branch: string) => executor.workspaces.get(projectId)!.branches.get(branch) ?? null;
-
-  /** A commit of `files` on `branch`, pushed to the host as a commit of the console is. */
-  const change = (branch: string, files: Record<string, string>, message: string) =>
-    executor.commit(projectId, {
-      branch,
-      parent: head(branch),
-      message,
-      author: ada,
-      token: TOKEN,
-      changes: Object.entries(files).map(([path, content]) => ({ path, content })),
-    });
-
-  const open = (source: string, target: string, title = `${source} vers ${target}`) =>
-    api()
-      .post(`/projects/${projectId}/merge-requests`)
-      .send({ title, source, target, author: ada });
-
-  /** Merges pull request `number` on the heads given, or on the host's now. */
-  function merge(number: number, expected?: { source: string | null; target: string | null }) {
-    const pull = pulls.find((candidate) => candidate.number === number)!;
-    const heads = expected ?? {
-      source: remote().branches.get(pull.head) ?? null,
-      target: remote().branches.get(pull.base) ?? null,
-    };
-    return api()
-      .post(`/projects/${projectId}/merge-requests/${number}/merge`)
-      .send({ expected: heads, author: grace });
-  }
-
-  function answered(response: { status: number; body: unknown }, status: number) {
-    expect(response.status, JSON.stringify(response.body)).toBe(status);
-    // oxlint-disable-next-line typescript/no-explicit-any -- a body as the tests read it
-    return response.body as Record<string, any>;
-  }
-
-  /** The merges asked of the host, by their style. */
-  const styled = () =>
-    asked
-      .filter((call) => call.path.endsWith("/merge"))
-      .map((call) => (call.body as { Do: string }).Do);
-
-  beforeAll(async () => {
-    app = await startApp({
-      env: { ENVIRONMENT_KEYS_SECRET: SECRET },
-      override: (builder) =>
-        builder
-          .overrideProvider(ExecutorClient)
-          .useValue(executor)
-          .overrideProvider(HostClient)
-          .useValue(hosts),
-    });
-    db = app.get<Db>(DB);
-  });
-
-  beforeEach(async () => {
-    executor.reset();
-    pulls = [];
-    styles = new Set(["merge", "fast-forward-only"]);
-    notReady = undefined;
-    forced = undefined;
-    reachable = true;
-    asked.length = 0;
-    await db.delete(projectsTable);
-  });
-
-  afterAll(async () => {
-    await db.delete(projectsTable);
-    await app.close();
-  });
-
-  it("lists the pull requests of the host as the project's, the open ones first, over two pages, and keeps none", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const base = {
-      title: "",
-      head: "dev",
-      base: "main",
-      user: "ada",
-      created: "2026-12-15T07:00:00Z",
-      closed: null,
-      merged: null,
-      mergeCommit: null,
-      mergedBy: null,
-    };
-    const at = "2026-12-15T09:00:00Z";
-    pulls = [
-      ...Array.from({ length: 60 }, (_, index) => ({
-        ...base,
-        number: index + 1,
-        state: "closed" as const,
-        closed: "2026-12-15T08:00:00Z",
-      })),
-      { ...base, number: 61, title: "Les commandes", state: "open" },
-      { ...base, number: 62, title: "Un fork", head: "panier", state: "open", fork: "ada" },
-      {
-        ...base,
-        number: 63,
-        title: "Fusionnée",
-        state: "closed",
-        closed: at,
-        merged: at,
-        mergeCommit: "c".repeat(40),
-        mergedBy: "grace",
-      },
-    ];
-    const { body } = await api().get(`/projects/${projectId}/merge-requests`).expect(200);
-    const numbers = body.requests.map((one: { number: number }) => one.number);
-    expect(numbers.slice(0, 4)).toEqual([62, 61, 63, 60]);
-    expect(numbers).toHaveLength(63);
-    expect(body.requests[1]).toEqual({
-      number: 61,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "ada", email: "" },
-      createdAt: "2026-12-15T07:00:00.000Z",
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-      url: `${origin}/equipe/boutique/pulls/61`,
-    });
-    // From a fork: its branch is not one of the repository.
-    expect(body.requests[0].source).toBe("ada:panier");
-    expect(body.requests[2]).toMatchObject({
-      state: "merged",
-      mergedAt: "2026-12-15T09:00:00.000Z",
-      closedAt: null,
-      merge: { by: { name: "grace", email: "" }, commit: "c".repeat(40), method: "host" },
-    });
-    expect(body.requests[3]).toMatchObject({
-      state: "closed",
-      closedAt: "2026-12-15T08:00:00.000Z",
-    });
-    expect(asked.map((call) => call.path)).toEqual([
-      "pulls?state=all&page=1&limit=50",
-      "pulls?state=all&page=2&limit=50",
-    ]);
-    expect(asked[0]!.authorization).toBe(`token ${TOKEN}`);
-
-    const missing = await api().get(`/projects/${projectId}/merge-requests/99`).expect(404);
-    expect(missing.body.problem).toBe("not_found");
-    // The host is their reference: the tool keeps none of them.
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("opens and closes a pull request on the host, and says why it refuses one", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const opened = answered(await open("dev", "main", "Les commandes"), 201);
-    expect(opened).toMatchObject({
-      number: 41,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "jeton", email: "" },
-      url: `${origin}/equipe/boutique/pulls/41`,
-    });
-    expect(asked.at(-1)).toMatchObject({
-      method: "POST",
-      path: "pulls",
-      body: { title: "Les commandes", head: "dev", base: "main" },
-    });
-
-    const again = answered(await open("dev", "main"), 409);
-    expect(again.problem).toBe("merge_request_exists");
-    // The number of the pull request, not the ids of the host's words.
-    expect(again.message).toContain("#41");
-    // `staging` before its first promotion: the host opens no pull request into it.
-    expect(answered(await open("dev", "staging"), 409).problem).toBe("target_absent");
-    expect(answered(await open("ailleurs", "main"), 404).problem).toBe("not_found");
-
-    const closed = answered(
-      await api().post(`/projects/${projectId}/merge-requests/41/close`),
-      200,
-    );
-    expect(closed).toMatchObject({ state: "closed" });
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("merges by the host's own fast-forward when it can, else by its merge commit, and never by a push", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev")!;
-    const pushes = executor.merges.length;
-
-    const forwarded = answered(await merge(41), 200);
-    expect(forwarded).toMatchObject({
-      number: 41,
-      state: "merged",
-      merge: { by: grace, commit: dev, method: "fast_forward" },
-    });
-    expect(asked.find((call) => call.path.endsWith("/merge"))?.body).toEqual({
-      Do: "fast-forward-only",
-      head_commit_id: dev,
-      delete_branch_after_merge: false,
-    });
-    expect(remote().branches.get("main")).toBe(dev);
-    expect(head("main")).toBe(dev);
-    // The host sees it merged: a push would have left it open.
-    const read = await api().get(`/projects/${projectId}/merge-requests/41`).expect(200);
-    expect(read.body).toMatchObject({ state: "merged", merge: { commit: dev, method: "host" } });
-
-    // A repository whose settings refuse the style: the host's merge commit.
-    styles = new Set(["merge"]);
-    asked.length = 0;
-    await change("dev", { "b.ts": "b\n" }, "feat: b");
-    answered(await open("dev", "main"), 201);
-    const merged = answered(await merge(42), 200);
-    expect(styled()).toEqual(["fast-forward-only", "merge"]);
-    expect(merged.merge.method).toBe("merge_commit");
-    expect(merged.merge.commit).toBe(remote().branches.get("main"));
-    expect(executor.reaches(merged.merge.commit, head("dev")!)).toBe(true);
-    expect(head("main")).toBe(merged.merge.commit);
-
-    // Two branches that went apart: the merge commit at once.
-    styles = new Set(["merge", "fast-forward-only"]);
-    asked.length = 0;
-    await change("dev", { "c.ts": "c\n" }, "feat: c");
-    answered(await open("dev", "main"), 201);
-    expect(answered(await merge(43), 200).merge.method).toBe("merge_commit");
-    expect(styled()).toEqual(["merge"]);
-    expect(executor.merges.length).toBe(pushes);
-
-    // From a fork: neither compared nor merged.
-    pulls.push({ ...pulls[0]!, number: 50, state: "open", merged: null, head: "x", fork: "ada" });
-    const fork = await api().get(`/projects/${projectId}/merge-requests/50/comparison`).expect(409);
-    expect(fork.body.problem).toBe("fork_request");
-    expect(fork.body.message).toContain("ada:x");
-  });
-
-  it("says the host's refusals as it gives them, and moves nothing", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const main = remote().branches.get("main");
-
-    notReady = "Does not have enough approvals";
-    const refused = answered(await merge(41), 409);
-    expect(refused).toMatchObject({
-      problem: "host_refused",
-      said: "Does not have enough approvals",
-    });
-    expect(remote().branches.get("main")).toBe(main);
-    expect(pulls[0]!.state).toBe("open");
-    notReady = undefined;
-
-    const refusals: [number, string, string, string | undefined][] = [
-      [401, "invalid username, password or token", "remote_auth", undefined],
-      [
-        403,
-        "token does not have at least one of required scope(s)",
-        "host_forbidden",
-        "token does not have at least one of required scope(s)",
-      ],
-      [404, "The target couldn't be found.", "host_forbidden", undefined],
-      [500, "", "remote_failed", undefined],
-    ];
-    for (const [status, message, problem, said] of refusals) {
-      forced = { status, text: JSON.stringify({ message }) };
-      const answer = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-      expect(answer.body.problem).toBe(problem);
-      expect(answer.body.said).toBe(said);
-    }
-    forced = undefined;
-    reachable = false;
-    const far = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(far.body.problem).toBe("remote_unreachable");
-    expect(far.body.message).toContain(name);
+    // Read again, the merge makes a merge commit, pushed.
+    const body = answered(await merge(id, "dev", "main"), 200);
+    expect(body.method).toBe("merge_commit");
+    expect(server.branches.get("main")).toBe(body.commit);
+    expect(head(id, "main")).toBe(body.commit);
   });
 });

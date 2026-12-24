@@ -3,6 +3,7 @@
   "serves": "Serves {{parts}} · port {{port}}",
   "servesNothing": "Serves nothing yet · port {{port}}",
   "copyAddress": "Copy the address of {{name}}",
+  "fromTheToolOnly": "Callable from the tool only",
   "revision": "Admin API v1, revision {{revision}}",
   "documentation": "Documentation",
   "newTab": "(new tab)",
@@ -21,8 +22,16 @@
   "tabs": {
     "overview": "Overview",
     "routes": "Routes",
-    "performance": "Performance",
-    "logs": "Logs"
+    "monitoring": "Monitoring",
+    "settings": "Settings"
+  },
+  "settings": {
+    "title": "Application settings",
+    "groupHint": "The group files the application in the tables and the sidebar. A group exists while an application is in it.",
+    "newGroup": "New group…",
+    "newGroupName": "Name of the new group",
+    "danger": "Danger zone",
+    "dangerHint": "Taking an application out of the tool: its folder is removed from the code first, then the application is deleted once its folder is gone."
   },
   "missing": "Application not found",
   "missingHint": "This project does not have this application, or no longer does.",

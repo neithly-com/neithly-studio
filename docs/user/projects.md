@@ -1,68 +1,74 @@
-# Projects and repositories
+# Projects
 
 A project is one git repository. The tool keeps its own copy of it, with or without a remote.
 
 ## Applications
 
-Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine; a
-**website** is built with Vite. A project holds 12 at most.
+Each folder of `apps/` is an application. A project holds 12 at most.
 
-Add an API from the project page: it goes into your changes, as drafts, and exists once committed.
-Committed on the branch of Dev, it runs there at once, before any merge. Deleted on that branch, it
-stops there, and stays in the project as long as the default branch has it.
+| Kind        | What it runs                                |
+| ----------- | ------------------------------------------- |
+| **API**     | NestJS with the workflow engine, or FastAPI |
+| **Website** | A site built with Vite                      |
 
-The tool also finds the applications that you add to the repository yourself. It reads them on the
-default branch and on the branch of Dev. When it does not recognise a folder, it says why in the
-project settings.
+### Add an application
 
-## With or without a remote
+1. On the project page, add an API, or choose **New application** under the applications in the sidebar.
+2. Choose its model: **NestJS** (workflows, events and tables), or one an [extension](extensions.md) brings, such as **FastAPI** in Python.
+3. Commit it in the editor: it goes into your changes first, and exists once committed.
 
-Without a remote, the code lives only in the tool: [back up its volume](installation.md#back-up),
-or download the code from **Project settings › Repository**.
+> A FastAPI application has its health, its admin API and its logs, and reads the tables of the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.
 
-To link a remote, create an empty repository at your host, and a token that can read and push. Give
-both in the settings. The address is `https`, without credentials: the token is encrypted and never
-shown again. To use merge requests, the token must also be able to read, open and merge them.
+Committed on the branch of Dev, it runs there at once, before any merge. Deleted on that branch, it stops there, and stays in the project as long as the default branch has it.
 
-You can also start a project from an existing repository, made by the tool or written by hand with
-its [conventions](your-code.md#conventions).
+The tool also finds the applications you add to the repository yourself, on the default branch and on the branch of Dev. When it does not recognise a folder, the project settings say why.
 
-## Branches
+### Read the project page
 
-| Branch    | Followed by   | Where its changes come from |
-| --------- | ------------- | --------------------------- |
-| `dev`     | Local and Dev | Your commits                |
-| `staging` | Staging       | A promotion of `dev`        |
-| `main`    | Production    | A promotion of `staging`    |
+The project page shows each application in each environment.
 
-This is the default. Change the branch of an environment in its settings. The branch of a
-**protected** environment is read-only in the editor.
+![The project page: each application in each environment](images/en/projects-overview.webp)
 
-## Merge requests
+| Part                     | What it shows                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| Head of an environment   | Its name (a link to its dashboard), its state, the branch it follows, a lock when protected |
+| An API in an environment | The commit it runs, linked to the host of the remote, and when that commit was made         |
 
-A merge request brings a branch into another. The **Merge requests** page lists them in a table. Filter
-it by state, by target branch, or by words of the title, the branches or the author; the address keeps
-the filters, so you can share them.
+### Change an application
 
-Before you merge, its page shows the commits, the
-files, the checks, and the migrations, which it tries on an empty database. Conflicts can be settled
-there. The page refreshes on its own when a branch changes.
+The gear of the application on the project page opens its **Settings** tab, where you change its name and its group. Its folder and its type are read from the code.
 
-The merge waits while the tool writes the migration of the last commit, and the page says so. When
-that migration could not be written, because the tool needs to know whether a column was renamed for
-example, the page says so and leads to the question, in the editor. The merge is then refused into
-the branch of a protected environment. Into another branch it stays possible, and the question
-follows the code there. A branch made from this one has the question too: answer it there, or merge
-the branch where you answered it.
+### Remove an application
 
-A **promotion** is a merge request from the branch of one environment to that of the next. It
-deploys nothing by itself: your hosting does, as it follows the branch.
+1. In its **Settings** tab, under **Danger zone**, choose **Remove…**. The deletion of its folder goes into the changes of the branch of Dev.
+2. Commit it in the editor, then merge it into the default branch.
+3. Back in the same place, choose **Delete…**: the tool forgets its addresses and its keys.
 
-When the project has a remote at GitHub, GitLab, Gitea or Forgejo, the requests are those of the
-host. Reviews and comments stay there.
+## The projects page
 
-## Updating the code of the tool
+The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. The cards show three environments at most (Local left out, then **+N**).
 
-A project holds its own copy of the workflow engine and of the admin API. When the tool brings a new
-version of them, **Project settings › Repository** offers the update. It comes as a merge request,
-and keeps what you changed.
+![The list of projects](images/en/projects-list.webp)
+
+The **project menu** of the sidebar lists the five projects opened last, and opens each on the environment you last used.
+
+## Tags and groups
+
+In the settings of a project, **General** holds what its card shows: a description, tags and a group.
+
+Add a tag with Enter or a comma, remove one with Backspace in the empty field; tags that other projects use are proposed as you type.
+
+## The settings
+
+Anything that deletes or discards asks first, and says what is lost (red), what to check (amber) and what stays (green).
+
+Two projects never take one name, whatever its case: the field says so, and nothing is saved until
+another is typed.
+
+## Banner and icon
+
+A project page can carry a banner: a band at the top, which is an image or a colour of the palette.
+Set it in **Project settings**, in the **Appearance** card: **Choose an image** (PNG, JPEG, WebP or
+GIF; one over 2 MB is reduced, except an animated one), or pick a colour below it; **Remove the image** takes it away. The icon of a
+project can be an image too (square; one over 256 KB is reduced, except an animated one): it takes the place of the icon of the set on
+the card, the page and the sidebar. SVG files are not taken.

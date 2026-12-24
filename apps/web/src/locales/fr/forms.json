@@ -13,7 +13,6 @@
     "maxSize": "2 Mo au plus",
     "base64": "Des octets en base64",
     "email": "Une adresse e-mail",
-    "author": "Votre nom, pour l'auteur",
     "maxRows": "{{max}} lignes au plus"
   },
   "tags": {
@@ -21,6 +20,13 @@
     "tooMany": "{{max}} tags au plus",
     "empty": "Un tag vide",
     "twice": "Deux tags identiques"
+  },
+  "image": {
+    "type": "Une image PNG, JPEG, WebP ou GIF"
+  },
+  "variables": {
+    "toolName": "L'outil pose lui-même cette variable",
+    "value": "Une valeur est attendue"
   },
   "applications": {
     "tooMany": "{{max}} applications au plus",
@@ -49,7 +55,6 @@
     "pattern": "Une expression régulière",
     "patternUnreadable": "Cette expression régulière ne se lit pas",
     "message": "Écrivez un message de commit",
-    "author": "Votre nom, pour l'auteur du commit",
     "files": "Cochez au moins un fichier"
   },
   "url": {
@@ -88,7 +93,16 @@
     "text": "Un texte à chercher"
   },
   "request": {
-    "title": "Un titre",
+    "title": "Donnez un titre à la demande",
     "sameBranch": "La source et la cible sont deux branches différentes"
+  },
+  "extension": {
+    "repository": "Un dépôt GitHub, sous la forme propriétaire/nom",
+    "folder": "Un dossier du dépôt",
+    "ref": "Un tag ou une branche"
+  },
+  "account": {
+    "password": "8 caractères au moins",
+    "name": "Votre nom, de 1 à 100 caractères"
   }
 }

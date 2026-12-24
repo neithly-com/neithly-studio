@@ -1,5 +1,5 @@
 import "../../styles.css";
-import type { SchemaField, ScopeName, Value, ValueInput } from "@repo/element-index";
+import type { OutlineNode, SchemaField, ScopeName, Value, ValueInput } from "@repo/element-index";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
@@ -11,8 +11,12 @@ import {
   type Question,
   wordStart,
 } from "#src/components/organigram/expression-completion";
-import { ValueEditor } from "#src/components/organigram/part-values";
-import type { LanguageServerStatus } from "#src/lib/language-server";
+import {
+  PartValues,
+  type ValuesContext,
+  ValueEditor,
+} from "#src/components/organigram/part-values";
+import type { LanguageServerStatus } from "#src/lib/editor/language-server";
 
 const fixed = (text: string): Value => ({ kind: "fixed", fixed: text, code: JSON.stringify(text) });
 
@@ -46,6 +50,21 @@ describe("a value of the drawer", () => {
     await screen.rerender(editor(fixed("early"), onCommit));
     await expect.element(field).toHaveValue("early");
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps what is typed after a write when the code is read again with that write", async () => {
+    const onCommit = vi.fn(async () => undefined);
+    const screen = await render(editor(fixed("late"), onCommit));
+    const field = screen.getByRole("textbox");
+    await field.fill("soon");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(field).not.toHaveAttribute("readonly");
+    await userEvent.keyboard("er");
+    await screen.rerender(editor(fixed("soon"), onCommit));
+    await expect.element(field).toHaveValue("sooner");
+    // Read once: what the code says after that, from elsewhere, is shown.
+    await screen.rerender(editor(fixed("early"), onCommit));
+    await expect.element(field).toHaveValue("early");
   });
 
   it("leaves the focus where it is when the code changes after a write it refused", async () => {
@@ -240,12 +259,194 @@ describe("a value of a field whose type its schema says (P15)", () => {
       .element(screen.getByRole("button", { name: "Référence" }))
       .toHaveAttribute("aria-pressed", "true");
     await screen.getByRole("button", { name: "Valeur fixe" }).click();
+    // A number and nothing else: its type is not asked (feedback p. 21).
     await expect
-      .element(screen.getByRole("combobox", { name: "quantity : son type" }))
-      .toHaveValue("number");
+      .element(screen.getByRole("textbox", { name: "quantity", exact: true }))
+      .toBeVisible();
+    expect(screen.getByRole("combobox", { name: "quantity : son type" }).query()).toBeNull();
     await screen.getByRole("textbox", { name: "quantity", exact: true }).fill("3");
     await userEvent.keyboard("{Enter}");
     expect(onCommit).toHaveBeenCalledExactlyOnceWith({ fixed: 3 });
+  });
+
+  it("greys the names of another type and lists them after the others of their group, the name before its type (#516)", async () => {
+    const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
+    const names: ScopeName[] = [
+      { name: "input", origin: "parameter", type: "Input" },
+      { name: "jardinierId", origin: "parameter", type: "string" },
+      {
+        name: "rows",
+        origin: "step",
+        type: 'Awaited<ReturnType<SaisieDesHeuresWorkflow["rows"]>>',
+      },
+      { name: "total", origin: "step", type: "number" },
+      { name: "status", origin: "step", type: '"draft" | "sent" | null' },
+    ];
+    const screen = await render(
+      <ValueEditor
+        label="label"
+        value={undefined}
+        expected={NAME}
+        names={names}
+        inputFields={[]}
+        disabled={false}
+        onCommit={async () => undefined}
+      />,
+    );
+    await screen.getByRole("combobox", { name: "label", exact: true }).click();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("option", { name: /^jardinierId/ })).toBeVisible();
+    const options = page.getByRole("option").elements();
+    // In each group, those of its type first, then the others, greyed but offered.
+    expect(options.map((option) => option.firstElementChild?.textContent)).toEqual([
+      "jardinierId",
+      "input",
+      "status",
+      "rows",
+      "total",
+    ]);
+    const greyed = options.map((option) => option.className.includes("opacity-50"));
+    expect(greyed).toEqual([false, true, false, true, true]);
+    // A long type gives way to the name: the name is whole.
+    const rows = options[3]!;
+    const name = rows.firstElementChild!;
+    expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    expect(rows.lastElementChild!.querySelector("[title]")).toHaveAttribute(
+      "title",
+      names[2]!.type,
+    );
+  });
+
+  // H2: a booking form has a « date et heure » field and a column that holds a Date.
+  it("offers a day or a moment of the input to a Date, written new Date(…), and greys a plain text", async () => {
+    const WHEN: SchemaField = { name: "at", type: "date", code: "z.date()", at };
+    const input: ScopeName & {
+      fieldTypes: Record<string, string>;
+      fieldValueTypes: Record<string, SchemaField>;
+    } = {
+      name: "input",
+      origin: "input",
+      type: "Input",
+      whole: true,
+      fieldTypes: { start: "date and time", note: "text", until: "date" },
+      fieldValueTypes: {
+        start: { name: "start", type: "text", format: "datetime", code: "", at },
+        note: { name: "note", type: "text", code: "", at },
+        until: { name: "until", type: "text", format: "date", optional: true, code: "", at },
+      },
+    };
+    const onCommit = vi.fn(async () => undefined);
+    const screen = await render(
+      <ValueEditor
+        label="at"
+        value={undefined}
+        expected={WHEN}
+        names={[input]}
+        inputFields={["start", "note", "until"]}
+        disabled={false}
+        onCommit={onCommit}
+      />,
+    );
+    await screen.getByRole("button", { name: "Référence" }).click();
+    await screen.getByRole("combobox", { name: "at", exact: true }).click();
+    await page.getByRole("button", { name: "Afficher les champs de input" }).click();
+    await expect.element(page.getByRole("option", { name: /^input\.start/ })).toBeVisible();
+    const greyed = (name: RegExp) =>
+      page.getByRole("option", { name }).element().className.includes("opacity-50");
+    expect(greyed(/^input\.start/)).toBe(false);
+    expect(greyed(/^input\.note/)).toBe(true);
+    await page.getByRole("option", { name: /^input\.start/ }).click();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith({ expression: "new Date(input.start)" });
+    // An optional field left empty stays absent, not an Invalid Date.
+    await screen.getByRole("combobox", { name: "at", exact: true }).click();
+    await page.getByRole("option", { name: /^input\.until/ }).click();
+    expect(onCommit).toHaveBeenLastCalledWith({
+      expression: "input.until === undefined ? undefined : new Date(input.until)",
+    });
+  });
+
+  // H2, the real journey: the name is typed and Enter pressed, not picked in the list.
+  describe("a name typed for a Date column (H2)", () => {
+    const WHEN: SchemaField = { name: "at", type: "date", code: "z.date()", at };
+    const input: ScopeName & {
+      fieldTypes: Record<string, string>;
+      fieldValueTypes: Record<string, SchemaField>;
+    } = {
+      name: "input",
+      origin: "input",
+      type: "Input",
+      whole: true,
+      fieldTypes: { start: "date and time", note: "text" },
+      fieldValueTypes: {
+        start: { name: "start", type: "text", format: "datetime", code: "", at },
+        note: { name: "note", type: "text", code: "", at },
+      },
+    };
+    const open = async (onCommit: (input: ValueInput) => Promise<undefined>) => {
+      const screen = await render(
+        <ValueEditor
+          label="at"
+          value={undefined}
+          expected={WHEN}
+          names={[input]}
+          inputFields={["start", "note"]}
+          disabled={false}
+          onCommit={onCommit}
+        />,
+      );
+      await screen.getByRole("button", { name: "Référence" }).click();
+      return screen;
+    };
+
+    it("is written new Date(…) when it holds a moment, as when it is picked", async () => {
+      const onCommit = vi.fn(async () => undefined);
+      const screen = await open(onCommit);
+      const field = screen.getByRole("combobox", { name: "at", exact: true });
+      await field.fill("input.start");
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() =>
+        expect(onCommit).toHaveBeenCalledExactlyOnceWith({ expression: "new Date(input.start)" }),
+      );
+    });
+
+    it("is refused, and not written, when it holds a plain text or the whole input", async () => {
+      const onCommit = vi.fn(async () => undefined);
+      const screen = await open(onCommit);
+      const field = screen.getByRole("combobox", { name: "at", exact: true });
+      await field.fill("input.note");
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByText(/input\.note.*un texte/)).toBeVisible();
+      await field.fill("input");
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByText(/« input ».*plusieurs champs/)).toBeVisible();
+      expect(onCommit).not.toHaveBeenCalled();
+    });
+  });
+
+  it("asks no type of a text or a number the schema says, but keeps null's list to leave it (#523)", async () => {
+    const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
+    const QUANTITY: SchemaField = { name: "quantity", type: "number", code: "z.int()", at };
+    const write = async () => undefined;
+    for (const [field, value] of [
+      [NAME, "x"],
+      [QUANTITY, 3],
+    ] as const) {
+      const screen = await render(
+        typed(field, { kind: "fixed", fixed: value, code: JSON.stringify(value) }, write),
+      );
+      // Certain, the type is not asked (feedback p. 21): the value alone.
+      await expect
+        .element(screen.getByRole("textbox", { name: field.name, exact: true }))
+        .toBeVisible();
+      expect(screen.getByRole("combobox", { name: `${field.name} : son type` }).query()).toBeNull();
+      await screen.unmount();
+    }
+    // Written null, the list stays, with its own type and null only.
+    const nulled = await render(typed(NAME, { kind: "fixed", fixed: null, code: "null" }, write));
+    const select = nulled.getByRole("combobox", { name: "label : son type" });
+    await expect
+      .poll(() => [...select.element().querySelectorAll("option")].map((option) => option.value))
+      .toEqual(["text", "null"]);
   });
 });
 
@@ -997,6 +1198,25 @@ describe("the field of an expression (V3-valeur)", () => {
     expect(list.top).toBeGreaterThanOrEqual(box.bottom);
   });
 
+  it("opens the list under the line of the caret, not under the whole field (R3)", async () => {
+    const ts = typescript();
+    const screen = await render(
+      completing(expression("input.\nand more\nand still more"), ts.complete),
+    );
+    const field = screen.getByRole("textbox", { name: "Condition" });
+    await field.click();
+    // The caret at the end of the first line.
+    await userEvent.keyboard("{Control>}{Home}{/Control}{End}{Control>} {/Control}");
+    await expect.poll(() => ts.asked.length).toBe(1);
+    ts.answer(["amount", "status"]);
+    await expect.poll(options).toEqual(["amount", "status"]);
+    const box = field.element().getBoundingClientRect();
+    const list = screen.getByRole("listbox").element().getBoundingClientRect();
+    expect(list.top).toBeGreaterThan(box.top);
+    // Over the two lines that follow, as the list of the Code view is.
+    expect(list.top).toBeLessThan(box.top + box.height / 2);
+  });
+
   it("opens the Code view at the value from « Ouvrir dans le code », for an expression the code has", async () => {
     const onShowCode = vi.fn();
     const shown = (value: Value | undefined, disabled = false) => (
@@ -1103,6 +1323,46 @@ describe("the fields of a result in the list of references", () => {
     expect(document.activeElement).toBe(field.element());
   });
 
+  it("lists the names alone at first, and opens the fields of one at its chevron (R2)", async () => {
+    const ts = typescript();
+    const screen = await render(referring(NAMES, ts.complete));
+    const field = screen.getByRole("combobox");
+    await field.click();
+    await expect.poll(() => ts.asked.length).toBe(1);
+    ts.answer(["amount"]);
+    await expect.poll(() => ts.asked.length).toBe(2);
+    ts.answer(["status"]);
+    await expect.poll(options).toEqual(["input", "label", "delivered", "orderPaidEvent"]);
+    expect(options().some((text) => text?.startsWith("input."))).toBe(false);
+    const input = screen.getByRole("option", { name: /^input/ });
+    await input.getByRole("button", { name: "Afficher les champs de input" }).click();
+    await expect.poll(() => options().filter((text) => text?.startsWith("input."))).toHaveLength(2);
+    await input.getByRole("button", { name: "Masquer les champs de input" }).click();
+    await expect.poll(() => options().some((text) => text?.startsWith("input."))).toBe(false);
+    // The list stays open on the field, and nothing was picked.
+    expect(document.activeElement).toBe(field.element());
+  });
+
+  it("offers no fields for a text or a list: their properties are no data (R2)", async () => {
+    const ts = typescript();
+    const names: ScopeName[] = [
+      { name: "id", origin: "parameter", type: "string" },
+      { name: "lines", origin: "parameter", type: "Line[]" },
+      { name: "order", origin: "parameter", type: "Order" },
+    ];
+    const screen = await render(referring(names, ts.complete));
+    const field = screen.getByRole("combobox");
+    await field.click();
+    // Only the object is asked for its fields.
+    await expect.poll(() => ts.asked.length).toBe(1);
+    expect(ts.asked[0]!.question).toEqual(fieldsOf("order"));
+    ts.answer(["customer"]);
+    await field.fill("o");
+    await expect.poll(options).toContain("order.customer");
+    expect(options()).not.toContain("id.length");
+    expect(options()).not.toContain("lines.length");
+  });
+
   it("writes a field picked in the list as a reference", async () => {
     const ts = typescript();
     const onCommit = vi.fn<Write>(async () => undefined);
@@ -1191,5 +1451,48 @@ describe("the fields of a result in the list of references", () => {
     await screen.getByRole("combobox").click();
     await pause(50);
     expect(ts.asked).toHaveLength(0);
+  });
+});
+
+describe("the condition of an If, as a form", () => {
+  const withCompletion = (complete: Complete) => {
+    const node: OutlineNode = {
+      kind: "if",
+      at: { from: 10, to: 40 },
+      condition: "input.amount > 100",
+      test: expression("input.amount > 100"),
+      checks: [],
+    } as unknown as OutlineNode;
+    const context: ValuesContext = {
+      namesAt: () => [{ name: "input", origin: "input", whole: true }],
+      inputFields: ["amount"],
+      eventFields: () => [],
+      tableColumns: () => [],
+      completeAt: () => complete,
+    };
+    return (
+      <PartValues
+        node={node}
+        part={{ at: 10 }}
+        context={context}
+        readOnly={false}
+        disabled={false}
+        onEdit={async () => ({ ok: true }) as never}
+      />
+    );
+  };
+
+  it("proposes what TypeScript knows in each side of a comparison, as in the code (R3)", async () => {
+    const ts = typescript();
+    const screen = await render(withCompletion(ts.complete));
+    // The form first: the left side is an expression, `input.amount`.
+    const left = screen.getByRole("group", { name: "Gauche", exact: true });
+    await left.getByRole("button", { name: "Expression" }).click();
+    const field = left.getByRole("textbox");
+    await field.click();
+    await userEvent.keyboard("{Control>}{End}{/Control}.");
+    await expect.poll(() => ts.asked.length).toBeGreaterThan(0);
+    ts.answer(["amount", "status"]);
+    await expect.poll(options).toEqual(["amount", "status"]);
   });
 });

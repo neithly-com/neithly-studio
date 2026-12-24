@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@repo/env": "workspace:*",
-    "@repo/workflow": "workspace:*",
+    "@repo/extensions": "workspace:*",
     "@t3-oss/env-core": "catalog:",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",

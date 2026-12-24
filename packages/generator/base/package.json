@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "bootstrap": "node scripts/bootstrap.ts",
+    "db:seed": "pnpm --filter @repo/db db:seed",
     "dev": "turbo run dev",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

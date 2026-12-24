@@ -2,22 +2,67 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # dev too: a cache is shared only with the branches made from the one that saved it, so the
+    # runs of dev fill the turbo cache that each new pull request starts from.
+    branches: [main, dev]
   pull_request:
+  # The merge queue of dev (Settings > Rules) tests the merge of a pull request with the ones ahead
+  # of it, on a branch gh-readonly-queue/dev/…, and merges only if this workflow passes there.
+  # It runs `ci`, `web-tests` and `generated-project` only (the jobs that read the merge itself):
+  # e2e, bootstrap, images and check-project already ran on the pull request, and repeating them
+  # for each entry kept the queue waiting on the runners for an hour.
+  merge_group:
+  # The pull request of the changelog: GitHub does not start the CI of one that a workflow opened
+  # (scripts/release-changelog.ts).
+  workflow_dispatch:
 
 concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,
-  # of its own.
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: true
+  # of its own. dev has one group, never cancelled: the run in progress ends, and GitHub keeps only
+  # the newest of those that wait. The merges in between were tested in the queue, and the newest
+  # holds them all (ADR 0064). staging does the same: replaced by each
+  # promotion, its run would never reach the end of the e2e on a busy day.
+  group: >-
+    ci-${{ github.event_name == 'pull_request' && github.ref
+    || github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'
+    || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging' && 'staging'
+    || github.sha }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/staging' }}
 
 permissions:
   contents: read
 
 env:
   TURBO_TELEMETRY_DISABLED: 1
+  # Each run of turbo writes its summary, which names the entries of the cache to keep
+  # (scripts/turbo-cache.ts).
+  TURBO_RUN_SUMMARY: true
 
 jobs:
+  # What the pull request touches (scripts/ci-changes.ts): the jobs it cannot affect are skipped.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.plan.outputs.image }}
+      bootstrap: ${{ steps.plan.outputs.bootstrap }}
+      web: ${{ steps.plan.outputs.web }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+      generator: ${{ steps.plan.outputs.generator }}
+    steps:
+      # The merge of the pull request and its first parent, the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # bash, named, runs with pipefail: a script that crashes fails the job, where the default
+      # shell would keep the status of tee, leave every output empty and skip the jobs.
+      - id: plan
+        shell: bash
+        run: node scripts/ci-changes.ts | tee -a "$GITHUB_OUTPUT"
+
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -25,6 +70,18 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-pnpm
+
+      # The cache of turbo: a task whose inputs did not change since the last run of this pull
+      # request, or of dev, replays its logs and outputs. One cache per job and per part, pruned
+      # to what the job used before it is saved.
+      - &turbo-cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ github.job }}-${{ strategy.job-index }}-
+            turbo-${{ runner.os }}-ci-0-
 
       # As pnpm bootstrap does, with the values of the examples, which agree with each other:
       # the API writes with app_rw, the bot reads with app_ro.
@@ -59,6 +116,41 @@ jobs:
         name: Start the infrastructure
         run: pnpm infra:up
 
+      # The full check of AGENTS.md (pnpm check), as it runs on a machine: the format, then every
+      # task, not --affected: that one goes by package, and would skip the checks of the root and
+      # the tasks that read a file of another folder. The cache replays what did not change. The
+      # tests of the console, the longest by far, run in the parts of the web-tests job.
+      - name: Format
+        run: pnpm format:check
+
+      - name: Full check (lint, typecheck, test and build)
+        run: |
+          pnpm turbo run lint typecheck test build --filter='!@repo/web'
+          pnpm turbo run lint typecheck build --filter=@repo/web
+
+      - &prune
+        name: Prune the turbo cache
+        run: node scripts/turbo-cache.ts
+
+  # The tests of the console (apps/web), about 8 minutes on one machine: each part runs a third.
+  web-tests:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - *env-files
+
+      - *turbo-cache
+
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
@@ -66,19 +158,27 @@ jobs:
           # playwright install then downloads only a browser that changed.
           restore-keys: playwright-${{ runner.os }}-
 
-      # Used by the Browser Mode tests of apps/web.
+      # The Browser Mode of Vitest.
       - name: Install Chromium
-        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/web"
+          cli: apps/web/node_modules/playwright/cli.js
+          browsers: chromium
 
-      # The full check of AGENTS.md, as it runs on a machine: the format, then every task, not
-      # --affected: that one goes by package, and would skip the checks of the root (the markers
-      # of every file) and the tasks that read a file of another folder.
-      - name: Full check (format, lint, typecheck, test and build)
-        run: pnpm check
+      - name: Tests of the console
+        run: pnpm turbo run test --filter=@repo/web -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+      - *prune
 
   # Every page of the console in Chromium, WebKit and Firefox (apps/e2e/README.md): about 32 minutes
   # of tests on one of these machines, so each of several runs its part, in 4 to 7 minutes.
+  # After `ci`: a pull request that does not lint, compile or pass its tests does not take six
+  # runners for this. A red `ci` skips these parts, and `gate` still fails on `ci` itself.
   e2e:
+    needs: [changes, ci]
+    # Not on dev: what reaches dev passed it in its pull request.
+    if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -95,6 +195,8 @@ jobs:
 
       - *infrastructure
 
+      - *turbo-cache
+
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
@@ -102,7 +204,11 @@ jobs:
           restore-keys: playwright-e2e-${{ runner.os }}-
 
       - name: Install Chromium, WebKit and Firefox
-        run: pnpm --filter @repo/e2e exec playwright install --with-deps chromium webkit firefox
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/e2e"
+          cli: apps/e2e/node_modules/@playwright/test/cli.js
+          browsers: chromium webkit firefox
 
       # That of the tests, which the e2e writes in.
       - name: Migrate the database
@@ -111,9 +217,13 @@ jobs:
       - name: End-to-end tests
         run: pnpm turbo run e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
+      - *prune
+
   # The quick start of the README on a fresh clone: pnpm bootstrap writes the .env files with
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:
+    needs: [changes, ci]
+    if: needs.changes.outputs.bootstrap == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -138,31 +248,38 @@ jobs:
       - name: Tests against the infrastructure, with the generated secrets
         run: |
           filters="--filter=@repo/db"
-          # feature:queue
           filters="$filters --filter=@repo/queue"
-          # end feature:queue
-          # feature:workflow
-          filters="$filters --filter=@repo/workflow"
-          # end feature:workflow
           pnpm turbo run test $filters
 
   # The image of the tool (ADR 0021), built from this commit: it starts on an empty volume and
   # serves the app through Caddy.
   images:
+    needs: [changes, ci]
+    if: needs.changes.outputs.image == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-buildx-action@v4
+
+      # The layers that image.yml kept from the last images of main (dev builds none since PR 1496,
+      # and a pull request cannot read the cache of staging): cold when that cache is gone. Read only:
+      # written from here, they would push the caches of turbo out.
       - name: Build the image
-        run: docker build -t nocode .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: neithly-studio
+          cache-from: type=gha
 
       # Without SITE_ADDRESS, Caddy serves plain HTTP on port 80. Healthy once the API answers.
       - name: Start it on an empty volume
         run: |
-          docker run -d --name nocode -p 80:80 -v nocode-data:/data nocode
+          docker run -d --name neithly-studio -p 80:80 -v neithly-studio-data:/data neithly-studio
           for attempt in $(seq 1 60); do
-            status=$(docker inspect --format '{{.State.Health.Status}}' nocode)
+            status=$(docker inspect --format '{{.State.Health.Status}}' neithly-studio)
             if [ "$status" = healthy ]; then break; fi
             sleep 5
           done
@@ -185,4 +302,126 @@ jobs:
 
       - name: Logs of the image
         if: failure()
-        run: docker logs nocode
+        run: docker logs neithly-studio
+
+  # A project that the generator writes, installed and typechecked as its user would. The merge
+  # queue ran only `ci`, which never reads a generated file, so a base that did not compile in a
+  # project (the `rowCount` of PR 954) reached staging. The full check of a generated project
+  # (lint, tests, build) is the job below, too long for the queue.
+  generated-project:
+    needs: changes
+    if: needs.changes.outputs.generator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # Absolute paths: the generator resolves them from its own folder.
+      - name: Generate a project from the boutique fixture
+        run: |
+          pnpm --filter @repo/generator generate \
+            "$GITHUB_WORKSPACE/packages/definition/src/fixtures/boutique" "$RUNNER_TEMP/boutique"
+
+      # The block that the boutique's workflow imports is written by hand, not generated.
+      - name: Add the block of the fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/boutique/apps/api/src/billing/blocks"
+          cp packages/generator/fixtures/send-invoice.ts \
+            "$RUNNER_TEMP/boutique/apps/api/src/billing/blocks/"
+
+      # A project has no lockfile yet, and its devEngines pick the Node of its own.
+      - name: Install the project
+        working-directory: ${{ runner.temp }}/boutique
+        run: pnpm install
+
+      - name: Typecheck the project
+        working-directory: ${{ runner.temp }}/boutique
+        run: pnpm turbo run typecheck
+
+  # The generated projects, whole, as their users run them: the small ones, then the boutique with
+  # its second API, its tests and those of the workflow engine, which run nowhere else (ADR 0056).
+  # check-project starts the containers of the projects itself.
+  check-project:
+    needs: changes
+    # On dev too, unlike e2e: two pull requests that pass apart can break a project together, and a
+    # promotion to staging asks for this job on the commit it promotes.
+    if: needs.changes.outputs.generator == 'true' && github.event_name != 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Generate the projects and check them whole
+        run: pnpm --filter @repo/generator check-project
+
+  # The one check the merge queue and the rules of dev require. The jobs above are independent
+  # checks: requiring only `ci` let a pull request through while web-tests, e2e, bootstrap or
+  # images were still running or had failed. A job skipped by `changes` is fine; a failed or
+  # cancelled one is not.
+  gate:
+    needs: [changes, ci, web-tests, e2e, bootstrap, images, generated-project, check-project]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
+
+  # The status `dev-ci`, which the rules of staging require of a commit (ADR 0064). `gate` cannot
+  # serve: the merge queue already left a green one on the same commit, before the run of dev. Nor
+  # can this job itself: skipped, as in the queue, it would count as passed. So the status is posted
+  # only here, and the job has another name.
+  mark-dev:
+    needs: gate
+    # always(): without it, a job skipped before `gate` (e2e, on dev) skips this one too.
+    if: always() && needs.gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Say that this commit can be promoted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context=dev-ci -f description="The CI of dev is green" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  # Brings staging to this commit, now that it is green (ADR 0064), and leaves the checklist on it.
+  # In this run rather than in a workflow that follows it: GitHub starts one of those only from the
+  # default branch, which is main. If it fails, see docs/dev/releases.md.
+  promote:
+    needs: mark-dev
+    if: ${{ !cancelled() && needs.mark-dev.result == 'success' && github.repository == 'neithly-com/neithly-studio' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To push staging and to comment on the commit.
+      contents: write
+      # To read the jobs of this run, and to start what a push to staging would.
+      actions: write
+    steps:
+      # The whole history: the script asks which branch holds a commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Promote this commit to staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/promote.ts "$GITHUB_SHA" --run "$GITHUB_RUN_ID"

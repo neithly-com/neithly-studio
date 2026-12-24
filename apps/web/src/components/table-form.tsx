@@ -1,11 +1,12 @@
+import { Popover } from "@base-ui/react/popover";
 import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo/element-index";
-import { isSqlName } from "@repo/element-index";
+import { canIgnoreCase, isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
-import { Plus, X } from "lucide-react";
+import { BookText, Ellipsis, Plus } from "lucide-react";
 import {
-  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -18,22 +19,26 @@ import {
   columnChipsOf,
   columnConstrainable,
 } from "#src/components/column-constraints";
-import { ColumnDefaultButton, type SetDefault } from "#src/components/column-default";
+import { ColumnDefaultCell, type SetDefault } from "#src/components/column-default";
+import { type ColumnOption, ColumnOptions } from "#src/components/column-options";
+import { type ColumnTypeChoice, ColumnTypeButton, TYPE_NAMES } from "#src/components/column-type";
 import { Chips } from "#src/components/field-table";
 import { FormError } from "#src/components/form";
-import {
-  type ColumnRow,
-  ColumnRowFields,
-  columnOfRow,
-  emptyColumnRow,
-} from "#src/components/table-columns";
+import { TableDocumentation } from "#src/components/table-documentation";
+import { TableIndexes } from "#src/components/table-indexes";
+import { TableRowChecks } from "#src/components/table-row-checks";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { Tooltip } from "#src/components/ui/tooltip";
+import { ValueChip } from "#src/components/ui/value-chip";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
-import { wordsOf } from "#src/lib/type-words";
+import { useCanWrite } from "#src/lib/rights";
+import { cn } from "#src/lib/utils";
 
 // The form of a table (gardening test of 2026-12-14, J3): its columns, each renamed, made optional
 // or required, or taken off, and one added with the row of « Nouvelle table », written in its file.
@@ -49,23 +54,6 @@ export interface TableFormEdits {
   rename: (column: TableColumn, name: string) => Promise<string | undefined>;
 }
 
-/** The functions of Drizzle by what « Nouvelle table » calls them: the one list of types. */
-const TYPE_NAMES: Record<string, string> = {
-  text: "text",
-  varchar: "text",
-  char: "text",
-  integer: "int",
-  smallint: "int",
-  bigint: "int",
-  serial: "int",
-  numeric: "decimal",
-  doublePrecision: "number",
-  real: "number",
-  boolean: "boolean",
-  uuid: "uuid",
-  date: "date",
-  timestamp: "datetime",
-};
 const typeWord = (type: string) => {
   // Not in the list: « Nouvelle table » does not write them.
   if (type === "time") return i18n.t("fields:table.time");
@@ -130,6 +118,25 @@ export function keyOffset(text: string, name: string, definition: number) {
   return match ? match.index + (match[1]?.length ?? 0) : undefined;
 }
 
+/** Under this width, the card holds neither the column of the constraints nor a row of buttons. */
+const NARROW_PX = 720;
+
+/** Whether the element given the ref is narrower than {@link NARROW_PX}. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (!element) return undefined;
+    const observer = new ResizeObserver(() => {
+      const width = element.offsetWidth;
+      // None while the pane is hidden: what it showed stays.
+      if (width > 0) setNarrow(width < NARROW_PX);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [narrow, ref] as const;
+}
+
 export function TableForm({
   table,
   place,
@@ -150,49 +157,71 @@ export function TableForm({
   oldVersionColumns?: readonly OldVersionColumn[] | undefined;
 }) {
   const { t } = useTranslation(["fields", "common"]);
+  const canWrite = useCanWrite();
   const titleId = useId();
   const rulesId = useId();
+  const [narrow, sizeRef] = useNarrow();
   const [error, setError] = useState<string>();
-  const [adding, setAdding] = useState<ColumnRow>();
-  const [sending, setSending] = useState(false);
-  const added = useRef<HTMLFormElement>(null);
-  const opened = adding !== undefined;
-  useEffect(() => {
-    if (opened) added.current?.querySelector<HTMLInputElement>("[data-column-name]")?.focus();
-  }, [opened]);
-  const disabled = !edits || locked || sending;
+  // Writes under way: a name typed or a column added is queued (G18), so the field of a name and
+  // the button that adds a column stay live while another write is sent. Disabled, a click on
+  // « Add a column » that left a name field (and so started its rename) fell on a button that had just
+  // gone inactive and was lost, as the keys typed into the row it added.
+  const [sending, setSending] = useState(0);
+  const unwritable = !edits || locked;
+  const disabled = unwritable || sending > 0;
 
   /** Writes a change, its refusal said under the columns. */
   const write = async (made: () => Promise<string | undefined>) => {
-    setSending(true);
+    setSending((count) => count + 1);
     setError(undefined);
     try {
       const refused = await made();
       setError(refused);
       return refused;
     } finally {
-      setSending(false);
+      setSending((count) => count - 1);
     }
   };
 
-  const add = async (formEvent: FormEvent) => {
-    formEvent.preventDefault();
-    if (!edits || !adding) return;
-    const refused = await write(() =>
-      edits.edit({ kind: "column-add", table: place, column: columnOfRow(adding, tables) }),
-    );
-    if (refused === undefined) setAdding(undefined);
+  // « Ajouter une colonne » writes a column at once, an optional text under a name no column has:
+  // it is renamed, retyped and constrained in its row, as any other (#533).
+  // The names given to columns still on their way (G18): a click lands before the render that shows
+  // the column of the one before, so the columns alone gave both the same name and the second
+  // was refused. A name leaves the set once the table shows it, or when its addition is refused.
+  const handedOut = useRef(new Set<string>());
+  useEffect(() => {
+    for (const name of handedOut.current) {
+      if (table.columns.some((column) => column.name === name)) handedOut.current.delete(name);
+    }
+  });
+  const addAtOnce = () => {
+    const base = t("column.baseName");
+    const taken = new Set([...table.columns.map((column) => column.name), ...handedOut.current]);
+    let number = 1;
+    while (taken.has(`${base}_${number}`)) number += 1;
+    const name = `${base}_${number}`;
+    handedOut.current.add(name);
+    void write(() =>
+      edits!.edit({
+        kind: "column-add",
+        table: place,
+        column: { name, type: "string", optional: true },
+      }),
+    ).then((refused) => {
+      if (refused !== undefined) handedOut.current.delete(name);
+    });
   };
 
-  const head = "px-3 py-2 font-medium whitespace-nowrap";
+  const head = `py-2 font-medium whitespace-nowrap ${narrow ? "px-2" : "px-3"}`;
   return (
     <section
+      ref={sizeRef}
       aria-labelledby={titleId}
       className="flex flex-col gap-3 rounded-xl border bg-card p-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={titleId} className="font-mono text-sm font-semibold">
-          {table.name ?? table.declaredAs ?? "table"}
+          {table.label ?? table.name ?? table.declaredAs ?? "table"}
         </h2>
         {table.declaredAs && (
           <p className="text-xs text-muted-foreground">
@@ -205,6 +234,17 @@ export function TableForm({
           </p>
         )}
       </div>
+      {((edits && canWrite) || table.label !== undefined || table.doc !== undefined) && (
+        <TableDocumentation
+          subject={table.name ?? table.declaredAs ?? "table"}
+          label={table.label}
+          doc={table.doc}
+          disabled={disabled}
+          onSave={(next) =>
+            write(() => edits!.edit({ kind: "documentation", table: place, ...next }))
+          }
+        />
+      )}
       <div className="overflow-x-auto rounded-lg border">
         <table
           aria-label={
@@ -216,11 +256,11 @@ export function TableForm({
         >
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
-              {/* The names read whole; the constraints, as chips, take the room left. */}
+              {/* The names read whole; the options, as tags, take the room left. */}
               <th
                 scope="col"
                 // Over the card, as its row is: the cells pass under it.
-                className={`${head} sticky left-0 z-1 w-1/4 bg-card bg-linear-to-r from-muted/50 to-muted/50`}
+                className={`${head} sticky left-0 z-1 bg-card bg-linear-to-r from-muted/50 to-muted/50 ${narrow ? "w-32" : "w-40"}`}
               >
                 {t("heads.column")}
               </th>
@@ -228,13 +268,10 @@ export function TableForm({
                 {t("heads.type")}
               </th>
               <th scope="col" className={head}>
-                {t("heads.optional")}
+                {t("heads.options")}
               </th>
               <th scope="col" className={head}>
                 {t("heads.default")}
-              </th>
-              <th scope="col" className={head}>
-                {t("heads.constraints")}
               </th>
               <th scope="col" className="px-1">
                 <span className="sr-only">{t("heads.remove")}</span>
@@ -245,13 +282,34 @@ export function TableForm({
             {table.columns.map((column, index) => (
               <ColumnLine
                 key={keyOf(table.columns, index)}
+                narrow={narrow}
                 column={column}
                 type={typeOf(column, tables)}
                 disabled={disabled}
+                nameLocked={unwritable}
                 onRename={(name) => write(() => edits!.rename(column, name))}
-                onOptional={(optional) =>
-                  write(() =>
-                    edits!.edit({ kind: "column-optional", at: column.at.from, optional }),
+                onToggle={(option, on) =>
+                  void write(() =>
+                    edits!.edit(
+                      option === "optional"
+                        ? { kind: "column-optional", at: column.at.from, optional: on }
+                        : option === "unique"
+                          ? { kind: "column-unique", table: place, column: column.name, unique: on }
+                          : option === "ignoreCase"
+                            ? {
+                                kind: "column-unique",
+                                table: place,
+                                column: column.name,
+                                unique: true,
+                                ignoreCase: on,
+                              }
+                            : {
+                                kind: "column-private",
+                                table: place,
+                                column: column.name,
+                                private: on,
+                              },
+                    ),
                   )
                 }
                 onRemove={() =>
@@ -272,6 +330,27 @@ export function TableForm({
                     return edits!.edit({ kind: "column-remove", at: column.at.from });
                   })
                 }
+                onType={(choice) =>
+                  write(() =>
+                    edits!.edit({
+                      kind: "column-type",
+                      table: place,
+                      column: column.name,
+                      ...choice,
+                    }),
+                  )
+                }
+                tables={tables}
+                onDocument={(next) =>
+                  write(() =>
+                    edits!.edit({
+                      kind: "documentation",
+                      table: place,
+                      column: column.name,
+                      ...next,
+                    }),
+                  )
+                }
                 onDefault={(value) =>
                   edits!.edit({
                     kind: "column-default",
@@ -283,6 +362,7 @@ export function TableForm({
                 // Read by what the form cannot write now: its button stays, its field does not.
                 defaultDisabled={!edits || locked}
                 constraints={
+                  canWrite &&
                   columnConstrainable(column) && (
                     // Its fields say their own refusal, as a drawer's settings do.
                     <ColumnConstraintsButton
@@ -297,14 +377,6 @@ export function TableForm({
                           from,
                         })
                       }
-                      onUnique={(unique) =>
-                        edits!.edit({
-                          kind: "column-unique",
-                          table: place,
-                          column: column.name,
-                          unique,
-                        })
-                      }
                     />
                   )
                 }
@@ -313,6 +385,17 @@ export function TableForm({
           </tbody>
         </table>
       </div>
+      <WritersOnly>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={unwritable}
+          onClick={addAtOnce}
+        >
+          <Plus aria-hidden /> {t("column.add")}
+        </Button>
+      </WritersOnly>
       {table.checks && table.checks.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <h3 id={rulesId} className="text-xs font-medium text-muted-foreground">
@@ -322,51 +405,45 @@ export function TableForm({
             {table.checks.map((check) => (
               <li
                 key={check.at.from}
-                className="rounded-md border bg-muted/40 px-2 py-1 font-mono text-[11px] break-all"
+                className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-2 py-1 font-mono text-[11px] break-all"
               >
-                {check.code}
+                <span>{check.code}</span>
+                {edits && canWrite && (
+                  <RemoveButton
+                    type="button"
+                    label={t("rowCheck.remove", { name: check.name ?? check.code })}
+                    disabled={disabled}
+                    onClick={() =>
+                      void write(() =>
+                        edits.edit({ kind: "check-remove", table: place, at: check.at.from }),
+                      )
+                    }
+                  />
+                )}
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">{t("table.rulesHint")}</p>
+          <WritersOnly>
+            <p className="text-xs text-muted-foreground">{t("table.rulesHint")}</p>
+          </WritersOnly>
         </div>
       )}
-      {adding ? (
-        <form
-          ref={added}
-          noValidate
-          aria-label={t("column.newOne")}
-          onSubmit={(formEvent) => void add(formEvent)}
-          className="flex flex-col gap-2 rounded-lg border p-3"
-        >
-          <ColumnRowFields
-            row={adding}
-            said={adding.name.trim() || t("column.new")}
-            place={table.columns.length + 1}
-            tables={tables}
-            onChange={(change) => setAdding({ ...adding, ...change })}
-            onRemove={() => setAdding(undefined)}
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(undefined)}>
-              {t("common:actions.cancel")}
-            </Button>
-            <Button type="submit" size="sm" disabled={disabled}>
-              {t("column.addThis")}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
+      <WritersOnly>
+        <TableRowChecks
+          columns={table.columns}
           disabled={disabled}
-          onClick={() => setAdding(emptyColumnRow(1))}
-        >
-          <Plus aria-hidden /> {t("column.add")}
-        </Button>
-      )}
+          onAdd={(check) => write(() => edits!.edit({ kind: "check-add", table: place, ...check }))}
+        />
+      </WritersOnly>
+      <TableIndexes
+        indexes={table.indexes ?? []}
+        columns={table.columns}
+        disabled={disabled}
+        onAdd={(index) => write(() => edits!.edit({ kind: "index-add", table: place, index }))}
+        onRemove={(index) =>
+          write(() => edits!.edit({ kind: "index-remove", table: place, at: index.at.from }))
+        }
+      />
       <FormError message={error} />
     </section>
   );
@@ -374,22 +451,35 @@ export function TableForm({
 
 /** A column of the table: its name written when the field is left or on Entrée, Échap undoing it. */
 function ColumnLine({
+  narrow,
   column,
   type,
   disabled,
+  nameLocked,
   onRename,
-  onOptional,
+  onToggle,
   onRemove,
+  onType,
+  tables,
+  onDocument,
   onDefault,
   defaultDisabled,
   constraints,
 }: {
+  narrow: boolean;
   column: TableColumn;
   type: string;
   disabled: boolean;
+  /** Its name field is not written now: its own gesture is queued, so a write under way keeps it live. */
+  nameLocked: boolean;
   onRename: (name: string) => Promise<string | undefined>;
-  onOptional: (optional: boolean) => Promise<string | undefined>;
+  onToggle: (option: ColumnOption["key"], on: boolean) => void;
   onRemove: () => Promise<string | undefined>;
+  onType: (choice: ColumnTypeChoice) => Promise<string | undefined>;
+  /** The tables a relation can point at. */
+  tables: readonly TableReference[];
+  /** Writes its display name and its documentation. */
+  onDocument: (next: { label?: string; doc?: string }) => Promise<string | undefined>;
   onDefault: SetDefault;
   /** Its default is not written now. Not while another change is sent: its field says its own. */
   defaultDisabled: boolean;
@@ -397,6 +487,7 @@ function ColumnLine({
   constraints: ReactNode;
 }) {
   const { t } = useTranslation("fields");
+  const canWrite = useCanWrite();
   const [name, setName] = useState(column.name);
   const [wasName, setWasName] = useState(column.name);
   if (column.name !== wasName) {
@@ -425,67 +516,168 @@ function ColumnLine({
       setName(column.name);
     }
   };
+  const pad = narrow ? "px-2" : "px-3";
   const fill = defaultOf(column);
+  const options: ColumnOption[] = [
+    { key: "optional", label: t("options.optional"), on: !column.notNull },
+    // What makes a list unique is its elements, which the column cannot say.
+    ...(column.array
+      ? []
+      : [{ key: "unique" as const, label: t("options.unique"), on: column.unique === true }]),
+    // Only a text can ignore letter case, and only once it is unique.
+    ...(canIgnoreCase(column)
+      ? [
+          {
+            key: "ignoreCase" as const,
+            label: t("options.ignoreCase"),
+            on: column.unique === true && column.ignoreCase === true,
+            unavailable: column.unique === true ? undefined : t("options.onlyWithUnique"),
+          },
+        ]
+      : []),
+    {
+      key: "private",
+      label: t("options.private"),
+      on: column.private === true,
+      title: t("options.privateHint"),
+    },
+  ];
+  const [documenting, setDocumenting] = useState(false);
+  // What it says of itself: a reader has nothing to open when it says nothing.
+  const documentationButton = (canWrite ||
+    column.label !== undefined ||
+    column.doc !== undefined) && (
+    <IconButton
+      type="button"
+      label={t("tableDoc.open", { name: column.name })}
+      aria-expanded={documenting}
+      onClick={() => setDocumenting(!documenting)}
+    >
+      <BookText aria-hidden />
+    </IconButton>
+  );
+  const removeButton = canWrite && !key && (
+    <RemoveButton
+      type="button"
+      label={t("column.remove", { name: column.name })}
+      disabled={disabled}
+      onClick={() => void onRemove()}
+    />
+  );
   return (
-    <tr className="border-t">
-      {/* In sight while the rest scrolls: whose constraints these are. */}
-      <th scope="row" className="sticky left-0 z-1 bg-card px-2 py-1 text-left font-normal">
-        <Input
-          variant="inline"
-          value={name}
-          className="w-full min-w-32 font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t("column.name", { name: column.name })}
-          disabled={disabled || key}
-          title={key ? keyNote : undefined}
-          onChange={(changed) => setName(changed.target.value)}
-          onBlur={() => void rename()}
-          onKeyDown={onKeyDown}
-        />
-      </th>
-      <td className="px-3 py-1 whitespace-nowrap">
-        {type}
-        {column.values && (
-          <span className="block text-xs text-muted-foreground">{column.values.join(", ")}</span>
-        )}
-      </td>
-      <td className="px-3 py-1">
-        <Checkbox
-          aria-label={t("column.optional", { name: column.name })}
-          title={key ? keyNote : undefined}
-          checked={!column.notNull && !key}
-          disabled={disabled || key}
-          onChange={(changed) => void onOptional(changed.target.checked)}
-        />
-      </td>
-      <td className="px-3 py-1 text-xs text-muted-foreground">
-        <div className="flex items-center justify-between gap-1">
-          <span className={fill?.code ? "font-mono" : undefined}>{fill?.said}</span>
-          <ColumnDefaultButton column={column} disabled={defaultDisabled} onDefault={onDefault} />
-        </div>
-      </td>
-      <td className="px-3 py-1">
-        <div className="flex min-w-48 items-center gap-1">
-          {/* The chips take the cell, the button at its end: no chip under another. */}
-          <div className="min-w-0 flex-1">
-            <Chips chips={columnChipsOf(column)} />
+    <>
+      <tr className="border-t">
+        {/* In sight while the rest scrolls: whose constraints these are. */}
+        <th scope="row" className="sticky left-0 z-1 bg-card px-2 py-1 text-left font-normal">
+          <Input
+            variant="inline"
+            value={name}
+            className={cn("w-full font-mono", narrow ? "min-w-24" : "min-w-32")}
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={t("column.name", { name: column.name })}
+            disabled={nameLocked || key}
+            title={key ? keyNote : undefined}
+            onChange={(changed) => setName(changed.target.value)}
+            onBlur={() => void rename()}
+            onKeyDown={onKeyDown}
+          />
+          {column.label !== undefined && (
+            <span className="block px-2 text-xs text-muted-foreground">{column.label}</span>
+          )}
+        </th>
+        <td className={cn("py-1 whitespace-nowrap", pad)}>
+          <div className="flex items-center justify-between gap-1">
+            <span>
+              {type}
+              {column.values && (
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {column.values.map((value) => (
+                    <ValueChip key={value}>{value}</ValueChip>
+                  ))}
+                </span>
+              )}
+            </span>
+            {/* The key, and a list of values of Postgres, stay the code's. */}
+            {canWrite && !key && !column.array && (
+              <ColumnTypeButton
+                column={column}
+                tables={tables}
+                disabled={defaultDisabled}
+                onType={onType}
+              />
+            )}
           </div>
-          {constraints}
-        </div>
-      </td>
-      <td className="px-1 py-1">
-        {!key && (
-          <IconButton
-            type="button"
-            label={t("column.remove", { name: column.name })}
-            disabled={disabled}
-            onClick={() => void onRemove()}
-          >
-            <X aria-hidden />
-          </IconButton>
-        )}
-      </td>
-    </tr>
+        </td>
+        <td className={cn("py-1", pad, !narrow && "min-w-40")}>
+          {key ? (
+            <Tooltip content={keyNote}>
+              <span className="inline-flex h-6 items-center rounded-md border bg-muted px-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                {t("options.primaryKey")}
+              </span>
+            </Tooltip>
+          ) : (
+            <ColumnOptions
+              name={column.name}
+              options={options}
+              disabled={disabled}
+              onToggle={onToggle}
+            >
+              <Chips chips={columnChipsOf(column)} />
+            </ColumnOptions>
+          )}
+        </td>
+        <td className={cn("py-1 text-xs text-muted-foreground", pad, !narrow && "min-w-24")}>
+          <ColumnDefaultCell
+            column={column}
+            said={fill?.said}
+            mono={fill?.code === true}
+            disabled={defaultDisabled}
+            onDefault={onDefault}
+          />
+        </td>
+        <td className="px-1 py-1">
+          {narrow && (constraints || documentationButton || removeButton) ? (
+            // A narrow card holds no row of buttons: they are one menu, which keeps their names.
+            <PopoverRoot>
+              <Popover.Trigger
+                render={
+                  <IconButton label={t("table.actions", { name: column.name })}>
+                    <Ellipsis aria-hidden />
+                  </IconButton>
+                }
+              />
+              <PopoverPopup
+                label={t("table.actions", { name: column.name })}
+                className="flex items-center gap-1 p-1"
+              >
+                {constraints}
+                {documentationButton}
+                {removeButton}
+              </PopoverPopup>
+            </PopoverRoot>
+          ) : (
+            <div className="flex items-center">
+              {constraints}
+              {documentationButton}
+              {removeButton}
+            </div>
+          )}
+        </td>
+      </tr>
+      {documenting && (
+        <tr>
+          <td colSpan={5} className="px-3 pb-2">
+            <TableDocumentation
+              subject={column.name}
+              label={column.label}
+              doc={column.doc}
+              disabled={disabled}
+              onSave={onDocument}
+            />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

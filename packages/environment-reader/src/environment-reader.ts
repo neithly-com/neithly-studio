@@ -1,10 +1,13 @@
 import {
   type AdminApp,
+  adminCallsSchema,
   adminEngineSchema,
   type ApplicationType,
   type EnvironmentHealth,
   type EnvironmentPlan,
   type EnvironmentProblem,
+  servesAdmin,
+  servesFeature,
 } from "@repo/schemas";
 
 import { type AdminReader, type AdminTarget, META_TTL_MS } from "./admin-reader";
@@ -124,7 +127,7 @@ export class EnvironmentReader {
 
   /** The APIs of the environment, the last one that read its runs first, those that failed lately last. */
   private candidates(environmentId: string, deployed: Deployed[]) {
-    const apis = deployed.filter((item) => item.type === "api");
+    const apis = deployed.filter((item) => servesAdmin(item));
     const reader = this.readers.get(environmentId);
     const now = Date.now();
     const failed = (item: Deployed) =>
@@ -224,7 +227,7 @@ export class EnvironmentReader {
     const deployed = (await this.deployed(params)).find(
       (item) => item.applicationId === applicationId,
     );
-    if (deployed?.type !== "api") {
+    if (!(deployed && servesAdmin(deployed))) {
       throw new RelayRefusal(404, "No API of this id is deployed in this environment");
     }
     if (test && !this.testable(deployed)) {
@@ -288,9 +291,11 @@ export class EnvironmentReader {
     reading: ApplicationReading;
     target?: AdminTarget;
     revision?: number;
+    /** Whether it serves the runs of the environment (ADR 0032): an API of another kind may not. */
+    runs?: boolean;
   }> {
     const base = { applicationId: item.applicationId, self: null, revision: null, http: null };
-    if (item.type === "web") {
+    if (!servesAdmin(item)) {
       try {
         const { status } = await this.admin.probe(item.url);
         return {
@@ -309,12 +314,17 @@ export class EnvironmentReader {
     }
     try {
       const target = await item.target();
+      // Asked together with the meta, not after it: a read that takes longer lets the pages that
+      // ask at the same time miss what it shares with them (the engine, the workflows).
+      // It never rejects (a failure there is no news), so no unhandled rejection if meta fails.
+      const dependencies = this.admin.dependenciesDown(target);
       const meta = await this.admin.meta(target);
       const self = meta.app?.id ?? null;
       const answered = {
         ...base,
         self,
         revision: meta.revision,
+        features: meta.features,
         ...(typeof meta.commit === "string" ? { commit: meta.commit } : {}),
       };
       if (self !== null && self !== item.slug) {
@@ -324,9 +334,25 @@ export class EnvironmentReader {
           reading: { ...answered, state: "mismatch", message: error.message, claims: null },
         };
       }
+      // An app whose database or queue is down still answers its admin API from what it holds:
+      // its /health says it is sick (H15, test of 2026-12-23: « Responding » over a 503).
+      const down = await dependencies;
+      if (down.length > 0) {
+        return {
+          item,
+          target,
+          revision: meta.revision,
+          reading: {
+            ...answered,
+            state: "failed",
+            message: `${down.join(" and ")} ${down.length === 1 ? "is" : "are"} down: the application answers 503 on /health`,
+            claims: await keptClaims(item),
+          },
+        };
+      }
       // Revision 12: how many processes of this app run, as wf.instances says.
       let instances: number | undefined;
-      if (meta.features.includes("instances")) {
+      if (servesFeature(meta, "instances")) {
         try {
           const listed = await this.admin.instances(target);
           instances = listed.instances.filter(
@@ -339,7 +365,7 @@ export class EnvironmentReader {
         }
       }
       let claims: ApplicationReading["claims"] | undefined;
-      if (meta.features.includes("app")) {
+      if (servesFeature(meta, "app")) {
         try {
           const { app, at } = await this.admin.app(target);
           claims = claimsOf(app);
@@ -354,6 +380,7 @@ export class EnvironmentReader {
         item,
         target,
         revision: meta.revision,
+        runs: servesFeature(meta, "runs"),
         reading: {
           ...answered,
           ...(instances === undefined ? {} : { instances }),
@@ -391,20 +418,23 @@ export class EnvironmentReader {
   }
 
   /**
-   * The runs of the environment, read by the API of the highest revision that answers as itself,
-   * the last reader first among equals; the next one if it fails.
+   * The runs of the environment, read by the API of the highest revision that answers as itself
+   * and serves them, the last reader first among equals; the next one if it fails.
    */
   private async runs(
     environmentId: string,
     deployed: Deployed[],
     readings: Awaited<ReturnType<EnvironmentReader["reading"]>>[],
   ): Promise<RunsReading> {
-    if (!deployed.some((item) => item.type === "api")) {
+    if (!deployed.some((item) => servesAdmin(item))) {
       return { state: "none" };
     }
     const reader = this.readers.get(environmentId);
     const candidates = readings
-      .filter((reading) => reading.target !== undefined && reading.reading.state === "up")
+      .filter(
+        (reading) =>
+          reading.target !== undefined && reading.reading.state === "up" && reading.runs === true,
+      )
       .toSorted(
         (a, b) =>
           (b.revision ?? 0) - (a.revision ?? 0) ||
@@ -414,19 +444,32 @@ export class EnvironmentReader {
     for (const candidate of candidates) {
       const target = candidate.target!;
       try {
-        const [read, engine] = await Promise.all([
+        const [read, engine, calls] = await Promise.all([
           this.admin.workflows(target),
           this.admin
             .meta(target)
             .then((meta) =>
-              meta.features.includes("engine")
+              servesFeature(meta, "engine")
                 ? this.admin.get(target, "engine", adminEngineSchema)
                 : null,
             ),
+          this.admin
+            .meta(target)
+            .then((meta) =>
+              servesFeature(meta, "calls")
+                ? this.admin.get(target, "calls", adminCallsSchema)
+                : null,
+            )
+            .catch((error: unknown) => {
+              // The runs do not wait for the calls: without them, the counts are those of the runs,
+              // as before revision 25.
+              if (error instanceof EnvironmentError) return null;
+              throw error;
+            }),
         ]);
         this.readers.set(environmentId, candidate.item.deploymentId);
         this.failedAt.delete(candidate.item.deploymentId);
-        return { state: "up", applicationId: candidate.item.applicationId, ...read, engine };
+        return { state: "up", applicationId: candidate.item.applicationId, ...read, engine, calls };
       } catch (error) {
         if (!(error instanceof EnvironmentError)) {
           throw error;
@@ -451,7 +494,7 @@ export class EnvironmentReader {
    * last answer, else none, with the problem of the read.
    */
   async plan(params: EnvironmentParams): Promise<EnvironmentPlan> {
-    const deployed = (await this.deployed(params)).filter((item) => item.type === "api");
+    const deployed = (await this.deployed(params)).filter((item) => servesAdmin(item));
     const applications = await Promise.all(
       deployed.map(async (item): Promise<EnvironmentPlan["applications"][number]> => {
         /** What was kept of the app, read now that it does not give its own. */
@@ -467,14 +510,17 @@ export class EnvironmentReader {
         };
         try {
           const target = await item.target();
-          const meta = await this.admin.meta(target);
+          // Dev is deployed by the tool, and the console asks again right then: what was kept
+          // a minute ago is the code of before.
+          const fresh = target.dev === true;
+          const meta = await this.admin.meta(target, { fresh });
           if (meta.app && meta.app.id !== item.slug) {
             return await kept("mismatch");
           }
-          if (!meta.features.includes("app")) {
+          if (!servesFeature(meta, "app")) {
             return await kept("outdated");
           }
-          const { app, at } = await this.admin.app(target);
+          const { app, at } = await this.admin.app(target, { fresh });
           await this.keep(item, app, at);
           return {
             applicationId: item.applicationId,

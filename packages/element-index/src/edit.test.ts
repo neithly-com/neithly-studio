@@ -272,7 +272,7 @@ describe("the step that undoes another", () => {
         place: { after: at(SHIP_ORDER, "label"), undo: true },
         part: { kind: "sleep", key: "settle", duration: "5s" },
       }),
-    ).toBe("Nothing is added after a step that undoes another: add the part in the Code view.");
+    ).toBe("Nothing is added after a step that undoes another: add the node in the Code view.");
     expect(
       refused(SHIP_ORDER, {
         kind: "attempts",
@@ -342,6 +342,16 @@ describe("the settings of the other parts", () => {
       );
     }
   });
+
+  it("leaves a failure thrown with an exception of Nest to the code, whose status is its name", () => {
+    const nest = SHIP_ORDER.replace(
+      'throw new WorkflowError(504, "Never delivered");',
+      'throw new ConflictException("Never delivered");',
+    );
+    expect(refused(nest, { kind: "failure", at: at(nest, "fail"), message: "Gone" })).toBe(
+      "This failure is not written as it is: change it in the Code view.",
+    );
+  });
 });
 
 describe("removing a part", () => {
@@ -402,7 +412,7 @@ describe("removing a part", () => {
     const check = condition?.kind === "if" ? condition.checks[0] : undefined;
     expect(check).toMatchObject({ kind: "step", key: "notify" });
     expect(refused(text, { kind: "remove", at: check!.at.from })).toBe(
-      "This part is inside another expression (a condition, a return): change it in the code.",
+      "This node is inside another expression (a condition, a return): change it in the code.",
     );
     const code = SHIP_ORDER.replace(
       "    const delivered",
@@ -519,7 +529,9 @@ describe("removing a part", () => {
 describe("renaming a part", () => {
   it("renames a step written as a method: the method, and the calls to it", () => {
     const text = edited(SHIP_ORDER, { kind: "rename", at: at(SHIP_ORDER, "label"), name: "print" });
-    expect(text).toContain("const label = await this.print(input.order_id);");
+    // What the step gives is kept under its name: the variable follows, and what reads it.
+    expect(text).toContain("const print = await this.print(input.order_id);");
+    expect(text).toContain("await this.notify(print);");
     expect(text).toContain('@Step({ attempts: 3, undo: "cancelLabel" })\n  async print(orderId');
     expect(text).not.toContain("this.label(");
     const keys: string[] = [];
@@ -527,6 +539,107 @@ describe("renaming a part", () => {
       if ("fullKey" in node) keys.push(node.fullKey);
     });
     expect(keys).toContain("shipping.print");
+  });
+
+  describe("the variable that keeps what the step gives", () => {
+    const WORKFLOW = `import { Step, step, waitFor } from "@repo/workflow";
+
+@Workflow({ slug: "promote", trigger: { type: "manual" } })
+export class PromoteWorkflow {
+  async run(input: Input) {
+    const waiting = await this.waiting(input.id);
+    const mine = await this.other(input.id);
+    for (const person of waiting) {
+      if (person.places > 0) {
+        await this.notify({ waiting, person, count: waiting.length });
+      }
+    }
+    const report = await step("report", () => waiting.length);
+    const delivered = await waitFor(deliveredEvent, { key: "delivered" });
+    return { waiting, mine, report, delivered };
+  }
+
+  @Step()
+  async waiting(id: string) {
+    return [id];
+  }
+
+  @Step()
+  async other(id: string) {
+    return id;
+  }
+
+  @Step()
+  async notify(waiting: unknown) {
+    return { waiting };
+  }
+}
+`;
+    const rename = (key: string, name: string) =>
+      edited(WORKFLOW, { kind: "rename", at: at(WORKFLOW, key), name });
+
+    it("follows a renamed step in the loop, the conditions, the values and the return", () => {
+      const text = rename("waiting", "queue");
+      expect(text).toContain("const queue = await this.queue(input.id);");
+      expect(text).toContain("for (const person of queue) {");
+      expect(text).toContain("{ waiting: queue, person, count: queue.length }");
+      expect(text).toContain("return { waiting: queue, mine, report, delivered };");
+      // The parameter of another method is its own name, not the step's.
+      expect(text).toContain("async notify(waiting: unknown) {\n    return { waiting };");
+    });
+
+    it("follows in the type of a step that is passed what the step gave", () => {
+      const typed = WORKFLOW.replace(
+        "async notify(waiting: unknown) {",
+        'async notify(waiting: StepOutput<PromoteWorkflow, "waiting">) {',
+      );
+      const text = edited(typed, { kind: "rename", at: at(typed, "waiting"), name: "queue" });
+      expect(text).toContain('async notify(waiting: StepOutput<PromoteWorkflow, "queue">) {');
+    });
+
+    it("follows in the type written as the return type of the method", () => {
+      const typed = WORKFLOW.replace(
+        "async notify(waiting: unknown) {",
+        'async notify(waiting: Awaited<ReturnType<PromoteWorkflow["waiting"]>>[number]) {',
+      );
+      const text = edited(typed, { kind: "rename", at: at(typed, "waiting"), name: "queue" });
+      expect(text).toContain('Awaited<ReturnType<PromoteWorkflow["queue"]>>[number]');
+    });
+
+    it("keeps a variable the person named otherwise", () => {
+      const text = rename("other", "another");
+      expect(text).toContain("const mine = await this.another(input.id);");
+    });
+
+    it("follows the key of a step written in place and of a wait", () => {
+      let text = rename("report", "summary");
+      expect(text).toContain('const summary = await step("summary", () => waiting.length);');
+      expect(text).toContain("return { waiting, mine, report: summary, delivered };");
+      text = rename("delivered", "arrived");
+      expect(text).toContain('const arrived = await waitFor(deliveredEvent, { key: "arrived" });');
+      expect(text).toContain("delivered: arrived }");
+    });
+
+    it("leaves the variable when the new key is not an identifier", () => {
+      const text = rename("report", "daily report");
+      expect(text).toContain('const report = await step("daily report"');
+      expect(text).toContain("return { waiting, mine, report, delivered };");
+    });
+
+    it("refuses a name another variable of the block has", () => {
+      expect(
+        refused(WORKFLOW, { kind: "rename", at: at(WORKFLOW, "waiting"), name: "person" }),
+      ).toBe("run already has a variable person.");
+    });
+
+    it("keeps a variable another one of the same name hides", () => {
+      const hidden = WORKFLOW.replace(
+        "for (const person of waiting)",
+        "for (const waiting of []) ",
+      );
+      const text = edited(hidden, { kind: "rename", at: at(hidden, "waiting"), name: "queue" });
+      expect(text).toContain("const waiting = await this.queue(input.id);");
+    });
   });
 
   it("renames only the undo of a @Step, not an undo property of the data a step gives", () => {
@@ -614,13 +727,13 @@ describe("renaming a part", () => {
       '        await sleep("1h", { key: "cool_down" });\n        await sleep("2h", { key: "rest" });\n',
     );
     expect(refused(text, { kind: "rename", at: at(text, "cool_down"), name: "rest" })).toBe(
-      "Another part of this block is already called rest.",
+      "Another node of this block is already called rest.",
     );
     expect(refused(text, { kind: "rename", at: at(text, "rest"), name: "cool_down" })).toBe(
-      "Another part of this block is already called cool_down.",
+      "Another node of this block is already called cool_down.",
     );
     expect(refused(text, { kind: "rename", at: at(text, "notify"), name: "rest" })).toBe(
-      "Another part of this block is already called rest.",
+      "Another node of this block is already called rest.",
     );
     // Elsewhere, the name is free: a key is numbered in its own block only.
     expect(edited(text, { kind: "rename", at: at(text, "delivered"), name: "rest" })).toContain(
@@ -630,7 +743,7 @@ describe("renaming a part", () => {
 
   it("refuses a key with a dot or a number at its end, which would take another part's full key", () => {
     const reason =
-      "A key has no dot and does not end with a number (#2): the engine adds them itself.";
+      "A key cannot hold a dot or end with a number such as #2: the engine uses them in its own keys. Write the words apart with _ or -.";
     const text = SHIP_ORDER.replace(
       '        await sleep("1h", { key: "cool_down" });\n',
       '        await sleep("1h", { key: "cool_down" });\n        await sleep("2h", { key: "cool_down" });\n',
@@ -687,6 +800,37 @@ describe("adding a part", () => {
     );
   });
 
+  it("adds a node of a module, its input each field empty, what it gives kept under its name", () => {
+    const text = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { first: "run" },
+      part: {
+        kind: "step",
+        name: "hashPassword",
+        does: "node",
+        extension: "neithly-com--basic-auth",
+        node: "hash-password",
+        fields: [
+          { name: "password", type: "text" },
+          { name: "cost", type: "number" },
+          { name: "check", type: "code" },
+        ],
+      },
+    });
+    expect(text).toContain('import { runExtensionNode } from "#src/extensions";\n');
+    expect(text).toContain(
+      "  async run(input: Input) {\n    const hashPassword = await this.hashPassword();\n",
+    );
+    expect(text).toContain(
+      '  @Step()\n  async hashPassword() {\n    return runExtensionNode("neithly-com--basic-auth", "hash-password", { password: "", cost: 0 });\n  }\n',
+    );
+    const keys: string[] = [];
+    walkOutline(workflowOf(text).outline, (node) => {
+      if ("fullKey" in node) keys.push(node.fullKey);
+    });
+    expect(keys).toContain("hashPassword");
+  });
+
   it("adds a wait, an emission and a failure, with what they import", () => {
     let text = edited(SHIP_ORDER, {
       kind: "insert",
@@ -712,6 +856,14 @@ describe("adding a part", () => {
     expect(text).toContain(
       '      throw new WorkflowError(504, "Never delivered");\n    } else {\n      throw new WorkflowError(409, "Too late");\n    }\n',
     );
+    // A bare return: its form gives what it returns.
+    expect(
+      edited(SHIP_ORDER, {
+        kind: "insert",
+        place: { first: at(SHIP_ORDER, "if"), branch: "else" },
+        part: { kind: "return" },
+      }),
+    ).toContain("} else {\n      return {};\n    }\n");
     text = edited(text, {
       kind: "insert",
       place: { first: at(text, "if") },
@@ -760,6 +912,31 @@ describe("adding a part", () => {
     expect(result).toContain(
       '      await this.notify(2);\n    } catch {\n      await sleep("5s", { key: "settle" });\n    } finally {\n',
     );
+  });
+
+  it("adds a launch of another workflow by its slug, reads it back and takes it off", () => {
+    const added = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "launch", workflow: "send-invoice" },
+    });
+    expect(added).toContain('    await launch("send-invoice", {});\n  }\n');
+    expect(added).toMatch(/import \{[^}]*\blaunch\b[^}]*\} from "@repo\/workflow";/);
+    const launched = workflowOf(added).outline.find((node) => node.kind === "launch");
+    expect(launched).toMatchObject({ kind: "launch", workflow: "send-invoice" });
+    expect(workflowOf(added).launches).toEqual(["send-invoice"]);
+
+    const removed = edited(added, { kind: "remove", at: launched!.at.from });
+    expect(removed).not.toContain("launch(");
+  });
+
+  it("refuses a launch with no workflow to name", () => {
+    const result = editWorkflow(PATH, SHIP_ORDER, {
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "launch", workflow: " " },
+    });
+    expect(result).toEqual({ refused: "“ ” is not the slug of a workflow." });
   });
 
   it("adds a part first in a loop that repeats while a condition holds, and removes the loop (J36)", () => {
@@ -836,6 +1013,356 @@ describe("adding a part", () => {
     }
   });
 
+  it("adds a while loop that the plan shows as a loop with its condition, empty", () => {
+    const part = { kind: "while", condition: "false" } as const;
+    const first = edited(SHIP_ORDER, { kind: "insert", place: { first: "run" }, part });
+    expect(first).toContain("    while (false) {\n    }\n");
+    expect(workflowOf(first).outline[0]).toMatchObject({
+      kind: "for",
+      over: "",
+      while: "false",
+      test: { kind: "fixed", code: "false" },
+    });
+    const after = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { after: at(SHIP_ORDER, "report") },
+      part,
+    });
+    expect(workflowOf(after).outline.at(-1)).toMatchObject({ kind: "for", while: "false" });
+  });
+
+  it("changes the condition of a while loop, and puts a step in it", () => {
+    const text = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { first: "run" },
+      part: { kind: "while", condition: "false" },
+    });
+    const loop = workflowOf(text).outline[0];
+    const written = edited(text, {
+      kind: "condition",
+      at: loop?.at.from ?? -1,
+      value: { expression: "input.attempts < 3" },
+    });
+    expect(written).toContain("while (input.attempts < 3) {");
+    expect(workflowOf(written).outline[0]).toMatchObject({
+      kind: "for",
+      while: "input.attempts < 3",
+    });
+    const filled = edited(written, {
+      kind: "insert",
+      place: { first: workflowOf(written).outline[0]?.at.from ?? -1 },
+      part: { kind: "sleep", key: "again", duration: "1m" },
+    });
+    expect(filled).toContain(
+      'while (input.attempts < 3) {\n      await sleep("1m", { key: "again" });',
+    );
+  });
+
+  it("refuses a while loop whose condition is not one expression", () => {
+    expect(
+      refused(SHIP_ORDER, {
+        kind: "insert",
+        place: { first: "run" },
+        part: { kind: "while", condition: "a) || (b" },
+      }),
+    ).toMatch(/^The condition: /);
+  });
+
+  it("reads the condition of a while only when it is a plain while, and as read only when it calls a step", () => {
+    const loops = (head: string) =>
+      SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        `    ${head}\n    await step("report", () => ({ done: true }));\n`,
+      );
+    const first = (text: string) => workflowOf(text).outline.find((node) => node.kind === "for");
+    expect(first(loops("while (input.go) { await sleep('1s', { key: 'a' }); }"))).toMatchObject({
+      test: { code: "input.go" },
+    });
+    expect(
+      first(loops("while (input.go) { await sleep('1s', { key: 'a' }); }")),
+    ).not.toHaveProperty("calls");
+    expect(
+      first(loops("while (await step('check', () => true)) { await sleep('1s', { key: 'a' }); }")),
+    ).toMatchObject({ calls: true });
+    for (const head of [
+      "for (let i = 0; i < 3; i++) { await sleep('1s', { key: 'a' }); }",
+      "do { await sleep('1s', { key: 'a' }); } while (input.go);",
+    ]) {
+      expect(first(loops(head))).toMatchObject({ kind: "for" });
+      expect(first(loops(head))).not.toHaveProperty("test");
+    }
+  });
+
+  describe("a switch", () => {
+    const SWITCHED = SHIP_ORDER.replace(
+      '    await step("report", () => ({ done: true }));\n',
+      `    switch (input.kind) {
+      case "a":
+      case "b": {
+        await sleep("1s", { key: "short" });
+        break;
+      }
+      case "c":
+        await sleep("2s", { key: "long" });
+        break;
+      default:
+        break;
+    }
+    await step("report", () => ({ done: true }));
+`,
+    );
+    const switched = (text: string) =>
+      workflowOf(text).outline.find((node) => node.kind === "switch");
+
+    it("reads one case per group of labels, without the break that ends it", () => {
+      expect(switched(SWITCHED)).toMatchObject({
+        subject: "input.kind",
+        test: { code: "input.kind" },
+        cases: [
+          { labels: ['"a"', '"b"'], isDefault: false, body: [{ kind: "sleep", key: "short" }] },
+          { labels: ['"c"'], isDefault: false, body: [{ kind: "sleep", key: "long" }] },
+          { labels: [], isDefault: true, body: [] },
+        ],
+      });
+      expect(switched(SWITCHED)).not.toHaveProperty("calls");
+    });
+
+    it("reads a switch of nothing but code as code, and an empty one as a switch", () => {
+      const code = SWITCHED.replace(
+        /await sleep\("[12]s", \{ key: "\w+" \}\);/g,
+        "console.log(1);",
+      );
+      expect(switched(code)).toBe(undefined);
+      const empty = SWITCHED.replace(/await sleep\("[12]s", \{ key: "\w+" \}\);/g, "");
+      expect(switched(empty)?.kind).toBe("switch");
+    });
+
+    it("adds a switch with a default case only, first in run and after a step", () => {
+      const part = { kind: "switch", subject: "input.kind" } as const;
+      const first = edited(SHIP_ORDER, { kind: "insert", place: { first: "run" }, part });
+      expect(first).toContain("    switch (input.kind) {\n      default:\n    }\n");
+      expect(switched(first)).toMatchObject({ cases: [{ isDefault: true, body: [] }] });
+      const after = edited(SHIP_ORDER, {
+        kind: "insert",
+        place: { after: at(SHIP_ORDER, "report") },
+        part,
+      });
+      expect(workflowOf(after).outline.at(-1)?.kind).toBe("switch");
+    });
+
+    it("puts a part first in a case, in its braces or after its labels", () => {
+      const node = switched(SWITCHED);
+      const sleep = { kind: "sleep", key: "added", duration: "5s" } as const;
+      const braced = edited(SWITCHED, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:0" },
+        part: sleep,
+      });
+      expect(braced).toContain('case "b": {\n        await sleep("5s", { key: "added" });');
+      const flat = edited(SWITCHED, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:1" },
+        part: sleep,
+      });
+      expect(flat).toContain(
+        'case "c":\n        await sleep("5s", { key: "added" });\n        await sleep("2s"',
+      );
+      const last = edited(SWITCHED, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:2" },
+        part: sleep,
+      });
+      expect(switched(last)).toMatchObject({ cases: [{}, {}, { body: [{ key: "added" }] }] });
+      expect(
+        refused(SWITCHED, {
+          kind: "insert",
+          place: { first: node?.at.from ?? -1, branch: "case:3" },
+          part: sleep,
+        }),
+      ).toMatch(/no branch/);
+    });
+
+    it("puts a part first in a case whose code follows its label, and in a switch on one line", () => {
+      const sleep = { kind: "sleep", key: "added", duration: "5s" } as const;
+      const inline = SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        '    switch (input.kind) {\n      case "a": await sleep("1s", { key: "short" }); break;\n      default: }\n    await step("report", () => ({ done: true }));\n',
+      );
+      const node = switched(inline);
+      const first = edited(inline, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:0" },
+        part: sleep,
+      });
+      // First in the case, before what followed its label: not after the break.
+      expect(switched(first)).toMatchObject({
+        cases: [{ body: [{ key: "added" }, { key: "short" }] }, {}],
+      });
+      const last = edited(inline, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:1" },
+        part: sleep,
+      });
+      expect(switched(last)).toMatchObject({ cases: [{}, { body: [{ key: "added" }] }] });
+    });
+
+    it("reads a switch whose case goes on into the next as code, and one that calls a step as read only", () => {
+      const falling = SWITCHED.replace("        break;\n      }\n", "      }\n");
+      expect(switched(falling)).toBe(undefined);
+      const calling = SWITCHED.replace(
+        "switch (input.kind) {",
+        'switch (await step("which", () => "a")) {',
+      );
+      expect(switched(calling)).toMatchObject({ calls: true });
+    });
+
+    it("adds a case before the default, or last when there is none", () => {
+      const node = switched(SWITCHED);
+      const at = node?.at.from ?? -1;
+      const before = edited(SWITCHED, { kind: "case-add", at, label: '"d"' });
+      expect(before).toContain('      case "d":\n        break;\n      default:');
+      expect(switched(before)?.cases.map((one) => one.labels)).toEqual([
+        ['"a"', '"b"'],
+        ['"c"'],
+        ['"d"'],
+        [],
+      ]);
+      const noDefault = SWITCHED.replace("      default:\n        break;\n", "");
+      const last = edited(noDefault, {
+        kind: "case-add",
+        at: switched(noDefault)?.at.from ?? -1,
+        label: "1 + 1",
+      });
+      expect(last).toContain(
+        'await sleep("2s", { key: "long" });\n        break;\n      case 1 + 1:\n        break;\n    }',
+      );
+      // A last case that falls out gets the break that keeps it from falling into the new one.
+      const open = noDefault.replace(
+        '        await sleep("2s", { key: "long" });\n        break;\n',
+        '        await sleep("2s", { key: "long" });\n',
+      );
+      expect(
+        edited(open, { kind: "case-add", at: switched(open)?.at.from ?? -1, label: '"d"' }),
+      ).toContain('key: "long" });\n        break;\n      case "d":');
+    });
+
+    it("adds a case to an empty switch, and refuses a value it already has or no expression", () => {
+      const empty = SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        '    switch (input.kind) {\n    }\n    await step("report", () => ({ done: true }));\n',
+      );
+      const added = edited(empty, {
+        kind: "case-add",
+        at: switched(empty)?.at.from ?? -1,
+        label: '"a"',
+      });
+      expect(switched(added)).toMatchObject({ cases: [{ labels: ['"a"'] }] });
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      expect(refused(SWITCHED, { kind: "case-add", at, label: '"b"' })).toMatch(
+        /already has a case/,
+      );
+      expect(refused(SWITCHED, { kind: "case-add", at, label: "a, b" })).toMatch(/case/);
+      expect(refused(SWITCHED, { kind: "case-add", at, label: "" })).toMatch(/case/);
+    });
+
+    it("changes the value of a case, one label of a group, and refuses a default or a twin", () => {
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      const changed = edited(SWITCHED, { kind: "case-label", at, case: 0, label: 1, text: '"z"' });
+      expect(switched(changed)?.cases[0]?.labels).toEqual(['"a"', '"z"']);
+      expect(refused(SWITCHED, { kind: "case-label", at, case: 2, label: 0, text: '"z"' })).toMatch(
+        /no such value/,
+      );
+      expect(refused(SWITCHED, { kind: "case-label", at, case: 0, label: 1, text: '"c"' })).toMatch(
+        /already has a case/,
+      );
+      expect(refused(SWITCHED, { kind: "case-label", at, case: 9, label: 0, text: '"z"' })).toMatch(
+        /gone/,
+      );
+      // Its own value, unchanged, is not a twin.
+      expect(edited(SWITCHED, { kind: "case-label", at, case: 0, label: 0, text: '"a"' })).toBe(
+        SWITCHED,
+      );
+    });
+
+    it("takes out a case with nothing but its break, and refuses one with parts", () => {
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      expect(refused(SWITCHED, { kind: "case-remove", at, case: 1 })).toMatch(/parts in it/);
+      const withDefault = edited(SWITCHED, { kind: "case-add", at, label: '"d"' });
+      const back = edited(withDefault, {
+        kind: "case-remove",
+        at: switched(withDefault)?.at.from ?? -1,
+        case: 2,
+      });
+      expect(back).toBe(SWITCHED);
+      const noDefault = edited(SWITCHED, { kind: "case-remove", at, case: 2 });
+      expect(switched(noDefault)?.cases).toHaveLength(2);
+      expect(noDefault).not.toContain("default:");
+    });
+
+    it("takes out a case in braces that holds nothing but its break, or nothing", () => {
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      for (const body of ["{ break; }", "{}"]) {
+        const braced = SWITCHED.replace(
+          '      case "c":\n        await sleep("2s", { key: "long" });\n        break;\n',
+          `      case "c": ${body}\n`,
+        );
+        const result = edited(braced, {
+          kind: "case-remove",
+          at: switched(braced)?.at.from ?? at,
+          case: 1,
+        });
+        expect(switched(result)?.cases.map((one) => one.labels)).toEqual([['"a"', '"b"'], []]);
+      }
+    });
+
+    it("keeps a switch on one line on one line, and refuses a part that is not a switch", () => {
+      const inline = SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        '    switch (input.kind) {\n      case "a": break; default: break; }\n    await step("report", () => ({ done: true }));\n',
+      );
+      const start = switched(inline)?.at.from ?? -1;
+      const added = edited(inline, { kind: "case-add", at: start, label: '"b"' });
+      expect(added).toContain('case "a": break; case "b": break; default: break; }');
+      const removed = edited(added, {
+        kind: "case-remove",
+        at: switched(added)?.at.from ?? -1,
+        case: 1,
+      });
+      expect(removed).toBe(inline);
+      expect(
+        refused(SHIP_ORDER, { kind: "case-add", at: at(SHIP_ORDER, "sleep"), label: '"x"' }),
+      ).toMatch(/Only a Switch/);
+    });
+
+    it("refuses a case the switch does not have", () => {
+      const node = switched(SWITCHED);
+      expect(
+        refused(SWITCHED, {
+          kind: "insert",
+          place: { first: node?.at.from ?? -1 },
+          part: { kind: "sleep", key: "added", duration: "5s" },
+        }),
+      ).toBe("This node has no branch none.");
+    });
+
+    it("changes what the switch looks at, and refuses what is no expression", () => {
+      const node = switched(SWITCHED);
+      const written = edited(SWITCHED, {
+        kind: "condition",
+        at: node?.at.from ?? -1,
+        value: { expression: "input.type" },
+      });
+      expect(written).toContain("switch (input.type) {");
+      expect(
+        refused(SHIP_ORDER, {
+          kind: "insert",
+          place: { first: "run" },
+          part: { kind: "switch", subject: "a) || (b" },
+        }),
+      ).toMatch(/^What the switch looks at: /);
+    });
+  });
+
   it("adds a part at the end of run, before the return or the failure that ends it", () => {
     const sleep = { kind: "sleep", key: "settle", duration: "5s" } as const;
     expect(edited(SHIP_ORDER, { kind: "insert", place: { last: "run" }, part: sleep })).toContain(
@@ -875,7 +1402,7 @@ describe("adding a part", () => {
       [SHIP_ORDER, "fail"],
     ] as const) {
       expect(refused(text, { kind: "insert", place: { after: at(text, name) }, part: sleep })).toBe(
-        "Nothing runs after a return, a failure, a break or a continue: add the part before it.",
+        "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
       );
     }
   });
@@ -895,7 +1422,7 @@ describe("adding a part", () => {
         refused(text, { kind: "insert", place: { after: code!.at.from }, part: sleep }),
         end,
       ).toBe(
-        "Nothing runs after a return, a failure, a break or a continue: add the part before it.",
+        "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
       );
     }
   });
@@ -1089,14 +1616,14 @@ export const syncWorkflow = defineWorkflow({
     ];
     for (const [branch, place] of cases) {
       expect(refused(SHIP_ORDER, { kind: "insert", place, part: sleep })).toBe(
-        `This part has no branch ${branch}.`,
+        `This node has no branch ${branch}.`,
       );
     }
   });
 
   it("refuses a part whose text changed since it was read", () => {
     expect(refused(SHIP_ORDER, { kind: "remove", at: 3 })).toBe(
-      "This part is no longer in the code: it has changed since.",
+      "This node is no longer in the code: it has changed since.",
     );
   });
 });
@@ -1309,7 +1836,7 @@ describe("what a new part may be called and hold", () => {
   });
 
   it("refuses the key or the step another part of its block has, first in it or after a part", () => {
-    const taken = (name: string) => `Another part of this block is already called ${name}.`;
+    const taken = (name: string) => `Another node of this block is already called ${name}.`;
     // The try opens no block of keys: its parts are those of the group shipping.
     const inTheTry = [{ first: at(SHIP_ORDER, "try") }, { after: at(SHIP_ORDER, "label") }];
     const inRun = [{ first: "run" }, { after: at(SHIP_ORDER, "delivered") }] as const;
@@ -1376,7 +1903,7 @@ describe("what a new part may be called and hold", () => {
 
   it("refuses a key with a dot or a number at its end for a new part", () => {
     const reason =
-      "A key has no dot and does not end with a number (#2): the engine adds them itself.";
+      "A key cannot hold a dot or end with a number such as #2: the engine uses them in its own keys. Write the words apart with _ or -.";
     expect(add(SHIP_ORDER, { kind: "sleep", key: "shipping.cool_down", duration: "5s" })).toBe(
       reason,
     );
@@ -1637,7 +2164,7 @@ const note = \`\${total} items:
       refused(COUNT, { kind: "code", at: at0, code: "let total = 0;\n}\nfunction more() {" }),
     ).toBe("This code leaves its block (a brace closes it): write it in the Code view.");
     expect(refused(COUNT, { kind: "code", at: at(COUNT, "report"), code: "let total = 0;" })).toBe(
-      "This part is not a block of code.",
+      "This node is not a block of code.",
     );
   });
 });

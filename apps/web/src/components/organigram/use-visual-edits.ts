@@ -3,8 +3,10 @@ import {
   type Edit,
   type EditResult,
   editWorkflow,
+  ENGINE_INDEX_PATH,
   freeNamed,
   type KnownElement,
+  namesMissingFromEngine,
   type NewPart,
   type OutlineNode,
   type PartPlace,
@@ -12,13 +14,24 @@ import {
   type TextChange,
   walkOutline,
 } from "@repo/element-index";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Trash2, Undo2 } from "lucide-react";
+import {
+  createElement,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatRepositoryFile } from "#src/api/generated/api";
 import type { FileEditorHandle } from "#src/components/file-editor";
+import { readShown } from "#src/components/new-element";
 import {
   atPlace,
+  describe,
   findChosen,
   nodeId,
   partAt,
@@ -29,8 +42,9 @@ import {
 import { type MakeEdit, writeFailed } from "#src/components/organigram/part-settings";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
+import { hideToast, showToast } from "#src/lib/toasts";
+import { announce } from "#src/lib/ui/announce";
 
 // The visual edits of a workflow (ADR 0019, revised 2026-11-25): the part whose drawer is open,
 // the part being added, and the edits themselves, one at a time, each carried over those that
@@ -178,8 +192,12 @@ function besideOf(outline: OutlineNode[], target: OutlineNode) {
       case "if":
         for (const nodes of [node.whenTrue, node.whenFalse]) visit(nodes);
         break;
+      case "switch":
+        for (const one of node.cases) visit(one.body);
+        break;
       case "for":
       case "group":
+      case "transaction":
         visit(node.body);
         break;
       default:
@@ -220,6 +238,19 @@ export function carry(
     );
 }
 
+/** A place whose offset is moved; undefined when the part it names went. */
+function movePlace(place: PartPlace, map: OffsetMap): PartPlace | undefined {
+  if ("after" in place) {
+    const after = map(place.after);
+    return after === undefined ? undefined : { ...place, after };
+  }
+  if ("first" in place && typeof place.first === "number") {
+    const first = map(place.first);
+    return first === undefined ? undefined : { ...place, first };
+  }
+  return place;
+}
+
 /** An edit whose offsets are moved; undefined when its part went. */
 export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
   // A workflow is named by its place among those of its file, which an edit does not move; so are
@@ -231,7 +262,14 @@ export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
     edit.kind === "column-add" ||
     edit.kind === "column-constraints" ||
     edit.kind === "column-unique" ||
-    edit.kind === "column-default"
+    edit.kind === "column-private" ||
+    edit.kind === "column-default" ||
+    edit.kind === "index-add" ||
+    edit.kind === "index-remove" ||
+    edit.kind === "check-add" ||
+    edit.kind === "check-remove" ||
+    edit.kind === "documentation" ||
+    edit.kind === "column-type"
   ) {
     return edit;
   }
@@ -241,20 +279,21 @@ export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
     const at = map(edit.on.at);
     return at === undefined ? undefined : { ...edit, on: { ...edit.on, at } };
   }
+  if (edit.kind === "move" || edit.kind === "wrap") {
+    const at = map(edit.at);
+    const last = edit.last === undefined ? undefined : map(edit.last);
+    if (at === undefined || (edit.last !== undefined && last === undefined)) return undefined;
+    const range = { at, ...(last === undefined ? {} : { last }) };
+    if (edit.kind === "wrap") return { ...edit, ...range };
+    const place = movePlace(edit.place, map);
+    return place && { ...edit, ...range, place };
+  }
   if (edit.kind !== "insert") {
     const at = map(edit.at);
     return at === undefined ? undefined : { ...edit, at };
   }
-  const { place } = edit;
-  if ("after" in place) {
-    const after = map(place.after);
-    return after === undefined ? undefined : { ...edit, place: { ...place, after } };
-  }
-  if ("first" in place && typeof place.first === "number") {
-    const first = map(place.first);
-    return first === undefined ? undefined : { ...edit, place: { ...place, first } };
-  }
-  return edit;
+  const place = movePlace(edit.place, map);
+  return place && { ...edit, place };
 }
 
 /** Whether two refs name the same part of the same reading. */
@@ -314,6 +353,9 @@ export function useVisualEdits({
   // `awaiting`: a part just added, chosen in the text its edit left, found once that is read.
   const [chosenRef, setChosenRef] = useState<PartRef & { serial: number; awaiting?: string }>();
   const serial = useRef(0);
+  // The notice of a part just removed goes with the pane: its « Annuler » writes in this editor.
+  const removedToast = `removed:${path}`;
+  useEffect(() => () => hideToast(removedToast), [removedToast]);
   // The text an edit renamed a part in: the chosen part is then found by its place once.
   const [renamedIn, setRenamedIn] = useState<string>();
   const [adding, setAdding] = useState<Adding>();
@@ -366,6 +408,14 @@ export function useVisualEdits({
     }
   };
   const close = () => pick(undefined);
+  /**
+   * Opens the drawer of a part, chosen or not, drawn afresh (the menu of a right click); the serial
+   * its drawer is drawn under.
+   */
+  const open = (node: OutlineNode) => {
+    pick(node);
+    return serial.current;
+  };
 
   const [addOpen, setAddOpen] = useState(false);
   const startAdding = (next: Adding) => {
@@ -426,6 +476,25 @@ export function useVisualEdits({
   });
   const [inFlight, setInFlight] = useState(0);
 
+  /** Why the engine of the project cannot take what an edit imports; undefined when it can. */
+  const engineLacks = async (before: string, after: string) => {
+    // Most edits import nothing new: no read for those.
+    if (namesMissingFromEngine(before, after, "").length === 0) return undefined;
+    let engine: Awaited<ReturnType<typeof readShown>>;
+    try {
+      engine = await readShown(projectId, branch, ENGINE_INDEX_PATH);
+    } catch (error) {
+      console.error(error);
+      return repositoryRefusal(error);
+    }
+    // No engine file to read: the project has none to import from, the type check says it.
+    if (!engine) return undefined;
+    const names = namesMissingFromEngine(before, after, engine.text);
+    return names.length === 0
+      ? undefined
+      : i18n.t("parts:edits.engineOld", { names: names.join(", ") });
+  };
+
   const write = async (asked: Edit, readIn: string | undefined): Promise<string | undefined> => {
     const handle = editor.current;
     if (!handle || readIn === undefined) return i18n.t("parts:edits.notRead");
@@ -449,6 +518,10 @@ export function useVisualEdits({
     if ("refused" in result) return result.refused;
     const { changes } = result;
     const written = applyChanges(text, changes);
+    // A project made before the engine had a name (`lock`, `transaction`) would fail its type
+    // check on the import: the edit is not written, and the update of the code of the tool said.
+    const absent = await engineLacks(text, written);
+    if (absent) return absent;
     let next = written;
     let unformatted: string | undefined;
     try {
@@ -491,6 +564,41 @@ export function useVisualEdits({
     return undefined;
   };
 
+  /**
+   * Says a part went, with « Annuler » for as long as the notice stays (G31): no question before,
+   * and the whole text of before comes back, its method and its imports with it.
+   */
+  const sayRemoved = (node: OutlineNode, { base, next }: Landed) => {
+    const { title } = describe(node);
+    const close = () => hideToast(removedToast);
+    showToast(removedToast, {
+      text: t(node.kind === "step" ? "removed.step" : "removed.part", { name: title }),
+      emphasis: title,
+      icon: createElement(Trash2, { "aria-hidden": true, className: "size-4 flex-none" }),
+      closeLabel: t("removed.close"),
+      onClose: close,
+      action: {
+        label: t("removed.undo"),
+        icon: createElement(Undo2, { "aria-hidden": true }),
+        onClick: () => {
+          const handle = editor.current;
+          // What was written since would go with it: the code view takes it back step by step.
+          if (!handle || lockedNow.current || handle.text() !== next) {
+            showToast(removedToast, {
+              text: t("removed.tooLate"),
+              tone: "error",
+              closeLabel: t("removed.close"),
+              onClose: close,
+            });
+            return;
+          }
+          handle.replace(base);
+          close();
+        },
+      },
+    });
+  };
+
   const edit: MakeEdit = (asked) => {
     const reason = readOnly ?? (lockedNow.current ? t("edits.merging") : undefined);
     if (reason !== undefined) return Promise.resolve(i18n.t("parts:drawer.readOnly", { reason }));
@@ -513,6 +621,9 @@ export function useVisualEdits({
           if (why !== undefined) return failed(why);
           // A part removed: its drawer closes, unless another was chosen meanwhile.
           if (asked.kind === "remove") {
+            const removed = outline && partAt(outline.nodes, asked.at);
+            const step = landed.current.at(-1);
+            if (removed && step && mounted.current) sayRemoved(removed, step);
             setChosenRef((now) => (now?.serial === shownSerial ? undefined : now));
           }
           return why;
@@ -525,8 +636,28 @@ export function useVisualEdits({
       .finally(() => setInFlight((count) => count - 1));
   };
 
-  /** What adding a part where the menu adds would write, in the text of the latest reading. */
+  /** Removes a part with no drawer open to say why it could not be. */
+  const remove = async (node: OutlineNode) => {
+    const why = await edit({ kind: "remove", at: node.at.from });
+    if (why === undefined) return;
+    showToast(removedToast, {
+      text: why,
+      tone: "error",
+      closeLabel: t("removed.close"),
+      onClose: () => hideToast(removedToast),
+    });
+  };
+
   const text = outline?.text;
+  /** What an edit would do in the text of the latest reading, nothing written: why not, else. */
+  const check = (asked: Edit): "same" | "moves" | { refused: string } => {
+    if (text === undefined) return { refused: i18n.t("parts:edits.notRead") };
+    const result = editWorkflow(path, text, asked);
+    if ("refused" in result) return result;
+    return result.changes.length === 0 ? "same" : "moves";
+  };
+
+  /** What adding a part where the menu adds would write, in the text of the latest reading. */
   const previewAdd = useCallback(
     (part: NewPart): AddPreview => {
       if (!adding || !nodes || text === undefined)
@@ -567,8 +698,11 @@ export function useVisualEdits({
     /** The action of the chosen step chosen from its row, by its place among its rows. */
     action: chosen ? action : undefined,
     choose,
+    open,
     close,
     edit,
+    remove,
+    check,
     /** An edit is on its way. */
     editing: inFlight > 0,
     /**

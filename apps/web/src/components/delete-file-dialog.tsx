@@ -4,16 +4,27 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import { useReadElementIndex } from "#src/api/generated/api";
+import { useReadElementIndex, useReadRepositoryFiles } from "#src/api/generated/api";
 import type { DraftsDraftsItemKind, Project } from "#src/api/generated/api.schemas";
-import { type DeletionPlan, DeletionWaits, deletionPlan } from "#src/components/deletion-plan";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
+import {
+  type DeletionPlan,
+  DeletionWaits,
+  deletionPlan,
+  MAX_DELETED,
+} from "#src/components/deletion-plan";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { RunsLeftSaid, useEnvironmentReadings } from "#src/components/runs-left";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { InlineCode } from "#src/components/ui/inline-code";
-import { fileName } from "#src/lib/files";
-import { retiringOf, runsLeftOf } from "#src/lib/retiring";
+import { fileName, migrationNote } from "#src/lib/editor/files";
+import { retiringOf, runsLeftOf } from "#src/lib/runs/retiring";
 
 /**
  * The red of a destructive button on a dialog, a little lighter in the dark theme, as the other
@@ -24,6 +35,20 @@ const onDialog = "dark:bg-destructive/15 dark:hover:bg-destructive/25";
 /** The lines of a file shown before « et N autres » : the first ones say enough. */
 const SHOWN_LINES = 3;
 
+/** The draft of a file, as its deletion reads it. */
+type DraftKinds = ReadonlyMap<string, { kind: DraftsDraftsItemKind }>;
+
+/**
+ * The files of a folder as the editor shows them, those only a draft adds included, those one
+ * deletes left out.
+ */
+function filesUnder(folder: string, paths: readonly string[], drafts: DraftKinds) {
+  const added = [...drafts].flatMap(([path, { kind }]) => (kind === "added" ? [path] : []));
+  return [...new Set([...paths, ...added])]
+    .filter((path) => path.startsWith(`${folder}/`) && drafts.get(path)?.kind !== "deleted")
+    .toSorted();
+}
+
 /**
  * « Supprimer » a file from the explorer's menu (F-deplacer), asked once: the deletion is a draft
  * until the next commit, which « Garder le fichier » gives up. What it does lose is said: the
@@ -33,14 +58,19 @@ const SHOWN_LINES = 3;
  * code of a version that unfinished runs still use says how many, and where: without it they are
  * blocked (test of 2026-12-15, K22). The `package.json` of an application says that it goes with
  * it (test of 2026-12-16).
+ *
+ * A folder goes with all its files, as drafts too (test of 2026-12-15, L15): an application made
+ * by mistake had to be deleted file by file. Not one that holds migrations: the databases that
+ * applied them would no longer follow the repository.
  */
 export function DeleteFileDialog({
   projectId,
   environments,
   applications,
   path,
+  folder = false,
   branch,
-  kind,
+  drafts,
   open,
   onOpenChange,
   onDelete,
@@ -52,21 +82,22 @@ export function DeleteFileDialog({
   environments: Project["environments"];
   /** Those of the project, each known by the `package.json` of its folder. */
   applications: readonly { slug: string; name: string }[];
-  /** The file, kept while the dialog closes. */
+  /** The file or the folder, kept while the dialog closes. */
   path: string;
+  folder?: boolean;
   branch: string;
-  /** Its draft, if it has one. */
-  kind: DraftsDraftsItemKind | undefined;
+  /** The drafts of the branch when the deletion was asked, kept while the dialog closes. */
+  drafts: DraftKinds;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Settles once it is deleted, with the files that listed it, or rejects with why not. */
-  onDelete: (path: string, plan: DeletionPlan) => Promise<void>;
+  onDelete: (files: string[], plan: DeletionPlan) => Promise<void>;
   /** Opens a file at a line, from 1: the dialog closes. */
   onShow: (path: string, line: number) => void;
   /** What takes the focus once it closes. */
   finalFocus?: Dialog.Popup.Props["finalFocus"];
 }) {
-  const { t } = useTranslation(["editor", "common"]);
+  const { t } = useTranslation(["editor", "common", "shell"]);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [wasOpen, setWasOpen] = useState(open);
@@ -74,11 +105,42 @@ export function DeleteFileDialog({
     setWasOpen(open);
     if (open) setFailure(undefined);
   }
+  const kind = drafts.get(path)?.kind;
+  const all = useReadRepositoryFiles(
+    projectId,
+    { branch },
+    { query: { enabled: open && folder, staleTime: 0 } },
+  );
+  const files = !folder
+    ? [path]
+    : all.data === undefined || all.isFetching
+      ? undefined
+      : filesUnder(path, all.data.paths, drafts);
+  const count = files?.length ?? 0;
+  const refusal = !folder
+    ? undefined
+    : all.isError
+      ? t("deletion.unlisted", { reason: repositoryRefusal(all.error) })
+      : files === undefined
+        ? undefined
+        : all.data?.truncated || count > MAX_DELETED
+          ? t("deletion.tooManyFiles", { most: MAX_DELETED })
+          : count === 0
+            ? // Nothing there at all, in the settings for an application of another branch.
+              t(
+                all.data?.paths.some((file) => file.startsWith(`${path}/`))
+                  ? "deletion.allDeleted"
+                  : "deletion.notThere",
+                { branch },
+              )
+            : files.some((file) => migrationNote(file) !== undefined)
+              ? t("deletion.migrations")
+              : undefined;
   // Read again at each opening: the branch and its drafts may have changed since.
   const plan = useQuery({
-    queryKey: ["deletion-plan", projectId, branch, path],
-    queryFn: () => deletionPlan(projectId, branch, path),
-    enabled: open,
+    queryKey: ["deletion-plan", projectId, branch, files],
+    queryFn: () => deletionPlan(projectId, branch, files ?? []),
+    enabled: open && files !== undefined && refusal === undefined,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -89,26 +151,32 @@ export function DeleteFileDialog({
     { query: { enabled: open, staleTime: 30_000 } },
   );
   // A workflow run in a request leaves no run to go on with.
-  const workflow = index.data?.elements.find(
-    (element) =>
-      element.path === path && element.kind === "workflow" && element.trigger?.type !== "http",
+  const codes = (index.data?.elements ?? []).flatMap((element) =>
+    element.kind === "workflow" &&
+    element.trigger?.type !== "http" &&
+    element.slug !== undefined &&
+    files?.includes(element.path)
+      ? [{ slug: element.slug, version: element.version }]
+      : [],
   );
-  const code =
-    workflow?.kind === "workflow" && workflow.slug !== undefined
-      ? { slug: workflow.slug, version: workflow.version }
-      : undefined;
-  const readings = useEnvironmentReadings(projectId, environments, open && code !== undefined);
-  const left = code ? runsLeftOf(code.slug, code.version, readings) : [];
-  const retiring = code ? retiringOf(code.slug, code.version, readings) : undefined;
+  const readings = useEnvironmentReadings(projectId, environments, open && codes.length > 0);
+  const needed = codes
+    .map((code) => ({ code, left: runsLeftOf(code.slug, code.version, readings) }))
+    .filter(({ left }) => left.length > 0);
+  // The same environments whatever the workflow: said once.
+  const unknown = codes
+    .map((code) => retiringOf(code.slug, code.version, readings))
+    .find((retiring) => retiring?.kind === "waiting");
   const ready = plan.data !== undefined && !plan.isFetching && !plan.isError;
-  const application = applications.find(({ slug }) => path === `apps/${slug}/package.json`);
+  const gone = applications.filter(({ slug }) => files?.includes(`apps/${slug}/package.json`));
+  const edited = (files ?? []).filter((file) => drafts.has(file)).length;
 
   const confirm = async () => {
-    if (!plan.data) return;
+    if (!plan.data || files === undefined) return;
     setSending(true);
     setFailure(undefined);
     try {
-      await onDelete(path, plan.data);
+      await onDelete(files, plan.data);
       onOpenChange(false);
     } catch (error) {
       setFailure(t("deletion.refused", { reason: repositoryRefusal(error) }));
@@ -125,103 +193,148 @@ export function DeleteFileDialog({
         if (!sending) onOpenChange(next);
       }}
       finalFocus={finalFocus}
-      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-3 p-5"
+      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        <Trans
-          t={t}
-          i18nKey="deletion.title"
-          values={{ file: fileName(path) }}
-          components={{ code: <span className="font-mono" /> }}
-        />
-      </Dialog.Title>
-      <Dialog.Description render={<div />} className="flex flex-col gap-2 text-sm">
-        <p className="break-all text-muted-foreground">
-          <InlineCode>{path}</InlineCode>
-        </p>
-        {kind === "added" ? (
-          <p>{t("deletion.onlyDraft")}</p>
+      <ConfirmHeading
+        title={
+          <Trans
+            t={t}
+            i18nKey={folder ? "deletion.folderTitle" : "deletion.title"}
+            values={{ file: fileName(path) }}
+            components={{ code: <span className="font-mono" /> }}
+          />
+        }
+        target={path}
+      />
+      <Consequences>
+        {folder ? (
+          count > 0 &&
+          refusal === undefined && (
+            <>
+              <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+                {[
+                  <Trans
+                    key="files"
+                    t={t}
+                    i18nKey="deletion.folderHint"
+                    count={count}
+                    values={{ branch }}
+                    components={{ code: <InlineCode /> }}
+                  />,
+                  ...(edited > 0 ? [t("deletion.folderEditsLost", { count: edited })] : []),
+                ]}
+              </Consequence>
+              {gone.map((application) => (
+                <Consequence
+                  key={application.slug}
+                  tone="warning"
+                  title={t("shell:confirmation.warning")}
+                >
+                  <Trans
+                    t={t}
+                    i18nKey="deletion.folderApplication"
+                    values={{ name: application.name, branch }}
+                    components={{ code: <InlineCode /> }}
+                  />
+                </Consequence>
+              ))}
+            </>
+          )
+        ) : kind === "added" ? (
+          <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+            {t("deletion.onlyDraft")}
+          </Consequence>
         ) : (
           <>
-            <p>
-              <Trans
-                t={t}
-                i18nKey="deletion.hint"
-                values={{ branch }}
-                components={{ code: <InlineCode /> }}
-              />
-            </p>
-            {kind === "modified" && <p>{t("deletion.editsLost")}</p>}
-            {application !== undefined && (
-              <p>
+            <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+              {[
+                <Trans
+                  key="file"
+                  t={t}
+                  i18nKey="deletion.hint"
+                  values={{ branch }}
+                  components={{ code: <InlineCode /> }}
+                />,
+                ...(kind === "modified" ? [t("deletion.editsLost")] : []),
+              ]}
+            </Consequence>
+            {gone.map((application) => (
+              <Consequence
+                key={application.slug}
+                tone="warning"
+                title={t("shell:confirmation.warning")}
+              >
                 <Trans
                   t={t}
                   i18nKey="deletion.application"
                   values={{ name: application.name, branch }}
                   components={{ code: <InlineCode /> }}
                 />
-              </p>
-            )}
+              </Consequence>
+            ))}
           </>
         )}
-      </Dialog.Description>
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto text-sm">
-        {code && left.length > 0 ? (
-          <p role="alert" className="rounded-lg bg-status-failed/12 px-3 py-2">
+        {needed.map(({ code, left }) => (
+          <Consequence key={`${code.slug}@${code.version}`} tone="lost" alert>
             <RunsLeftSaid {...code} left={left} />
-          </p>
-        ) : (
-          retiring?.kind === "waiting" && (
-            <p className="text-muted-foreground">
-              {t("deletion.runsUnknown", {
-                environments: retiring.environments
-                  .map((environment) => `${environment.name} ${environment.why}`)
-                  .join(", "),
-              })}
-            </p>
-          )
+          </Consequence>
+        ))}
+        {needed.length === 0 && unknown?.kind === "waiting" && (
+          <Consequence tone="note">
+            {t("deletion.runsUnknown", {
+              environments: unknown.environments
+                .map((environment) => `${environment.name} ${environment.why}`)
+                .join(", "),
+            })}
+          </Consequence>
         )}
         {/* Even over the plan of a former opening: deleting takes the one read now. */}
-        {plan.isError ? (
-          <div role="alert" className="flex flex-col items-start gap-2">
-            <p className="text-destructive">
-              {plan.error instanceof DeletionWaits
-                ? plan.error.message
-                : t("deletion.unsearched", { reason: repositoryRefusal(plan.error) })}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => void plan.refetch()}>
-              {t("common:actions.retry")}
-            </Button>
-          </div>
+        {refusal !== undefined ? (
+          <Consequence tone="warning" alert>
+            {refusal}
+          </Consequence>
+        ) : plan.isError ? (
+          <Consequence tone="warning" alert>
+            <div className="flex flex-col items-start gap-2">
+              <p>
+                {plan.error instanceof DeletionWaits
+                  ? plan.error.message
+                  : t("deletion.unsearched", { reason: repositoryRefusal(plan.error) })}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => void plan.refetch()}>
+                {t("common:actions.retry")}
+              </Button>
+            </div>
+          </Consequence>
         ) : !ready ? (
-          <p role="status" className="text-muted-foreground">
+          <p role="status" className="px-1 text-sm text-muted-foreground">
             {t("deletion.searching")}
           </p>
         ) : (
-          <PlanSaid plan={plan.data} onShow={onShow} />
+          <PlanSaid plan={plan.data} folder={folder} onShow={onShow} />
         )}
-      </div>
+      </Consequences>
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-          {left.length > 0 ? t("deletion.keep") : t("common:actions.cancel")}
+          {needed.length > 0 && !folder ? t("deletion.keep") : t("common:actions.cancel")}
         </Dialog.Close>
         <Button
           variant="destructive"
           className={onDialog}
-          disabled={sending || !ready}
+          disabled={sending || !ready || refusal !== undefined}
           onClick={() => void confirm()}
         >
           <Trash2 aria-hidden />{" "}
           {sending
             ? t("deletion.deleting")
-            : t(left.length > 0 ? "deletion.deleteAnyway" : "deletion.delete")}
+            : t(needed.length > 0 ? "deletion.deleteAnyway" : "deletion.delete")}
         </Button>
-      </div>
+      </ConfirmActions>
     </DialogShell>
   );
 }
@@ -229,72 +342,73 @@ export function DeleteFileDialog({
 /** What the deletion does to the other files: what it takes out of them, and what still names it. */
 function PlanSaid({
   plan,
+  folder,
   onShow,
 }: {
   plan: DeletionPlan;
+  folder: boolean;
   onShow: (path: string, line: number) => void;
 }) {
-  const { t } = useTranslation(["editor", "common"]);
+  const { t } = useTranslation(["editor", "common", "shell"]);
   return (
     <>
       {plan.rewrites.length > 0 && (
-        <section aria-label={t("deletion.removed")} className="flex flex-col gap-1">
-          <p>{t("deletion.removedHint")}</p>
-          <ul className="flex flex-col gap-1">
-            {plan.rewrites.map((rewrite) => (
-              <li key={rewrite.path} className="break-words">
-                <InlineCode>{rewrite.path}</InlineCode>
-                {t("common:afterLabel", { text: rewrite.undone.join(", ") })}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Consequence tone="warning" label={t("deletion.removed")} title={t("deletion.removedHint")}>
+          {plan.rewrites.map((rewrite) => (
+            <span key={rewrite.path}>
+              <InlineCode>{rewrite.path}</InlineCode>
+              {t("common:afterLabel", { text: rewrite.undone.join(", ") })}
+            </span>
+          ))}
+        </Consequence>
       )}
       {plan.deletes.length > 0 && (
-        <section aria-label={t("deletion.deleted")} className="flex flex-col gap-1">
-          <p>{t("deletion.deletedHint")}</p>
-          <ul className="flex flex-col gap-1">
-            {plan.deletes.map((deleted) => (
-              <li key={deleted.path} className="break-words">
-                <InlineCode>{deleted.path}</InlineCode>
-                {t("common:afterLabel", { text: deleted.undone.join(", ") })}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Consequence tone="lost" label={t("deletion.deleted")} title={t("deletion.deletedHint")}>
+          {plan.deletes.map((deleted) => (
+            <span key={deleted.path}>
+              <InlineCode>{deleted.path}</InlineCode>
+              {t("common:afterLabel", { text: deleted.undone.join(", ") })}
+            </span>
+          ))}
+        </Consequence>
       )}
-      {plan.dropsTable && <p>{t("deletion.dropsTable")}</p>}
+      {plan.dropsTable && (
+        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+          {t(folder ? "deletion.dropsTables" : "deletion.dropsTable")}
+        </Consequence>
+      )}
       {plan.mentions.length > 0 && (
-        <section aria-label={t("deletion.mentioned")} className="flex flex-col gap-1">
-          <p>{t("deletion.mentionedHint")}</p>
-          <ul className="flex flex-col gap-2">
-            {plan.mentions.map((mention) => (
-              <li key={mention.path} className="flex flex-col gap-0.5">
-                <InlineCode className="self-start">{mention.path}</InlineCode>
-                {mention.lines.slice(0, SHOWN_LINES).map((line) => (
-                  <button
-                    key={line.line}
-                    type="button"
-                    onClick={() => onShow(mention.path, line.line)}
-                    className="flex min-w-0 gap-2 rounded-sm px-1 text-left text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <span className="shrink-0 text-muted-foreground">
-                      {t("deletion.line", { line: line.line })}
-                    </span>{" "}
-                    <span className="truncate font-mono">{line.text}</span>
-                  </button>
-                ))}
-                {mention.lines.length > SHOWN_LINES && (
-                  <span className="px-1 text-xs text-muted-foreground">
-                    {t("deletion.moreLines", { count: mention.lines.length - SHOWN_LINES })}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Consequence
+          tone="warning"
+          label={t("deletion.mentioned")}
+          title={t(folder ? "deletion.mentionedFolderHint" : "deletion.mentionedHint")}
+        >
+          {plan.mentions.map((mention) => (
+            <span key={mention.path} className="flex flex-col gap-0.5">
+              <InlineCode className="self-start">{mention.path}</InlineCode>
+              {mention.lines.slice(0, SHOWN_LINES).map((line) => (
+                <button
+                  key={line.line}
+                  type="button"
+                  onClick={() => onShow(mention.path, line.line)}
+                  className="flex min-w-0 gap-2 rounded-sm px-1 text-left text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <span className="shrink-0 text-muted-foreground">
+                    {t("deletion.line", { line: line.line })}
+                  </span>{" "}
+                  <span className="truncate font-mono">{line.text}</span>
+                </button>
+              ))}
+              {mention.lines.length > SHOWN_LINES && (
+                <span className="px-1 text-xs text-muted-foreground">
+                  {t("deletion.moreLines", { count: mention.lines.length - SHOWN_LINES })}
+                </span>
+              )}
+            </span>
+          ))}
+        </Consequence>
       )}
-      {!plan.complete && <p className="text-muted-foreground">{t("deletion.partial")}</p>}
+      {!plan.complete && <Consequence tone="note">{t("deletion.partial")}</Consequence>}
     </>
   );
 }

@@ -17,9 +17,10 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 import { projectEditorLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
+import { announce } from "#src/lib/ui/announce";
 import { cn } from "#src/lib/utils";
 
 type Environment = Project["environments"][number];
@@ -52,13 +53,14 @@ export function RestoreVersion({
   runs?: number;
 }) {
   const { t } = useTranslation(["run", "common"]);
+  const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const repository = useGetRepository(project.id, { query: { retry: false } });
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<Said>();
   const workspace = repository.data?.workspace;
-  // No repository in the tool: nothing to restore from.
-  if (!workspace) return null;
+  // No repository in the tool: nothing to restore from. A reader restores nothing.
+  if (!workspace || !canWrite) return null;
   const branch = environment.branch ?? workspace.defaultBranch;
   const protectedBy = project.environments.find(
     (candidate) => candidate.protected && candidate.branch === branch,

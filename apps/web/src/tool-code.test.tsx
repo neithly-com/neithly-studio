@@ -4,16 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ToolCode } from "#src/api/generated/api.schemas";
-import { setPreferences } from "#src/lib/preferences";
 import { localRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
-// « Code de l'outil », in the settings of a project (ADR 0030, K2).
+// « Code de l'outil », in the tab « Mise à jour » of the settings of a project (ADR 0030, K2).
 
 const worker = mockApi();
 
-const PAGE = `/projects/${project.slug}/settings?tab=repository`;
-const ADA = { name: "Ada", email: "ada@example.com" };
+const PAGE = `/projects/${project.slug}/settings?tab=update`;
 const [HEAD, BASE, UPDATE] = ["a", "b", "c"].map((letter) => letter.repeat(40)) as [
   string,
   string,
@@ -26,6 +24,7 @@ const outdated = (more: Partial<ToolCode> = {}): ToolCode => ({
   state: "outdated",
   branch: "dev",
   head: HEAD,
+  since: "2026-11-01T10:00:00.000Z",
   merge: { base: BASE, update: UPDATE },
   files: {
     total: 2,
@@ -35,7 +34,6 @@ const outdated = (more: Partial<ToolCode> = {}): ToolCode => ({
     ],
   },
   conflicts: [],
-  request: null,
   ...more,
 });
 
@@ -82,25 +80,21 @@ function serve(of: (branch: string) => ToolCode, answer?: () => Response) {
       sent.push(await request.json());
       return (
         answer?.() ??
-        HttpResponse.json(
-          { branch: "mise-a-jour-outil", commit: UPDATE, request: 7, refusal: null },
-          { status: 201 },
-        )
+        HttpResponse.json({ branch: "mise-a-jour-outil", commit: UPDATE }, { status: 201 })
       );
     }),
   );
   return { asked, sent };
 }
 
-async function openDialog() {
-  setPreferences({ author: ADA });
-  const screen = await renderApp(PAGE, { keepPreferences: true });
-  await screen.getByRole("button", { name: "Mettre à jour le code de l'outil" }).click();
-  const dialog = screen.getByRole("dialog", { name: "Mettre à jour le code de l'outil" });
+/** The tab « Mise à jour » of the settings, where the update is read as it opens. */
+async function openTab() {
+  const screen = await renderApp(PAGE);
+  const tab = screen.getByRole("region", { name: "Code de l'outil" });
   return {
     screen,
-    dialog,
-    save: dialog.getByRole("button", { name: "Ouvrir la demande de fusion" }),
+    tab,
+    save: tab.getByRole("button", { name: "Faire la branche" }),
   };
 }
 
@@ -114,56 +108,118 @@ const conflict = (path: string, revision = "1") => ({
 });
 
 describe("the code of the tool in a project, brought up to date (K2)", () => {
-  it("compares the branch Dev runs, shows what changes, and goes to the request it opens", async () => {
+  it("compares the branch Dev runs, shows what changes, and says the branch it makes", async () => {
     const { asked, sent } = serve(() => outdated());
-    // Where it goes: the page of the request, which these tests do not read.
-    worker.use(
-      http.get("*/projects/:projectId/merge-requests/7", () =>
-        HttpResponse.json(
-          { statusCode: 404, problem: "not_found", message: "No merge request #7" },
-          { status: 404 },
-        ),
-      ),
-    );
-    const { screen, dialog, save } = await openDialog();
-    await expect.element(dialog.getByRole("combobox")).toHaveValue("dev");
-    await dialog.getByText("2 fichiers changent sans conflit").click();
+    const { screen, tab, save } = await openTab();
     await expect
-      .element(dialog.getByRole("listitem").first())
+      .element(tab.getByRole("button", { name: "Branche à mettre à jour" }))
+      .toHaveTextContent("dev");
+    await tab.getByText("2 fichiers changent sans conflit").click();
+    await expect
+      .element(tab.getByRole("listitem").first())
       .toHaveTextContent("package.jsonmodifié");
-    expect(dialog.getByText(/pnpm install/).query()).toBeNull();
+    expect(tab.getByText(/pnpm install/).query()).toBeNull();
     await save.click();
+    await expect.element(tab.getByText(/La branche mise-a-jour-outil est prête/)).toBeVisible();
     await expect
-      .element(screen.getByRole("heading", { name: "Demande de fusion #7" }))
+      .element(tab.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
       .toBeVisible();
-    await expect.element(dialog).not.toBeInTheDocument();
+    expect(screen).toBeDefined();
     expect(sent).toEqual([
-      { branch: "dev", head: HEAD, base: BASE, update: UPDATE, author: ADA, files: [] },
+      {
+        branch: "dev",
+        head: HEAD,
+        base: BASE,
+        update: UPDATE,
+        files: [],
+      },
     ]);
     // Compared once: the whole project is written again for it.
     expect(asked).toEqual(["dev"]);
   });
 
+  it("says what the update touches, since when, and what taking it or not means, before the branch is made", async () => {
+    serve(() =>
+      outdated({
+        files: {
+          total: 3,
+          items: [
+            { path: "package.json", status: "modified" },
+            { path: "packages/workflow/src/wake.ts", status: "added" },
+            { path: "packages/db/migrations/0004_engine.sql", status: "added" },
+          ],
+        },
+        conflicts: [conflict(ADMIN)],
+      }),
+    );
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
+
+    await expect.element(stakes).toMatchTextContent(/dernière fois dans dev/);
+    await expect.element(stakes).toMatchTextContent(/Le moteur des workflows : 1 fichier/);
+    await expect.element(stakes).toMatchTextContent(/L'API d'administration : 1 fichier/);
+    await expect.element(stakes).toMatchTextContent(/Migrations de la base : 1 fichier/);
+    await expect.element(stakes).toMatchTextContent(/Configuration \(pnpm.*: 1 fichier/);
+    await expect
+      .element(stakes)
+      .toMatchTextContent(/Si vous ne la prenez pas : il garde son moteur/);
+    await expect
+      .element(stakes.getByRole("note"))
+      .toMatchTextContent(/1 fichier a été changé par vous et par l'outil, et une migration/);
+  });
+
+  it("puts the risk first, folds each kind of impact, and counts the conflicts settled", async () => {
+    serve(() =>
+      outdated({
+        files: { total: 1, items: [{ path: "packages/workflow/src/wake.ts", status: "added" }] },
+        conflicts: [conflict(ENGINE), conflict(ADMIN)],
+      }),
+    );
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
+
+    await expect.element(stakes.getByRole("note")).toMatchTextContent(/Risque plus élevé/);
+    // A card is closed until it is opened: its files are not read before.
+    const card = stakes.getByText(/Le moteur des workflows/).first();
+    expect(card.element().closest("details")?.open).toBe(false);
+    await card.click();
+    expect(card.element().closest("details")?.open).toBe(true);
+
+    const progress = tab.getByRole("status").filter({ hasText: "Réglés" });
+    await expect.element(progress).toHaveTextContent("Réglés : 0 sur 2");
+    await tab.getByRole("button", { name: "Garder la version de l'outil" }).click();
+    await expect.element(progress).toHaveTextContent("Réglés : 1 sur 2");
+  });
+
+  it("shows no risk note for an update with neither conflict nor migration", async () => {
+    serve(() => outdated());
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
+
+    await expect.element(stakes).toMatchTextContent(/Configuration/);
+    expect(stakes.getByRole("note").query()).toBeNull();
+  });
+
   it("waits for each conflict to be settled", async () => {
     const { sent } = serve(() => outdated({ conflicts: [conflict(ENGINE), conflict(ADMIN)] }));
-    const { dialog, save } = await openDialog();
+    const { tab, save } = await openTab();
     await expect.element(save).toBeDisabled();
     await expect
-      .element(dialog.getByRole("region", { name: "La version de l'outil aujourd'hui" }))
+      .element(tab.getByRole("region", { name: "La version de l'outil aujourd'hui" }))
       .toMatchTextContent(/tries = 3/);
     await expect
-      .element(dialog.getByRole("region", { name: "dev (votre version)" }))
+      .element(tab.getByRole("region", { name: "dev (votre version)" }))
       .toMatchTextContent(/tries = 2/);
-    await dialog.getByRole("button", { name: "Garder la version de l'outil" }).click();
-    const files = dialog.getByRole("list", { name: "Conflits à régler" });
+    await tab.getByRole("button", { name: "Garder la version de l'outil" }).click();
+    const files = tab.getByRole("list", { name: "Conflits à régler" });
     await expect.element(files).toMatchTextContent(/Comme la version de l'outil/);
 
     // A text with git's marks, the tool's named as it names them, is not settled.
     await files.getByRole("button", { name: /admin\.controller\.ts/ }).click();
-    await dialog.getByRole("button", { name: "Écrire le texte" }).click();
+    await tab.getByRole("button", { name: "Écrire le texte" }).click();
     await expect.element(files).toMatchTextContent(/Marques à retirer/);
     await expect.element(save).toBeDisabled();
-    await dialog.getByRole("button", { name: "Garder dev" }).click();
+    await tab.getByRole("button", { name: "Garder dev" }).click();
     await save.click();
     await expect.poll(() => sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -174,23 +230,21 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     });
   });
 
-  it("says when there is nothing to take, what the tool did not write, and an update that waits", async () => {
+  it("says when there is nothing to take, and what the tool did not write", async () => {
     serve((branch) =>
-      branch === "dev"
-        ? outdated({ request: 4 })
-        : outdated({ state: "up_to_date", branch, merge: null, files: { total: 0, items: [] } }),
+      outdated({ state: "up_to_date", branch, merge: null, files: { total: 0, items: [] } }),
     );
-    const { screen, dialog, save } = await openDialog();
-    await expect.element(dialog.getByRole("link", { name: "demande #4" })).toBeVisible();
+    const { screen, tab, save } = await openTab();
     expect(save.query()).toBeNull();
-    await dialog.getByRole("combobox").selectOptions("main");
-    await expect.element(dialog.getByText("Le code de l'outil est à jour sur main.")).toBeVisible();
+    await tab.getByRole("button", { name: "Branche à mettre à jour" }).click();
+    await screen.getByRole("option", { name: /^main/ }).click();
+    await expect.element(tab.getByText("Le code de l'outil est à jour sur main.")).toBeVisible();
     await screen.unmount();
 
     serve((branch) => outdated({ state: "foreign", branch, merge: null }));
-    const foreign = await openDialog();
+    const foreign = await openTab();
     await expect
-      .element(foreign.dialog.getByText(/L'outil n'a pas écrit le code de dev/))
+      .element(foreign.tab.getByText(/L'outil n'a pas écrit le code de dev/))
       .toBeVisible();
   });
 
@@ -206,42 +260,31 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
         );
       },
     );
-    const { dialog, save } = await openDialog();
-    await dialog.getByRole("button", { name: "Garder dev" }).click();
-    await dialog.getByRole("button", { name: /admin\.controller\.ts/ }).click();
-    await dialog.getByRole("button", { name: "Garder dev" }).click();
+    const { tab, save } = await openTab();
+    await tab.getByRole("button", { name: "Garder dev" }).click();
+    await tab.getByRole("button", { name: /admin\.controller\.ts/ }).click();
+    await tab.getByRole("button", { name: "Garder dev" }).click();
     await save.click();
     await expect
-      .element(dialog.getByRole("alert"))
+      .element(tab.getByRole("alert"))
       .toMatchTextContent(/dev a changé entre-temps : la comparaison est refaite/);
     await expect.poll(() => asked).toEqual(["dev", "dev"]);
-    await expect.element(dialog.getByText("Réglés : 1 sur 2")).toBeVisible();
+    await expect.element(tab.getByText("Réglés : 1 sur 2")).toBeVisible();
   });
 
-  it("says the branch it made when its request could not be opened, and the server's refusal", async () => {
-    serve(
-      () => outdated(),
-      () =>
-        HttpResponse.json(
-          {
-            branch: "mise-a-jour-outil",
-            commit: UPDATE,
-            request: null,
-            refusal: { problem: "remote_auth" },
-          },
-          { status: 201 },
-        ),
-    );
-    const { screen, dialog, save } = await openDialog();
+  it("says the branch it made, and where to review it", async () => {
+    serve(() => outdated());
+    const { tab, save } = await openTab();
     await save.click();
     await expect
-      .element(dialog.getByRole("alert"))
-      .toMatchTextContent(/La branche mise-a-jour-outil est prête, mais sa demande de fusion/);
+      .element(tab.getByRole("alert"))
+      .toMatchTextContent(/La branche mise-a-jour-outil est prête/);
     await expect
-      .element(dialog.getByRole("link", { name: "Voir les demandes de fusion" }))
+      .element(tab.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
       .toBeVisible();
-    await screen.unmount();
+  });
 
+  it("says the server's refusal when the branch could not be made", async () => {
     serve(
       () => outdated(),
       () =>
@@ -250,9 +293,9 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
           { status: 503 },
         ),
     );
-    const refused = await openDialog();
+    const refused = await openTab();
     await refused.save.click();
-    await expect.element(refused.dialog.getByRole("alert")).toBeVisible();
+    await expect.element(refused.tab.getByRole("alert")).toBeVisible();
     await expect.element(refused.save).toBeEnabled();
   });
 });

@@ -32,7 +32,8 @@ export type ConflictCode =
   | "default_branch"
   | "branch_not_merged"
   | "migrations_unreadable"
-  | "migrations_changed";
+  | "migrations_changed"
+  | "fix_refused";
 
 /**
  * What the API asked for clashes with the state of the repository: a 409, with its code, and the
@@ -51,12 +52,15 @@ export class Conflict extends Error {
 export class TooLarge extends Error {}
 /**
  * The remote repository refused or failed: a 502, with the reason. `refused` is the server
- * turning down a push it received (a protected branch, a hook), its words in the message.
+ * turning down a push it received (a protected branch, a hook), its words in the message;
+ * `workflows`, a token that may not write the workflow files of GitHub Actions.
  */
 export class RemoteFailure extends Error {
   constructor(
-    readonly reason: "auth" | "unreachable" | "refused" | "other",
+    readonly reason: "auth" | "unreachable" | "refused" | "workflows" | "other",
     message: string,
+    /** The server's own words, when it refused: the console shows them as they are. */
+    readonly said?: string,
   ) {
     super(message);
   }
@@ -143,6 +147,12 @@ export type ResolutionInput = Omit<MergeInput, "expected"> & {
 /** A file the tool writes, whole. */
 export type ToolFile = { path: string; content: string };
 
+/**
+ * A file the tool brought to a project after it last wrote its code, as it wrote it: with a piece
+ * or an application. `before`: what the tool would have written of it without, when it had one.
+ */
+export type ToolAddition = ToolFile & { before?: string | undefined };
+
 /** How the commits of the tool's code are known in a history: their author and their subject. */
 export type ToolMarks = { email: string; subjects: string[] };
 
@@ -216,6 +226,18 @@ export type Publish = (branch: string, commit: string) => Promise<void>;
 
 const ZERO = "0".repeat(40);
 
+/**
+ * The address the tool committed under before the rename to Neithly Studio. A project's history
+ * keeps it: without it, the tool takes a project it made for one it did not, and no longer
+ * updates its code.
+ */
+const OLD_TOOL_EMAIL = "nocode@localhost";
+
+/** Where the additions to the code the tool wrote in `commit` are kept. */
+const additionsRef = (commit: string) => `refs/neithly-studio/additions/${commit}`;
+/** Where they were before the rename: read when the commit has none under the new name. */
+const OLD_additionsRef = (commit: string) => `refs/nocode/additions/${commit}`;
+
 /** The paths of changes, each checked: none twice. */
 export function changedPaths(changes: Change[]) {
   const paths = changes.map((change) => repoPath(change.path));
@@ -227,7 +249,15 @@ export function changedPaths(changes: Change[]) {
 export type RemoteAuth = { askpass: string; token: string | undefined };
 
 function authEnv(auth: RemoteAuth): Record<string, string> {
-  return auth.token ? { GIT_ASKPASS: auth.askpass, NOCODE_GIT_TOKEN: auth.token } : {};
+  return auth.token ? { GIT_ASKPASS: auth.askpass, NEITHLY_STUDIO_GIT_TOKEN: auth.token } : {};
+}
+
+/**
+ * GitHub, to a token without the right on workflows: `refusing to allow a Personal Access Token to
+ * create or update workflow …`.
+ */
+export function refusesWorkflows(reason: string) {
+  return /to create or update workflow/.test(reason);
 }
 
 function remoteFailure(error: unknown): never {
@@ -261,6 +291,8 @@ export class Repository {
   constructor(
     readonly dir: string,
     private readonly git: Git,
+    /** Git for what only reads the repository and writes a folder of the project. */
+    private readonly checkoutGit: Git = git,
   ) {}
 
   async defaultBranch() {
@@ -332,6 +364,30 @@ export class Repository {
       await publish(branch, commit);
     }
     await this.git(["update-ref", ref, commit, old]);
+  }
+
+  /**
+   * Brings a branch that never left the first commit up to `to`, a later commit of the default
+   * branch: `dev` and `staging` are made with the repository, before the jobs that write its
+   * lockfile and its first migration have committed on `main`, and Dev must find both. A branch
+   * with a commit of its own stays where it is. Whether it moved.
+   */
+  async catchUpUntouched(name: string, to: string, publish?: Publish) {
+    const head = await this.requireHead(name);
+    if (head === to) return false;
+    const line = (await this.git(["rev-list", "--parents", "-n", "1", head])).stdout
+      .toString()
+      .trim();
+    // `<commit> <parent>…`: a root commit has no parent.
+    if (line.includes(" ") || !(await this.isAncestor(head, to))) return false;
+    try {
+      await this.move(name, to, head, publish);
+    } catch (error) {
+      // Moved meanwhile by someone else: it is not untouched any more.
+      if (error instanceof CommandError) return false;
+      throw error;
+    }
+    return true;
   }
 
   async createBranch(name: string, from: string, publish?: Publish) {
@@ -850,6 +906,19 @@ export class Repository {
     return { branch, commit, parent };
   }
 
+  /** Undoes a commit nothing has seen: the branch goes back to its parent, if still on it. */
+  async takeBack({
+    branch,
+    commit,
+    parent,
+  }: {
+    branch: string;
+    commit: string;
+    parent: string | null;
+  }) {
+    await this.move(branch, parent!, commit);
+  }
+
   /**
    * A commit with changes over it, as a tree to check out: the drafts of a branch over its head,
    * which its checks read. Nothing points to it, nor moves: git forgets it in time.
@@ -863,7 +932,7 @@ export class Repository {
    * commit of them would hold. Nothing points to it.
    */
   private async treeWith(parent: string | null, changes: Change[], paths: string[]) {
-    const index = join(this.dir, `nocode-index-${randomUUID()}`);
+    const index = join(this.dir, `neithly-studio-index-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: index };
     try {
       await this.git(parent ? ["read-tree", parent] : ["read-tree", "--empty"], { env });
@@ -977,6 +1046,30 @@ export class Repository {
     return modes;
   }
 
+  /**
+   * When each of these commits was made (its committer date), by its full sha: one it does not
+   * have is left out, as a commit an environment runs may never have reached this repository.
+   */
+  async commitDates(shas: string[]) {
+    const known: string[] = [];
+    for (const sha of shas) {
+      try {
+        await this.git(["cat-file", "-e", `${sha}^{commit}`]);
+        known.push(sha);
+      } catch {
+        // Not here: left out.
+      }
+    }
+    if (known.length === 0) return {};
+    const { stdout } = await this.git(["log", "--no-walk=unsorted", "--format=%H %cI", ...known]);
+    const dates: Record<string, string> = {};
+    for (const line of stdout.toString().trim().split("\n")) {
+      const [full, date] = line.split(" ");
+      if (full && date) dates[full] = new Date(date).toISOString();
+    }
+    return dates;
+  }
+
   async remoteUrl() {
     try {
       return (await this.git(["config", "--get", "remote.origin.url"])).stdout.toString().trim();
@@ -984,6 +1077,11 @@ export class Repository {
       if (error instanceof CommandError && error.reason === "exit") return null;
       throw error;
     }
+  }
+
+  /** Forgets the remote and the branches read from it; nothing changes at the remote. */
+  async removeRemote() {
+    await this.git(["remote", "remove", "origin"]);
   }
 
   async setRemote(url: string) {
@@ -1011,10 +1109,10 @@ export class Repository {
   async checkout(commit: string, workTree: string, index: string, leftovers: string[] = []) {
     const options = { env: { GIT_INDEX_FILE: index } };
     const tree = `--work-tree=${workTree}`;
-    await this.git([tree, "read-tree", "-u", "--reset", objectId(commit)], options);
+    await this.checkoutGit([tree, "read-tree", "-u", "--reset", objectId(commit)], options);
     if (leftovers.length === 0) return;
     // Only what the index, the commit's now, does not have; ignored or not.
-    await this.git(
+    await this.checkoutGit(
       [tree, "clean", "-f", "-x", "-q", "--", ...leftovers.map((path) => repoPath(path))],
       options,
     );
@@ -1069,7 +1167,7 @@ export class Repository {
     for (const path of paths) repoPath(path);
 
     // What each path is, as git would commit it, without reading through a link.
-    const probe = join(this.dir, `nocode-index-${randomUUID()}`);
+    const probe = join(this.dir, `neithly-studio-index-${randomUUID()}`);
     try {
       await this.git([tree, "update-index", "--add", "--info-only", "-z", "--stdin"], {
         env: { GIT_INDEX_FILE: probe },
@@ -1182,8 +1280,154 @@ export class Repository {
     return { head, sha: theirs, content: stdout.toString(), conflicts: exitCode, deleted: false };
   }
 
+  /**
+   * Merges two texts typed over the same one, as `git merge-file` does (ADR 0034): the changes of
+   * both, and conflict markers where both changed the same lines.
+   */
+  async mergeTexts(input: { ours: string; ancestor: string; theirs: string }) {
+    const [ours, ancestor, theirs] = await Promise.all([
+      this.writeText(input.ours),
+      this.writeText(input.ancestor),
+      this.writeText(input.theirs),
+    ]);
+    const { stdout, exitCode } = await this.git(
+      [
+        "merge-file",
+        "-p",
+        "--object-id",
+        "-L",
+        // The label the console reads as a conflict still to settle (`CONFLICT_MARKER`).
+        "Your draft",
+        "-L",
+        "Base",
+        "-L",
+        "Saved by someone else",
+        ours,
+        ancestor,
+        theirs,
+      ],
+      { accept: (code) => code > 0 && code < 128 },
+    );
+    return { content: stdout.toString(), conflicts: exitCode };
+  }
+
   /** Takes the branches of the remote as they are: the remote is the reference. */
+  /**
+   * Asks the remote for its branches and keeps nothing: whether it answers with this token. A read,
+   * so a token that may read but not push passes it; a push says the rest.
+   */
+  async checkRemote(auth: RemoteAuth) {
+    try {
+      await this.git(["ls-remote", "--heads", "origin"], { env: authEnv(auth) });
+    } catch (error) {
+      remoteFailure(error);
+    }
+  }
+
+  /**
+   * The commits the remote has that this repository does not, by branch: what someone pushed from
+   * outside the tool. The branches of the remote are read into `refs/remote-heads`, a place of their
+   * own, so that no branch of the project moves and Dev does not deploy: the fetch of the page does
+   * that. Only the branches that are on both sides and behind the remote are listed.
+   */
+  async remoteAhead(auth: RemoteAuth) {
+    try {
+      await this.git(
+        ["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/remote-heads/*"],
+        { env: authEnv(auth) },
+      );
+    } catch (error) {
+      remoteFailure(error);
+    }
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--format=%(refname:strip=2) %(objectname)",
+      "refs/remote-heads",
+    ]);
+    const ahead: { name: string; ahead: number; lost: number }[] = [];
+    for (const line of stdout.toString().split("\n").filter(Boolean)) {
+      const [name, remote] = line.split(" ") as [string, string];
+      const local = await this.head(name);
+      if (!local || local === remote) continue;
+      const behind = await this.countCommits(`${local}..${remote}`);
+      // What a fetch would take from the project: its commits the remote does not have, because
+      // the remote rewrote its history (a reset, a force-push). A push never leaves any.
+      const lost = await this.countCommits(`${remote}..${local}`);
+      if (behind > 0 || lost > 0) ahead.push({ name, ahead: behind, lost });
+    }
+    return ahead;
+  }
+
+  private async countCommits(...range: string[]) {
+    const { stdout } = await this.git(["rev-list", "--count", ...range]);
+    return Number(stdout.toString().trim());
+  }
+
+  /**
+   * The histories a fetch replaced and kept, newest first: the commits of a branch the remote
+   * rewrote or deleted, which `refs/rewritten/<branch>/<seconds>` still holds. `commits` are those
+   * the branch (or any other) does not have.
+   */
+  async rewritten() {
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--format=%(refname:strip=2) %(objectname)",
+      "refs/rewritten",
+    ]);
+    const kept: { branch: string; head: string; commits: number; keptAt: string }[] = [];
+    for (const line of stdout.toString().split("\n").filter(Boolean)) {
+      const [name, head] = line.split(" ") as [string, string];
+      const cut = name.lastIndexOf("/");
+      const seconds = Number(name.slice(cut + 1).split("-")[0]);
+      const commits = await this.countCommits(head, "--not", "--branches");
+      kept.push({
+        branch: name.slice(0, cut),
+        head,
+        commits,
+        keptAt: new Date(seconds * 1000).toISOString(),
+      });
+    }
+    // A history brought back as a branch has no commit left that no branch has: nothing to say.
+    return kept
+      .filter(({ commits }) => commits > 0)
+      .sort((a, b) => b.keptAt.localeCompare(a.keptAt));
+  }
+
+  /**
+   * Brings a kept history back as the branch `recovered/<branch>-<sha7>`, published when asked: a
+   * branch the remote lacks would be dropped by the next fetch, as the history was.
+   */
+  async recoverRewritten(head: string, publish?: Publish) {
+    const commit = objectId(head);
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--points-at",
+      commit,
+      "--format=%(refname:strip=2)",
+      "refs/rewritten",
+    ]);
+    const kept = stdout.toString().split("\n").find(Boolean);
+    if (kept === undefined) throw new NotFound(`No kept history at ${commit}`);
+    const name = `recovered/${kept.slice(0, kept.lastIndexOf("/"))}-${commit.slice(0, 7)}`;
+    try {
+      await this.move(name, commit, null, publish);
+    } catch (error) {
+      if (error instanceof CommandError)
+        throw new Conflict(`The branch ${name} already exists`, "branch_exists");
+      throw error;
+    }
+    return { name, head: commit };
+  }
+
+  /**
+   * The remote is the reference, but never at the cost of a commit nobody can find again: a branch
+   * the remote rewrote (a reset and a force-push) or deleted would lose the commits it had, those
+   * of the tool among them. Before the fetch, each head is noted; after, one the branch no longer
+   * has, and no other branch has either, stays under `refs/rewritten/<branch>/<seconds>`, outside
+   * `refs/heads` so that the next fetch, which prunes, does not take it.
+   */
   async fetch(auth: RemoteAuth) {
+    const before = await this.heads();
     try {
       await this.git(["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/heads/*"], {
         env: authEnv(auth),
@@ -1191,6 +1435,36 @@ export class Repository {
     } catch (error) {
       remoteFailure(error);
     }
+    const seconds = Math.floor(Date.now() / 1000);
+    for (const [name, old] of before) {
+      if ((await this.head(name)) === old) continue;
+      const { stdout } = await this.git([
+        "for-each-ref",
+        "--contains",
+        old,
+        "--count=1",
+        "--format=%(refname)",
+        "refs/heads",
+        "refs/rewritten",
+      ]);
+      if (stdout.toString().trim() !== "") continue;
+      await this.git(["update-ref", `refs/rewritten/${name}/${seconds}-${old.slice(0, 7)}`, old]);
+    }
+  }
+
+  private async heads() {
+    const { stdout } = await this.git([
+      "for-each-ref",
+      "--format=%(refname:strip=2) %(objectname)",
+      "refs/heads",
+    ]);
+    return new Map(
+      stdout
+        .toString()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => line.split(" ") as [string, string]),
+    );
   }
 
   /**
@@ -1209,7 +1483,13 @@ export class Repository {
       if (error instanceof CommandError) {
         // `! [remote rejected] main -> main (pre-receive hook declined)`: read before `rejected`,
         // which a branch that moved is (`! [rejected] main -> main (fetch first)`).
-        const refused = /\[remote rejected\][^\n]*\(([^)\n]*)\)/.exec(error.stderr);
+        // Of an atomic push, the branches refused only with the others say so: not the reason.
+        const rejections = [...error.stderr.matchAll(/\[remote rejected\][^\n]*\(([^)\n]*)\)/g)];
+        const refused =
+          rejections.find((rejection) => !rejection[1]!.startsWith("atomic ")) ?? rejections[0];
+        if (refused && refusesWorkflows(refused[1]!)) {
+          throw new RemoteFailure("workflows", "The token may not write the workflow files");
+        }
         if (refused) {
           const said = error.stderr
             .split("\n")
@@ -1222,6 +1502,7 @@ export class Repository {
               0,
               2000,
             ),
+            said.length > 0 ? said.join("\n").slice(0, 1000) : undefined,
           );
         }
         if (/rejected|non-fast-forward|fetch first|stale info/.test(error.stderr)) {
@@ -1246,13 +1527,9 @@ export class Repository {
 
   /** Pushes every branch to the empty repository at an address, when a project links it. */
   async pushAll(url: string, auth: RemoteAuth) {
-    try {
-      await this.git(["push", url, "refs/heads/*:refs/heads/*"], {
-        env: authEnv(auth),
-      });
-    } catch (error) {
-      remoteFailure(error);
-    }
+    // All or none: a branch taken while another is refused would leave the remote not empty, and
+    // the next try of the link would be refused for it.
+    await this.pushed(["--atomic", url, "refs/heads/*:refs/heads/*"], auth);
   }
 
   /**
@@ -1299,7 +1576,38 @@ export class Repository {
         limits.files,
       ),
       migrations: await this.migrationsBetween(sourceHead, targetHead, limits.migrations),
+      rewrittenMigrations:
+        base === null ? [] : await this.migrationsRewritten(base, sourceHead, limits.migrations),
     };
+  }
+
+  /**
+   * The migrations the source changed or deleted since the commit both branches share: the target
+   * has them as they were, and may have applied them. A database made new later replays the
+   * rewritten text, so the two histories no longer say the same (test of 2026-12-23, D3). Only
+   * the fact is reported: the new SQL is not read for what it does to rows.
+   */
+  private async migrationsRewritten(
+    base: string,
+    source: string,
+    limits: CompareLimits["migrations"],
+  ) {
+    const { stdout } = await this.git([
+      "diff-tree",
+      "-r",
+      "-z",
+      "--name-only",
+      "--diff-filter=MD",
+      base,
+      source,
+      "--",
+      repoPath(limits.folder),
+    ]);
+    return stdout
+      .toString()
+      .split("\0")
+      .filter((path) => path.endsWith("/migration.sql"))
+      .slice(0, limits.files);
   }
 
   /**
@@ -1563,7 +1871,7 @@ export class Repository {
         ? `0 ${ZERO}\t${file.path}`
         : `${side.mode} ${side.blob}\t${file.path}`;
     });
-    const index = join(this.dir, `nocode-index-${randomUUID()}`);
+    const index = join(this.dir, `neithly-studio-index-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: index };
     try {
       await this.git(["read-tree", pair.tree], { env });
@@ -1583,25 +1891,109 @@ export class Repository {
    */
   async toolCode(branch: string, marks: ToolMarks) {
     const head = await this.requireHead(branch);
+    const emails = [marks.email, OLD_TOOL_EMAIL];
     const { stdout } = await this.git([
       "log",
       "-z",
       // Children before their parents: an update comes before the one it was made on.
       "--date-order",
       "--fixed-strings",
-      `--author=<${marks.email}>`,
-      "--format=%H%x00%ae%x00%s",
+      ...emails.map((address) => `--author=<${address}>`),
+      "--format=%H%x00%ae%x00%s%x00%cI",
       head,
       "--",
     ]);
     const fields = stdout.toString().split("\0");
     const subjects = new Set(marks.subjects);
     let commit: string | null = null;
-    for (let at = 0; commit === null && at + 2 < fields.length; at += 3) {
-      const [sha, email, subject] = fields.slice(at, at + 3) as [string, string, string];
-      if (email === marks.email && subjects.has(subject)) commit = objectId(sha);
+    let since: string | null = null;
+    // `-z` ends each record with a NUL that the next one's first field follows (git's own
+    // separator), so a record is four fields.
+    for (let at = 0; commit === null && at + 3 < fields.length; at += 4) {
+      const [sha, email, subject, date] = fields.slice(at, at + 4) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      if (emails.includes(email) && subjects.has(subject)) {
+        commit = objectId(sha);
+        since = date.trim();
+      }
     }
-    return { head, commit, apps: commit === null ? [] : await this.appsOf(commit) };
+    return { head, commit, since, apps: commit === null ? [] : await this.appsOf(commit) };
+  }
+
+  /**
+   * Keeps what the tool adds to a branch, which its last commit of code there does not hold: without
+   * it, an update would take these files for the person's, and conflict on each one they changed
+   * since (ADR 0030). The additions are commits over that one, held by a ref no branch reaches.
+   */
+  async recordToolAdditions(
+    input: ToolMarks & {
+      branch: string;
+      files: ToolAddition[];
+      author: { name: string; email: string };
+    },
+    maxBytes: number,
+  ) {
+    const { commit: last } = await this.toolCode(input.branch, input);
+    if (last === null) return;
+    const ref = additionsRef(last);
+    const tip = await this.refCommit(ref);
+    const from = tip ?? (await this.refCommit(OLD_additionsRef(last))) ?? last;
+    const texts = await this.readTexts(
+      input.files.map((file) => `${from}:${file.path}`),
+      maxBytes,
+    );
+    const changes: Change[] = [];
+    for (const [index, { path, before, content }] of input.files.entries()) {
+      const then = texts[index];
+      if (typeof then !== "string") {
+        changes.push({ path, content });
+      } else if (before !== undefined) {
+        // A file that several pieces share keeps what each brought.
+        changes.push({ path, content: await this.withChanges(then, before, content) });
+      }
+      // Written already, on another branch: the older text is kept. A newer one as the base would
+      // hide from an older branch what the tool changed in between.
+    }
+    if (changes.length === 0) return;
+    const commit = await this.commitOf(await this.treeOf(from, changes), [from], {
+      author: input.author,
+      message: "chore: what the tool added",
+    });
+    await this.git(["update-ref", ref, commit, tip ?? ZERO]);
+  }
+
+  /** The commit a ref names; null when there is no such ref. */
+  private async refCommit(ref: string) {
+    const { stdout } = await this.git(["for-each-ref", "--format=%(objectname)", ref]);
+    return stdout.toString().trim() || null;
+  }
+
+  /**
+   * The files the tool added since `last`, among those it writes today for the branch: those of a
+   * piece or an application the branch no longer has are left out.
+   */
+  private async addedSince(last: string, files: ToolFile[], maxBytes: number) {
+    const tip =
+      (await this.refCommit(additionsRef(last))) ?? (await this.refCommit(OLD_additionsRef(last)));
+    if (tip === null) return [];
+    const { stdout } = await this.git(["diff-tree", "-r", "-z", "--name-only", last, tip]);
+    const written = new Set(files.map((file) => file.path));
+    const paths = stdout
+      .toString()
+      .split("\0")
+      .filter((path) => written.has(path));
+    const texts = await this.readTexts(
+      paths.map((path) => `${tip}:${path}`),
+      maxBytes,
+    );
+    return paths.flatMap((path, index) => {
+      const content = texts[index];
+      return typeof content === "string" ? [{ path, content }] : [];
+    });
   }
 
   /** The folders of `apps/` in a commit. */
@@ -1626,7 +2018,15 @@ export class Repository {
     if ((await this.mergeBase(head, last)) !== last) {
       throw new Conflict(`The branch ${input.branch} does not have ${last}`, "branch_moved");
     }
-    const changes = await this.lastToolCode(last, input, limits.bytes);
+    // What was recorded as the tool added it says more than what is worked out from a model.
+    const changes = [
+      ...new Map(
+        [
+          ...(await this.lastToolCode(last, input, limits.bytes)),
+          ...(await this.addedSince(last, input.files, limits.bytes)),
+        ].map((change) => [change.path, change]),
+      ).values(),
+    ];
     const base =
       changes.length === 0
         ? last
@@ -1863,6 +2263,28 @@ export class Repository {
     return exitCode === 0;
   }
 
+  /** Whether anything under a folder differs from a commit to another. */
+  async changedBetween(from: string, to: string, folder: string) {
+    const { exitCode } = await this.git(
+      ["diff", "--quiet", "--no-ext-diff", objectId(from), objectId(to), "--", repoPath(folder)],
+      { accept: (code) => code === 1 },
+    );
+    return exitCode === 1;
+  }
+
+  /** The files that differ from a commit to another, whatever the change. */
+  async changedNames(from: string, to: string) {
+    const { stdout } = await this.git([
+      "diff",
+      "--name-only",
+      "--no-ext-diff",
+      "-z",
+      objectId(from),
+      objectId(to),
+    ]);
+    return stdout.toString().split("\0").filter(Boolean);
+  }
+
   /** The files a folder has in a commit and had not in another, those only moved left out. */
   async addedFiles(from: string, to: string, folder: string) {
     const { stdout } = await this.git([
@@ -2021,6 +2443,12 @@ export class Repository {
     return { head, paths, files };
   }
 
+  /** The head of a branch and the `migration.sql` of every migration it has. */
+  async migrationsOfBranch(branch: string, limits: CompareLimits["migrations"]) {
+    const head = await this.requireHead(branch);
+    return { head, migrations: await this.migrationsOf(head, limits) };
+  }
+
   /** The `migration.sql` files a commit or a tree has, read as `migrationsBetween` reads them. */
   private async migrationsOf(tree: string, limits: CompareLimits["migrations"]) {
     const folder = repoPath(limits.folder);
@@ -2165,7 +2593,19 @@ async function objectInfo(git: Conversation, name: string) {
 
 /** The options every git command of a repository gets: no hook, ever. */
 export function gitPrefix(dir: string) {
-  return [`--git-dir=${dir}`, "-c", `core.hooksPath=${GIT_DEV_NULL}`];
+  // Maintenance detached from its command would be stopped at the end of the job, its locks left.
+  return [
+    `--git-dir=${dir}`,
+    "-c",
+    `core.hooksPath=${GIT_DEV_NULL}`,
+    "-c",
+    "gc.autoDetach=false",
+    "-c",
+    "maintenance.autoDetach=false",
+    // What the project's user reads, by its group, and no one else.
+    "-c",
+    "core.sharedRepository=0640",
+  ];
 }
 
 /** `items` in groups of at most `length` characters in all, one item at least each. */

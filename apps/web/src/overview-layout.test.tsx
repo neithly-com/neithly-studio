@@ -119,54 +119,6 @@ describe("the tiles of the overview", () => {
   }
 });
 
-/** The page of the database, its engine loaded, the text at `textSize`. */
-async function database(textSize?: "large") {
-  const screen = await renderApp(`${page}/database?tab=engine`);
-  if (textSize) {
-    setPreferences({ textSize });
-    await expect.poll(() => document.documentElement.dataset.textSize).toBe(textSize);
-  }
-  await expect.element(screen.getByText("worker-1")).toBeVisible();
-  return screen;
-}
-
-describe("the engine of the database page", () => {
-  for (const [width, columns] of [
-    [390, 2],
-    [768, 3],
-    [1280, 5],
-  ] as const) {
-    it(`takes ${columns} columns at ${width} px, the values of a row level whatever their labels`, async () => {
-      await screenOf(width);
-      const screen = await database();
-      const grid = region(screen, "Moteur").querySelector("dl")!;
-      const values = [...grid.querySelectorAll("dd")];
-
-      expect(columnsOf(grid)).toBe(columns);
-      // The values of the first row start at one height, though « Réveils en retard (plus de
-      // 5 s) » may take two lines where « Baux » takes one.
-      const firstRow = values.slice(0, columns === 5 ? 5 : columns);
-      expect(new Set(firstRow.map((value) => Math.round(box(value).top))).size).toBe(1);
-    });
-  }
-
-  it("writes its hints in the text font, on lines of their own, with icons at their size", async () => {
-    const screen = await database("large");
-    const engineRegion = screen.getByRole("region", { name: "Moteur" });
-    const oldest = engineRegion.getByText(/^la plus vieille/).element();
-    const late = engineRegion.getByText(/^dû /).element();
-
-    for (const hint of [oldest, late]) {
-      expect(getComputedStyle(hint).fontFamily).not.toMatch(/mono/i);
-      expect(getComputedStyle(hint).display).toBe("block");
-    }
-    for (const icon of region(screen, "Moteur").querySelectorAll("dt svg")) {
-      expect(box(icon).width).toBeCloseTo(box(icon).height, 0);
-      expect(box(icon).width).toBeGreaterThanOrEqual(13);
-    }
-  });
-});
-
 describe("the last failures of the overview", () => {
   it("take the width of the page, a failure a line", async () => {
     await screenOf(1440);
@@ -273,12 +225,10 @@ describe("the overview as it loads", () => {
       const held = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const after =
-        <T,>(data: T) =>
-        async () => {
-          await held;
-          return HttpResponse.json(data as object);
-        };
+      const after = (data: unknown) => async () => {
+        await held;
+        return HttpResponse.json(data as object);
+      };
       worker.use(
         http.get("*/projects/:projectId/environments/:environmentId/engine", after(engine)),
         http.get("*/projects/:projectId/environments/:environmentId/runs", after(failures)),

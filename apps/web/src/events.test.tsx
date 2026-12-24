@@ -1,13 +1,15 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { page as browser } from "vitest/browser";
+import { page as browser, userEvent } from "vitest/browser";
 
+import { getReadDevQueryKey } from "#src/api/generated/api";
 import {
   getListProjectsMockHandler,
   getReadEnvironmentPlanMockHandler,
 } from "#src/api/generated/api.msw";
 import type {
+  DevState,
   EnvironmentPlan,
   EnvironmentPlanApplicationsItemPlanWorkflowsItem,
   EnvironmentPlanApplicationsItemPlanWorkflowsItemVersionsItemTrigger,
@@ -39,7 +41,12 @@ const boutique: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            { applicationId: SHIPPING, url: "http://localhost:3001", keySetAt: null },
+            {
+              applicationId: SHIPPING,
+              url: "http://localhost:3001",
+              connected: true,
+              keySetAt: null,
+            },
           ],
         }
       : environment,
@@ -133,6 +140,36 @@ describe("the events of an environment", () => {
       .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
   });
 
+  it("searches the events, keeps those with a facet, and opens the detail of one in a drawer", async () => {
+    const screen = await renderApp(events);
+    const table = screen.getByRole("table", { name: "Événements" });
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(4);
+
+    await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("paid");
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(2);
+    await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("zzz");
+    await expect.element(screen.getByText("Aucun événement ne correspond.")).toBeVisible();
+    await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("");
+
+    await screen.getByRole("button", { name: "Montrer seulement tous" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Émis par aucun workflow" }).click();
+    // order.delivered and order.refunded: nothing emits them.
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(3);
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: "Retirer le filtre Montrer seulement" }).click();
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(4);
+
+    await screen.getByRole("button", { name: "Ouvrir l'événement order.paid" }).click();
+    const drawer = screen.getByRole("region", { name: /^order\.paid/ });
+    await expect.element(drawer).toBeVisible();
+    await expect
+      .element(drawer.getByRole("link", { name: "pay-order" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
+    expect(screen.router.state.location.search).toMatchObject({ event: "order.paid" });
+    await drawer.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(drawer).not.toBeInTheDocument();
+  });
+
   it("names no application when one API alone is deployed", async () => {
     worker.use(getListProjectsMockHandler({ projects: [project] }));
     worker.use(getReadEnvironmentPlanMockHandler({ applications: [plan.applications[0]!] }));
@@ -182,12 +219,9 @@ describe("the events of an environment", () => {
       }),
     );
     let screen = await renderApp(events);
+    // No workflow at all: the first one is what is missing.
     await expect
-      .element(
-        screen.getByText(
-          "Aucun événement : les workflows de Local n'en émettent ni n'en attendent, et aucune API n'en déclare.",
-        ),
-      )
+      .element(screen.getByRole("heading", { name: "Aucun workflow dans Local" }))
       .toBeVisible();
     await screen.unmount();
 
@@ -205,7 +239,14 @@ describe("the events of an environment", () => {
       }),
     );
     screen = await renderApp(events);
-    await expect.element(screen.getByText("Aucune API n'est déployée dans Local.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune application dans Local" }))
+      .toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
+      .toHaveAttribute("href", "/projects/boutique/environments/local/settings");
   });
 
   it("says when the descriptions cannot be read, and reads them again on demand", async () => {
@@ -225,6 +266,68 @@ describe("the events of an environment", () => {
     down = false;
     await screen.getByRole("button", { name: "Réessayer" }).click();
     await expect.element(screen.getByRole("table", { name: "Événements" })).toBeVisible();
+  });
+
+  // The page kept the events of before a deploy until it was reloaded (#456).
+  it("reads the events of Dev again as soon as Dev runs another commit", async () => {
+    const DEV = "0198f0b2-0000-7000-8000-0000000000d1";
+    const withDev: Project = {
+      ...boutique,
+      environments: [
+        ...boutique.environments,
+        {
+          ...boutique.environments.find((environment) => environment.id === LOCAL)!,
+          id: DEV,
+          slug: "dev",
+          name: "Dev",
+          branch: "dev",
+          deployedByTool: true,
+        },
+      ],
+    };
+    const devState = (commit: string): DevState => ({
+      branch: "dev",
+      head: commit,
+      commit,
+      deployedAt: "2026-11-15T09:00:00.000Z",
+      job: null,
+      applications: [],
+    });
+    let deployed = false;
+    const [api, shipping] = plan.applications;
+    worker.use(
+      getListProjectsMockHandler({ projects: [withDev] }),
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json(devState((deployed ? "b" : "a").repeat(40))),
+      ),
+      http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
+        HttpResponse.json(
+          deployed
+            ? {
+                applications: [
+                  {
+                    ...api!,
+                    plan: {
+                      ...api!.plan!,
+                      events: [...api!.plan!.events, { name: "order.cancelled", label: null }],
+                    },
+                  },
+                  shipping!,
+                ],
+              }
+            : plan,
+        ),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/dev/events");
+    const table = screen.getByRole("table", { name: "Événements" });
+    await expect.element(table.getByText("order.refunded")).toBeVisible();
+    expect(table.getByText("order.cancelled").elements()).toEqual([]);
+
+    // Dev deploys another commit: its next read, as it comes every few seconds, finds it.
+    deployed = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(withDev.id, DEV) });
+    await expect.element(table.getByText("order.cancelled")).toBeVisible();
   });
 
   it("shows a card per event on a phone", async () => {

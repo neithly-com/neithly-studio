@@ -17,23 +17,38 @@ flowchart LR
 | Folder            | Role                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------- |
 | `apps/web`        | The console: React, TanStack Router and Query, Tailwind, Base UI, CodeMirror           |
-| `apps/api`        | Projects, environments, drafts, merge requests. The only one that writes to PostgreSQL |
+| `apps/api`        | Projects, environments, drafts, branch merges. The only one that writes to PostgreSQL  |
 | `apps/executor`   | Git, the checks, Dev and the language server: everything that runs the user's code     |
 | `apps/supervisor` | Starts and restarts everything in the single Docker image                              |
+| `apps/desktop`    | The desktop application: Electron around the console (ADR 0054)                        |
+| `apps/updater`    | Optional container that replaces the tool by its newer image, with a backup (ADR 0046) |
 | `apps/e2e`        | Playwright tests of the whole                                                          |
+
+## The folders of the API
+
+`apps/api/src/projects` is grouped by domain, each folder under the 15-file rule of `AGENTS.md`:
+`repository/` (the git repository of a project, through the executor, its host and its sealed keys),
+`branches/` (drafts, commits, merges and views of a branch), `environments/` (addresses, admin API,
+health, variables, actions on runs) and `dev/` (the Dev server). What serves the project itself
+(controller, service, module, applications, jobs) stays at the root. Imports go by `#src/projects/<folder>/<file>`.
+
+`apps/web/src/lib` is grouped the same way: `editor/` (code, files, drafts, the language server), `runs/`
+(runs, their queries and statistics), `data/` (tables, the query bar, CSV, the diagram of the model)
+and `ui/` (keys, focus, appearance, clipboard); what several of them share stays at the root.
 
 ## Packages
 
-| Folder                                  | Role                                                                       |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `packages/schemas`                      | The contract between the console and the API, in Zod                       |
-| `packages/element-index`                | Reads the elements of a project from its code, and writes the visual edits |
-| `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser    |
-| `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project       |
-| `packages/definition`                   | The no-code definition format, and its validation                          |
-| `packages/workflow`                     | The durable engine. Generated projects have a copy of their own            |
-| `packages/words`                        | The sentences said by packages, by key, in the language shown              |
-| `packages/db`, `queue`, `env`, `logger` | The tables, Valkey and BullMQ, the configuration, the logs                 |
+| Folder                                  | Role                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| `packages/schemas`                      | The contract between the console and the API, in Zod                              |
+| `packages/element-index`                | Reads the elements of a project from its code, and writes the visual edits        |
+| `packages/cli`                          | The `neithly-studio` command: `check --env` compares the code with an environment |
+| `packages/mcp`                          | The `neithly-studio-mcp` command: an MCP server that reads projects, for an AI    |
+| `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser           |
+| `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project              |
+| `packages/definition`                   | The no-code definition format, and its validation                                 |
+| `packages/words`                        | The sentences said by packages, by key, in the language shown                     |
+| `packages/db`, `queue`, `env`, `logger` | The tables, Valkey and BullMQ, the configuration, the logs                        |
 
 Packages have no build: their `exports` point to their sources. Those marked _browser-safe_ in
 [AGENTS.md](../../AGENTS.md) never import Node.

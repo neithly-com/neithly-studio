@@ -1,10 +1,11 @@
-import { connectionTestSchema } from "@repo/schemas";
-import { AppWindow, Server } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { connectionTestSchema, servesAdmin } from "@repo/schemas";
+import { AppWindow, CircleX, Server } from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { testConnection } from "#src/api/generated/api";
 import type { ConnectionResult, TestConnectionBody } from "#src/api/generated/api.schemas";
+import { Consequence } from "#src/components/confirmation";
 import { errorMessage } from "#src/components/form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -12,18 +13,29 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { InlineCode } from "#src/components/ui/inline-code";
 import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { perLanguage } from "#src/lib/format";
-import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs";
+import { useCanWrite } from "#src/lib/rights";
+import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** What a form says an environment does with an application, as typed. */
 export interface DeploymentDraft {
   deployed: boolean;
   url: string;
+  /**
+   * Reached by the tool through its admin API. Off (ADR 0033): deployed where the tool does not
+   * reach, its address only said; no test, no key, no console.
+   */
+  connected: boolean;
 }
 
-export const emptyDeployment = (): DeploymentDraft => ({ deployed: true, url: "" });
+export const emptyDeployment = (): DeploymentDraft => ({
+  deployed: true,
+  url: "",
+  connected: true,
+});
 
 /** The key the APIs of an environment share (ADR 0022), as typed in its form. */
 export interface KeyDraft {
@@ -67,7 +79,7 @@ function keyOf(
   kept: KeptDeployment | undefined,
   key: KeyDraft,
 ): "none" | "typed" | "kept" | "missing" {
-  if (application.type === "web") {
+  if (!servesAdmin(application) || !draft.connected) {
     return "none";
   }
   if (key.key.trim() !== "") {
@@ -103,19 +115,29 @@ export function missingKey(
 
 /**
  * What a form sends of a deployment, the application named by `reference` (its id, or its
- * identifier in a new project): its address. The key goes with the environment.
+ * identifier in a new project): its address, and whether the tool reaches it. The key goes with
+ * the environment.
  */
 export function deploymentInput(reference: string, draft: DeploymentDraft) {
   if (!draft.deployed) {
     return { application: reference, deployed: false as const };
   }
-  return { application: reference, deployed: true as const, url: draft.url };
+  // Said only when off: left out, the server takes it as connected, as before ADR 0033.
+  return {
+    application: reference,
+    deployed: true as const,
+    url: draft.url,
+    ...(draft.connected ? {} : { connected: false }),
+  };
 }
 
 /** Whether a change of a deployment makes its test stale: what it tested changed. */
 export function retests(before: DeploymentDraft, after: DeploymentDraft) {
-  return after.url !== before.url;
+  return after.url !== before.url || after.connected !== before.connected;
 }
+
+/** The deployment is one the tool tests and reads: deployed, and connected (ADR 0033). */
+export const reached = (draft: DeploymentDraft) => draft.deployed && draft.connected;
 
 /**
  * What a connection test said, in words: what answered, or why it did not; a test that could not
@@ -155,6 +177,73 @@ export function resultOk(result: ConnectionResult | string, slug: string) {
   );
 }
 
+/** The codes of a certificate Node does not trust, as the reader quotes them. */
+const UNTRUSTED =
+  /DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT/;
+
+/** A test that failed, in a box: a certificate that is not trusted says what to do. */
+function TestFailure({
+  result,
+  url,
+  slug,
+}: {
+  result: ConnectionResult | string;
+  url: string;
+  slug: string;
+}) {
+  const { t } = useTranslation("environments");
+  const untrusted = typeof result !== "string" && UNTRUSTED.test(result.message ?? "");
+  return (
+    <Consequence
+      tone="lost"
+      icon={CircleX}
+      title={untrusted ? t("test.certificate", { url }) : undefined}
+    >
+      {untrusted ? (
+        t("test.certificateHint")
+      ) : (
+        <span className="whitespace-pre-line">{resultText(result, slug)}</span>
+      )}
+    </Consequence>
+  );
+}
+
+/** A setting of a deployment that is on or off: its name and its hint, its switch at the right. */
+function SwitchRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  label: ReactNode;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
+      <span className="flex min-w-0 flex-col gap-1">
+        <span id={`${id}-label`} className="text-sm font-medium">
+          {label}
+        </span>
+        <span id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </span>
+      </span>
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-hint`}
+        onCheckedChange={onCheckedChange}
+      />
+    </label>
+  );
+}
+
 /** The same in a few words, in the summary of a form: « répond », « Échec : clé refusée ». */
 export function resultShort(result: ConnectionResult | string, slug: string) {
   if (typeof result === "string") {
@@ -187,8 +276,12 @@ export function useConnectionTests() {
     turns.current[key] = turn;
     setTests((all) => ({ ...all, [key]: { status: "testing" } }));
     let result: ConnectionResult | string;
+    // Said here in the words of the fields: the API would answer with their names.
+    const checked = connectionTestSchema.safeParse(body);
     try {
-      result = await testConnection(body);
+      result = checked.success
+        ? await testConnection(body)
+        : [...new Set(checked.error.issues.map((issue) => issue.message))].join("\n");
     } catch (failure) {
       result = errorMessage(failure as Error);
     }
@@ -230,7 +323,10 @@ export function EnvironmentKeyField({
   sealedAt,
   moved,
   error,
+  frozen = false,
 }: {
+  /** The key is an admin's to change: said, not changed. */
+  frozen?: boolean;
   value: KeyDraft;
   onChange: (value: KeyDraft) => void;
   /** When the key the tool keeps was given; null while it keeps none. */
@@ -254,15 +350,18 @@ export function EnvironmentKeyField({
               components={{ hint: <span className="text-muted-foreground" /> }}
             />
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={t("key.replace")}
-            onClick={() => onChange({ replacing: true, key: "" })}
-          >
-            {t("common:actions.replace")}
-          </Button>
+          <WritersOnly>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={frozen}
+              aria-label={t("key.replace")}
+              onClick={() => onChange({ replacing: true, key: "" })}
+            >
+              {t("common:actions.replace")}
+            </Button>
+          </WritersOnly>
         </div>
       </div>
     );
@@ -286,6 +385,7 @@ export function EnvironmentKeyField({
       <Input
         id={`${id}-key`}
         type="password"
+        disabled={frozen}
         value={value.key}
         autoComplete="off"
         aria-invalid={error !== undefined}
@@ -320,6 +420,8 @@ export function DeploymentFields({
   errors,
   browser = false,
   disabled = false,
+  frozen = false,
+  sameAs,
 }: {
   application: DeploymentApplication;
   environmentName: string;
@@ -338,8 +440,13 @@ export function DeploymentFields({
   browser?: boolean;
   /** The form is being sent: its switch is off too, which its `<fieldset>` does not reach. */
   disabled?: boolean;
+  /** Its address is an admin's to change (ADR 0039): said, not changed. */
+  frozen?: boolean;
+  /** Another environment that has this application at this address. */
+  sameAs?: string | undefined;
 }) {
   const { t } = useTranslation("environments");
+  const canWrite = useCanWrite();
   const id = useId();
   const Icon = application.type === "web" ? AppWindow : Server;
   const where = environmentName.trim() || t("form.thisEnvironment");
@@ -357,29 +464,46 @@ export function DeploymentFields({
         <span className="font-mono text-xs text-muted-foreground">
           {application.slug} · {application.type === "web" ? "Web" : "API"}
         </span>
-        <label className="ml-auto flex items-center gap-2 text-sm">
-          <Switch
-            checked={value.deployed}
-            disabled={disabled}
-            onCheckedChange={(deployed) => onChange({ ...value, deployed })}
-          />
-          <span>
-            <Trans
-              t={t}
-              i18nKey="deployment.deployedIn"
-              values={{ name: application.name, where }}
-              components={{ hidden: <span className="sr-only" /> }}
-            />
-          </span>
-        </label>
       </div>
+      <SwitchRow
+        label={
+          <Trans
+            t={t}
+            i18nKey="deployment.deployedIn"
+            values={{ name: application.name, where }}
+            components={{ hidden: <span className="sr-only" /> }}
+          />
+        }
+        hint={t("deployment.deployedHint", { where })}
+        checked={value.deployed}
+        disabled={disabled || frozen}
+        onCheckedChange={(deployed) => onChange({ ...value, deployed })}
+      />
       {value.deployed ? (
         <>
-          <div className="grid gap-3 @lg/page:grid-cols-2">
-            <Field data-invalid={errors.url !== undefined}>
-              <FieldLabel htmlFor={`${id}-url`}>{t("deployment.url")}</FieldLabel>
+          <SwitchRow
+            label={
+              <Trans
+                t={t}
+                i18nKey="deployment.connected"
+                values={{ name: application.name }}
+                components={{ hidden: <span className="sr-only" /> }}
+              />
+            }
+            hint={
+              value.connected ? t("deployment.connectedHint") : t("deployment.notConnectedHint")
+            }
+            checked={value.connected}
+            disabled={disabled || frozen}
+            onCheckedChange={(connected) => onChange({ ...value, connected })}
+          />
+          <Field data-invalid={errors.url !== undefined}>
+            <FieldLabel htmlFor={`${id}-url`}>{t("deployment.url")}</FieldLabel>
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 id={`${id}-url`}
+                className="min-w-48 flex-1"
+                disabled={frozen}
                 value={value.url}
                 inputMode="url"
                 autoComplete="off"
@@ -403,51 +527,57 @@ export function DeploymentFields({
                 }
                 onChange={(event) => onChange({ ...value, url: event.target.value })}
               />
-              {browser && (
-                <FieldDescription id={`${id}-url-description`}>
-                  <Trans
-                    t={t}
-                    i18nKey="deployment.localUrlHint"
-                    components={{ code: <code className="font-mono" /> }}
-                  />
-                </FieldDescription>
+              {canWrite && !browser && value.connected && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={t("deployment.testOf", { name: application.name })}
+                  disabled={testing || value.url.trim() === "" || keyMissing}
+                  onClick={onTest}
+                >
+                  {t("deployment.test")}
+                </Button>
               )}
-              {errors.url !== undefined && (
-                <FieldError id={`${id}-url-error`} errors={[{ message: errors.url }]} />
-              )}
-            </Field>
-          </div>
-          {!browser && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={t("deployment.testOf", { name: application.name })}
-                disabled={testing || value.url.trim() === "" || keyMissing}
-                onClick={onTest}
-              >
-                {t("deployment.test")}
-              </Button>
-              <p
+            </div>
+            {browser && (
+              <FieldDescription id={`${id}-url-description`}>
+                <Trans
+                  t={t}
+                  i18nKey="deployment.localUrlHint"
+                  components={{ code: <code className="font-mono" /> }}
+                />
+              </FieldDescription>
+            )}
+            {errors.url !== undefined && (
+              <FieldError id={`${id}-url-error`} errors={[{ message: errors.url }]} />
+            )}
+          </Field>
+          {canWrite && !browser && value.connected && (
+            <div className="flex flex-col gap-1">
+              <div
                 role="status"
                 className={cn(
                   "text-sm",
-                  done === undefined
-                    ? "text-muted-foreground"
-                    : resultOk(done.result, application.slug)
-                      ? "text-status-completed"
-                      : "text-destructive",
+                  done === undefined ? "text-muted-foreground" : "text-status-completed",
                 )}
               >
-                {testing
-                  ? t("deployment.testing")
-                  : done !== undefined
-                    ? resultText(done.result, application.slug)
-                    : keyMissing && value.url.trim() !== ""
-                      ? t("deployment.keyFirst")
-                      : ""}
-              </p>
+                {testing ? (
+                  t("deployment.testing")
+                ) : done === undefined ? (
+                  keyMissing && value.url.trim() !== "" ? (
+                    t("deployment.keyFirst")
+                  ) : (
+                    ""
+                  )
+                ) : resultOk(done.result, application.slug) ? (
+                  resultText(done.result, application.slug)
+                ) : (
+                  <div className="text-foreground">
+                    <TestFailure result={done.result} url={value.url} slug={application.slug} />
+                  </div>
+                )}
+              </div>
               {done !== undefined && (
                 <span className="text-xs text-muted-foreground">
                   <Trans
@@ -458,6 +588,11 @@ export function DeploymentFields({
                 </span>
               )}
             </div>
+          )}
+          {sameAs !== undefined && (
+            <Consequence tone="warning" title={t("deployment.sameAs", { other: sameAs })}>
+              {t("deployment.sameAsHint", { where, other: sameAs })}
+            </Consequence>
           )}
         </>
       ) : (

@@ -22,9 +22,7 @@ import { OrdersModule } from "#src/orders/orders.module";
     LoggerModule.forRootAsync({
       useFactory: () => ({ pinoHttp: {} }),
     }),
-    // feature:workflow
     HealthModule,
-    // end feature:workflow
     OrdersModule,
   ],
   providers: [],
@@ -82,9 +80,7 @@ import { OrdersModule } from "#src/orders/orders.module";
     LoggerModule.forRootAsync({
       useFactory: () => ({ pinoHttp: {} }),
     }),
-    // feature:workflow
     HealthModule,
-    // end feature:workflow
     OrdersModule,
     BillingModule,
   ],
@@ -142,6 +138,148 @@ export class OrdersModule {}
       OrdersShippingModule: "#src/orders/shipping/shipping.module",
     });
     expect(empty.replaceAll(/\s/g, "")).toContain("@Module({imports:[OrdersShippingModule]})");
+  });
+
+  describe("what the module above lists of the folder", () => {
+    const folder = "apps/api/src/test";
+    const MODULE = "apps/api/src/test/test.module.ts";
+    const CONTROLLER = "apps/api/src/app.controller.ts";
+    const TEST_CONTROLLER = "apps/api/src/test/test.controller.ts";
+    const above = `import { Module } from "@nestjs/common";
+
+import { AppController } from "#src/app.controller";
+import { orderPaidEvent } from "#src/test/events/paid.event";
+import { TestWorkflow } from "#src/test/test.workflow";
+import { CheckoutWorkflow } from "#src/workflows/checkout.workflow";
+import { WorkflowsModule } from "#src/workflows/workflows.module";
+
+@Module({
+  imports: [WorkflowsModule.forFeature({ events: [orderPaidEvent] })],
+  controllers: [AppController],
+  providers: [TestWorkflow, CheckoutWorkflow],
+})
+export class AppModule {}
+`;
+    const routes = `import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
+import { ApiOperation } from "@nestjs/swagger";
+import { z } from "zod";
+
+import { testInput, TestWorkflow } from "#src/test/test.workflow";
+import { operationOf } from "#src/workflows/workflow.decorator";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller()
+export class AppController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Get("/ping")
+  ping() {
+    return "pong";
+  }
+
+  @ApiOperation(operationOf(TestWorkflow))
+  @Post("/test")
+  async test(@Body({ schema: testInput }) body: z.output<typeof testInput>) {
+    return this.workflows.run(TestWorkflow, body);
+  }
+}
+`;
+
+    it("go to it: the workflow, its event, and its route in a controller made for it", () => {
+      const files = written(
+        createModule(folder, { path: APP, text: above }, [{ path: CONTROLLER, text: routes }]),
+      );
+      expect([...files.keys()]).toEqual([MODULE, APP, CONTROLLER, TEST_CONTROLLER]);
+
+      const made = files.get(MODULE)!.text;
+      expect(made).toContain("providers: [TestWorkflow]");
+      expect(made).toContain("controllers: [TestController]");
+      expect(made).toContain("WorkflowsModule.forFeature({ events: [orderPaidEvent] })");
+      expect(made).toContain('import { WorkflowsModule } from "#src/workflows/workflows.module";');
+
+      // What is not of the folder stays where it was.
+      const app = files.get(APP)!.text;
+      expect(app).toContain("providers: [CheckoutWorkflow]");
+      expect(app).toContain("controllers: [AppController]");
+      expect(app).toContain("imports: [TestModule]");
+      expect(app).not.toContain("TestWorkflow");
+      expect(app).not.toContain("orderPaidEvent");
+      expect(app).not.toContain("WorkflowsModule");
+
+      const old = files.get(CONTROLLER)!;
+      expect(old.added).toBe(false);
+      expect(old.text).toContain('@Get("/ping")');
+      expect(old.text).not.toContain("TestWorkflow");
+      expect(old.text).not.toContain("ApiOperation");
+      expect(old.text).not.toContain('"zod"');
+
+      const controller = files.get(TEST_CONTROLLER)!;
+      expect(controller.added).toBe(true);
+      expect(controller.text).toContain('@ApiTags("test")');
+      expect(controller.text).toContain("export class TestController {");
+      expect(controller.text).toContain('@Post("/test")');
+      expect(controller.text).toContain("@ApiOperation(operationOf(TestWorkflow))");
+      expect(controller.text).toContain("this.workflows.run(TestWorkflow, body)");
+      for (const line of [
+        'import { z } from "zod";',
+        'import { testInput, TestWorkflow } from "#src/test/test.workflow";',
+        'import { operationOf } from "#src/workflows/workflow.decorator";',
+      ]) {
+        expect(controller.text).toContain(line);
+      }
+      // The made module and its controller read again as a module and its controller.
+      expect(readFile(TEST_CONTROLLER, controller.text).problems).toEqual([]);
+    });
+
+    it("keep a route that uses more than the workflows, and a folder with nothing to move writes only its module", () => {
+      const needsMore = routes.replace(
+        "this.workflows.run(TestWorkflow, body)",
+        "this.audit.log(body); return this.workflows.run(TestWorkflow, body)",
+      );
+      const files = written(
+        createModule(folder, { path: APP, text: above }, [{ path: CONTROLLER, text: needsMore }]),
+      );
+      expect([...files.keys()]).toEqual([MODULE, APP]);
+      expect(files.get(MODULE)!.text).toContain("providers: [TestWorkflow]");
+
+      const alone = written(
+        createModule("apps/api/src/other", { path: APP, text: above }, [
+          { path: CONTROLLER, text: routes },
+        ]),
+      );
+      expect([...alone.keys()]).toEqual(["apps/api/src/other/other.module.ts", APP]);
+      expect(alone.get(APP)!.text).toContain("providers: [TestWorkflow, CheckoutWorkflow]");
+    });
+
+    it("bring the controller of the folder with them, and the routes join it", () => {
+      const own = `import { Controller, Inject } from "@nestjs/common";
+
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller()
+export class TestController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+}
+`;
+      const text = above
+        .replace(
+          'import { AppController } from "#src/app.controller";',
+          'import { AppController } from "#src/app.controller";\nimport { TestController } from "#src/test/test.controller";',
+        )
+        .replace("controllers: [AppController]", "controllers: [AppController, TestController]");
+      const files = written(
+        createModule(folder, { path: APP, text }, [
+          { path: CONTROLLER, text: routes },
+          { path: TEST_CONTROLLER, text: own },
+        ]),
+      );
+      expect(files.get(MODULE)!.text).toContain("controllers: [TestController]");
+      expect(files.get(APP)!.text).toContain("controllers: [AppController]");
+      const joined = files.get(TEST_CONTROLLER)!;
+      expect(joined.added).toBe(false);
+      expect(joined.text).toContain('@Post("/test")');
+      expect(joined.text.match(/constructor\(/g)).toHaveLength(1);
+    });
   });
 
   it("says why a folder cannot be one", () => {

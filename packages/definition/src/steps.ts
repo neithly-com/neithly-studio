@@ -61,6 +61,7 @@ export type Step =
   | (Effect & { op: "db.get"; table: string; where: Where; or_fail?: OrFail })
   | (Effect & { op: "db.insert"; table: string; values: Record<string, Value> })
   | (Effect & { op: "db.update"; table: string; where: Where; set: Record<string, Assignment> })
+  | (Effect & { op: "db.delete"; table: string; where: Where })
   | (Effect & {
       op: "http.request";
       method: HttpMethod;
@@ -109,6 +110,13 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
       set: z
         .record(identifier, assignment)
         .refine((set) => Object.keys(set).length > 0, "Expected something to set"),
+    }),
+    z.strictObject({
+      ...effect,
+      op: z.literal("db.delete"),
+      table: identifier,
+      // Without a condition it would delete every row: say so with one that is always true.
+      where: where.refine((where) => Object.keys(where).length > 0, "Expected a condition"),
     }),
     z.strictObject({
       ...effect,

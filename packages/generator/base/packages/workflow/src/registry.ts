@@ -22,7 +22,17 @@ export function defineEvent<Schema extends z.ZodType>(
 
 export type WorkflowTrigger =
   | { type: "event"; event: string }
-  | { type: "http" | "cron" | "table" | "discord" };
+  | {
+      type: "cron";
+      /**
+       * When it starts: a cron expression of five fields, `0 6 * * *` each day at 6. Without
+       * one, it starts only by hand, and the engine says so when it starts.
+       */
+      schedule?: string;
+      /** The time zone the expression is read in, `Europe/Paris`; UTC by default. */
+      timezone?: string;
+    }
+  | { type: "http" | "table" | "discord" };
 
 export interface WorkflowDefinition<Output = unknown> {
   slug: string;
@@ -43,6 +53,13 @@ export interface WorkflowDefinition<Output = unknown> {
    * `"order.id"`): those with the same value there. Together by default.
    */
   oneAtATime?: boolean | string | undefined;
+  /** The steps one run may do, its loops included: 10 000 by default. */
+  maxSteps?: number | undefined;
+  /**
+   * How long a chain of events may grow through this workflow: an event starts a run that emits
+   * one, and so on. 20 by default.
+   */
+  maxEventChain?: number | undefined;
   run: (ctx: WorkflowContext, input: never) => Promise<Output>;
 }
 
@@ -56,6 +73,8 @@ export function defineWorkflow<Schema extends z.ZodType, Output>(workflow: {
   /** True by default. */
   rollbackOnFailure?: boolean;
   oneAtATime?: boolean | string | undefined;
+  maxSteps?: number | undefined;
+  maxEventChain?: number | undefined;
   run: (ctx: WorkflowContext, input: z.output<Schema>) => Promise<Output>;
 }): WorkflowDefinition<Output> {
   return {
@@ -65,6 +84,15 @@ export function defineWorkflow<Schema extends z.ZodType, Output>(workflow: {
     definition: workflow.definition ?? {},
     rollbackOnFailure: workflow.rollbackOnFailure ?? true,
   };
+}
+
+function isTimeZone(name: string) {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The workflows and the events of the code, as the engine looks them up. */
@@ -82,6 +110,17 @@ export function createRegistry(
       throw new Error(`Unknown event: ${name}`);
     }
     return definition;
+  }
+  // A scheduled run is given nothing: an input that wants a field would fail at every start.
+  for (const { slug, trigger, input } of workflows) {
+    if (trigger.type !== "cron") continue;
+    if (trigger.schedule === undefined) continue;
+    if (trigger.timezone !== undefined && !isTimeZone(trigger.timezone)) {
+      throw new Error(`Workflow ${slug} has an unknown time zone: ${trigger.timezone}`);
+    }
+    if (!input.safeParse({}).success) {
+      throw new Error(`Workflow ${slug} starts on a schedule: its input must accept {}`);
+    }
   }
   // Checked here, not by sync: another app may already have put the event in the database.
   for (const workflow of workflows) {

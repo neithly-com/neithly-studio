@@ -5,8 +5,10 @@ import {
   type NewColumn,
   type NewColumnType,
   NOW,
+  type OnDelete,
   type TableReference,
 } from "@repo/element-index";
+import type { ParseKeys } from "i18next";
 import { Plus, X } from "lucide-react";
 import {
   type Dispatch,
@@ -20,14 +22,17 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { type ColumnOption, ColumnOptions } from "#src/components/column-options";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
-import { IconButton } from "#src/components/ui/icon-button";
+import { Combobox } from "#src/components/ui/combobox";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf as wordsByKey } from "#src/i18n/words";
-import { wordsOf } from "#src/lib/type-words";
+import { wordsOf } from "#src/lib/data/type-words";
+import { cn } from "#src/lib/utils";
 
 // The columns of a new table (V3-nouvel-element): a name and a type each, whether a row may leave
 // it empty, and what its type needs besides: the values of a list of choices, the table a relation
@@ -54,6 +59,14 @@ export interface ColumnRow {
   values: string[];
   /** The name of the table a relation points at, none while it is not chosen. */
   references: string;
+  /** A list of values of its type (#530). */
+  array: boolean;
+  /** No two rows hold the same value. */
+  unique: boolean;
+  /** With `unique`, on a text: `Ann` and `ann` are the same value. */
+  ignoreCase: boolean;
+  /** What deleting the row a relation points at does; none: it is refused. */
+  onDelete: OnDelete | "";
 }
 
 /** A row with nothing typed yet: a required text. */
@@ -65,6 +78,10 @@ export const emptyColumnRow = (id: number): ColumnRow => ({
   default: "",
   values: [],
   references: "",
+  array: false,
+  unique: false,
+  ignoreCase: false,
+  onDelete: "",
 });
 
 /** A column as `createTable` writes it, from its row: what its type does not take left out. */
@@ -72,17 +89,79 @@ export function columnOfRow(row: ColumnRow, tables: readonly TableReference[]): 
   const column: NewColumn = { name: row.name.trim(), type: row.type };
   if (row.optional) column.optional = true;
   if (row.type === "enum") column.values = row.values;
-  if (NEW_DEFAULTS[row.type] !== undefined && row.default.trim() !== "") {
+  if (row.array && row.type !== "relation") column.array = true;
+  if (!column.array && NEW_DEFAULTS[row.type] !== undefined && row.default.trim() !== "") {
     column.default = row.type === "boolean" ? row.default === "true" : row.default.trim();
   }
   if (row.type === "relation") {
     const target = tables.find((table) => table.name === row.references);
     if (target) column.references = target;
+    if (row.onDelete !== "") column.onDelete = row.onDelete;
   }
+  if (row.unique) column.unique = true;
+  if (row.unique && row.ignoreCase && row.type === "string" && !row.array) column.ignoreCase = true;
   return column;
 }
 
-/** The columns between the key of a table and its date: added, changed and removed. */
+/** A column of the list: its name, then its type in short; a button for one that is edited. */
+export function ColumnItem({
+  name,
+  summary,
+  current,
+  onSelect,
+}: {
+  name: string;
+  summary: string;
+  current?: boolean;
+  onSelect?: () => void;
+}) {
+  const content = (
+    <>
+      <span className="truncate font-mono text-[13px]">{name}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{summary}</span>
+    </>
+  );
+  const row = "flex h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left";
+  return (
+    <li>
+      {onSelect ? (
+        <button
+          type="button"
+          aria-current={current || undefined}
+          onClick={onSelect}
+          className={cn(
+            row,
+            "cursor-pointer outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring",
+            current && "bg-muted hover:bg-muted",
+          )}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className={row}>{content}</div>
+      )}
+    </li>
+  );
+}
+
+/** What a column is, in a few words: `→ clients`, `text · unique`, `decimal?`. */
+function summaryOf(row: ColumnRow) {
+  const words =
+    row.type === "relation"
+      ? row.references
+        ? i18n.t("fields:table.relation", { table: row.references })
+        : wordsOf("relation")
+      : row.array
+        ? i18n.t("fields:table.arrayOf", { type: wordsOf(row.type) })
+        : wordsOf(row.type);
+  const typed = row.optional ? `${words}?` : words;
+  return row.unique ? `${typed} · ${i18n.t("fields:column.uniqueWord")}` : typed;
+}
+
+/**
+ * The columns of a new table: their list on the left, between its key and its date, and the one
+ * chosen edited on the right.
+ */
 export function ColumnRows({
   rows,
   tables,
@@ -97,7 +176,7 @@ export function ColumnRows({
   onRowsChange: Dispatch<SetStateAction<ColumnRow[]>>;
   /** A row was added, its name still to type. */
   onAdd?: () => void;
-  /** Rows that are not typed, drawn before and after those that are: a table's key. */
+  /** Items that are not typed, before and after those that are: a table's key and its date. */
   before?: ReactNode;
   after?: ReactNode;
 }) {
@@ -105,33 +184,45 @@ export function ColumnRows({
   const titleId = useId();
   const nextRow = useRef(0);
   const box = useRef<HTMLDivElement>(null);
-  // Where the focus goes once the rows are drawn again: the name of a row, or the button that
-  // adds one when none is left.
-  const focusTo = useRef<number>(undefined);
+  const [chosen, setChosen] = useState<number>();
+  // The focus is to go to the name of the chosen column, or to the button that adds one.
+  const toFocus = useRef(false);
+  const shown = rows.find((row) => row.id === chosen) ?? rows[0];
+  const place = shown ? rows.indexOf(shown) + 1 : 0;
 
   const change = (id: number, change: Partial<ColumnRow>) =>
     onRowsChange((current) => current.map((row) => (row.id === id ? { ...row, ...change } : row)));
 
   useEffect(() => {
-    const at = focusTo.current;
-    if (at === undefined) return;
-    focusTo.current = undefined;
-    const names = box.current?.querySelectorAll<HTMLInputElement>("[data-column-name]");
-    const next = names?.[Math.min(at, names.length - 1)];
-    if (next) next.focus();
+    if (!toFocus.current) return;
+    toFocus.current = false;
+    const name = box.current?.querySelector<HTMLInputElement>("[data-column-name]");
+    if (name) name.focus();
     else box.current?.querySelector<HTMLButtonElement>("[data-add]")?.focus();
   }, [rows]);
 
+  // The list scrolls: the column shown stays in sight, the one just added included.
+  useEffect(() => {
+    box.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [rows.length, chosen]);
+
   const addRow = () => {
-    nextRow.current += 1;
-    focusTo.current = rows.length;
-    onRowsChange((current) => [...current, emptyColumnRow(nextRow.current)]);
+    // The rows outlive this component (the dialog keeps them when it is closed), so its own count
+    // restarts at 0 on reopening: the id comes after those that exist, or two rows share one and
+    // renaming one renames both.
+    const id = Math.max(nextRow.current, ...rows.map((row) => row.id)) + 1;
+    nextRow.current = id;
+    toFocus.current = true;
+    setChosen(id);
+    onRowsChange((current) => [...current, emptyColumnRow(id)]);
     onAdd?.();
   };
 
-  const removeRow = (at: number) => {
-    focusTo.current = at;
-    onRowsChange((current) => current.filter((_, index) => index !== at));
+  const removeRow = (row: ColumnRow) => {
+    const at = rows.indexOf(row);
+    toFocus.current = true;
+    setChosen((rows[at + 1] ?? rows[at - 1])?.id);
+    onRowsChange((current) => current.filter((each) => each.id !== row.id));
   };
 
   return (
@@ -139,42 +230,68 @@ export function ColumnRows({
       <span id={titleId} className="text-sm font-medium">
         {t("column.title")}
       </span>
-      {before}
-      {rows.map((row, at) => (
-        <ColumnRowFields
-          key={row.id}
-          row={row}
-          // Said by its name, or its place while it has none.
-          said={row.name.trim() || String(at + 1)}
-          place={at + 1}
-          tables={tables}
-          onChange={(changed) => change(row.id, changed)}
-          onRemove={() => removeRow(at)}
-        />
-      ))}
-      {after}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        data-add
-        className="self-start"
-        onClick={addRow}
-      >
-        <Plus aria-hidden /> {t("column.add")}
-      </Button>
+      {/* A height of its own, the columns scrolling in it: the buttons under it stay in place. */}
+      <div className="grid min-h-80 shrink-0 grid-cols-1 rounded-lg border sm:h-96 sm:grid-cols-[14rem_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-1 border-b p-2 sm:border-r sm:border-b-0">
+          {/* Room for the focus ring of its buttons, which the scroll would cut. */}
+          <ul className="-m-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto p-0.5">
+            {before}
+            {rows.map((row, at) => (
+              <ColumnItem
+                key={row.id}
+                name={row.name.trim() || t("column.unnamed", { position: at + 1 })}
+                summary={summaryOf(row)}
+                current={row === shown}
+                onSelect={() => setChosen(row.id)}
+              />
+            ))}
+            {after}
+          </ul>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-add
+            className="self-start"
+            onClick={addRow}
+          >
+            <Plus aria-hidden /> {t("column.add")}
+          </Button>
+        </div>
+        {shown && (
+          <ColumnRowFields
+            key={shown.id}
+            row={shown}
+            // Said by its name, or its place while it has none.
+            said={shown.name.trim() || String(place)}
+            place={place}
+            tables={tables}
+            onChange={(changed) => change(shown.id, changed)}
+            onRemove={() => removeRow(shown)}
+          />
+        )}
+      </div>
     </div>
   );
 }
 
-/**
- * The width of each part of a row: its name, its type, « Facultatif », its removal. On one line:
- * the editor, where the dialog opens, takes 1 024 pixels at least.
- */
-export const COLUMN_GRID = "grid grid-cols-[minmax(0,1fr)_10rem_6.5rem_auto] items-center gap-2";
+/** A label above its field, the column it is about said to a screen reader. */
+function Above({ id, words, name }: { id: string; words: ParseKeys<"fields">; name: string }) {
+  const { t } = useTranslation("fields");
+  return (
+    <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+      <Trans
+        t={t}
+        i18nKey={words}
+        values={{ name }}
+        components={{ hidden: <span className="sr-only" /> }}
+      />
+    </label>
+  );
+}
 
-/** A column of a new table, or one added to a table: its name, type, « Facultatif », options. */
-export function ColumnRowFields({
+/** The column chosen in a new table: its name, its type, what its type needs, its options. */
+function ColumnRowFields({
   row,
   said,
   place,
@@ -190,91 +307,187 @@ export function ColumnRowFields({
   onRemove: () => void;
 }) {
   const { t } = useTranslation("fields");
+  const id = useId();
   const note = TYPE_NOTES[row.type];
   const kind = NEW_DEFAULTS[row.type];
-  const hasOptions = note !== undefined || kind !== undefined || row.type === "relation";
   const choices = kind && defaultChoicesOf(kind, row.values);
+  const options: ColumnOption[] = [
+    { key: "optional", label: t("options.optional"), on: row.optional },
+    {
+      key: "unique",
+      label: t("options.unique"),
+      on: row.unique,
+      unavailable: row.array ? t("options.notWithList") : undefined,
+    },
+    ...(row.type === "string" && !row.array
+      ? [
+          {
+            key: "ignoreCase" as const,
+            label: t("options.ignoreCase"),
+            on: row.unique && row.ignoreCase,
+            unavailable: row.unique ? undefined : t("options.onlyWithUnique"),
+          },
+        ]
+      : []),
+    ...(row.type === "relation"
+      ? []
+      : [
+          {
+            key: "array" as const,
+            label: t("options.array"),
+            on: row.array,
+            unavailable: row.unique ? t("options.notWithUnique") : undefined,
+          },
+        ]),
+  ];
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className={COLUMN_GRID}>
-        <Input
-          data-column-name
-          value={row.name}
-          className="font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t("column.name", { name: place })}
-          placeholder={t("column.example")}
-          onChange={(changed) => onChange({ name: changed.target.value })}
-        />
+    <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-3">
+      <div className="flex flex-col gap-1">
+        <Above id={`${id}-name`} words="column.nameLabel" name={String(place)} />
+        <div className="flex items-center gap-2">
+          <Input
+            id={`${id}-name`}
+            data-column-name
+            value={row.name}
+            className="min-w-0 flex-1 font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t("column.example")}
+            onChange={(changed) => onChange({ name: changed.target.value })}
+          />
+          <RemoveButton
+            type="button"
+            label={t("column.remove", { name: said })}
+            onClick={onRemove}
+          />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Above id={`${id}-type`} words="column.typeLabel" name={said} />
         <Select
+          id={`${id}-type`}
           value={row.type}
-          aria-label={t("column.type", { name: said })}
+          wrapperClassName="w-full"
           onChange={(changed) =>
             // A default is of its type: « 1 » typed for a number is no boolean.
-            onChange({ type: changed.target.value as NewColumnType, default: "" })
+            onChange({
+              type: changed.target.value as NewColumnType,
+              default: "",
+              ...(changed.target.value === "relation" ? { array: false } : {}),
+            })
           }
         >
           {NEW_COLUMN_TYPES.map((type) => (
             <option key={type} value={type}>
+              <TypeIcon type={type} />
               {wordsOf(type)}
             </option>
           ))}
         </Select>
-        {/* Seen on every row: a column is required unless it is said optional (J2). */}
-        <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
-          <Checkbox
-            checked={row.optional}
-            onChange={(changed) => onChange({ optional: changed.target.checked })}
-          />
-          <Trans
-            t={t}
-            i18nKey="column.optionalOf"
-            values={{ name: said }}
-            components={{ hidden: <span className="sr-only" /> }}
-          />
-        </label>
-        <IconButton type="button" label={t("column.remove", { name: said })} onClick={onRemove}>
-          <X aria-hidden />
-        </IconButton>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
-      {hasOptions && (
-        <div className="flex flex-col gap-1.5 border-l-2 pl-3 text-xs text-muted-foreground">
-          {note && <p>{note}</p>}
-          {row.type === "enum" && (
-            <ChoiceValues
+      {row.type === "relation" &&
+        (tables.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("column.noTarget")}</p>
+        ) : (
+          <>
+            <Target
               said={said}
-              values={row.values}
-              onChange={(values) =>
-                onChange({
-                  values,
-                  // A default no longer among the values goes with it.
-                  ...(values.includes(row.default) ? {} : { default: "" }),
-                })
-              }
+              value={row.references}
+              tables={tables}
+              onChange={(value) => onChange({ references: value })}
             />
-          )}
-          {kind !== undefined && (choices === undefined || choices.length > 0) && (
-            <DefaultField
+            <OnDeleteField
               said={said}
-              value={row.default}
-              choices={choices}
-              onChange={(value) => onChange({ default: value })}
+              value={row.onDelete}
+              optional={row.optional}
+              onChange={(onDelete) => onChange({ onDelete })}
             />
-          )}
-          {row.type === "relation" &&
-            (tables.length === 0 ? (
-              <p>{t("column.noTarget")}</p>
-            ) : (
-              <Target
-                said={said}
-                value={row.references}
-                tables={tables}
-                onChange={(value) => onChange({ references: value })}
-              />
-            ))}
+          </>
+        ))}
+      {row.type === "enum" && (
+        <div className="text-xs text-muted-foreground">
+          <ChoiceValues
+            said={said}
+            values={row.values}
+            onChange={(values) =>
+              onChange({
+                values,
+                // A default no longer among the values goes with it.
+                ...(values.includes(row.default) ? {} : { default: "" }),
+              })
+            }
+          />
         </div>
       )}
+      {kind !== undefined && !row.array && (choices === undefined || choices.length > 0) && (
+        <DefaultField
+          said={said}
+          value={row.default}
+          choices={choices}
+          onChange={(value) => onChange({ default: value })}
+        />
+      )}
+      <div className="flex flex-col gap-1">
+        <span aria-hidden className="text-xs font-medium text-muted-foreground">
+          {t("options.label")}
+        </span>
+        <ColumnOptions
+          field
+          name={said}
+          options={options}
+          onToggle={(option, on) => {
+            if (option === "optional") {
+              // A column is required unless it is said optional (J2), and only an optional one
+              // can be emptied.
+              onChange({
+                optional: on,
+                ...(!on && row.onDelete === "set null" ? { onDelete: "" } : {}),
+              });
+            } else if (option === "unique")
+              onChange({ unique: on, ...(on ? {} : { ignoreCase: false }) });
+            else if (option === "ignoreCase") onChange({ ignoreCase: on });
+            else if (option === "array") onChange({ array: on, ...(on ? { default: "" } : {}) });
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** What deleting the row a relation points at does to the rows that do. */
+export function OnDeleteField({
+  said,
+  value,
+  optional,
+  disabled,
+  onChange,
+}: {
+  said: string;
+  value: OnDelete | "";
+  /** Whether the column may be left empty: only then can it be emptied. */
+  optional: boolean;
+  disabled?: boolean;
+  onChange: (value: OnDelete | "") => void;
+}) {
+  const { t } = useTranslation("fields");
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Above id={id} words="column.onDelete" name={said} />
+      <Select
+        id={id}
+        value={value}
+        disabled={disabled}
+        wrapperClassName="w-full"
+        onChange={(changed) => onChange(changed.target.value as OnDelete | "")}
+      >
+        <option value="">{t("column.onDeletes.refuse")}</option>
+        <option value="cascade">{t("column.onDeletes.cascade")}</option>
+        {(optional || value === "set null") && (
+          <option value="set null">{t("column.onDeletes.empty")}</option>
+        )}
+      </Select>
     </div>
   );
 }
@@ -316,21 +529,13 @@ function DefaultField({
   const { t } = useTranslation("fields");
   const id = useId();
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={id}>
-        <Trans
-          t={t}
-          i18nKey="default.for"
-          values={{ name: said }}
-          components={{ hidden: <span className="sr-only" /> }}
-        />
-      </label>
+    <div className="flex flex-col gap-1">
+      <Above id={id} words="default.for" name={said} />
       {choices ? (
         <Select
           id={id}
           value={value}
-          wrapperClassName="w-48"
-          className="text-foreground"
+          wrapperClassName="w-full"
           onChange={(changed) => onChange(changed.target.value)}
         >
           <option value="">{t("default.none")}</option>
@@ -346,7 +551,6 @@ function DefaultField({
           value={value}
           autoComplete="off"
           placeholder={t("default.none")}
-          className="w-48 text-foreground"
           onChange={(changed) => onChange(changed.target.value)}
         />
       )}
@@ -355,7 +559,7 @@ function DefaultField({
 }
 
 /** The table a relation points at, by its key id. */
-function Target({
+export function Target({
   said,
   value,
   tables,
@@ -369,37 +573,26 @@ function Target({
   const { t } = useTranslation("fields");
   const id = useId();
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={id}>
-        <Trans
-          t={t}
-          i18nKey="column.toTable"
-          values={{ name: said }}
-          components={{ hidden: <span className="sr-only" /> }}
-        />
-      </label>
-      <Select
+    <div className="flex flex-col gap-1">
+      <Above id={id} words="column.toTable" name={said} />
+      <Combobox
         id={id}
         value={value}
-        wrapperClassName="w-48"
-        className="font-mono text-foreground"
-        onChange={(changed) => onChange(changed.target.value)}
-      >
-        <option value="">{t("column.chooseTable")}</option>
-        {tables.map((table) => (
-          <option key={table.name} value={table.name}>
-            {table.name}
-          </option>
-        ))}
-      </Select>
-      {value !== "" && <span>{t("column.byKey")}</span>}
+        mono
+        wrapperClassName="w-full"
+        options={[
+          { value: "", label: t("column.chooseTable") },
+          ...tables.map((table) => ({ value: table.name })),
+        ]}
+        onValueChange={onChange}
+      />
     </div>
   );
 }
 
 /**
- * The values of a list of choices, typed one by one: Entrée or « + » adds the one typed, each goes
- * by its own button. A value it has already is said, not added twice.
+ * The values of a list of choices, typed one by one: Entrée, « + » or leaving the field adds the one
+ * typed, each goes by its own button. A value it has already is said, not added twice.
  */
 export function ChoiceValues({
   said,
@@ -463,6 +656,9 @@ export function ChoiceValues({
             setTwice(false);
           }}
           onKeyDown={onKeyDown}
+          // Leaving the field with a value typed adds it: clicking « Create » or closing the dialog
+          // without Entrée used to drop it, and the code that used it no longer compiled (G37).
+          onBlur={add}
           className="h-7 w-48 text-xs"
         />
         <IconButton

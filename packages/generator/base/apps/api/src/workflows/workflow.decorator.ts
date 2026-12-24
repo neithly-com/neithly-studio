@@ -46,14 +46,19 @@ export interface WorkflowOptions extends WorkflowDescription {
    * (`"equipmentId"`, `"order.id"`). What it read is still true when it writes.
    */
   oneAtATime?: boolean | string;
+  /** The steps one run may do, its loops included: 10 000 by default. */
+  maxSteps?: number;
+  /** How long a chain of events may grow through this workflow: 20 by default. */
+  maxEventChain?: number;
 }
 
 /**
  * What a class decorated with `@Workflow` does: its code, whose steps are its methods decorated
- * `@Step`, the rest of the engine imported.
+ * `@Step`, the rest of the engine imported. A `run` that takes a second argument asks for the
+ * signed-in user of its route: `run(input: Input, currentUser: CurrentUser)`.
  */
-export interface WorkflowRun<Input = unknown, Output = unknown> {
-  run(input: Input): Promise<Output>;
+export interface WorkflowRun<Input = unknown, Output = unknown, Caller = never> {
+  run(input: Input, currentUser: Caller): Promise<Output>;
 }
 
 export const WorkflowMetadata = DiscoveryService.createDecorator<WorkflowOptions>();

@@ -17,6 +17,11 @@ const triggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("http"), method: z.string().optional(), path: z.string().optional() }),
   z.object({ type: z.literal("event"), event: z.string().optional() }),
   z.object({ type: z.literal("manual") }),
+  z.object({
+    type: z.literal("cron"),
+    schedule: z.string().optional(),
+    timezone: z.string().optional(),
+  }),
   z.object({ type: z.literal("unknown") }),
 ]);
 
@@ -97,6 +102,14 @@ const tableColumnSchema = z.object({
   /** No two rows hold the same value: what `read-then-write` is not said for. */
   unique: z.literal(true).optional(),
   primaryKey: z.literal(true).optional(),
+  /**
+   * What `.references(() => clientsTable.id)` points at: the variable of the table, its column.
+   * Kept in the answer: the console reads the tables a commit deletes from it, and the schema
+   * would strip it otherwise (scenario 13, R4 replayed).
+   */
+  references: z
+    .object({ table: z.string(), column: z.string(), onDelete: z.string().optional() })
+    .optional(),
 });
 
 const common = {
@@ -105,6 +118,9 @@ const common = {
   /** The class, or the constant, that declares it. */
   declaredAs: z.string().optional(),
 };
+
+/** A text of an extension in the languages of the console. */
+const textsSchema = z.object({ en: z.string(), fr: z.string() });
 
 /** The modules whose providers list a class, by the path of their file: what it can inject. */
 const modulesSchema = z.array(z.string()).optional();
@@ -117,6 +133,8 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     name: z.string().optional(),
     version: z.int(),
     trigger: triggerSchema,
+    /** Who may call its route: `key`, `user`, or `public` (no guard on it). */
+    access: z.enum(["key", "user", "public"]).optional(),
     description: z.string().optional(),
     /** What its code emits and waits for. */
     emits: z.array(z.string()),
@@ -158,6 +176,34 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     kind: z.literal("table"),
     name: z.string().optional(),
     columns: z.array(tableColumnSchema),
+    /** Its uniqueness over columns and its indexes: one over a single column finds a row by it. */
+    indexes: z
+      .array(z.object({ kind: z.enum(["unique", "index"]), columns: z.array(z.string()) }))
+      .optional(),
+  }),
+  /** A node of a module (ADR 0051), in `packages/<owner>--<name>/…/<slug>.node.ts`. */
+  z.object({
+    ...common,
+    kind: z.literal("node"),
+    extension: z.string().optional(),
+    slug: z.string(),
+    label: textsSchema.optional(),
+    description: textsSchema.optional(),
+    category: z.string().optional(),
+    /** The name of a Lucide icon, as the extension gives it. */
+    icon: z.string().optional(),
+    /** What its extension calls the fields of its input, by name: those it labels. */
+    fieldLabels: z.record(z.string(), textsSchema).optional(),
+    /** The function each application calls it by (ADR 0068): `BasicAuth.hashPassword`. */
+    calledAs: z
+      .array(z.object({ app: z.string(), object: z.string(), function: z.string() }))
+      .optional(),
+    schema: z
+      .object({
+        fields: z.array(schemaFieldSchema),
+        rules: z.array(codeRuleSchema).optional(),
+      })
+      .optional(),
   }),
 ]);
 

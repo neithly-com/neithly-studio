@@ -17,7 +17,6 @@ import {
   getReadEnvironmentStepMockHandler,
 } from "#src/api/generated/api.msw";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { PROBLEM_SHORT } from "#src/lib/runs";
 import {
   engine,
   health,
@@ -74,8 +73,10 @@ const inside = (container: Element) => container.contains(document.activeElement
 describe("the navigation on a phone", () => {
   it("is a drawer opened from the header, which takes the focus and keeps Tab inside", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
-    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+    const screen = await renderApp("/settings");
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     // No sidebar beside the page, nor any of its reads.
     expect(screen.getByRole("navigation", { name: "Navigation" }).elements()).toEqual([]);
 
@@ -96,7 +97,7 @@ describe("the navigation on a phone", () => {
 
   it("closes on a link, the focus on the heading of the new page", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
+    const screen = await renderApp("/settings");
     await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
 
@@ -109,7 +110,7 @@ describe("the navigation on a phone", () => {
 
   it("leaves the keys of the page working once it is gone: its focus is not kept in a dialog", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
+    const screen = await renderApp("/settings");
     await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await drawer.getByRole("link", { name: "Vue du projet" }).click();
@@ -118,7 +119,9 @@ describe("the navigation on a phone", () => {
     // A key of one letter is ignored while the focus is in a dialog.
     await userEvent.keyboard("gs");
 
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
   });
 
   it("closes on a link to the page it is on, the focus back on its button", async () => {
@@ -157,14 +160,14 @@ describe("the navigation on a phone", () => {
   });
 
   it("keeps the page behind it where it was, and where it was once it is gone", async () => {
-    await screenOf(390, 500);
+    await screenOf(390, 360);
     const screen = await renderApp(`/projects/boutique`);
     const heading = screen.getByRole("heading", { name: "Boutique", level: 1 });
     await expect.element(heading).toBeVisible();
-    // Down the page: the drawer must not take it back to its top. The view of a project scrolls
-    // 142 px here, since its last failures went.
-    window.scrollTo(0, 100);
-    await expect.poll(() => window.scrollY).toBe(100);
+    // Down the page: the drawer must not take it back to its top. The view of a project, now without
+    // its table of applications, scrolls 60 px or more only on a screen this short (92 px on a touch one).
+    window.scrollTo(0, 60);
+    await expect.poll(() => window.scrollY).toBe(60);
     // Read from the page: behind the modal drawer, it is out of reach of the roles.
     const at = () => document.querySelector("main h1")!.getBoundingClientRect().top;
     const top = at();
@@ -179,20 +182,20 @@ describe("the navigation on a phone", () => {
     expect(at()).toBeCloseTo(top, 0);
     await userEvent.keyboard("{Escape}");
     await expect.element(drawer).not.toBeInTheDocument();
-    expect(window.scrollY).toBe(100);
+    expect(window.scrollY).toBe(60);
   });
 
   it("shows everything, whatever fold of the sidebar the viewer keeps", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
+    const screen = await renderApp("/settings");
     setPreferences({ sidebar: "closed" });
 
     await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
 
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await expect.element(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    // The settings of the tool, at the bottom: those of the environment are named after it.
-    await expect.element(drawer.getByRole("link", { name: "Réglages", exact: true })).toBeVisible();
+    // The pages of the person, at the bottom, in the menu of their name.
+    await expect.element(drawer.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
     await expect
       .element(drawer.getByRole("button", { name: "Fermer la navigation" }))
       .toBeVisible();
@@ -324,7 +327,7 @@ describe("the header", () => {
     await expect.element(crumbs.getByText("Tableau de bord")).toBeVisible();
     expect(crumbs.getByRole("link", { name: "Projets" }).elements()).toEqual([]);
     await expect
-      .element(screen.getByRole("main").getByRole("link", { name: "Réglages" }))
+      .element(screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }))
       .toBeVisible();
     // Everything in it is inside it, nothing pushed out at the right.
     for (const element of header.querySelectorAll("a, button, [aria-current]")) {
@@ -381,7 +384,16 @@ describe("the header", () => {
 describe("the sidebar on a touch screen", () => {
   // A finger has no tooltip: why an application does not answer is a word or two under its name,
   // which must hold whole on its line, at 1 024 px beside the page and in the drawer of a phone.
-  const shorts = Object.entries(PROBLEM_SHORT) as [EnvironmentProblem, string][];
+  const shorts: [EnvironmentProblem, string][] = [
+    ["unreachable", "Hors ligne"],
+    ["blocked", "Hors ligne"],
+    ["refused", "Illisible"],
+    ["closed", "Illisible"],
+    ["incompatible", "Illisible"],
+    ["failed", "Illisible"],
+    ["outdated", "Illisible"],
+    ["mismatch", "Illisible"],
+  ];
   const applications = shorts.map(([state], index) => ({
     id: `0198f0b2-0000-7000-8000-0000000001${String(index).padStart(2, "0")}`,
     slug: `app-${index + 1}`,
@@ -397,6 +409,7 @@ describe("the sidebar on a touch screen", () => {
     deployments: applications.map(({ id }) => ({
       applicationId: id,
       url: "https://api.boutique.example",
+      connected: true,
       keySetAt: null,
     })),
   };
@@ -456,7 +469,7 @@ describe("the sidebar on a touch screen", () => {
         await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
         sidebar = screen.getByRole("dialog", { name: "Navigation" });
       }
-      await expect.element(sidebar.getByText("Clé refusée", { exact: true })).toBeVisible();
+      await expect.element(sidebar.getByText("Illisible", { exact: true }).first()).toBeVisible();
 
       const reasons = reasonsIn(sidebar.element());
       expect(reasons.map(({ text }) => text)).toEqual(shorts.map(([, short]) => short));
@@ -467,6 +480,55 @@ describe("the sidebar on a touch screen", () => {
   }
 });
 
+describe("an application not connected (ADR 0033)", () => {
+  const NOTIFICATIONS = "0198f0b2-0000-7000-8000-0000000002a1";
+  const withNotifications = {
+    ...project,
+    applications: [
+      ...project.applications,
+      {
+        id: NOTIFICATIONS,
+        slug: "notifications",
+        name: "Notifications",
+        type: "api" as const,
+        group: null,
+        missingSince: null,
+        upcoming: false,
+      },
+    ],
+    environments: project.environments.map((environment) => ({
+      ...environment,
+      deployments: [
+        ...environment.deployments,
+        {
+          applicationId: NOTIFICATIONS,
+          url: "http://10.0.0.7:3000",
+          connected: false,
+          keySetAt: null,
+        },
+      ],
+    })),
+  };
+
+  it("shows in the sidebar with its facts, and opens no page of the console", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [withNotifications] }));
+    const screen = await renderApp(overview);
+    const sidebar = screen.getByRole("navigation", { name: "Navigation" });
+    const row = sidebar.getByRole("button", { name: /Notifications/ });
+    await expect.element(row).toBeVisible();
+    expect(sidebar.getByRole("link", { name: /Notifications/ }).elements()).toEqual([]);
+    await expect.element(sidebar.getByRole("link", { name: /API principale/ })).toBeVisible();
+
+    await row.click();
+
+    const facts = screen.getByRole("dialog", { name: "Notifications" });
+    await expect.element(facts.getByText("http://10.0.0.7:3000")).toBeVisible();
+    await expect.element(facts.getByText(/Non connectée : elle tourne/)).toBeVisible();
+    await expect.element(facts.getByText("Local", { exact: true })).toBeVisible();
+    await expect.element(facts.getByText("aucune", { exact: true })).toBeVisible();
+  });
+});
+
 describe("an environment that refuses its key", () => {
   it("says it in French, gives the detail of the API, and the ways to mend it, not to its runs", async () => {
     const screen = await renderApp(`/projects/boutique/environments/production`);
@@ -474,13 +536,13 @@ describe("an environment that refuses its key", () => {
     await expect.element(alert).toBeVisible();
 
     const text = alert.element().textContent;
-    expect(text).toMatch(/^Clé refusée : vérifiez la clé ADMIN_API_KEY/);
-    expect(text).toContain("Détail technique : The admin API refuses this key");
-    await expect.element(alert.getByRole("button", { name: "Réessayer" })).toBeVisible();
-    await alert.getByRole("link", { name: "Ouvrir les réglages" }).click();
+    expect(text).toContain("Production répond, mais l'outil ne peut pas lire l'application");
+    expect(text).toContain("La clé d'administration est refusée.");
+    expect(text).toContain("ADMIN_API_KEY · HTTP 401");
+    await alert.getByRole("link", { name: "Réglages de l'environnement" }).click();
     await expect
       .element(
-        screen.getByRole("heading", { name: "Modifier l'environnement Production", level: 1 }),
+        screen.getByRole("heading", { name: "Réglages de l'environnement Production", level: 1 }),
       )
       .toBeVisible();
   });
@@ -593,7 +655,7 @@ describe("the pages of the shell", () => {
       for (const [path, title] of [
         ["/", "Projets"],
         [`/projects/boutique`, "Boutique"],
-        ["/settings", "Réglages"],
+        ["/settings", "Préférences"],
         ["/an/old/link", "Page introuvable"],
       ] as const) {
         const screen = await renderApp(path);
@@ -611,7 +673,9 @@ describe("the pages of the shell", () => {
   it("keeps each choice of the settings on one line on a phone", async () => {
     await screenOf(360, 800);
     const screen = await renderApp("/settings");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
 
     for (const group of screen.getByRole("group").elements()) {
       const tops = new Set(
@@ -668,7 +732,7 @@ describe("a page with nothing to show but why", () => {
         expect(icon.bottom, where).toBeLessThanOrEqual(title.top);
         expect(icon.height, where).toBeGreaterThanOrEqual(24);
         // The way back, a button of its own under the words.
-        const back = screen.getByRole("main").getByRole("link", { name: /^Revenir/ });
+        const back = screen.getByRole("main").getByRole("link", { name: /^(Revenir|Voir les)/ });
         expect(back.element().getBoundingClientRect().top, where).toBeGreaterThan(title.bottom);
         await screen.unmount();
       }
@@ -692,18 +756,17 @@ describe("a page with nothing to show but why", () => {
 describe("the frame of a page", () => {
   /**
    * Each page, its heading, its frame (the narrow column of a page to read, or the one column of
-   * every page of the console, at most 100rem), and whether it has crumbs: a page with nothing
-   * above it has none, its heading names it.
+   * every page of the console, at most 100rem).
    */
-  const PAGES: { path: string; heading: RegExp; column: "narrow" | "console"; trail: boolean }[] = [
-    { path: "/", heading: /^Projets$/, column: "console", trail: false },
-    { path: "/settings", heading: /^Réglages$/, column: "narrow", trail: false },
-    { path: "/nulle-part", heading: /^Page introuvable$/, column: "narrow", trail: false },
-    { path: `/projects/boutique`, heading: /^Boutique$/, column: "console", trail: true },
-    { path: overview, heading: /^Tableau de bord$/, column: "console", trail: true },
-    { path: `${overview}/runs`, heading: /^Runs$/, column: "console", trail: true },
-    { path: `${overview}/runs?run=${RUN}`, heading: /^Runs$/, column: "console", trail: true },
-    { path: `${overview}/runs/${RUN}`, heading: /^fulfill-order/, column: "console", trail: true },
+  const PAGES: { path: string; heading: RegExp; column: "narrow" | "console" }[] = [
+    { path: "/", heading: /^Projets$/, column: "console" },
+    { path: "/settings", heading: /^Préférences$/, column: "narrow" },
+    { path: "/nulle-part", heading: /^Page introuvable$/, column: "narrow" },
+    { path: `/projects/boutique`, heading: /^Boutique$/, column: "console" },
+    { path: overview, heading: /^Tableau de bord$/, column: "console" },
+    { path: `${overview}/runs`, heading: /^Runs$/, column: "console" },
+    { path: `${overview}/runs?run=${RUN}`, heading: /^Runs$/, column: "console" },
+    { path: `${overview}/runs/${RUN}`, heading: /^fulfill-order/, column: "console" },
   ];
 
   for (const sidebar of ["open", "closed"] as const) {
@@ -712,7 +775,7 @@ describe("the frame of a page", () => {
         await screenOf(width, 900);
         /** Where the column of the home page is, at this width. */
         let home: DOMRect | undefined;
-        for (const { path, heading, column, trail } of PAGES) {
+        for (const { path, heading, column } of PAGES) {
           setPreferences({ sidebar });
           const screen = await renderApp(path, { keepPreferences: true });
           const title = screen.getByRole("heading", { level: 1, name: heading });
@@ -727,7 +790,7 @@ describe("the frame of a page", () => {
           const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
           // Centred beside the sidebar, at most so wide.
           expect(box.width, where).toBeLessThanOrEqual(
-            (column === "narrow" ? 48 : 100) * rem + 0.5,
+            (column === "narrow" ? 45 : 100) * rem + 0.5,
           );
           expect(
             Math.abs(box.left - main.left - (main.right - box.right)),
@@ -745,12 +808,8 @@ describe("the frame of a page", () => {
           // right edge, both 1.5rem in.
           const line = screen.getByRole("main").element().querySelector("header > div")!;
           const crumbs = screen.getByRole("navigation", { name: "Fil d'Ariane" });
-          if (trail) {
-            const crumb = crumbs.element().querySelector("li")!;
-            expect(crumb.getBoundingClientRect().left - main.left, where).toBeCloseTo(1.5 * rem, 0);
-          } else {
-            expect(crumbs.query(), `${where}: no crumb`).toBeNull();
-          }
+          const crumb = crumbs.element().querySelector("li")!;
+          expect(crumb.getBoundingClientRect().left - main.left, where).toBeCloseTo(1.5 * rem, 0);
           expect(
             main.right - line.lastElementChild!.getBoundingClientRect().right,
             where,
@@ -760,4 +819,27 @@ describe("the frame of a page", () => {
       }
     });
   }
+});
+
+describe("the folded sidebar", () => {
+  it("lines up its icons in one column, those of the project as those above and below", async () => {
+    await screenOf(1440, 900);
+    setPreferences({ sidebar: "closed" });
+    const screen = await renderApp("/projects/boutique", { keepPreferences: true });
+    const nav = screen.getByRole("navigation", { name: "Navigation" });
+    await expect.element(nav.getByRole("link", { name: "Vue du projet" })).toBeVisible();
+    // A gutter kept for a scroll bar put the icons of the project a few pixels to the left
+    // (feedback of 21 December, Windows).
+    const centres = [...nav.element().querySelectorAll("a, button")]
+      .filter((target) => target.getClientRects().length > 0)
+      .map((target) => {
+        const box = target.getBoundingClientRect();
+        return {
+          name: target.getAttribute("aria-label") ?? target.textContent,
+          x: box.left + box.width / 2,
+        };
+      });
+    const first = centres[0]!.x;
+    expect(centres.filter(({ x }) => Math.abs(x - first) > 1)).toEqual([]);
+  });
 });

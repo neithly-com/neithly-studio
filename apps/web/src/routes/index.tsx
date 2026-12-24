@@ -1,24 +1,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FolderPlus, Plus, Rocket, Search, Tag, Workflow } from "lucide-react";
+import { FolderLock, FolderPlus, LayoutGrid, List, Plus, Rocket, Workflow } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { useListProjects } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
+import { FacetMenu } from "#src/components/facet-menu";
+import { ListHead, SearchField } from "#src/components/list-head";
 import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { HeaderAction, PageHeader } from "#src/components/page-header";
+import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectCard } from "#src/components/project-card";
+import { ProjectTable } from "#src/components/project-table";
 import { buttonVariants } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
+import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { shownLanguage } from "#src/i18n/i18n";
 import { formatCount } from "#src/lib/format";
 import { newProjectLink } from "#src/lib/links";
+import { setPreferences, usePreference } from "#src/lib/preferences";
+import { useCanCreateProjects } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 /** The filters of the home page, in its address: a link or a reload keeps them. */
@@ -36,21 +39,15 @@ export const Route = createFileRoute("/")({
 function ProjectsPage() {
   const { t } = useTranslation(["projects", "common"]);
   const projects = useListProjects();
+  const canCreate = useCanCreateProjects();
   return (
     <>
       <PageTitle parts={[t("common:nav.projects")]} />
-      <PageHeader
-        crumbs={[{ label: t("common:nav.projects") }]}
-        actions={
-          <HeaderAction
-            icon={<Plus aria-hidden />}
-            label={t("common:actions.newProject")}
-            link={newProjectLink()}
-          />
-        }
-      />
+      {/* Its main action is right of its search (docs/dev/interface.md), not up here. */}
+      <PageHeader crumbs={[{ label: t("common:nav.projects") }]} />
       <PageBody>
-        <PageHeading>{t("common:nav.projects")}</PageHeading>
+        {/* With projects, the head of the list holds it, with the search. */}
+        {!projects.data?.projects.length && <PageHeading>{t("common:nav.projects")}</PageHeading>}
         <StaleNotice query={projects} why={toolFailed()}>
           {t("common:stale.projects")}
         </StaleNotice>
@@ -63,7 +60,11 @@ function ProjectsPage() {
           >
             {(data) =>
               data.projects.length === 0 ? (
-                <FirstLaunch />
+                canCreate ? (
+                  <FirstLaunch />
+                ) : (
+                  <NoneGiven />
+                )
               ) : (
                 <ProjectList projects={data.projects} />
               )
@@ -119,6 +120,24 @@ function FirstLaunch() {
   );
 }
 
+/** Someone no admin gave a project to yet (ADR 0066): who to ask, and nothing they cannot do. */
+function NoneGiven() {
+  const { t } = useTranslation("projects");
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-5 py-14 text-center text-balance"
+    >
+      <FolderLock aria-hidden className="size-7 text-muted-foreground" />
+      <h2 id={heading} className="text-base font-semibold">
+        {t("home.noneGiven")}
+      </h2>
+      <p className="max-w-sm text-sm text-muted-foreground">{t("home.noneGivenHint")}</p>
+    </section>
+  );
+}
+
 /** Without its accents and its case: « Église » is found by « eglise ». */
 function plain(text: string) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -155,7 +174,7 @@ const sameTag = (a: string, b: string) => plain(a) === plain(b);
  */
 function ProjectList({ projects }: { projects: Project[] }) {
   const { t } = useTranslation(["projects", "common"]);
-  const id = useId();
+  const canCreate = useCanCreateProjects();
   const filters = Route.useSearch();
   const navigate = Route.useNavigate();
   // What is typed, at once: the address follows it.
@@ -165,6 +184,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
   const groups = sorted(new Set(projects.flatMap((project) => project.group ?? [])));
   const group =
     filters.group !== undefined && groups.includes(filters.group) ? filters.group : undefined;
+  const view = usePreference((preferences) => preferences.projectsView);
   const words = plain(query).split(/\s+/).filter(Boolean);
   const shown = projects.filter(
     (project) =>
@@ -175,10 +195,6 @@ function ProjectList({ projects }: { projects: Project[] }) {
 
   const filter = (change: z.infer<typeof search>) =>
     void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true });
-  const toggleTag = (tag: string, pressed: boolean) => {
-    const next = pressed ? [...chosen, tag] : chosen.filter((other) => !sameTag(other, tag));
-    filter({ tags: next.length > 0 ? next : undefined });
-  };
   const clear = () => {
     setQuery("");
     void navigate({ search: {}, replace: true });
@@ -197,69 +213,61 @@ function ProjectList({ projects }: { projects: Project[] }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative flex max-w-full min-w-0 flex-[0_1_18rem] items-center">
-          <label htmlFor={`${id}-search`} className="sr-only">
-            {t("home.search")}
-          </label>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-          />
-          <Input
-            id={`${id}-search`}
-            type="search"
+      <ListHead
+        title={t("common:nav.projects")}
+        search={
+          <SearchField
+            label={t("home.search")}
             value={query}
-            placeholder={t("home.search")}
-            autoComplete="off"
-            spellCheck={false}
-            className="pl-8"
-            onChange={(event) => {
-              setQuery(event.target.value);
-              filter({ q: event.target.value === "" ? undefined : event.target.value });
+            onChange={(value) => {
+              setQuery(value);
+              filter({ q: value === "" ? undefined : value });
             }}
           />
-        </div>
-        {tags.length > 0 && (
-          <div
-            role="group"
-            aria-label={t("home.filterByTag")}
-            className="flex min-w-0 flex-wrap items-center gap-1.5"
-          >
-            <Tag aria-hidden className="size-3.5 text-muted-foreground" />
-            {tags.map((tag) => (
-              <ToggleChip
-                key={tag}
-                pressed={chosen.some((other) => sameTag(other, tag))}
-                onPressedChange={(pressed) => toggleTag(tag, pressed)}
-              >
-                {tag}
-              </ToggleChip>
-            ))}
-          </div>
-        )}
-        {groups.length > 0 && (
-          <div className="ml-auto flex items-center gap-2">
-            <label htmlFor={`${id}-group`} className="text-sm text-muted-foreground">
-              {t("common:fields.group")}
-            </label>
-            <Select
-              id={`${id}-group`}
-              value={group ?? ""}
-              onChange={(event) =>
-                filter({ group: event.target.value === "" ? undefined : event.target.value })
-              }
-            >
-              <option value="">{t("home.allGroups")}</option>
-              {groups.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
-      </div>
+        }
+        aside={
+          <>
+            <Segmented
+              label={t("home.view")}
+              value={view}
+              options={[
+                { value: "cards", label: t("home.viewCards"), icon: <LayoutGrid aria-hidden /> },
+                { value: "list", label: t("home.viewList"), icon: <List aria-hidden /> },
+              ]}
+              onChange={(next) => setPreferences({ projectsView: next })}
+            />
+            {canCreate && (
+              <Link {...newProjectLink()} className={buttonVariants()}>
+                <Plus aria-hidden /> {t("common:actions.newProject")}
+              </Link>
+            )}
+          </>
+        }
+        filters={
+          tags.length > 0 || groups.length > 0 ? (
+            <>
+              {tags.length > 0 && (
+                <FacetMenu
+                  label={t("home.tags")}
+                  values={chosen}
+                  options={tags.map((tag) => ({ value: tag, label: tag }))}
+                  onChange={(next) => filter({ tags: next.length > 0 ? next : undefined })}
+                />
+              )}
+              {groups.length > 0 && (
+                <FacetMenu
+                  single
+                  label={t("common:fields.group")}
+                  empty={t("home.allGroups")}
+                  values={group === undefined ? [] : [group]}
+                  options={groups.map((name) => ({ value: name, label: name }))}
+                  onChange={([next]) => filter({ group: next })}
+                />
+              )}
+            </>
+          ) : undefined
+        }
+      />
       {shown.length === 0 ? (
         <p className="text-muted-foreground">
           <Trans
@@ -270,10 +278,15 @@ function ProjectList({ projects }: { projects: Project[] }) {
             }}
           />
         </p>
+      ) : view === "list" ? (
+        <ProjectTable
+          all={projects}
+          sections={sections ?? [{ name: undefined, projects: shown }]}
+        />
       ) : sections === undefined ? (
-        <CardGrid projects={shown} heading="h2" />
+        <CardGrid projects={shown} heading="h2" create={canCreate} />
       ) : (
-        sections.map((section) => (
+        sections.map((section, index) => (
           <section
             key={section.name ?? ""}
             aria-label={
@@ -294,7 +307,11 @@ function ProjectList({ projects }: { projects: Project[] }) {
                 </span>
               </span>
             </h2>
-            <CardGrid projects={section.projects} heading="h3" />
+            <CardGrid
+              projects={section.projects}
+              heading="h3"
+              create={canCreate && index === sections.length - 1}
+            />
           </section>
         ))
       )}
@@ -304,14 +321,35 @@ function ProjectList({ projects }: { projects: Project[] }) {
 
 /**
  * Cards of 20rem at least (300 px at the console's text of 15 px), as many as fit side by side:
- * three to a row on a laptop, one on a phone; a lone card keeps its width.
+ * three to a row on a laptop, one on a phone; a lone card keeps its width. The last grid of the
+ * page ends with the place of the next project (`create`).
  */
-function CardGrid({ projects, heading }: { projects: Project[]; heading: "h2" | "h3" }) {
+function CardGrid({
+  projects,
+  heading,
+  create = false,
+}: {
+  projects: Project[];
+  heading: "h2" | "h3";
+  create?: boolean;
+}) {
+  const { t } = useTranslation("projects");
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
       {projects.map((project) => (
         <ProjectCard key={project.id} project={project} heading={heading} />
       ))}
+      {create && (
+        <li className="flex min-h-40 min-w-0">
+          <Link
+            {...newProjectLink()}
+            className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-sm font-medium text-muted-foreground transition-colors outline-none hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus aria-hidden className="size-5" />
+            {t("home.create")}
+          </Link>
+        </li>
+      )}
     </ul>
   );
 }

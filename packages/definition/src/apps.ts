@@ -1,4 +1,4 @@
-import { type App, DEFAULT_PORT, type Workflow } from "./documents";
+import { type App, DEFAULT_PORT, type Route, type Workflow } from "./documents";
 import type { Issue } from "./validate";
 
 /** Whether `module` is `path` or one of its sub-modules. */
@@ -85,29 +85,53 @@ export function checkApps(apps: readonly App[], modules: ReadonlySet<string>): I
 }
 
 /**
- * Two workflows of one app on one route: the first registered would answer for both. Express
- * ignores the case, a final slash and the names of the parameters.
+ * Two workflows or routes of one app on one route: the first registered would answer for both.
+ * Express ignores the case, a final slash and the names of the parameters.
  */
-export function checkRoutes(apps: readonly App[], workflows: readonly Workflow[]): Issue[] {
+export function checkRoutes(
+  apps: readonly App[],
+  workflows: readonly Workflow[],
+  routes: readonly Route[] = [],
+): Issue[] {
   const issues: Issue[] = [];
-  const routes = new Map<string, string>();
-  for (const workflow of workflows) {
-    if (workflow.trigger.type !== "http") {
-      continue;
-    }
-    const { method, path } = workflow.trigger;
+  const taken = new Map<string, string>();
+  const served = [
+    ...workflows.flatMap((workflow) =>
+      workflow.trigger.type === "http"
+        ? [
+            {
+              folder: "workflows",
+              where: "trigger.path",
+              id: workflow.id,
+              module: workflow.module,
+              method: workflow.trigger.method,
+              path: workflow.trigger.path,
+            },
+          ]
+        : [],
+    ),
+    ...routes.map((route) => ({
+      folder: "routes",
+      where: "path",
+      id: route.id,
+      module: route.module,
+      method: route.method,
+      path: route.path,
+    })),
+  ];
+  for (const { folder, where, id, module, method, path } of served) {
     const shape = path
       .replaceAll(/:\w+/g, ":")
       .replace(/(.)\/$/, "$1")
       .toLowerCase();
-    const route = `${servingApp(apps, workflow.module).id} ${method} ${shape}`;
-    const other = routes.get(route);
+    const key = `${servingApp(apps, module).id} ${method} ${shape}`;
+    const other = taken.get(key);
     if (other === undefined) {
-      routes.set(route, workflow.id);
+      taken.set(key, id);
     } else {
       issues.push({
-        document: `workflows/${workflow.id}`,
-        path: "trigger.path",
+        document: `${folder}/${id}`,
+        path: where,
         code: "same_route",
         message: `${other} answers ${method} ${path} already`,
       });

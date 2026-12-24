@@ -4,15 +4,18 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
-  NotFoundException,
   Param,
   Patch,
   Post,
   Put,
   Query,
+  Req,
+  Res,
   SerializeOptions,
+  StreamableFile,
   UseFilters,
 } from "@nestjs/common";
 import {
@@ -25,15 +28,20 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiProduces,
   ApiQuery,
+  ApiResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import type { AdminTarget } from "@repo/environment-reader";
 import { asQuery, needsRevision3, routesOf } from "@repo/environment-reader";
 import {
   adminEngineSchema,
   adminRunFacetsSchema,
   applicationRoutesSchema,
+  adminCallProblemsSchema,
+  adminCallsSchema,
   adminMetaSchema,
   adminRunSchema,
   adminDeletedSchema,
@@ -53,6 +61,7 @@ import {
   adminTablesSchema,
   adminWorkflowsSchema,
   applicationSchema,
+  callProblemsQuerySchema,
   applicationsReadSchema,
   createApplicationSchema,
   createdApplicationSchema,
@@ -61,12 +70,17 @@ import {
   environmentErrorSchema,
   environmentHealthSchema,
   environmentPlanSchema,
+  environmentVariablesSchema,
   environmentSchema,
+  filteredColumns,
+  filtersUseGroups,
   filtersUseIn,
   insertRowSchema,
   insertRowsSchema,
   hiddenStatsSchema,
   newSavedViewSchema,
+  PROJECT_IMAGE_KINDS,
+  projectImageSchema,
   projectSchema,
   projectsSchema,
   renameApplicationSchema,
@@ -91,22 +105,40 @@ import {
   workflowSlugSchema,
   tableNameSchema,
   updateRowSchema,
+  servesAdmin,
 } from "@repo/schemas";
 import { z } from "zod";
 
-import { AdminClient, EnvironmentErrorFilter } from "#src/projects/admin-client";
+import { ProjectAccess } from "#src/accounts/project-access";
+import { AdminRole, ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ApplicationsService } from "#src/projects/applications.service";
-import { EnvironmentHealthService } from "#src/projects/environment-health";
-import { ExecutorErrorFilter } from "#src/projects/executor-client";
-import { HiddenStatsService } from "#src/projects/hidden-stats.service";
+import { ViewsService } from "#src/projects/branches/views.service";
+import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
+import { documentationPage } from "#src/projects/environments/documentation-page";
+import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
+import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
+import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { ProjectsService } from "#src/projects/projects.service";
-import { RepositoryService } from "#src/projects/repository.service";
-import { ViewsService } from "#src/projects/views.service";
+import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 /** The most runs the platform asks for in a page. */
 const MAX_RUNS_PER_PAGE = 100;
 
 const projectParams = z.object({ projectId: z.uuid() });
+const projectImageParams = projectParams.extend({ kind: z.enum(PROJECT_IMAGE_KINDS) });
+
+/** What a route sets on its answer beside its body: no more of Express than that. */
+interface HeadersAnswer {
+  setHeader(name: string, value: string): unknown;
+}
+
+/** What the route of an image sets on its answer. */
+interface ImageAnswer extends HeadersAnswer {
+  status(code: number): unknown;
+}
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
 const applicationParams = projectParams.extend({ applicationId: z.uuid() });
 const runParams = environmentParams.extend({ runId: z.uuid() });
@@ -295,38 +327,111 @@ export class ProjectsController {
     @Inject(HiddenStatsService) private readonly hiddenStats: HiddenStatsService,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
+    @Inject(EnvironmentVariablesService)
+    private readonly variables: EnvironmentVariablesService,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
+    @Inject(SecretColumnsService) private readonly secrets: SecretColumnsService,
   ) {}
 
   @Get()
   @SerializeOptions({ schema: projectsSchema })
   @ApiOkResponse({ standardSchema: projectsSchema.meta({ id: "Projects" }) })
-  async listProjects() {
-    return { projects: await this.projects.list() };
+  async listProjects(@Req() request: SignedInRequest) {
+    return { projects: await this.projects.list(await this.access.reachOf(request.account)) };
   }
 
   /**
    * A project, its applications if the form gives them, and its four environments (Local, Dev,
    * Staging, Production), in one transaction. Without an identifier, the platform computes one from
-   * the name.
+   * the name. For the admins (ADR 0066), with a key too.
    */
   @Post()
+  @AdminRole()
   @SerializeOptions({ schema: projectSchema })
   @ApiCreatedResponse({ standardSchema: projectSchema.meta({ id: "Project" }) })
-  @ApiConflictResponse({ description: "The identifier given is taken" })
+  @ApiConflictResponse({ description: "The identifier or the name given is taken" })
+  @ApiForbiddenResponse({ description: "Only an admin makes a project" })
   @invalid
   createProject(@Body({ schema: createProjectSchema }) body: z.output<typeof createProjectSchema>) {
     return this.projects.create(body);
+  }
+
+  /**
+   * Says the viewer opened the project (ADR 0079): a reader too, though it writes. An API key
+   * does not count, so that a script is not named on the card.
+   */
+  @Post(":projectId/opened")
+  @ForReaders()
+  @HttpCode(204)
+  @OnAProject("No such project", "projectId")
+  @ApiNoContentResponse({ description: "Kept" })
+  async recordProjectOpened(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Req() request: SignedInRequest,
+  ) {
+    if (request.viaKey) return;
+    await this.projects.recordOpened(projectId, request.account?.id);
+  }
+
+  /** The banner image or the icon image of a project: its bytes, as they were set. */
+  @Get(":projectId/images/:kind")
+  @OnAProject("No such project, or it has no such image", "projectId")
+  @ApiProduces("image/png", "image/jpeg", "image/webp", "image/gif")
+  @ApiResponse({ status: 200, description: "The image" })
+  @ApiResponse({ status: 304, description: "The browser has this image already (its ETag)" })
+  async readProjectImage(
+    @Param({ schema: projectImageParams }) { projectId, kind }: z.output<typeof projectImageParams>,
+    @Headers("if-none-match") seen: string | undefined,
+    @Res({ passthrough: true }) answer: ImageAnswer,
+  ) {
+    const image = await this.projects.image(projectId, kind);
+    const etag = `"${image.updatedAt.getTime()}"`;
+    answer.setHeader("ETag", etag);
+    answer.setHeader("Cache-Control", "private, no-cache");
+    answer.setHeader("X-Content-Type-Options", "nosniff");
+    answer.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    if (seen?.split(",").some((tag) => tag.trim() === etag)) {
+      answer.status(304);
+      return undefined;
+    }
+    return new StreamableFile(image.data, { type: image.contentType, length: image.data.length });
+  }
+
+  /** Sets the banner image or the icon image, replacing the one there was. */
+  @Put(":projectId/images/:kind")
+  @OnAProject("No such project", "projectId")
+  @SerializeOptions({ schema: projectSchema })
+  @ApiOkResponse({ standardSchema: projectSchema })
+  setProjectImage(
+    @Param({ schema: projectImageParams }) { projectId, kind }: z.output<typeof projectImageParams>,
+    @Body({ schema: projectImageSchema }) body: z.output<typeof projectImageSchema>,
+  ) {
+    return this.projects.setImage(projectId, kind, body);
+  }
+
+  /** Takes the banner image or the icon image away. */
+  @Delete(":projectId/images/:kind")
+  @OnAProject("No such project", "projectId")
+  @SerializeOptions({ schema: projectSchema })
+  @ApiOkResponse({ standardSchema: projectSchema })
+  removeProjectImage(
+    @Param({ schema: projectImageParams }) { projectId, kind }: z.output<typeof projectImageParams>,
+  ) {
+    return this.projects.removeImage(projectId, kind);
   }
 
   @Patch(":projectId")
   @OnAProject("No such project", "projectId")
   @SerializeOptions({ schema: projectSchema })
   @ApiOkResponse({ standardSchema: projectSchema })
-  renameProject(
+  @ApiConflictResponse({ description: "Another project has the name given" })
+  async renameProject(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: renameProjectSchema }) body: z.output<typeof renameProjectSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.projects.rename(projectId, body);
+    const reach = await this.access.reachOf(request.account);
+    return this.projects.rename(projectId, body, reach);
   }
 
   /**
@@ -385,19 +490,26 @@ export class ProjectsController {
   @HttpCode(204)
   @OnAProject("No such application in this project", "projectId", "applicationId")
   @ApiNoContentResponse({ description: "Removed: every environment forgets its address and key" })
+  @ApiForbiddenResponse({
+    description: "Only an admin removes an application that Production deploys",
+  })
   @ApiConflictResponse({
     description: "The default branch has its folder: delete the folder first",
   })
   async deleteApplication(
     @Param({ schema: applicationParams }) params: z.output<typeof applicationParams>,
+    @Req() request: SignedInRequest,
   ) {
-    await this.applications.remove(params.projectId, params.applicationId);
+    const isAdmin = !request.account || request.account.role === "admin";
+    await this.applications.remove(params.projectId, params.applicationId, { isAdmin });
   }
 
   @Delete(":projectId")
+  @AdminRole()
   @HttpCode(204)
   @OnAProject("No such project", "projectId")
   @ApiNoContentResponse({ description: "Removed, with its environments and its workspace" })
+  @ApiForbiddenResponse({ description: "Only an admin deletes a project" })
   @ApiServiceUnavailableResponse({
     description: "The executor, which holds its workspace, does not answer: nothing is removed",
   })
@@ -419,6 +531,10 @@ export class ProjectsController {
   @ApiConflictResponse({
     description: "The project has an environment of that name, or its applications changed",
   })
+  @ApiForbiddenResponse({
+    description:
+      "Only an admin takes the protection of an environment away, and changes the admin key or an address of Production",
+  })
   @ApiServiceUnavailableResponse({
     description:
       "Dev: the executor does not answer, or has no bases for it (dev_unavailable); nothing is saved",
@@ -426,9 +542,14 @@ export class ProjectsController {
   async saveEnvironment(
     @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
     @Body({ schema: saveEnvironmentSchema }) body: z.output<typeof saveEnvironmentSchema>,
+    @Req() request: SignedInRequest,
   ) {
     try {
-      return await this.projects.saveEnvironment(params.projectId, params.environmentId, body);
+      // Closed unless the guard found an admin: no route is reached without an account (ADR 0088).
+      const isAdmin = request.account?.role === "admin";
+      return await this.projects.saveEnvironment(params.projectId, params.environmentId, body, {
+        isAdmin,
+      });
     } finally {
       // Another key, address or branch: the health read with the old ones is not shared again.
       // After a failure too, which may come once the save is committed.
@@ -464,6 +585,34 @@ export class ProjectsController {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "engine");
       return this.admin.get(target, "engine", adminEngineSchema);
+    });
+  }
+
+  /** Revision 25: how the calls of the workflows run in the request ended, over the last hours. */
+  @Get(":projectId/environments/:environmentId/calls")
+  @RelaysAnEnvironment(adminCallsSchema, "AdminCalls")
+  async listEnvironmentCalls(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+  ) {
+    return this.health.read(params, async (target) => {
+      await this.admin.require(target, "calls");
+      return this.admin.get(target, "calls", adminCallsSchema);
+    });
+  }
+
+  /** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
+  @Get(":projectId/environments/:environmentId/calls/problems")
+  @RelaysAnEnvironment(adminCallProblemsSchema, "AdminCallProblems")
+  @ApiQuery({ name: "workflow", required: true, schema: { type: "string" } })
+  async listEnvironmentCallProblems(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+    @Query({ schema: callProblemsQuerySchema }) query: z.output<typeof callProblemsQuerySchema>,
+  ) {
+    return this.health.read(params, async (target) => {
+      await this.admin.require(target, "calls");
+      return this.admin.get(target, "calls/problems", adminCallProblemsSchema, {
+        query: asQuery(query),
+      });
     });
   }
 
@@ -608,7 +757,24 @@ export class ProjectsController {
   ) {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "tables");
-      return this.admin.get(target, "tables", adminTablesSchema);
+      const [described, secret] = await Promise.all([
+        this.admin.get(target, "tables", adminTablesSchema),
+        this.secrets.of(params),
+      ]);
+      // A secret column is private whatever its code says: the console starts it hidden.
+      return {
+        ...described,
+        tables: described.tables.map((table) => {
+          const names = secret.get(table.name);
+          if (names === undefined) return table;
+          return {
+            ...table,
+            columns: table.columns.map((column) =>
+              names.has(column.name) ? { ...column, private: true } : column,
+            ),
+          };
+        }),
+      };
     });
   }
 
@@ -636,16 +802,44 @@ export class ProjectsController {
   async listEnvironmentRows(
     @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
     @Query({ schema: rowsQuerySchema }) query: z.output<typeof rowsQuerySchema>,
+    @Req() request: SignedInRequest,
   ) {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "tables");
       if (filtersUseIn(query.filter)) await this.admin.require(target, "rows.in");
-      return this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
+      if (filtersUseGroups(query.filter)) await this.admin.require(target, "rows.groups");
+      // The secret columns go to nobody; a reader is kept from the private ones too.
+      const hidden = new Set([
+        ...((await this.secrets.of(params)).get(params.table) ?? []),
+        ...(request.account?.role === "reader"
+          ? await this.privateColumns(target, params.table)
+          : []),
+      ]);
+      // A sort or a filter on a column says what it holds, row after row.
+      if ([query.sort, ...filteredColumns(query.filter)].some((name) => name && hidden.has(name))) {
+        throw refuse.forbidden(
+          "private_column",
+          "This column is not given: it is private or secret",
+        );
+      }
+      const page = await this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
         query: asQuery(query),
         on404: "resource",
         on400: "relay",
       });
+      if (hidden.size === 0) return page;
+      const shown = page.rows.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([name]) => !hidden.has(name))),
+      );
+      return { ...page, rows: shown };
     });
+  }
+
+  /** The columns the code of an application marks private (revision 23) in one of its tables. */
+  private async privateColumns(target: AdminTarget, table: string) {
+    const { tables } = await this.admin.get(target, "tables", adminTablesSchema);
+    const columns = tables.find((each) => each.name === table)?.columns ?? [];
+    return new Set(columns.flatMap((column) => (column.private ? [column.name] : [])));
   }
 
   /**
@@ -722,14 +916,51 @@ export class ProjectsController {
   async readApplicationRoutes(
     @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
   ) {
+    const document = await this.openApiOf(params);
+    return { readAt: new Date().toISOString(), routes: routesOf(document) };
+  }
+
+  /**
+   * The documentation of an API of the environment as a page, for the people signed in to the tool:
+   * the console links it for Dev, whose address only the server of the tool reaches (ADR 0020).
+   */
+  @Get(":projectId/environments/:environmentId/applications/:applicationId/documentation")
+  @readByBrowser
+  @OnAProject(
+    "No such project or environment, or no such API deployed in it",
+    "projectId",
+    "environmentId",
+    "applicationId",
+  )
+  @ApiFailedDependencyResponse({
+    description: "The environment does not answer, or answers otherwise",
+    standardSchema: environmentErrorSchema.meta({ id: "EnvironmentError" }),
+  })
+  @ApiProduces("text/html")
+  @ApiResponse({ status: 200, description: "The page" })
+  async readApplicationDocumentation(
+    @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
+    @Res({ passthrough: true }) answer: HeadersAnswer,
+  ) {
+    const { html, policy } = documentationPage(await this.openApiOf(params));
+    answer.setHeader("Content-Type", "text/html; charset=utf-8");
+    answer.setHeader("Content-Security-Policy", policy);
+    answer.setHeader("Cache-Control", "private, no-store");
+    return html;
+  }
+
+  private async openApiOf(params: z.output<typeof deploymentParams>) {
     const deployed = (await this.projects.deployed(params)).find(
       (item) => item.applicationId === params.applicationId,
     );
-    if (deployed?.type !== "api") {
-      throw new NotFoundException("No API of this id is deployed in this environment");
+    if (!(deployed && servesAdmin(deployed))) {
+      throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
     }
-    const document = await this.admin.openApi(deployed.url, { dev: deployed.dev });
-    return { readAt: new Date().toISOString(), routes: routesOf(document) };
+    // A production API opens its documentation to its admin key only: sent in the header, as the
+    // admin API takes it. None kept (or one that no longer fits the address): asked without, as an
+    // API generated before still answers anyone.
+    const key = (await deployed.target().catch(() => undefined))?.key;
+    return this.admin.openApi(deployed.url, { dev: deployed.dev, ...(key ? { key } : {}) });
   }
 
   /**
@@ -778,6 +1009,23 @@ export class ProjectsController {
     @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
   ) {
     return this.health.plan(params);
+  }
+
+  /**
+   * Which variables each API of the environment lacks of what its code expects: their names, never
+   * a value (ADR 0043). Read against the `.env.example` of the branch the environment runs.
+   */
+  @Get(":projectId/environments/:environmentId/variables")
+  @OnAProject("No such environment in this project", "projectId", "environmentId")
+  @readByBrowser
+  @SerializeOptions({ schema: environmentVariablesSchema })
+  @ApiOkResponse({
+    standardSchema: environmentVariablesSchema.meta({ id: "EnvironmentVariables" }),
+  })
+  readEnvironmentVariables(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+  ) {
+    return this.variables.read(params);
   }
 
   /** The views of the runs of a project, in the order they were saved (ADR 0018). */
@@ -867,7 +1115,23 @@ export class ProjectsController {
       await this.admin.require(target, "tables");
       if (batch) await this.admin.require(target, batch);
       const path = `tables/${params.table}/rows${batch ? "/batch" : ""}`;
-      return this.admin.send(target, method, path, body, schema);
+      const sent = await this.admin.send(target, method, path, body, schema);
+      // The row a write answers with is a read of it: without its secret columns.
+      const secret = (await this.secrets.of(params)).get(params.table);
+      return secret === undefined ? sent : withoutColumns(sent, secret);
     });
   }
+}
+
+/** A write's answer (`{ row }` or `{ rows }`) without the columns in `names`. */
+function withoutColumns<Answer>(answer: Answer, names: ReadonlySet<string>): Answer {
+  const strip = (row: unknown) =>
+    typeof row === "object" && row !== null
+      ? Object.fromEntries(Object.entries(row).filter(([name]) => !names.has(name)))
+      : row;
+  if (typeof answer !== "object" || answer === null) return answer;
+  const body = answer as Record<string, unknown>;
+  if ("row" in body) return { ...body, row: strip(body["row"]) } as Answer;
+  if (Array.isArray(body["rows"])) return { ...body, rows: body["rows"].map(strip) } as Answer;
+  return answer;
 }

@@ -22,7 +22,13 @@
     "oneToOne": "1 to 1",
     "oneToMany": "1 to N",
     "columns_one": "{{count, number}} column",
-    "columns_other": "{{count, number}} columns"
+    "columns_other": "{{count, number}} columns",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Back to 100 %",
+    "required": "required",
+    "optional": "may be null",
+    "hasDefault": "has a default"
   },
   "relation": {
     "search": "Search in {{name}}",
@@ -43,7 +49,6 @@
     "takesDefault": "{{name}} takes its default value",
     "byDefault": "Default",
     "isNull": "{{name}} is null",
-    "editJson": "Edit the JSON",
     "inJson": "The row in JSON",
     "notObject": "A row is written as an object: { \"column\": value }.",
     "notJson": "This is not JSON: the row keeps its last valid form.",
@@ -89,11 +94,9 @@
     "choose": "Choose a value",
     "open": "Filter",
     "none": "All the rows, without a filter.",
-    "remove": "Remove the filter {{filter}}",
     "column": "Column",
     "comparison": "Comparison",
     "removeAll": "Remove all",
-    "add": "Add the filter",
     "ops": {
       "eq": "is equal to",
       "ne": "is not equal to",
@@ -106,17 +109,17 @@
       "notNull": "is not empty"
     },
     "zone": "In the time zone {{zone}}",
-    "title": "Filters of {{name}}"
+    "title": "Filters of {{name}}",
+    "filter": "Filter {{number}}"
   },
   "readOnly": {
     "protected": "Read only: protected environment. The data is changed in Local and in the environments that are not protected.",
     "closed": "Read only: the API of this project does not write its data here. In production, ADMIN_DATA_WRITES=on allows it.",
     "noKey": "Read only: the table {{name}} has no primary key, which would name its rows."
   },
-  "table": "Table",
   "rows": {
     "add": "Add a row",
-    "addMany": "Add in bulk",
+    "import": "Import",
     "loading": "Reading the rows…",
     "stale": "The rows could not be refreshed: the page shows the last reading.",
     "of": "Rows of {{name}}",
@@ -125,8 +128,6 @@
     "pick": "Select the row {{name}}",
     "openNamed": "Open the row {{name}}",
     "open": "Open the row",
-    "jsonNamed": "See the row {{name}} in JSON",
-    "json": "See the row in JSON",
     "noMatch": "No row passes these filters.",
     "pages": "Pages of rows",
     "previous": "Previous page",
@@ -142,27 +143,22 @@
   },
   "loading": "Reading the tables…",
   "stale": "The tables could not be refreshed: the page shows them as they were.",
-  "engine": {
-    "readBy": "Read by",
-    "noApi": "No API is deployed here.",
-    "clockAhead": "The clock of the database is {{by}} ahead of this browser's: the dates of the runs and of the wake-ups may look off by as much.",
-    "clockBehind": "The clock of the database is {{by}} behind this browser's: the dates of the runs and of the wake-ups may look off by as much."
-  },
   "failed": "The database could not be loaded.",
   "tabs": {
     "label": "Parts of the database",
     "data": "Data",
-    "engine": "Engine",
     "schema": "Schema"
   },
   "bulk": {
+    "notWhole": "Row {{row, number}}, column <code>{{column}}</code>: “{{value}}” is not a whole number. Correct it to add the rows.",
+    "notNumber": "Row {{row, number}}, column <code>{{column}}</code>: “{{value}}” is not a number. Correct it to add the rows.",
     "left_one": "The other one is still there.",
     "left_other": "The other {{count, number}} are still there.",
     "partly_one": "{{count, number}} row was added and is no longer in the field.",
     "partly_other": "{{count, number}} rows were added and are no longer in the field.",
-    "title": "Add rows to <code>{{table}}</code>",
-    "hint": "Paste a JSON list of objects, or rows copied from a spreadsheet or a CSV, with the names of the columns on the first line. A missing column or an empty cell takes its default value. A date is written 2026-12-05 or 05/12/2026 (day, month, year). Up to {{packet}} rows, all of them are added or none. Beyond that, they go in batches of {{packet}}, in order: adding stops at the first batch refused, and the rows of the batches before it stay in the table.",
-    "field": "Rows to add",
+    "title": "Import rows into <code>{{table}}</code>",
+    "hint": "Choose a file (CSV, TXT, JSON or SQL) or paste a JSON list of objects, or rows copied from a spreadsheet or a CSV, with the names of the columns on the first line. A SQL file gives its INSERT INTO of this table. A missing column or an empty cell takes its default value. A date is written 2026-12-05 or 05/12/2026 (day, month, year). Up to {{packet}} rows, all of them are added or none. Beyond that, they go in batches of {{packet}}, in order: adding stops at the first batch refused, and the rows of the batches before it stay in the table.",
+    "field": "Rows to import",
     "progress_one": "{{count, number}} row added of {{total, number}}…",
     "progress_other": "{{count, number}} rows added of {{total, number}}…",
     "nothing": "Nothing pasted.",
@@ -179,9 +175,11 @@
     "stop": "Stop",
     "stopping": "Stopping…",
     "adding": "Adding…",
-    "add_one": "Add the row",
-    "add_other": "Add the {{count, number}} rows",
-    "addRows": "Add the rows"
+    "add_one": "Import the row",
+    "add_other": "Import the {{count, number}} rows",
+    "addRows": "Import the rows",
+    "file": "Choose a file",
+    "sheet": "A spreadsheet file is not read yet: save the sheet as CSV, or copy its cells into the field."
   },
   "pasted": {
     "notJson": "This JSON cannot be read: {{why}}",
@@ -196,7 +194,14 @@
     "tooMany_one": "{{max, number}} rows at most at a time: {{count, number}} is pasted.",
     "tooMany_other": "{{max, number}} rows at most at a time: {{count, number}} are pasted.",
     "unknown_one": "Unknown column of {{table}}: {{names}}.",
-    "unknown_other": "Unknown columns of {{table}}: {{names}}."
+    "unknown_other": "Unknown columns of {{table}}: {{names}}.",
+    "sqlColumns": "The INSERT statements of the file do not name the same columns.",
+    "sqlNone": "No INSERT INTO {{table}} (columns) VALUES found in this file.",
+    "unclosed": "A quote opened on line {{line}} is never closed: the rest of the text would be read as one value.",
+    "otherSeparator": "Row {{row}} is separated by “{{found}}”, the first line by “{{expected}}”: its values would end up in one column. Use the same separator everywhere.",
+    "tab": "a tab",
+    "required": "Row {{row}} has no value for {{column}}, which needs one.",
+    "notChoice": "Row {{row}}, column {{column}}: “{{value}}” is not one of its values: {{values}}."
   },
   "notANumber": {
     "integer": "A whole number: 25.",
@@ -253,5 +258,46 @@
     "nextMaybe_other": "{{why}}. The next {{count, number}} may have been added too: read the table again before you retry.",
     "maybe": "{{why}}. The write may have gone through: read the table again before you retry.",
     "failed": "The tool could not write in this environment."
+  },
+  "views": {
+    "open": "Views",
+    "title": "Views of {{table}}",
+    "none": "No view saved: sort and filter the rows, then save the way you read them.",
+    "name": "Name of the view",
+    "save": "Save the view",
+    "remove": "Remove the view {{name}}"
+  },
+  "home": {
+    "search": "Search the tables",
+    "noMatch": "No table matches this search.",
+    "tables": "Tables",
+    "columns_one": "{{count, number}} column",
+    "columns_other": "{{count, number}} columns",
+    "primary": "PK",
+    "more_one": "+ {{count, number}} more column",
+    "more_other": "+ {{count, number}} more columns",
+    "relations_one": "{{count, number}} relation",
+    "relations_other": "{{count, number}} relations",
+    "back": "All tables"
+  },
+  "related": {
+    "title": "{{table}} · {{key}}",
+    "loading": "Reading the row…",
+    "gone": "No row of {{table}} has {{column}} {{value}}.",
+    "back": "Back to the previous row",
+    "openTable": "Open {{table}}",
+    "width": "Width of the row panel"
+  },
+  "access": {
+    "open": "Change access",
+    "title": "Change access in {{environment}}?",
+    "role": "Role",
+    "none": "none",
+    "block": "Block this person",
+    "when": "From their next call",
+    "roleBecomes": "Role: {{before}} becomes {{after}}",
+    "blocked": "Access blocked",
+    "unblocked": "Access restored",
+    "typeName": "To confirm, type the name of the environment: <strong>{{name}}</strong>"
   }
 }

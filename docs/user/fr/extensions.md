@@ -1,0 +1,90 @@
+# Extensions
+
+Une extension apprend quelque chose à l'outil : un autre genre d'application (FastAPI), ou du code à ajouter à vos applications. Elle s'installe une fois pour toute l'instance, et chaque projet peut s'en servir.
+
+## Les extensions de votre instance
+
+**Extensions**, en bas de la barre latérale, montre chacune en carte ; une carte ouvre la page de l'extension (documentation, versions, applications qui l'utilisent, retrait).
+
+![Les extensions installées](../images/fr/extensions-installed.webp)
+
+L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/neithly-studio-extensions`.
+
+## Installer depuis le catalogue
+
+**Découvrir** liste le registre public `neithly-com/neithly-studio-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
+
+1. Ouvrez une extension pour lire ce qu'elle demande (tables, routes, variables, adresses).
+2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.
+
+Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
+
+## Importer depuis GitHub
+
+Seul un administrateur installe, met à jour et désinstalle des extensions. Toute personne qui écrit ajoute
+un module installé à ses projets.
+
+1. Choisissez **Importer une extension** et donnez un dépôt GitHub public, à sa dernière version ou à une version choisie.
+2. Choisissez une extension dans la liste (chacune est nommée par son dossier, comme `app-kinds/fastapi`), puis installez-la.
+
+> Une extension importée est marquée **Non listée** : personne ne l'a vérifiée.
+
+Une extension est connue par son propriétaire et son nom (`neithly-com/basic-auth`). Celle qui demande un outil plus récent, ou apporte un type d'application dont le nom est déjà pris, ne peut pas être installée : la liste dit pourquoi, et propose une version antérieure quand elle convient.
+
+## Ajouter un module à un projet
+
+Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
+
+![La fenêtre qui ajoute un module à un projet](../images/fr/extensions-add-module.webp)
+
+1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
+2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
+3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
+
+Avant d'écrire, la fenêtre montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
+
+| Il se branche sur           | Ce qu'il peut faire                                            |
+| --------------------------- | -------------------------------------------------------------- |
+| **Chaque requête de l'API** | Répondre à la place de vos routes                              |
+| Un **module NestJS**        | Tout modifier dans l'API : n'ajoutez qu'un auteur de confiance |
+
+| Le module est refusé quand…                               | Que faire                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Il se branche sur quelque chose que l'application n'a pas | Rien n'est écrit                                                                                           |
+| Un autre module répond déjà à l'une de ses routes         | Donnez un autre chemin à cette route depuis **Routes** du module déjà là, fusionnez, puis ajoutez le vôtre |
+
+Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
+
+Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent toujours telles quelles.
+
+## Modifier ou retirer un module
+
+| Vous voulez…                          | Comment                                                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mettre à jour ou changer les réglages | Rouvrez le module, sur la branche qui l'a. Vos changements sont gardés ; là où les deux ont changé les mêmes lignes, des marques de conflit restent à régler                                  |
+| Changer ses **Routes**                | Chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module |
+| **Retirer du** projet                 | Une branche `ext/<owner>--<name>-removal` enlève son paquet. Les tables restent avec leurs lignes, sauf si vous cochez la case et tapez le nom                                                |
+
+- Un chemin qu'un autre module a déjà est refusé.
+- Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
+- Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
+- Avant de retirer, la fenêtre liste les étapes qui appellent encore le module, avec leurs fichiers. Changez-les, sinon la branche ne passe plus ses vérifications.
+
+## Mettre à jour ou désinstaller une extension
+
+- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code.
+- **Désinstaller** est refusé tant qu'une application s'en sert, ou qu'une branche d'un projet a encore le module (le message nomme le projet et ses branches : le retirer d'abord de là). Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
+- Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la démarre pas. Importez l'extension à nouveau.
+
+## Écrire la vôtre
+
+```bash
+pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension build <folder>
+pnpm neithly-studio extension check <folder>
+```
+
+Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
+mention suive ton code.
+
+`build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui en nomme une autre dans `dependencies` ou `requires` (les extensions ne dépendent pas les unes des autres dans cette version), est refusée à l'import. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.

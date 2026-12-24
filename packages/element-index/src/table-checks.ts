@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { say } from "./say";
 import { argumentsOf, children, type Source } from "./syntax";
-import type { Bound, Location, TableColumn } from "./types";
+import type { Bound, Location, TableColumn, TableIndex } from "./types";
 
 // The constraints of a column (gardening test of 2026-12-13, J23: nothing kept hours from being
 // negative), as those of a field of an input (G3): written in the database as the checks of its
@@ -238,7 +238,8 @@ export function constraintsRefusal(
       return say("check.patternFlag");
     }
     try {
-      new RegExp(parts.source, parts.flags);
+      // Built only for the error it throws on a pattern that does not read.
+      void new RegExp(parts.source, parts.flags);
     } catch {
       return say("check.patternUnreadable", { pattern });
     }
@@ -440,4 +441,67 @@ export function constraintsOfColumn(read: readonly ReadCheck[], column: string) 
     if (items) constraints.items = { ...constraints.items, ...items };
   }
   return constraints;
+}
+
+/** `sql\`lower(${table.email})\``, the parameter and the column. */
+const LOWER = /^sql`lower\(\$\{(\w+)\.(\w+)\}\)`$/;
+
+/** Whether a column can be unique whatever its letter case: a text, not a list of choices. */
+export const canIgnoreCase = (column: Pick<TableColumn, "type" | "values" | "array">) =>
+  constraintKindOf(column) === "text";
+
+/**
+ * The code of a uniqueness that ignores letter case, over columns of the table `parameter`: the
+ * text ones compared by `lower()`, which only an index of expressions says in Postgres.
+ */
+export function ignoreCaseCode(
+  name: string,
+  parameter: string,
+  columns: readonly { name: string; lowered: boolean }[],
+) {
+  const on = columns.map((column) => {
+    const path = `${parameter}.${column.name}`;
+    return column.lowered ? `sql\`lower(\${${path}})\`` : path;
+  });
+  return `uniqueIndex(${JSON.stringify(name)}).on(${on.join(", ")})`;
+}
+
+/**
+ * The uniqueness and the indexes over columns of a table's third argument: `unique().on(…)` and
+ * `index("name").on(…)`, each over columns of the table by its parameter (`table.a`), and a
+ * uniqueness that ignores letter case: `uniqueIndex("name").on(…)` with `lower()` of a column.
+ * Another form (`uniqueIndex` without it, another expression, `.using`) stays the code's.
+ */
+export function readIndexes(argument: SyntaxNode | undefined, source: Source) {
+  const extras = extrasOf(argument, source);
+  const found: TableIndex[] = [];
+  for (const element of extras ? children(extras.list) : []) {
+    const callee = element.name === "CallExpression" ? element.firstChild : null;
+    if (callee?.name !== "MemberExpression" || source.of(callee.lastChild!) !== "on") continue;
+    const head = callee.firstChild;
+    const start = head?.name === "CallExpression" ? head.firstChild : null;
+    const kind = start?.name === "VariableName" ? source.of(start) : "";
+    if (kind !== "unique" && kind !== "index" && kind !== "uniqueIndex") continue;
+    let lowered = false;
+    const columns = argumentsOf(element).map((arg) => {
+      let path = source.path(arg);
+      const lower = kind === "uniqueIndex" ? LOWER.exec(source.of(arg)) : null;
+      if (lower) {
+        lowered = true;
+        path = [lower[1]!, lower[2]!];
+      }
+      return path?.length === 2 && path[0] === extras!.parameter ? path[1] : undefined;
+    });
+    if (columns.length === 0 || columns.some((column) => column === undefined)) continue;
+    if (kind === "uniqueIndex" && !lowered) continue;
+    const name = source.string(argumentsOf(head!)[0]);
+    found.push({
+      kind: kind === "index" ? "index" : "unique",
+      ...(lowered ? { ignoreCase: true as const } : {}),
+      columns: columns as string[],
+      ...(name === undefined ? {} : { name }),
+      at: source.at(element),
+    });
+  }
+  return found;
 }

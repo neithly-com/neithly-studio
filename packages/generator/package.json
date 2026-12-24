@@ -20,6 +20,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@repo/extensions": "workspace:*",
+    "@repo/schemas": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "vite": "catalog:",

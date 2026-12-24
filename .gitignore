@@ -12,4 +12,14 @@ apps/api/openapi.json
 apps/web/src/api/generated/
 apps/*/src/routeTree.gen.ts
 apps/e2e/test-results/
+# The session of the account of the e2e, which its global setup writes.
+apps/e2e/.auth/
 apps/e2e/playwright-report/
+# The Postgres and Valkey of pnpm infra:local, with their data.
+.infra/
+# The installers of apps/desktop.
+apps/desktop/release/
+apps/desktop/test-results/
+
+# Local Claude Code permissions, never shared.
+.claude/settings.local.json

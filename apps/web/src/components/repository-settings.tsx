@@ -1,8 +1,8 @@
+import { Dialog } from "@base-ui/react/dialog";
 import {
   type CommitConvention,
   commitConventionSchema,
   createRepositorySchema,
-  newBranchSchema,
   REPOSITORY_HOSTS,
   remoteSchema,
   type RepositoryHost,
@@ -10,44 +10,64 @@ import {
 } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Download, GitBranch, RefreshCw, TriangleAlert } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import {
+  CircleCheck,
+  CircleX,
+  Download,
+  KeyRound,
+  LoaderCircle,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react";
+import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
+  unlinkRemote,
   createRepository,
-  createRepositoryBranch,
   fetchRepository,
   getGetRepositoryQueryKey,
   getListProjectsQueryKey,
   getReadRepositoryArchiveUrl,
+  getReadRepositoryConnectionQueryKey,
   linkRemote,
   replaceRepositoryToken,
   setCommitConvention,
   setRepositoryHost,
   useGetRepository,
+  useReadBranchProtection,
+  useReadRepositoryConnection,
 } from "#src/api/generated/api";
 import type {
   Project,
   Repository,
   SetRepositoryHostBodyHost,
 } from "#src/api/generated/api.schemas";
-import { DeleteBranch } from "#src/components/branch-deletion";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
-import { ToolCodeSection } from "#src/components/tool-code";
 import { Button, buttonVariants } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { fieldErrors } from "#src/lib/field-errors";
+import { fieldErrors } from "#src/lib/data/field-errors";
 import { environmentSettingsLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 // Where the pages that act on a repository read it from.
@@ -58,18 +78,6 @@ export const HOST_NAMES: Record<RepositoryHost, string> = wordsOf(
   ["github", "gitlab", "gitea", "forgejo", "git"],
   (host) => i18n.t(`repository:hosts.${host}`),
 );
-
-/**
- * Who holds the merge requests of a repository (ADR 0029): the tool, with no remote or a git
- * server with none of its own; or its host, which the tool mirrors. Null while its host is not
- * recognized: it is at the first request.
- */
-export function mergeRequestsOf(repository: Repository): "tool" | "mirror" | null {
-  const remote = repository.remote;
-  if (remote === null) return "tool";
-  if (remote.host === null) return null;
-  return remote.host.kind === "git" ? "tool" : "mirror";
-}
 
 /**
  * The host an address names, as the API recognizes it before asking (ADR 0029); null for any other,
@@ -92,6 +100,8 @@ export interface RepositoryStart {
   defaultBranch: string;
   url: string;
   token: string;
+  /** Adds the CI of the host of the address. */
+  ci: boolean;
 }
 
 export const NEW_START: RepositoryStart = {
@@ -99,6 +109,7 @@ export const NEW_START: RepositoryStart = {
   defaultBranch: "main",
   url: "",
   token: "",
+  ci: false,
 };
 
 /**
@@ -106,14 +117,62 @@ export const NEW_START: RepositoryStart = {
  * the branch only for a new monorepo. A repository that exists keeps its own: its field is hidden,
  * and what it still holds must not stop the form.
  */
-export function startBody({ start, defaultBranch, url, token }: RepositoryStart) {
+export function startBody({ start, defaultBranch, url, token, ci }: RepositoryStart) {
   return {
     start,
     ...(start === "empty" ? { defaultBranch } : {}),
     ...(url.trim() === "" && start === "empty"
       ? {}
-      : { remote: { url, ...(token.trim() === "" ? {} : { token }) } }),
+      : {
+          remote: {
+            url,
+            ...(token.trim() === "" ? {} : { token }),
+            // A repository that exists has its own CI, or none: nothing is added to it.
+            ...(start === "empty" ? ciOf(url, ci) : {}),
+          },
+        }),
   };
+}
+
+/** The CI asked for, by the host of the address: none for a host the tool writes none for. */
+function ciOf(url: string, ci: boolean) {
+  const host = hostOfAddress(url);
+  return ci && (host === "github" || host === "gitlab") ? { ci: host } : {};
+}
+
+/** The box that adds the CI of the host of the address: not there for another host. */
+export function CiField({
+  url,
+  checked,
+  onChange,
+}: {
+  url: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const { t } = useTranslation("repository");
+  const id = useId();
+  const host = hostOfAddress(url);
+  if (host !== "github" && host !== "gitlab") return null;
+  return (
+    <div className="flex items-start gap-2 border-t pt-3">
+      <Checkbox
+        id={id}
+        checked={checked}
+        aria-describedby={`${id}-hint`}
+        className="mt-0.5"
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={id} className="text-sm font-medium">
+          {t(`ci.${host}.label`)}
+        </label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {t(`ci.${host}.hint`)}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 type StartErrors = Partial<Record<"defaultBranch" | "url" | "token", string>>;
@@ -184,6 +243,7 @@ export function RepositoryStartFields({
       <RemoteFields
         url={value.url}
         token={value.token}
+        ci={empty ? value.ci : undefined}
         errors={errors}
         optional={empty}
         onChange={(remote) => set(remote)}
@@ -202,21 +262,27 @@ export function RepositoryStartFields({
 function RemoteFields({
   url,
   token,
+  ci,
   errors,
   optional,
+  tokenOnce = false,
   onChange,
 }: {
   url: string;
   token: string;
+  /** None for a repository that exists, which gets no CI. */
+  ci?: boolean;
   errors: StartErrors;
   /** The address may stay empty: then the project has no remote. */
   optional: boolean;
-  onChange: (value: { url: string; token: string }) => void;
+  /** The token given once, in a dialog, and never shown again (#546), rather than a field. */
+  tokenOnce?: boolean;
+  onChange: (value: { url?: string; token?: string; ci?: boolean }) => void;
 }) {
   const { t } = useTranslation(["repository", "projects"]);
   const id = useId();
   return (
-    <div className="grid gap-4 @lg/page:grid-cols-2">
+    <div className="flex flex-col gap-4">
       <Field data-invalid={errors.url !== undefined}>
         <FieldLabel htmlFor={`${id}-url`}>
           {optional ? (
@@ -238,31 +304,204 @@ function RemoteFields({
           spellCheck={false}
           aria-invalid={errors.url !== undefined}
           aria-describedby={`${id}-url-hint`}
-          onChange={(event) => onChange({ url: event.target.value, token })}
+          onChange={(event) => onChange({ url: event.target.value })}
         />
         <FieldDescription id={`${id}-url-hint`}>
           {optional ? t("remote.urlOptionalHint") : t("remote.urlHint")}
         </FieldDescription>
         {errors.url !== undefined && <FieldError errors={[{ message: errors.url }]} />}
       </Field>
-      <TokenField
-        value={token}
-        error={errors.token}
-        host={hostOfAddress(url)}
-        onChange={(value) => onChange({ url, token: value })}
-      />
+      {tokenOnce ? (
+        <TokenOnce
+          given={token !== ""}
+          error={errors.token}
+          host={hostOfAddress(url)}
+          ci={ci}
+          onGive={(value) => onChange({ token: value })}
+        />
+      ) : (
+        <TokenField
+          value={token}
+          error={errors.token}
+          host={hostOfAddress(url)}
+          ci={ci}
+          onChange={(value) => onChange({ token: value })}
+        />
+      )}
+      {ci !== undefined && (
+        <CiField url={url} checked={ci} onChange={(value) => onChange({ ci: value })} />
+      )}
     </div>
   );
 }
 
+/**
+ * The token of a remote to link, given once in a dialog: the form then says only that it is given,
+ * never what it is, and it can be given again.
+ */
+export function TokenOnce({
+  given,
+  error,
+  host,
+  ci,
+  onGive,
+}: {
+  ci?: boolean | undefined;
+  given: boolean;
+  error: string | undefined;
+  host: RepositoryHost | null;
+  onGive: (token: string) => void;
+}) {
+  const { t } = useTranslation("repository");
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <Field data-invalid={error !== undefined}>
+      <span id={`${id}-label`} className="text-sm font-medium">
+        {t("token.label")}
+      </span>
+      <div
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-hint`}
+        className={cn(
+          "flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-1.5",
+          error !== undefined && "border-destructive",
+        )}
+      >
+        <span className={cn("flex items-center gap-2 text-sm", !given && "text-muted-foreground")}>
+          <KeyRound
+            aria-hidden
+            className={cn("size-4 shrink-0", given && "text-status-completed")}
+          />
+          {given ? t("token.given") : t("token.notGiven")}
+        </span>
+        {/* Refused, it is what the form gives the focus to. */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-invalid={error !== undefined}
+          onClick={() => setOpen(true)}
+        >
+          {given ? t("token.change") : t("token.give")}
+        </Button>
+      </div>
+      <FieldDescription id={`${id}-hint`}>
+        {tokenRights(host, ci)} {t("token.hidden")}
+      </FieldDescription>
+      {error !== undefined && <FieldError errors={[{ message: error }]} />}
+      <TokenDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("token.giveTitle")}
+        host={host}
+        ci={ci}
+        submit={t("token.confirm")}
+        onToken={async (token) => {
+          onGive(token);
+          return undefined;
+        }}
+      />
+    </Field>
+  );
+}
+
+/**
+ * A dialog that takes a token: checked by its schema, then handed to `onToken`, which answers why
+ * it is refused, or nothing to close the dialog. The field is empty each time it opens.
+ */
+function TokenDialog({
+  open,
+  onOpenChange,
+  title,
+  hint,
+  host,
+  ci,
+  submit,
+  onToken,
+}: {
+  ci?: boolean | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  hint?: string;
+  host: RepositoryHost | null;
+  submit: string;
+  onToken: (token: string) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation(["repository", "common"]);
+  const [token, setToken] = useState("");
+  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setToken("");
+      setError(undefined);
+      setFailure(undefined);
+    }
+  }
+  return (
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => {
+        if (!sending) onOpenChange(next);
+      }}
+      className="max-w-[32rem] p-5"
+    >
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setFailure(undefined);
+          const parsed = repositoryTokenSchema.safeParse(token);
+          if (!parsed.success) {
+            setError(parsed.error.issues[0]?.message);
+            return;
+          }
+          setError(undefined);
+          setSending(true);
+          try {
+            const refused = await onToken(parsed.data);
+            if (refused === undefined) onOpenChange(false);
+            else setFailure(refused);
+          } finally {
+            setSending(false);
+          }
+        }}
+      >
+        <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+        <TokenField value={token} error={error} host={host} ci={ci} onChange={setToken} />
+        {hint !== undefined && <p className="text-sm text-muted-foreground">{hint}</p>}
+        <FormError message={failure} />
+        <DialogActions>
+          <Dialog.Close render={<Button type="button" variant="ghost" />} disabled={sending}>
+            {t("common:actions.cancel")}
+          </Dialog.Close>
+          <Button type="submit" disabled={sending}>
+            {sending ? t("common:checking") : submit}
+          </Button>
+        </DialogActions>
+      </form>
+    </DialogShell>
+  );
+}
+
 /** The rights a token needs, at the host it is for (ADR 0029). */
-function tokenRights(host: RepositoryHost | null) {
+function tokenRights(host: RepositoryHost | null, ci = false) {
   switch (host) {
     case "github":
-      return i18n.t("repository:token.rights.github");
+      // GitHub asks a right of its own to write a workflow file.
+      return ci
+        ? i18n.t("repository:token.rights.githubCi")
+        : i18n.t("repository:token.rights.github");
     case "gitlab":
-      // Its merge requests need the scope `api`, which reaches every project of its account: a
-      // project's token keeps it to this one.
+      // `read_api` reads which branches are protected, `write_repository` pushes.
       return i18n.t("repository:token.rights.gitlab");
     case "gitea":
     case "forgejo":
@@ -278,8 +517,10 @@ export function TokenField({
   error,
   label,
   host,
+  ci,
   onChange,
 }: {
+  ci?: boolean | undefined;
   value: string;
   error: string | undefined;
   label?: string;
@@ -303,7 +544,7 @@ export function TokenField({
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldDescription id={`${id}-token-hint`}>
-        {tokenRights(host)} {t("token.hidden")}
+        {tokenRights(host, ci)} {t("token.hidden")}
       </FieldDescription>
       {error !== undefined && <FieldError errors={[{ message: error }]} />}
     </Field>
@@ -313,42 +554,62 @@ export function TokenField({
 /** The repository in the page's cache, as the last answer gave it. */
 function useKeepRepository(projectId: string) {
   const queryClient = useQueryClient();
-  return (repository: Repository) =>
+  return (repository: Repository) => {
     queryClient.setQueryData(getGetRepositoryQueryKey(projectId), repository);
+    // A token replaced, a remote linked or fetched: the state of the connection is asked again.
+    void queryClient.invalidateQueries({
+      queryKey: getReadRepositoryConnectionQueryKey(projectId),
+    });
+  };
 }
 
 /**
- * The repository of a project: how it starts when it has none; its remote, its token and its
- * branches once it has one.
+ * The repository of a project: how it starts when it has none; its remote and its token once it
+ * has one. Its branches are managed in the editor only (#490).
  */
 export function RepositorySection({ project }: { project: Project }) {
   const { t } = useTranslation(["repository", "projects"]);
   const id = useId();
+  const canWrite = useCanWrite();
   const query = useGetRepository(project.id);
+  // One card per subject, as the other tabs: the repository, the convention of its commits, the
+  // branches of its environments.
   return (
-    <section
-      id="depot"
-      aria-labelledby={`${id}-title`}
-      className="flex scroll-mt-[calc(var(--header-h)+1rem)] flex-col gap-4 rounded-xl border bg-card p-4"
-    >
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {t("projects:settings.tabs.repository")}
-      </h2>
-      <QueryState query={query} loading={t("loading")} error={t("failed")}>
-        {(repository) =>
-          repository.createdAt === null ? (
-            <StartRepository project={project} />
-          ) : (
-            <RepositoryDetails
-              project={project}
-              repository={repository}
-              onRetry={() => void query.refetch()}
-            />
-          )
-        }
-      </QueryState>
+    <div className="flex flex-col gap-4">
+      <section
+        id="depot"
+        aria-labelledby={`${id}-title`}
+        className="flex scroll-mt-[calc(var(--header-h)+1rem)] flex-col gap-4 rounded-xl border bg-card p-4"
+      >
+        <h2 id={`${id}-title`} className="text-base font-semibold">
+          {t("projects:settings.tabs.repository")}
+        </h2>
+        <QueryState query={query} loading={t("loading")} error={t("failed")}>
+          {(repository) =>
+            repository.createdAt === null ? (
+              canWrite ? (
+                <StartRepository project={project} />
+              ) : (
+                <p className="text-sm">{t("noneRead")}</p>
+              )
+            ) : (
+              <RepositoryDetails
+                project={project}
+                repository={repository}
+                onRetry={() => void query.refetch()}
+              />
+            )
+          }
+        </QueryState>
+      </section>
+      {query.data !== undefined && query.data.createdAt !== null && (
+        <CommitConventionSetting
+          project={project}
+          convention={query.data.commitConvention as CommitConvention}
+        />
+      )}
       <EnvironmentBranches project={project} repository={query.data} />
-    </section>
+    </div>
   );
 }
 
@@ -372,13 +633,15 @@ function EnvironmentBranches({
   if (project.environments.length === 0) return null;
   const branches = repository?.workspace?.branches;
   const names = branches === undefined ? null : new Set(branches.map((branch) => branch.name));
-  const held = repository === undefined ? null : mergeRequestsOf(repository);
   return (
-    <div className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-sm font-semibold">
+    <section
+      aria-labelledby={`${id}-title`}
+      className="flex flex-col gap-2 rounded-xl border bg-card p-4"
+    >
+      <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("branches.ofEnvironments")}
-      </h3>
-      {/* At 320 px, its four columns hold beside each other with these gaps. */}
+      </h2>
+      {/* At 320 px, its four columns hold beside each other with these gaps: what the host says goes under the tool's own answer, not in a column. */}
       <table aria-labelledby={`${id}-title`} className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
@@ -406,8 +669,8 @@ function EnvironmentBranches({
                     <>
                       {" "}
                       <span className="font-sans text-xs text-muted-foreground">
-                        {held !== null && PROMOTED.has(environment.slug)
-                          ? t("branches.absentUntilPromotion")
+                        {PROMOTED.has(environment.slug)
+                          ? t("branches.absentUntilMerge")
                           : t("branches.absent")}
                       </span>
                     </>
@@ -415,29 +678,88 @@ function EnvironmentBranches({
               </td>
               <td className="py-1.5 pr-2">
                 {environment.protected ? t("common:yes") : t("common:no")}
+                <ProtectedAtHost
+                  project={project}
+                  branch={environment.branch}
+                  toolProtects={environment.protected}
+                  linked={
+                    repository?.remote != null &&
+                    environment.branch !== null &&
+                    names?.has(environment.branch) === true
+                  }
+                />
               </td>
               <td className="py-1.5 text-right">
-                <Link
-                  {...environmentSettingsLink({
-                    project: project.slug,
-                    environment: environment.slug,
-                  })}
-                  className={cn("hit-area", textLink)}
-                >
-                  <Trans
-                    t={t}
-                    i18nKey="branches.edit"
-                    values={{ name: environment.name }}
-                    components={{ hidden: <span className="sr-only" /> }}
-                  />
-                </Link>
+                <WritersOnly>
+                  <Link
+                    {...environmentSettingsLink({
+                      project: project.slug,
+                      environment: environment.slug,
+                    })}
+                    className={cn("hit-area", textLink)}
+                  >
+                    <Trans
+                      t={t}
+                      i18nKey="branches.edit"
+                      values={{ name: environment.name }}
+                      components={{ hidden: <span className="sr-only" /> }}
+                    />
+                  </Link>
+                </WritersOnly>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
-    </div>
+      <WritersOnly>
+        <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
+      </WritersOnly>
+    </section>
+  );
+}
+
+/**
+ * Whether the host of the remote protects the branch of an environment, as its API says (#570,
+ * ADR 0057). Only asked with a remote and a branch the repository has (`linked`); a branch the tool protects
+ * and the host leaves open is said, since the host is where a push is refused.
+ */
+function ProtectedAtHost({
+  project,
+  branch,
+  toolProtects,
+  linked,
+}: {
+  project: Project;
+  branch: string | null;
+  toolProtects: boolean;
+  linked: boolean;
+}) {
+  const { t } = useTranslation(["repository", "common"]);
+  const enabled = linked && branch !== null;
+  const read = useReadBranchProtection(
+    project.id,
+    { branch: branch ?? "" },
+    { query: { enabled, retry: false, staleTime: 60_000 } },
+  );
+  if (!enabled || read.isPending) return null;
+  const state = read.data?.state;
+  if (state === undefined || state === "unknown") {
+    return (
+      <span className="block text-xs text-muted-foreground">
+        {t("branches.hostUnknown")}
+        {read.data?.reason !== undefined && <span className="block">{read.data.reason}</span>}
+      </span>
+    );
+  }
+  if (state === "unsupported" || state === "no_remote") return null;
+  return (
+    <span className="block text-xs text-muted-foreground">
+      {state === "protected"
+        ? t("branches.hostProtected")
+        : toolProtects
+          ? t("branches.hostOpen")
+          : t("branches.hostUnprotected")}
+    </span>
   );
 }
 
@@ -493,10 +815,15 @@ function RepositoryDetails({
   onRetry: () => void;
 }) {
   const { t } = useTranslation(["repository", "common"]);
+  const canWrite = useCanWrite();
   return (
     <div className="flex flex-col gap-5">
       {repository.remote === null ? (
-        <LinkRemote project={project} />
+        canWrite ? (
+          <LinkRemote project={project} />
+        ) : (
+          <p className="text-sm">{t("remote.none")}</p>
+        )
       ) : (
         <RemoteDetails project={project} repository={repository} />
       )}
@@ -508,15 +835,39 @@ function RepositoryDetails({
           </Button>
         </div>
       ) : (
-        <>
-          <Branches project={project} repository={repository} workspace={repository.workspace} />
-          <ToolCodeSection project={project} workspace={repository.workspace} />
-        </>
+        <DownloadCode project={project} workspace={repository.workspace} />
       )}
-      <CommitConventionSetting
-        project={project}
-        convention={repository.commitConvention as CommitConvention}
-      />
+    </div>
+  );
+}
+
+/**
+ * The code of the project as a zip, where the texts about deleting a project send its reader: the
+ * branch Dev runs, which holds the latest work, else the main one.
+ */
+function DownloadCode({
+  project,
+  workspace,
+}: {
+  project: Project;
+  workspace: NonNullable<Repository["workspace"]>;
+}) {
+  const { t } = useTranslation(["repository", "editor"]);
+  const dev = project.environments.find((environment) => environment.deployedByTool)?.branch;
+  const branch =
+    workspace.branches.find((candidate) => candidate.name === dev)?.name ?? workspace.defaultBranch;
+  return (
+    <div className="flex flex-col items-start gap-2 text-sm">
+      <p className="text-muted-foreground">
+        {t("branches.main", { branch: workspace.defaultBranch })}
+      </p>
+      <a
+        href={getReadRepositoryArchiveUrl(project.id, { branch })}
+        download=""
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "hit-area")}
+      >
+        <Download aria-hidden /> {t("editor:branch.download", { branch })}
+      </a>
     </div>
   );
 }
@@ -539,6 +890,7 @@ function CommitConventionSetting({
   convention: CommitConvention;
 }) {
   const { t } = useTranslation(["repository", "common"]);
+  const canWrite = useCanWrite();
   const id = useId();
   const keep = useKeepRepository(project.id);
   const [kind, setKind] = useState(convention.kind);
@@ -554,7 +906,7 @@ function CommitConventionSetting({
     <form
       noValidate
       aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4"
       onSubmit={async (event) => {
         event.preventDefault();
         setFailure(undefined);
@@ -578,9 +930,9 @@ function CommitConventionSetting({
         }
       }}
     >
-      <h3 id={`${id}-title`} className="text-sm font-semibold">
+      <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("convention.title")}
-      </h3>
+      </h2>
       <Segmented
         label={t("convention.label")}
         value={kind}
@@ -592,6 +944,7 @@ function CommitConventionSetting({
           setKind(next);
           setSaved(false);
         }}
+        disabled={!canWrite}
         aria-describedby={`${id}-hint`}
       />
       {kind === "pattern" && (
@@ -600,6 +953,7 @@ function CommitConventionSetting({
           <Input
             id={`${id}-pattern`}
             value={pattern}
+            disabled={!canWrite}
             className="font-mono"
             placeholder="^\\[[A-Z]+-\\d+\\] "
             aria-invalid={error !== undefined}
@@ -616,16 +970,18 @@ function CommitConventionSetting({
         {t(`convention.hints.${kind}`)} {t("convention.toolExempt")}
       </p>
       <FormError message={failure} />
-      <div className="flex items-center justify-end gap-3">
-        {saved && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("common:saved")}
-          </p>
-        )}
-        <Button type="submit" size="sm" disabled={sending || unchanged}>
-          {sending ? t("common:saving") : t("common:actions.save")}
-        </Button>
-      </div>
+      <WritersOnly>
+        <div className="flex items-center justify-end gap-3">
+          {saved && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("common:saved")}
+            </p>
+          )}
+          <Button type="submit" size="sm" disabled={sending || unchanged}>
+            {sending ? t("common:saving") : t("common:actions.save")}
+          </Button>
+        </div>
+      </WritersOnly>
     </form>
   );
 }
@@ -633,7 +989,7 @@ function CommitConventionSetting({
 function LinkRemote({ project }: { project: Project }) {
   const { t } = useTranslation("repository");
   const keep = useKeepRepository(project.id);
-  const [remote, setRemote] = useState({ url: "", token: "" });
+  const [remote, setRemote] = useState({ url: "", token: "", ci: false });
   const [errors, setErrors] = useState<StartErrors>({});
   const [failure, setFailure] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -647,6 +1003,7 @@ function LinkRemote({ project }: { project: Project }) {
         const body = {
           url: remote.url,
           ...(remote.token.trim() === "" ? {} : { token: remote.token }),
+          ...ciOf(remote.url, remote.ci),
         };
         const parsed = remoteSchema.safeParse(body);
         if (!parsed.success) {
@@ -671,9 +1028,11 @@ function LinkRemote({ project }: { project: Project }) {
       <RemoteFields
         url={remote.url}
         token={remote.token}
+        ci={remote.ci}
         errors={errors}
         optional={false}
-        onChange={setRemote}
+        tokenOnce
+        onChange={(change) => setRemote((current) => ({ ...current, ...change }))}
       />
       <FormError message={failure} />
       <div className="flex justify-end">
@@ -693,6 +1052,7 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
   const [fetchFailure, setFetchFailure] = useState<string>();
   const [replacing, setReplacing] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid gap-x-4 gap-y-2 text-sm @lg/page:grid-cols-[auto_1fr]">
@@ -706,12 +1066,7 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
             <>
               {remote.host.chosen
                 ? t("remote.hostChosen", { host: HOST_NAMES[remote.host.kind] })
-                : t("remote.hostRecognised", { host: HOST_NAMES[remote.host.kind] })}{" "}
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {remote.host.kind === "git"
-                  ? t("remote.heldByTool")
-                  : t("remote.heldByHost", { host: HOST_NAMES[remote.host.kind] })}
-              </span>
+                : t("remote.hostRecognised", { host: HOST_NAMES[remote.host.kind] })}
             </>
           )}
         </dd>
@@ -731,42 +1086,55 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
             />
           )}
         </dd>
+        <dt className="text-muted-foreground">{t("connection.label")}</dt>
+        <dd>
+          <ConnectionState projectId={project.id} />
+        </dd>
         <dt className="text-muted-foreground">{t("remote.lastFetch")}</dt>
         <dd>
           <Time value={repository.fetchedAt} />
         </dd>
       </dl>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={fetching}
-          onClick={async () => {
-            setFetchFailure(undefined);
-            setFetching(true);
-            try {
-              keep(await fetchRepository(project.id));
-            } catch (error) {
-              setFetchFailure(repositoryRefusal(error));
-            } finally {
-              setFetching(false);
-            }
-          }}
-        >
-          <RefreshCw aria-hidden /> {fetching ? t("remote.fetching") : t("remote.fetch")}
-        </Button>
-        {!replacing && (
+      <WritersOnly>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={fetching}
+            onClick={async () => {
+              setFetchFailure(undefined);
+              setFetching(true);
+              try {
+                keep(await fetchRepository(project.id));
+              } catch (error) {
+                setFetchFailure(repositoryRefusal(error));
+              } finally {
+                setFetching(false);
+              }
+            }}
+          >
+            <RefreshCw aria-hidden /> {fetching ? t("remote.fetching") : t("remote.fetch")}
+          </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => setReplacing(true)}>
             {remote.tokenHint === null ? t("token.give") : t("token.replace")}
           </Button>
-        )}
-        {!choosing && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setChoosing(true)}>
-            {t("remote.correctHost")}
+          {!choosing && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setChoosing(true)}>
+              {t("remote.correctHost")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setUnlinking(true)}
+          >
+            {t("remote.unlink")}
           </Button>
-        )}
-      </div>
+        </div>
+      </WritersOnly>
       <FormError message={fetchFailure} />
       {choosing && (
         <ChooseHost
@@ -778,17 +1146,91 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
           }}
         />
       )}
-      {replacing && (
-        <ReplaceToken
-          project={project}
-          host={remote.host?.kind ?? hostOfAddress(remote.url)}
-          onDone={(repository) => {
-            if (repository) keep(repository);
-            setReplacing(false);
-          }}
-        />
-      )}
+      <UnlinkDialog
+        open={unlinking}
+        onOpenChange={setUnlinking}
+        address={remote.url}
+        onUnlink={async () => {
+          try {
+            keep(await unlinkRemote(project.id));
+            return undefined;
+          } catch (failed) {
+            return repositoryRefusal(failed);
+          }
+        }}
+      />
+      <TokenDialog
+        open={replacing}
+        onOpenChange={setReplacing}
+        title={remote.tokenHint === null ? t("token.give") : t("token.replace")}
+        hint={t("token.checkHint")}
+        host={remote.host?.kind ?? hostOfAddress(remote.url)}
+        submit={t("token.confirm")}
+        onToken={async (token) => {
+          try {
+            keep(await replaceRepositoryToken(project.id, { token }));
+            return undefined;
+          } catch (failed) {
+            return repositoryRefusal(failed);
+          }
+        }}
+      />
     </div>
+  );
+}
+
+/** « Délier le dépôt », asked once: the address and the token go, the code stays. */
+function UnlinkDialog({
+  open,
+  onOpenChange,
+  address,
+  onUnlink,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  address: string;
+  /** Answers why it is refused, or nothing once done. */
+  onUnlink: () => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation(["repository", "common"]);
+  const [failure, setFailure] = useState<string>();
+  const [sending, setSending] = useState(false);
+  return (
+    <DialogShell
+      alert
+      open={open}
+      onOpenChange={(next) => {
+        if (sending) return;
+        setFailure(undefined);
+        onOpenChange(next);
+      }}
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
+    >
+      <ConfirmHeading title={t("remote.unlinkTitle")} target={address} />
+      <Consequences>
+        <Consequence tone="kept">{t("remote.unlinkKept")}</Consequence>
+      </Consequences>
+      <FormError message={failure} />
+      <ConfirmActions>
+        <Dialog.Close render={<Button type="button" variant="ghost" />} disabled={sending}>
+          {t("common:actions.cancel")}
+        </Dialog.Close>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={sending}
+          onClick={async () => {
+            setSending(true);
+            const refused = await onUnlink();
+            setSending(false);
+            setFailure(refused);
+            if (refused === undefined) onOpenChange(false);
+          }}
+        >
+          {t("remote.unlinkConfirm")}
+        </Button>
+      </ConfirmActions>
+    </DialogShell>
   );
 }
 
@@ -865,210 +1307,43 @@ function ChooseHost({
   );
 }
 
-function ReplaceToken({
-  project,
-  host,
-  onDone,
-}: {
-  project: Project;
-  host: RepositoryHost | null;
-  onDone: (repository?: Repository) => void;
-}) {
-  const { t } = useTranslation(["repository", "common"]);
-  const [token, setToken] = useState("");
-  const [error, setError] = useState<string>();
-  const [failure, setFailure] = useState<string>();
-  const [sending, setSending] = useState(false);
+/**
+ * Whether the remote answers with the token kept, asked as the page opens and again on demand:
+ * its state in a word and a colour, and what to do when it does not.
+ */
+function ConnectionState({ projectId }: { projectId: string }) {
+  const { t } = useTranslation("repository");
+  const query = useReadRepositoryConnection(projectId, {
+    query: { retry: false, refetchOnWindowFocus: false },
+  });
+  const state = query.isFetching
+    ? "checking"
+    : (query.data?.state ?? (query.isError ? "unknown" : "checking"));
+  const icon = {
+    checking: (
+      <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted-foreground" />
+    ),
+    connected: <CircleCheck aria-hidden className="size-4 shrink-0 text-status-completed" />,
+    auth: <CircleX aria-hidden className="size-4 shrink-0 text-status-failed" />,
+    failed: <CircleX aria-hidden className="size-4 shrink-0 text-status-failed" />,
+    unreachable: <TriangleAlert aria-hidden className="size-4 shrink-0 text-status-waiting" />,
+    unknown: <TriangleAlert aria-hidden className="size-4 shrink-0 text-status-waiting" />,
+  }[state];
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-3 rounded-lg border p-3"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setFailure(undefined);
-        const parsed = repositoryTokenSchema.safeParse(token);
-        if (!parsed.success) {
-          setError(parsed.error.issues[0]?.message);
-          return;
-        }
-        setError(undefined);
-        setSending(true);
-        try {
-          onDone(await replaceRepositoryToken(project.id, { token: parsed.data }));
-        } catch (failed) {
-          setFailure(repositoryRefusal(failed));
-        } finally {
-          setSending(false);
-        }
-      }}
-    >
-      <TokenField
-        label={t("token.new")}
-        value={token}
-        error={error}
-        host={host}
-        onChange={setToken}
-      />
-      <p className="text-sm text-muted-foreground">{t("token.checkHint")}</p>
-      <FormError message={failure} />
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={() => onDone()}>
-          {t("common:actions.cancel")}
-        </Button>
-        <Button type="submit" disabled={sending}>
-          {sending ? t("common:checking") : t("common:actions.replace")}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function Branches({
-  project,
-  repository,
-  workspace,
-}: {
-  project: Project;
-  repository: Repository;
-  workspace: NonNullable<Repository["workspace"]>;
-}) {
-  const { t } = useTranslation(["repository", "common"]);
-  const id = useId();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [from, setFrom] = useState(workspace.defaultBranch);
-  const [error, setError] = useState<string>();
-  const [failure, setFailure] = useState<string>();
-  const [sending, setSending] = useState(false);
-  const source = workspace.branches.some((branch) => branch.name === from)
-    ? from
-    : workspace.branches[0]?.name;
-  // No remote: no clone gets the code of a branch, which is downloaded here instead.
-  const downloadable = repository.remote === null;
-  const heading = useRef<HTMLHeadingElement>(null);
-  return (
-    <div className="flex flex-col gap-3">
-      <h3
-        ref={heading}
-        id={`${id}-branches`}
-        tabIndex={-1}
-        className="text-sm font-semibold outline-none"
-      >
-        {t("branches.title")}
-      </h3>
-      {workspace.branches.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("branches.empty")}</p>
-      ) : (
-        <ul aria-labelledby={`${id}-branches`} className="flex flex-col divide-y rounded-lg border">
-          {workspace.branches.map((branch) => (
-            <li key={branch.name} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="flex min-w-0 items-center gap-2">
-                <GitBranch aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate font-mono text-sm">{branch.name}</span>
-                {branch.name === workspace.defaultBranch && (
-                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs">
-                    {t("common:defaultBranch")}
-                  </span>
-                )}
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <code className="font-mono text-xs text-muted-foreground" title={branch.head}>
-                  {branch.head.slice(0, 7)}
-                </code>
-                {downloadable && (
-                  <a
-                    href={getReadRepositoryArchiveUrl(project.id, { branch: branch.name })}
-                    download
-                    aria-label={t("branches.download", { name: branch.name })}
-                    title={t("branches.downloadHint", { name: branch.name })}
-                    className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-                  >
-                    <Download aria-hidden />
-                  </a>
-                )}
-                <DeleteBranch
-                  project={project}
-                  repository={repository}
-                  branch={branch.name}
-                  compact
-                  focusAfter={heading}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {source !== undefined && (
-        <form
-          noValidate
-          className="flex flex-col gap-3"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setFailure(undefined);
-            const parsed = newBranchSchema.safeParse({ name, from: source });
-            if (!parsed.success) {
-              setError(parsed.error.issues[0]?.message);
-              return;
-            }
-            setError(undefined);
-            setSending(true);
-            try {
-              await createRepositoryBranch(project.id, parsed.data);
-              setName("");
-              await queryClient.invalidateQueries({
-                queryKey: getGetRepositoryQueryKey(project.id),
-              });
-            } catch (failed) {
-              setFailure(repositoryRefusal(failed));
-            } finally {
-              setSending(false);
-            }
-          }}
+    <span className="flex min-h-6 items-center gap-2">
+      {icon}
+      <span role="status" className="min-w-0">
+        {t(`connection.${state}`)}
+      </span>
+      {state !== "checking" && (
+        <IconButton
+          label={t("connection.checkAgain")}
+          className="-my-1 shrink-0"
+          onClick={() => void query.refetch()}
         >
-          <div className="grid items-start gap-3 @lg/page:grid-cols-[1fr_auto_auto]">
-            <Field data-invalid={error !== undefined}>
-              <FieldLabel htmlFor={`${id}-name`}>{t("branches.new")}</FieldLabel>
-              <Input
-                id={`${id}-name`}
-                value={name}
-                placeholder="feature/orders"
-                autoComplete="off"
-                spellCheck={false}
-                className="font-mono"
-                aria-invalid={error !== undefined}
-                onChange={(event) => setName(event.target.value)}
-              />
-              {error !== undefined && <FieldError errors={[{ message: error }]} />}
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-from`}>{t("branches.from")}</FieldLabel>
-              <Select
-                id={`${id}-from`}
-                value={source}
-                className="font-mono"
-                onChange={(event) => setFrom(event.target.value)}
-              >
-                {workspace.branches.map((branch) => (
-                  <option key={branch.name} value={branch.name}>
-                    {branch.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {/* Down by the height of a label and the gap under it: level with the fields, even
-                while the name says its error under it. */}
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={sending}
-              className="@lg/page:mt-[calc(var(--text-sm)*var(--leading-snug)+--spacing(2))]"
-            >
-              {sending ? t("common:creating") : t("branches.create")}
-            </Button>
-          </div>
-          <FormError message={failure} />
-        </form>
+          <RefreshCw aria-hidden />
+        </IconButton>
       )}
-    </div>
+    </span>
   );
 }

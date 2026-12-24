@@ -1,4 +1,6 @@
 {
+  "readOnly": "Lecture seule",
+  "readOnlyHint": "Votre rôle, Lecteur, voit tout de ce projet et n'y change rien.",
   "productHome": "{{name}}, accueil",
   "nav": {
     "label": "Navigation",
@@ -11,10 +13,13 @@
     "shortcutsWithKey": "Raccourcis ({{key}})",
     "shortcuts": "Raccourcis",
     "open": "Ouvrir la navigation",
-    "skip": "Aller au contenu"
+    "skip": "Aller au contenu",
+    "newVersion": "Nouvelle version",
+    "newVersionNamed": "Nouvelle version {{version}} de l'outil"
   },
   "place": {
     "switchProject": "Changer de projet",
+    "chooseProject": "Choisir un projet",
     "currentProject": "Projet courant",
     "allProjects": "Tous les projets",
     "newProject": "Nouveau projet",
@@ -35,7 +40,16 @@
     "failures_one": "{{state}} dans {{environment}}, {{count, number}} échec en 24 h",
     "failures_many": "{{state}} dans {{environment}}, {{count, number}} échecs en 24 h",
     "failures_other": "{{state}} dans {{environment}}, {{count, number}} échecs en 24 h",
-    "stateIn": "{{state}} dans {{environment}}"
+    "stateIn": "{{state}} dans {{environment}}",
+    "notConnectedIn": "Non connectée à l'outil dans {{environment}}",
+    "notConnectedHint": "Non connectée : elle tourne là où l'outil ne la joint pas, elle n'a donc pas de console.",
+    "facts": {
+      "kind": "Type",
+      "address": "Adresse",
+      "branch": "Branche",
+      "noBranch": "aucune",
+      "environment": "Environnement"
+    }
   },
   "palette": {
     "actions": {
@@ -50,12 +64,11 @@
       "file": "Fichier",
       "page": "Page",
       "project": "Projet",
-      "overview": "Vue d'ensemble",
       "openRun": "Ouvrir ce run ici",
       "noEnvironment": "Ouvrez d'abord un environnement"
     },
     "placeholderWithRun": "Projet, action, id de run…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Éléments",
@@ -79,7 +92,7 @@
   "shortcuts": {
     "then": "puis",
     "title": "Raccourcis clavier",
-    "off": "Les raccourcis à une touche sont désactivés dans les <to>réglages</to>.",
+    "off": "Les raccourcis à une touche sont désactivés dans les <to>préférences</to>.",
     "failed": "Les raccourcis n'ont pas pu se charger.",
     "groups": {
       "everywhere": "Partout",
@@ -93,9 +106,13 @@
       "home": "Aller à l'accueil",
       "overview": "Aller au tableau de bord de l'environnement",
       "flux": "Aller au flux de l'environnement",
+      "monitoring": "Aller au monitoring",
+      "database": "Aller à la base de données",
+      "events": "Aller aux événements de l'environnement",
       "workflows": "Aller aux workflows de l'environnement",
       "runs": "Aller aux runs de l'environnement",
-      "settings": "Aller aux réglages",
+      "settings": "Aller aux préférences",
+      "account": "Aller au compte",
       "next": "Run suivant de la liste",
       "previous": "Run précédent de la liste",
       "open": "Ouvrir le run choisi en pleine page",
@@ -115,7 +132,8 @@
       "rename": "Renommer le symbole",
       "cut": "Couper",
       "copyCode": "Copier",
-      "paste": "Coller"
+      "paste": "Coller",
+      "guideSearch": "Chercher dans le guide, sur une de ses pages"
     }
   },
   "keys": {
@@ -149,12 +167,103 @@
       "field": "Nom de l'application"
     }
   },
+  "confirmation": {
+    "lost": "Ce qui est perdu",
+    "warning": "À vérifier",
+    "kept": "Ce qui reste"
+  },
   "breadcrumb": "Fil d'Ariane",
   "help": {
     "title": "Aide",
     "versions": {
-      "name": "Versions",
       "title": "Comment marchent les versions"
+    },
+    "open": "Ouvrir l'aide de cette page",
+    "home": "Accueil",
+    "contents": "Sommaire du guide",
+    "onThisPage": "Sur cette page",
+    "previous": "← Précédent",
+    "next": "Suivant →",
+    "groups": {
+      "start": "Démarrer",
+      "build": "Construire",
+      "run": "Faire tourner",
+      "more": "Aller plus loin",
+      "guideStart": "Démarrer",
+      "guideWorkflows": "Workflows",
+      "guideData": "Routes et données",
+      "guideProduction": "En production",
+      "guideExtend": "Étendre"
+    },
+    "search": {
+      "button": "Rechercher…",
+      "label": "Rechercher dans le guide",
+      "placeholder": "Rechercher dans le guide…",
+      "none": "Aucune section du guide ne contient ces mots.",
+      "top": "Début de la page",
+      "found_one": "{{count}} passage dans {{pages}} page",
+      "found_many": "{{count}} passages dans {{pages}} pages",
+      "found_other": "{{count}} passages dans {{pages}} pages",
+      "found_one_one": "{{count}} passage dans {{pages}} page",
+      "found_one_many": "{{count}} passages dans {{pages}} page",
+      "found_one_other": "{{count}} passages dans {{pages}} page"
+    },
+    "parts": {
+      "label": "Parties du guide",
+      "docs": "Documentation",
+      "guides": "Guides",
+      "reference": "Référence"
+    },
+    "image": {
+      "enlarge": "Agrandir l'image : {{alt}}",
+      "close": "Fermer l'image"
     }
+  },
+  "account": {
+    "unreadable": "L'outil ne parvient pas à dire si vous êtes connecté.",
+    "name": "Nom",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "first": {
+      "title": "Créer le premier compte",
+      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'administrateur : ensuite, chacun se connecte.",
+      "passwordHint": "{{min}} caractères au moins.",
+      "create": "Créer le compte"
+    },
+    "signIn": {
+      "title": "Se connecter",
+      "hint": "Connectez-vous à l'outil avec votre compte.",
+      "submit": "Se connecter",
+      "wrong": "Adresse e-mail ou mot de passe incorrect.",
+      "tooMany": "Trop d'essais manqués pour cette adresse : réessayez dans 15 minutes.",
+      "passkey": "Se connecter avec une clé d'accès",
+      "passkeyCancelled": "La clé d'accès n'a pas été utilisée.",
+      "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
+      "passkeyFailed": "La clé d'accès n'a pas pu servir.",
+      "github": "Se connecter avec GitHub",
+      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un administrateur."
+    },
+    "signOutShort": "Se déconnecter",
+    "signOutFailed": "La déconnexion a échoué : réessayez.",
+    "githubResults": {
+      "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
+      "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe.",
+      "disabled": "Ce compte est désactivé. Demandez à un administrateur."
+    }
+  },
+  "desktop": {
+    "download": "Télécharger l'application bureau",
+    "short": "Application bureau"
+  },
+  "disk": {
+    "server": "Serveur",
+    "lowRow": "Le disque du serveur est presque plein : il reste {{free}} Go sur {{total}} Go.",
+    "open": "Alertes et erreurs : le disque du serveur est presque plein",
+    "title": "Alertes et erreurs",
+    "close": "Fermer",
+    "scope": "Cliquez pour voir comment régler le problème",
+    "fullTitle": "Le disque du serveur est plein",
+    "fullText": "L'outil ne peut plus enregistrer : ce que vous tapez maintenant peut être perdu. Libérez de la place sur le serveur.",
+    "how": "Comment libérer de la place"
   }
 }

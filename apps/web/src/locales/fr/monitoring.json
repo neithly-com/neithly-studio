@@ -15,10 +15,13 @@
     "measures": "{{name}} ne donne pas ses mesures : elle sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
     "logs": "{{name}} ne donne pas ses journaux : elle sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}."
   },
+  "unserved": {
+    "measures": "{{name}} ne donne pas ses mesures : son API d'administration ne les sert pas.",
+    "logs": "{{name}} ne donne pas ses journaux : son API d'administration ne les sert pas."
+  },
   "noApi": {
     "measures": "Aucune API déployée : rien à mesurer.",
-    "logs": "Aucune API déployée : pas de journaux à lire.",
-    "runs": "Aucune API déployée : pas de runs à compter."
+    "logs": "Aucune API déployée : pas de journaux à lire."
   },
   "down": {
     "measures": "{{name}} ne répond pas : ses mesures ne se lisent pas.",
@@ -32,10 +35,12 @@
     "instances_other": "{{count, number}} instances en marche",
     "revision": "Révision {{revision}} de l'API d'administration",
     "none": "Le projet n'a aucune application.",
+    "behind": "<code>{{branch}}</code> a avancé : <code>{{commit}}</code> n'est pas encore déployé ici. Cet environnement se met à jour à la main, avec votre hébergeur.",
     "checked": "Vérifiées",
     "application": "Application",
     "addAddressOf": "Ajouter l'adresse {{name, of}}",
-    "addAddress": "Ajouter son adresse"
+    "addAddress": "Ajouter son adresse",
+    "fromTheToolOnly": "Depuis l'outil seulement"
   },
   "now": {
     "unfinishedRuns_one": "{{count, number}} run pas fini",
@@ -61,7 +66,11 @@
     "noRun": "Aucun run lancé en 24 h.",
     "launched": "Lancés",
     "failed": "Échoués",
-    "rate": "Taux d'échec"
+    "rate": "Taux d'échec",
+    "refused": "Refusés",
+    "refusedOf_one": "{{count, number}} appel de {{workflow}} refusé en 24 h",
+    "refusedOf_many": "{{count, number}} appels de {{workflow}} refusés en 24 h",
+    "refusedOf_other": "{{count, number}} appels de {{workflow}} refusés en 24 h"
   },
   "performance": {
     "instance": "Instance <code>{{id}}</code>, démarrée <date/>. Les mesures sont gardées en mémoire par l'API : elles repartent de zéro à chaque démarrage.",
@@ -101,7 +110,11 @@
     "route": "Route",
     "requestsColumn": "Requêtes",
     "clientErrors": "Erreurs du client : requête refusée",
-    "serverErrors": "Erreurs du serveur"
+    "serverErrors": "Erreurs du serveur",
+    "onlyConsole": {
+      "1h": "Seule la console a appelé cette API sur la dernière heure.",
+      "24h": "Seule la console a appelé cette API sur les dernières 24 heures."
+    }
   },
   "logs": {
     "title": "Journaux",
@@ -136,11 +149,15 @@
     "truncated": "(coupée)",
     "onlyRequest": "Les lignes de cette requête seulement",
     "onlyRun": "Les lignes du run {{id}} seulement",
-    "itsLines": "ses lignes"
+    "itsLines": "ses lignes",
+    "onlyConsole_one": "La seule ligne gardée est un appel de la console, masqué ici.",
+    "onlyConsole_many": "Les {{count, number}} dernières lignes sont des appels de la console, masqués ici.",
+    "onlyConsole_other": "Les {{count, number}} dernières lignes sont des appels de la console, masqués ici."
   },
   "runs": {
     "title": "Runs par heure, 24 h"
   },
   "checkingApi": "Vérification de l'API…",
-  "opening": "Ouverture du Monitoring…"
+  "opening": "Ouverture du Monitoring…",
+  "consoleCalls": "Afficher les appels de la console"
 }

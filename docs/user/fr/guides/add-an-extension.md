@@ -1,0 +1,23 @@
+# Ajouter une extension
+
+Une extension apporte un type d'application, ou du code à ajouter à vos applications. L'outil n'en contient aucune.
+
+## 1. L'installer (admin)
+
+Dans **Extensions**, ouvrez **Découvrir**, choisissez-en une et **Installer**. Pour une extension non répertoriée, choisissez **Importer une extension** et donnez son dépôt GitHub. S'il contient plusieurs extensions, choisissez laquelle.
+
+## 2. Ajouter un module à un projet
+
+Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** votre projet. La fenêtre montre ce qu'elle va écrire.
+
+![La fenêtre qui ajoute un module à un projet](../../images/fr/extensions-add-module.webp)
+
+## 3. Fusionner
+
+L'outil écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la.
+
+Une extension marquée **Non listée** n'a été vérifiée par personne.
+
+## Ensuite
+
+- [Les extensions](../extensions.md)

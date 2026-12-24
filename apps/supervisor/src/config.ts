@@ -22,12 +22,20 @@ export type Service = {
 export const PATHS = {
   data: "/data",
   secrets: "/data/secrets.json",
+  /** Held while a container runs on the volume (`guard.ts`). */
+  lock: "/data/.supervisor.lock",
+  /** The newest migration the data went through, so an older image refuses it. */
+  stamp: "/data/.data-version.json",
+  /** The migrations the API of this image applies. */
+  migrations: "/app/api/dist/migrations",
   postgres: "/data/postgres",
   valkey: "/data/valkey",
   valkeyConfig: "/data/valkey/valkey.conf",
   valkeyAcl: "/data/valkey/users.acl",
   caddy: "/data/caddy",
   workspaces: "/data/workspaces",
+  toolchains: "/data/toolchains",
+  extensions: "/data/extensions",
   api: "/app/api",
   executor: "/app/executor",
   caddyfile: "/etc/caddy/Caddyfile",
@@ -37,16 +45,21 @@ export const PATHS = {
 export const PORTS = { postgres: 5432, valkey: 6379, api: 3000, executor: 3200 };
 
 /** The database of the tool, and the role of the API, which owns it. */
-export const DATABASE = { name: "nocode", role: "app_rw" };
+export const DATABASE = { name: "neithly_studio", role: "app_rw" };
 
 /** The Valkey user of the API. */
-export const VALKEY_USER = "nocode";
+export const VALKEY_USER = "neithly_studio";
+
+/** The names an instance made before the rename to Neithly Studio holds (ADR 0081). */
+export const OLD_DATABASE_NAME = "nocode";
+export const OLD_VALKEY_USER = "nocode";
+export const OLD_EXECUTOR_ROLE = "nocode_executor";
 
 /**
  * The executor's role in Postgres and user in Valkey: they make the role, the database and the
  * Valkey user of each project's Dev (ADR 0021), and nothing else.
  */
-export const EXECUTOR = { role: "nocode_executor", valkeyUser: "executor" };
+export const EXECUTOR = { role: "neithly_studio_executor", valkeyUser: "executor" };
 
 /** The users of `/etc/passwd`, by name. */
 export function parsePasswd(text: string) {
@@ -84,6 +97,13 @@ export function bootstrapSql(secrets: Secrets) {
   return `\\set ON_ERROR_STOP on
 \\set password '${secrets.appRwPassword}'
 \\set executor_password '${secrets.executorDatabasePassword}'
+-- Before the rename (ADR 0081): the database and the executor's role take their new name with
+-- all they hold. Nothing is connected yet.
+-- An empty database that takes no connection holds the old name: an earlier version started again
+-- on this volume (the updater does it when the new one is not healthy) then fails, instead of
+-- making itself an empty instance whose first admin account anyone could create.
+SELECT statement FROM (VALUES ('ALTER DATABASE ${OLD_DATABASE_NAME} RENAME TO ${name}'), ('CREATE DATABASE ${OLD_DATABASE_NAME} ALLOW_CONNECTIONS false')) AS renaming(statement) WHERE EXISTS (SELECT FROM pg_database WHERE datname = '${OLD_DATABASE_NAME}') AND NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
+SELECT 'ALTER ROLE ${OLD_EXECUTOR_ROLE} RENAME TO ${executor}' WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = '${OLD_EXECUTOR_ROLE}') AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${executor}')\\gexec
 SELECT 'CREATE ROLE ${role}' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role}')\\gexec
 ALTER ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'password';
 SELECT 'CREATE DATABASE ${name} OWNER ${role}' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
@@ -109,6 +129,10 @@ export function valkeyConfig() {
     `dir ${PATHS.valkey}`,
     // A restart loses no job.
     "appendonly yes",
+    // No RDB snapshot: the AOF already keeps everything, and by default Valkey refuses writes
+    // (stop-writes-on-bgsave-error) while a snapshot fails, which a host without
+    // vm.overcommit_memory=1 and short of memory can cause. Nothing reads the RDB file.
+    'save ""',
     `aclfile ${PATHS.valkeyAcl}`,
     "",
   ].join("\n");
@@ -123,7 +147,7 @@ export function valkeyAcl(
   existing: string | undefined,
   passwords: { api: string; executor: string },
 ) {
-  const ours = new Set(["default", VALKEY_USER, EXECUTOR.valkeyUser]);
+  const ours = new Set(["default", OLD_VALKEY_USER, VALKEY_USER, EXECUTOR.valkeyUser]);
   const kept = (existing ?? "")
     .split("\n")
     .map((line) => line.trim())
@@ -146,7 +170,7 @@ type Context = {
   secrets: Secrets;
   /** The environment of the container: SITE_ADDRESS and the few others it may set. */
   env: NodeJS.ProcessEnv;
-  users: { postgres: Account; valkey: Account; nocode: Account; caddy: Account };
+  users: { postgres: Account; valkey: Account; tool: Account; caddy: Account };
 };
 
 const DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -218,6 +242,8 @@ export function services({ secrets, env, users }: Context): Service[] {
         HOST: "127.0.0.1",
         PORT: String(PORTS.executor),
         WORKSPACES_DIR: PATHS.workspaces,
+        TOOLCHAINS_DIR: PATHS.toolchains,
+        EXTENSIONS_DIR: PATHS.extensions,
         EXECUTOR_SECRET: secrets.executorSecret,
         // The executor's own role and user, which make those of each project's Dev.
         DEV_DATABASE_URL: `postgres://${EXECUTOR.role}:${secrets.executorDatabasePassword}@127.0.0.1:${PORTS.postgres}/postgres`,
@@ -232,7 +258,7 @@ export function services({ secrets, env, users }: Context): Service[] {
       cwd: PATHS.api,
       env: {
         PATH,
-        HOME: users.nocode.home,
+        HOME: users.tool.home,
         NODE_ENV: "production",
         HOST: "127.0.0.1",
         PORT: String(PORTS.api),
@@ -241,12 +267,28 @@ export function services({ secrets, env, users }: Context): Service[] {
         ENVIRONMENT_KEYS_SECRET: secrets.environmentKeysSecret,
         EXECUTOR_URL: `http://127.0.0.1:${PORTS.executor}`,
         EXECUTOR_SECRET: secrets.executorSecret,
+        // It imports the extensions, which the executor reads.
+        EXTENSIONS_DIR: PATHS.extensions,
         // Caddy passes the Host of the page on: the API answers under the name of the site, and
         // under those ALLOWED_HOSTS adds (a VPN name, when the site is plain http on port 80).
         ALLOWED_HOSTS: [site, env.ALLOWED_HOSTS].filter(Boolean).join(","),
         ...optional(env, "LOG_LEVEL", "ENVIRONMENT_ADDRESSES", "TZ"),
+        // What the image is, and whether and where it looks for a newer one (ADR 0040).
+        ...optional(
+          env,
+          "TOOL_VERSION",
+          "TOOL_COMMIT",
+          "TOOL_CHANNEL",
+          "UPDATE_CHECK",
+          "UPDATE_CHANNEL",
+          "GITHUB_CLIENT_ID",
+          "GITHUB_CLIENT_SECRET",
+          // The updater beside the tool, which the update button asks (ADR 0046).
+          "UPDATER_URL",
+          "UPDATER_SECRET",
+        ),
       },
-      user: users.nocode,
+      user: users.tool,
     },
     {
       name: "caddy",

@@ -37,6 +37,8 @@ const files: Record<string, string> = {
     "",
   ].join("\n"),
   [EMPTY]: "",
+  "docs/index.md": "# Accueil\n\nCommencez par [Installer](setup.md).\n",
+  "docs/setup.md": "# Installer\n\nLancez `pnpm install`.\n",
 };
 
 /** The drafts the fake API keeps, by path. */
@@ -83,6 +85,16 @@ mockApi(
     const body = (await request.json()) as { path: string; content: string };
     drafts.set(body.path, body.content);
     return HttpResponse.json(draftBody(body.path, body.content));
+  }),
+  http.get("*/projects/:projectId/repository/files", () =>
+    HttpResponse.json({ branch: "main", paths: Object.keys(files).toSorted(), truncated: false }),
+  ),
+  http.put("*/projects/:projectId/repository/drafts/batch", async ({ request }) => {
+    const body = (await request.json()) as { drafts: { path: string; content: string }[] };
+    for (const draft of body.drafts) drafts.set(draft.path, draft.content);
+    return HttpResponse.json({
+      drafts: body.drafts.map((draft) => draftBody(draft.path, draft.content)),
+    });
   }),
   http.get("*/projects/:projectId/repository/index", () =>
     HttpResponse.json({ branch: "main", head: HEAD, truncated: false, elements: [], problems: [] }),
@@ -200,5 +212,53 @@ describe("a Markdown file", () => {
   it("says a Markdown file with nothing in it", async () => {
     const screen = await renderApp(`${editor}?path=${EMPTY}`);
     await expect.element(preview(screen).getByText("Ce fichier est vide."), SOON).toBeVisible();
+  });
+});
+
+describe("the documentation of a project (#566)", () => {
+  it("opens the page a link of the preview names, on the same branch", async () => {
+    const screen = await renderApp(`${editor}?path=docs/index.md`);
+
+    await preview(screen).getByRole("link", { name: "Installer" }).click();
+
+    await expect
+      .poll(() => screen.router.state.location.search, SOON)
+      .toMatchObject({ path: "docs/setup.md", branch: "main" });
+    await expect
+      .poll(() => document.querySelector(".cm-content")?.textContent, SOON)
+      .toContain("Lancez `pnpm install`.");
+  });
+
+  it("lists its pages on the home of the editor, the README first", async () => {
+    const screen = await renderApp(editor);
+    const pages = screen.getByRole("list", { name: "Pages de la documentation" });
+
+    await expect.element(pages, SOON).toBeVisible();
+    expect(
+      pages
+        .getByRole("link")
+        .elements()
+        .map((link) => link.getAttribute("title")),
+    ).toEqual(["README.md", "docs/index.md", "docs/setup.md", "docs/vide.md"]);
+  });
+
+  it("makes a new page from its title, as a draft, and opens it", async () => {
+    const screen = await renderApp(editor);
+
+    await screen.getByRole("button", { name: "Nouvelle page" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle page de documentation" });
+    await dialog.getByRole("textbox", { name: "Titre de la page" }).fill("Installer");
+    await dialog.getByRole("textbox", { name: "Titre de la page" }).fill("Setup");
+    await dialog.getByRole("button", { name: "Créer la page" }).click();
+
+    // The name of a page the branch has is refused.
+    await expect.element(dialog.getByRole("alert")).toHaveTextContent("docs/setup.md existe déjà.");
+    await dialog.getByRole("textbox", { name: "Titre de la page" }).fill("Premiers pas");
+    await dialog.getByRole("button", { name: "Créer la page" }).click();
+
+    await expect
+      .poll(() => screen.router.state.location.search, SOON)
+      .toMatchObject({ path: "docs/premiers-pas.md" });
+    expect(drafts.get("docs/premiers-pas.md")).toBe("# Premiers pas\n");
   });
 });

@@ -106,6 +106,84 @@ describe("what a workflow's decorator declares it emits and waits for", () => {
     expect(both).toContain('emits: ["order.audited", "order.paid"], waits: ["order.delivered"]');
   });
 
+  it("changes the event an emission sends, its import and its declaration with it (#525)", () => {
+    const paid = edited(PAY_ORDER, emitPaid);
+    const lost = edited(paid, {
+      kind: "emit-event",
+      at: at(paid, "emit"),
+      event: event("orderLostEvent", "order-lost"),
+      name: "order.lost",
+    });
+    expect(lost).toContain("await emit(orderLostEvent, {});");
+    expect(lost).toContain('import { orderLostEvent } from "#src/orders/events/order-lost.event";');
+    expect(lost).not.toContain("orderPaidEvent");
+    expect(lost).toContain('emits: ["order.lost"] })');
+    expect(workflowOf(lost).declared.emits).toEqual(["order.lost"]);
+
+    // The same one: nothing to change.
+    const same = editWorkflow(PATH, paid, {
+      kind: "emit-event",
+      at: at(paid, "emit"),
+      event: event("orderPaidEvent", "order-paid"),
+      name: "order.paid",
+    });
+    expect(same).toEqual({ changes: [] });
+  });
+
+  it("keeps the import of the old event while another emission sends it", () => {
+    const twice = edited(edited(PAY_ORDER, emitPaid), emitPaid);
+    const one = edited(twice, {
+      kind: "emit-event",
+      at: at(twice, "emit", true),
+      event: event("orderLostEvent", "order-lost"),
+      name: "order.lost",
+    });
+    expect(one).toContain("await emit(orderPaidEvent, {});");
+    expect(one).toContain("await emit(orderLostEvent, {});");
+    expect(one).toContain('import { orderPaidEvent } from "#src/orders/events/order-paid.event";');
+    expect(one).toContain('emits: ["order.paid", "order.lost"]');
+  });
+
+  it("changes an event written by its own name as a name", () => {
+    const named = PAY_ORDER.replace(
+      "    await this.charge(input.order_id);\n",
+      '    await this.charge(input.order_id);\n    await emit("order.paid", {});\n',
+    );
+    const lost = edited(named, {
+      kind: "emit-event",
+      at: at(named, "emit"),
+      event: event("orderLostEvent", "order-lost"),
+      name: "order.lost",
+    });
+    expect(lost).toContain('await emit("order.lost", {});');
+    expect(lost).not.toContain("import { orderLostEvent }");
+  });
+
+  it("refuses an event the code gives otherwise than by its name, or a name that is none", () => {
+    const given = PAY_ORDER.replace(
+      "    await this.charge(input.order_id);\n",
+      "    await this.charge(input.order_id);\n    await emit(events.paid, {});\n",
+    );
+    const refused = editWorkflow(PATH, given, {
+      kind: "emit-event",
+      at: at(given, "emit"),
+      event: event("orderLostEvent", "order-lost"),
+      name: "order.lost",
+    });
+    expect(refused).toEqual({
+      refused: "This Emit gives its event in code: change it in the Code view.",
+    });
+    const paid = edited(PAY_ORDER, emitPaid);
+    expect(
+      editWorkflow(PATH, paid, {
+        kind: "emit-event",
+        at: at(paid, "emit"),
+        event: { local: "order-lost", from: "#src/orders/events/order-lost.event" },
+        name: "order.lost",
+      }),
+    ).toEqual({ refused: "“order-lost” is not the name of an event." });
+  });
+
   it("keeps an event declared while another step still emits it", () => {
     const twice = edited(edited(PAY_ORDER, emitPaid), emitPaid);
     expect(twice.match(/await emit\(orderPaidEvent/g)).toHaveLength(2);

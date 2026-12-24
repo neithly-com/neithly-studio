@@ -1,6 +1,7 @@
 export * from "./context";
 export * from "./engine";
 export { WorkflowError } from "./errors";
+export { StepLimitReached } from "./limits";
 export { defineEvent, defineWorkflow } from "./registry";
 export type { EventDefinition, WorkflowDefinition, WorkflowTrigger } from "./registry";
 export { StepFailedError } from "./runner";
@@ -8,6 +9,8 @@ export { WorkflowUnavailable } from "./store";
 export {
   emit,
   group,
+  launch,
+  lock,
   MASK,
   masked,
   rollback,
@@ -16,6 +19,7 @@ export {
   Step,
   stepAwareDb,
   stepInfo,
+  transaction,
   waitFor,
   WorkflowFunction,
 } from "./steps";

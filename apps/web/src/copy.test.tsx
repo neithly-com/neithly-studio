@@ -11,7 +11,7 @@ import {
   getReadEnvironmentRunMockHandler,
 } from "#src/api/generated/api.msw";
 import { CopyButton } from "#src/components/copy-button";
-import { copyAndAnnounce, copyText } from "#src/lib/clipboard";
+import { copyAndAnnounce, copyText } from "#src/lib/ui/clipboard";
 import { project, run, RUN, runs, workflows } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 

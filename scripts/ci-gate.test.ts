@@ -1,0 +1,64 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+
+/** The text of a job of the workflow, up to the next one. */
+function job(name: string) {
+  const from = workflow.indexOf(`\n  ${name}:\n`);
+  const rest = workflow.slice(from + 1);
+  const next = /\n {2}[a-z0-9-]+:\n/.exec(rest);
+  return from === -1 ? "" : rest.slice(0, next?.index);
+}
+
+/** The script of `gate`, run as the runner does, with the results of the jobs it needs. */
+function gate(results: string) {
+  const script = job("gate").split("run: |\n")[1] ?? "";
+  return spawnSync("bash", ["-e", "-c", script], { env: { RESULTS: results } }).status;
+}
+
+describe("the runs of dev and of staging", () => {
+  it("wait for each other instead of being cancelled, in one group each", () => {
+    expect(workflow).toContain(
+      "github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'",
+    );
+    expect(workflow).toContain("github.ref == 'refs/heads/staging' && 'staging'");
+    expect(workflow).toContain(
+      "cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/staging' }}",
+    );
+  });
+
+  it("promote only a commit that dev-ci marks as green", () => {
+    expect(job("mark-dev")).toContain("needs.gate.result == 'success'");
+    expect(job("promote")).toContain("needs: mark-dev");
+    expect(job("promote")).toContain("if: ${{ !cancelled() && needs.mark-dev.result == 'success'");
+  });
+});
+
+describe("gate", () => {
+  // A job that needs a failed one is skipped: `gate` sees the failure only if it needs it too.
+  it("waits for the e2e and for the ci they come after", () => {
+    expect(job("e2e")).toContain("needs: [changes, ci]");
+    expect(job("gate")).toMatch(/needs: \[changes, ci, web-tests, e2e,/);
+  });
+
+  it("has the image built once ci passed, from the layers the published images left", () => {
+    expect(job("images")).toContain("needs: [changes, ci]");
+    expect(job("images")).toContain("cache-from: type=gha");
+    // Writing them from each pull request would push the caches of turbo out.
+    expect(job("images")).not.toContain("cache-to");
+    expect(job("bootstrap")).toContain("needs: [changes, ci]");
+  });
+
+  // On Linux only: the script is that of the runner.
+  it.runIf(process.platform === "linux")("fails when ci is red and the e2e are skipped", () => {
+    expect(gate("success failure success skipped success success skipped skipped")).toBe(1);
+    expect(gate("success cancelled success skipped success success skipped skipped")).toBe(1);
+  });
+
+  it.runIf(process.platform === "linux")("passes when a job is skipped as not concerned", () => {
+    expect(gate("success success skipped skipped skipped skipped skipped skipped")).toBe(0);
+  });
+});

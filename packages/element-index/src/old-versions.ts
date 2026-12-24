@@ -1,11 +1,12 @@
 import { said } from "./say";
-import type {
-  DbOperation,
-  IndexedElement,
-  IndexedTable,
-  IndexedWorkflow,
-  Location,
-  Problem,
+import {
+  type DbOperation,
+  type IndexedElement,
+  type IndexedTable,
+  type IndexedWorkflow,
+  type Location,
+  flatConditions,
+  type Problem,
 } from "./types";
 import { walkOutline } from "./workflow";
 
@@ -26,10 +27,7 @@ export function columnsOf(database: DbOperation): string[] {
   const named = new Set<string>();
   const where = database.where;
   if (where && "conditions" in where) {
-    for (const condition of where.conditions) {
-      if ("column" in condition) named.add(condition.column);
-      else for (const inner of condition.conditions) named.add(inner.column);
-    }
+    for (const condition of flatConditions(where.conditions)) named.add(condition.column);
   }
   if (database.values && "fields" in database.values) {
     for (const field of database.values.fields) named.add(field.name);

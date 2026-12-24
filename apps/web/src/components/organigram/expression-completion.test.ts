@@ -22,8 +22,8 @@ import {
   SENTINEL,
   slotOf,
 } from "#src/components/organigram/expression-completion";
-import type { CompletionAnswer, Position } from "#src/lib/completion-items";
-import type { LanguageServerClient, LanguageServerStatus } from "#src/lib/language-server";
+import type { CompletionAnswer, Position } from "#src/lib/editor/completion-items";
+import type { LanguageServerClient, LanguageServerStatus } from "#src/lib/editor/language-server";
 
 // What the drawer asks TypeScript while an expression is typed (ADR 0019): a copy of the file
 // beside it, the value typed where the writer would write it, and what of the answer the drawer

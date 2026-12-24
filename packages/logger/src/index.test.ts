@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createLoggerOptions } from "./index";
 
 /** One line of a logger with the options of the apps. */
-function logged(write: (logger: Logger<never>) => void) {
+function logged(write: (logger: Logger) => void) {
   let output = "";
   write(pino(createLoggerOptions("info"), { write: (line: string) => (output += line) }));
   return JSON.parse(output) as Record<string, unknown>;

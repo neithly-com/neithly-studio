@@ -243,6 +243,18 @@ describe("the documentation of a field", () => {
     });
   });
 
+  it("writes a second text typed before its first is read again, over it", () => {
+    // The edit holds the field as read before the first write (no documentation yet).
+    const text = eventOf('z.object({ n: z.string().describe("Un") })');
+    const stale = { at: text.indexOf("z.string()"), code: "z.string()" };
+    const result = edited(text, { kind: "field-describe", description: "Deux", ...stale });
+    expect(result).toEqual({ text: eventOf('z.object({ n: z.string().describe("Deux") })') });
+    // Another field at that place is not documented by mistake.
+    expect(
+      edited(text, { kind: "field-describe", description: "Deux", ...stale, code: "z.number()" }),
+    ).toHaveProperty("refused");
+  });
+
   it("writes it on a line of its own in a chain on its lines", () => {
     const schema = lines("n: z\n    .string()\n    .min(3)");
     expect(documented(schema, "n", "Nom")).toMatchObject({
@@ -470,7 +482,7 @@ describe("giving a field another type", () => {
     for (const [type, code, read] of [
       ["int", "z.int()", { type: "number", int: true }],
       ["uuid", "z.uuid()", { type: "text", format: "uuid" }],
-      ["datetime", "z.iso.datetime()", { type: "text", format: "datetime" }],
+      ["datetime", "z.iso.datetime({ offset: true })", { type: "text", format: "datetime" }],
     ] as const) {
       expect(
         edit("z.object({ n: z.string().min(3) })", "n", { kind: "field-type", type }),

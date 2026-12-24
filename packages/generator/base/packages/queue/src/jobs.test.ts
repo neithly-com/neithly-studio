@@ -151,7 +151,9 @@ describe("a job, while Valkey does not answer", () => {
 
 describe("the prefix of the keys", () => {
   it("puts every key of a queue under VALKEY_PREFIX, so that an ACL keeps a project to its own", async () => {
-    const prefix = `tests-${crypto.randomUUID().slice(0, 8)}`;
+    // Under its own name where the Valkey gives it one (the tests run by the tool).
+    const own = process.env["VALKEY_PREFIX"];
+    const prefix = `${own ? `${own}-` : ""}tests-${crypto.randomUUID().slice(0, 8)}`;
     vi.stubEnv("VALKEY_PREFIX", prefix);
     const job = defineJob(`tests-prefixed-${crypto.randomUUID()}`, greetSchema);
     const jobs = job.createQueue(connection);

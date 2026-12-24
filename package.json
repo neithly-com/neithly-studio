@@ -1,5 +1,5 @@
 {
-  "name": "nocode-platform",
+  "name": "neithly-studio",
   "private": true,
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "type": "module",
@@ -9,14 +9,17 @@
   "scripts": {
     "bootstrap": "node scripts/bootstrap.ts",
     "check": "pnpm format:check && turbo run lint typecheck test build",
-    "features": "node scripts/features.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "infra:down": "docker compose -f docker/compose.yaml down --remove-orphans",
+    "infra:local": "node scripts/infra-local.ts",
     "infra:up": "docker compose -f docker/compose.yaml up -d --wait --build --remove-orphans",
     "lint": "oxlint oxlint.config.ts scripts",
+    "neithly-studio": "pnpm --filter @repo/cli --reporter=silent build && node packages/cli/dist/neithly-studio.js",
     "prepare": "lefthook install",
+    "promote": "node scripts/promote.ts",
     "test": "vitest run --dir scripts",
+    "decisions": "node scripts/decisions.ts",
     "test:linux": "node scripts/test-linux.ts",
     "typecheck": "tsc --noEmit"
   },

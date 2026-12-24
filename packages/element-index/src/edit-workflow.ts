@@ -5,10 +5,13 @@ import { declareEvent } from "./edit-declared";
 import { swapImport } from "./edit-imports";
 import { visibleNames } from "./edit-names";
 import { setProperty } from "./edit-options";
+import { setRoute } from "./edit-route-setting";
+import { rewriteStart } from "./edit-start";
 import { quoted, refuse, type Writer, written } from "./edit-writer";
 import { builtOn, schemaOf, typesOn } from "./event-schema";
 import { resolveImport } from "./places";
 import { givenBefore, importsOf, settingOf, startingEvent, type WorkflowIn } from "./read-file";
+import { takeCaller } from "./route-caller";
 import { say } from "./say";
 import { findAll, readsName, within } from "./syntax";
 import type { WorkflowCodeSetting } from "./types";
@@ -16,8 +19,8 @@ import type { WorkflowCodeSetting } from "./types";
 // The settings of a workflow (maquette V2-workflow-reglages), in its `@Workflow({ … })` or the
 // object `defineWorkflow` is given: its name, its documentation, whether a run that fails undoes
 // what its steps did, the event that starts it. Its slug stays: the runs under way and the
-// journal know the workflow by it. Its route too: in a generated app, the controller of its
-// module serves it, and `route` only says it to the admin API.
+// journal know the workflow by it. In a generated app, the controller of its
+// module serves its route, and `route` only says it to the admin API: both change together.
 
 const OTHER_WORKFLOW = () => say("workflow.eventAlsoRead");
 const OTHER_BUILT = () => say("workflow.readElsewhere");
@@ -31,6 +34,11 @@ const GIVEN_BEFORE = () => say("workflow.settingBefore");
 export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
   const workflow = writer.workflows[edit.workflow];
   if (!workflow) refuse(say("workflow.goneFromFile"));
+  if (edit.kind === "workflow-caller") {
+    // In its class, not in its settings: `defineWorkflow` has none.
+    takeCaller(writer, workflow.indexed.declaredAs ?? "", edit.takes);
+    return;
+  }
   const settings = settingsOf(workflow);
   switch (edit.kind) {
     case "workflow-name": {
@@ -73,8 +81,14 @@ export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
       );
       return;
     }
+    case "workflow-route":
+      setRoute(writer, edit.workflow, edit.route);
+      return;
     case "workflow-event":
       setEvent(writer, workflow, settings, edit.event);
+      return;
+    case "workflow-start":
+      rewriteStart(writer, workflow.indexed.declaredAs!, edit.trigger);
       return;
     case "workflow-declares":
       declareEvent(writer, workflow, edit.field, edit.event);

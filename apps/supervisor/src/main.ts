@@ -11,9 +11,19 @@ import {
   valkeyAcl,
   valkeyConfig,
 } from "#src/config";
+import {
+  checkDataNotNewer,
+  dataStorage,
+  GuardError,
+  imageMigration,
+  storageWarning,
+  takeVolumeLock,
+  writeStamp,
+} from "#src/guard";
 import { listening, run, runOrFail, waitFor } from "#src/run";
 import { loadSecrets } from "#src/secrets";
-import { stopInOrder, Supervised } from "#src/supervise";
+import { stopInOrder, Supervised, TIMING } from "#src/supervise";
+import { killAllOf, projectUids } from "#src/sweep";
 
 /**
  * The process the image runs, under tini (ADR 0021): it makes the secrets and the folders of
@@ -25,8 +35,19 @@ function log(message: string) {
   console.log(`[supervisor] ${message}`);
 }
 
+/** Where each service listens; Caddy on 80 whatever the site, to redirect to https too. */
+const PORT_OF: Record<string, number> = { ...PORTS, caddy: 80 };
+
 /** How long a service may take to stop before it is killed. */
 const STOP_TIMEOUT_MS = 8_000;
+
+async function apiHealthy() {
+  try {
+    return (await fetch(`http://127.0.0.1:${PORTS.api}/health`)).ok;
+  } catch {
+    return false;
+  }
+}
 
 async function exists(path: string) {
   try {
@@ -61,9 +82,20 @@ async function main() {
   const users = {
     postgres: user("postgres"),
     valkey: user("valkey"),
-    nocode: user("nocode"),
+    tool: user("neithly-studio"),
     caddy: user("caddy"),
   };
+
+  // Before anything of the volume is touched: no other container on it, and no data newer than
+  // this image. A refusal here changes nothing.
+  const storage = storageWarning(
+    dataStorage(await readFile("/proc/self/mountinfo", "utf8").catch(() => "")),
+  );
+  if (storage) log(`WARNING: ${storage}`);
+  await mkdir(PATHS.data, { recursive: true });
+  await takeVolumeLock(PATHS.lock);
+  const migration = await imageMigration(PATHS.migrations);
+  await checkDataNotNewer(PATHS.stamp, migration);
 
   // The volume: readable by all at its top, each folder its owner's.
   await folder(PATHS.data, undefined, 0o755);
@@ -72,6 +104,10 @@ async function main() {
   await folder(PATHS.caddy, users.caddy, 0o700);
   // The executor makes a folder for each project, its user's alone.
   await folder(PATHS.workspaces, undefined, 0o711);
+  // The tools of the extensions, which the executor installs: run by the users of every project.
+  await folder(PATHS.toolchains, undefined, 0o755);
+  // The extensions, which the API imports and the executor reads.
+  await folder(PATHS.extensions, users.tool, 0o755);
 
   // Made the first time, or added to the file of an older image: either way, the copy kept apart
   // lacks them.
@@ -80,10 +116,37 @@ async function main() {
     log(`new secrets written in ${PATHS.secrets}: keep a copy of it apart from the server`);
   }
 
+  // Read each time: the executor makes the users of the projects while the tool runs.
+  const stopProjects = async () =>
+    killAllOf(projectUids(parsePasswd(await readFile("/etc/passwd", "utf8"))));
+
+  // While a service is down, a process of a project could take its port and receive what is meant
+  // for it, passwords included. So the executor is paused, which stops Dev and starts nothing, and
+  // what is left of the projects is stopped; it comes back once the service listens again.
+  const guardOf = (name: string, port: number) => async () => {
+    const executor = name === "executor" ? undefined : named("executor");
+    // At once, the executor may take seconds to stop; then again, for what it started meanwhile.
+    // A failure is said, and never keeps the executor from coming back.
+    const sweep = () =>
+      stopProjects().catch((error: Error) =>
+        log(`the processes of the projects were not stopped: ${error.message}`),
+      );
+    await sweep();
+    await executor?.pause(STOP_TIMEOUT_MS);
+    await sweep();
+    return async () => {
+      try {
+        await waitFor(name, () => listening(port), { timeoutMs: 60_000 });
+      } catch (error) {
+        log((error as Error).message);
+      }
+      executor?.resume();
+    };
+  };
   const supervised = new Map(
     services({ secrets, env: process.env, users }).map((service) => [
       service.name,
-      new Supervised(service, log),
+      new Supervised(service, log, TIMING, guardOf(service.name, PORT_OF[service.name]!)),
     ]),
   );
   const named = (name: string) => {
@@ -163,6 +226,10 @@ async function main() {
     api.start();
     caddy.start();
     log("started");
+    // The API migrates before it answers: once it does, the data is of this image's version.
+    void waitFor("the API", apiHealthy, { timeoutMs: 30 * 60_000, intervalMs: 1_000 })
+      .then(() => writeStamp(PATHS.stamp, migration))
+      .catch((error: Error) => log(`the version of the data was not noted: ${error.message}`));
   } catch (error) {
     if (stopping) return;
     log(`the start failed: ${(error as Error).message}`);
@@ -171,6 +238,11 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
+  // A refusal of the guard is a sentence for whoever runs the container, not a stack.
+  if (error instanceof GuardError) {
+    log(`refusing to start: ${error.message}`);
+    process.exit(1);
+  }
   log(`the start failed: ${(error as Error).stack ?? String(error)}`);
   process.exit(1);
 });

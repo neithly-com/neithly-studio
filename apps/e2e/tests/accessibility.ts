@@ -48,15 +48,7 @@ async function kept(page: Page, violation: Violation) {
  * `<what>.axe.json`.
  */
 export async function expectAccessible(page: Page, what: string) {
-  const results = await new AxeBuilder({ page })
-    .withTags(WCAG_TAGS)
-    // axe merges what it found in each frame in a blank page it opens and closes at once. Firefox
-    // may close a window its session store has not registered yet (Playwright 1.64): the close
-    // throws in `_maybeDontRestoreTabs` and never ends, and the test waits until its timeout (5
-    // of 18 tests, the first time, under the load of the suite). The legacy mode runs in the page
-    // itself, and only misses frames of another origin, which the console has none of.
-    .setLegacyMode(page.context().browser()?.browserType().name() === "firefox")
-    .analyze();
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   await test.info().attach(`${what}.axe.json`, {
     body: JSON.stringify(
       { violations: results.violations, incomplete: results.incomplete },

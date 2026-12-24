@@ -122,7 +122,7 @@ export class ShipOrderWorkflow {
 
 - `waitFor` takes the definition of the event: the payload returned is typed, without a generic
   parameter.
-- The keys: `label`, `sleep`, `wait:order.delivered`; a second pause would be `sleep#2`. A name is
+- The keys: `label`, `sleep`, `wait:order_delivered`; a second pause would be `sleep#2`. A name is
   given if one wants it: `sleep("1h", { key: "cool_down" })`.
 
 Flowchart: `When order.paid is emitted` → `label · Step, 3 attempts, 1 s then doubled` → `Sleep 1 h`
@@ -506,10 +506,10 @@ clear error at run time.
 
 ### Database
 
-| #    | Problem                                              | What happens                                               | Remedy                                        |
-| ---- | ---------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| 6.21 | `this.db` writes in a step that is not transactional | A crash right after the write does it again (rule 3)       | Index: warning, suggest `transactional: true` |
-| 6.22 | An HTTP call in a transactional step                 | The transaction stays open during the call, with its locks | Index: warning                                |
+| #    | Problem                                                                              | What happens                                                                                          | Remedy                                                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6.21 | `this.db` insert, or update computed with `sql`, in a step that is not transactional | A crash right after the write does it again, and the row is added or the value changed twice (rule 3) | Index: warning, says the risk and the Transaction block. Nothing for a delete, an update that sets a value, or an insert with `onConflict…` |
+| 6.22 | An HTTP call in a transactional step                                                 | The transaction stays open during the call, with its locks                                            | Index: warning                                                                                                                              |
 
 ### Journal and secrets
 

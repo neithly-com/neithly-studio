@@ -3,11 +3,11 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { styleOf } from "#src/lib/code-tokens";
-import type { DiffLine } from "#src/lib/diff";
-import { languageOf } from "#src/lib/files";
-import type { Token } from "#src/lib/highlight-code";
-import { useHighlighter } from "#src/lib/use-highlighter";
+import { styleOf } from "#src/lib/editor/code-tokens";
+import type { DiffLine } from "#src/lib/editor/diff";
+import { languageOf } from "#src/lib/editor/files";
+import type { Token } from "#src/lib/editor/highlight-code";
+import { useHighlighter } from "#src/lib/editor/use-highlighter";
 import { cn } from "#src/lib/utils";
 
 /** A line of the diff in the colours of its code, or plain while the highlighter loads. */

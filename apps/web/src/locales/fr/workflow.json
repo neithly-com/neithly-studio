@@ -20,7 +20,15 @@
     "stale": "Ses chiffres n'ont pas pu être relus : ils sont montrés tels qu'ils étaient.",
     "unfinished": "Pas finis",
     "lastRun": "Dernier run",
-    "lastFailure": "Dernier échec"
+    "lastFailure": "Dernier échec",
+    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+    "callsLoading": "Lecture de ses appels…",
+    "calledIn": "Appels en {{hours}} h",
+    "callsByHour": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}.",
+    "endedCalls_one": "{{count, number}} réussi",
+    "endedCalls_many": "{{count, number}} réussis",
+    "endedCalls_other": "{{count, number}} réussis",
+    "callsByHourWithRefusals": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{refused}}, {{failed}}."
   },
   "versions": {
     "codeGone_one": "Le code de la v{{version}} n'est plus dans {{environment}} : un run pas fini ne peut plus avancer.",
@@ -34,7 +42,6 @@
       "draining": "en vidage"
     },
     "title": "Versions",
-    "how": "Comment marchent les versions",
     "its": "Ses versions",
     "version": "Version",
     "stateLabel": "État",
@@ -46,7 +53,7 @@
   },
   "module": "module {{module}}",
   "parts": "Parties de {{workflow}}",
-  "unknown": "Aucune API de {{environment}} ne décrit ce workflow, et la base ne le connaît pas.",
+  "unknown": "Aucune API de {{environment}} ne décrit le workflow « {{workflow}} ».",
   "documentation": {
     "undocumented": "L'API ne documente pas la route <code>{{route}}</code> : le mode d'emploi se lit dans son OpenAPI (<code>/docs-json</code>), que les projets générés servent.",
     "title": "Documentation",
@@ -62,7 +69,9 @@
     "view": "Vue des étapes",
     "flowchart": "Organigramme",
     "stack": "Pile",
-    "readOnly": "Lecture seule : code déployé."
+    "readOnly": "Lecture seule : code déployé.",
+    "code": "Code",
+    "codeOf": "Code de {{workflow}}"
   },
   "does": {
     "title": "Ce qu'il fait",
@@ -70,8 +79,7 @@
     "startedBy": "Lancé par",
     "emits": "Émet",
     "waitsFor": "Attend",
-    "nobodyEmits": ", qu'aucun workflow décrit n'émet",
-    "seeInFlow": "Le voir dans le flux"
+    "nobodyEmits": ", qu'aucun workflow décrit n'émet"
   },
   "runs": {
     "loading": "Lecture de ses runs…",
@@ -84,7 +92,7 @@
   "currentVersion": "Version courante, et le commit qui l'a créée",
   "durable": "Durable : chaque lancement est un run",
   "inRequest": "Dans la requête qui l'appelle",
-  "disabled": "Désactivé",
+  "disabled": "Suspendu",
   "test": "Essayer en mode test",
   "descriptionsStale": "Les descriptions des API n'ont pas pu être relues : elles sont montrées telles qu'elles étaient.",
   "loading": "Lecture du workflow…",
@@ -101,5 +109,34 @@
     "hint": "Ses runs ne comptent plus dans les graphiques du tableau de bord et du Monitoring, dans chaque environnement du projet. Ils restent dans la liste des runs et sur cette page.",
     "failed": "Le réglage n'a pas pu s'enregistrer : réessayez."
   },
-  "loadFailed": "Le workflow n'a pas pu se charger."
+  "loadFailed": "Le workflow n'a pas pu se charger.",
+  "options": {
+    "title": "Options"
+  },
+  "seeAll": "Voir les workflows",
+  "calls": {
+    "title": "Derniers appels refusés ou échoués",
+    "counted": "{{calls}}, {{failures}} en {{hours}} h",
+    "countedWithRefusals": "{{calls}}, {{failures}}, {{refusals}} en {{hours}} h",
+    "failures_one": "{{count, number}} échec",
+    "failures_many": "{{count, number}} échecs",
+    "failures_other": "{{count, number}} échecs",
+    "refusals_one": "{{count, number}} refus",
+    "refusals_many": "{{count, number}} refus",
+    "refusals_other": "{{count, number}} refus",
+    "loading": "Lecture de ses derniers appels…",
+    "stale": "Ses appels n'ont pas pu être actualisés : ils sont affichés tels qu'ils étaient.",
+    "none": "Aucun appel refusé ni échoué.",
+    "columns": {
+      "outcome": "Résultat",
+      "when": "Quand",
+      "code": "Code",
+      "cause": "Cause",
+      "trace": "Trace"
+    },
+    "refused": "Refusé",
+    "failed": "Échoué",
+    "seeLogs": "Voir les logs",
+    "kept": "Il répond dans la requête : il ne crée pas de run. Les 20 derniers refus et échecs sont gardés, sans ce que l'appel a envoyé, qui peut contenir des données personnelles."
+  }
 }

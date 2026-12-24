@@ -10,10 +10,10 @@ import { saveCreation, settledFile } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { RunsLeftSaid, useEnvironmentReadings } from "#src/components/runs-left";
 import { Button } from "#src/components/ui/button";
-import { announce } from "#src/lib/announce";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
-import { type RunsLeft, retiringOf, runsLeftOf } from "#src/lib/retiring";
+import { type RunsLeft, retiringOf, runsLeftOf } from "#src/lib/runs/retiring";
+import { announce } from "#src/lib/ui/announce";
 
 /** A version of a durable workflow that a commit leaves without code, where runs need it. */
 interface Stranded {

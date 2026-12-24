@@ -1,15 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
-import { cloneElement, isValidElement, type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DesktopDownload } from "#src/components/desktop-download";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { Section, Setting } from "#src/components/settings-rows";
+import { VersionSection } from "#src/components/tool-version/version-section";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
+import { Switch } from "#src/components/ui/switch";
 import { type Language, LANGUAGE_CODES, LANGUAGES } from "#src/i18n/languages";
 import {
   type Preferences,
@@ -18,6 +20,64 @@ import {
   usePreferences,
 } from "#src/lib/preferences";
 import { describe, useNow } from "#src/lib/time";
+
+/** The view each kind of file opens in, in the editor, until one is chosen there. */
+const VIEWS = [
+  {
+    key: "editorView",
+    label: "editor.views.editorView.label",
+    hint: "editor.views.editorView.hint",
+    choices: [
+      ["organigram", "editor.views.editorView.choices.organigram"],
+      ["pile", "editor.views.editorView.choices.pile"],
+      ["code", "editor.views.editorView.choices.code"],
+    ],
+  },
+  {
+    key: "eventView",
+    label: "editor.views.eventView.label",
+    hint: "editor.views.eventView.hint",
+    choices: [
+      ["form", "editor.views.eventView.choices.form"],
+      ["code", "editor.views.eventView.choices.code"],
+    ],
+  },
+  {
+    key: "tableView",
+    label: "editor.views.tableView.label",
+    hint: "editor.views.tableView.hint",
+    choices: [
+      ["form", "editor.views.tableView.choices.form"],
+      ["code", "editor.views.tableView.choices.code"],
+    ],
+  },
+  {
+    key: "csvView",
+    label: "editor.views.csvView.label",
+    hint: "editor.views.csvView.hint",
+    choices: [
+      ["table", "editor.views.csvView.choices.table"],
+      ["source", "editor.views.csvView.choices.source"],
+    ],
+  },
+  {
+    key: "markdownView",
+    label: "editor.views.markdownView.label",
+    hint: "editor.views.markdownView.hint",
+    choices: [
+      ["split", "editor.views.markdownView.choices.split"],
+      ["source", "editor.views.markdownView.choices.source"],
+      ["preview", "editor.views.markdownView.choices.preview"],
+    ],
+  },
+] as const;
+
+/** The options of the code editor that are on or off: their preference and their words. */
+const TOGGLES = [
+  ["formatOnSave", "formatOnSave"],
+  ["codeLint", "lint"],
+  ["codeWrap", "wrap"],
+] as const;
 
 export const Route = createFileRoute("/settings/")({
   component: SettingsPage,
@@ -32,18 +92,18 @@ function SettingsPage() {
       setPreferences({ [key]: value });
   const now = useNow();
   const sample = new Date(now - 3 * 60_000).toISOString();
-  const title = t("common:nav.settings");
+  const title = t("common:nav.preferences");
 
   return (
     <>
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
-      <PageBody width="narrow" className="gap-6">
-        {/* The button at the end of the line of the title; at the start of its own when it goes
-            under it: the note grows to push it, which no margin does once it has wrapped. */}
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-          <PageHeading>{title}</PageHeading>
-          <span className="grow text-sm text-muted-foreground">{t("keptHere")}</span>
+      <PageBody width="form" className="gap-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 grow basis-56">
+            <PageHeading>{title}</PageHeading>
+            <p className="text-sm text-muted-foreground">{t("keptHere")}</p>
+          </div>
           <Button variant="outline" size="sm" onClick={() => resetPreferences()}>
             <RotateCcw aria-hidden /> {t("resetAll")}
           </Button>
@@ -183,33 +243,55 @@ function SettingsPage() {
               ]}
             />
           </Setting>
+          {VIEWS.map(({ key, label, hint, choices }) => (
+            <Setting key={key} label={t(label)} hint={t(hint)}>
+              <Segmented
+                label={t(label)}
+                value={preferences[key]}
+                onChange={(next) => setPreferences({ [key]: next })}
+                options={choices.map(([value, words]) => ({ value, label: t(words) }))}
+              />
+            </Setting>
+          ))}
+          {TOGGLES.map(([key, words]) => (
+            <Setting
+              key={key}
+              label={t(`editor.options.${words}`)}
+              hint={t(`editor.options.${words}Hint`)}
+            >
+              <Switch
+                aria-label={t(`editor.options.${words}`)}
+                checked={preferences[key]}
+                onCheckedChange={set(key)}
+              />
+            </Setting>
+          ))}
+          <Setting label={t("editor.options.size")} hint={t("editor.options.sizeHint")}>
+            <Segmented
+              label={t("editor.options.size")}
+              value={preferences.codeSize}
+              onChange={set("codeSize")}
+              options={(["small", "medium", "large"] as const).map((value) => ({
+                value,
+                label: t(`editor.options.sizes.${value}`),
+              }))}
+            />
+          </Setting>
+          <Setting label={t("editor.options.colors")} hint={t("editor.options.colorsHint")}>
+            <Segmented
+              label={t("editor.options.colors")}
+              value={preferences.codeColors}
+              onChange={set("codeColors")}
+              options={(["console", "dark"] as const).map((value) => ({
+                value,
+                label: t(`editor.options.colorChoices.${value}`),
+              }))}
+            />
+          </Setting>
         </Section>
 
-        <Section title={t("commits.title")}>
-          <Setting label={t("commits.name")} hint={t("commits.nameHint")}>
-            <Input
-              aria-label={t("commits.name")}
-              value={preferences.author.name}
-              autoComplete="name"
-              className="w-64"
-              onChange={(event) =>
-                setPreferences({ author: { ...preferences.author, name: event.target.value } })
-              }
-            />
-          </Setting>
-          <Setting label={t("commits.email")}>
-            <Input
-              aria-label={t("commits.email")}
-              type="email"
-              value={preferences.author.email}
-              autoComplete="email"
-              className="w-64"
-              onChange={(event) =>
-                setPreferences({ author: { ...preferences.author, email: event.target.value } })
-              }
-            />
-          </Setting>
-        </Section>
+        <VersionSection />
+        <DesktopDownload />
 
         <Section title={t("keyboard.title")}>
           <Setting label={t("keyboard.shortcuts")} hint={t("keyboard.shortcutsHint")}>
@@ -226,53 +308,5 @@ function SettingsPage() {
         </Section>
       </PageBody>
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={title} className="rounded-xl border bg-card">
-      <h2 id={title} className="border-b px-4 py-2.5 text-sm font-semibold">
-        {title}
-      </h2>
-      <div className="divide-y">{children}</div>
-    </section>
-  );
-}
-
-/**
- * A setting: its name and what it does, its control beside them when the row has room, under them
- * otherwise, as wide as the row on a phone. The choices of a control never wrap. The hint describes
- * the control (`aria-describedby`): a screen reader on it hears what it is for.
- */
-function Setting({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  /** The one control of the setting, which takes `aria-describedby`. */
-  children: ReactNode;
-}) {
-  const hintId = useId();
-  const control =
-    hint && isValidElement<{ "aria-describedby"?: string }>(children)
-      ? cloneElement(children, { "aria-describedby": hintId })
-      : children;
-  return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-      <div className="min-w-0 grow basis-48">
-        <div className="text-sm font-medium">{label}</div>
-        {hint && (
-          <p id={hintId} className="text-xs text-muted-foreground">
-            {hint}
-          </p>
-        )}
-      </div>
-      <div className="max-w-full shrink-0 max-sm:w-full max-sm:[&>[role=group]]:flex max-sm:[&>[role=group]>button]:flex-1">
-        {control}
-      </div>
-    </div>
   );
 }

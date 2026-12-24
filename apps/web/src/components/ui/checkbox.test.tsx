@@ -70,4 +70,20 @@ describe.each(["light", "dark"] as const)("a checkbox, %s", (theme) => {
     await userEvent.keyboard(" ");
     await expect.element(screen.getByLabelText("a", { exact: true })).toBeChecked();
   });
+
+  it("draws its mark in the middle of its box, checked or not all the way (R21)", async () => {
+    const screen = await render(<Rows />);
+    await screen.getByRole("checkbox", { name: "a" }).click();
+    await expect
+      .poll(() => {
+        const input = screen.getByRole("checkbox", { name: "a" }).element();
+        const box = input.getBoundingClientRect();
+        const mark = [...input.parentElement!.querySelectorAll("path")][0]!.getBoundingClientRect();
+        return [
+          Math.abs(box.left + box.width / 2 - (mark.left + mark.width / 2)),
+          Math.abs(box.top + box.height / 2 - (mark.top + mark.height / 2)),
+        ].map((gap) => gap < 0.6);
+      })
+      .toEqual([true, true]);
+  });
 });

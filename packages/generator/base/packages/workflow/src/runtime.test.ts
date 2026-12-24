@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { isFinal } from "./errors";
 import { httpRequest, shownUrl } from "./runtime";
 
 /** What some paths of the service answer: a status, a type and a body. */
@@ -334,6 +335,28 @@ describe("httpRequest", () => {
 
       await expect(call()).rejects.toThrow("terminated");
     });
+  });
+
+  it.each([
+    [400, true],
+    [401, true],
+    [404, true],
+    [422, true],
+    [408, false],
+    [409, false],
+    [425, false],
+    [429, false],
+    [500, false],
+    [503, false],
+  ])("says of a %s whether trying again is useless: %s", async (status, final) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("no", { status }));
+
+    const failure: unknown = await httpRequest(
+      { method: "GET", url },
+      { idempotencyKey: "k", attempt: 1 },
+    ).catch((error: unknown) => error);
+
+    expect(isFinal(failure)).toBe(final);
   });
 
   it("leaves the query of the address out of its failure: a token may be in it", async () => {

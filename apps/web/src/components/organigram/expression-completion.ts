@@ -1,6 +1,7 @@
 import {
   applyChanges,
   type DatabaseEdit,
+  type Edit,
   editWorkflow,
   namesAt,
   type ScopeName,
@@ -9,6 +10,7 @@ import {
 } from "@repo/element-index";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { hasOwnFields } from "#src/components/organigram/value-types";
 import {
   type CompletionAnswer,
   type CompletionItem,
@@ -16,12 +18,12 @@ import {
   type CompletionKind,
   completionKindOf,
   type Position,
-} from "#src/lib/completion-items";
+} from "#src/lib/editor/completion-items";
 import {
   type LanguageServerClient,
   type LanguageServerStatus,
   ROOT,
-} from "#src/lib/language-server";
+} from "#src/lib/editor/language-server";
 
 // What the drawer asks TypeScript while an expression is typed (ADR 0019, « La complétion d'une
 // expression »). The question is about a copy of the file beside it, so that its imports and its
@@ -40,7 +42,11 @@ export const ANY_FIELD = "__field__";
 export const TRIGGERS = [".", '"', "'"] as const;
 
 /** An edit of the writer that writes a value: of a part, or a condition of a database step. */
-export type ValueWrite = ValueEdit | Extract<DatabaseEdit, { kind: "where" }>;
+export type ValueWrite =
+  | ValueEdit
+  | Extract<DatabaseEdit, { kind: "where" }>
+  // The code of a block, or of the method of a step: statements, written in place of the sentinel.
+  | Extract<Edit, { kind: "code" | "method" }>;
 /** A value of a part, as an edit of the writer: where a value typed in a field goes. */
 export type Place = (value: ValueInput) => ValueWrite;
 /** A question of the field: its value, the caret, and the trigger character typed, if any. */
@@ -656,14 +662,8 @@ export class ExpressionDocument {
     return this.client.status;
   }
 
-  /** TypeScript's propositions at a position of the copy: none when it cannot be asked. */
-  async complete(
-    text: string,
-    position: Position,
-    trigger: string | undefined,
-    signal: AbortSignal,
-  ): Promise<{ items: CompletionItem[]; incomplete: boolean } | undefined> {
-    if (this.client.status !== "ready" || signal.aborted) return undefined;
+  /** The copy holds this text on TypeScript's side: opened, or changed when it differs. */
+  private sync(text: string) {
     const { uri } = this;
     if (!this.opened) {
       this.version += 1;
@@ -680,6 +680,37 @@ export class ExpressionDocument {
       });
       this.sent = text;
     }
+  }
+
+  /**
+   * What TypeScript refuses in the copy (`textDocument/diagnostic`): the errors only, each with
+   * where it starts. None when it cannot be asked.
+   */
+  async errors(text: string, signal: AbortSignal): Promise<{ at: number; message: string }[]> {
+    if (this.client.status !== "ready" || signal.aborted) return [];
+    this.sync(text);
+    try {
+      const report = await this.client.request<{
+        items?: { range: { start: Position }; severity?: number; message: string }[];
+      } | null>("textDocument/diagnostic", { textDocument: { uri: this.uri } }, signal);
+      return (report?.items ?? []).flatMap(({ range, severity = 1, message }) =>
+        severity === 1 ? [{ at: offsetAt(text, range.start), message }] : [],
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /** TypeScript's propositions at a position of the copy: none when it cannot be asked. */
+  async complete(
+    text: string,
+    position: Position,
+    trigger: string | undefined,
+    signal: AbortSignal,
+  ): Promise<{ items: CompletionItem[]; incomplete: boolean } | undefined> {
+    if (this.client.status !== "ready" || signal.aborted) return undefined;
+    this.sync(text);
+    const { uri } = this;
     try {
       const answer = await this.client.request<CompletionAnswer>(
         "textDocument/completion",
@@ -851,10 +882,10 @@ export function useFieldsOf(names: readonly ScopeName[]) {
     running.current = controller;
     const asked = new Set(fields.keys());
     try {
-      for (const { name, origin, passed } of names) {
+      for (const { name, origin, passed, type } of names) {
         // A name passed to a step is not in scope where the value goes: TypeScript knows nothing
-        // of it there.
-        if (origin === "module" || passed || asked.has(name)) continue;
+        // of it there. A text, a number or a list has no field to list (`id.length`).
+        if (origin === "module" || passed || asked.has(name) || !hasOwnFields(type)) continue;
         asked.add(name);
         const typed = `${name}.`;
         const answer = await complete(
@@ -897,4 +928,33 @@ export function useExpressionDocument(
   );
   useEffect(() => () => document?.release(), [document, drawer]);
   return document;
+}
+
+/** What TypeScript refuses in the code typed at a place: its first error, or none. */
+export type DiagnoseAt = (
+  place: Place,
+) => (typed: string, signal: AbortSignal) => Promise<string | undefined>;
+
+/**
+ * The errors of the code of a block or a step, as it is typed: what the writer would refuse of it
+ * (it cannot be read, it leaves its block), then what TypeScript refuses in the file's copy, with
+ * the code where the writer would write it. An error outside what is typed (the rest of the file)
+ * is not the viewer's to fix here, and is left out. Without TypeScript, the writer's alone.
+ */
+export function diagnoserIn(
+  document: ExpressionDocument | undefined,
+  path: string,
+  text: string,
+): DiagnoseAt {
+  return (place) => async (typed, signal) => {
+    const written = editWorkflow(path, text, place({ expression: typed }));
+    if ("refused" in written) return written.refused;
+    if (!document) return undefined;
+    const slot = slotOf(path, text, place({ expression: SENTINEL }));
+    if (!slot) return undefined;
+    const copy = slot.before + typed + slot.after;
+    const from = slot.before.length;
+    const found = await document.errors(copy, signal);
+    return found.find(({ at }) => at >= from && at <= from + typed.length)?.message;
+  };
 }

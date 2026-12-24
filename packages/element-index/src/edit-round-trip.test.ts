@@ -89,6 +89,8 @@ function settingsOf(node: OutlineNode, omit: readonly string[]) {
   const settings = Object.entries(node)
     .filter(([name, value]) => value !== undefined && !PLACES_AND_PARTS.has(name))
     .filter(([name]) => !omit.includes(name))
+    // A return's `payload` reads the code of its `value` again, field by field: it goes with it.
+    .filter(([name]) => !(node.kind === "return" && name === "payload" && omit.includes("value")))
     .toSorted(([a], [b]) => a.localeCompare(b));
   // A place inside a setting (where an HTTP step's call is) is a place too.
   return JSON.stringify(Object.fromEntries(settings), (key, value: unknown) =>
@@ -749,9 +751,15 @@ describe.each([
           );
           const where = `${file.path} ${part.key}`;
           expect(keysOf(after.outline), where).toEqual(expectedKeys);
-          // A return's value is its code as written: a part it returns says its new name there.
-          const names = ["key", "fullKey", "value"];
-          expect(shapeOf(after.outline, names), where).toEqual(shapeOf(workflow.outline, names));
+          // What the part gives is kept under its name, which its readers follow (a condition, a
+          // return's value, what a step is passed): with the new name put back, the outline is what
+          // it was.
+          const back = (result.text as string).replaceAll(
+            new RegExp(`\\b${name}\\b`, "g"),
+            part.key,
+          );
+          const restored = workflowsOf(file.path, back)[index] as IndexedWorkflow;
+          expect(shapeOf(restored.outline), where).toEqual(shapeOf(workflow.outline));
           renamed += 1;
         }
       }
