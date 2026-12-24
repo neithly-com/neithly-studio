@@ -955,6 +955,9 @@ describe("what names a table with secret columns in a route", () => {
     const body =
       "const rows = await this.db.select({ id: clientsTable.id }).from(clientsTable);\nreturn rows;";
     expect(uses(PATH, wrap(body), elements)).toEqual([]);
+  });
+});
+
 describe("the totals and the upsert of a route, written as a workflow's are", () => {
   it("counts the rows of a table and answers with the count", () => {
     const written = made({
