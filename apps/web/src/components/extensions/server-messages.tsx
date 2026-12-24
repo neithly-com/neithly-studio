@@ -48,6 +48,9 @@ export function useServerMessages() {
     /** The reasons of a refusal, when the server gave codes for them. */
     refusal: (error: unknown, extension: string) => {
       const { problems, said } = (error as Refusal).info ?? {};
+      // A broken plan is said by its own sentence, not by its technical reasons.
+      const broken = brokenPlanOf(error);
+      if (broken) return sayKnown(broken);
       return said?.length
         ? problems?.map((problem) => say(said, problem, extension)).join(" ")
         : undefined;
