@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -69,8 +69,33 @@ describe("what a backup leaves out", () => {
     expect(execFileSync("cat", [join(dir, "data/p1/work/package.json")]).toString()).toBe("{}");
   });
 
-  it("stops on an archive that is cut", async () => {
+  it("stops on an archive that is cut, in a header or at the edge of one", async () => {
     const tar = execFileSync("tar", ["-c", "-C", root, "data"], { maxBuffer: 1 << 26 });
     await expect(filtered(tar.subarray(0, 900))).rejects.toThrow("cut");
+    await expect(filtered(tar.subarray(0, 1024))).rejects.toThrow("cut");
+    await expect(filtered(Buffer.alloc(0))).rejects.toThrow("cut");
   });
+
+  for (const format of ["gnu", "oldgnu", "pax"]) {
+    it(`reads the ${format} format: long names and links, kept or dropped with their entry`, async () => {
+      const data = join(root, `fmt-${format}`);
+      const gone = join(data, "node_modules", "q".repeat(60), "r".repeat(60));
+      const stays = join(data, "s".repeat(40), "t".repeat(40));
+      mkdirSync(gone, { recursive: true });
+      mkdirSync(stays, { recursive: true });
+      writeFileSync(join(gone, "a.txt"), "a");
+      writeFileSync(join(stays, "b.txt"), "b");
+      // Links with a target past 100 characters: a GNU `K` header, or a pax record.
+      symlinkSync(join(stays, "b.txt"), join(gone, "link-out"));
+      symlinkSync(join(stays, "b.txt"), join(data, "link-kept"));
+      linkSync(join(stays, "b.txt"), join(data, "hard"));
+      const tar = execFileSync("tar", ["-c", `--format=${format}`, "-C", root, `fmt-${format}`], {
+        maxBuffer: 1 << 26,
+      });
+      const names = list(await filtered(tar));
+      expect(names.some((name) => name.endsWith("b.txt"))).toBe(true);
+      expect(names.some((name) => name.endsWith("link-kept"))).toBe(true);
+      expect(names.some((name) => /node_modules|link-out|a\.txt/.test(name))).toBe(false);
+    });
+  }
 });

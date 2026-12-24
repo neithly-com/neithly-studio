@@ -113,7 +113,8 @@ export async function* withoutCaches(
   let size: number | undefined;
   for (;;) {
     const header = await bytes.read(BLOCK);
-    if (header.length === 0) return;
+    // A stream that ends with no empty block is cut, even at the edge of a header: a backup
+    // written short would be taken for a whole one, and could push an older one out.
     if (header.length < BLOCK) throw new Error("The archive is cut");
     if (header.every((byte) => byte === 0)) {
       // The end of the archive: its two empty blocks, and whatever padding follows.
@@ -125,7 +126,7 @@ export async function* withoutCaches(
     const declared = number(header, 124, 12);
     const length = NO_DATA.has(type) ? 0 : (size ?? declared);
     const padded = Math.ceil(length / BLOCK) * BLOCK;
-    if (type === "x" || type === "g" || type === "L") {
+    if (type === "x" || type === "g" || type === "L" || type === "K") {
       const data = await bytes.read(Math.ceil(declared / BLOCK) * BLOCK);
       if (data.length < Math.ceil(declared / BLOCK) * BLOCK) throw new Error("The archive is cut");
       if (type === "g") {
@@ -136,6 +137,8 @@ export async function* withoutCaches(
       before.push(header, data);
       if (type === "L") {
         path = text(data, 0, declared);
+      } else if (type === "K") {
+        // The long name of a link's target: held with its entry, kept or dropped with it.
       } else {
         const records = paxRecords(data.subarray(0, declared));
         path = records.get("path") ?? path;
@@ -144,7 +147,8 @@ export async function* withoutCaches(
       }
       continue;
     }
-    const prefix = text(header, 345, 155);
+    // The prefix is a ustar field: in the old GNU format the same bytes are times.
+    const prefix = text(header, 257, 5) === "ustar" ? text(header, 345, 155) : "";
     const name = path ?? (prefix ? `${prefix}/${text(header, 0, 100)}` : text(header, 0, 100));
     const keep = !excluded(name);
     if (keep) {
