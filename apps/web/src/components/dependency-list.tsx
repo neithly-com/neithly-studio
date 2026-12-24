@@ -70,7 +70,7 @@ export function DependencyList({
                 <button
                   type="button"
                   onClick={row.onOpen}
-                  className="w-fit max-w-full truncate rounded text-left font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-fit max-w-full truncate rounded text-left font-medium text-primary underline decoration-primary/30 underline-offset-2 outline-none hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {row.name}
                 </button>
@@ -88,9 +88,13 @@ export function DependencyList({
             <Cell term={t("dependencyList.installed")}>
               <span className="font-mono text-xs">{row.installed ?? "—"}</span>
             </Cell>
-            <Cell term={t("dependencyList.state")}>
-              {row.state && <span className={TONES[row.state.tone]}>{row.state.text}</span>}
-            </Cell>
+            {row.state ? (
+              <Cell term={t("dependencyList.state")}>
+                <span className={TONES[row.state.tone]}>{row.state.text}</span>
+              </Cell>
+            ) : (
+              <div aria-hidden className="hidden @xl:block" />
+            )}
             <div className="flex @xl:justify-end">{row.action}</div>
           </li>
         ))}
