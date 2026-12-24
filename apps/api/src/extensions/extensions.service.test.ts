@@ -196,6 +196,9 @@ describe("the extensions of the instance", () => {
     writeFileSync(join(folder, "assets", "icon.svg"), svg(""));
     writeFileSync(join(folder, "assets", "bad.svg"), svg("<script>alert(1)</script>"));
     writeFileSync(join(folder, "assets", "fake.png"), "not an image at all");
+    // A link out of the folder, to a file that would pass as an image.
+    writeFileSync(join(installed, "outside.svg"), svg(""));
+    symlinkSync(join(installed, "outside.svg"), join(folder, "assets", "link.svg"));
     writeFileSync(join(folder, "extension.json"), manifest({ icon: "assets/icon.svg" }));
     const { extensions } = service(github({}).gitHub, installed);
 
@@ -216,8 +219,14 @@ describe("the extensions of the instance", () => {
     });
 
     // A SVG with a script, a file that is no image, a file not there, a file of the extension
-    // that is not an image. (A path with `..` never gets in: the manifest schema refuses it.)
-    for (const icon of ["assets/bad.svg", "assets/fake.png", "assets/none.png", ".source.json"]) {
+    // that is not an image, a link that leaves the folder. (A path with `..` never gets in: the manifest schema refuses it.)
+    for (const icon of [
+      "assets/bad.svg",
+      "assets/fake.png",
+      "assets/none.png",
+      ".source.json",
+      "assets/link.svg",
+    ]) {
       writeFileSync(join(folder, "extension.json"), manifest({ icon }));
       const fresh = service(github({}).gitHub, installed).extensions;
       await expect(fresh.image("alice--hello", "icon")).rejects.toMatchObject({

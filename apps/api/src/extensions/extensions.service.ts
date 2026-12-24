@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
@@ -263,7 +273,13 @@ export class ExtensionsService {
     if (relative(installed.folder, full).startsWith("..")) {
       throw new NotFoundException({ statusCode: 404, problem: "no_image" });
     }
-    const data = await readFile(full).catch(() => undefined);
+    // The real path, so that a link inside the folder cannot lead to a file outside it.
+    const real = await realpath(full).catch(() => undefined);
+    const root = await realpath(installed.folder).catch(() => undefined);
+    if (real === undefined || root === undefined || relative(root, real).startsWith("..")) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    const data = await readFile(real).catch(() => undefined);
     const found = data && servableImage(data, what);
     if (data === undefined || found === undefined) {
       throw new NotFoundException({ statusCode: 404, problem: "no_image" });
