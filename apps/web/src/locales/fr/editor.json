@@ -1158,6 +1158,8 @@
       "hint": "Remettez la colonne, ou retirez la version {{version}} quand plus aucune exécution ne l'utilise.",
       "detail": "Colonne retirée de {{table}}."
     },
+    "columnGoneRuns": "En cours sur cette version : {{runs}}.",
+    "columnGoneNone": "Aucune exécution n'est en cours sur la version {{version}} : vous pouvez la retirer.",
     "insertTwice": {
       "title": "Une coupure juste après « {{step}} » ajouterait la ligne deux fois.",
       "body": "Au redémarrage, l'étape est refaite.",
