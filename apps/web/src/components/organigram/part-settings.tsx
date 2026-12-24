@@ -3,6 +3,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
 import { useReadAfterEdit } from "#src/components/organigram/use-read-after-edit";
@@ -922,7 +923,7 @@ function SwitchCases({
           </li>
         ))}
       </ul>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FormError message={error} small />
       <WritersOnly>
         {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
         <SettingField
