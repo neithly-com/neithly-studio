@@ -57,7 +57,7 @@ ext4, in a container of the image's Node:
   allowed install script must run (it is built in a folder the project cannot create in the
   store: tested, the script did not run), a failed link: the install is the project's, with its own
   `.pnpm-store`, as before, and says what is wrong if something is.
-- **Mode.** `SHARED_PACKAGES` (`auto`, `on`, `off`): `auto` is on where the projects have users of
+- **Mode.** `SHARED_PACKAGES` (`auto`, `on`, `off`; `off` until the image has been tried with it, then `auto`): `auto` is on where the projects have users of
   their own, as in the image; a developer's machine keeps one store per project. Nothing in a
   repository changes: the mode is a command-line setting, and the lockfile is identical with and
   without it (checked).
