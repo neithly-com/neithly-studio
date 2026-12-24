@@ -35,10 +35,15 @@ export function uses(path: string, text: string, elements: readonly KnownElement
         `(?:\\b(?:from|insert|update|delete)\\(\\s*${T}\\s*\\))|(?:(?<![\\w$])${T}\\.(?!(?:${names.map(escaped).join("|")})(?![\\w$]))[\\w$]+)`,
         "g",
       );
+      // The relational API gives every column of the table.
+      for (const _ of method.matchAll(new RegExp(`\\.query\\.${T}\\b`, "g")))
+        found.push(`${table}:query`);
       const rest = method.replace(allowed, "");
       for (const _ of rest.matchAll(new RegExp(`(?<![\\w$])${T}(?![\\w$])`, "g")))
         found.push(table);
-      for (const _ of method.matchAll(/\.(?:select|returning)\(\s*\)/g))
+      for (const _ of method.matchAll(
+        /\.(?:select|selectDistinct|returning)\s*\(\s*(?:\/\*.*?\*\/\s*)*\)/gs,
+      ))
         found.push(`${table}:bare`);
       for (const name of names) {
         for (const _ of method.matchAll(new RegExp(`(?<![\\w$])${escaped(name)}(?![\\w$])`, "g"))) {

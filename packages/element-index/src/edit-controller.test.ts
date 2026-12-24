@@ -931,3 +931,29 @@ export class ClientsController {
     );
   });
 });
+
+describe("what names a table with secret columns in a route", () => {
+  const elements: KnownElement[] = [
+    {
+      kind: "table",
+      path: "packages/db/src/tables/clients.table.ts",
+      declaredAs: "clientsTable",
+      columns: [{ name: "id" }, { name: "passwordHash", private: true as const }],
+    },
+  ];
+  const method = (body: string) => `@Get()\nasync list() {\n${body}\n}`;
+  const wrap = (body: string) =>
+    `import { Controller, Get } from "@nestjs/common";\n@Controller("c")\nexport class C {\n${method(body)}\n}\n`;
+  it.each([
+    ["relational query", "return this.db.query.clientsTable.findMany();"],
+    ["a select written apart", "return this.db.select ( /* all */ ).from(clientsTable);"],
+    ["a distinct select", "return this.db.selectDistinct().from(clientsTable);"],
+  ])("sees %s", (_name, body) => {
+    expect(uses(PATH, wrap(body), elements).length).toBeGreaterThan(0);
+  });
+  it("lets the blocks of the menu through", () => {
+    const body =
+      "const rows = await this.db.select({ id: clientsTable.id }).from(clientsTable);\nreturn rows;";
+    expect(uses(PATH, wrap(body), elements)).toEqual([]);
+  });
+});
