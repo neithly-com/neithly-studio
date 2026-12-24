@@ -340,6 +340,32 @@ export class AppModule {}
     expect(body.rewrites[0]!.content).not.toContain("ShipWorkflow");
   });
 
+  it("names the files that read a deleted table through the database package", async () => {
+    const files: Record<string, string> = {
+      "packages/db/src/tables/notes.ts":
+        'import { pgTable, text } from "drizzle-orm/pg-core";\n\nexport const notesTable = pgTable("notes", { id: text() });\n',
+      "apps/api/src/notes/notes.service.ts":
+        'import { notesTable } from "@repo/db";\n\nexport const read = () => notesTable;\n',
+    };
+    const { client } = await connect({
+      [`GET ${REPO}/file`]: ({ query }) =>
+        query.path! in files
+          ? json({ content: files[query.path!], encoding: "utf-8", commit: HEAD, sha: SHA })
+          : json({ message: "Not found" }, 404),
+      [`POST ${REPO}/search`]: ({ body }) => {
+        const pattern = new RegExp((body as { query: string }).query);
+        const found = Object.keys(files).filter((path) => pattern.test(files[path]!));
+        return json({ files: found.map((path) => ({ path })) });
+      },
+      [`POST ${REPO}/drafts/delete`]: () => json({ file: null, rewritten: [], deleted: [] }),
+    });
+    const result = await client.callTool({
+      name: "delete_file",
+      arguments: { projectId: P, branch: "feature/x", path: "packages/db/src/tables/notes.ts" },
+    });
+    expect(textOf(result)).toContain("apps/api/src/notes/notes.service.ts");
+  });
+
   it("does not merge migrations that may fail on existing rows, unless told to", async () => {
     const warnings = [{ kind: "not_null_without_default", path: "m.sql", table: "t", column: "c" }];
     const { client, seen } = await connect({

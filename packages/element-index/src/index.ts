@@ -62,6 +62,13 @@ export {
   type FileAfterDeletion,
 } from "./delete-file";
 export {
+  type DeletionSource,
+  type Mention,
+  planDeletion,
+  type PlannedDeletion,
+  type ShownFile,
+} from "./delete-plan";
+export {
   checkNewWorkflow,
   type ControllerPlace,
   controllerOf,
