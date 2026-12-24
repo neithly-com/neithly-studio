@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { appEnv, ENV } from "#src/env";
+import { repositoryPnpm } from "#src/test-pnpm";
 
 const SECRET = "ef".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -124,7 +125,7 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
           ISOLATE: "off",
           EXECUTOR_SECRET: SECRET,
           WORKSPACES_DIR: root,
-          PNPM: process.env.npm_execpath ?? "pnpm",
+          PNPM: repositoryPnpm(),
           NPM_REGISTRY: `http://127.0.0.1:${port}`,
         }),
       )
