@@ -40,6 +40,7 @@ export type ColumnComponent = {
         title: string;
         badge?: string | undefined;
         badges?: { when: string; text: Words }[] | undefined;
+        bypass?: { when: string; text: Words } | undefined;
       }
     | undefined;
   title?: Words | undefined;
@@ -216,6 +217,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       take(component.title);
       take(component.badge);
       for (const each of component.each?.badges ?? []) take(each.text);
+      take(component.each?.bypass?.text);
       keysOf(component.cells, title, found);
     }
     if (component.type === "table") {
@@ -362,6 +364,8 @@ const column = z.object({
         .array(z.object({ when: z.string().min(1).max(100), text }))
         .max(5)
         .optional(),
+      /** Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). */
+      bypass: z.object({ when: z.string().min(1).max(100), text }).optional(),
     })
     .optional(),
   title: text.optional(),

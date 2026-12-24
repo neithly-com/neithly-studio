@@ -18,6 +18,7 @@ import {
   MenuView,
   TabsView,
 } from "#src/components/extension-screens/screen-panels";
+import { SimulateView } from "#src/components/extension-screens/screen-simulate";
 import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
 import { Button } from "#src/components/ui/button";
@@ -119,6 +120,8 @@ function Part({
       );
     case "list":
       return <ListView component={component} where={where} />;
+    case "simulate":
+      return <SimulateView component={component} where={where} />;
     case "tabs":
       return <TabsView component={component} where={where} depth={depth} />;
     case "button":

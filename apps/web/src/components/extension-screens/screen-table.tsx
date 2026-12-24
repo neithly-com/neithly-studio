@@ -27,6 +27,8 @@ interface Drawn {
   badges?: string[] | undefined;
   /** A line before it: where roles end and profiles begin. */
   startsGroup?: boolean | undefined;
+  /** Said in place of the cells: this column's role goes beyond every right. */
+  bypass?: string | undefined;
   cells: ColumnComponent["cells"];
   /** A slot opened once per cell, before its icons (the scope of the row). */
   extend?: string | undefined;
@@ -189,6 +191,10 @@ export function TableView({ component, where }: { component: TableComponent; whe
                   .filter((each) => readAt(element, each.when) === true)
                   .map((each) => say(each.text, from)),
                 startsGroup: column.startsGroup,
+                bypass:
+                  rule.bypass && readAt(element, rule.bypass.when) === true
+                    ? say(rule.bypass.text, from)
+                    : undefined,
                 cells: column.cells,
                 extend: column.extend?.at,
                 where: from,
@@ -268,7 +274,9 @@ export function TableView({ component, where }: { component: TableComponent; whe
                     key={`${column.where.extension}/${column.key}`}
                     className={cn("px-3 py-2", column.startsGroup && "border-l")}
                   >
-                    {component.heat ? (
+                    {column.bypass ? (
+                      <span className="text-xs text-muted-foreground">{column.bypass}</span>
+                    ) : component.heat ? (
                       (() => {
                         const step = stepOf(weightOf(row.key, column));
                         return (

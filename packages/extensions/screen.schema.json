@@ -593,6 +593,51 @@
                     "required": ["when", "text"],
                     "additionalProperties": false
                   }
+                },
+                "bypass": {
+                  "type": "object",
+                  "properties": {
+                    "when": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "text": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "maxLength": 100,
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                            }
+                          },
+                          "required": ["key"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["when", "text"],
+                  "additionalProperties": false
                 }
               },
               "required": ["document", "path", "key", "title"],
@@ -1382,6 +1427,51 @@
                               "required": ["when", "text"],
                               "additionalProperties": false
                             }
+                          },
+                          "bypass": {
+                            "type": "object",
+                            "properties": {
+                              "when": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "text": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 100,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                                      }
+                                    },
+                                    "required": ["key"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "pattern": "^[a-z]{2}$"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["when", "text"],
+                            "additionalProperties": false
                           }
                         },
                         "required": ["document", "path", "key", "title"],

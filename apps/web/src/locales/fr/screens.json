@@ -41,5 +41,31 @@
   },
   "dialog": {
     "close": "Fermer"
+  },
+  "simulate": {
+    "role": "Rôle",
+    "profiles": "Profils",
+    "person": "Personne (facultatif)",
+    "run": "Simuler",
+    "failed": "La simulation n'a pas pu être lancée : Dev doit être déployé avec l'extension installée.",
+    "rules": "Compté sur les lignes de Dev, avec les règles qui tournent sur Dev.",
+    "drafts": "{{count}} fichier de cette extension modifié dans la branche n'est pas encore déployé et n'est pas compté.",
+    "drafts_other": "{{count}} fichiers de cette extension modifiés dans la branche ne sont pas encore déployés et ne sont pas comptés.",
+    "tooLong": "Dev a mis trop de temps à compter : rien n'est affiché. Essayez un rôle avec moins de lignes, ou plus tard.",
+    "table": "Table",
+    "rows": "Visibles / total",
+    "dependsOnPerson": "Dépend de la personne",
+    "rowTooLong": "Trop long à compter",
+    "actions": {
+      "read": "Lire",
+      "create": "Créer",
+      "update": "Modifier",
+      "delete": "Supprimer"
+    },
+    "answers": {
+      "yes": "{{action}} : oui",
+      "no": "{{action}} : non",
+      "depends": "{{action}} : dépend de la personne"
+    }
   }
 }

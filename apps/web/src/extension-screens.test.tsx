@@ -67,6 +67,23 @@ const screens = {
       },
     },
     {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "sim",
+        title: { en: "Simulation", fr: "Simulation" },
+        at: "ui.project-page@1",
+        rank: 70,
+        body: [
+          {
+            type: "simulate",
+            title: { en: "Simulate", fr: "Simuler" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+          },
+        ],
+      },
+    },
+    {
       extension: "hello-teams",
       screen: {
         ui: 1,
@@ -469,6 +486,7 @@ const screens = {
 };
 
 let written: { path: string; content: string }[];
+let simulated: unknown[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -497,6 +515,30 @@ const worker = mockApi(
       })(),
     }),
   ),
+  http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
+    simulated.push(await request.json());
+    return HttpResponse.json({
+      rules: "running",
+      draftChanges: 2,
+      tooLong: false,
+      rows: [
+        {
+          table: "orders",
+          count: "exact",
+          visible: 128,
+          total: 412,
+          actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
+        },
+        {
+          table: "clients",
+          count: "depends",
+          visible: null,
+          total: null,
+          actions: { read: "depends", create: "no", update: "no", delete: "no" },
+        },
+      ],
+    });
+  }),
   http.put("*/projects/:projectId/extension-screens/documents", async ({ request }) => {
     const body = (await request.json()) as { extension: string; file: string; value: unknown };
     const path = `packages/${body.extension}/data/${body.file}`;
@@ -509,6 +551,7 @@ const worker = mockApi(
 
 beforeEach(() => {
   written = [];
+  simulated = [];
   document = JSON.stringify({ strict: false }, null, 2);
   scope = "{}";
 });
@@ -739,6 +782,19 @@ describe("the screens of extensions", () => {
     await expect.poll(() => written.length).toBe(1);
     expect(JSON.parse(written[0]!.content).mode).toBe("teams");
     await expect.element(screen.getByText("Table des équipes")).toBeVisible();
+  });
+
+  it("simulates a role on Dev, says which rules were counted and what depends on the person", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Simuler" }).click();
+    await expect.element(screen.getByText("128 / 412")).toBeVisible();
+    await expect.element(screen.getByText("Dépend de la personne").first()).toBeVisible();
+    await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
+    await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
+    expect(simulated).toEqual([
+      { branch: "main", extension: "hello", role: "manager", profiles: [] },
+    ]);
   });
 
   it("shows a reader the value and does not let them change it", async () => {

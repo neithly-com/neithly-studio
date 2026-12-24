@@ -573,7 +573,11 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
           {
             type: "column",
             startsGroup: true,
-            each: { ...source, badges: [{ when: "system", text: "System" }] },
+            each: {
+              ...source,
+              badges: [{ when: "system", text: "System" }],
+              bypass: { when: "system", text: "Bypasses" },
+            },
             cells: [
               { type: "field", document: "p.json", path: "x", label: "X", control: "toggle" },
             ],
@@ -587,6 +591,7 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     expect(read.problems).toEqual([]);
     const screen = read.screens[0]!;
     expect(screen.width).toBe("wide");
+    expect(JSON.stringify(screen.body[2])).toContain("Bypasses");
     expect(screen.body[2]).toMatchObject({ rows: { tool: "tables", extensionTables: false } });
     expect(screen.body[1]).toMatchObject({ columns: 2, panel: true });
     // The width has two values only.
