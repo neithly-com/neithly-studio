@@ -9,6 +9,8 @@ import oxfmt from "#src/components/readme-samples/oxfmt.md?raw";
 import react from "#src/components/readme-samples/react.md?raw";
 import zod from "#src/components/readme-samples/zod.md?raw";
 
+import caddyfile from "../Caddyfile?raw";
+
 const REPOSITORY = { owner: "acme", name: "tool" };
 
 /** What a readme draws in the page: the element that holds it. */
@@ -138,6 +140,25 @@ describe("the readme of a package", () => {
       expect(image.src.startsWith("https://")).toBe(true);
     }
     expect(document.getElementById("root")).toBeNull();
+  });
+
+  it("leaves no gap for an image that does not load: its text instead, and nothing for an image with none", async () => {
+    const readme = await drawn(
+      '<img src="https://invalid.invalid/a.png" alt="Build status" width="200" height="60">\n\n<img src="https://invalid.invalid/b.png">',
+    );
+    await expect.poll(() => readme.querySelector("img")).toBeNull();
+    expect(readme.textContent).toContain("Build status");
+    expect(readme.querySelector("span")?.textContent).toBe("Build status");
+  });
+
+  it("is not stopped by the policy the console is served with: it limits frames, never images", () => {
+    const policies = [...caddyfile.matchAll(/Content-Security-Policy\s+"([^"]*)"/g)].map(
+      (m) => m[1]!,
+    );
+    expect(policies.length).toBeGreaterThan(0);
+    for (const policy of policies) {
+      expect(policy).not.toMatch(/default-src|img-src/);
+    }
   });
 
   it("reads the repository of a package, and resolves nothing it cannot place", () => {

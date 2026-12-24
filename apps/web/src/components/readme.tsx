@@ -1,5 +1,6 @@
 import {
   Children,
+  useState,
   type ComponentProps,
   isValidElement,
   type ReactElement,
@@ -115,6 +116,42 @@ function Picture({ children }: { children?: ReactNode }) {
     : image;
 }
 
+/**
+ * An image of the readme: only over https, loaded without a `Referer`. Until it is there it holds no
+ * room, and one that does not load is its alternative text, so a badge that fails leaves no gap; the
+ * size the readme asks for (a logo of 60 px) applies once it has loaded.
+ */
+function ReadmeImage({
+  src,
+  alt,
+  width,
+  height,
+}: {
+  src: string | undefined;
+  alt: string;
+  width?: string | number;
+  height?: string | number;
+}) {
+  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  if (src === undefined || !src.startsWith("https://") || state === "failed") {
+    return alt === "" ? null : <span className="text-muted-foreground">{alt}</span>;
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={state === "loaded" ? width : undefined}
+      height={state === "loaded" ? height : undefined}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onLoad={() => setState("loaded")}
+      onError={() => setState("failed")}
+      className="inline-block max-w-full align-middle"
+    />
+  );
+}
+
 /** The elements of the readme, drawn by the tool's own styles. */
 function componentsOf(repository: ReadmeRepository): Components {
   return {
@@ -135,23 +172,14 @@ function componentsOf(repository: ReadmeRepository): Components {
     },
     // An image of another site: loaded without a `Referer`, only over https, and told apart from the
     // page it comes from. It still shows the address of the reader to its host (ADR 0089).
-    img: ({ src, alt, width, height }) => {
-      const target = typeof src === "string" ? resolved(src, "raw", repository) : undefined;
-      return target?.startsWith("https://") ? (
-        <img
-          src={target}
-          alt={alt ?? ""}
-          width={width}
-          height={height}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="inline-block max-w-full align-middle"
-        />
-      ) : (
-        <span className="text-muted-foreground">{alt}</span>
-      );
-    },
+    img: ({ src, alt, width, height }) => (
+      <ReadmeImage
+        src={typeof src === "string" ? resolved(src, "raw", repository) : undefined}
+        alt={alt ?? ""}
+        width={width}
+        height={height}
+      />
+    ),
     picture: Picture,
     source: () => null,
     h1: ({ children }) => <h3 className="mt-2 text-lg font-semibold">{children}</h3>,
