@@ -7,6 +7,7 @@ import {
   fixedVersion,
   flagsOf,
   type PackageFlag,
+  packageName,
   popularPackages,
 } from "#src/packages/package-rules";
 import {
@@ -28,6 +29,7 @@ export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
 
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
+const DOWNLOADS_RANGE = "https://api.npmjs.org/downloads/range/last-month";
 
 @Injectable()
 export class PackagesService {
@@ -140,6 +142,32 @@ export class PackagesService {
       if (!response.ok) return null;
       const body = (await response.json()) as { downloads?: unknown };
       return typeof body.downloads === "number" ? body.downloads : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The downloads of each of the last 30 days, for the chart of a package page. Like the weekly
+   * figure it comes from the public service of npm only, and null (not an error) says it could not
+   * be had, so the page shows "no data yet" instead of failing.
+   */
+  async dailyDownloads(name: string): Promise<{ day: string; downloads: number }[] | null> {
+    const clean = packageName(name);
+    if (!this.publicRegistry) return null;
+    try {
+      const response = await fetch(`${DOWNLOADS_RANGE}/${clean.replace("/", "%2F")}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as { downloads?: unknown };
+      if (!Array.isArray(body.downloads)) return null;
+      const days = body.downloads.flatMap((entry: { day?: unknown; downloads?: unknown }) =>
+        typeof entry?.day === "string" && typeof entry.downloads === "number"
+          ? [{ day: entry.day, downloads: entry.downloads }]
+          : [],
+      );
+      return days.length > 0 ? days : null;
     } catch {
       return null;
     }
