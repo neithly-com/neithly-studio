@@ -8307,6 +8307,34 @@ describe("the drafts of a project", () => {
       expect(await listed(id)).toEqual([[SHIP, "deleted"]]);
     });
 
+    it("changes nothing when a deletion is given up and the executor cannot read the files (#1761)", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      const discard = () =>
+        api().delete(`/projects/${id}/repository/drafts`).query({ branch: "main", path: SHIP });
+
+      const reading = vi
+        .spyOn(executor, "file")
+        .mockRejectedValue(
+          new ExecutorError(503, "executor_unavailable", "The executor does not answer"),
+        );
+      const refused = await discard().expect(503);
+      reading.mockRestore();
+      expect(refused.body).toMatchObject({ problem: "executor_unavailable" });
+      expect(await listed(id)).toEqual([
+        [SHIP, "deleted"],
+        [MODULE, "modified"],
+      ]);
+
+      // Given up once it answers: the module lists the file again.
+      await discard().expect(204);
+      expect(await listed(id)).toEqual([]);
+    });
+
     it("brings back the controller a deletion emptied when the file is kept (G1)", async () => {
       const FLOW = "apps/api/src/billing/label-order.ts";
       const CONTROLLER = "apps/api/src/billing/billing.controller.ts";

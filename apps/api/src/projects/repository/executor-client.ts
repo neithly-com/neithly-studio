@@ -71,6 +71,16 @@ export function ifMissing(error: unknown) {
 }
 
 /**
+ * For a `.catch` on the read of a file that may have no text to give: nothing when the branch does
+ * not have it, or when it is past what the executor reads, else the error. An executor that does
+ * not answer never passes for an absent file.
+ */
+export function ifUnreadable(error: unknown) {
+  if (error instanceof ExecutorError && error.problem === "too_large") return undefined;
+  return ifMissing(error);
+}
+
+/**
  * The text of a file of a branch, null when the branch does not have it. Bytes that are not text
  * read as "".
  */
