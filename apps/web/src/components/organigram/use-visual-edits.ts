@@ -44,6 +44,7 @@ import { type MakeEdit, writeFailed } from "#src/components/organigram/part-sett
 import { forgetPickedImports, withPickedImports } from "#src/components/organigram/picked-imports";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 import { fileName } from "#src/lib/editor/files";
 import { hideToast, showToast } from "#src/lib/toasts";
 import { announce } from "#src/lib/ui/announce";
@@ -541,9 +542,9 @@ export function useVisualEdits({
       // A file the formatter cannot read: the writer's code parses, so it did not before the edit
       // (an error of its own, the settings of the branch). Written as it is, and said. With no
       // formatter to be had, it is written as it is, which the code reads alike.
-      const failed = error as { info?: { problem?: string } };
-      if (failed.info?.problem === "unformatted" || failed.info?.problem === "too_nested") {
-        unformatted = repositoryRefusal(failed);
+      const problem = answeredProblem(error);
+      if (problem === "unformatted" || problem === "too_nested") {
+        unformatted = repositoryRefusal(error);
       }
     }
     if ((detached.current ?? handle.text()) !== text) return i18n.t("parts:edits.changedMeanwhile");

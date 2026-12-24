@@ -1,5 +1,5 @@
 import { i18n } from "#src/i18n/i18n";
-import { statusOf, answeredMessage, answeredProblem } from "#src/lib/api-error";
+import { statusOf, answeredText, answeredProblem } from "#src/lib/api-error";
 import { postgresRefusal, type WrittenTable } from "#src/lib/data/postgres-words";
 import { PROBLEM, problemOf } from "#src/lib/runs/runs";
 
@@ -23,7 +23,7 @@ export function writeFailure(
   const status = statusOf(error);
   const { before, count } = sending;
   if (status === 400) {
-    const message = answeredMessage(error).replace(RELAYED, "");
+    const message = answeredText(error).replace(RELAYED, "");
     if (message === "") return i18n.t("database:writes.refused");
     // Rows added together: the refusal says which, numbered from 1 (revision 15).
     const numbered = /^Row (\d+): ([\s\S]*)$/.exec(message);
@@ -45,7 +45,7 @@ export function writeFailure(
   if (status === 403) {
     const problem = answeredProblem(error);
     return problem === "environment_protected" ||
-      /protected/.test(answeredMessage(error).replace(RELAYED, ""))
+      /protected/.test(answeredText(error).replace(RELAYED, ""))
       ? i18n.t("database:writes.protected")
       : i18n.t("database:writes.closed");
   }

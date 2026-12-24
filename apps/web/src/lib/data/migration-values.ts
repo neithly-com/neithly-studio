@@ -1,3 +1,5 @@
+import { escapeRegExp } from "#src/lib/reg-exp";
+
 // A value for the rows already there of a column that a migration adds NOT NULL without a
 // default: drizzle-kit writes `ADD COLUMN "c" text NOT NULL`, which fails on a table that has rows
 // (test of 2026-12-14, J33).
@@ -29,4 +31,3 @@ export function withValueForRows(sql: string, table: string, column: string, val
     `ALTER TABLE ${tableName} ALTER COLUMN "${column}" DROP DEFAULT;`;
   return sql.slice(0, found.index) + written + sql.slice(found.index + whole.length);
 }
-import { escapeRegExp } from "#src/lib/reg-exp";

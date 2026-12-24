@@ -1,3 +1,4 @@
+import { statusOf, answeredProblem } from "#src/lib/api-error";
 // The writes of a file's draft, one after the other: a text typed while a save is on its way
 // waits for it, and only the latest text waiting is sent. A discard goes the same way, never
 // before a save sent earlier, which would bring the draft back once the discard is done. A save
@@ -41,9 +42,9 @@ const RETRY_DELAYS_MS = [2000, 5000, 10_000, 30_000];
  * behind it, or the execution server down. Trying again may work; a refusal would only repeat.
  */
 function unanswered(error: unknown) {
-  const failed = error as { status?: number; info?: { problem?: string } } | null;
-  if (failed?.status === undefined) return true;
-  return [502, 503, 504].includes(failed.status) || failed.info?.problem === "executor_unavailable";
+  const status = statusOf(error);
+  if (status === undefined) return true;
+  return [502, 503, 504].includes(status) || answeredProblem(error) === "executor_unavailable";
 }
 
 /**

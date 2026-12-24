@@ -175,7 +175,7 @@ function SignIn() {
       try {
         await signIn(signInSchema.parse(value));
       } catch (error) {
-        const { status } = error as { status?: number };
+        const status = statusOf(error);
         const key = refusalKeyOf(error as Error & { status?: number });
         throw key === undefined ? error : Object.assign(new Error(t(key)), { status });
       }

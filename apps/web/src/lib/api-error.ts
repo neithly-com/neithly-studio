@@ -20,10 +20,16 @@ export const answeredSaid = (error: unknown) => failed(error)?.info?.said;
 /** The files the refusal names. */
 export const answeredPaths = (error: unknown) => failed(error)?.info?.paths ?? [];
 
+/** The message of the answer when it is one sentence, "" without. */
+export function answeredText(error: unknown) {
+  const message = failed(error)?.info?.message;
+  return typeof message === "string" ? message : "";
+}
+
 /** The message of the answer, its sentences joined when the API gives several. */
 export function answeredMessage(error: unknown) {
   const message = failed(error)?.info?.message;
-  return Array.isArray(message) ? message.join(" ; ") : typeof message === "string" ? message : "";
+  return Array.isArray(message) ? message.join(" ; ") : answeredText(error);
 }
 
 /**
