@@ -53,6 +53,17 @@ export const packageDetailsSchema = z.object({
   versions: z.array(z.object({ version: z.string(), publishedAt: z.string().nullable() })),
   flags: z.array(z.enum(PACKAGE_FLAGS)),
   weeklyDownloads: z.int().nullable(),
+  /** The known vulnerabilities of this version; null when the registry could not say. */
+  advisories: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        severity: z.enum(["info", "low", "moderate", "high", "critical"]),
+        url: z.string().nullable(),
+      }),
+    )
+    .nullable(),
 });
 
 /**

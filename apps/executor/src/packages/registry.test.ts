@@ -130,4 +130,51 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     expect(scripted.toSorted()).toEqual(["broken", "esbuild"]);
     expect(asked).toHaveLength(3);
   });
+
+  it("reads the known vulnerabilities of one version, and says unknown when it cannot", async () => {
+    const sent: { url: string; body?: string; method?: string }[] = [];
+    const ok = new Registry("https://registry.test", async (url, init) => {
+      sent.push({
+        url,
+        ...(init.body ? { body: init.body } : {}),
+        ...(init.method ? { method: init.method } : {}),
+      });
+      return json({
+        necord: [
+          {
+            id: 1,
+            title: "Prototype pollution",
+            severity: "critical",
+            url: "https://github.com/advisories/x",
+          },
+          { id: 2, title: "Odd", severity: "weird", url: "javascript:alert(1)" },
+          { id: 3, title: "Slow regex", severity: "low", url: "http://insecure.test" },
+        ],
+      });
+    });
+    expect(await ok.advisories("necord", "7.1.2")).toEqual([
+      {
+        id: "1",
+        title: "Prototype pollution",
+        severity: "critical",
+        url: "https://github.com/advisories/x",
+      },
+      { id: "3", title: "Slow regex", severity: "low", url: null },
+    ]);
+    expect(sent).toEqual([
+      {
+        url: "https://registry.test/-/npm/v1/security/advisories/bulk",
+        method: "POST",
+        body: JSON.stringify({ necord: ["7.1.2"] }),
+      },
+    ]);
+    const none = new Registry("https://registry.test", async () => json({}));
+    expect(await none.advisories("necord", "7.1.2")).toEqual([]);
+    const refused = new Registry("https://registry.test", async () => json({}, 404));
+    expect(await refused.advisories("necord", "7.1.2")).toBeNull();
+    const down = new Registry("https://registry.test", async () => {
+      throw new Error("down");
+    });
+    expect(await down.advisories("necord", "7.1.2")).toBeNull();
+  });
 });

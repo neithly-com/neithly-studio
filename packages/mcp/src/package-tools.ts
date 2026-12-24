@@ -42,7 +42,7 @@ export function registerPackageTools(server: McpServer, api: Api, { writes }: { 
     "get_package",
     {
       description:
-        'Reads the page of a package: its version, licence, install scripts, types, flags (copyleft licence, deprecated, published this week, few downloads, name close to a popular package) and the start of its readme. Read it before adding a package. Example: {projectId, name: "necord"}.',
+        'Reads the page of a package: its version, licence, install scripts, types, known vulnerabilities (advisories, null when the registry could not say), flags (copyleft licence, deprecated, published this week, few downloads, name close to a popular package) and the start of its readme. Read it before adding a package. Example: {projectId, name: "necord"}.',
       inputSchema: { projectId, name, version: z.string().max(64).optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

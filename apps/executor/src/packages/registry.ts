@@ -6,7 +6,12 @@ import { NotFound } from "#src/repository";
 
 type Fetch = (
   url: string,
-  init: { signal: AbortSignal; headers: Record<string, string> },
+  init: {
+    signal: AbortSignal;
+    headers: Record<string, string>;
+    method?: string;
+    body?: string;
+  },
 ) => Promise<Response>;
 
 /** The most of a document of the registry it reads: a package with a huge history is cut off. */
@@ -19,6 +24,17 @@ export type SearchHit = {
   description: string | null;
   publishedAt: string | null;
 };
+
+/** A known vulnerability of one version, as the registry's audit service tells it. */
+export type Advisory = {
+  id: string;
+  title: string;
+  severity: "info" | "low" | "moderate" | "high" | "critical";
+  /** An https address on the web, or null. */
+  url: string | null;
+};
+
+const SEVERITIES = new Set(["info", "low", "moderate", "high", "critical"]);
 
 export type PackageManifest = {
   name: string;
@@ -108,6 +124,50 @@ export class Registry {
     };
     await Promise.all(Array.from({ length: Math.min(8, packages.length) }, worker));
     return found;
+  }
+
+  /**
+   * The known vulnerabilities of this version (the bulk audit of npm, which answers for the
+   * versions it is sent). null when the registry cannot say: a private registry may have no audit
+   * service, and unknown is not the same as none, so the page says it did not look.
+   */
+  async advisories(name: string, version: string): Promise<Advisory[] | null> {
+    try {
+      const response = await this.fetchImpl(
+        `${this.base.replace(/\/+$/, "")}/-/npm/v1/security/advisories/bulk`,
+        {
+          method: "POST",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+          headers: { accept: "application/json", "content-type": "application/json" },
+          body: JSON.stringify({ [packageName(name)]: [version] }),
+        },
+      );
+      if (!response.ok) return null;
+      const text = await response.text();
+      if (text.length > MAX_BYTES) return null;
+      const body = JSON.parse(text) as Record<string, unknown>;
+      const list = body[name];
+      if (!Array.isArray(list)) return [];
+      return list.flatMap((entry: Record<string, unknown>) => {
+        const severity = String(entry.severity);
+        if (!SEVERITIES.has(severity) || typeof entry.title !== "string") return [];
+        const url =
+          typeof entry.url === "string" && entry.url.startsWith("https://") ? entry.url : null;
+        return [
+          {
+            id:
+              typeof entry.id === "number" || typeof entry.id === "string"
+                ? String(entry.id)
+                : entry.title,
+            title: entry.title,
+            severity: severity as Advisory["severity"],
+            url,
+          },
+        ];
+      });
+    } catch {
+      return null;
+    }
   }
 
   async search(text: string): Promise<SearchHit[]> {

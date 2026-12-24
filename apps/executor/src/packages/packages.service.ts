@@ -2,12 +2,14 @@ import { Inject, Injectable } from "@nestjs/common";
 
 import { type AppEnv, ENV } from "#src/env";
 import { flagsOf, type PackageFlag, popularPackages } from "#src/packages/package-rules";
-import { type PackageManifest, Registry } from "#src/packages/registry";
+import { type Advisory, type PackageManifest, Registry } from "#src/packages/registry";
 
 /** What a person reads before adding a package (ADR 0089): its manifest, its flags, its use. */
 export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
   flags: PackageFlag[];
   weeklyDownloads: number | null;
+  /** null when the registry could not be asked. */
+  advisories: Advisory[] | null;
 };
 
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
@@ -30,7 +32,10 @@ export class PackagesService {
   /** The whole page of a package: its manifest and readme, with the flags and the downloads. */
   async details(name: string, version?: string) {
     const { versions, readme, ...manifest } = await this.registry.manifest(name, version);
-    const weeklyDownloads = await this.weeklyDownloads(name);
+    const [weeklyDownloads, advisories] = await Promise.all([
+      this.weeklyDownloads(name),
+      this.registry.advisories(name, manifest.version),
+    ]);
     const flags = flagsOf(
       {
         name,
@@ -42,7 +47,7 @@ export class PackagesService {
       new Date(),
       popularPackages,
     );
-    const preview: PackagePreview = { ...manifest, flags, weeklyDownloads };
+    const preview: PackagePreview = { ...manifest, flags, weeklyDownloads, advisories };
     return { ...preview, versions, readme };
   }
 
