@@ -353,6 +353,8 @@ function Choices({
   const kinds = read.kinds;
   const shown = preview.data;
   const ready =
+    // With no application, the preview shown is that of the last one picked.
+    apps.length > 0 &&
     shown !== undefined &&
     shown.problems.length === 0 &&
     shown.choices.length === 0 &&
@@ -442,39 +444,40 @@ function Choices({
           </Group>
         )}
 
-        <Group title={t("add.preview")}>
-          {apps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("add.pickApps")}</p>
-          ) : shown === undefined ? (
-            <p
-              className="text-sm text-muted-foreground"
-              role={preview.isError ? "alert" : undefined}
-            >
-              {preview.isError
-                ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
-                : t("add.previewing")}
-            </p>
-          ) : (
-            <>
-              <DependencySet
-                preview={shown}
-                use={use}
-                onUse={setUse}
-                allowDeclared={allowDeclared}
-                onAllowDeclared={setAllowDeclared}
-                stay={stay}
-                onStay={setStay}
-              />
-              <Preview
-                preview={shown}
-                branch={branch}
-                version={extension.version}
-                renames={installed === undefined ? renames : undefined}
-                onRename={setRenames}
-              />
-            </>
-          )}
-        </Group>
+        {/* The field of the applications asks for one itself while none is picked. */}
+        {apps.length > 0 && (
+          <Group title={t("add.preview")}>
+            {shown === undefined ? (
+              <p
+                className="text-sm text-muted-foreground"
+                role={preview.isError ? "alert" : undefined}
+              >
+                {preview.isError
+                  ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
+                  : t("add.previewing")}
+              </p>
+            ) : (
+              <>
+                <DependencySet
+                  preview={shown}
+                  use={use}
+                  onUse={setUse}
+                  allowDeclared={allowDeclared}
+                  onAllowDeclared={setAllowDeclared}
+                  stay={stay}
+                  onStay={setStay}
+                />
+                <Preview
+                  preview={shown}
+                  branch={branch}
+                  version={extension.version}
+                  renames={installed === undefined ? renames : undefined}
+                  onRename={setRenames}
+                />
+              </>
+            )}
+          </Group>
+        )}
       </div>
 
       {failure !== undefined && <FormError message={failure} />}
