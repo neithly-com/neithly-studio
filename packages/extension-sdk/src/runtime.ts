@@ -179,9 +179,11 @@ export function contextOf(
   const lent = (services as { [LENT]?: Record<string, unknown> })[LENT] ?? {};
   const installed = (lent as { [INSTALLED]?: ReadonlySet<string> })[INSTALLED];
   const use = (other: string): unknown => {
-    // Not installed: nothing to read, and the caller says what it does without it.
-    if (installed !== undefined && !installed.has(other)) return undefined;
-    if (installed === undefined && !extension.uses?.includes(other)) return undefined;
+    // The tool writes the list of the extensions installed with the application. Without it nothing
+    // can be said of an extension, and "absent" is never guessed: it would open what it narrows.
+    if (installed === undefined) throw new Error("The list of the extensions installed is missing");
+    // Only an extension the list does not hold is absent: the caller says what it does without it.
+    if (!installed.has(other)) return undefined;
     // Installed but not declared (`requires` or `integrates`): a mistake of the project, and never
     // to be read as "not installed", or a right that another extension narrows would open.
     if (!extension.uses?.includes(other)) {
@@ -211,6 +213,18 @@ export const LENT = Symbol.for("nocode.extension-lent");
 
 /** Hidden on what is lent: the keys of every extension installed, lending a service or not. */
 export const INSTALLED = Symbol.for("nocode.extension-installed");
+
+/** Hidden on what is lent: the extensions whose service failed to build. */
+export const FAILED = Symbol.for("nocode.extension-failed");
+
+/** The services an extension declared (`uses`) and that failed to build: the application must not start. */
+export function servicesMissing(
+  extensions: readonly InstalledExtension[],
+  lent: Record<string, unknown>,
+): string[] {
+  const failed = (lent as { [FAILED]?: readonly string[] })[FAILED] ?? [];
+  return failed.filter((slug) => extensions.some((extension) => extension.uses?.includes(slug)));
+}
 
 /** A user, and the extension that recognised them: an id means something for its extension only. */
 export type SignedIn = { user: AuthUser; extension: string };
@@ -273,6 +287,8 @@ export function lentServices(
   environment: Record<string, string | undefined> = process.env,
 ): Record<string, unknown> {
   const lent: Record<string, Record<string, unknown>> = {};
+  const failed: string[] = [];
+  Object.defineProperty(lent, FAILED, { value: failed, enumerable: false });
   Object.defineProperty(lent, INSTALLED, {
     value: new Set(extensions.map((extension) => extension.slug)),
     enumerable: false,
@@ -289,8 +305,11 @@ export function lentServices(
           ...lent[extension.slug],
           ...provider.build(contextOf(extension, view, environment)),
         };
-      } catch {
-        // Lends nothing: whoever asks for it finds it missing and refuses.
+      } catch (error) {
+        // Lends nothing: whoever asks for it finds it missing and refuses, and the application
+        // does not start if an extension declared it (`servicesMissing`).
+        failed.push(extension.slug);
+        console.error(`The service of ${extension.slug} could not be built: ${String(error)}`);
       }
     }
   }

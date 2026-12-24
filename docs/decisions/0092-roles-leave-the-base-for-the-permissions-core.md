@@ -230,3 +230,22 @@ passes with `adminBypass`; a table the file does not protect is not under it; th
 (`rules`) wins, a denial is final; with none, the services of Profiles decide (`grant`) and name the
 profiles that grant; the scope of Scope (`scopeOf`, given `grantedBy`) then says which rows, `none`
 closing it, and without Scope every row. A service that is installed and throws refuses.
+
+## Absent only when the tool says so, and every doubt closes
+
+An extension is treated as absent only when the tool wrote the list of the installed extensions
+with the application: `use(extension)` gives `undefined` for one the list does not hold, throws for
+one that is installed and not declared (`requires` or `integrates`), throws when the list is
+missing, and throws when the service of one that is declared failed to build. The application does
+not start while a service that another extension declares could not be built. The core refuses
+(never opens) on any of these, on a service that throws, and on an answer it cannot read (a grant
+or a scope of the wrong shape), and says why in the logs. A row outside the scope answers 404 so
+as not to reveal that it exists; a missing right answers 403.
+
+## Roles of the editor and the MCP, and the checks of an extension
+
+The editor and the MCP keep the same « Roles » fields: only their source changes, from `ROLES` to
+`data/permissions.json` when the project has it. The tool never runs the code of an extension: the
+check an extension brings runs with the checks of the project, in the executor, where the code of
+the project already runs, and returns problems (file, path, message) that the tool shows with the
+others. Any extension may bring one.

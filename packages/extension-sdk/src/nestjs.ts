@@ -31,6 +31,7 @@ import {
   roleOf,
   roleRefOf,
   LENT,
+  servicesMissing,
   lentServices,
   setRoleOf,
   signedInOf,
@@ -171,6 +172,12 @@ class ExtensionRoutes implements OnModuleInit {
     const adapter = this.host.httpAdapter;
     const services = this.services();
     lendToNodes(services);
+    const missing = servicesMissing(this.extensions, this.lent ?? {});
+    if (missing.length > 0) {
+      throw new Error(
+        `The application does not start: a service that another extension reads could not be built (${missing.join(", ")})`,
+      );
+    }
     for (const mounted of routesToMount(this.extensions)) {
       const method = mounted.route.method.toLowerCase() as
         | "get"

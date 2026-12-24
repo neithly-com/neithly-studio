@@ -372,6 +372,26 @@ describe("the routes of an extension in a NestJS app", () => {
       name: "profiles",
       build: (context) => ({ seen: context.services.store }),
     });
+    const reads: unknown[] = [];
+    const reader = defineProvider({
+      kind: "roles",
+      name: "reader",
+      roleOf: (_user, context) => {
+        reads.push(context.use("lender"), context.use("other"));
+        return null;
+      },
+    });
+    const extensions = [
+      { ...demo(), slug: "lender", providers: [lends] },
+      { ...demo(), slug: "reader", uses: ["lender"], providers: [reader] },
+    ];
+    const nest = await app(extensions);
+    await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
+    // `lender` is read; `other` is not installed: undefined.
+    expect(reads).toEqual([{ seen: { name: "the store" } }, undefined]);
+  });
+
+  it("does not start when a service that another extension declares failed to build", async () => {
     const broken = defineProvider({
       kind: "service",
       name: "scope",
@@ -379,33 +399,23 @@ describe("the routes of an extension in a NestJS app", () => {
         throw new Error("no");
       },
     });
-    const reads: unknown[] = [];
-    const reader = defineProvider({
-      kind: "roles",
-      name: "reader",
-      roleOf: (_user, context) => {
-        reads.push(context.use("lender"), context.use("other"));
-        try {
-          context.use("broken");
-        } catch (error) {
-          reads.push((error as Error).message);
-        }
-        return null;
-      },
-    });
-    const extensions = [
-      { ...demo(), slug: "lender", providers: [lends] },
-      { ...demo(), slug: "broken", providers: [broken] },
-      { ...demo(), slug: "reader", uses: ["lender", "broken"], providers: [reader] },
-    ];
-    const nest = await app(extensions);
-    await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
-    // `lender` is read; `other` was never declared: undefined; `broken` failed to build: it throws.
-    expect(reads).toEqual([
-      { seen: { name: "the store" } },
-      undefined,
-      "The service of broken is not available",
-    ]);
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => quiet.mockRestore());
+    const reader = { ...demo(), slug: "reader", uses: ["broken"] };
+    await expect(app([{ ...demo(), slug: "broken", providers: [broken] }, reader])).rejects.toThrow(
+      /does not start.*broken/,
+    );
+    // A broken service that nobody declares does not stop the others: it is only logged.
+    await expect(app([{ ...demo(), slug: "broken", providers: [broken] }])).resolves.toBeDefined();
+    expect(quiet).toHaveBeenCalledWith(
+      expect.stringContaining("service of broken could not be built"),
+    );
+  });
+
+  it("refuses to use an extension when the list of the installed ones is missing", async () => {
+    const { contextOf } = await import("./runtime");
+    const context = contextOf({ ...demo(), slug: "reader", uses: ["lender"] }, {});
+    expect(() => context.use("lender")).toThrow(/list of the extensions installed is missing/);
   });
 
   it("refuses to read an extension that is installed but not declared, never reads it as absent", async () => {
