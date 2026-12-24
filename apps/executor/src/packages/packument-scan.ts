@@ -43,7 +43,17 @@ interface Capture {
   kind: "string" | "container" | "literal";
   /** The depth of the container that holds the value. */
   level: number;
+  /** The characters held so far: past `MAX_VALUE_CHARS` they are dropped, and the value with them. */
+  held: number;
+  tooLarge: boolean;
 }
+
+/**
+ * The most a kept value may hold. A readme is a few tens of KB, the dates of a package some hundreds
+ * of KB; a value past this is left out (the page then lacks it) rather than held, since it is held
+ * as text, then joined, then parsed.
+ */
+const MAX_VALUE_CHARS = 4 * 1024 * 1024;
 
 const QUOTE = 34;
 const BACKSLASH = 92;
@@ -115,6 +125,8 @@ export class PackumentScanner {
                 ? "container"
                 : "literal",
           level: this.stack.length,
+          held: 0,
+          tooLarge: false,
         };
         this.awaiting = undefined;
       }
@@ -156,7 +168,18 @@ export class PackumentScanner {
           break;
       }
     }
-    if (this.capture) this.capture.parts.push(text.slice(this.capture.start));
+    if (this.capture) this.hold(this.capture, text.slice(this.capture.start));
+  }
+
+  private hold(capture: Capture, part: string) {
+    if (capture.tooLarge) return;
+    capture.held += part.length;
+    if (capture.held > MAX_VALUE_CHARS) {
+      capture.tooLarge = true;
+      capture.parts = [];
+      return;
+    }
+    capture.parts.push(part);
   }
 
   private keyEnded() {
@@ -179,7 +202,8 @@ export class PackumentScanner {
     const capture = this.capture;
     if (!capture) return;
     this.capture = undefined;
-    capture.parts.push(text.slice(capture.start, to));
+    this.hold(capture, text.slice(capture.start, to));
+    if (capture.tooLarge) return;
     let value: unknown;
     try {
       value = JSON.parse(capture.parts.join(""));
@@ -196,6 +220,11 @@ export class PackumentScanner {
       const tag = (value as Record<string, unknown> | null)?.[this.wanted];
       if (typeof tag === "string") this.target = tag;
     }
+  }
+
+  /** Whether the document was read to the end of its object, with no value left open. */
+  get complete(): boolean {
+    return this.finished && this.capture === undefined;
   }
 
   result(): ScannedPackument {

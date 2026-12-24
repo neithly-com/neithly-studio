@@ -97,6 +97,13 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     await expect(
       registry(() => new Response("<html>", { status: 200 })).client.manifest("necord"),
     ).rejects.toThrow(RegistryUnavailable);
+    // A body cut short is not a package either.
+    const whole = JSON.stringify(PACKUMENT);
+    await expect(
+      registry(
+        () => new Response(whole.slice(0, whole.length - 20), { status: 200 }),
+      ).client.manifest("necord"),
+    ).rejects.toThrow(RegistryUnavailable);
   });
 
   it("gives back only an https address as a link", async () => {

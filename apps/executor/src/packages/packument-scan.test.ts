@@ -48,6 +48,25 @@ describe("the scan of a package document (docs/test-plan: npm packages, invalid 
     });
   });
 
+  it("leaves out a kept value past its bound instead of holding it, and reads on", () => {
+    const big = JSON.stringify({
+      readme: "x".repeat(5 * 1024 * 1024),
+      description: "d",
+      versions: {},
+    });
+    const found = scan(big, "latest");
+    expect(found.fields.readme).toBeUndefined();
+    expect(found.fields.description).toBe("d");
+  });
+
+  it("says whether the document came to its end", () => {
+    const scanner = new PackumentScanner("1.0.0");
+    scanner.push(text.slice(0, text.length - 5));
+    expect(scanner.complete).toBe(false);
+    scanner.push(text.slice(text.length - 5));
+    expect(scanner.complete).toBe(true);
+  });
+
   it("resolves a tag through dist-tags, which come before the versions", () => {
     const found = scan(text, "next");
     expect(found.resolved).toBe("8.0.0-beta.1");

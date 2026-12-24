@@ -113,7 +113,6 @@ function PaneLife({
   return children;
 }
 
-/** The narrowest the explorer gets: its own width at the least, 14 rem. */
 /**
  * The page of a package comes after the editor: its code (the readme drawn as npm draws it, the
  * version list) is 154 KB compressed, which the editor does not need until a package is opened. It
@@ -124,6 +123,7 @@ const PackagePage = lazy(() =>
   loadPackagePage().then((module) => ({ default: module.PackagePage })),
 );
 
+/** The narrowest the explorer gets: its own width at the least, 14 rem. */
 const EXPLORER_MIN = 224;
 
 type Side = "files" | "search" | "packages";

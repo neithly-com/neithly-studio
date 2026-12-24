@@ -220,11 +220,11 @@ export class Registry {
         throw new RegistryUnavailable("The npm registry could not be read");
       }
     }
-    const found = scanner.result();
-    if (Object.keys(found.fields).length === 0 && found.versionNames.length === 0) {
-      // Even `{}` is not a package: what a registry serves for one has versions or fields.
+    // A body cut short, or text that is not a document, is not a package: as `JSON.parse` said.
+    if (!scanner.complete) {
       throw new RegistryUnavailable("The npm registry answered something that is not JSON");
     }
+    const found = scanner.result();
     return found;
   }
 
