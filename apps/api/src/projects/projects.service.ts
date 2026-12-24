@@ -47,7 +47,7 @@ import {
   sealedKey,
   urlsOf,
 } from "#src/projects/environments/environment-key";
-import { lockProject } from "#src/projects/project-rows";
+import { environmentOf, lockProject } from "#src/projects/project-rows";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { refuse } from "#src/refusals";
 
@@ -773,15 +773,7 @@ export class ProjectsService {
     },
     why = "This environment is protected: its data is read only here, and changes in Local and in the environments that are not protected",
   ) {
-    const [environment] = await this.db
-      .select({ protected: environmentsTable.protected })
-      .from(environmentsTable)
-      .where(
-        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const environment = await environmentOf(this.db, projectId, environmentId);
     if (environment.protected) {
       throw refuse.forbidden("environment_protected", why);
     }
@@ -794,19 +786,7 @@ export class ProjectsService {
     projectId: string;
     environmentId: string;
   }): Promise<Deployed[]> {
-    const [environment] = await this.db
-      .select({
-        id: environmentsTable.id,
-        deployedByTool: environmentsTable.deployedByTool,
-        readByBrowser: environmentsTable.readByBrowser,
-      })
-      .from(environmentsTable)
-      .where(
-        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const environment = await environmentOf(this.db, projectId, environmentId);
     if (environment.readByBrowser) {
       throw refuse.conflict(
         "read_by_browser",

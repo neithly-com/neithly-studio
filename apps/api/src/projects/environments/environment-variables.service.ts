@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type Db, environmentsTable } from "@repo/db";
+import { type Db } from "@repo/db";
 import {
   asksApiKey,
   checkVariables,
@@ -8,14 +8,13 @@ import {
   type EnvironmentParams,
 } from "@repo/environment-reader";
 import { type EnvironmentVariables, servesAdmin } from "@repo/schemas";
-import { and, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { AdminClient, httpErrorOf } from "#src/projects/environments/admin-client";
+import { environmentOf } from "#src/projects/project-rows";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
-import { refuse } from "#src/refusals";
 
 /**
  * Which variables each API of an environment lacks of what its code expects (ADR 0043). The code
@@ -32,21 +31,7 @@ export class EnvironmentVariablesService {
   ) {}
 
   async read(params: EnvironmentParams): Promise<EnvironmentVariables> {
-    const [environment] = await this.db
-      .select({
-        branch: environmentsTable.branch,
-        deployedByTool: environmentsTable.deployedByTool,
-      })
-      .from(environmentsTable)
-      .where(
-        and(
-          eq(environmentsTable.id, params.environmentId),
-          eq(environmentsTable.projectId, params.projectId),
-        ),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const environment = await environmentOf(this.db, params.projectId, params.environmentId);
     // Dev follows `dev` until it is given another branch (ADR 0020).
     const branch = environment.branch ?? (environment.deployedByTool ? DEV_BRANCH : null);
     const deployed = (await this.projects.deployed(params)).filter((item) => servesAdmin(item));
