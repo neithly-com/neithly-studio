@@ -82,12 +82,24 @@ again in a pull request, and are written by the screens "into the changes" of th
 database keeps only what is particular to an environment: **who has which role** (and, for the other
 extensions, which profiles, the groups and their members).
 
-**Who changes what.** Only the Admins and the Devs of the tool on the project change the rights: they
-are files on a branch, so a Reader cannot (the API refuses the write, not only the screen). Giving a
-role to a person in an environment stays what it was (ADR 0069, revision 26): an Admin of the tool,
-signed in, with a confirmation in Production (`@AdminOnly()`). **No user of the application, not even
-its Admin, gives a role or changes a right**: there is no block and no function that does.
-"Admin passes every rule" is only about access to data; it gives no power over the rights.
+**Who changes what.** Only the Admins and the Devs of the tool on the project change what a role or a
+profile allows: those are files on a branch, so a Reader cannot (the API refuses the write, not only the
+screen). "Admin passes every rule" is only about access to data; it gives no power over the rights.
+**A user of the application can give or take away a role or a profile, never change what it allows**,
+by the rules below. From the tool, giving a role in an environment stays what it was (ADR 0069,
+revision 26): an Admin of the tool, with a confirmation in Production (`@AdminOnly()`).
+
+**Who may give a role: the tree of the roles.** Each role has a `parent` (the id of the role above
+it; Admin has none and is the root; a role with none is under Admin). A person gives and takes away the
+roles placed strictly below their own, never their own, one above it, or one on another branch.
+Giving replaces, so the caller must also be allowed to take away the role the person has (the default
+role, which a person has with none, needs no right). Admin is given by an Admin alone. No one changes
+their own role. The last Admin is never taken away. Without a signed-in person, a role is never given.
+Nothing is inherited: the tree says who gives what, not what a role allows. Cycles are refused when
+the file is read. Deleting a role that has others below it moves them under its parent.
+Profiles use the same tree in their own file; a profile can be made available only to some roles
+(`availableFor`): a person whose role is not in the list keeps the profile, inactive, with no right,
+and the screens say so.
 
 `data/permissions.json` (core), validated by the core before it is written and when it is read.
 Every role has a **stable id**, made once and never changed, and a name that can be renamed:
@@ -149,12 +161,12 @@ action, bypass }) => all | none | own(column, userId) | group(column, groups)`. 
 A block is a `*.node.ts` of the flowchart editor; a function is exported by the package of the
 extension and called in code. Each block reads as the plain call it makes.
 
-| Extension          | Blocks                                                                                                                                                                        | Functions                                                                                                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Permissions (core) | "Check a right" (`user`, `table`, `action`, optional `id`; gives `allowed`); "Role of a person" (`userId`; gives `role`); "List the people of a role" (`role`; ids and names) | `hasRole(user, "Manager"): boolean`; `allowed(user, table, action, { id? }): Promise<boolean>`; `scoped(table, user, action = "read"): SQL`                        |
-| Scope              | "Group of a person" (`userId`; gives the group ids); "People of my group" (gives ids)                                                                                         | `scoped` gets narrower (all / group / own); `scopeOf(user, table, action): "all" \| "group" \| "own"`; `inScope(table, user, action, id)`                          |
-| Profiles           | "Has a profile" (`user`, `profile`; gives a boolean); "Give a profile"; "Take a profile away"; "List the people of a profile"                                                 | `hasProfile(user, "Seller"): boolean`; `profilesOf(user): string[]`                                                                                                |
-| Named permissions  | "Check a permission" (`user`, `permission`, optional `id`; gives `allowed`, or stops the run with a 403 when `required` is on)                                                | `can("orders.cancel", user, { id? }): Promise<boolean>`; `assertCan(...)` throws a 403; `scopeFor(permission, user): SQL`; `@Requires("orders.cancel")` on a route |
+| Extension          | Blocks                                                                                                                                                                                       | Functions                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Permissions (core) | "Check a right" (`user`, `table`, `action`, optional `id`; gives `allowed`); "Role of a person" (`userId`; gives `role`); "List the people of a role" (`role`; ids and names); "Give a role" | `hasRole(user, "Manager"): boolean`; `allowed(user, table, action, { id? }): Promise<boolean>`; `scoped(table, user, action = "read"): SQL`                        |
+| Scope              | "Group of a person" (`userId`; gives the group ids); "People of my group" (gives ids)                                                                                                        | `scoped` gets narrower (all / group / own); `scopeOf(user, table, action): "all" \| "group" \| "own"`; `inScope(table, user, action, id)`                          |
+| Profiles           | "Has a profile" (`user`, `profile`; gives a boolean); "Give a profile"; "Take a profile away"; "List the people of a profile"                                                                | `hasProfile(user, "Seller"): boolean`; `profilesOf(user): string[]`                                                                                                |
+| Named permissions  | "Check a permission" (`user`, `permission`, optional `id`; gives `allowed`, or stops the run with a 403 when `required` is on)                                                               | `can("orders.cancel", user, { id? }): Promise<boolean>`; `assertCan(...)` throws a 403; `scopeFor(permission, user): SQL`; `@Requires("orders.cancel")` on a route |
 
 Example, in code and as the same block:
 
@@ -163,9 +175,10 @@ if (!(await can("orders.cancel", currentUser, { id: orderId }))) throw new Forbi
 const mine = await db.select().from(ordersTable).where(scoped(ordersTable, currentUser));
 ```
 
-There is **no block or function that gives a role** (decision of the owner, 24 December): roles
-are given by an Admin of the tool. The blocks of Profiles that give a profile are the business of that
-extension. The caller of a block always comes from the request, never from its input (0069).
+The block "Give a role" (`userId`, `role` or empty to take the role away; gives the role before and
+after) follows the tree above, and refuses with a sentence; it runs only in a request, with its caller.
+Blocks that give a profile are the business of the Profiles extension and follow its own tree. The
+caller of a block always comes from the request, never from its input (0069).
 
 A block that only reads (check, list, role of) is allowed in any workflow; a workflow that has no
 caller (event, schedule) is treated as having no rights, so a check there answers "no" and closes.
