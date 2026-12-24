@@ -147,6 +147,10 @@ and its Valkey user after the job in progress.
 - In the image of the tool (ADR 0021), the executor runs as root: it creates one system user per project (`p_` and 24 hexadecimal
   digits of its id), which owns its folder, closed to the others, and runs the commands of the project as that user (`ISOLATE`,
   `auto` by default: as root on Linux only).
+- With the users, the projects link their packages from one store they cannot write (`SHARED_PACKAGES`, ADR 0095): a system user of
+  its own fills it from the lockfile of a project, in a scratch folder, with no script and no pnpmfile; the project's user then installs
+  offline from a view of its own (a private copy of the index and links to the packages, in `.store-view`). A project the store cannot
+  serve (a package with a script to run, a dependency from a file) keeps its own store (`.pnpm-store`).
 - The users live in the container, the folders in the volume. In a new container (an update), the executor makes the user of each
   project again as it starts, with the numbers of the owner of its folder: otherwise a project could take those of another and read
   its files.
