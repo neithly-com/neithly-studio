@@ -11,17 +11,162 @@ const SLOT = /^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+@[1-9][0-9]
 export const UI_VERSION = 1;
 
 /**
- * Words the screen shows, never markup: one text, or one per language (`{ "en": "…", "fr": "…" }`),
- * of which the console takes its own language, then English.
+ * Words the screen shows, never markup. Three ways to write them (ADR 0090):
+ * - a key into the language files of the extension, `{ "key": "rights.title" }`: the way to write
+ *   them, since adding a language is then one more file in `locales/`;
+ * - a plain string, in one language (English by preference), for a text written on the spot;
+ * - `{ "en": "…", "fr": "…" }`, still read where it exists.
+ * The console takes its own language, then English, and never shows a raw key.
  */
 const words = z.string().min(1).max(200);
-const text = z.union([words, z.record(z.string().regex(/^[a-z]{2}$/), words)]);
-export type Words = string | Record<string, string>;
+const KEY = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*$/;
+const text = z.union([
+  words,
+  z.strictObject({ key: z.string().max(100).regex(KEY) }),
+  z.record(z.string().regex(/^[a-z]{2}$/), words),
+]);
+export type Words = string | { key: string } | Record<string, string>;
 
-/** The text in the language of the console, else English, else the first one given. */
-export function sayIn(language: string, said: Words): string {
+/** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
+export type Messages = Record<string, Record<string, string>>;
+
+function keyOf(said: Words): string | undefined {
+  if (typeof said === "string") return undefined;
+  const key = (said as { key?: unknown }).key;
+  return typeof key === "string" ? key : undefined;
+}
+
+/**
+ * The text in the language of the console, else English. A key with no text in either gives an
+ * empty text, never the key; `textProblems` tells the author before.
+ */
+export function sayIn(language: string, said: Words, messages: Messages = {}): string {
   if (typeof said === "string") return said;
-  return said[language] ?? said.en ?? Object.values(said)[0] ?? "";
+  const key = keyOf(said);
+  if (key !== undefined) return messages[language]?.[key] ?? messages.en?.[key] ?? "";
+  const byLanguage = said as Record<string, string>;
+  return byLanguage[language] ?? byLanguage.en ?? Object.values(byLanguage)[0] ?? "";
+}
+
+/**
+ * What `neithly-studio extension check` says of the screens and language files of an extension,
+ * one line each, naming the file and what to write. Errors only: a key missing from a language
+ * other than English falls back to English, and is a warning of `screenWarnings`.
+ */
+export function screenProblems(files: Record<string, string>): string[] {
+  const screens = readScreens(files);
+  const locales = readLocales(files);
+  const hasKeys = screens.screens.length > 0;
+  const lines = [...screens.problems, ...locales.problems].map(
+    (problem) => `${problem.file}: ${problem.message}`,
+  );
+  if (hasKeys)
+    lines.push(
+      ...textProblems(screens.screens, locales.messages).errors.map(
+        (message) => `locales/en.json: ${message}; add it to locales/en.json`,
+      ),
+    );
+  return lines;
+}
+
+/** Keys of another language that fall back to English: worth fixing, never blocking. */
+export function screenWarnings(files: Record<string, string>): string[] {
+  const screens = readScreens(files);
+  const locales = readLocales(files);
+  return textProblems(screens.screens, locales.messages).warnings;
+}
+
+/** The JSON Schema of a `*.screen.json`, for the completion and the red lines of an editor. */
+export function screenJsonSchema(): unknown {
+  return z.toJSONSchema(screen, { unrepresentable: "any" });
+}
+
+const LOCALE_FILE = /^locales\/([a-z]{2})\.json$/;
+
+/** Reads `locales/<language>.json`: flat or nested, only plain text; a bad file is a problem. */
+export function readLocales(files: Record<string, string>): {
+  messages: Messages;
+  problems: ScreenProblem[];
+} {
+  const messages: Messages = {};
+  const problems: ScreenProblem[] = [];
+  for (const [file, source] of Object.entries(files)) {
+    const language = LOCALE_FILE.exec(file)?.[1];
+    if (!language) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(source);
+    } catch {
+      problems.push({ file, message: "Not valid JSON" });
+      continue;
+    }
+    const flat: Record<string, string> = {};
+    const bad = flatten(parsed, "", flat, 0);
+    if (bad) problems.push({ file, message: bad });
+    else messages[language] = flat;
+  }
+  return { messages, problems };
+}
+
+function flatten(
+  value: unknown,
+  prefix: string,
+  out: Record<string, string>,
+  depth: number,
+): string | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || depth > 4)
+    return "A language file is an object of texts, at most four levels deep";
+  for (const [name, item] of Object.entries(value)) {
+    const key = prefix ? `${prefix}.${name}` : name;
+    if (typeof item === "string") {
+      if (item.length === 0 || item.length > 200)
+        return `The text of "${key}" must hold 1 to 200 characters`;
+      out[key] = item;
+    } else {
+      const bad = flatten(item, key, out, depth + 1);
+      if (bad) return bad;
+    }
+  }
+  return undefined;
+}
+
+function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
+  const take = (said: Words) => {
+    const key = keyOf(said);
+    if (key !== undefined) found.add(key);
+  };
+  take(title);
+  for (const component of components) {
+    if (component.type === "text" || component.type === "heading") take(component.text);
+    if (component.type === "field") {
+      take(component.label);
+      for (const option of component.options ?? []) take(option.label);
+    }
+    if (component.type === "stack") keysOf(component.children, title, found);
+  }
+  return found;
+}
+
+/**
+ * What `check` reports about the keys a screen uses: absent from English is an error (the console
+ * falls back to English), absent from another language only a warning.
+ */
+export function textProblems(
+  screens: readonly Screen[],
+  messages: Messages,
+): { errors: string[]; warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const used = new Set<string>();
+  for (const one of screens)
+    for (const key of keysOf(one.body as Component[], one.title)) used.add(key);
+  for (const key of [...used].sort()) {
+    if (messages.en?.[key] === undefined) errors.push(`The key "${key}" has no text in en`);
+    for (const language of Object.keys(messages).sort())
+      if (language !== "en" && messages[language]?.[key] === undefined)
+        warnings.push(`The key "${key}" has no text in ${language}`);
+  }
+  return { errors, warnings };
 }
 
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */

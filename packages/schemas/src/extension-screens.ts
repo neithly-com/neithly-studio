@@ -26,6 +26,13 @@ export const extensionScreensSchema = z.object({
     }),
   ),
   problems: z.array(z.object({ file: z.string(), message: z.string() })),
+  /** The texts of each extension by language and key, from its `locales/<language>.json`. */
+  locales: z.array(
+    z.object({
+      extension: z.string(),
+      messages: z.record(z.string(), z.record(z.string(), z.string())),
+    }),
+  ),
   /** The registry is past its date: "not rechecked". */
   stale: z.boolean(),
 });

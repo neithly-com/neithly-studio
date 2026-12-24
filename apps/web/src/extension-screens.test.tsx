@@ -28,13 +28,13 @@ const screens = {
       screen: {
         ui: 1,
         id: "settings",
-        title: { en: "Hello settings", fr: "Réglages de Hello" },
+        title: { key: "settings.title" },
         at: "ui.project-page@1",
         rank: 50,
         body: [
           {
             type: "text",
-            text: { en: "Applies to every table.", fr: "S'applique à toutes les tables." },
+            text: { key: "settings.applies" },
           },
           {
             type: "field",
@@ -69,6 +69,19 @@ const screens = {
   ],
   hidden: [],
   problems: [],
+  // One file per language, keys in the screens: "hello-teams" still writes `{ en, fr }`.
+  locales: [
+    {
+      extension: "hello",
+      messages: {
+        en: { "settings.title": "Hello settings", "settings.applies": "Applies to every table." },
+        fr: {
+          "settings.title": "Réglages de Hello",
+          "settings.applies": "S'applique à toutes les tables.",
+        },
+      },
+    },
+  ],
   stale: false,
 };
 

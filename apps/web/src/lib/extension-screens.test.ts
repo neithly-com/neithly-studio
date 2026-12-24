@@ -11,6 +11,7 @@ const read = (...screens: ReturnType<typeof screen>[]) => ({
   screens,
   hidden: [],
   problems: [],
+  locales: [],
   stale: false,
 });
 

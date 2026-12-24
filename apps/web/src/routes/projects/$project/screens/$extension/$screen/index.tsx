@@ -29,7 +29,7 @@ function ExtensionScreenPage() {
   const found = screens.find(
     (each) => each.extension === params.extension && each.screen.id === params.screen,
   );
-  const title = found ? sayIn(i18n.language, found.screen.title) : params.screen;
+  const title = found ? sayIn(i18n.language, found.screen.title, found.messages) : params.screen;
   return (
     <>
       <PageTitle parts={[title, project?.name]} />
@@ -41,7 +41,13 @@ function ExtensionScreenPage() {
           <PageHeading>{title}</PageHeading>
           <ScreenBody
             body={found.screen.body}
-            where={{ projectId: project.id, branch, extension: found.extension, screens }}
+            where={{
+              projectId: project.id,
+              branch,
+              extension: found.extension,
+              messages: found.messages,
+              screens,
+            }}
           />
         </PageBody>
       ) : read.data ? (

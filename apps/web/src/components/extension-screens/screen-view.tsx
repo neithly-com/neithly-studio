@@ -1,4 +1,4 @@
-import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
+import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,8 @@ interface Where {
   projectId: string;
   branch: string;
   extension: string;
+  /** The texts of the extension whose screen is drawn. */
+  messages: Messages;
   screens: readonly ScreenOf[];
 }
 
@@ -57,7 +59,7 @@ function Part({
   depth: number;
 }) {
   const { t, i18n } = useTranslation("screens");
-  const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words);
+  const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, where.messages);
   switch (component.type) {
     case "text":
       return <p className="text-sm text-muted-foreground">{say(component.text)}</p>;
@@ -88,17 +90,23 @@ function Part({
             <section
               key={`${contribution.extension}/${contribution.screen.id}`}
               className="flex flex-col gap-3"
-              aria-label={say(contribution.screen.title)}
+              aria-label={sayIn(i18n.language, contribution.screen.title, contribution.messages)}
             >
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold">{say(contribution.screen.title)}</h3>
+                <h3 className="text-sm font-semibold">
+                  {sayIn(i18n.language, contribution.screen.title, contribution.messages)}
+                </h3>
                 <span className="rounded-md border px-1.5 text-xs text-muted-foreground">
                   {t("providedBy", { extension: contribution.extension })}
                 </span>
               </div>
               <ScreenBody
                 body={contribution.screen.body}
-                where={{ ...where, extension: contribution.extension }}
+                where={{
+                  ...where,
+                  extension: contribution.extension,
+                  messages: contribution.messages,
+                }}
                 depth={depth + 1}
               />
             </section>
@@ -124,7 +132,7 @@ function DocumentField({ component, where }: { component: FieldComponent; where:
   // A reader sees the value, and cannot change it (ADR 0066).
   const canWrite = useCanWrite();
   const [failed, setFailed] = useState(false);
-  const label = sayIn(i18n.language, component.label);
+  const label = sayIn(i18n.language, component.label, where.messages);
   const path = DOCUMENT_FILE.test(component.document)
     ? dataPath(where.extension, component.document)
     : undefined;
@@ -194,7 +202,7 @@ function DocumentField({ component, where }: { component: FieldComponent; where:
         >
           {(component.options ?? []).map((option) => (
             <option key={option.value} value={option.value}>
-              {sayIn(i18n.language, option.label)}
+              {sayIn(i18n.language, option.label, where.messages)}
             </option>
           ))}
         </Select>

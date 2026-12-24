@@ -23,6 +23,16 @@ of the person. Extension code runs only in the generated application, never in t
   from the head of the branch plus its uncommitted changes, validates them with zod, and draws them
   with a closed, versioned vocabulary of components (`ui@1`). No extension code runs in the console.
   `engines.ui` and `permissions.screens` are added to the manifest.
+- **Texts by key, one file per language.** A text of a screen is a key into the language files of
+  the extension, `{ "key": "rights.title" }`, read in `locales/<language>.json` (flat or nested,
+  plain text only, 200 characters at most). Adding a language is one more file. A plain string is
+  also a text, written on the spot in one language (English by preference), and the older
+  `{ "en": …, "fr": … }` is still read, so no extension breaks. The console takes the language of the
+  person, else English, and never shows a raw key: a key with no text shows nothing. `check` makes a
+  key missing from `locales/en.json` an error and one missing from another language a warning. The
+  language files are hashed in the signed registry with the screens, so a text edited by hand
+  hides the extension like an edited screen. The same rule is for the other texts of an extension
+  (manifest, settings, blocks, slots) as each of them is read; only screens are built now.
 - **Slots.** The tool offers versioned slots (`ui.project-page@1`, `ui.element-tab@1`,
   `ui.block-panel@1`, `ui.settings@1`) and an extension can open its own in a screen
   (`tabs.tab@1`, `matrix.column@1`, `settings.section@1`, …). A contribution says `at:

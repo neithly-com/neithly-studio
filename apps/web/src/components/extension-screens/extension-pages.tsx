@@ -26,12 +26,12 @@ export function ExtensionPages({ project, rail }: { project: Project; rail: bool
         </div>
       )}
       <div className={cn("flex flex-col gap-0.5", rail && "items-center pt-2")}>
-        {pages.map(({ extension, screen }) => (
+        {pages.map(({ extension, screen, messages }) => (
           <PlaceLink
             key={`${extension}/${screen.id}`}
             link={extensionScreenLink(project.slug, extension, screen.id, branch)}
             icon={<Puzzle aria-hidden />}
-            label={sayIn(i18n.language, screen.title)}
+            label={sayIn(i18n.language, screen.title, messages)}
             rail={rail}
           />
         ))}

@@ -94,6 +94,43 @@ describe("screensOfBranch", () => {
     expect(result.hidden).toEqual([]);
   });
 
+  it("reads the language files with the screens, and signs them with the screens", async () => {
+    const keyed = JSON.stringify({ ...JSON.parse(SCREEN), title: { key: "title" } });
+    const en = JSON.stringify({ title: "Hello" });
+    const all = {
+      ...files(keyed),
+      "packages/hello/locales/en.json": en,
+    };
+    const signed = { "main.screen.json": keyed, "locales/en.json": en };
+    const run = async (read: Record<string, string>) =>
+      screensOfBranch({
+        paths: Object.keys(read),
+        read: reading(read),
+        verdict: await verdictFor(signed),
+        mode: "official",
+      });
+    const result = await run(all);
+    expect(result.locales).toEqual([{ extension: "hello", messages: { en: { title: "Hello" } } }]);
+    expect(result.problems).toEqual([]);
+    // A text edited by hand is not what was signed: the extension is hidden, like an edited screen.
+    const edited = await run({ ...all, "packages/hello/locales/en.json": '{"title":"Hacked"}' });
+    expect(edited.hidden).toEqual([{ extension: "hello", reason: "modified" }]);
+  });
+
+  it("reports a key with no English text", async () => {
+    const keyed = JSON.stringify({ ...JSON.parse(SCREEN), title: { key: "title" } });
+    const all = files(keyed);
+    const result = await screensOfBranch({
+      paths: Object.keys(all),
+      read: reading(all),
+      verdict: null,
+      mode: "all",
+    });
+    expect(result.problems).toEqual([
+      { file: "packages/hello/locales/en.json", message: 'The key "title" has no text in en' },
+    ]);
+  });
+
   it("hides an official screen edited after it was signed, and says why", async () => {
     const all = files(SCREEN.replace("Hello", "Hacked"));
     const result = await screensOfBranch({

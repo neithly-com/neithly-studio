@@ -2,6 +2,7 @@ import {
   type ExtensionScreen,
   type ExtensionScreenComponent,
   extensionScreenSchema,
+  type Messages,
 } from "@repo/schemas";
 
 import type { ExtensionScreens } from "#src/api/generated/api.schemas";
@@ -14,6 +15,8 @@ import type { ExtensionScreens } from "#src/api/generated/api.schemas";
 export interface ScreenOf {
   extension: string;
   screen: ExtensionScreen;
+  /** The texts of its extension by language, for the keys its screens use. */
+  messages: Messages;
 }
 
 /** The screens that are valid, in the order of their slot: lower rank first, then the extension. */
@@ -21,7 +24,8 @@ export function validScreens(read: ExtensionScreens): ScreenOf[] {
   return read.screens
     .flatMap(({ extension, screen }) => {
       const parsed = extensionScreenSchema.safeParse(screen);
-      return parsed.success ? [{ extension, screen: parsed.data }] : [];
+      const messages = read.locales.find((each) => each.extension === extension)?.messages ?? {};
+      return parsed.success ? [{ extension, screen: parsed.data, messages }] : [];
     })
     .toSorted(
       (a, b) =>

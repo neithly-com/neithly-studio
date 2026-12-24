@@ -87,6 +87,7 @@ export class ExtensionScreensService {
       screens: found.screens.map(({ extension, screen }) => ({ extension, screen })),
       hidden: found.hidden,
       problems: found.problems,
+      locales: found.locales,
       stale: found.stale,
     };
   }

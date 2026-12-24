@@ -1,5 +1,12 @@
 import { LOCK_FILE, emptyLock, readLock } from "./lock";
-import { type Screen, type ScreenProblem, readScreens } from "./screens";
+import {
+  type Messages,
+  type Screen,
+  type ScreenProblem,
+  readLocales,
+  readScreens,
+  textProblems,
+} from "./screens";
 import { type RegistryVerdict, isOfficial } from "./signature";
 
 /**
@@ -23,11 +30,14 @@ export interface BranchScreens {
   screens: BranchScreen[];
   hidden: HiddenExtension[];
   problems: ScreenProblem[];
+  /** The texts of each extension by language, from its `locales/<language>.json`. */
+  locales: { extension: string; messages: Messages }[];
   /** The registry is past its date: shown as "not rechecked", granting nothing new. */
   stale: boolean;
 }
 
-const SCREEN_FILE = /^packages\/([^/]+)\/(.+\.screen\.json)$/;
+// Language files are read with the screens and hashed with them: a text is as signed as a screen.
+const SCREEN_FILE = /^packages\/([^/]+)\/(.+\.screen\.json|locales\/[a-z]{2}\.json)$/;
 
 export async function screensOfBranch(input: {
   /** Every path of the branch with its changes: added files in, deleted files out. */
@@ -53,6 +63,7 @@ export async function screensOfBranch(input: {
     screens: [],
     hidden: [],
     problems: [],
+    locales: [],
     stale: input.verdict?.stale ?? false,
   };
   for (const [extension, files] of [...byExtension].sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -74,7 +85,17 @@ export async function screensOfBranch(input: {
       }
     }
     const read = readScreens(texts);
+    const locales = readLocales(texts);
     result.screens.push(...read.screens.map((screen) => ({ extension, screen })));
+    result.locales.push({ extension, messages: locales.messages });
+    // Only an English text missing is a problem the console shows: another language falls back.
+    read.problems.push(
+      ...locales.problems,
+      ...textProblems(read.screens, locales.messages).errors.map((message) => ({
+        file: "locales/en.json",
+        message,
+      })),
+    );
     result.problems.push(
       ...read.problems.map((problem) => ({
         ...problem,

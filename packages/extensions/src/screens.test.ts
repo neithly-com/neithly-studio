@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { documentProblem, isSafeDocumentPath, readScreens, sayIn } from "./screens";
+import {
+  documentProblem,
+  isSafeDocumentPath,
+  readLocales,
+  readScreens,
+  sayIn,
+  screenJsonSchema,
+  screenProblems,
+  textProblems,
+} from "./screens";
 
 const valid = {
   ui: 1,
@@ -84,5 +93,79 @@ describe("documentProblem", () => {
   });
   it("refuses what is not JSON", () => {
     expect(documentProblem(undefined)).toBe("Not JSON");
+  });
+});
+
+describe("texts by key", () => {
+  const keyed = {
+    ...valid,
+    title: { key: "title" },
+    body: [{ type: "heading", text: { key: "rights.heading" } }],
+  };
+  const messages = {
+    en: { title: "Permissions", "rights.heading": "Rights" },
+    fr: { title: "Permissions" },
+  };
+
+  it("reads a key, a plain text and the old { en, fr } form in the same screen", () => {
+    const old = { ...valid, body: [{ type: "text", text: { en: "A", fr: "B" } }, ...keyed.body] };
+    const { screens, problems } = readScreens({ "p.screen.json": JSON.stringify(old) });
+    expect(problems).toEqual([]);
+    expect(screens).toHaveLength(1);
+  });
+
+  it("does not take an object with other fields for a key", () => {
+    const { problems } = readScreens({
+      "p.screen.json": JSON.stringify({ ...valid, title: { key: "a", extra: "b" } }),
+    });
+    expect(problems).toHaveLength(1);
+  });
+
+  it("says a key in the language of the console, else in English, never as a raw key", () => {
+    expect(sayIn("fr", { key: "title" }, messages)).toBe("Permissions");
+    expect(sayIn("fr", { key: "rights.heading" }, messages)).toBe("Rights");
+    expect(sayIn("de", { key: "title" }, messages)).toBe("Permissions");
+    expect(sayIn("en", { key: "missing" }, messages)).toBe("");
+  });
+
+  it("reads language files flat or nested, as plain text only", () => {
+    const { messages: read, problems } = readLocales({
+      "locales/en.json": JSON.stringify({ title: "T", rights: { heading: "H" } }),
+      "locales/fr.json": JSON.stringify({ title: 3 }),
+      "locales/xx-yy.json": "{",
+    });
+    expect(read.en).toEqual({ title: "T", "rights.heading": "H" });
+    expect(read.fr).toBeUndefined();
+    expect(problems).toHaveLength(1);
+  });
+
+  it("makes a key missing from English an error, and from another language a warning", () => {
+    const { screens } = readScreens({ "p.screen.json": JSON.stringify(keyed) });
+    expect(textProblems(screens, messages)).toEqual({
+      errors: [],
+      warnings: ['The key "rights.heading" has no text in fr'],
+    });
+    expect(textProblems(screens, { fr: messages.fr }).errors).toEqual([
+      'The key "rights.heading" has no text in en',
+      'The key "title" has no text in en',
+    ]);
+  });
+});
+
+describe("what an author sees", () => {
+  it("names the file and what to write when a key has no English text", () => {
+    const files = {
+      "screens/p.screen.json": JSON.stringify({ ...valid, title: { key: "title" } }),
+      "locales/fr.json": JSON.stringify({ title: "Droits" }),
+    };
+    expect(screenProblems(files)).toEqual([
+      'locales/en.json: The key "title" has no text in en; add it to locales/en.json',
+    ]);
+  });
+
+  it("gives a JSON Schema an editor can read", () => {
+    const schema = JSON.stringify(screenJsonSchema());
+    expect(schema).toContain('"ui"');
+    expect(schema).toContain('"key"');
   });
 });
