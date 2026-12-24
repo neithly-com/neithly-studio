@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { lstat, readdir, readlink } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
@@ -12,9 +13,33 @@ import { dirname, join, relative, resolve, sep } from "node:path";
  * it still lists whose files are gone is fetched again by the next fill (tried).
  */
 
-/** The folders of a project where a `node_modules` is looked for, and no deeper than this. */
-const MAX_DEPTH = 6;
+/** The folders of a project where a `node_modules` is not looked for. */
 const SKIPPED = new Set([".git", ".store-view", ".pnpm-store", "node_modules"]);
+
+/**
+ * Only a missing path is "nothing here". Any other failure (too many open files, an I/O error, a
+ * refused read) stops the whole collection before it removes anything: a folder that could not be
+ * read is not a folder that holds no link, and its packages would be removed.
+ */
+const absent = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
+
+const names = (path: string) =>
+  readdir(path).catch((error: unknown) => {
+    if (absent(error)) return [] as string[];
+    throw error;
+  });
+
+const entries = (path: string) =>
+  readdir(path, { withFileTypes: true }).catch((error: unknown) => {
+    if (absent(error)) return [];
+    throw error;
+  });
+
+const status = (path: string): Promise<Stats | undefined> =>
+  lstat(path).catch((error: unknown) => {
+    if (absent(error)) return undefined;
+    throw error;
+  });
 
 /** What the collector asks of the executor: the store user's commands, never the project's. */
 export interface CollectorHost {
@@ -35,12 +60,12 @@ export function packageFolder(links: string, path: string) {
 async function reached(links: string, modules: string) {
   const found: string[] = [];
   const look = async (folder: string, depth: number) => {
-    for (const name of await readdir(folder).catch(() => [] as string[])) {
+    for (const name of await names(folder)) {
       const path = join(folder, name);
-      const info = await lstat(path).catch(() => undefined);
+      const info = await status(path);
       if (!info) continue;
       if (info.isSymbolicLink()) {
-        const target = resolve(dirname(path), await readlink(path).catch(() => ""));
+        const target = resolve(dirname(path), await readlink(path));
         const found1 = packageFolder(links, target);
         if (found1) found.push(found1);
       } else if (info.isDirectory() && depth < 2 && (name.startsWith("@") || name === ".pnpm")) {
@@ -53,14 +78,15 @@ async function reached(links: string, modules: string) {
 }
 
 /** The `node_modules` folders under a project's folder, without entering them. */
-async function modulesUnder(folder: string, depth = 0): Promise<string[]> {
-  if (depth > MAX_DEPTH) return [];
+async function modulesUnder(folder: string): Promise<string[]> {
   const found: string[] = [];
-  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+  // A directory entry is never a link: the walk stays inside the project's folder.
+  for (const entry of await entries(folder)) {
     if (!entry.isDirectory()) continue;
     if (entry.name === "node_modules") found.push(join(folder, entry.name));
-    else if (!SKIPPED.has(entry.name))
-      found.push(...(await modulesUnder(join(folder, entry.name), depth + 1)));
+    else if (!SKIPPED.has(entry.name)) {
+      found.push(...(await modulesUnder(join(folder, entry.name))));
+    }
   }
   return found;
 }
@@ -68,7 +94,7 @@ async function modulesUnder(folder: string, depth = 0): Promise<string[]> {
 /** Every `links/<scope>/<name>/<version>/<hash>` of the store. */
 async function allPackages(links: string) {
   const found: string[] = [];
-  const list = (path: string) => readdir(path).catch(() => [] as string[]);
+  const list = names;
   for (const scope of await list(links)) {
     for (const name of await list(join(links, scope))) {
       for (const version of await list(join(links, scope, name))) {
@@ -119,7 +145,7 @@ export async function collect(
   const gone: string[] = [];
   for (const folder of every) {
     if (live.has(folder)) continue;
-    const info = await lstat(folder).catch(() => undefined);
+    const info = await status(folder);
     if (info && now - info.mtimeMs >= graceMs) gone.push(folder);
   }
   for (let at = 0; at < gone.length; at += 200) {
@@ -133,7 +159,11 @@ export async function collect(
       [join(store, "files"), "-type", "f", "-links", "1", "-mmin", `+${minutes}`, "-delete"],
       store,
     );
-    await host.command("find", [links, "-mindepth", "1", "-type", "d", "-empty", "-delete"], store);
+    await host.command(
+      "find",
+      [links, "-mindepth", "1", "-maxdepth", "3", "-type", "d", "-empty", "-delete"],
+      store,
+    );
   }
   return { packages: gone.length, kept: every.length - gone.length };
 }

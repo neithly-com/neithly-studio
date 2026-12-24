@@ -89,4 +89,22 @@ describe("the packages of the shared store that no project reaches", () => {
     const done = await collect(store, [join(root, "nobody")], host, DAY);
     expect(done).toEqual({ packages: 2, kept: 0 });
   });
+
+  it("stops before removing anything when a read fails for another reason than absence", async () => {
+    store = join(root, "store-failing");
+    const orphan = await pack("@", "orphan", "h1");
+    // `home` is a file: readdir fails with ENOTDIR.
+    const home = join(root, "p-file");
+    await writeFile(home, "x");
+    await expect(collect(store, [home], host, DAY)).rejects.toThrow("ENOTDIR");
+    expect(await stat(orphan).then(() => true)).toBe(true);
+  });
+
+  it("finds a node_modules at any depth", async () => {
+    store = join(root, "store-deep");
+    const used = await pack("@", "used", "h1");
+    const home = join(root, "p-deep");
+    await link(join(home, "a", "b", "c", "d", "e", "f", "g", "node_modules"), "used", used);
+    expect(await collect(store, [home], host, DAY)).toEqual({ packages: 0, kept: 1 });
+  });
 });

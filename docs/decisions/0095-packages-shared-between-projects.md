@@ -77,11 +77,15 @@ ext4, in a container of the image's Node:
   the folders of `links/` hold the other names of the same files). This differs from the first plan,
   which read the lockfiles: the folder of a package is named by a hash that pnpm computes, not
   by anything a lockfile says. The index is left alone: a package it lists whose files are gone is
-  fetched again by the next fill (tried with pnpm 12.16). Installs run together; the cleaning waits
+  fetched again by the next fill (tried with pnpm 12.16). A read that fails for any reason but a
+  missing path stops the cleaning before it removes anything. A folder removed by mistake is
+  repaired by the next install: its fill makes the folder again and the link step puts the links
+  back (tried, also offline when the files are still there). Installs run together; the cleaning waits
   for them and holds the next ones back, so that it never removes what a fill has just reused.
 - **Existing projects** (done in #1690). A project with a `node_modules` made by its own store is
   switched by the next install through the store: pnpm replaces the folder with no question (tried).
-  After that install, the project's `.pnpm-store` is removed.
+  The project's `.pnpm-store` is removed by the daily cleaning, under the project's lock where no
+  install of the project runs, once its view exists.
 
 ## Open risks
 

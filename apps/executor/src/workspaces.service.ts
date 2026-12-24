@@ -15,7 +15,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -638,7 +638,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const store = this.sharedStore;
     if (!store) return;
     const homes: string[] = [];
-    for (const entry of await readdir(this.root).catch(() => [] as string[])) {
+    // A root that cannot be read stops the cleaning: no home read is not "no project".
+    for (const entry of await readdir(this.root)) {
       try {
         homes.push(this.home(entry));
       } catch {
@@ -646,8 +647,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       }
     }
     const done = await store.clean(homes, 24 * 60 * 60_000);
+    await this.dropOwnStores(homes);
     if (done && done.packages > 0) {
       this.logger.log(`${done.packages} packages of the shared store removed, ${done.kept} kept`);
+    }
+  }
+
+  /**
+   * Removes the own store (`.pnpm-store`) of the projects that have installed through the shared
+   * one: a cache of what the shared store holds, kept by the node_modules made before it (hard
+   * links). It goes under the project's lock, where no install of the project runs, and only when
+   * its view exists. Its branches still on the old node_modules keep working; a later install
+   * without the shared store would fetch again.
+   */
+  private async dropOwnStores(homes: string[]) {
+    for (const home of homes) {
+      const id = basename(home);
+      if (!(await stat(join(home, ".store-view")).catch(() => undefined))) continue;
+      if (!(await stat(join(home, ".pnpm-store")).catch(() => undefined))) continue;
+      await this.locks.run(`${id}#work`, () =>
+        this.removeInProject(id, [join(home, ".pnpm-store")]).catch((error: Error) =>
+          this.logger.warn(`The own store of ${id} was not removed: ${error.message}`),
+        ),
+      );
     }
   }
 
@@ -1198,12 +1220,6 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           live,
         );
         if (linked.exitCode !== 0) return undefined;
-        // What the project's own store held is a cache of what the shared one has now: a branch
-        // still on it keeps its node_modules (hard links), and only a later install without the
-        // shared store would fetch again.
-        await this.isolation
-          .remove([join(home, ".pnpm-store")], home, account)
-          .catch(() => undefined);
         return linked;
       });
     } catch (error) {
