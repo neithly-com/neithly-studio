@@ -13,6 +13,7 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "brokenPlan", extension: "Named permissions" },
     { code: "missingPackage", package: "drizzle-orm", extension: "Basic Auth" },
     { code: "noDatabase" },
+    { code: "spellingDropped", kept: "admin", dropped: "Admin" },
     { code: "noApplication" },
     { code: "notModule", id: "alice/go" },
     { code: "nameTaken", other: "Some other", id: "alice/go" },

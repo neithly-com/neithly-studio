@@ -12,6 +12,8 @@ const TEMPLATES = {
   missingPackage:
     "The catalog of pnpm-workspace.yaml has no {{package}}, which {{extension}} needs",
   noDatabase: "The project has no packages/db/src/schema.ts: add the database to it first",
+  spellingDropped:
+    "The roles of the project spell one name twice: {{kept}} is kept and {{dropped}} is not, so people who have {{dropped}} get no role",
   noApplication: "Choose at least one application",
   notModule: "{{id}} is not a module",
   nameTaken:

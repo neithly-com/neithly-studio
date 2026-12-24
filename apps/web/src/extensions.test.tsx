@@ -1599,6 +1599,7 @@ describe("adding a module to a project", () => {
     const messages: Message[] = [
       { code: "neededBy", needers: ["basic-auth"], needed: "sessions" },
       { code: "noDatabase" },
+      { code: "spellingDropped", kept: "admin", dropped: "Admin" },
       { code: "missingPackage", package: "drizzle-orm", extension: "Sessions" },
     ];
     const said = messages.map((message) => ({ text: messageText(message), message }));
@@ -1640,6 +1641,7 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Sessions/))
       .toBeVisible();
+    await expect.element(dialog.getByText(/« Admin » ne l'est pas/)).toBeVisible();
   });
 
   it("says that the extension is broken, its technical reason folded (#1730)", async () => {
