@@ -49,6 +49,7 @@ import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
+import { runExtensionChecks } from "#src/extension-checks";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -898,7 +899,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         checkout: () => this.checkout(projectId, job, work, drafts?.changes),
         install: (live) =>
           this.install(projectId, work, live, resolves ? ["--no-frozen-lockfile"] : []),
-        checks: (live) => this.check(projectId, work, live),
+        checks: (live) => this.check(projectId, work, live, job),
       }),
     );
     return job;
@@ -910,7 +911,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * project with no `format:check` script (one written by hand) has no format check: it is the
    * CI of the project that tells, so the tool never asks more than that CI does.
    */
-  private async check(projectId: string, work: string, live: Live) {
+  private async check(projectId: string, work: string, live: Live, job?: Job) {
     const format = await this.hasScript(work, "format:check");
     const formatted = format ? await this.pnpm(projectId, work, ["format:check"], {}, live) : null;
     const checked = await this.pnpm(
@@ -920,12 +921,25 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       {},
       live,
     );
-    if (!formatted) return checked;
-    // The format's exit code wins when both fail: the first thing the CI of the project says.
-    return {
-      exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
-      output: tail(`${formatted.output}\n${checked.output}`),
+    // The checks the extensions bring run last, in a process of their own as the account of the
+    // project: a problem of theirs fails the job as one of the project's own would (ADR 0092).
+    const home = this.home(projectId);
+    const brought = await runExtensionChecks(work, {
+      account: await this.isolation.account(projectId, home),
+      signal: this.abortSignal(projectId),
+      env: { HOME: home, CI: "true", ...(await this.toolEnv(work, live)) },
+    });
+    if (job && brought.problems.length > 0) job.problems = brought.problems;
+    const lines = brought.problems.map(
+      (problem) => `${problem.file}${problem.path ? ` (${problem.path})` : ""}: ${problem.message}`,
+    );
+    const extra = lines.length > 0 ? `\n${lines.join("\n")}${brought.truncated ? "\n…" : ""}` : "";
+    const ended = {
+      exitCode: formatted && formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
+      output: tail(`${formatted ? `${formatted.output}\n` : ""}${checked.output}${extra}`),
     };
+    // The format's exit code wins when both fail: the first thing the CI of the project says.
+    return ended.exitCode === 0 && lines.length > 0 ? { ...ended, exitCode: 1 } : ended;
   }
 
   /** Whether the root `package.json` of a folder has this script. */
