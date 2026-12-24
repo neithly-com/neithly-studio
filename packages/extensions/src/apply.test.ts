@@ -1189,6 +1189,53 @@ describe("the install of Permissions and of Scope", () => {
     expect(JSON.parse(marked ?? "{}").scoped).toBe(true);
   });
 
+  describe("removing Scope", () => {
+    const scopeInstalled = (rules: string) => {
+      const project = { ...PROJECT, [RULES]: SHIPPED };
+      const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+      return { ...applied(project, result.changes), [RULES]: rules };
+    };
+    const removeScope = (project: Record<string, string>) =>
+      planRemove({
+        slug: "neithly-com--scope",
+        deleteTables: true,
+        projectFile: (path) => project[path],
+        sdkFiles: SDK_FILES,
+      });
+
+    it("writes the mark when the rules lack it, so that the rights close", () => {
+      const removed = removeScope(scopeInstalled(SHIPPED));
+      expect(removed.problems).toEqual([]);
+      const written = removed.changes.find((change) => change.path === RULES)?.content;
+      expect(JSON.parse(written ?? "{}").scoped).toBe(true);
+    });
+
+    it("leaves the rules as they are when they are marked", () => {
+      const marked = `${JSON.stringify({ ...JSON.parse(SHIPPED), scoped: true })}\n`;
+      const removed = removeScope(scopeInstalled(marked));
+      expect(removed.changes.find((change) => change.path === RULES)).toBeUndefined();
+    });
+
+    it("refuses when Permissions is installed and its rules are not there to read", () => {
+      const withCore = installWith(core, PROJECT, { "data/permissions.json": SHIPPED });
+      const base = applied(PROJECT, withCore.changes);
+      const both = applied(
+        base,
+        installWith(scope, base, { "data/permissions.json": "{}\n" }).changes,
+      );
+      const withoutRules = Object.fromEntries(
+        Object.entries(both).filter(([path]) => path !== RULES),
+      );
+      const removed = removeScope(withoutRules);
+      expect(removed.problems.join("\n")).toContain("would open the rights");
+    });
+
+    it("refuses when the rules cannot be read: it could not close the rights", () => {
+      const removed = removeScope(scopeInstalled("{ nope"));
+      expect(removed.problems.join("\n")).toContain("would open the rights");
+    });
+  });
+
   it("says so when Scope is installed and Permissions is not", () => {
     const result = installWith(scope, PROJECT, { "data/permissions.json": "{}\n" });
     expect(result.warnings.join("\n")).toContain("Permissions is not installed");

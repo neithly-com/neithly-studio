@@ -301,4 +301,6 @@ to answer, every right of a protected table closes (Admin excepted), on every da
 message in the logs. Taking the mark off accepts that Scope is gone. The check of the project says
 Scope installed without the mark, and the mark without Scope. Profiles need no mark: a right a
 profile granted is refused when Profiles is absent. The removal preview of the tool lists the
-rights that close.
+rights that close. The removal of Scope also writes the mark if the file lacks it (a project from
+before, or a file edited by hand), and is refused when Permissions is installed and its rules file
+cannot be read: it could not close the rights it limited.
