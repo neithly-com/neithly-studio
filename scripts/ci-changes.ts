@@ -90,6 +90,7 @@ const isImageFile = (file: string) =>
     "turbo.json",
     "LICENSE",
     "scripts/image-shared-store.sh",
+    "scripts/image-generated-project.sh",
   ].includes(file) ||
   /^apps\/(supervisor|updater)\//.test(file) ||
   file.startsWith("docker/licenses/") ||
