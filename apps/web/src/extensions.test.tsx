@@ -1600,6 +1600,8 @@ describe("adding a module to a project", () => {
       { code: "neededBy", needers: ["basic-auth"], needed: "sessions" },
       { code: "noDatabase" },
       { code: "spellingDropped", kept: "admin", dropped: "Admin" },
+      { code: "sameFunction", file: "a.node.ts", other: "src/b.node.ts", name: "posts.send" },
+      { code: "missingExtension", name: "basic-auth", needed: "ada/unknown" },
       { code: "missingPackage", package: "drizzle-orm", extension: "Sessions" },
     ];
     const said = messages.map((message) => ({ text: messageText(message), message }));
@@ -1642,6 +1644,9 @@ describe("adding a module to a project", () => {
       .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Sessions/))
       .toBeVisible();
     await expect.element(dialog.getByText(/« Admin » ne l'est pas/)).toBeVisible();
+    // What is no extension of the instance stays as the server wrote it.
+    await expect.element(dialog.getByText(/a\.node\.ts et src\/b\.node\.ts/)).toBeVisible();
+    await expect.element(dialog.getByText(/a besoin de ada\/unknown/)).toBeVisible();
   });
 
   it("says that the extension is broken, its technical reason folded (#1730)", async () => {

@@ -23,13 +23,19 @@ export function useServerMessages() {
   const nameOf = useExtensionName();
   const list = (keys: string[]) =>
     new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(keys.map(nameOf));
+  // A value the instance has no extension for stays as written: a file path, a column.
+  const named = (value: string) => {
+    const key = keyOf(value);
+    const name = nameOf(key);
+    return name === key ? value : name;
+  };
   // The values that are keys of extensions are said by their names.
   const sayKnown = (message: Said[number]["message"], extension?: string): string => {
     const values: Record<string, string> = {};
     for (const [name, value] of Object.entries(message)) {
       if (Array.isArray(value)) values[name] = list(value);
-      else if (name === "names") values[name] = list(String(value).split(", ").map(keyOf));
-      else values[name] = KEYS.has(name) ? nameOf(keyOf(String(value))) : String(value);
+      else if (name === "names") values[name] = list(String(value).split(", ").map(named));
+      else values[name] = KEYS.has(name) ? named(String(value)) : String(value);
     }
     // The server does not say which extension asks for the database: the dialog knows.
     if (message.code === "noDatabase") values["name"] = extension ?? "";

@@ -1,8 +1,8 @@
 /**
  * The messages of adding and removing that the console says in its own words (#1730, #1776). The
  * API sends each as an English sentence, which the MCP and the command line print as it is, with
- * its code and values beside it (`said`), which the console translates. Sentence and code come from
- * one template here: the plans and the dependencies keep gathering plain sentences. The details of
+ * its code and values beside it (`said`), which the console translates. The templates here read a
+ * sentence back into its code; the producers still write their own strings (#1794). The details of
  * a broken plan have no code: they are for the author of the extension.
  */
 
