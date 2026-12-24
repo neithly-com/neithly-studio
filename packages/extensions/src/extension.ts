@@ -209,6 +209,24 @@ const relations = {
   integrates: z.array(integration).max(10).optional(),
 };
 
+/** The block an author or the registry writes: the registry repeats this shape in its entries. */
+const maintenanceBlock = z
+  .object({
+    status: z.literal("unmaintained"),
+    /** One sentence for the people who use it. */
+    message: z.string().min(1).max(300).optional(),
+    /** `owner/name` of the extension to use instead. */
+    replacedBy: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,62}\/[a-z0-9][a-z0-9-]{0,62}$/)
+      .optional(),
+    since: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  })
+  .strict();
+
 /** What every manifest 2 has, whatever its kind (ADR 0051). */
 const common = {
   manifest: z.literal(2),
@@ -252,6 +270,11 @@ const common = {
         .optional(),
     })
     .optional(),
+  /**
+   * Says that the author no longer looks after it, and what to use instead (ADR 0093). Read by
+   * the registry from the manifest of a release; the tool never guesses it.
+   */
+  maintenance: maintenanceBlock.optional(),
   /** The kinds of application it can be added to; the others are greyed out. */
   targets: z.array(z.string().regex(ID)).optional(),
   settings: z.record(z.string().regex(/^[a-z][A-Za-z0-9]*$/), settingSchema).optional(),

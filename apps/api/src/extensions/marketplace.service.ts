@@ -1,7 +1,12 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { toolAccepts, toolEngine } from "@repo/extensions/extension";
 import { ExtensionStore } from "@repo/extensions/store";
-import { sameRepository, type MarketplaceItem, marketplaceVersionSchema } from "@repo/schemas";
+import {
+  listedMaintenanceSchema,
+  sameRepository,
+  type MarketplaceItem,
+  marketplaceVersionSchema,
+} from "@repo/schemas";
 import { z } from "zod";
 
 import { type ApiEnv, ENV } from "#src/env";
@@ -28,6 +33,11 @@ const listedSchema = z.object({
   badges: z.array(z.string()),
   installs: z.number().nullable(),
   latest: z.string(),
+  // An index of before the maintenance state says nothing of it.
+  maintenance: listedMaintenanceSchema.nullable().default(null),
+  signals: z
+    .object({ lastRelease: z.string().nullable(), stale: z.boolean() })
+    .default({ lastRelease: null, stale: false }),
   versions: z.array(marketplaceVersionSchema),
 });
 export type Listed = z.infer<typeof listedSchema>;
@@ -106,13 +116,13 @@ export class MarketplaceService {
   async list() {
     const { at, extensions, stale } = await this.listed();
     return {
-      extensions: extensions.map((listed) => this.itemOf(listed)),
+      extensions: extensions.map((listed) => this.itemOf(listed, extensions)),
       fetchedAt: new Date(at).toISOString(),
       stale,
     };
   }
 
-  private itemOf(listed: Listed): MarketplaceItem {
+  private itemOf(listed: Listed, all: Listed[]): MarketplaceItem {
     const installed = this.store.find(listed.key);
     // Installed from the folder this listing names: another of the same key is not this one.
     const fromHere =
@@ -127,8 +137,23 @@ export class MarketplaceService {
       ...listed,
       badges: listed.badges.filter((badge) => badge === "official" || badge === "verified"),
       offered: offered?.version ?? null,
+      replacement: this.replacementOf(listed, all),
+      // Only the engine check says "incompatible": a listing whose versions are all revoked
+      // has a different problem, shown elsewhere.
+      signals: {
+        ...listed.signals,
+        incompatible: listed.versions.some((version) => !version.revoked) && offered === undefined,
+      },
       installed: fromHere ? installed.extension.version : null,
     };
+  }
+
+  /** The listing a declaration points to, if the registry lists it. */
+  private replacementOf(listed: Listed, all: Listed[]) {
+    const target = listed.maintenance?.replacedBy?.toLowerCase();
+    const found =
+      target === undefined ? undefined : all.find((each) => each.id.toLowerCase() === target);
+    return found ? { id: found.id, key: found.key, name: found.name } : null;
   }
 
   /** The README of a version, in `language` when it has one, and its changelog. */

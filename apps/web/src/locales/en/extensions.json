@@ -336,6 +336,31 @@
       "chartLabel": "Versions published per month, the last twelve months"
     }
   },
+  "maintenance": {
+    "chip": "Unmaintained",
+    "hide": "Hide unmaintained extensions",
+    "title": "This extension is no longer maintained",
+    "by": {
+      "author": "Said by its author.",
+      "authorOn": "Said by its author on {{date}}.",
+      "registry": "Said by the registry.",
+      "registryOn": "Said by the registry on {{date}}."
+    },
+    "quote": "“{{message}}”",
+    "stillWorks": "It keeps working, but will get no more fixes.",
+    "uses_one": "{{count}} application of this project uses it.",
+    "uses_other": "{{count}} applications of this project use it.",
+    "see": "See {{name}}",
+    "addAnyway": "Add anyway",
+    "replacementHint": "To use instead: {{name}}",
+    "stale_one": "No release for {{count}} month",
+    "stale_other": "No release for {{count}} months",
+    "incompatible": "No version fits this tool",
+    "neededByTitle_one": "An extension of this project needs it",
+    "neededByTitle_other": "{{count}} extensions of this project need it",
+    "neededBy_one": "{{names}} needs {{name}}: removing {{name}} would block it. Remove it first, or replace {{name}}.",
+    "neededBy_other": "{{names}} need {{name}}: removing {{name}} would block them. Remove them first, or replace {{name}}."
+  },
   "dependencies": {
     "why": "Why is it here?",
     "because": "Needed by {{names}}. Removing it asks to remove them too.",
