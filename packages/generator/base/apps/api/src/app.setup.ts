@@ -149,8 +149,10 @@ function addExtensionRoutes(
  * The documentation and what its page loads: /swagger, /swagger/…, /swagger-json and
  * /swagger-yaml, and /docs… that it served before (redirected for one version).
  */
-const DOCS_PATH = /^\/(swagger|docs)(-json|-yaml)?(\/|$)/;
-const OLD_DOCS_PATH = /^\/docs(?=(-json|-yaml)?([/?]|$))/;
+// Express routes without regard to the case: `/SWAGGER-JSON` reaches the same page as `/swagger-json`,
+// so each guard of a path ignores it too.
+const DOCS_PATH = /^\/(swagger|docs)(-json|-yaml)?(\/|$)/i;
+const OLD_DOCS_PATH = /^\/docs(?=(-json|-yaml)?([/?]|$))/i;
 
 /**
  * Serves the documentation at /swagger. In production it answers the admin key alone, unless API_DOCS
