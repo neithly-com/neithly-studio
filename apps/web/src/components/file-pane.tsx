@@ -2274,6 +2274,14 @@ export function FilePane({
               {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
               {...(onNewWorkflow && { onNewWorkflow })}
               swaggerUrl={swaggerUrl}
+              {...(index.drafts && {
+                users: {
+                  project: { id: project.id, slug: project.slug },
+                  branch,
+                  folder: folderOf(path),
+                  drafts: index.drafts,
+                },
+              })}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
             />

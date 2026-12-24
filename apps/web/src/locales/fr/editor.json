@@ -1034,8 +1034,10 @@
       },
       "accesses": {
         "public": "Publique",
-        "key": "Clé de l'API"
-      }
+        "key": "Clé de l'API",
+        "user": "Utilisateur connecté"
+      },
+      "accessCrud": "Pour les cinq routes. Sans choix, les lectures sont publiques et les écritures demandent la clé."
     },
     "read": {
       "open": "Lire des lignes",

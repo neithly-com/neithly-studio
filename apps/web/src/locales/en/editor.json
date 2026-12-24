@@ -965,8 +965,10 @@
       },
       "accesses": {
         "public": "Public",
-        "key": "API key"
-      }
+        "key": "API key",
+        "user": "Signed-in user"
+      },
+      "accessCrud": "On the five routes. Leave it to keep the reads public and the writes keyed."
     },
     "read": {
       "open": "Read rows",

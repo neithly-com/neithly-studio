@@ -49,8 +49,12 @@ export type ControllerEdit =
       /** One route that does that to `table`, as the five routes of `crud` write it. */
       does?: "list" | "read" | "insert" | "update" | "delete" | undefined;
       summary?: string | undefined;
-      /** Who may call it: the key of the API guards it, or nobody does. Writes are keyed by default. */
-      access?: "public" | "key" | undefined;
+      /**
+       * Who may call it: the key of the API, a signed-in user (of `roles`, any without them), or
+       * everyone. Without it, the writes are keyed and the reads public. With `crud`, it guards all five.
+       */
+      access?: "public" | "key" | "user" | undefined;
+      roles?: string[] | undefined;
       /** The status of its answer, when it is not the one Nest gives (`@HttpCode`). */
       status?: number | undefined;
     };
@@ -75,6 +79,16 @@ const writeImports = (writer: Writer) => {
 };
 
 const quoted = (text: string) => JSON.stringify(text);
+
+/** The decorator that says who may call a route; none for everyone. */
+const guardOf = (access: "public" | "key" | "user", roles: readonly string[]) =>
+  access === "key"
+    ? "@ForKey()"
+    : access === "user"
+      ? roles.length === 0
+        ? "@ForUser()"
+        : `@ForUser({ roles: [${roles.map((role) => quoted(role)).join(", ")}] })`
+      : "";
 
 /** The route an edit names, with its method and the class that holds it. */
 function routeOf(writer: Writer, name: string) {
@@ -280,16 +294,16 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   if (edit.summary !== undefined && edit.summary.trim() !== "" && methods.length === 1) {
     methods[0] = `@ApiOperation({ summary: ${quoted(edit.summary.trim())} })\n${methods[0]}`;
   }
+  if (edit.access !== undefined) {
+    const guard = guardOf(edit.access, edit.roles ?? []);
+    for (const [at, method] of methods.entries()) {
+      const bare = method.replace(/^@For(?:Key|User)\(.*\)\n/, "");
+      const summary = /^@ApiOperation\(.*\)\n/.exec(bare)?.[0] ?? "";
+      methods[at] = guard === "" ? bare : `${summary}${guard}\n${bare.slice(summary.length)}`;
+    }
+  }
   if (methods.length === 1) {
     let method = methods[0] as string;
-    if (edit.access !== undefined) {
-      method = method.replace("@ForKey()\n", "");
-      if (edit.access === "key") {
-        method = /^@ApiOperation\(.*\)\n/.test(method)
-          ? method.replace(/^(@ApiOperation\(.*\)\n)/, "$1@ForKey()\n")
-          : `@ForKey()\n${method}`;
-      }
-    }
     const verbOf = /(?:^|\n)@(Get|Post|Put|Patch|Delete)\(/.exec(method)?.[1];
     const natural = verbOf === "Post" ? 201 : 200;
     if (edit.status !== undefined && edit.status !== natural) {
@@ -303,7 +317,7 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   // A route the controller already has would never answer: Express takes the first.
   for (const method of methods) {
     const decorator =
-      /^(?:@HttpCode\(\d+\)\n)?(?:@ApiOperation\(.*\)\n)?(?:@ForKey\(\)\n)?@(\w+)\("([^"]*)"\)/.exec(
+      /^(?:@HttpCode\(\d+\)\n)?(?:@ApiOperation\(.*\)\n)?(?:@For(?:Key|User)\(.*\)\n)?@(\w+)\("([^"]*)"\)/.exec(
         method,
       );
     if (!decorator) continue;
@@ -332,6 +346,7 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   const code = methods.join("\n");
   for (const name of code.match(/(?<=@)[A-Z]\w*(?=\()/g) ?? []) {
     if (name === "ForKey") ensureImport(writer, name, "#src/apps/api-key.guard");
+    else if (name === "ForUser") ensureImport(writer, name, "#src/apps/user.guard");
     else if (name === "ApiOperation") ensureImport(writer, name, SWAGGER);
     else ensureImport(writer, name, COMMON);
   }

@@ -1,17 +1,30 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { ControllerEdit, IndexedTable } from "@repo/element-index";
+import { useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { Drafts } from "#src/api/generated/api.schemas";
 import { ChoiceChips } from "#src/components/database/choice-chips";
+import { saveCreation } from "#src/components/new-element";
+import {
+  ACCESS_AND_ROLES,
+  addSignedInUsers,
+  missingRoles,
+  NoSignInNotice,
+  refreshRoles,
+  RolesField,
+  useRouteAccesses,
+} from "#src/components/signed-in-users";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { Select } from "#src/components/ui/select";
+import { cn } from "#src/lib/utils";
 
 /** Writes an edit of a controller; what refused it, in the language shown, or nothing. */
 export type RouteEdit = (edit: ControllerEdit) => Promise<string | undefined>;
@@ -41,7 +54,7 @@ function useSend(onEdit: RouteEdit, close: () => void) {
     setRefused(why);
     if (why === undefined) close();
   };
-  return { refused, sending, send, reset: () => setRefused(undefined) };
+  return { refused, sending, send, reset: () => setRefused(undefined), fail: setRefused };
 }
 
 const DOES = ["list", "read", "insert", "update", "delete", "crud", "empty"] as const;
@@ -66,11 +79,14 @@ export function NewRouteDialog({
   tables,
   onEdit,
   onNewWorkflow,
+  users,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tables: readonly IndexedTable[];
   onEdit: RouteEdit;
+  /** Where the controller is, to offer a signed-in user and save what it needs. */
+  users?: { project: { id: string; slug: string }; branch: string; folder: string; drafts: Drafts };
   /** Opens the creation of a workflow, for the route that needs one. */
   onNewWorkflow?: (() => void) | undefined;
 }) {
@@ -90,8 +106,54 @@ export function NewRouteDialog({
   const [summary, setSummary] = useState("");
   // What the answer says, and who may call: what the kind of route does by itself until changed.
   const [status, setStatus] = useState<number>();
-  const [access, setAccess] = useState<"public" | "key">();
-  const { refused, sending, send, reset } = useSend(onEdit, () => onOpenChange(false));
+  const [access, setAccess] = useState<"public" | "key" | "user">();
+  const [roles, setRoles] = useState<string[]>([]);
+  const queryClient = useQueryClient();
+  const offered = useRouteAccesses({
+    projectId: users?.project.id ?? "",
+    branch: users?.branch ?? "",
+    folder: users?.folder ?? "",
+    enabled: open && users !== undefined,
+  });
+  const [preparing, setPreparing] = useState(false);
+  const sender = useSend(onEdit, () => onOpenChange(false));
+  const { refused, reset } = sender;
+  const sending = sender.sending || preparing;
+  const chosen =
+    access ?? (does === "list" || does === "read" || does === "empty" ? "public" : "key");
+  const send = async (event: FormEvent, edit: ControllerEdit) => {
+    if (users && edit.kind === "route-new" && edit.access === "user") {
+      event.preventDefault();
+      setPreparing(true);
+      try {
+        const failure = await addSignedInUsers(
+          { projectId: users.project.id, branch: users.branch, folder: users.folder },
+          queryClient,
+        );
+        const made = failure
+          ? { failure }
+          : await missingRoles({ projectId: users.project.id, branch: users.branch }, roles);
+        if ("failure" in made) {
+          sender.fail(made.failure);
+          return;
+        }
+        if (made.files.length > 0) {
+          await saveCreation({
+            projectId: users.project.id,
+            branch: users.branch,
+            drafts: users.drafts,
+            files: made.files,
+            read: new Map(made.read),
+            queryClient,
+          });
+          await refreshRoles(queryClient, users.project.id, users.branch);
+        }
+      } finally {
+        setPreparing(false);
+      }
+    }
+    return sender.send(event, edit);
+  };
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
   const needsTable = does !== "empty";
@@ -159,7 +221,8 @@ export function NewRouteDialog({
             ...(does !== "crud" && does !== "empty" ? { does } : {}),
             ...(summary.trim() === "" ? {} : { summary }),
             ...(does !== "crud" && status !== undefined ? { status } : {}),
-            ...(does !== "crud" && access !== undefined ? { access } : {}),
+            ...(access !== undefined ? { access } : {}),
+            ...(access === "user" && roles.length > 0 ? { roles } : {}),
           })
         }
       >
@@ -229,8 +292,8 @@ export function NewRouteDialog({
             />
           </Field>
         </div>
-        {does !== "crud" && (
-          <div className="grid grid-cols-[8rem_1fr] gap-4">
+        <div className={cn("grid gap-4", does === "crud" ? "grid-cols-1" : "grid-cols-[8rem_1fr]")}>
+          {does !== "crud" && (
             <Field>
               <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
               <Select
@@ -244,21 +307,35 @@ export function NewRouteDialog({
                 <option value={204}>{t("flows.new.status.204")}</option>
               </Select>
             </Field>
+          )}
+          <div className={cn(chosen === "user" && ACCESS_AND_ROLES)}>
             <Field>
               <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
               <Select
                 id={ids.access}
-                value={
-                  access ??
-                  (does === "list" || does === "read" || does === "empty" ? "public" : "key")
-                }
-                onChange={(event) => setAccess(event.target.value as "public" | "key")}
+                value={chosen}
+                onChange={(event) => setAccess(event.target.value as "public" | "key" | "user")}
               >
                 <option value="public">{t("flows.new.accesses.public")}</option>
                 <option value="key">{t("flows.new.accesses.key")}</option>
+                {users && offered.includes("user") && (
+                  <option value="user">{t("flows.new.accesses.user")}</option>
+                )}
               </Select>
+              {does === "crud" && <FieldDescription>{t("flows.new.accessCrud")}</FieldDescription>}
             </Field>
+            {chosen === "user" && users && (
+              <RolesField
+                projectId={users.project.id}
+                branch={users.branch}
+                value={roles}
+                onChange={setRoles}
+              />
+            )}
           </div>
+        </div>
+        {chosen === "user" && users && (
+          <NoSignInNotice project={users.project} branch={users.branch} folder={users.folder} />
         )}
         {refused !== undefined && <FieldError>{refused}</FieldError>}
         <DialogActions className="mt-2">

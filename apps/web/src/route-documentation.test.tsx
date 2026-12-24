@@ -176,3 +176,37 @@ it("documents the inputs and the responses of a route, and shows them as Swagger
   await pause(2500);
   expect(codeOf()).toContain('description: "Nombre par page"');
 });
+
+it("guards the five routes of a table with the access asked, and hides the answer", async () => {
+  await page.viewport(1500, 1100);
+  served.shipOrder = TEXT;
+  worker.use(
+    http.get("*/projects/:projectId/repository/index", () =>
+      indexOf([
+        ...INDEXED,
+        {
+          kind: "table",
+          path: "packages/db/src/tables/orders.table.ts",
+          at: AT,
+          declaredAs: "ordersTable",
+          name: "orders",
+          columns: [{ name: "name", type: "text", at: AT }],
+        },
+      ]),
+    ),
+  );
+  setPreferences({ editorView: "organigram" });
+  await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
+  await pause(3000);
+  await page.getByRole("button", { name: "Nouvelle route…" }).click();
+  await page.getByRole("button", { name: "Les cinq routes" }).click();
+  // The answer of five routes is not one choice.
+  await expect.element(page.getByLabelText("Réponse")).not.toBeInTheDocument();
+  await page.getByLabelText("Table").click();
+  await page.getByRole("option").first().click();
+  await page.getByLabelText("Accès").selectOptions("Publique");
+  await page.getByRole("button", { name: "Créer" }).click();
+  await pause(2500);
+  expect(codeOf()).toContain('@Post("orders")');
+  expect(codeOf()).not.toContain("@ForKey()");
+});

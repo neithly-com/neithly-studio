@@ -98,6 +98,7 @@ export function FlowCharts({
   onEdit,
   onNewWorkflow,
   swaggerUrl,
+  users,
   onShowCode,
   onOpen,
 }: {
@@ -115,6 +116,8 @@ export function FlowCharts({
   onNewWorkflow?: () => void;
   /** The Swagger page of the application on Dev, when there is one to open. */
   swaggerUrl?: string | undefined;
+  /** What a route that asks for a signed-in user needs saved, and where. */
+  users?: React.ComponentProps<typeof NewRouteDialog>["users"];
   onShowCode: (line: number, character?: number) => void;
   /** Opens the file of a workflow. */
   onOpen?: (path: string) => void;
@@ -367,6 +370,7 @@ export function FlowCharts({
             tables={tables ?? []}
             onEdit={onEdit}
             onNewWorkflow={onNewWorkflow}
+            users={users}
           />
           <ReadRowsDialog
             open={dialog === "read"}

@@ -481,6 +481,27 @@ describe("what a new route is asked", () => {
     expect(keyed).toMatch(/@ForKey\(\)\n\s+@Get\("orders"\)/);
   });
 
+  it("guards the five routes of a table as asked, by key, by signed-in user with roles, or not at all", () => {
+    const base = {
+      kind: "route-new",
+      method: "GET",
+      path: "orders",
+      table: "ordersTable",
+      crud: true,
+    } as const;
+    const user = made({ ...base, access: "user", roles: ["admin", "staff"] }) as string;
+    expect(user.match(/@ForUser\(\{ roles: \["admin", "staff"\] \}\)/g)).toHaveLength(5);
+    expect(user).not.toContain("@ForKey()");
+    expect(user).toContain('import { ForUser } from "#src/apps/user.guard"');
+    expect((made({ ...base, access: "user" }) as string).match(/@ForUser\(\)/g)).toHaveLength(5);
+    expect((made({ ...base, access: "key" }) as string).match(/@ForKey\(\)/g)).toHaveLength(5);
+    const open = made({ ...base, access: "public" }) as string;
+    expect(open).not.toContain("@ForKey()");
+    expect(open).not.toContain("@ForUser");
+    // Left alone, the reads are public and the three writes keyed.
+    expect((made(base) as string).match(/@ForKey\(\)/g)).toHaveLength(3);
+  });
+
   it("refuses a method the work does not answer to, a table with no work, a base under another name", () => {
     expect(
       made({
@@ -515,5 +536,20 @@ describe("what a new route is asked", () => {
       does: "delete",
     }) as string;
     expect(written).toContain('@Delete("orders/:id")');
+  });
+});
+
+describe("a controller that imports Db as a type", () => {
+  it("adds the table beside it, and makes Db a value", () => {
+    const typed = CONTROLLER.replace(
+      /import \{[^}]*\} from "@repo\/db";/,
+      'import { type Db, clientsTable } from "@repo/db";',
+    );
+    const written = made(
+      { kind: "route-new", method: "GET", path: "orders", table: "ordersTable", crud: true },
+      typed,
+    ) as string;
+    expect(written).toMatch(/import \{[^}]*\bDb\b[^}]*\bordersTable\b[^}]*\} from "@repo\/db"/s);
+    expect(written).not.toContain("type Db");
   });
 });
